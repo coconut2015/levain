@@ -1,0 +1,96 @@
+# Builds cookcc-cpp at a pinned commit, then builds Levain with it and runs the tests, on Linux and
+# macOS.
+#
+# To move to a newer CookCC or cookcc-cpp, change its commit.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  COOKCC_COMMIT: f890346d5ed38342a45c54c62380742e1f75c65d
+  COOKCC_CPP_COMMIT: 5a867fa70ff8e891f1d7fddd7571a7a86c3a36d1
+  LLVM_VERSION: '22'
+
+jobs:
+  test:
+    name: Build and test (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux, GCC
+            os: ubuntu-latest
+            cxx: g++
+          - name: Linux, Clang
+            os: ubuntu-latest
+            cxx: clang++-22
+          - name: macOS
+            os: macos-latest
+            cxx: /usr/bin/clang++
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      # the jar that CookCC keeps to build itself
+      - name: Check out CookCC
+        uses: actions/checkout@v7
+        with:
+          repository: coconut2015/cookcc
+          ref: ${{ env.COOKCC_COMMIT }}
+          path: deps/cookcc
+          sparse-checkout: tool
+
+      - name: Check out cookcc-cpp
+        uses: actions/checkout@v7
+        with:
+          repository: coconut2015/cookcc-cpp
+          ref: ${{ env.COOKCC_CPP_COMMIT }}
+          path: deps/cookcc-cpp
+
+      - name: Install LLVM, Ninja and Z3 (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          wget -q https://apt.llvm.org/llvm.sh
+          sudo bash llvm.sh "$LLVM_VERSION"
+          sudo apt-get install -y "libclang-$LLVM_VERSION-dev" ninja-build z3
+          echo "LIBCLANG_ROOT=/usr/lib/llvm-$LLVM_VERSION" >> "$GITHUB_ENV"
+
+      - name: Install LLVM, Ninja and Z3 (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install "llvm@$LLVM_VERSION" ninja z3
+          echo "LIBCLANG_ROOT=$(brew --prefix "llvm@$LLVM_VERSION")" >> "$GITHUB_ENV"
+
+      - name: Set up a JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Build cookcc-cpp
+        run: |
+          cmake -S deps/cookcc-cpp -B deps/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_COMPILER="${{ matrix.cxx }}" -DLIBCLANG_ROOT="$LIBCLANG_ROOT"
+          cmake --build deps/build
+          cmake --install deps/build --prefix "$PWD/deps/install"
+
+      - name: Configure
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER="${{ matrix.cxx }}" \
+            -DCMAKE_PREFIX_PATH="$PWD/deps/install" \
+            -DCOOKCC_JAR="$PWD/deps/cookcc/tool/cookcc-latest.jar"
+
+      - name: Build
+        run: cmake --build build
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure -j 4

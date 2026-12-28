@@ -1,0 +1,76 @@
+Levain
+======
+
+Levain is a programming language for code that AI writes and people review. A
+person states what must be true, the AI writes the code, and the compiler proves
+as much as it can and checks the rest while the program runs.
+
+.. literalinclude:: ../tests/docs/first.lev
+   :start-after: // [largest]
+   :end-before: // [largest end]
+
+``levain check`` proves all of this function: the result is one of the values,
+none is larger, and no index is ever out of bounds.
+
+**What a function promises comes first.**
+   The contract is above the body, so a reviewer can start, and often end,
+   there.
+
+**Nothing is hidden.**
+   There are no implicit conversions, no null and no silent overflow. One
+   statement stands on each line.
+
+**Memory without a garbage collector.**
+   Memory belongs to a context and is released all at once. A value that would
+   outlive its memory is a compile error. `CookMem
+   <https://github.com/coconut2015/cookmem>`__ is built in.
+
+**Prove, or try quickly.**
+   ``--no-proof`` skips the proofs for a quick try. The program does the same
+   either way.
+
+Status
+------
+
+This is version |version|, the very beginning. Small programs work, and much is
+missing: see :doc:`reference/status`.
+
+Levain is licensed under the `Apache License 2.0
+<https://www.apache.org/licenses/LICENSE-2.0>`__.
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Getting Started
+   :hidden:
+
+   getting-started/installation
+   getting-started/first-program
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Guide
+   :hidden:
+
+   guide/syntax
+   guide/types
+   guide/contracts
+   guide/proofs
+   guide/errors
+   guide/memory
+   guide/builds
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Reference
+   :hidden:
+
+   reference/command-line
+   reference/built-in
+   reference/status
+
+.. toctree::
+   :maxdepth: 1
+   :caption: Project
+   :hidden:
+
+   GitHub repository <https://github.com/coconut2015/levain>

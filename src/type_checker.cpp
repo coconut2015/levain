@@ -491,7 +491,7 @@ namespace levain
                 else
                 {
                     std::string_view limit = node->lexeme.text;
-                    if (node->firstChild != nullptr || (limit != "fails" && limit != "allocates"))
+                    if (node->firstChild != nullptr || (limit != "fails" && limit != "allocates" && limit != "faults"))
                     {
                         unsupported (node, "'never " + std::string (limit) + "'");
                     }
@@ -868,9 +868,17 @@ namespace levain
                 }
                 m_loops.push_back (Loop{values->kind == NodeKind::Name ? values->symbol : nullptr,
                                          findMutableSlice (values)});
-                checkInvariants (invariants);
                 m_scopes.emplace_back ();
+                // the next number of a range exists before the round, but the next element may not
+                if (type->is (TypeKind::Slice))
+                {
+                    checkInvariants (invariants);
+                }
                 attempt ([&] { addVariable (node, type->element, false, regionOf (values)); });
+                if (type->is (TypeKind::Range))
+                {
+                    checkInvariants (invariants);
+                }
                 ++m_loopDepth;
                 checkBlock (body, body->firstChild);
                 --m_loopDepth;

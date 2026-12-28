@@ -197,6 +197,13 @@ namespace lv
             return m_data[index];
         }
 
+        /** An element that is proved to exist. */
+        T&
+        proved (std::int64_t index) const
+        {
+            return m_data[index];
+        }
+
         // the value is a copy, since it can be an element of this slice
         void
         append (T value, int line)

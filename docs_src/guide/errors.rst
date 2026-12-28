@@ -1,0 +1,46 @@
+Errors and Faults
+=================
+
+An **error** is something that a program can expect, such as a missing file. A
+**fault** is a mistake in the program, such as an index that is out of bounds.
+Only errors can be caught.
+
+Errors
+------
+
+An error is a struct marked ``@error``, and ``fail`` raises it:
+
+.. literalinclude:: ../../tests/docs/errors.lev
+   :start-after: // [declare]
+   :end-before: // [declare end]
+
+The compiler finds out which errors a function can raise, so nobody has to
+write them down. A call that can fail is marked with ``try``, which passes the
+error on, or stands in a ``try`` block:
+
+.. literalinclude:: ../../tests/docs/errors.lev
+   :start-after: // [handle]
+   :end-before: // [handle end]
+
+``fails only`` and ``never fails`` are limits. When something else gets through,
+the message shows its way:
+
+.. code-block:: text
+
+   example.lev:27:9: error: 'outer' can fail with 'Broken', through 'middle', 'inner'
+
+``finally`` runs in any case, also after a fault. It can neither return nor let an
+error escape, so it never hides the first problem.
+
+An error lives longer than the memory of the function that raised it. For now its
+text therefore has to be a literal, and it cannot hold a slice.
+
+Faults
+------
+
+A fault writes where and why, runs the ``finally`` blocks and ends the program
+with the exit code 1:
+
+.. code-block:: text
+
+   example.lev:6: fault: there is no such element: index 3, length 3

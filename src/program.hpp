@@ -153,6 +153,10 @@ namespace levain
         std::vector<Symbol*> functions;
         std::vector<Diagnostic> diagnostics;
 
+        /** Checks that the prover could not remove. The program makes them when it runs. */
+        std::vector<Diagnostic> unproved;
+        int provedCount = 0;
+
         Symbol* addSymbol (SymbolKind kind, std::string name, Node* node);
         const Type* getType (Type type);
         const Type* getBasicType (std::string_view name);
@@ -178,6 +182,19 @@ namespace levain
     /** Finds the errors that each function can raise and checks the limits on them. */
     void checkEffects (Program& program);
 
-    /** Writes a program without mistakes as C++. */
-    std::string emit (Program& program, const std::string& fileName);
+    /**
+     * Proves that checks can never fail, so that the program does not have to make them.
+     *
+     * @param   solver
+     *          the command that starts Z3
+     */
+    void prove (Program& program, const std::string& solver);
+
+    /**
+     * Writes a program without mistakes as C++.
+     *
+     * @param   hasLines
+     *          whether a debugger should show the lines of the Levain file
+     */
+    std::string emit (Program& program, const std::string& fileName, bool hasLines);
 }

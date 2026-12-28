@@ -1,0 +1,26 @@
+// [largest]
+fn largest(values: [i64]) -> i64
+  requires values.length > 0
+  ensures  result in values
+  ensures  forall v in values: v <= result
+{
+  let mut best = values[0]
+
+  for value in values
+    invariant best in values
+    invariant forall v in visited(values): v <= best
+  {
+    if value > best
+    {
+      best = value
+    }
+  }
+
+  return best
+}
+// [largest end]
+
+fn main()
+{
+  print("the largest is", largest([3, 41, 7]))
+}
