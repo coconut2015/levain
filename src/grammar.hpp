@@ -50,6 +50,8 @@ namespace levain
             ASM_LINE [[cookcc::token_name ("an instruction")]],
             FN [[cookcc::token_name ("'fn'")]],
             STRUCT [[cookcc::token_name ("'struct'")]],
+            CONST [[cookcc::token_name ("'const'")]],
+            FAIL [[cookcc::token_name ("'fail'")]],
             LET [[cookcc::token_name ("'let'")]],
             MUT [[cookcc::token_name ("'mut'")]],
             USE [[cookcc::token_name ("'use'")]],
@@ -119,6 +121,8 @@ namespace levain
         [[cookcc::lex (R"("///"[^\n]*)", token = DOC)]]
         [[cookcc::lex ("fn", token = FN, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("struct", token = STRUCT, state = "INITIAL,NESTED")]]
+        [[cookcc::lex ("const", token = CONST, state = "INITIAL,NESTED")]]
+        [[cookcc::lex ("fail", token = FAIL, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("let", token = LET, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("mut", token = MUT, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("use", token = USE, state = "INITIAL,NESTED")]]
@@ -402,6 +406,14 @@ namespace levain
             return adopt (node (NodeKind::Struct, name, {prefix}), fields);
         }
 
+        [[cookcc::rule (declaration, "prefix CONST NAME ':' type ASSIGN expr NEWLINE",
+                        args = (1, 3, 5, 7))]]
+        Node*
+        constant (Node* prefix, Lexeme name, Node* type, Node* value)
+        {
+            return node (NodeKind::Const, name, {prefix, type, value});
+        }
+
         [[cookcc::rule (fields, "")]]
         Node*
         noFields ()
@@ -479,18 +491,18 @@ namespace levain
             return node (NodeKind::Contracts);
         }
 
-        [[cookcc::rule (contract, "REQUIRES expr", args = 2)]]
+        [[cookcc::rule (contract, "REQUIRES expr")]]
         Node*
-        requiresClause (Node* condition)
+        requiresClause (Lexeme word, Node* condition)
         {
-            return node (NodeKind::Requires, {}, {condition});
+            return node (NodeKind::Requires, at (word), {condition});
         }
 
-        [[cookcc::rule (contract, "ENSURES expr", args = 2)]]
+        [[cookcc::rule (contract, "ENSURES expr")]]
         Node*
-        ensuresClause (Node* condition)
+        ensuresClause (Lexeme word, Node* condition)
         {
-            return node (NodeKind::Ensures, {}, {condition});
+            return node (NodeKind::Ensures, at (word), {condition});
         }
 
         [[cookcc::rule (contract, "FAILS ONLY type_names", args = 3)]]
@@ -531,11 +543,11 @@ namespace levain
             return node (NodeKind::Invariants);
         }
 
-        [[cookcc::rule (invariant, "INVARIANT expr", args = 2)]]
+        [[cookcc::rule (invariant, "INVARIANT expr")]]
         Node*
-        invariant (Node* condition)
+        invariant (Lexeme word, Node* condition)
         {
-            return node (NodeKind::Invariant, {}, {condition});
+            return node (NodeKind::Invariant, at (word), {condition});
         }
 
         ////////////////////////////////////////////////////////////////////////
@@ -655,47 +667,54 @@ namespace levain
 
         [[cookcc::rule (statement, "RETURN NEWLINE")]]
         Node*
-        returnNothing ()
+        returnNothing (Lexeme word)
         {
-            return node (NodeKind::Return);
+            return node (NodeKind::Return, at (word));
         }
 
-        [[cookcc::rule (statement, "RETURN value NEWLINE", args = 2)]]
+        [[cookcc::rule (statement, "RETURN value NEWLINE")]]
         Node*
-        returnValue (Node* value)
+        returnValue (Lexeme word, Node* value)
         {
-            return node (NodeKind::Return, {}, {value});
+            return node (NodeKind::Return, at (word), {value});
+        }
+
+        [[cookcc::rule (statement, "FAIL expr NEWLINE")]]
+        Node*
+        failWith (Lexeme word, Node* error)
+        {
+            return node (NodeKind::Fail, at (word), {error});
         }
 
         [[cookcc::rule (statement, "BREAK NEWLINE")]]
         Node*
-        breakLoop ()
+        breakLoop (Lexeme word)
         {
-            return node (NodeKind::Break);
+            return node (NodeKind::Break, at (word));
         }
 
         [[cookcc::rule (statement, "CONTINUE NEWLINE")]]
         Node*
-        continueLoop ()
+        continueLoop (Lexeme word)
         {
-            return node (NodeKind::Continue);
+            return node (NodeKind::Continue, at (word));
         }
 
-        [[cookcc::rule (if_statement, "IF expr NEWLINE block NEWLINE", args = (2, 4))]]
+        [[cookcc::rule (if_statement, "IF expr NEWLINE block NEWLINE", args = (1, 2, 4))]]
         Node*
-        ifOnly (Node* condition, Node* body)
+        ifOnly (Lexeme word, Node* condition, Node* body)
         {
-            return node (NodeKind::If, {}, {condition, body});
+            return node (NodeKind::If, at (word), {condition, body});
         }
 
         [[cookcc::rule (if_statement, "IF expr NEWLINE block NEWLINE ELSE NEWLINE block NEWLINE",
-                        args = (2, 4, 8))]]
+                        args = (1, 2, 4, 8))]]
         [[cookcc::rule (if_statement, "IF expr NEWLINE block NEWLINE ELSE if_statement",
-                        args = (2, 4, 7))]]
+                        args = (1, 2, 4, 7))]]
         Node*
-        ifElse (Node* condition, Node* body, Node* otherwise)
+        ifElse (Lexeme word, Node* condition, Node* body, Node* otherwise)
         {
-            return node (NodeKind::If, {}, {condition, body, otherwise});
+            return node (NodeKind::If, at (word), {condition, body, otherwise});
         }
 
         [[cookcc::rule (statement, "marks FOR NAME IN expr NEWLINE invariants block NEWLINE",
@@ -763,7 +782,7 @@ namespace levain
             {
                 fail (word, "this 'try' block has no 'catch' or 'finally'");
             }
-            Node* statement = adopt (node (NodeKind::Try, {}, {body}), catches);
+            Node* statement = adopt (node (NodeKind::Try, at (word), {body}), catches);
             return add (statement, cleanup);
         }
 
@@ -774,17 +793,17 @@ namespace levain
             return node (NodeKind::Catch);
         }
 
-        [[cookcc::rule (catch, "CATCH type_name NEWLINE block NEWLINE", args = (2, 4))]]
+        [[cookcc::rule (catch, "CATCH type_name NEWLINE block NEWLINE", args = (1, 2, 4))]]
         Node*
-        catchError (Node* error, Node* body)
+        catchError (Lexeme word, Node* error, Node* body)
         {
-            return node (NodeKind::Catch, {}, {error, body});
+            return node (NodeKind::Catch, at (word), {error, body});
         }
 
         [[cookcc::rule (catch, "CATCH NAME ':' type_name NEWLINE block NEWLINE",
                         args = (2, 4, 6))]]
         Node*
-        catchError (Lexeme name, Node* error, Node* body)
+        catchNamed (Lexeme name, Node* error, Node* body)
         {
             return node (NodeKind::Catch, name, {error, body});
         }
@@ -796,11 +815,11 @@ namespace levain
             return nullptr;
         }
 
-        [[cookcc::rule (opt_finally, "FINALLY NEWLINE block NEWLINE", args = 3)]]
+        [[cookcc::rule (opt_finally, "FINALLY NEWLINE block NEWLINE", args = (1, 3))]]
         Node*
-        finallyBlock (Node* body)
+        finallyBlock (Lexeme word, Node* body)
         {
-            return node (NodeKind::Finally, {}, {body});
+            return node (NodeKind::Finally, at (word), {body});
         }
 
         ////////////////////////////////////////////////////////////////////////
@@ -816,7 +835,7 @@ namespace levain
             {
                 fail (word, "only a call can follow 'try'");
             }
-            return node (NodeKind::TryCall, {}, {call});
+            return node (NodeKind::TryCall, at (word), {call});
         }
 
         [[cookcc::rule (expr, "NAME FAT_ARROW expr", args = (1, 3))]]
@@ -826,14 +845,14 @@ namespace levain
             return node (NodeKind::Lambda, parameter, {body});
         }
 
-        [[cookcc::rule (expr, "FORALL NAME IN range ':' expr", args = (2, 4, 6))]]
+        [[cookcc::rule (quantifier, "FORALL NAME IN range ':' expr", args = (2, 4, 6))]]
         Node*
         forAll (Lexeme name, Node* values, Node* condition)
         {
             return node (NodeKind::ForAll, name, {values, condition});
         }
 
-        [[cookcc::rule (expr, "EXISTS NAME IN range ':' expr", args = (2, 4, 6))]]
+        [[cookcc::rule (quantifier, "EXISTS NAME IN range ':' expr", args = (2, 4, 6))]]
         Node*
         exists (Lexeme name, Node* values, Node* condition)
         {
@@ -851,6 +870,7 @@ namespace levain
         [[cookcc::rule (argument, "expr")]]
         [[cookcc::rule (annotation_argument, "argument")]]
         [[cookcc::rule (expr, "disjunction")]]
+        [[cookcc::rule (expr, "quantifier")]]
         [[cookcc::rule (disjunction, "conjunction")]]
         [[cookcc::rule (conjunction, "negation")]]
         [[cookcc::rule (negation, "comparison")]]
@@ -881,6 +901,7 @@ namespace levain
             return node (NodeKind::Binary, op, {left, right});
         }
 
+        [[cookcc::rule (expr, "NOT quantifier")]]
         [[cookcc::rule (negation, "NOT negation")]]
         [[cookcc::rule (unary, "SUB unary")]]
         Node*
@@ -969,6 +990,20 @@ namespace levain
             return node (NodeKind::Argument, name, {value});
         }
 
+        [[cookcc::rule (primary, "'[' ']'")]]
+        Node*
+        emptyArray ()
+        {
+            return node (NodeKind::Array);
+        }
+
+        [[cookcc::rule (primary, "'[' arguments ']'", args = 2)]]
+        Node*
+        array (Node* elements)
+        {
+            return adopt (node (NodeKind::Array), elements);
+        }
+
         [[cookcc::rule (primary, "NAME")]]
         Node*
         name (Lexeme name)
@@ -999,23 +1034,23 @@ namespace levain
 
         [[cookcc::rule (primary, "TRUE")]]
         Node*
-        trueValue ()
+        trueValue (Lexeme word)
         {
-            return node (NodeKind::True);
+            return node (NodeKind::True, at (word));
         }
 
         [[cookcc::rule (primary, "FALSE")]]
         Node*
-        falseValue ()
+        falseValue (Lexeme word)
         {
-            return node (NodeKind::False);
+            return node (NodeKind::False, at (word));
         }
 
         [[cookcc::rule (primary, "NONE")]]
         Node*
-        noneValue ()
+        noneValue (Lexeme word)
         {
-            return node (NodeKind::None);
+            return node (NodeKind::None, at (word));
         }
 
         ////////////////////////////////////////////////////////////////////////
@@ -1104,9 +1139,25 @@ namespace levain
             return m_last;
         }
 
+        // the position of a word, without its text
+        static Lexeme
+        at (Lexeme lexeme)
+        {
+            return Lexeme{{}, lexeme.line, lexeme.column};
+        }
+
+        // a node without a position gets that of its first child
         Node*
         node (NodeKind kind, Lexeme lexeme = {}, std::initializer_list<Node*> children = {})
         {
+            for (Node* child : children)
+            {
+                if (lexeme.line == 0 && child != nullptr)
+                {
+                    lexeme.line = child->lexeme.line;
+                    lexeme.column = child->lexeme.column;
+                }
+            }
             Node* parent = m_tree.create (kind, lexeme);
             for (Node* child : children)
             {
@@ -1145,15 +1196,13 @@ namespace levain
             }
             add (parent, list->firstChild);
             parent->lastChild = list->lastChild;
+            if (parent->lexeme.line == 0)
+            {
+                parent->lexeme.line = list->firstChild->lexeme.line;
+                parent->lexeme.column = list->firstChild->lexeme.column;
+            }
             return parent;
         }
     };
 
-    /** Parses the source of a tree into its nodes, or throws a SyntaxError. */
-    inline void
-    parse (SyntaxTree& tree)
-    {
-        Grammar grammar (tree);
-        grammar.yyParse ();
-    }
 }

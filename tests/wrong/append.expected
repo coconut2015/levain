@@ -1,0 +1,6 @@
+append.lev:13:10: error: 'fixed' cannot change; declare it with the type 'mut [i64]'
+append.lev:15:18: error: expected i64, but this is str
+append.lev:18:12: error: 'values' cannot change in a loop over it
+append.lev:22:10: error: 'values' cannot change in a loop over it
+append.lev:24:21: error: this value can be released before 'texts', which belongs to the caller; return it instead
+append.lev:28:23: error: this value is released at the end of its context, before 'outer'; use 'promote' to keep it

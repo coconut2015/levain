@@ -1,0 +1,43 @@
+fn next(counter: mut i64) -> i64
+{
+  counter += 1
+  return counter
+}
+
+fn noisy() -> i64
+{
+  print("noise")
+  return 1
+}
+
+fn f(n: i64) -> i64
+  requires noisy() == 1
+{
+  let mut counter = n
+  let a = next(counter) + counter
+  let b = noisy() + noisy()
+  let c = next(counter)
+  return a + b + c
+}
+
+@no_alloc
+fn g() -> str
+{
+  return h()
+}
+
+fn h() -> str
+{
+  return "a" + "b"
+}
+
+fn k()
+  never allocates
+{
+  let values = [1]
+  @no_alloc
+  for value in values
+  {
+    let more = [value]
+  }
+}

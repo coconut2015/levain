@@ -1,0 +1,5 @@
+unsupported.lev:3:4: error: '@simd' here is not supported yet
+unsupported.lev:7:15: error: a call of anything but a named function is not supported yet
+unsupported.lev:7:7: error: there is already something named 'g'; choose another name
+unsupported.lev:8:7: error: 'use' is not supported yet
+unsupported.lev:12:9: error: 'never faults' is not supported yet

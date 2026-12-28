@@ -30,17 +30,22 @@ namespace levain
 
     // clang-format off
 #define LEVAIN_NODE_KINDS(X)                                                                       \
-    X (File) X (Function) X (Struct) X (Field) X (Doc) X (Annotations) X (Annotation)              \
+    X (File) X (Function) X (Struct) X (Const) X (Field) X (Doc) X (Annotations)                   \
+    X (Annotation)                                                                                 \
     X (Parameters) X (Parameter) X (Mutable) X (Result)                                            \
     X (Contracts) X (Requires) X (Ensures) X (FailsOnly) X (Never) X (Invariants) X (Invariant)    \
     X (TypeName) X (SliceType) X (OptionalType)                                                    \
-    X (Block) X (Let) X (Use) X (Assign) X (CallStatement) X (Return) X (Break) X (Continue)       \
+    X (Block) X (Let) X (Use) X (Assign) X (CallStatement) X (Return) X (Fail) X (Break)           \
+    X (Continue)                                                                                   \
     X (If) X (For) X (While) X (Try) X (Catch) X (Finally)                                         \
     X (Lambda) X (ForAll) X (Exists) X (Binary) X (Unary) X (Compare) X (CompareChain)               \
     X (Range) X (TryCall) X (Assembly) X (Operands) X (Instruction)                                \
-    X (Call) X (Argument) X (Operator) X (Index) X (Member)                                        \
+    X (Call) X (Argument) X (Operator) X (Index) X (Member) X (Array)                              \
     X (Name) X (Number) X (Size) X (String) X (True) X (False) X (None)
     // clang-format on
+
+    struct Symbol;
+    struct Type;
 
     enum class NodeKind
     {
@@ -62,6 +67,17 @@ namespace levain
         Node* firstChild = nullptr;
         Node* lastChild = nullptr;
         Node* next = nullptr;
+
+        // set by the checker
+
+        /** The type of an expression. */
+        const Type* type = nullptr;
+        /** What a name stands for, or the function of a call. */
+        Symbol* symbol = nullptr;
+        /** How many context blocks enclose the memory that this expression allocates. */
+        int context = 0;
+        /** Whether an optional value is known to be present here. */
+        bool present = false;
     };
 
     std::string_view getKindName (NodeKind kind);

@@ -1,0 +1,3 @@
+1000
+context_limit.lev:7: fault: the context reached its limit
+exit code 1

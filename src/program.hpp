@@ -1,0 +1,183 @@
+/*
+ * Copyright (c) 2026, Heng Yuan
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#pragma once
+
+#include "node.hpp"
+#include "syntax_tree.hpp"
+
+#include <deque>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+namespace levain
+{
+    enum class TypeKind
+    {
+        Nothing, // of a call without a result
+        Bool,
+        Int,
+        Float,
+        Str,
+        Struct,
+        Slice,
+        Optional,
+        Range,
+        None, // of the value none, before it is known what is missing
+    };
+
+    /** A type. Each type exists once, so types are compared by their addresses. */
+    struct Type
+    {
+        TypeKind kind;
+        std::string name;
+        int bits = 0;
+        bool isSigned = false;
+        const Type* element = nullptr; // of a slice, an optional or a range
+        Symbol* symbol = nullptr;      // of a struct
+
+        bool
+        is (TypeKind other) const
+        {
+            return kind == other;
+        }
+    };
+
+    enum class SymbolKind
+    {
+        Variable,
+        Constant,
+        Function,
+        Struct,
+        Builtin,
+    };
+
+    /** The region of memory that is never released, such as that of string literals. */
+    constexpr int STATIC_REGION = -1;
+
+    /** Something with a name. */
+    struct Symbol
+    {
+        SymbolKind kind;
+        std::string name;
+        Node* node = nullptr;
+        const Type* type = nullptr; // of a variable or a struct; the result of a function
+
+        // variables
+        bool isMutable = false;
+        bool isParameter = false;
+        int depth = 0;  // how many context blocks enclose the declaration
+        int region = 0; // the innermost context that its value can point into
+
+        // functions
+        std::vector<Symbol*> parameters;
+        std::map<Symbol*, std::string> errors; // each error, and the way it takes
+        bool allocates = false;
+        bool prints = false;
+
+        // structs
+        std::vector<Symbol*> fields;
+        bool isError = false;
+
+        Symbol*
+        findField (std::string_view fieldName) const
+        {
+            for (Symbol* field : fields)
+            {
+                if (field->name == fieldName)
+                {
+                    return field;
+                }
+            }
+            return nullptr;
+        }
+
+        bool
+        changesArguments () const
+        {
+            for (const Symbol* parameter : parameters)
+            {
+                if (parameter->isMutable)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+    };
+
+    /** A mistake in a program, at a place in the source. */
+    struct Diagnostic
+    {
+        int line;
+        int column;
+        std::string message;
+    };
+
+    /** The meaning of a syntax tree: its symbols and types. */
+    class Program
+    {
+    public:
+        explicit Program (SyntaxTree& tree)
+            : m_tree (tree)
+        {
+        }
+
+        Program (const Program&) = delete;
+        Program& operator= (const Program&) = delete;
+
+        SyntaxTree&
+        getTree ()
+        {
+            return m_tree;
+        }
+
+        /** Constants in the order of the source. */
+        std::vector<Symbol*> constants;
+        /** Structs, each after those that it contains. */
+        std::vector<Symbol*> structs;
+        std::vector<Symbol*> functions;
+        std::vector<Diagnostic> diagnostics;
+
+        Symbol* addSymbol (SymbolKind kind, std::string name, Node* node);
+        const Type* getType (Type type);
+        const Type* getBasicType (std::string_view name);
+        const Type* getSlice (const Type* element);
+        const Type* getOptional (const Type* element);
+        const Type* getRange (const Type* element);
+
+    private:
+        SyntaxTree& m_tree;
+        std::deque<Symbol> m_symbols;
+        std::map<std::string, Type> m_types;
+    };
+
+    /** Whether a value of the type points into a memory context. */
+    bool holdsPointers (const Type* type);
+
+    /** Whether a value of the type contains a slice, whose elements can change. */
+    bool holdsSlices (const Type* type);
+
+    /** Finds what the names of a program mean and checks its types. */
+    void checkTypes (Program& program);
+
+    /** Finds the errors that each function can raise and checks the limits on them. */
+    void checkEffects (Program& program);
+
+    /** Writes a program without mistakes as C++. */
+    std::string emit (Program& program, const std::string& fileName);
+}

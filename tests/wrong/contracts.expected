@@ -1,0 +1,6 @@
+contracts.lev:2:12: error: there is nothing named 'result'
+contracts.lev:3:12: error: 'old' only works in 'ensures'
+contracts.lev:4:16: error: 'result' does not exist before the call
+contracts.lev:5:34: error: 'i' does not exist before the call
+contracts.lev:6:12: error: expected bool, but this is i64
+contracts.lev:8:16: error: 'visited' only works in an 'invariant', with the slice that its loop goes through

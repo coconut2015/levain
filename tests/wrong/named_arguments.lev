@@ -1,0 +1,13 @@
+fn resize(width: i64, height: i64)
+{
+}
+
+fn f()
+{
+  resize(800, 600)
+  resize(height: 600, width: 800)
+  resize(width: 800)
+  let width = 800
+  let height = 600
+  resize(width, height)
+}

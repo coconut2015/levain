@@ -1,0 +1,2 @@
+invariant_fault.lev:5: fault: this does not hold: invariant i != 4
+exit code 1

@@ -1,0 +1,7 @@
+fn f()
+{
+  let a = b
+  let c = a + 1
+  missing()
+  let d: Thing = 1
+}

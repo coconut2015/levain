@@ -1,0 +1,128 @@
+/*
+ * Copyright (c) 2026, Heng Yuan
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#include "program.hpp"
+
+#include <utility>
+
+namespace levain
+{
+    Symbol*
+    Program::addSymbol (SymbolKind kind, std::string name, Node* node)
+    {
+        m_symbols.push_back (Symbol{});
+        Symbol* symbol = &m_symbols.back ();
+        symbol->kind = kind;
+        symbol->name = std::move (name);
+        symbol->node = node;
+        return symbol;
+    }
+
+    const Type*
+    Program::getType (Type type)
+    {
+        std::string name = type.name;
+        return &m_types.emplace (std::move (name), std::move (type)).first->second;
+    }
+
+    const Type*
+    Program::getBasicType (std::string_view name)
+    {
+        static const Type BASIC_TYPES[] = {
+            {TypeKind::Nothing, "nothing"},    {TypeKind::None, "none"},
+            {TypeKind::Bool, "bool"},          {TypeKind::Str, "str"},
+            {TypeKind::Int, "i8", 8, true},    {TypeKind::Int, "i16", 16, true},
+            {TypeKind::Int, "i32", 32, true},  {TypeKind::Int, "i64", 64, true},
+            {TypeKind::Int, "u8", 8, false},   {TypeKind::Int, "u16", 16, false},
+            {TypeKind::Int, "u32", 32, false}, {TypeKind::Int, "u64", 64, false},
+            {TypeKind::Float, "f32", 32},      {TypeKind::Float, "f64", 64},
+        };
+        for (const Type& type : BASIC_TYPES)
+        {
+            if (type.name == name)
+            {
+                return &type;
+            }
+        }
+        return nullptr;
+    }
+
+    const Type*
+    Program::getSlice (const Type* element)
+    {
+        Type type{TypeKind::Slice, "[" + element->name + "]"};
+        type.element = element;
+        return getType (type);
+    }
+
+    const Type*
+    Program::getOptional (const Type* element)
+    {
+        Type type{TypeKind::Optional, element->name + "?"};
+        type.element = element;
+        return getType (type);
+    }
+
+    const Type*
+    Program::getRange (const Type* element)
+    {
+        Type type{TypeKind::Range, "range of " + element->name};
+        type.element = element;
+        return getType (type);
+    }
+
+    bool
+    holdsPointers (const Type* type)
+    {
+        return type->is (TypeKind::Str) || holdsSlices (type) ||
+               (type->is (TypeKind::Optional) && holdsPointers (type->element)) ||
+               (type->is (TypeKind::Struct) &&
+                [type] ()
+                {
+                    for (const Symbol* field : type->symbol->fields)
+                    {
+                        if (field->type != nullptr && holdsPointers (field->type))
+                        {
+                            return true;
+                        }
+                    }
+                    return false;
+                }());
+    }
+
+    bool
+    holdsSlices (const Type* type)
+    {
+        if (type->is (TypeKind::Slice))
+        {
+            return true;
+        }
+        if (type->is (TypeKind::Optional))
+        {
+            return holdsSlices (type->element);
+        }
+        if (type->is (TypeKind::Struct))
+        {
+            for (const Symbol* field : type->symbol->fields)
+            {
+                if (field->type != nullptr && holdsSlices (field->type))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+}

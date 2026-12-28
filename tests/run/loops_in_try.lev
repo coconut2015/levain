@@ -1,0 +1,22 @@
+fn main()
+{
+  for i in 0..4
+  {
+    try
+    {
+      if i == 1
+      {
+        continue
+      }
+      if i == 3
+      {
+        break
+      }
+      print(i)
+    }
+    finally
+    {
+      print("after", i)
+    }
+  }
+}
