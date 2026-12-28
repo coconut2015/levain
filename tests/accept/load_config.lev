@@ -1,0 +1,26 @@
+fn load_config(path: str) -> Config
+  fails only IOError
+{
+  use file = try open(path)
+
+  try
+  {
+    let text = file.read_all()
+    return parse_config(text)
+  }
+  catch error: ParseError
+  {
+    log_warning(error)
+    return default_config()
+  }
+  finally
+  {
+    record_load_attempt(path)
+  }
+}
+
+fn shutdown()
+  never fails
+  never modifies shared
+{
+}

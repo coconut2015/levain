@@ -1,0 +1,39 @@
+struct User
+{
+  name: str
+  age: i64?
+}
+
+fn find(users: [User], name: str) -> User?
+{
+  for user in users
+  {
+    if user.name == name
+    {
+      return user
+    }
+  }
+  return none
+}
+
+fn describe(user: User?) -> str
+{
+  if user == none
+  {
+    return "nobody"
+  }
+  let age = user.age
+  if age != none and age >= 18
+  {
+    return user.name + " is an adult"
+  }
+  return user.name
+}
+
+fn main()
+{
+  let users = [User(name: "Ada", age: 36), User(name: "Tim", age: none)]
+  print(describe(find(users, "Ada")))
+  print(describe(find(users, "Tim")))
+  print(describe(find(users, "Eve")))
+}

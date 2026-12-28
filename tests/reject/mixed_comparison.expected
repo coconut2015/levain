@@ -1,0 +1,1 @@
+mixed_comparison.lev:3:17: error: these comparisons cannot be chained; join them with 'and'

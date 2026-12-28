@@ -1,0 +1,109 @@
+File
+  Function expressions
+    Annotations
+    Parameters
+      Parameter user
+        Annotations
+        OptionalType
+          TypeName User
+      Parameter a
+        Annotations
+        TypeName i32
+    Result
+      TypeName bool
+    Contracts
+    Block
+      Let x
+        Binary -
+          Binary +
+            Number 1
+            Binary *
+              Number 2
+              Unary -
+                Name a
+          Number 3
+      Let y
+        Binary or
+          Binary and
+            Unary not
+              Compare ==
+                Name a
+                Number 1
+            Name b
+          Name c
+      Let z
+        Binary %
+          Binary *
+            Binary +
+              Number 1
+              Number 2
+            Number 0xff
+          Number 1_000
+      Let inside
+        CompareChain <=
+          Name low
+          Operator <=
+          Name x
+          Operator <
+          Name high
+      Let adults
+        Call
+          Member filter
+            Name people
+          Lambda p
+            Compare >=
+              Member age
+                Name p
+              Number 18
+      Let total
+        Binary +
+          Call
+            Name i64
+            Name a
+          Number 2.5
+      Let name
+        String "a \"quoted\" name // not a comment"
+      CallStatement
+        Call
+          Name resize
+          Argument width
+            Number 800
+          Argument height
+            Number 600
+      If
+        Compare ==
+          Name user
+          None
+        Block
+          Return
+            False
+        If
+          Compare >
+            Name x
+            Number 3
+          Block
+            CallStatement
+              TryCall
+                Call
+                  Name save
+                  Member name
+                    Name user
+          Block
+            Assign =
+              Name x
+              Number 1
+      While
+        Annotations
+        Exists v
+          Name queue
+          Member ready
+            Name v
+        Invariants
+        Block
+          If
+            Name done
+            Block
+              Break
+          Continue
+      Return
+        Name inside

@@ -1,0 +1,28 @@
+struct User
+{
+  name: str
+}
+
+fn f(user: User?) -> str
+{
+  return user.name
+}
+
+fn g(user: User?) -> str
+{
+  if user != none
+  {
+    print(user.name)
+  }
+  return user.name
+}
+
+fn h(number: i64) -> bool
+{
+  let mut maybe: i64? = 1
+  if maybe != none
+  {
+    let sum = maybe + 1
+  }
+  return number == none
+}

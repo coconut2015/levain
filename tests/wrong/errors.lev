@@ -1,0 +1,74 @@
+@error
+struct Broken
+{
+}
+
+@error
+struct Lost
+{
+  text: str
+}
+
+struct Plain
+{
+}
+
+fn inner()
+{
+  fail Broken()
+}
+
+fn middle()
+{
+  try inner()
+}
+
+fn outer()
+  never fails
+{
+  middle()
+}
+
+fn limited()
+  fails only Lost
+{
+  try middle()
+}
+
+fn unneeded()
+{
+  try quiet()
+  try
+  {
+    quiet()
+  }
+  catch Lost
+  {
+  }
+}
+
+fn quiet()
+{
+}
+
+fn cleanup()
+{
+  try
+  {
+    quiet()
+  }
+  finally
+  {
+    inner()
+  }
+}
+
+fn number() -> i64
+{
+  fail Broken()
+}
+
+fn nested() -> i64
+{
+  return 1 + number()
+}

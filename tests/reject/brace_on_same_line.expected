@@ -1,0 +1,1 @@
+brace_on_same_line.lev:1:8: error: unexpected '{', expecting a new line or '->'; a '{' goes on its own line

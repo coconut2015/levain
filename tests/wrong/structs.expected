@@ -1,0 +1,4 @@
+structs.lev:12:8: error: there is already something named 'Twice'
+structs.lev:9:3: error: there is already a field named 'a'
+structs.lev:1:8: error: 'Node' contains itself; use a slice for the inner ones
+structs.lev:19:3: error: an error outlives the memory of its function, so it cannot hold a slice

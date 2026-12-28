@@ -1,0 +1,3 @@
+unknown_names.lev:3:11: error: there is nothing named 'b'
+unknown_names.lev:5:3: error: there is no function named 'missing'
+unknown_names.lev:6:10: error: there is no type named 'Thing'

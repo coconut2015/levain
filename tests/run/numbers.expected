@@ -1,0 +1,7 @@
+-9223372036854775808 18446744073709551615
+255 10 3 -3 -1
+3 3 0.25
+254
+true false true
+numbers.lev:26: fault: the result of '-' does not fit
+exit code 1

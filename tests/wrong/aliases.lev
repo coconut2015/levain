@@ -1,0 +1,42 @@
+fn change(first: mut [i64], second: [i64])
+{
+  first[0] = second[0]
+}
+
+fn f(values: [i64], mine: mut [i64]) -> [i64]
+{
+  let mut a = values
+  let mut b = copy(values)
+  let c = b
+  change(first: b, second: b)
+  change(first: values, second: b)
+  return mine
+}
+
+struct Pair
+{
+  left: i64
+  right: i64
+}
+
+fn swap(left: mut i64, right: mut i64)
+{
+  let old_left = left
+  left = right
+  right = old_left
+}
+
+fn g()
+{
+  let mut n = 1
+  swap(left: n, right: n)
+  for value in [1, 2]
+  {
+    print(value)
+  }
+  let mut values = [1, 2]
+  for value in values
+  {
+    values[0] = value
+  }
+}

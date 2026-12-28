@@ -1,0 +1,10 @@
+fn f(n: i64) -> i64
+  requires result > 0
+  requires old(n) > 0
+  ensures  old(result) > 0
+  ensures  forall i in 0..n: old(i) > 0
+  requires n
+{
+  let result = visited(n)
+  return result
+}

@@ -1,0 +1,61 @@
+struct Report
+{
+  title: str
+  lines: [str]
+}
+
+fn make_report(count: i64) -> Report
+{
+  let mut longest = ""
+  @context(limit: 8MB)
+  {
+    let mut lines = array(count, "")
+    for i in 0..count
+    {
+      let mut line = "x"
+      for j in 0..i
+      {
+        line = line + "x"
+      }
+      lines[i] = line
+      if line.length > longest.length
+      {
+        longest = promote(line)
+      }
+    }
+    let report = Report(title: "report", lines: copy(lines_of(lines)))
+    return promote(report)
+  }
+}
+
+fn lines_of(lines: [str]) -> [str]
+{
+  return [lines[0], lines[lines.length - 1]]
+}
+
+fn sum_of_squares(count: i64) -> i64
+{
+  let mut total = 0
+  // the memory of each round is released at its end
+  for round in 0..count
+  {
+    @context
+    {
+      let mut squares = array(1000, 0)
+      for i in 0..squares.length
+      {
+        squares[i] = i * i
+      }
+      total += squares[round % 1000]
+    }
+  }
+  return total
+}
+
+fn main()
+{
+  let report = make_report(20)
+  let noise = make_report(30)
+  print(report.title, report.lines[0], report.lines[1].length, noise.lines.length)
+  print(sum_of_squares(20000))
+}

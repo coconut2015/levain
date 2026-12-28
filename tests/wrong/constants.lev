@@ -1,0 +1,10 @@
+const A: i64 = B
+const B: i64 = 1
+const C: i64 = f()
+const D: str = "a" + "b"
+const E: [i64] = [1]
+
+fn f() -> i64
+{
+  return A
+}

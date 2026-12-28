@@ -1,0 +1,4 @@
+constants.lev:1:16: error: a constant can only use those before it
+constants.lev:3:16: error: a constant can only use literals, operators and constants
+constants.lev:4:20: error: a constant str is a literal
+constants.lev:5:11: error: a constant is a number, a bool or a str

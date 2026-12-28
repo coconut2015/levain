@@ -1,0 +1,41 @@
+// The settings of a build: typed, and declared in one place.
+@config
+struct Build
+{
+  @default(false)
+  tracing: bool
+
+  @default(4096)
+  page_size: i64
+}
+
+// The portable version, which every platform can use.
+fn count_bits(value: u64) -> u64
+  ensures result <= 64
+{
+  return count_bits_slowly(value)
+}
+
+@when(target.arch == "x86_64" and target.has("popcnt"))
+@same_as(count_bits)
+fn count_bits_x86(value: u64) -> u64
+{
+  let mut count: u64 = 0
+
+  @unproven("uses an x86 instruction")
+  @asm(arch: "x86_64", input: value, output: count, clobbers: "flags")
+  {
+    popcnt {count}, {value}
+  }
+
+  return count
+}
+
+fn read_page(file: File) -> [u8]
+{
+  if build.tracing
+  {
+    log("reading a page")
+  }
+  return file.read(build.page_size)
+}

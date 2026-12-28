@@ -1,0 +1,53 @@
+File
+  Function load_config
+    Annotations
+    Parameters
+      Parameter path
+        Annotations
+        TypeName str
+    Result
+      TypeName Config
+    Contracts
+      FailsOnly
+        TypeName IOError
+    Block
+      Use file
+        TryCall
+          Call
+            Name open
+            Name path
+      Try
+        Block
+          Let text
+            Call
+              Member read_all
+                Name file
+          Return
+            Call
+              Name parse_config
+              Name text
+        Catch error
+          TypeName ParseError
+          Block
+            CallStatement
+              Call
+                Name log_warning
+                Name error
+            Return
+              Call
+                Name default_config
+        Finally
+          Block
+            CallStatement
+              Call
+                Name record_load_attempt
+                Name path
+  Function shutdown
+    Annotations
+    Parameters
+    Result
+    Contracts
+      Never fails
+      Never modifies
+        Name shared
+    Block

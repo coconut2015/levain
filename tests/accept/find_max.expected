@@ -1,0 +1,59 @@
+File
+  Function find_max
+    Annotations
+    Parameters
+      Parameter values
+        Annotations
+        SliceType
+          TypeName i64
+    Result
+      TypeName i64
+    Contracts
+      Requires
+        Compare >
+          Member length
+            Name values
+          Number 0
+      Ensures
+        Compare in
+          Name result
+          Name values
+      Ensures
+        ForAll v
+          Name values
+          Compare <=
+            Name v
+            Name result
+    Block
+      Let best
+        Mutable
+        Index
+          Name values
+          Number 0
+      For value
+        Annotations
+        Name values
+        Invariants
+          Invariant
+            Compare in
+              Name best
+              Name values
+          Invariant
+            ForAll v
+              Call
+                Name visited
+                Name values
+              Compare <=
+                Name v
+                Name best
+        Block
+          If
+            Compare >
+              Name value
+              Name best
+            Block
+              Assign =
+                Name best
+                Name value
+      Return
+        Name best

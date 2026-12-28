@@ -1,0 +1,20 @@
+struct Node
+{
+  next: Node?
+}
+
+struct Twice
+{
+  a: i64
+  a: i64
+}
+
+struct Twice
+{
+}
+
+@error
+struct Bad
+{
+  values: [i64]
+}

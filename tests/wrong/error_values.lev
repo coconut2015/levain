@@ -1,0 +1,19 @@
+@error
+struct Lost
+{
+  text: str
+}
+
+struct Plain
+{
+}
+
+fn plain(name: str)
+{
+  fail Plain()
+}
+
+fn dynamic(name: str)
+{
+  fail Lost(name + "!")
+}

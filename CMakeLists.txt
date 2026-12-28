@@ -1,0 +1,56 @@
+cmake_minimum_required (VERSION 3.20)
+
+project (levain LANGUAGES CXX)
+
+set (CMAKE_CXX_STANDARD 17)
+set (CMAKE_CXX_STANDARD_REQUIRED ON)
+set (CMAKE_CXX_EXTENSIONS OFF)
+
+# cookcc-cpp, installed: -DCMAKE_PREFIX_PATH=<dir>. It also needs -DCOOKCC_JAR=<jar>.
+find_package (cookcc-cpp REQUIRED)
+
+# CookMem, header-only: from -DCOOKMEM_DIR=<checkout>, or else from GitHub
+set (COOKMEM_DIR "" CACHE PATH "A checkout of CookMem")
+include (FetchContent)
+if (COOKMEM_DIR)
+    FetchContent_Declare (cookmem SOURCE_DIR "${COOKMEM_DIR}")
+else ()
+    FetchContent_Declare (cookmem
+        GIT_REPOSITORY https://github.com/coconut2015/cookmem
+        GIT_TAG 2b45135884a1457d59dd15d73ad99e285c340b11)
+endif ()
+FetchContent_MakeAvailable (cookmem)
+
+add_executable (levain
+    src/effect_checker.cpp
+    src/emitter.cpp
+    src/main.cpp
+    src/node.cpp
+    src/parser.cpp
+    src/program.cpp
+    src/type_checker.cpp)
+target_link_libraries (levain PRIVATE cookmem::cookmem)
+
+# the compiler that "levain build" uses, unless the environment variable CXX names another
+target_compile_definitions (levain PRIVATE LEVAIN_CXX="${CMAKE_CXX_COMPILER}")
+
+# The programs that levain makes need its runtime, which has CookMem built in. The headers are kept
+# next to levain, so that it works without the sources of either.
+add_custom_command (TARGET levain POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/runtime"
+            "$<TARGET_FILE_DIR:levain>/include/levain"
+    COMMAND "${CMAKE_COMMAND}" -E copy_directory "${cookmem_SOURCE_DIR}/include"
+            "$<TARGET_FILE_DIR:levain>/include/levain")
+set_property (TARGET levain APPEND PROPERTY LINK_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/runtime/levain_runtime.hpp")
+install (TARGETS levain DESTINATION bin)
+install (DIRECTORY runtime/ "${cookmem_SOURCE_DIR}/include/" DESTINATION include/levain)
+if (NOT MSVC)
+    target_compile_options (levain PRIVATE -Wall -Wextra -fno-strict-aliasing)
+endif ()
+
+# writes src/levain_parser.hpp, which src/grammar.hpp names and includes
+cookcc_generate (TARGET levain GRAMMAR src/grammar.hpp SOURCES src/parser.cpp)
+
+enable_testing ()
+add_subdirectory (tests)
