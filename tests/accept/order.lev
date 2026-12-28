@@ -1,0 +1,40 @@
+// Annotations on fields, blocks and loops.
+
+struct Order
+{
+  @Bounded(1, 1000)
+  qty: i64
+
+  /// The number that the customer sees.
+  @Json("order_id")
+  id: u64
+  note: str?
+}
+
+@no_alloc
+fn process(@Sorted orders: [Order], n: i32) -> i64
+{
+  let mut total: i64 = 0
+
+  @context(limit: 64MB)
+  {
+    @parallel(reduce: +)
+    for order in orders
+    {
+      total += order.qty
+    }
+
+    @simd
+    for i in 0..n
+    {
+      out[i] = a[i] * b[i]
+    }
+  }
+
+  @unproven("vendor C library")
+  {
+    legacy_call(buffer)
+  }
+
+  return total
+}

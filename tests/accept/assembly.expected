@@ -1,0 +1,37 @@
+File
+  Function count_bits
+    Annotations
+    Parameters
+      Parameter value
+        Annotations
+        TypeName u64
+    Result
+      TypeName u64
+    Contracts
+      Ensures
+        Compare <=
+          Name result
+          Number 64
+    Block
+      Let count
+        Mutable
+        TypeName u64
+        Number 0
+      Assembly
+        Annotations
+          Annotation unproven
+            String "uses an x86 instruction"
+        Operands
+          Argument arch
+            String "x86_64"
+          Argument input
+            Name value
+          Argument output
+            Name count
+          Argument clobbers
+            String "flags"
+        Instruction // braces stand for the operands
+        Instruction popcnt {count}, {value}
+        Instruction vaddps zmm0 {k1}, zmm1, zmm2   ; not Levain
+      Return
+        Name count

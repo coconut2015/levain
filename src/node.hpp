@@ -1,0 +1,71 @@
+/*
+ * Copyright (c) 2026, Heng Yuan
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#pragma once
+
+#include <ostream>
+#include <string_view>
+
+namespace levain
+{
+    /** A piece of the source text, and where it starts. Lines and columns count from 1. */
+    struct Lexeme
+    {
+        std::string_view text;
+        int line = 0;
+        int column = 0;
+    };
+
+    // clang-format off
+#define LEVAIN_NODE_KINDS(X)                                                                       \
+    X (File) X (Function) X (Struct) X (Field) X (Doc) X (Annotations) X (Annotation)              \
+    X (Parameters) X (Parameter) X (Mutable) X (Result)                                            \
+    X (Contracts) X (Requires) X (Ensures) X (FailsOnly) X (Never) X (Invariants) X (Invariant)    \
+    X (TypeName) X (SliceType) X (OptionalType)                                                    \
+    X (Block) X (Let) X (Use) X (Assign) X (CallStatement) X (Return) X (Break) X (Continue)       \
+    X (If) X (For) X (While) X (Try) X (Catch) X (Finally)                                         \
+    X (Lambda) X (ForAll) X (Exists) X (Binary) X (Unary) X (Compare) X (CompareChain)               \
+    X (Range) X (TryCall) X (Assembly) X (Operands) X (Instruction)                                \
+    X (Call) X (Argument) X (Operator) X (Index) X (Member)                                        \
+    X (Name) X (Number) X (Size) X (String) X (True) X (False) X (None)
+    // clang-format on
+
+    enum class NodeKind
+    {
+#define LEVAIN_KIND(name) name,
+        LEVAIN_NODE_KINDS (LEVAIN_KIND)
+#undef LEVAIN_KIND
+    };
+
+    /**
+     * A node of the syntax tree.
+     *
+     * Nodes are allocated from the memory context of a SyntaxTree and are released with it all at
+     * once, without calling destructors. So a node only holds pointers into the same tree.
+     */
+    struct Node
+    {
+        NodeKind kind;
+        Lexeme lexeme;
+        Node* firstChild = nullptr;
+        Node* lastChild = nullptr;
+        Node* next = nullptr;
+    };
+
+    std::string_view getKindName (NodeKind kind);
+
+    /** Writes a node and everything below it, one node per line. */
+    void print (std::ostream& out, const Node* node, int depth = 0);
+}

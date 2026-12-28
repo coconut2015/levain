@@ -1,0 +1,1 @@
+block_on_one_line.lev:4:5: error: unexpected 'b', expecting a new line; each statement goes on its own line

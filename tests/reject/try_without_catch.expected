@@ -1,0 +1,1 @@
+try_without_catch.lev:3:3: error: this 'try' block has no 'catch' or 'finally'
