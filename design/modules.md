@@ -384,13 +384,24 @@ so that `levain query` still answers, and says so.
 | After a file, the facts of its functions are compared with those before | If they are the same, no other file is touched. Otherwise the callers are checked again, and so on |
 | Facts of functions that call each other in a circle are found from nothing, never from the old entries | Otherwise two old facts could justify each other after the reason for both is gone |
 
-**When the values of an enum change, the database gives each `switch` over it**, in all files and modules of
-the program. The compiler prints a note for each one that has no case for a new value and no `default`. It is
-a note and no error, since `switch` has no rules of its own in [syntax.md](syntax.md).
+**When an enum gets a new value, every `switch` over it is listed**, in all files and modules of the program,
+also if it has a `default`. The compiler cannot know why a `switch` is there, and whether its `default` is
+right for the new value. So each one has to be looked at, by the AI or by a person. The list says for each
+what happens with the new value now:
+
+```
+bank:Color has the new value YELLOW. Look at each 'switch' over it:
+bank/src/Report.lev:42: no case, so nothing happens
+bank/src/Light.lev:17: goes to 'default'
+```
+
+These are notes and no errors, since `switch` has no rules of its own in [syntax.md](syntax.md). They come
+once, from the check that sees the change. `levain query switches bank:Color` gives the list at any time. A
+value that is removed or gets another name needs no list, since each use of it is an error.
 
 **The size is no problem.** A test had made-up data for a program of a million lines, with 5 million uses of
 names and 5000 switches. The database had 212 MB, and the switches were less than 1 MB of it. The switches
-without a value were found in less than a millisecond, and a file was replaced in 4 milliseconds. For this,
+of one enum were found in less than a millisecond, and a file was replaced in 4 milliseconds. For this,
 each full name is stored once, and the other tables have its number.
 
 SQLite fits: one file, safe when two builds run at once, and it answers questions such as "who calls
@@ -406,7 +417,7 @@ levain query module bank                     # all of that for what is public
 levain query callers bank:Account.withdraw
 levain query errors bank:Main.main           # each error and the way it takes
 levain query unproved
-levain query switches bank:Color             # each switch over an enum, and the values it leaves out
+levain query switches bank:Color             # each switch over an enum, and what it does with each value
 levain query impact bank:Account.withdraw    # what a change of its contract touches
 ```
 
