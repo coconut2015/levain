@@ -90,7 +90,8 @@ capital first is a type, as `T` and `Account`.
 
 - **The type comes first**, also for fields, parameters and results: `int64 total`, `Account[]
   accounts`.
-- Each declaration has its type. There is no `auto`, so a reviewer never has to work one out.
+- **Decided:** each declaration has its type. There is no `auto`: AI writes the type, and a reviewer never
+  has to look it up.
 - `void` is the result of a function that has none.
 - **`T[]` is called an array.** The documents of today say slice, but that is a view of another array in Go
   and Rust, and a `T[]` owns its elements.
@@ -293,7 +294,8 @@ work out which change comes first. The header of a `for` is the one place with t
 
 **Proposed:**
 
-- `for (... in ...)` goes through an array. Classes that hold others come with templates.
+- `for (... in ...)` goes through an array, or through a class with the interface `Iterable`. That is in
+  section 9.
 - `a > b ? a : b` is new. Both sides have the same type, and there is no `?:` inside of another one. It
   is mostly for contracts, which are one expression.
 
@@ -588,6 +590,102 @@ in `std::function<bool (T, T)>`. It never changes, so it has no `const`.
 A lambda is one expression and shows its types. It can use what is around it, but not change it. It
 cannot be stored, so it is always known which function is called, and it can be inlined.
 
+### Interfaces
+
+**Decided:** a class says with an annotation that it has an interface.
+
+**Proposed:** an interface is a file of its own, with functions that have no body:
+
+```
+template <T>
+public interface Iterator
+{
+    bool hasNext () const
+
+    T next ()
+        requires this.hasNext ()
+}
+```
+
+```
+template <T>
+public interface Iterable
+{
+    Iterator<T> iterator () const
+}
+```
+
+```
+@implements (Iterable<T>)
+template <T>
+public class Queue
+{
+    ...
+
+    public QueueIterator<T> iterator () const
+    {
+        return QueueIterator (queue: this, position: 0)
+    }
+}
+```
+
+- **It is a promise that the compiler checks**, and nothing else. There is no inheritance, and each call
+  still has one target that is known when compiling. So it costs nothing when the program runs.
+- If a function is missing or different, the error is at the class, not inside of a template that uses it.
+- The contracts of the interface hold for each class that has it.
+- All functions of an interface are public, so they have no `public`.
+- An interface is not the type of a variable. As a result in another interface, it stands for any class that
+  has it: `QueueIterator<T>` for `Iterator<T>`.
+- One array cannot hold objects of several classes with the same interface. A variant is for that.
+
+### Iterators
+
+**Decided:** they are used as in Java:
+
+```
+QueueIterator<int64> iter = queue.iterator ()
+while (iter.hasNext ())
+{
+    const int64 value = iter.next ()
+    ...
+}
+```
+
+`for (const int64 value in queue)` does the same.
+
+**Proposed:** an iterator has its container as a `const` field:
+
+```
+@implements (Iterator<T>)
+template <T>
+public class QueueIterator
+{
+    const Queue<T> queue
+    int64 position
+
+    public bool hasNext () const
+    {
+        return this.position < this.queue.items.length
+    }
+
+    public T next ()
+    {
+        const int64 current = this.position
+        ++this.position
+        return copy (this.queue.items[current])
+    }
+}
+```
+
+- **As long as `iter` is in use, `queue` cannot change**, and `iter` cannot outlive it. The field is no copy,
+  so there are two names for the queue, which is only safe if neither can change it. In C++ a change is a
+  bug that nobody sees, and in Java a `ConcurrentModificationException`. Here it is an error of the
+  compiler: `queue.add (5)` inside of the loop above.
+- The same rule holds for every object with a `const` field that is no copy. Across modules it needs what a
+  result can point to, which is a part of the interface in [modules.md](modules.md).
+- An array works in `for` directly, without an iterator. So it is proved as well as today.
+- A loop over an `Iterable` can run forever, as far as the compiler knows. So it counts as a `while`.
+
 ### Special versions
 
 A version for one type, for example with SIMD, has to be proved to do the same as the general one, or it
@@ -681,15 +779,16 @@ Annotations of the language are lower case: `@context (limit: 64MB)`, `@test`, `
 
 A prototype of this grammar for Bison has no conflicts. It has types first, `T[]`, `T[SIZE]`, `T?`,
 `?:`, templates, `Queue<Queue<int64>>`, lambdas, both meanings of `&`, `switch`, `try`, classes as
-arguments, annotations, enums, variants, `for const`, and the `for` of C++, also in `forall`. It works because the letters of a name tell
-types from values.
+arguments, annotations, enums, variants, interfaces, `for const`, and the `for` of C++, also in
+`forall`. It works because the letters of a name tell types from values.
 
 It does not have contracts such as `fails only` and `invariant`, or where a line can be broken. CookCC
 has its own tables, so its parser has to show it again before any program is changed.
 
 ## Not designed yet
 
-- What several classes have in common, without inheritance. Templates cover most of it.
+- How a template asks for an interface, such as a `T` that is `Comparable`
+- How `next ()` can hand out a large element for reading, without the `copy`
 - Handles, for graphs and objects that others also refer to
 - Maps, sets, files and the rest of a standard library
 - Characters, and going through a text
@@ -706,7 +805,7 @@ has its own tables, so its parser has to show it again before any program is cha
 4. **Modules**, as in [modules.md](modules.md). A program in a single file can have several classes
    until then and after.
 5. **Variants**
-6. **Templates and lambdas**
+6. **Templates and lambdas**, then interfaces and iterators
 7. **Constants computed by the compiler, `if const`, and annotations**, with the calculator as the test
 
 ## Questions

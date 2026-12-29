@@ -67,8 +67,8 @@ below the source directory, without `.lev`:
 
 **A file is one class, with the same name.** There are no two classes in a file and none inside another
 one, also not for errors or for small classes that only one other needs. So a class is always found by
-its name, and a change of it is a change of one file. The same holds for annotations, enums and
-variants.
+its name, and a change of it is a change of one file. The same holds for annotations, enums,
+variants and the `interface` of [syntax.md](syntax.md), which is not the interface of a module below.
 
 **Every function is in a class.** One that works on an object is a method. One that does not is
 `static`, as in C++ and Java, and is called with the name of its class.
@@ -568,7 +568,7 @@ Made:
 - **Tests see everything in their module**, also what is private, since they are the tests of that
   module.
 - **The directory is part of the name**, as in `bank:transfer/Limits`.
-- **A file is one class, annotation, enum or variant**, and nothing is inside another one.
+- **A file is one class, annotation, enum, variant or `interface`**, and nothing is inside another one.
 - **Every function is in a class.**
 - **The database is SQLite.**
 - **The module file is TOML**, named `module.toml`.
