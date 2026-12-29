@@ -1,44 +1,49 @@
-// [context]
-fn longest_line(count: i64) -> str
-    requires 0 <= count <= 100
+class MemoryExample
 {
-    let mut longest = ""
-    @context(limit: 8MB)
+    // [context]
+    static const String longestLine (const int64 count)
+        requires 0 <= count
+        requires count <= 100
     {
-        let mut line = "*"
-        for i in 0..count
+        String longest = ""
+        @context (limit: 8MB)
         {
-            line = line + "*"
-            if line.length > longest.length
+            String line = "*"
+            for (int64 i = 0; i < count; ++i)
             {
-                longest = promote(line)
+                line = String.concat (line, "*")
+                if (line.byteLength > longest.byteLength)
+                {
+                    longest = promote (line)
+                }
             }
         }
+        return longest
     }
-    return longest
-}
-// [context end]
+    // [context end]
 
-// [append]
-fn evens(limit: i64) -> [i64]
-    requires 0 <= limit <= 1000
-    ensures  forall n in result: n % 2 == 0
-{
-    let mut found: [i64] = []
-    for n in 0..limit
-        invariant forall k in 0..found.length: found[k] % 2 == 0
+    // [append]
+    static int64[] evens (const int64 limit)
+        requires 0 <= limit
+        requires limit <= 1000
+        ensures forall (const int64 n in result) n % 2 == 0
     {
-        if n % 2 == 0
+        int64[] found = []
+        for (int64 n = 0; n < limit; ++n)
+            invariant forall (int64 k = 0; k < found.length; ++k) found[k] % 2 == 0
         {
-            append(&found, n)
+            if (n % 2 == 0)
+            {
+                found.append (n)
+            }
         }
+        return found
     }
-    return found
-}
-// [append end]
+    // [append end]
 
-fn main()
-{
-    print(longest_line(5))
-    print(evens(10).length)
+    static void main ()
+    {
+        print (MemoryExample.longestLine (5))
+        print (MemoryExample.evens (10).length)
+    }
 }

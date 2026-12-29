@@ -1,7 +1,10 @@
-fn f()
+class Test
 {
-    @asm
+    static void f ()
     {
-        nop
+        @asm
+        {
+            nop
+        }
     }
 }

@@ -8,6 +8,7 @@ as much as it can and checks the rest while the program runs.
 .. literalinclude:: ../tests/docs/first.lev
    :start-after: // [largest]
    :end-before: // [largest end]
+   :dedent: 4
 
 ``levain check`` proves all of this function: the result is one of the values,
 none is larger, and no index is ever out of bounds.
@@ -17,8 +18,8 @@ none is larger, and no index is ever out of bounds.
    there.
 
 **Nothing is hidden.**
-   There are no implicit conversions, no null and no silent overflow. One
-   statement stands on each line.
+   There are no implicit conversions and no silent overflow, and only a value
+   marked with ``?`` can be ``null``. One statement stands on each line.
 
 **Memory without a garbage collector.**
    Memory belongs to a context and is released all at once. A value that would
@@ -28,6 +29,8 @@ none is larger, and no index is ever out of bounds.
 **Prove, or try quickly.**
    ``--no-proof`` skips the proofs for a quick try. The program does the same
    either way.
+
+:doc:`getting-started/ideas` explains why the language is the way it is.
 
 Status
 ------
@@ -45,6 +48,7 @@ Levain is licensed under the `Apache License 2.0
 
    getting-started/installation
    getting-started/first-program
+   getting-started/ideas
 
 .. toctree::
    :maxdepth: 2

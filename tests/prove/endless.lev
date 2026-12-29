@@ -1,22 +1,25 @@
-fn spin(n: i64) -> i64
-    ensures result != result
+class Endless
 {
-    let mut i = n
-    while i != 0
+    static const int64 spin (const int64 n)
+        ensures result != result
     {
-        i = i
+        int64 i = n
+        while (i != 0)
+        {
+            i = i
+        }
+        return Endless.spin (n)
     }
-    return spin(n)
-}
 
-fn main()
-{
-    let values = [1, 2]
-    let mut i = 0
-    while i < 1
-        invariant spin(1) == 1
+    static void main ()
     {
-        i += 1
+        const int64[] values = [1, 2]
+        int64 i = 0
+        while (i < 1)
+            invariant Endless.spin (1) == 1
+        {
+            ++i
+        }
+        print (values[i + 5])
     }
-    print(values[i + 5])
 }

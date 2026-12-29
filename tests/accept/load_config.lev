@@ -1,26 +1,29 @@
-fn load_config(path: str) -> Config
-    fails only IOError
+class LoadConfig
 {
-    use file = try open(path)
+    static Config loadConfig (const String path)
+        fails only IoError
+    {
+        const File file = try File.open (path)
 
-    try
-    {
-        let text = file.read_all()
-        return parse_config(text)
+        try
+        {
+            const String text = file.readAll ()
+            return LoadConfig.parseConfig (text)
+        }
+        catch (const ParseError error)
+        {
+            LoadConfig.logWarning (error)
+            return LoadConfig.defaultConfig ()
+        }
+        finally
+        {
+            LoadConfig.recordLoadAttempt (path)
+        }
     }
-    catch error: ParseError
-    {
-        log_warning(error)
-        return default_config()
-    }
-    finally
-    {
-        record_load_attempt(path)
-    }
-}
 
-fn shutdown()
-    never fails
-    never modifies shared
-{
+    static void shutdown ()
+        never fails
+        never modifies shared
+    {
+    }
 }

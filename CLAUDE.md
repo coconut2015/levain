@@ -9,7 +9,8 @@ rules for changes, and where the language is going.
 | File | What it does |
 |---|---|
 | `src/grammar.hpp` | Lexer and parser, as a class for cookcc-cpp. `src/levain_parser.hpp` is generated. |
-| `src/type_checker.cpp` | Names, types, one owner for slices that change, and the escape check |
+| `src/style.cpp` | The spaces, after the parser |
+| `src/type_checker.cpp` | Names, types, `const`, one owner for arrays that change, and the escape check |
 | `src/effect_checker.cpp` | Which errors a function can raise, `fails only`, `never` |
 | `src/prover.cpp` | Turns checks into questions for Z3 |
 | `src/emitter.cpp` | Writes C++ |
@@ -21,7 +22,7 @@ rules for changes, and where the language is going.
   removes a check that can never fail. Everything else is still checked at run time.
 - **When in doubt, the prover says "not proved"** and the checker says no. A program that is rejected
   is an annoyance; a wrong proof is a bug that nobody sees.
-- **The prover treats slices as plain values.** That is right only because a slice that can change has
+- **The prover treats arrays as plain values.** That is right only because an array that can change has
   one name. A new feature that allows a second name breaks the proofs.
 - **Nothing outlives its `@context` block** without `promote`.
 - The parser uses `ecs` tables: the compressed ones of CookCC 1.0 make parsers from cookcc-cpp loop
@@ -29,12 +30,15 @@ rules for changes, and where the language is going.
 
 ## Decisions about the language
 
+- C and C++ are the model, with the names of Java and a little from Rust.
+  `docs_src/getting-started/ideas.rst` has the ideas behind the language. `design/syntax.md` has all decisions.
 - One statement on each line, also in examples. Opening braces go on their own line. Indent by 4
-  spaces, never with tabs.
+  spaces, never with tabs. The compiler enforces the style.
+- What is not `const` can change, and a call marks it with `&`. A missing `const` is an error.
 - The compiler infers facts, and people write limits. So errors are never declared, but `fails only`
   enforces them.
 - Tedious to write is fine, since AI writes it. Tedious to read is not.
-- No implicit conversions, not even safe ones. No null. No preprocessor.
+- No implicit conversions, not even safe ones. No hidden copies. `null` only for a `T?`. No preprocessor.
 - Errors are expected and can be caught. Faults are mistakes and end the task.
 - Lambdas are one expression. Longer ones are named local functions.
 
@@ -46,12 +50,15 @@ Look at the difference after `LEVAIN_UPDATE_GOLDEN=1`; do not just accept it.
 
 ## Next
 
-1. A review for soundness by another model, before the language grows
-2. Generics and proved specialization (`specialize sum<i32>` with `proves same_as sum`)
-3. Modules
-4. Going over a context limit as an error that can be caught
-5. Tasks that share nothing: each has its own context, and sending a value hands over its memory
-6. Platform settings (`@config`, `@when`) and `@asm`, which are parsed but not supported
-7. Code queries: the compiler answers questions such as who calls a function
+The steps at the end of `design/syntax.md`, and those of `design/modules.md` within them. The first one,
+the new form of what exists, is done. Next are facts in place of bodies, passing without copies, and then
+`?:`, bit operations, `enum` and `switch`.
 
-Not designed yet: changing cyclic data safely, freeing one object early, and interfaces.
+After them:
+
+1. Proved specialization (`specialize sum<int32>` with `proves same_as sum`)
+2. Going over a context limit as an error that can be caught
+3. Tasks that share nothing: each has its own context, and sending a value hands over its memory
+4. Platform settings (`@config`, `@when`) and `@asm`, which are parsed but not supported
+
+Not designed yet: changing cyclic data safely, and freeing one object early.

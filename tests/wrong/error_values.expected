@@ -1,2 +1,2 @@
-error_values.lev:13:5: error: 'Plain' is not an error; mark the struct '@error'
-error_values.lev:18:20: error: an error outlives the memory of its function, so its text has to be a literal
+error_values.lev:15:9: error: 'Plain' is not an error; mark the class '@error'
+error_values.lev:20:27: error: an error outlives the memory of its function, so its text has to be a literal

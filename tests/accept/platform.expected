@@ -1,5 +1,5 @@
 File
-  Struct Build
+  Class Build
     Annotations
       Annotation config
     Field tracing
@@ -7,93 +7,96 @@ File
         Annotation default
           False
       TypeName bool
-    Field page_size
+    Field pageSize
       Annotations
         Annotation default
           Number 4096
-      TypeName i64
-  Function count_bits
+      TypeName int64
+  Class Platform
     Annotations
-    Parameters
-      Parameter value
-        Annotations
-        TypeName u64
-    Result
-      TypeName u64
-    Contracts
-      Ensures
-        Compare <=
-          Name result
-          Number 64
-    Block
-      Return
-        Call
-          Name count_bits_slowly
-          Name value
-  Function count_bits_x86
-    Annotations
-      Annotation when
-        Binary and
-          Compare ==
-            Member arch
-              Name target
-            String "x86_64"
+    Function countBits static
+      Annotations
+      Parameters
+        Parameter value const
+          Annotations
+          TypeName uint64
+      Result const
+        TypeName uint64
+      Contracts
+        Ensures
+          Compare <=
+            Name result
+            Number 64
+      Block
+        Return
           Call
-            Member has
-              Name target
-            String "popcnt"
-      Annotation same_as
-        Name count_bits
-    Parameters
-      Parameter value
-        Annotations
-        TypeName u64
-    Result
-      TypeName u64
-    Contracts
-    Block
-      Let count
-        Mutable
-        TypeName u64
-        Number 0
-      Assembly
-        Annotations
-          Annotation unproven
-            String "uses an x86 instruction"
-        Operands
-          Argument arch
-            String "x86_64"
-          Argument input
+            Member countBitsSlowly
+              TypeName Platform
             Name value
-          Argument output
-            Name count
-          Argument clobbers
-            String "flags"
-        Instruction popcnt {count}, {value}
-      Return
-        Name count
-  Function read_page
-    Annotations
-    Parameters
-      Parameter file
-        Annotations
-        TypeName File
-    Result
-      SliceType
-        TypeName u8
-    Contracts
-    Block
-      If
-        Member tracing
-          Name build
-        Block
-          CallStatement
+    Function countBitsX86 static
+      Annotations
+        Annotation when
+          Binary and
+            Compare ==
+              Member arch
+                Name target
+              String "x86_64"
             Call
-              Name log
-              String "reading a page"
-      Return
-        Call
-          Member read
-            Name file
-          Member page_size
+              Member has
+                Name target
+              String "popcnt"
+        Annotation sameAs
+          Name countBits
+      Parameters
+        Parameter value const
+          Annotations
+          TypeName uint64
+      Result const
+        TypeName uint64
+      Contracts
+      Block
+        Let count
+          TypeName uint64
+          Number 0
+        Assembly
+          Annotations
+            Annotation unproven
+              String "uses an x86 instruction"
+          Operands
+            Argument arch
+              String "x86_64"
+            Argument input
+              Name value
+            Argument output
+              Name count
+            Argument clobbers
+              String "flags"
+          Instruction popcnt {count}, {value}
+        Return
+          Name count
+    Function readPage static
+      Annotations
+      Parameters
+        Parameter file const
+          Annotations
+          TypeName File
+      Result
+        SliceType
+          TypeName uint8
+      Contracts
+      Block
+        If
+          Member tracing
             Name build
+          Block
+            CallStatement
+              Call
+                Member log
+                  TypeName Platform
+                String "reading a page"
+        Return
+          Call
+            Member read
+              Name file
+            Member pageSize
+              Name build

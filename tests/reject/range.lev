@@ -1,0 +1,9 @@
+class Test
+{
+    static void f ()
+    {
+        for (const int64 i in 0..3)
+        {
+        }
+    }
+}

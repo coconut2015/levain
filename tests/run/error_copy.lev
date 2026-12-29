@@ -1,30 +1,33 @@
 @error
-struct Broken
+class Broken
 {
-    text: str
+    const String text
 }
 
-fn work()
+class ErrorCopy
 {
-    @context
-    {
-        let problem = Broken("a literal that is long enough to be seen")
-        fail copy(problem)
-    }
-}
-
-fn main()
-{
-    try
-    {
-        work()
-    }
-    catch problem: Broken
+    static void work ()
     {
         @context
         {
-            let other = array(200, 6148914691236517205)
-            print(problem.text, other.length)
+            const Broken problem = Broken ("a literal that is long enough to be seen")
+            fail copy (problem)
+        }
+    }
+
+    static void main ()
+    {
+        try
+        {
+            ErrorCopy.work ()
+        }
+        catch (const Broken problem)
+        {
+            @context
+            {
+                const int64[] other = array (200, 6148914691236517205)
+                print (problem.text, other.length)
+            }
         }
     }
 }

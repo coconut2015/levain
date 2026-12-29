@@ -1,5 +1,8 @@
-fn main()
+class Test
 {
-    let mut n = 1
-    let values = [n, &n]
+    static void f ()
+    {
+        int64 n = 1
+        const int64[] values = [n, &n]
+    }
 }

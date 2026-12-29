@@ -1,2 +1,5 @@
-fn f() {
+class Test
+{
+    static void f () {
+    }
 }

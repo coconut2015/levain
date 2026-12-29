@@ -1,1 +1,1 @@
-mixed_comparison.lev:3:19: error: these comparisons cannot be chained; join them with 'and'
+mixed_comparison.lev:5:30: error: one comparison compares two values; write 'a < b and b < c'

@@ -1,0 +1,112 @@
+/// What is known about a loop that counts, and what is not.
+class Counting
+{
+    static const int64 sum (const int64[] values)
+        never faults
+    {
+        int64 total = 0
+        for (int64 i = 0; i < values.length; ++i)
+        {
+            total = int64.wrappingAdd (total, values[i])
+        }
+        for (int64 i = values.length - 1; i >= 0; --i)
+        {
+            total = int64.wrappingAdd (total, values[i])
+        }
+        return total
+    }
+
+    static const int64 lastIndex (const int64 count)
+        requires 0 <= count
+        ensures  result == count
+        never faults
+    {
+        int64 seen = 0
+        for (int64 i = 0; i < count; ++i)
+            invariant seen == i
+        {
+            seen = i + 1
+        }
+        return seen
+    }
+
+    // everything below is wrong or not known
+
+    // each element exists, but the last step could go over the highest number
+    static const int64 everySecond (const int64[] values)
+    {
+        int64 total = 0
+        for (int64 i = 1; i < values.length; i += 2)
+        {
+            total = int64.wrappingAdd (total, values[i])
+        }
+        return total
+    }
+
+    static void changesCounter (const int64[] values)
+    {
+        for (int64 i = 0; i < values.length; ++i)
+        {
+            i -= 2
+            print (values[i + 1])
+        }
+    }
+
+    static const int64 changesEnd (const int64 count)
+        requires 0 <= count
+        ensures  result <= count
+    {
+        int64 end = count
+        int64 seen = 0
+        for (int64 i = 0; i < end; ++i)
+            invariant seen == i
+        {
+            seen = i + 1
+            end = 5
+        }
+        return seen
+    }
+
+    static const int64 bigSteps (const int64 count)
+        requires 0 <= count
+        requires count <= 100
+        ensures  result <= count
+    {
+        int64 seen = 0
+        for (int64 i = 0; i < count; i += 2)
+            invariant seen == i
+        {
+            seen = i + 2
+        }
+        return seen
+    }
+
+    static void grows (int64[] values)
+        ensures values.length == old (values.length)
+    {
+        for (int64 i = 0; i < values.length and i < 10; ++i)
+        {
+            values.append (values[i])
+        }
+    }
+
+    static const int64 includesEnd (const int64[] values)
+    {
+        int64 total = 0
+        for (int64 i = 0; i <= values.length; ++i)
+        {
+            total = int64.wrappingAdd (total, values[i])
+        }
+        return total
+    }
+
+    static const int64 floats (const float64 end)
+        ensures result == 0
+    {
+        for (float64 x = 0; x < end; x += 1)
+            invariant x >= 0
+        {
+        }
+        return 0
+    }
+}

@@ -1,0 +1,35 @@
+/// Copies of objects, and values that need none since they are new.
+class Point
+{
+    int64 x
+}
+
+class Line
+{
+    const Point start
+    const Point end
+}
+
+class ObjectCopies
+{
+    static Line make ()
+    {
+        const Line line = Line (start: Point (1), end: Point (2))
+        return line
+    }
+
+    static void main ()
+    {
+        const Point? maybe = Point (3)
+        Point? other = copy (maybe)
+        print (other == null)
+        other = null
+        print (other == null, maybe == null)
+
+        Point start = ObjectCopies.make ().start
+        start.x += 5
+        Point first = [Point (7)][0]
+        first.x += 1
+        print (start.x, first.x)
+    }
+}

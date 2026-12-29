@@ -1,33 +1,36 @@
-struct Point
+class Point
 {
-    x: i64
-    y: i64
+    int64 x
+    int64 y
 }
 
-fn step(value: mut i64, by: i64) -> i64
+class ChangedArguments
 {
-    value += by
-    return value
-}
+    static const int64 step (int64 value, const int64 by)
+    {
+        value += by
+        return value
+    }
 
-// the caller's variable goes on to another function
-fn twice(value: mut i64)
-{
-    let first = step(&value, by: 1)
-    let second = step(value: &value, by: first)
-    print(second)
-}
+    // the caller's variable goes on to another function
+    static void twice (int64 value)
+    {
+        const int64 first = ChangedArguments.step (&value, by: 1)
+        const int64 second = ChangedArguments.step (value: &value, by: first)
+        print (second)
+    }
 
-fn main()
-{
-    let mut value = 1
-    twice(&value)
-    print(value)
-    let mut point = Point(x: 1, y: 2)
-    twice(&point.y)
-    print(point.y)
-    let mut points = [point]
-    twice(&points[0].x)
-    print(points[0].x)
-    print(point.x)
+    static void main ()
+    {
+        int64 value = 1
+        ChangedArguments.twice (&value)
+        print (value)
+        Point point = Point (x: 1, y: 2)
+        ChangedArguments.twice (&point.y)
+        print (point.y)
+        Point[] points = [copy (point)]
+        ChangedArguments.twice (&points[0].x)
+        print (points[0].x)
+        print (point.x)
+    }
 }

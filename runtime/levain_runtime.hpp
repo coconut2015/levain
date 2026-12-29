@@ -278,29 +278,29 @@ namespace lv
         }
     };
 
-    /** The integers from begin up to end, without end. */
+    /** The integers from begin up to end, for forall and exists. */
     template <class T>
     struct Range
     {
         T begin;
         T end;
+        bool hasEnd; // whether the end is one of them
 
         bool
         isEnd (std::int64_t index) const
         {
-            return begin >= end || std::uint64_t (index) >= std::uint64_t (end) - std::uint64_t (begin);
+            if (begin > end || (begin == end && !hasEnd))
+            {
+                return true;
+            }
+            std::uint64_t last = std::uint64_t (end) - std::uint64_t (begin) - !hasEnd;
+            return std::uint64_t (index) > last;
         }
 
         T
         get (std::int64_t index) const
         {
             return static_cast<T> (std::uint64_t (begin) + std::uint64_t (index));
-        }
-
-        bool
-        contains (T value) const
-        {
-            return begin <= value && value < end;
         }
     };
 
@@ -315,6 +315,20 @@ namespace lv
     length (Str text)
     {
         return std::int64_t (text.size ());
+    }
+
+    /** A byte of a text. */
+    inline std::uint8_t
+    byteAt (Str text, std::int64_t index, int line)
+    {
+        if (index < 0 || index >= length (text))
+        {
+            char detail[64];
+            std::snprintf (detail, sizeof (detail), "index %lld, length %lld", (long long)index,
+                           (long long)length (text));
+            fault (line, "there is no such byte", detail);
+        }
+        return static_cast<std::uint8_t> (text[std::size_t (index)]);
     }
 
     template <class T>

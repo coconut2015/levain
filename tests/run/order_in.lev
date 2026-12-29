@@ -1,8 +1,11 @@
-fn main()
+class OrderIn
 {
-    let a: [i64] = []
-    if a[0] in 0..a[0]
+    static void main ()
     {
-        print("yes")
+        const int64[] a = []
+        if (0 <= a[0] and a[0] < a[0])
+        {
+            print ("yes")
+        }
     }
 }

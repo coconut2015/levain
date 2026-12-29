@@ -1,47 +1,50 @@
-struct Box
+class Box
 {
-    text: str
+    String text
 }
 
-fn f(box: mut Box) -> str
+class Escape
 {
-    let mut outer = "a"
-    @context
+    static const String f (Box box)
     {
-        let inner = outer + "b"
-        outer = inner
-        outer = promote(inner)
-        box.text = inner
-        return inner
-    }
-}
-
-fn g(box: mut Box)
-{
-    box.text = "a" + "b"
-    box.text = "literal"
-}
-
-fn h() -> [i64]
-{
-    @context
-    {
-        let values = [1, 2]
-        for i in 0..2
+        String outer = "a"
+        @context
         {
-            return values
+            const String inner = String.concat (outer, "b")
+            outer = inner
+            outer = promote (inner)
+            box.text = inner
+            return inner
         }
     }
-    return promote([1])
-}
 
-fn k()
-{
-    let mut boxes = [Box("a")]
-    @context
+    static void g (Box box)
     {
-        let text = "a" + "b"
-        boxes[0] = Box(text)
-        boxes[0].text = text
+        box.text = String.concat ("a", "b")
+        box.text = "literal"
+    }
+
+    static int64[] h ()
+    {
+        @context
+        {
+            const int64[] values = [1, 2]
+            for (int64 i = 0; i < 2; ++i)
+            {
+                return values
+            }
+        }
+        return promote ([1])
+    }
+
+    static void k ()
+    {
+        Box[] boxes = [Box ("a")]
+        @context
+        {
+            const String text = String.concat ("a", "b")
+            boxes[0] = Box (text)
+            boxes[0].text = text
+        }
     }
 }

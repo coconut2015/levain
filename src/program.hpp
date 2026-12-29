@@ -33,11 +33,11 @@ namespace levain
         Int,
         Float,
         Str,
-        Struct,
+        Class,
         Slice,
         Optional,
         Range,
-        None, // of the value none, before it is known what is missing
+        None, // of the value null, before it is known what is missing
     };
 
     /** A type. Each type exists once, so types are compared by their addresses. */
@@ -48,7 +48,7 @@ namespace levain
         int bits = 0;
         bool isSigned = false;
         const Type* element = nullptr; // of a slice, an optional or a range
-        Symbol* symbol = nullptr;      // of a struct
+        Symbol* symbol = nullptr;      // of a class
 
         bool
         is (TypeKind other) const
@@ -62,7 +62,7 @@ namespace levain
         Variable,
         Constant,
         Function,
-        Struct,
+        Class,
         Builtin,
     };
 
@@ -73,9 +73,10 @@ namespace levain
     struct Symbol
     {
         SymbolKind kind;
-        std::string name;
+        std::string name; // with the class in front, as in Account.withdraw
         Node* node = nullptr;
-        const Type* type = nullptr; // of a variable or a struct; the result of a function
+        Symbol* owner = nullptr; // the class of a function or a constant
+        const Type* type = nullptr; // of a variable or a class; the result of a function
 
         // variables
         bool isMutable = false;
@@ -88,9 +89,12 @@ namespace levain
         std::map<Symbol*, std::string> errors; // each error, and the way it takes
         bool allocates = false;
         bool prints = false;
+        bool isMain = false;
 
-        // structs
+        // classes
         std::vector<Symbol*> fields;
+        /** The functions and constants, by their names without the class. */
+        std::map<std::string, Symbol*, std::less<>> members;
         bool isError = false;
 
         Symbol*
@@ -148,8 +152,8 @@ namespace levain
 
         /** Constants in the order of the source. */
         std::vector<Symbol*> constants;
-        /** Structs, each after those that it contains. */
-        std::vector<Symbol*> structs;
+        /** Classes, each after those that it contains. */
+        std::vector<Symbol*> classes;
         std::vector<Symbol*> functions;
         std::vector<Diagnostic> diagnostics;
 

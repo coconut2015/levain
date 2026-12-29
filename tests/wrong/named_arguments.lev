@@ -1,13 +1,16 @@
-fn resize(width: i64, height: i64)
+class NamedArguments
 {
-}
+    static void resize (const int64 width, const int64 height)
+    {
+    }
 
-fn f()
-{
-    resize(800, 600)
-    resize(height: 600, width: 800)
-    resize(width: 800)
-    let width = 800
-    let height = 600
-    resize(width, height)
+    static void f ()
+    {
+        NamedArguments.resize (800, 600)
+        NamedArguments.resize (height: 600, width: 800)
+        NamedArguments.resize (width: 800)
+        const int64 width = 800
+        const int64 height = 600
+        NamedArguments.resize (width, height)
+    }
 }

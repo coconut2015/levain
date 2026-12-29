@@ -1,0 +1,12 @@
+/// An invariant holds before each round and after the last one.
+class InvariantAfter
+{
+    static void main ()
+    {
+        for (int64 i = 0; i < 3; ++i)
+            invariant i < 3
+        {
+            print (i)
+        }
+    }
+}

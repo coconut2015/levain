@@ -1,109 +1,133 @@
 File
-  Function expressions
+  Class Expressions
     Annotations
-    Parameters
-      Parameter user
-        Annotations
-        OptionalType
-          TypeName User
-      Parameter a
-        Annotations
-        TypeName i32
-    Result
-      TypeName bool
-    Contracts
-    Block
-      Let x
-        Binary -
-          Binary +
-            Number 1
-            Binary *
-              Number 2
-              Unary -
-                Name a
-          Number 3
-      Let y
-        Binary or
-          Binary and
-            Unary not
-              Compare ==
-                Name a
-                Number 1
-            Name b
-          Name c
-      Let z
-        Binary %
-          Binary *
+    Function expressions static
+      Annotations
+      Parameters
+        Parameter user const
+          Annotations
+          OptionalType
+            TypeName User
+        Parameter a const
+          Annotations
+          TypeName int32
+      Result const
+        TypeName bool
+      Contracts
+      Block
+        Let x const
+          TypeName int64
+          Binary -
             Binary +
               Number 1
-              Number 2
-            Number 0xff
-          Number 1_000
-      Let inside
-        CompareChain <=
-          Name low
-          Operator <=
-          Name x
-          Operator <
-          Name high
-      Let adults
-        Call
-          Member filter
-            Name people
-          Lambda p
-            Compare >=
-              Member age
-                Name p
-              Number 18
-      Let total
-        Binary +
-          Call
-            Name i64
-            Name a
-          Number 2.5
-      Let name
-        String "a \"quoted\" name // not a comment"
-      CallStatement
-        Call
-          Name resize
-          Argument width
-            Number 800
-          Argument height
-            Number 600
-      If
-        Compare ==
-          Name user
-          None
-        Block
-          Return
-            False
-        If
-          Compare >
-            Name x
+              Binary *
+                Number 2
+                Unary -
+                  Name a
             Number 3
-          Block
-            CallStatement
-              TryCall
-                Call
-                  Name save
-                  Member name
-                    Name user
-          Block
-            Assign =
+        Let y const
+          TypeName bool
+          Binary or
+            Binary and
+              Unary not
+                Compare ==
+                  Name a
+                  Number 1
+              Name b
+            Name c
+        Let z const
+          TypeName int64
+          Binary %
+            Binary *
+              Binary +
+                Number 1
+                Number 2
+              Number 0xff
+            Number 1_000
+        Let inside const
+          TypeName bool
+          Binary and
+            Compare <=
+              Name low
               Name x
-              Number 1
-      While
-        Annotations
-        Exists v
-          Name queue
-          Member ready
-            Name v
-        Invariants
-        Block
+            Compare <
+              Name x
+              Name high
+        Let adults const
+          SliceType
+            TypeName User
+          Call
+            Member filter
+              Name people
+            Lambda
+              Block
+                Parameter p const
+                  Annotations
+                  TypeName User
+              Compare >=
+                Member age
+                  Name p
+                Number 18
+        Let total const
+          TypeName float64
+          Binary +
+            Call
+              TypeName int64
+              Name a
+            Number 2.5
+        Let name const
+          TypeName String
+          String "a \"quoted\" name // not a comment"
+        CallStatement
+          Call
+            Member resize
+              TypeName Expressions
+            Argument width
+              Number 800
+            Argument height
+              Number 600
+        If
+          Compare ==
+            Name user
+            None
+          Block
+            Return
+              False
           If
-            Name done
+            Compare >
+              Name x
+              Number 3
             Block
-              Break
-          Continue
-      Return
-        Name inside
+              CallStatement
+                TryCall
+                  Call
+                    Member save
+                      TypeName Expressions
+                    Member name
+                      Name user
+            Block
+              Assign =
+                Name x
+                Number 1
+        While
+          Annotations
+          Exists v
+            TypeName User
+            Name queue
+            Member ready
+              Name v
+          Invariants
+          Block
+            If
+              Name done
+              Block
+                Break
+            Assign ++
+              Name count
+              Number 1
+            Assign --
+              Name count
+              Number 1
+            Continue
+        Return
+          Name inside

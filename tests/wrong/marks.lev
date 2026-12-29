@@ -1,27 +1,30 @@
-struct Box
+class Box
 {
-    items: [i64]
+    int64[] items
 }
 
-fn grow(count: mut i64, by: i64)
+class Marks
 {
-    count += by
-}
+    static void grow (int64 count, const int64 by)
+    {
+        count += by
+    }
 
-fn main()
-{
-    let mut n = 1
-    let fixed = 1
-    let mut values = [1]
-    grow(count: n, by: 2)
-    grow(count: &n, by: &n)
-    grow(count: &fixed, by: 2)
-    grow(count: values[0], by: 2)
-    append(values, 2)
-    append(&values, &n)
-    print(&n)
-    let wide = f64(&n)
-    let box = Box(&[1])
-    print(wide)
-    print(box.items.length)
+    static void main ()
+    {
+        int64 n = 1
+        const int64 fixed = 1
+        int64[] values = [1]
+        Marks.grow (count: n, by: 2)
+        Marks.grow (count: &n, by: &n)
+        Marks.grow (count: &fixed, by: 2)
+        Marks.grow (count: values[0], by: 2)
+        values.append (2)
+        values.append (&n)
+        print (&n)
+        const float64 wide = float64 (&n)
+        const Box box = Box (&[1])
+        print (wide)
+        print (box.items.length)
+    }
 }

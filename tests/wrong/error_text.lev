@@ -1,24 +1,27 @@
-struct Place
+class Place
 {
-    name: str
+    String name
 }
 
 @error
-struct Broken
+class Broken
 {
-    text: str
-    place: Place
+    String text
+    Place place
 }
 
-fn work(name: str)
+class ErrorText
 {
-    @context
+    static void work (const String name)
     {
-        let mut problem = Broken(text: "none", place: Place("nowhere"))
-        problem.text = "a literal"
-        problem.text = name + " is broken"
-        problem.place.name = name
-        problem.place = Place(name)
-        fail problem
+        @context
+        {
+            Broken problem = Broken (text: "none", place: Place ("nowhere"))
+            problem.text = "a literal"
+            problem.text = String.concat (name, " is broken")
+            problem.place.name = name
+            problem.place = Place (name)
+            fail problem
+        }
     }
 }

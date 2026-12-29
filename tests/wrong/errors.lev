@@ -1,74 +1,77 @@
 @error
-struct Broken
+class Broken
 {
 }
 
 @error
-struct Lost
+class Lost
 {
-    text: str
+    const String text
 }
 
-struct Plain
+class Plain
 {
 }
 
-fn inner()
+class Errors
 {
-    fail Broken()
-}
-
-fn middle()
-{
-    try inner()
-}
-
-fn outer()
-    never fails
-{
-    middle()
-}
-
-fn limited()
-    fails only Lost
-{
-    try middle()
-}
-
-fn unneeded()
-{
-    try quiet()
-    try
+    static void inner ()
     {
-        quiet()
+        fail Broken ()
     }
-    catch Lost
+
+    static void middle ()
+    {
+        try Errors.inner ()
+    }
+
+    static void outer ()
+        never fails
+    {
+        Errors.middle ()
+    }
+
+    static void limited ()
+        fails only Lost
+    {
+        try Errors.middle ()
+    }
+
+    static void unneeded ()
+    {
+        try Errors.quiet ()
+        try
+        {
+            Errors.quiet ()
+        }
+        catch (const Lost)
+        {
+        }
+    }
+
+    static void quiet ()
     {
     }
-}
 
-fn quiet()
-{
-}
-
-fn cleanup()
-{
-    try
+    static void cleanup ()
     {
-        quiet()
+        try
+        {
+            Errors.quiet ()
+        }
+        finally
+        {
+            Errors.inner ()
+        }
     }
-    finally
+
+    static const int64 number ()
     {
-        inner()
+        fail Broken ()
     }
-}
 
-fn number() -> i64
-{
-    fail Broken()
-}
-
-fn nested() -> i64
-{
-    return 1 + number()
+    static const int64 nested ()
+    {
+        return 1 + Errors.number ()
+    }
 }

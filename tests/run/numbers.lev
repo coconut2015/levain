@@ -1,27 +1,30 @@
-fn main()
+class Numbers
 {
-    let low: i64 = -9_223_372_036_854_775_808
-    let high: u64 = 18446744073709551615
-    print(low, high)
-    let octal = 010
-    print(0xff, octal, 7 / 2, -7 / 2, -7 % 3)
-    let ratio = 1.5 + f64(3) / 2
-    print(ratio, i64(ratio), f32(0.25))
-    let mut total: u8 = 250
-    for i in 0..5
+    static void main ()
     {
-        total += u8(i) / 2
+        const int64 low = -9_223_372_036_854_775_808
+        const uint64 high = 18446744073709551615
+        print (low, high)
+        const int64 octal = 010
+        print (0xff, octal, 7 / 2, -7 / 2, -7 % 3)
+        const float64 ratio = 1.5 + float64 (3) / 2
+        print (ratio, int64 (ratio), float32 (0.25))
+        uint8 total = 250
+        for (int64 i = 0; i < 5; ++i)
+        {
+            total += uint8 (i) / 2
+        }
+        print (total)
+        print (1 < 2 and 2 <= 2, 0 <= 3 and 3 < 3, not true or 2 > 1 and true)
+        for (int64 i = 5; i < 2; ++i)
+        {
+            print ("never", i)
+        }
+        print (Numbers.divide (left: low, right: -1))
     }
-    print(total)
-    print(1 < 2 <= 2, 3 in 0..3, not true or 2 > 1 and true)
-    for i in 5..2
-    {
-        print("never", i)
-    }
-    print(divide(left: low, right: -1))
-}
 
-fn divide(left: i64, right: i64) -> i64
-{
-    return left / right
+    static const int64 divide (const int64 left, const int64 right)
+    {
+        return left / right
+    }
 }

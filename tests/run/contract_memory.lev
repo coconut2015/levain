@@ -1,21 +1,24 @@
-fn twice(n: i64) -> i64
-    requires n < 100
-    ensures array(1000, n).length == 1000
+class ContractMemory
 {
-    return n
-}
-
-fn main()
-{
-    @context(limit: 1MB)
+    static const int64 twice (const int64 n)
+        requires n < 100
+        ensures array (1000, n).length == 1000
     {
-        let before = memory_used()
-        let mut i = 0
-        while i < 1000
-            invariant i <= 1000
+        return n
+    }
+
+    static void main ()
+    {
+        @context (limit: 1MB)
         {
-            i += twice(1)
+            const int64 before = Memory.used ()
+            int64 i = 0
+            while (i < 1000)
+                invariant i <= 1000
+            {
+                i += ContractMemory.twice (1)
+            }
+            print (Memory.used () == before)
         }
-        print(memory_used() == before)
     }
 }

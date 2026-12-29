@@ -43,18 +43,21 @@ namespace levain
             NEWLINE [[cookcc::token_name ("a new line")]],
             DOC [[cookcc::token_name ("a doc comment")]],
             NAME [[cookcc::token_name ("a name")]],
+            TYPE [[cookcc::token_name ("a type")]],
+            BASIC [[cookcc::token_name ("a type")]],
+            CONSTANT [[cookcc::token_name ("a constant")]],
             NUMBER [[cookcc::token_name ("a number")]],
             SIZE [[cookcc::token_name ("a size")]],
             STRING [[cookcc::token_name ("a string")]],
             ASM [[cookcc::token_name ("'@asm'")]],
             ASM_LINE [[cookcc::token_name ("an instruction")]],
-            FN [[cookcc::token_name ("'fn'")]],
-            STRUCT [[cookcc::token_name ("'struct'")]],
+            CLASS [[cookcc::token_name ("'class'")]],
+            PUBLIC [[cookcc::token_name ("'public'")]],
+            STATIC [[cookcc::token_name ("'static'")]],
+            VOID [[cookcc::token_name ("'void'")]],
+            THIS [[cookcc::token_name ("'this'")]],
             CONST [[cookcc::token_name ("'const'")]],
             FAIL [[cookcc::token_name ("'fail'")]],
-            LET [[cookcc::token_name ("'let'")]],
-            MUT [[cookcc::token_name ("'mut'")]],
-            USE [[cookcc::token_name ("'use'")]],
             RETURN [[cookcc::token_name ("'return'")]],
             BREAK [[cookcc::token_name ("'break'")]],
             CONTINUE [[cookcc::token_name ("'continue'")]],
@@ -80,8 +83,7 @@ namespace levain
             AMPERSAND [[cookcc::token_name ("'&'")]],
             TRUE [[cookcc::token_name ("'true'")]],
             FALSE [[cookcc::token_name ("'false'")]],
-            NONE [[cookcc::token_name ("'none'")]],
-            ARROW [[cookcc::token_name ("'->'")]],
+            NULL_VALUE [[cookcc::token_name ("'null'")]],
             FAT_ARROW [[cookcc::token_name ("'=>'")]],
             EQ [[cookcc::token_name ("'=='")]],
             NE [[cookcc::token_name ("'!='")]],
@@ -95,7 +97,8 @@ namespace levain
             DIV_ASSIGN [[cookcc::token_name ("'/='")]],
             MOD_ASSIGN [[cookcc::token_name ("'%='")]],
             ASSIGN [[cookcc::token_name ("'='")]],
-            DOT_DOT [[cookcc::token_name ("'..'")]],
+            INCREMENT [[cookcc::token_name ("'++'")]],
+            DECREMENT [[cookcc::token_name ("'--'")]],
             ADD [[cookcc::token_name ("'+'")]],
             SUB [[cookcc::token_name ("'-'")]],
             MUL [[cookcc::token_name ("'*'")]],
@@ -114,19 +117,46 @@ namespace levain
         // Lexer
         ////////////////////////////////////////////////////////////////////////
 
+        // before the names, since they look like some
+        [[cookcc::lex (R"("let"|"mut"|"fn"|"struct"|"auto"|"none"|"new"|"->")",
+                       state = "INITIAL,NESTED")]]
+        void
+        badWord ()
+        {
+            Lexeme lexeme = take ();
+            std::string_view word = lexeme.text;
+            fail (lexeme,
+                  "there is no '" + std::string (word) + "'; " +
+                      (word == "none"                       ? "write 'null'"
+                       : word == "struct"                   ? "write 'class'"
+                       : word == "new"                      ? "write 'Account (...)'"
+                       : word == "fn" || word == "->"
+                           ? "the type of the result stands in front, as in 'const int64 size ()'"
+                           : "a variable has its type in front, as in 'const int64 count = 1'"));
+        }
+
+        [[cookcc::lex (R"("enum"|"switch"|"case"|"interface"|"virtual"|"override"|)"
+                       R"("template"|"discard")", state = "INITIAL,NESTED")]]
+        void
+        laterWord ()
+        {
+            Lexeme lexeme = take ();
+            fail (lexeme, "'" + std::string (lexeme.text) + "' is not supported yet");
+        }
+
         // blank lines, and lines with only a comment, belong to the end of the line before them
         [[cookcc::shortcut ("comment", R"("//"([^/\n][^\n]*)?)")]]
         [[cookcc::lex (R"((\n[ \t\r]*{comment}?)*\n[ \t\r]*)", token = NEWLINE)]]
         [[cookcc::lex (R"(\n([ \t\r]*\n)*[ \t\r]*)", token = NEWLINE, state = "ASSEMBLY")]]
         [[cookcc::lex (R"("@asm"/[^a-zA-Z0-9_])", token = ASM)]]
         [[cookcc::lex (R"("///"[^\n]*)", token = DOC)]]
-        [[cookcc::lex ("fn", token = FN, state = "INITIAL,NESTED")]]
-        [[cookcc::lex ("struct", token = STRUCT, state = "INITIAL,NESTED")]]
+        [[cookcc::lex ("class", token = CLASS, state = "INITIAL,NESTED")]]
+        [[cookcc::lex ("public", token = PUBLIC, state = "INITIAL,NESTED")]]
+        [[cookcc::lex ("static", token = STATIC, state = "INITIAL,NESTED")]]
+        [[cookcc::lex ("void", token = VOID, state = "INITIAL,NESTED")]]
+        [[cookcc::lex ("this", token = THIS, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("const", token = CONST, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("fail", token = FAIL, state = "INITIAL,NESTED")]]
-        [[cookcc::lex ("let", token = LET, state = "INITIAL,NESTED")]]
-        [[cookcc::lex ("mut", token = MUT, state = "INITIAL,NESTED")]]
-        [[cookcc::lex ("use", token = USE, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("return", token = RETURN, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("break", token = BREAK, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("continue", token = CONTINUE, state = "INITIAL,NESTED")]]
@@ -151,8 +181,7 @@ namespace levain
         [[cookcc::lex ("not", token = NOT, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("true", token = TRUE, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("false", token = FALSE, state = "INITIAL,NESTED")]]
-        [[cookcc::lex ("none", token = NONE, state = "INITIAL,NESTED")]]
-        [[cookcc::lex ("'->'", token = ARROW, state = "INITIAL,NESTED")]]
+        [[cookcc::lex ("null", token = NULL_VALUE, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("'=>'", token = FAT_ARROW, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("'=='", token = EQ, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("'!='", token = NE, state = "INITIAL,NESTED")]]
@@ -167,13 +196,20 @@ namespace levain
         [[cookcc::lex ("'%='", token = MOD_ASSIGN, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("'='", token = ASSIGN, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("'&'", token = AMPERSAND, state = "INITIAL,NESTED")]]
-        [[cookcc::lex ("'..'", token = DOT_DOT, state = "INITIAL,NESTED")]]
+        [[cookcc::lex ("'++'", token = INCREMENT, state = "INITIAL,NESTED")]]
+        [[cookcc::lex ("'--'", token = DECREMENT, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("'+'", token = ADD, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("'-'", token = SUB, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("'*'", token = MUL, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("'/'", token = DIV, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("'%'", token = MOD, state = "INITIAL,NESTED")]]
-        [[cookcc::lex (R"([a-zA-Z_][a-zA-Z0-9_]*)", token = NAME, state = "INITIAL,NESTED")]]
+        [[cookcc::lex (R"("bool"|"int8"|"int16"|"int32"|"int64"|"uint8"|"uint16"|"uint32"|"uint64"|)"
+                       R"("float32"|"float64")", token = BASIC, state = "INITIAL,NESTED")]]
+        // the letters of a name tell what it is, so that a type can stand in front of a name
+        [[cookcc::lex (R"([a-z][a-zA-Z0-9]*)", token = NAME, state = "INITIAL,NESTED")]]
+        [[cookcc::lex (R"([A-Z]([a-zA-Z0-9]*[a-z][a-zA-Z0-9]*)?)", token = TYPE,
+                       state = "INITIAL,NESTED")]]
+        [[cookcc::lex (R"([A-Z][A-Z0-9_]+)", token = CONSTANT, state = "INITIAL,NESTED")]]
         [[cookcc::lex (R"([0-9][0-9_]*(\.[0-9][0-9_]*)?)", token = NUMBER, state = "INITIAL,NESTED")]]
         [[cookcc::lex (R"(0x[0-9a-fA-F_]+)", token = NUMBER, state = "INITIAL,NESTED")]]
         [[cookcc::lex (R"([0-9]+(KB|MB|GB))", token = SIZE, state = "INITIAL,NESTED")]]
@@ -241,7 +277,7 @@ namespace levain
         }
 
         [[cookcc::lex (R"([}:,.?@)\]])")]]
-        [[cookcc::lex (R"([{}:,.?@])", state = "NESTED")]]
+        [[cookcc::lex (R"([{}:,.?@;])", state = "NESTED")]]
         int
         symbol ()
         {
@@ -256,14 +292,21 @@ namespace levain
             fail (lexeme, "'" + std::string (lexeme.text) + "' is not a number");
         }
 
-        [[cookcc::lex (R"("++"|"--")", state = "INITIAL,NESTED")]]
+        [[cookcc::lex (R"("..")", state = "INITIAL,NESTED")]]
         void
-        badIncrement ()
+        badRange ()
+        {
+            fail (take (), "there is no '..'; count with '(int64 i = 0; i < count; ++i)'");
+        }
+
+        [[cookcc::lex (R"([a-zA-Z_][a-zA-Z0-9_]*)", state = "INITIAL,NESTED")]]
+        void
+        badName ()
         {
             Lexeme lexeme = take ();
-            std::string sign (lexeme.text.substr (0, 1));
-            fail (lexeme, "there is no '" + std::string (lexeme.text) + "'; write 'i " + sign +
-                              "= 1' on its own line");
+            fail (lexeme, "'" + std::string (lexeme.text) + "' is not a name in Levain; write " +
+                              "'maxBalance' for variables and functions, 'MaxBalance' for " +
+                              "classes and 'MAX_BALANCE' for constants");
         }
 
         [[cookcc::lex (R"("&&"|"||"|"!")", state = "INITIAL,NESTED")]]
@@ -275,7 +318,7 @@ namespace levain
             fail (lexeme, "there is no '" + std::string (lexeme.text) + "'; write '" + word + "'");
         }
 
-        [[cookcc::lex (R"(";")", state = "INITIAL,NESTED")]]
+        [[cookcc::lex (R"(";")")]]
         void
         badSemicolon ()
         {
@@ -340,7 +383,7 @@ namespace levain
         }
 
         [[cookcc::rule (declarations, "declarations declaration")]]
-        [[cookcc::rule (fields, "fields field")]]
+        [[cookcc::rule (members, "members member")]]
         [[cookcc::rule (prefix, "prefix annotation NEWLINE")]]
         [[cookcc::rule (marks, "marks annotation NEWLINE")]]
         [[cookcc::rule (inline_marks, "inline_marks annotation")]]
@@ -351,6 +394,8 @@ namespace levain
         [[cookcc::rule (invariants, "invariants invariant NEWLINE")]]
         [[cookcc::rule (catches, "catches catch")]]
         [[cookcc::rule (arguments, "arguments ',' argument", args = (1, 3))]]
+        [[cookcc::rule (lambda_parameters, "lambda_parameters ',' lambda_parameter",
+                        args = (1, 3))]]
         [[cookcc::rule (call_arguments, "call_arguments ',' call_argument", args = (1, 3))]]
         [[cookcc::rule (annotation_arguments, "annotation_arguments ',' annotation_argument",
                         args = (1, 3))]]
@@ -368,6 +413,7 @@ namespace levain
         }
 
         [[cookcc::rule (annotation, "'@' NAME", args = 2)]]
+        [[cookcc::rule (annotation, "'@' TYPE", args = 2)]]
         Node*
         annotation (Lexeme name)
         {
@@ -375,6 +421,7 @@ namespace levain
         }
 
         [[cookcc::rule (annotation, "'@' NAME '(' annotation_arguments ')'", args = (2, 4))]]
+        [[cookcc::rule (annotation, "'@' TYPE '(' annotation_arguments ')'", args = (2, 4))]]
         Node*
         annotation (Lexeme name, Node* arguments)
         {
@@ -401,44 +448,150 @@ namespace levain
             return node (NodeKind::Argument, name, {node (NodeKind::Operator, op)});
         }
 
-        [[cookcc::rule (declaration, "prefix STRUCT NAME NEWLINE '{' NEWLINE fields '}' NEWLINE",
-                        args = (1, 3, 7))]]
+        // 'public' and 'static'; what they cannot stand before is checked with the declaration
+        [[cookcc::rule (modifiers, "")]]
         Node*
-        structure (Node* prefix, Lexeme name, Node* fields)
-        {
-            return adopt (node (NodeKind::Struct, name, {prefix}), fields);
-        }
-
-        [[cookcc::rule (declaration, "prefix CONST NAME ':' type ASSIGN expr NEWLINE",
-                        args = (1, 3, 5, 7))]]
-        Node*
-        constant (Node* prefix, Lexeme name, Node* type, Node* value)
-        {
-            return node (NodeKind::Const, name, {prefix, type, value});
-        }
-
-        [[cookcc::rule (fields, "")]]
-        Node*
-        noFields ()
+        noModifiers ()
         {
             return node (NodeKind::Block);
         }
 
-        [[cookcc::rule (field, "prefix NAME ':' type NEWLINE", args = (1, 2, 4))]]
+        [[cookcc::rule (modifiers, "modifiers PUBLIC")]]
         Node*
-        field (Node* prefix, Lexeme name, Node* type)
+        publicModifier (Node* modifiers, Lexeme word)
         {
-            return node (NodeKind::Field, name, {prefix, type});
+            if (modifiers->isPublic || modifiers->isStatic)
+            {
+                fail (word, "'public' goes first, and only once");
+            }
+            modifiers->isPublic = true;
+            return modifiers;
         }
 
-        [[cookcc::rule (declaration, "prefix FN NAME '(' opt_parameters ')' result NEWLINE "
-                                     "contracts block NEWLINE",
-                        args = (1, 3, 5, 7, 9, 10))]]
+        [[cookcc::rule (modifiers, "modifiers STATIC")]]
         Node*
-        function (Node* prefix, Lexeme name, Node* parameters, Node* result, Node* contracts,
+        staticModifier (Node* modifiers, Lexeme word)
+        {
+            if (modifiers->isStatic)
+            {
+                fail (word, "one 'static' is enough");
+            }
+            modifiers->isStatic = true;
+            return modifiers;
+        }
+
+        [[cookcc::rule (declaration, "prefix modifiers CLASS TYPE NEWLINE "
+                                     "'{' NEWLINE members '}' NEWLINE",
+                        args = (1, 2, 4, 8))]]
+        Node*
+        classDeclaration (Node* prefix, Node* modifiers, Lexeme name, Node* members)
+        {
+            if (modifiers->isStatic)
+            {
+                fail (name, "a class cannot be 'static'");
+            }
+            for (Node* member = members->firstChild; member != nullptr; member = member->next)
+            {
+                if (member->kind == NodeKind::Function && !member->isStatic)
+                {
+                    addThis (member, name);
+                }
+            }
+            Node* result = adopt (node (NodeKind::Class, name, {prefix}), members);
+            result->isPublic = modifiers->isPublic;
+            return result;
+        }
+
+        [[cookcc::rule (members, "")]]
+        Node*
+        noMembers ()
+        {
+            return node (NodeKind::Block);
+        }
+
+        [[cookcc::rule (member, "prefix modifiers type NAME NEWLINE", args = (1, 2, 3, 4))]]
+        Node*
+        field (Node* prefix, Node* modifiers, Node* type, Lexeme name)
+        {
+            if (modifiers->isStatic)
+            {
+                fail (name, "a 'static' field has to be 'const' for now, with a name such as "
+                            "'MAX_BALANCE'");
+            }
+            Node* result = node (NodeKind::Field, name, {prefix, type});
+            result->isPublic = modifiers->isPublic;
+            return result;
+        }
+
+        [[cookcc::rule (member, "prefix modifiers CONST type NAME NEWLINE",
+                        args = (1, 2, 4, 5))]]
+        Node*
+        constField (Node* prefix, Node* modifiers, Node* type, Lexeme name)
+        {
+            Node* result = field (prefix, modifiers, type, name);
+            result->isConst = true;
+            return result;
+        }
+
+        [[cookcc::rule (member, "prefix modifiers CONST type CONSTANT ASSIGN expr NEWLINE",
+                        args = (1, 2, 4, 5, 7))]]
+        Node*
+        constant (Node* prefix, Node* modifiers, Node* type, Lexeme name, Node* value)
+        {
+            if (!modifiers->isStatic)
+            {
+                fail (name, "a constant belongs to its class, so write 'static const'");
+            }
+            Node* result = node (NodeKind::Const, name, {prefix, type, value});
+            result->isPublic = modifiers->isPublic;
+            return result;
+        }
+
+        [[cookcc::rule (member, "prefix modifiers VOID signature NEWLINE contracts block NEWLINE",
+                        args = (1, 2, 4, 6, 7))]]
+        Node*
+        procedure (Node* prefix, Node* modifiers, Node* signature, Node* contracts, Node* body)
+        {
+            return makeFunction (prefix, modifiers, node (NodeKind::Result), signature, contracts,
+                                 body);
+        }
+
+        [[cookcc::rule (member, "prefix modifiers type signature NEWLINE contracts block NEWLINE",
+                        args = (1, 2, 3, 4, 6, 7))]]
+        Node*
+        function (Node* prefix, Node* modifiers, Node* type, Node* signature, Node* contracts,
                   Node* body)
         {
-            return node (NodeKind::Function, name, {prefix, parameters, result, contracts, body});
+            return makeFunction (prefix, modifiers, node (NodeKind::Result, {}, {type}), signature,
+                                 contracts, body);
+        }
+
+        [[cookcc::rule (member, "prefix modifiers CONST type signature NEWLINE "
+                                "contracts block NEWLINE",
+                        args = (1, 2, 4, 5, 7, 8))]]
+        Node*
+        constFunction (Node* prefix, Node* modifiers, Node* type, Node* signature,
+                       Node* contracts, Node* body)
+        {
+            Node* result = node (NodeKind::Result, {}, {type});
+            result->isConst = true;
+            return makeFunction (prefix, modifiers, result, signature, contracts, body);
+        }
+
+        [[cookcc::rule (signature, "NAME '(' opt_parameters ')'", args = (1, 3))]]
+        Node*
+        signature (Lexeme name, Node* parameters)
+        {
+            return node (NodeKind::Function, name, {parameters});
+        }
+
+        [[cookcc::rule (signature, "NAME '(' opt_parameters ')' CONST", args = (1, 3))]]
+        Node*
+        constSignature (Lexeme name, Node* parameters)
+        {
+            Node* result = signature (name, parameters);
+            result->isConst = true;
+            return result;
         }
 
         [[cookcc::rule (opt_parameters, "")]]
@@ -455,32 +608,21 @@ namespace levain
             return node (NodeKind::Parameters, {}, {parameter});
         }
 
-        [[cookcc::rule (parameter, "inline_marks NAME ':' parameter_type", args = (1, 2, 4))]]
+        [[cookcc::rule (parameter, "inline_marks type NAME")]]
         Node*
-        parameter (Node* annotations, Lexeme name, Node* type)
+        parameter (Node* annotations, Node* type, Lexeme name)
         {
             return node (NodeKind::Parameter, name, {annotations, type});
         }
 
-        [[cookcc::rule (parameter_type, "MUT type", args = 2)]]
+        [[cookcc::rule (parameter, "inline_marks CONST type NAME", args = (1, 3, 4))]]
+        [[cookcc::rule (lambda_parameter, "marks CONST type NAME", args = (1, 3, 4))]]
         Node*
-        mutableType (Node* type)
+        constParameter (Node* annotations, Node* type, Lexeme name)
         {
-            return node (NodeKind::Mutable, {}, {type});
-        }
-
-        [[cookcc::rule (result, "")]]
-        Node*
-        noResult ()
-        {
-            return node (NodeKind::Result);
-        }
-
-        [[cookcc::rule (result, "ARROW type", args = 2)]]
-        Node*
-        result (Node* type)
-        {
-            return node (NodeKind::Result, {}, {type});
+            Node* result = parameter (annotations, type, name);
+            result->isConst = true;
+            return result;
         }
 
         ////////////////////////////////////////////////////////////////////////
@@ -557,21 +699,15 @@ namespace levain
         // Types
         ////////////////////////////////////////////////////////////////////////
 
-        [[cookcc::rule (type_name, "NAME")]]
+        [[cookcc::rule (type_name, "TYPE")]]
+        [[cookcc::rule (type_name, "BASIC")]]
         Node*
         typeName (Lexeme name)
         {
             return node (NodeKind::TypeName, name);
         }
 
-        [[cookcc::rule (type_name, "type_name '.' NAME", args = (1, 3))]]
-        Node*
-        typeName (Node* scope, Lexeme name)
-        {
-            return node (NodeKind::TypeName, name, {scope});
-        }
-
-        [[cookcc::rule (type, "'[' type ']'", args = 2)]]
+        [[cookcc::rule (type, "type '[' ']'", args = 1)]]
         Node*
         sliceType (Node* element)
         {
@@ -585,13 +721,6 @@ namespace levain
             return node (NodeKind::OptionalType, {}, {type});
         }
 
-        [[cookcc::rule (opt_type, "")]]
-        Node*
-        noType ()
-        {
-            return nullptr;
-        }
-
         ////////////////////////////////////////////////////////////////////////
         // Statements
         ////////////////////////////////////////////////////////////////////////
@@ -603,26 +732,20 @@ namespace levain
             return node (NodeKind::Block);
         }
 
-        [[cookcc::rule (statement, "LET NAME opt_type ASSIGN value NEWLINE", args = (2, 3, 5))]]
+        [[cookcc::rule (statement, "type NAME ASSIGN value NEWLINE", args = (1, 2, 4))]]
         Node*
-        let (Lexeme name, Node* type, Node* value)
+        variable (Node* type, Lexeme name, Node* value)
         {
             return node (NodeKind::Let, name, {type, value});
         }
 
-        [[cookcc::rule (statement, "LET MUT NAME opt_type ASSIGN value NEWLINE",
-                        args = (3, 4, 6))]]
+        [[cookcc::rule (statement, "CONST type NAME ASSIGN value NEWLINE", args = (2, 3, 5))]]
         Node*
-        letMut (Lexeme name, Node* type, Node* value)
+        constVariable (Node* type, Lexeme name, Node* value)
         {
-            return node (NodeKind::Let, name, {node (NodeKind::Mutable), type, value});
-        }
-
-        [[cookcc::rule (statement, "USE NAME ASSIGN value NEWLINE", args = (2, 4))]]
-        Node*
-        use (Lexeme name, Node* value)
-        {
-            return node (NodeKind::Use, name, {value});
+            Node* result = variable (type, name, value);
+            result->isConst = true;
+            return result;
         }
 
         [[cookcc::rule (assign, "ASSIGN")]]
@@ -637,7 +760,6 @@ namespace levain
         [[cookcc::rule (compare, "LE")]]
         [[cookcc::rule (compare, "GT")]]
         [[cookcc::rule (compare, "GE")]]
-        [[cookcc::rule (compare, "IN")]]
         Lexeme
         sameLexeme (Lexeme op)
         {
@@ -645,6 +767,7 @@ namespace levain
         }
 
         [[cookcc::rule (statement, "expr assign value NEWLINE")]]
+        [[cookcc::rule (step, "expr assign expr")]]
         Node*
         assignment (Node* target, Lexeme op, Node* value)
         {
@@ -654,6 +777,29 @@ namespace levain
                 fail (op, "only a variable, a field or an element can be assigned to");
             }
             return node (NodeKind::Assign, op, {target, value});
+        }
+
+        // '++i' and 'i++' are the same, since they have no value
+        [[cookcc::rule (statement, "INCREMENT postfix NEWLINE")]]
+        [[cookcc::rule (statement, "DECREMENT postfix NEWLINE")]]
+        [[cookcc::rule (step, "INCREMENT postfix")]]
+        [[cookcc::rule (step, "DECREMENT postfix")]]
+        Node*
+        increment (Lexeme op, Node* target)
+        {
+            Lexeme one = at (op);
+            one.text = "1";
+            return assignment (target, op, node (NodeKind::Number, one));
+        }
+
+        [[cookcc::rule (statement, "postfix INCREMENT NEWLINE")]]
+        [[cookcc::rule (statement, "postfix DECREMENT NEWLINE")]]
+        [[cookcc::rule (step, "postfix INCREMENT")]]
+        [[cookcc::rule (step, "postfix DECREMENT")]]
+        Node*
+        increment (Node* target, Lexeme op)
+        {
+            return increment (op, target);
         }
 
         [[cookcc::rule (statement, "value NEWLINE")]]
@@ -703,33 +849,62 @@ namespace levain
             return node (NodeKind::Continue, at (word));
         }
 
-        [[cookcc::rule (if_statement, "IF expr NEWLINE block NEWLINE", args = (1, 2, 4))]]
+        [[cookcc::rule (if_statement, "IF '(' expr ')' NEWLINE block NEWLINE", args = (1, 3, 6))]]
         Node*
         ifOnly (Lexeme word, Node* condition, Node* body)
         {
             return node (NodeKind::If, at (word), {condition, body});
         }
 
-        [[cookcc::rule (if_statement, "IF expr NEWLINE block NEWLINE ELSE NEWLINE block NEWLINE",
-                        args = (1, 2, 4, 8))]]
-        [[cookcc::rule (if_statement, "IF expr NEWLINE block NEWLINE ELSE if_statement",
-                        args = (1, 2, 4, 7))]]
+        [[cookcc::rule (if_statement, "IF '(' expr ')' NEWLINE block NEWLINE "
+                                      "ELSE NEWLINE block NEWLINE",
+                        args = (1, 3, 6, 10))]]
+        [[cookcc::rule (if_statement, "IF '(' expr ')' NEWLINE block NEWLINE ELSE if_statement",
+                        args = (1, 3, 6, 9))]]
         Node*
         ifElse (Lexeme word, Node* condition, Node* body, Node* otherwise)
         {
             return node (NodeKind::If, at (word), {condition, body, otherwise});
         }
 
-        [[cookcc::rule (statement, "marks FOR NAME IN expr NEWLINE invariants block NEWLINE",
-                        args = (1, 3, 5, 7, 8))]]
+        [[cookcc::rule (statement, "marks FOR '(' CONST type NAME IN expr ')' NEWLINE "
+                                   "invariants block NEWLINE",
+                        args = (1, 5, 6, 8, 11, 12))]]
         Node*
-        forLoop (Node* annotations, Lexeme name, Node* values, Node* invariants, Node* body)
+        forLoop (Node* annotations, Node* type, Lexeme name, Node* values, Node* invariants,
+                 Node* body)
         {
-            return node (NodeKind::For, name, {annotations, values, invariants, body});
+            Node* loop = node (NodeKind::For, name, {annotations, values, invariants, body});
+            loop->declaredType = type;
+            return loop;
         }
 
-        [[cookcc::rule (statement, "marks WHILE expr NEWLINE invariants block NEWLINE",
-                        args = (1, 3, 5, 6))]]
+        // the header of a loop that counts, as in C++
+        [[cookcc::rule (count, "type NAME ASSIGN expr ';' expr ';' step",
+                        args = (1, 2, 4, 6, 8))]]
+        Node*
+        count (Node* type, Lexeme name, Node* start, Node* condition, Node* step)
+        {
+            const Node* target = step->firstChild;
+            if (target->kind != NodeKind::Name || target->lexeme.text != name.text)
+            {
+                fail (step->lexeme, "the step of this loop has to change '" +
+                                        std::string (name.text) + "'");
+            }
+            return node (NodeKind::Count, name, {variable (type, name, start), condition, step});
+        }
+
+        [[cookcc::rule (statement, "marks FOR '(' count ')' NEWLINE invariants block NEWLINE",
+                        args = (1, 4, 7, 8))]]
+        Node*
+        countLoop (Node* annotations, Node* header, Node* invariants, Node* body)
+        {
+            Node* loop = adopt (node (NodeKind::Count, header->lexeme, {annotations}), header);
+            return add (add (loop, invariants), body);
+        }
+
+        [[cookcc::rule (statement, "marks WHILE '(' expr ')' NEWLINE invariants block NEWLINE",
+                        args = (1, 4, 7, 8))]]
         Node*
         whileLoop (Node* annotations, Node* condition, Node* invariants, Node* body)
         {
@@ -796,17 +971,18 @@ namespace levain
             return node (NodeKind::Catch);
         }
 
-        [[cookcc::rule (catch, "CATCH type_name NEWLINE block NEWLINE", args = (1, 2, 4))]]
+        [[cookcc::rule (catch, "CATCH '(' CONST type_name ')' NEWLINE block NEWLINE",
+                        args = (1, 4, 7))]]
         Node*
         catchError (Lexeme word, Node* error, Node* body)
         {
             return node (NodeKind::Catch, at (word), {error, body});
         }
 
-        [[cookcc::rule (catch, "CATCH NAME ':' type_name NEWLINE block NEWLINE",
-                        args = (2, 4, 6))]]
+        [[cookcc::rule (catch, "CATCH '(' CONST type_name NAME ')' NEWLINE block NEWLINE",
+                        args = (4, 5, 8))]]
         Node*
-        catchNamed (Lexeme name, Node* error, Node* body)
+        catchNamed (Node* error, Lexeme name, Node* body)
         {
             return node (NodeKind::Catch, name, {error, body});
         }
@@ -841,32 +1017,68 @@ namespace levain
             return node (NodeKind::TryCall, at (word), {call});
         }
 
-        [[cookcc::rule (expr, "NAME FAT_ARROW expr", args = (1, 3))]]
+        [[cookcc::rule (expr, "'(' lambda_parameters ')' FAT_ARROW expr", args = (2, 5))]]
         Node*
-        lambda (Lexeme parameter, Node* body)
+        lambda (Node* parameters, Node* body)
         {
-            return node (NodeKind::Lambda, parameter, {body});
+            return node (NodeKind::Lambda, {}, {parameters, body});
         }
 
-        [[cookcc::rule (quantifier, "FORALL NAME IN range ':' expr", args = (2, 4, 6))]]
+        [[cookcc::rule (quantifier, "FORALL '(' CONST type NAME IN expr ')' expr",
+                        args = (4, 5, 7, 9))]]
         Node*
-        forAll (Lexeme name, Node* values, Node* condition)
+        forAll (Node* type, Lexeme name, Node* values, Node* condition)
         {
-            return node (NodeKind::ForAll, name, {values, condition});
+            Node* result = node (NodeKind::ForAll, name, {values, condition});
+            result->declaredType = type;
+            return result;
         }
 
-        [[cookcc::rule (quantifier, "EXISTS NAME IN range ':' expr", args = (2, 4, 6))]]
+        [[cookcc::rule (quantifier, "EXISTS '(' CONST type NAME IN expr ')' expr",
+                        args = (4, 5, 7, 9))]]
         Node*
-        exists (Lexeme name, Node* values, Node* condition)
+        exists (Node* type, Lexeme name, Node* values, Node* condition)
         {
-            return node (NodeKind::Exists, name, {values, condition});
+            Node* result = forAll (type, name, values, condition);
+            result->kind = NodeKind::Exists;
+            return result;
+        }
+
+        [[cookcc::rule (quantifier, "FORALL '(' count ')' expr", args = (3, 5))]]
+        Node*
+        forAll (Node* header, Node* condition)
+        {
+            Node* start = header->firstChild;
+            Node* end = start->next;
+            Node* step = header->lastChild;
+            std::string name (header->lexeme.text);
+            if (end->kind != NodeKind::Compare || end->lexeme.text[0] != '<' ||
+                end->firstChild->kind != NodeKind::Name || end->firstChild->lexeme.text != name ||
+                step->lexeme.text != "++")
+            {
+                fail (header->lexeme, "this counts up by one, as in '(int64 " + name + " = 0; " +
+                                          name + " < count; ++" + name + ")'");
+            }
+            Node* type = start->firstChild;
+            Node* first = start->lastChild;
+            type->next = nullptr;
+            // the operator tells whether the end is one of the values
+            Node* values = node (NodeKind::Range, end->lexeme, {first, end->lastChild});
+            return forAll (type, header->lexeme, values, condition);
+        }
+
+        [[cookcc::rule (quantifier, "EXISTS '(' count ')' expr", args = (3, 5))]]
+        Node*
+        exists (Node* header, Node* condition)
+        {
+            Node* result = forAll (header, condition);
+            result->kind = NodeKind::Exists;
+            return result;
         }
 
         // the rules with one symbol, which only pass their value on
         [[cookcc::rule (opt_parameters, "parameters")]]
-        [[cookcc::rule (parameter_type, "type")]]
         [[cookcc::rule (type, "type_name")]]
-        [[cookcc::rule (opt_type, "':' type", args = 2)]]
         [[cookcc::rule (block, "'{' NEWLINE statements '}'", args = 3)]]
         [[cookcc::rule (statement, "if_statement")]]
         [[cookcc::rule (value, "expr")]]
@@ -878,9 +1090,8 @@ namespace levain
         [[cookcc::rule (disjunction, "conjunction")]]
         [[cookcc::rule (conjunction, "negation")]]
         [[cookcc::rule (negation, "comparison")]]
-        [[cookcc::rule (comparison, "range")]]
+        [[cookcc::rule (comparison, "sum")]]
         [[cookcc::rule (comparison, "chain")]]
-        [[cookcc::rule (range, "sum")]]
         [[cookcc::rule (sum, "product")]]
         [[cookcc::rule (product, "unary")]]
         [[cookcc::rule (unary, "postfix")]]
@@ -914,43 +1125,23 @@ namespace levain
             return node (NodeKind::Unary, op, {operand});
         }
 
-        [[cookcc::rule (chain, "range compare range")]]
+        [[cookcc::rule (chain, "sum compare sum")]]
         Node*
         comparison (Node* left, Lexeme op, Node* right)
         {
             return node (NodeKind::Compare, op, {left, right});
         }
 
-        // min <= value <= max; the operators have to point the same way
-        [[cookcc::rule (chain, "chain compare range")]]
+        [[cookcc::rule (chain, "chain compare sum")]]
         Node*
-        longerComparison (Node* chain, Lexeme op, Node* right)
+        longerComparison (Node*, Lexeme op, Node*)
         {
-            if (chain->kind == NodeKind::Compare)
-            {
-                Node* first = chain->firstChild;
-                Node* second = chain->lastChild;
-                Lexeme firstOp = chain->lexeme;
-                first->next = nullptr;
-                chain = node (NodeKind::CompareChain, firstOp,
-                              {first, node (NodeKind::Operator, firstOp), second});
-            }
-            char direction = chain->lexeme.text[0];
-            if ((direction != '<' && direction != '>') || op.text[0] != direction)
-            {
-                fail (op, "these comparisons cannot be chained; join them with 'and'");
-            }
-            add (chain, node (NodeKind::Operator, op));
-            return add (chain, right);
+            fail (op, "one comparison compares two values; write 'a < b and b < c'");
         }
 
-        [[cookcc::rule (range, "sum DOT_DOT sum", args = (1, 3))]]
-        Node*
-        range (Node* first, Node* end)
-        {
-            return node (NodeKind::Range, {}, {first, end});
-        }
-
+        // the name of a class, or of a type such as int64, is only a part of a call or a constant
+        [[cookcc::rule (primary, "type_name '.' NAME", args = (1, 3))]]
+        [[cookcc::rule (primary, "type_name '.' CONSTANT", args = (1, 3))]]
         [[cookcc::rule (postfix, "postfix '.' NAME", args = (1, 3))]]
         Node*
         member (Node* object, Lexeme name)
@@ -959,6 +1150,7 @@ namespace levain
         }
 
         [[cookcc::rule (postfix, "postfix '(' ')'")]]
+        [[cookcc::rule (primary, "type_name '(' ')'")]]
         Node*
         call (Node* function)
         {
@@ -966,6 +1158,7 @@ namespace levain
         }
 
         [[cookcc::rule (postfix, "postfix '(' call_arguments ')'", args = (1, 3))]]
+        [[cookcc::rule (primary, "type_name '(' call_arguments ')'", args = (1, 3))]]
         Node*
         call (Node* function, Node* arguments)
         {
@@ -980,6 +1173,7 @@ namespace levain
         }
 
         [[cookcc::rule (arguments, "argument")]]
+        [[cookcc::rule (lambda_parameters, "lambda_parameter")]]
         [[cookcc::rule (call_arguments, "call_argument")]]
         [[cookcc::rule (annotation_arguments, "annotation_argument")]]
         Node*
@@ -1026,6 +1220,8 @@ namespace levain
         }
 
         [[cookcc::rule (primary, "NAME")]]
+        [[cookcc::rule (primary, "CONSTANT")]]
+        [[cookcc::rule (primary, "THIS")]]
         Node*
         name (Lexeme name)
         {
@@ -1067,7 +1263,7 @@ namespace levain
             return node (NodeKind::False, at (word));
         }
 
-        [[cookcc::rule (primary, "NONE")]]
+        [[cookcc::rule (primary, "NULL_VALUE")]]
         Node*
         noneValue (Lexeme word)
         {
@@ -1128,22 +1324,88 @@ namespace levain
             {
                 return "; a '{' goes on its own line";
             }
+            auto expectedTokens = yyGetExpectedTokens ();
+            int onlyToken = expectedTokens.size () == 1 ? expectedTokens[0] : 0;
             if (token == yyTokenValue (Token::ASSIGN))
             {
+                if (onlyToken == yyTokenValue (Token::IN))
+                {
+                    return "; what a loop counts with changes, so it is not 'const'";
+                }
                 return "; an assignment is a statement and has no value";
             }
             if (token == yyTokenValue (Token::AMPERSAND))
             {
                 return "; it only marks an argument that a call can change";
             }
-            for (int expected : yyGetExpectedTokens ())
+            if (token == yyTokenValue (Token::INCREMENT) ||
+                token == yyTokenValue (Token::DECREMENT))
             {
+                return "; '" + std::string (m_last.text) + "' is a statement and has no value";
+            }
+            if (token == yyTokenValue (Token::IN))
+            {
+                return "; write 'values.contains (value)' for a test, and "
+                       "'for (const int64 value in values)' for a loop";
+            }
+            if (onlyToken == '(' && token != yyTokenValue (Token::NEWLINE))
+            {
+                return "; what is tested or gone through is in parentheses";
+            }
+            for (int expected : expectedTokens)
+            {
+                if (expected == yyTokenValue (Token::NAME) &&
+                    (token == yyTokenValue (Token::TYPE) ||
+                     token == yyTokenValue (Token::CONSTANT)))
+                {
+                    return "; variables, fields and functions start with a small letter";
+                }
+                if (expected == yyTokenValue (Token::TYPE) &&
+                    token == yyTokenValue (Token::NAME))
+                {
+                    return "; classes start with a capital, and it is 'int64' and not 'i64'";
+                }
                 if (expected == yyTokenValue (Token::NEWLINE))
                 {
                     return "; each statement goes on its own line";
                 }
             }
             return "";
+        }
+
+        Node*
+        makeFunction (Node* prefix, Node* modifiers, Node* result, Node* signature,
+                      Node* contracts, Node* body)
+        {
+            if (modifiers->isStatic && signature->isConst)
+            {
+                fail (signature->lexeme, "a 'static' function has no object, so it has no 'const' "
+                                         "after the ')'");
+            }
+            Node* function = node (NodeKind::Function, signature->lexeme,
+                                   {prefix, signature->firstChild, result, contracts, body});
+            function->isPublic = modifiers->isPublic;
+            function->isStatic = modifiers->isStatic;
+            function->isConst = signature->isConst;
+            return function;
+        }
+
+        // the object of a function is its first parameter
+        void
+        addThis (Node* function, Lexeme className)
+        {
+            Lexeme name = at (function->lexeme);
+            name.text = "this";
+            Node* parameters = function->firstChild->next;
+            Node* object = node (NodeKind::Parameter, name,
+                                 {node (NodeKind::Annotations), typeName (className)});
+            object->isConst = function->isConst;
+            object->next = parameters->firstChild;
+            parameters->firstChild = object;
+            if (parameters->lastChild == nullptr)
+            {
+                parameters->lastChild = object;
+            }
         }
 
         // the current token as a part of the source, which outlives the buffer of the lexer

@@ -1,5 +1,8 @@
-fn f()
+class Test
 {
-    if a
-    { b = 1 }
+    static void f ()
+    {
+        if (a)
+        { b = 1 }
+    }
 }

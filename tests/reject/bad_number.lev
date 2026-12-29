@@ -1,4 +1,7 @@
-fn f()
+class Test
 {
-    let a = 12abc
+    static void f ()
+    {
+        const int64 a = 12abc
+    }
 }

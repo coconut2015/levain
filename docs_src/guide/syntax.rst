@@ -1,92 +1,156 @@
 Syntax
 ======
 
-Levain looks like Java, C++ and Rust, and uses words where they use symbols.
-Its style rules are part of the grammar, so all code looks the same:
+The syntax of Levain is mainly borrowed from C++ and Java, and some of it from Rust.
+Its style rules belong to the
+language, so all code looks the same. Anything else is an error that says how to
+write it:
 
 - One statement stands on each line, without a ``;``.
-- An opening brace goes on its own line.
+- An opening brace goes on its own line, and each block is indented by 4 spaces.
+- There is a space before ``(``, after ``,`` and on both sides of an operator with
+  two sides.
+- Classes are written ``LikeThis``, functions and variables ``likeThis``, and
+  constants ``LIKE_THIS``.
 - An assignment is a statement. It has no value, so it cannot be part of a
-  condition.
-- There is no ``++``. Write ``i += 1``.
+  condition. The same holds for ``++i`` and ``i++``, which do the same.
 - ``and``, ``or`` and ``not`` are words.
 
 .. code-block:: text
 
-   example.lev:3:10: error: unexpected '=', expecting a new line; an assignment is a statement and has no value
+   example.lev:5:15: error: unexpected '=', expecting ')'; an assignment is a statement and has no value
 
 Inside parentheses and brackets a line can be broken anywhere.
 
-Functions
----------
-
-.. code-block:: levain
-
-   /// Moves money between two accounts.
-   fn transfer(from: mut Account, to: mut Account, amount: i64)
-       requires amount <= from.balance
-   {
-       from.balance -= amount
-       to.balance += amount
-   }
-
-A function changes only the parameters marked ``mut``. A call names the
-arguments when two parameters have the same type, because they are easy to mix
-up:
-
-.. code-block:: levain
-
-   transfer(from: &ada, to: &bob, amount: 30)
-
-``&`` in the call shows which arguments it can change, so nobody has to look up
-the function. It is not a pointer. Leaving it out is an error, and so is writing it where nothing
-changes. A variable that already has the name of the parameter needs no name.
-
-Variables
----------
-
-.. code-block:: levain
-
-   let limit = 10
-   let mut count: i32 = 0
-   count += 1
-
-``let`` makes a variable that never changes, and ``let mut`` one that can. A name
-is never used for two things at once.
-
-Structs
+Classes
 -------
 
+Every function belongs to a class:
+
 .. code-block:: levain
 
-   struct Account
+   class Account
    {
-       id: u64
-       balance: i64
+       static const int64 MAX_BALANCE = 1_000_000
+
+       const uint64 id
+       int64 balance
+
+       const int64 getBalance () const
+       {
+           return this.balance
+       }
+
+       void deposit (const int64 amount)
+           requires amount > 0
+           requires this.balance <= MAX_BALANCE - amount
+       {
+           this.balance += amount
+       }
+
+       static Account open (const uint64 id)
+       {
+           return Account (id: id, balance: 0)
+       }
    }
 
-   let ada = Account(id: 1, balance: 100)
+- An object is made with all of its fields, as in ``Account (id: 1, balance: 100)``.
+- Its own fields and functions are always written with ``this.``.
+- A ``static`` function has no object, and is called with its class:
+  ``Account.open (1)``. A constant is ``static const``, and is written without the
+  class inside of it.
+- Each function of a class has its own name.
+- ``public`` goes in front of what other modules can use. It has no effect yet,
+  since there are no modules, except that a missing ``const`` is no error there.
+- A program starts with the ``static void main ()`` of one of its classes.
 
-A struct is a value: assigning it copies it.
+What can change
+---------------
+
+What is not ``const`` can change:
+
+.. code-block:: levain
+
+   const int64 limit = 10
+   int32 count = 0
+   count += 1
+
+If nothing ever changes a variable, a field or a parameter, it has to be
+``const``. A name is never used for two things at once.
+
+The ``const`` after the ``)`` of a function is for its object: ``getBalance`` cannot
+change the account. The one in front is for the result. It is mandatory for
+numbers, bools and text, which nobody can change.
+
+A parameter without ``const`` changes the variable of the caller, also if it is a
+number. The call shows it with ``&``:
+
+.. code-block:: levain
+
+   static void addFee (int64 amount)
+   {
+       amount += 5
+   }
+
+.. code-block:: levain
+
+   Fees.addFee (&total)
+
+``&`` is not a pointer. Leaving it out is an error, and so is writing it where
+nothing changes. The object in front of the dot has none: ``ada.deposit (5)``
+changes ``ada``.
+
+Copies
+------
+
+An object is a value, and two variables never share one that can change. So a
+copy is written if either of the two can change:
+
+.. code-block:: levain
+
+   Account other = copy (ada)
+
+Two ``const`` variables can share an object without it.
+
+Names of arguments
+------------------
+
+A call names the arguments when two parameters have the same type, because they
+are easy to mix up:
+
+.. code-block:: levain
+
+   Bank.transfer (from: &ada, to: &bob, amount: 30)
+
+A variable that already has the name of the parameter needs no name.
 
 Loops and conditions
 --------------------
 
 .. code-block:: levain
 
-   for i in 0..10
+   for (int64 i = 0; i < 10; ++i)
    {
-       if i % 2 == 0
+       if (i % 2 == 0)
        {
            continue
        }
-       print(i)
+       print (i)
    }
 
-   while low < high
+   for (const int64 value in values)
    {
-       low += 1
+       print (value)
    }
 
-``0..10`` does not contain 10. ``for`` also goes through a slice. Comparisons can
-be chained, as in ``0 <= i < 10``.
+   while (low < high)
+   {
+       ++low
+   }
+
+The parentheses and the braces are mandatory. A ``for`` that counts is the one of
+C++: the condition is tested before each round, and ``continue`` goes on with the
+step. A ``for`` with ``in`` goes through an array, which cannot change meanwhile.
+
+A comparison compares two values: write ``0 <= i and i < 10``, and not
+``0 <= i < 10``.

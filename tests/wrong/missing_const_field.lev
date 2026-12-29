@@ -1,0 +1,13 @@
+class Counter
+{
+    int64 count
+    int64 step
+    public int64 seen
+    int64[] steps
+
+    void next ()
+    {
+        this.count += this.step
+        this.steps.append (this.step)
+    }
+}

@@ -1,20 +1,23 @@
-fn move(at: mut i64, value: mut i64)
-    ensures at == 1
-    ensures value == 7
+class ElementIndex
 {
-    at = 1
-    value = 7
-}
-
-fn main()
-{
-    let mut at = [0]
-    let mut values = [1, 1]
-    move(at: &at[0], value: &values[at[0]])
-    if values[0] == 7
+    static void move (int64 at, int64 value)
+        ensures at == 1
+        ensures value == 7
     {
-        let empty: [i64] = []
-        print(empty[0])
+        at = 1
+        value = 7
     }
-    print(values[0], values[1])
+
+    static void main ()
+    {
+        int64[] at = [0]
+        int64[] values = [1, 1]
+        ElementIndex.move (at: &at[0], value: &values[at[0]])
+        if (values[0] == 7)
+        {
+            const int64[] empty = []
+            print (empty[0])
+        }
+        print (values[0], values[1])
+    }
 }

@@ -1,0 +1,23 @@
+class Loops
+{
+    static void main ()
+    {
+        const int64[] values = [1, 2]
+        for (const int32 value in values)
+        {
+            print (value)
+        }
+        for (const uint8 byte in "abc")
+        {
+            print (byte)
+        }
+        for (int64 i = 0; i; ++i)
+        {
+        }
+        const bool isSmall = forall (const uint64 value in values) value < 5
+        const bool isEven = exists (float64 x = 0; x < 3; ++x) x > 1
+        const bool isOdd = exists (uint8 x = 0; x < values.length; ++x) x > 1
+        const bool isLarge = values.contains ("a") or values.contains ()
+        print (isSmall, isLarge, isEven, isOdd, i)
+    }
+}

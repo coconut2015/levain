@@ -1,10 +1,13 @@
-fn f(n: i64) -> i64
-    requires result > 0
-    requires old(n) > 0
-    ensures  old(result) > 0
-    ensures  forall i in 0..n: old(i) > 0
-    requires n
+class Contracts
 {
-    let result = visited(n)
-    return result
+    static const int64 f (const int64 n)
+        requires result > 0
+        requires old (n) > 0
+        ensures old (result) > 0
+        ensures forall (int64 i = 0; i < n; ++i) old (i) > 0
+        requires n
+    {
+        const int64 result = visited (n)
+        return result
+    }
 }

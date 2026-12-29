@@ -185,7 +185,7 @@ namespace levain
                         return type->bits == 32 ? "F32" : "F64";
                     case TypeKind::Str:
                         return "Str";
-                    case TypeKind::Struct:
+                    case TypeKind::Class:
                         return "S_" + type->name;
                     case TypeKind::Slice:
                         return "(Slice " + sortOfElement (type->element) + ")";
@@ -204,7 +204,7 @@ namespace levain
                 {
                     type = type->element;
                 }
-                if (!type->is (TypeKind::Struct))
+                if (!type->is (TypeKind::Class))
                 {
                     return false;
                 }
@@ -237,7 +237,7 @@ namespace levain
                 {
                     element = element->element;
                 }
-                if (!element->is (TypeKind::Struct))
+                if (!element->is (TypeKind::Class))
                 {
                     return false;
                 }
@@ -299,14 +299,14 @@ namespace levain
                           "(define-fun remainder ((a Int) (b Int)) Int "
                           "(- a (* b (quotient a b))))\n";
                 // all at once, since structs can refer to each other through slices
-                if (m_program.structs.empty ())
+                if (m_program.classes.empty ())
                 {
                     return;
                 }
                 std::string names;
                 std::string bodies;
                 std::string boxes;
-                for (const Symbol* symbol : m_program.structs)
+                for (const Symbol* symbol : m_program.classes)
                 {
                     names += "(S_" + symbol->name + " 0) ";
                     if (isBoxed (symbol->type))
@@ -474,7 +474,7 @@ namespace levain
                     {
                         watched.emplace_back (symbol->name + ".length", "(len " + term + ")");
                     }
-                    else if (symbol->type->is (TypeKind::Struct))
+                    else if (symbol->type->is (TypeKind::Class))
                     {
                         for (const Symbol* field : symbol->type->symbol->fields)
                         {
@@ -660,6 +660,9 @@ namespace levain
                         break;
                     case NodeKind::For:
                         executeFor (node);
+                        break;
+                    case NodeKind::Count:
+                        executeCount (node);
                         break;
                     case NodeKind::While:
                         executeWhile (node);
@@ -1059,48 +1062,200 @@ namespace levain
                 merge (before, states);
             }
 
+            static bool
+            isName (const Node* node, const Symbol* symbol)
+            {
+                return node->kind == NodeKind::Name && node->symbol == symbol;
+            }
+
+            /**
+             * Whether a loop changes its variable only by one, in its step, and where it ends: the
+             * comparison with an end that stays the same. Nothing if it is not such a loop.
+             */
+            const Node*
+            findEnd (const Node* node)
+            {
+                const Node* start = node->firstChild->next;
+                const Node* condition = start->next;
+                const Node* step = condition->next;
+                const Node* by = step->lastChild;
+                char direction = step->lexeme.text[0];
+                if (!start->symbol->type->is (TypeKind::Int) || step->lexeme.text == "=" ||
+                    (direction != '+' && direction != '-') || by->kind != NodeKind::Number ||
+                    by->lexeme.text != "1")
+                {
+                    return nullptr;
+                }
+                std::set<const Symbol*> changed;
+                collectChanged (node->lastChild, changed);
+                if (changed.count (start->symbol) != 0)
+                {
+                    return nullptr;
+                }
+                changed.insert (start->symbol);
+                std::set<const Symbol*> resized;
+                collectResized (node->lastChild, resized);
+                return findEnd (condition, start->symbol, direction == '+' ? '<' : '>', changed,
+                                resized);
+            }
+
+            static const Node*
+            findEnd (const Node* condition, const Symbol* variable, char op,
+                     const std::set<const Symbol*>& changed, const std::set<const Symbol*>& resized)
+            {
+                if (condition->kind == NodeKind::Binary && condition->lexeme.text == "and")
+                {
+                    const Node* found =
+                        findEnd (condition->firstChild, variable, op, changed, resized);
+                    return found != nullptr
+                               ? found
+                               : findEnd (condition->lastChild, variable, op, changed, resized);
+                }
+                bool isEnd = condition->kind == NodeKind::Compare &&
+                             condition->lexeme.text[0] == op &&
+                             isName (condition->firstChild, variable) &&
+                             isFixed (condition->lastChild, changed, resized);
+                return isEnd ? condition : nullptr;
+            }
+
+            /** Whether an expression has the same value in each round of a loop. */
+            static bool
+            isFixed (const Node* node, const std::set<const Symbol*>& changed,
+                     const std::set<const Symbol*>& resized)
+            {
+                switch (node->kind)
+                {
+                    case NodeKind::Number:
+                        return true;
+                    case NodeKind::Name:
+                        return changed.count (node->symbol) == 0;
+                    case NodeKind::Member:
+                        // the length stays the same when only elements change
+                        if (node->firstChild->kind == NodeKind::Name &&
+                            node->firstChild->type->is (TypeKind::Slice))
+                        {
+                            return changed.count (node->firstChild->symbol) == 0 ||
+                                   resized.count (node->firstChild->symbol) == 0;
+                        }
+                        return isFixed (node->firstChild, changed, resized);
+                    case NodeKind::Unary:
+                    case NodeKind::Binary:
+                        for (const Node* child = node->firstChild; child != nullptr;
+                             child = child->next)
+                        {
+                            if (!isFixed (child, changed, resized))
+                            {
+                                return false;
+                            }
+                        }
+                        return true;
+                    default:
+                        return false; // such as a call, which could look at something else
+                }
+            }
+
+            /** Whether the body of a loop leaves its variable alone, and the step goes one way. */
+            static char
+            getDirection (const Node* node)
+            {
+                const Node* start = node->firstChild->next;
+                const Node* step = start->next->next;
+                std::set<const Symbol*> changed;
+                collectChanged (node->lastChild, changed);
+                bool isSteady = start->symbol->type->is (TypeKind::Int) &&
+                                changed.count (start->symbol) == 0 &&
+                                step->lexeme.text != "=" &&
+                                step->lastChild->kind == NodeKind::Number;
+                char op = step->lexeme.text[0];
+                return isSteady && (op == '+' || op == '-') ? op : 0;
+            }
+
+            /** What is known about the variable of a loop that counts, before each round. */
+            void
+            addCountFacts (const Node* node, const std::string& first)
+            {
+                const Symbol* variable = node->firstChild->next->symbol;
+                const std::string& now = m_state.values[variable];
+                char direction = getDirection (node);
+                if (direction == 0)
+                {
+                    return;
+                }
+                addFact (std::string (direction == '+' ? "(>= " : "(<= ") + now + " " + first +
+                         ")");
+                const Node* end = findEnd (node);
+                if (end == nullptr)
+                {
+                    return;
+                }
+                // the round before was still inside, and the step was one
+                bool isQuiet = m_isQuiet;
+                m_isQuiet = true;
+                std::string last = evaluateOrGiveUp (end->lastChild);
+                m_isQuiet = isQuiet;
+                if (last.empty ())
+                {
+                    return;
+                }
+                if (end->lexeme.text.size () == 2)
+                {
+                    last = std::string (direction == '+' ? "(+ " : "(- ") + last + " 1)";
+                }
+                addFact ("(or (= " + now + " " + first + ") (" +
+                         (direction == '+' ? "<= " : ">= ") + now + " " + last + "))");
+            }
+
+            void
+            executeCount (const Node* node)
+            {
+                const Node* start = node->firstChild->next;
+                const Node* condition = start->next;
+                const Node* step = condition->next;
+                const Node* invariants = step->next;
+                executeStatement (start);
+                std::string first = m_state.values[start->symbol];
+                checkInvariants (invariants);
+                // the start is no change, and everything else in the loop is
+                forget (node);
+                addCountFacts (node, first);
+                State before = m_state;
+                assumeInvariants (invariants);
+                std::string term = evaluateOrGiveUp (condition);
+                State atEnd = m_state;
+                if (!term.empty ())
+                {
+                    addFact (term);
+                    atEnd.facts.push_back ("(not " + term + ")");
+                }
+                auto checkNext = [&]
+                {
+                    executeStatement (step);
+                    checkInvariants (invariants);
+                };
+                m_loops.push_back (Loop{{}, checkNext, m_cleanups.size ()});
+                execute (node->lastChild->firstChild);
+                if (m_state.isReachable)
+                {
+                    checkNext ();
+                }
+                std::vector<State> states = m_loops.back ().breaks;
+                m_loops.pop_back ();
+                states.push_back (atEnd);
+                merge (before, states);
+            }
+
             void
             executeFor (const Node* node)
             {
                 const Node* values = node->firstChild->next;
                 const Node* invariants = values->next;
                 const Type* type = values->type;
-                std::string slice;
-                std::string begin;
-                std::string count;
-                std::size_t factCount = m_state.facts.size ();
-                try
+                std::string slice = evaluateOrGiveUp (values);
+                if (slice.empty ())
                 {
-                    if (type->is (TypeKind::Range))
-                    {
-                        begin = evaluate (values->firstChild);
-                        std::string end = evaluate (values->lastChild);
-                        count = "(ite (< " + begin + " " + end + ") (- " + end + " " + begin +
-                                ") 0)";
-                    }
-                    else
-                    {
-                        slice = evaluate (values);
-                        count = "(len " + slice + ")";
-                    }
+                    slice = makeUnknown ("values", type);
                 }
-                catch (const Opaque&)
-                {
-                    m_state.facts.resize (factCount);
-                    giveUpAll (values);
-                    if (type->is (TypeKind::Range))
-                    {
-                        begin = makeUnknown ("begin", type->element);
-                        count = declare ("count", "Int");
-                        addFact ("(<= 0 " + count + ")");
-                    }
-                    else
-                    {
-                        slice = makeUnknown ("values", type);
-                        count = "(len " + slice + ")";
-                    }
-                }
-
+                std::string count = "(len " + slice + ")";
                 const Symbol* source = values->kind == NodeKind::Name ? values->symbol : nullptr;
                 std::string outerVisited;
                 if (source != nullptr && m_visited.count (source) != 0)
@@ -1109,13 +1264,9 @@ namespace levain
                 }
                 auto atIndex = [&] (const std::string& index)
                 {
-                    if (source != nullptr && !slice.empty ())
+                    if (source != nullptr)
                     {
                         m_visited[source] = "(slice (data " + slice + ") " + index + ")";
-                    }
-                    if (slice.empty ())
-                    {
-                        m_state.values[node->symbol] = "(+ " + begin + " " + index + ")";
                     }
                 };
 
@@ -1134,9 +1285,7 @@ namespace levain
                 std::string index = declare ("index", "Int");
                 addFact ("(and (<= 0 " + index + ") (< " + index + " " + count + "))");
                 atIndex (index);
-                std::string value = slice.empty ()
-                                        ? "(+ " + begin + " " + index + ")"
-                                        : select (slice, index, type->element);
+                std::string value = select (slice, index, type->element);
                 std::string variable = declare (node->symbol->name, sortOf (type->element));
                 addFact ("(= " + variable + " " + value + ")");
                 addTypeFacts (variable, type->element);
@@ -1323,6 +1472,15 @@ namespace levain
                     {
                         std::string slice = evaluate (node->firstChild);
                         std::string index = evaluateIndex (node);
+                        if (node->firstChild->type->is (TypeKind::Str))
+                        {
+                            addTypeFacts (slice, node->firstChild->type);
+                            require (node, "(and (<= 0 " + index + ") (< " + index + " (length " +
+                                               slice + ")))");
+                            std::string byte = call ("byte", {"Str", "Int"}, "Int", {slice, index});
+                            addTypeFacts (byte, node->type);
+                            return byte;
+                        }
                         require (node, "(and (<= 0 " + index + ") (< " + index + " (len " + slice +
                                            ")))");
                         std::string term = select (slice, index, node->type);
@@ -1335,8 +1493,6 @@ namespace levain
                         return evaluateBinary (node);
                     case NodeKind::Compare:
                         return evaluateCompare (node);
-                    case NodeKind::CompareChain:
-                        return evaluateChain (node);
                     case NodeKind::ForAll:
                     case NodeKind::Exists:
                         return evaluateQuantifier (node);
@@ -1453,7 +1609,7 @@ namespace levain
             {
                 const Node* object = node->firstChild;
                 std::string term = evaluate (object);
-                if (object->type->is (TypeKind::Struct))
+                if (object->type->is (TypeKind::Class))
                 {
                     std::string field =
                         "(" + fieldOf (object->type->symbol, node->lexeme.text) + " " + term + ")";
@@ -1546,14 +1702,6 @@ namespace levain
                     return "(" + std::string (op) + " " + left + " " + right + ")";
                 }
                 std::string right = evaluate (node->lastChild);
-                if (node->type->is (TypeKind::Str))
-                {
-                    std::string term = "(join " + left + " " + right + ")";
-                    addFact ("(= (length " + term + ") (+ (length " + left + ") (length " + right +
-                             ")))");
-                    addTypeFacts (term, node->type);
-                    return term;
-                }
                 return arithmetic (node, op, node->type, left, right);
             }
 
@@ -1578,23 +1726,6 @@ namespace levain
             {
                 const Node* left = node->firstChild;
                 const Node* right = node->lastChild;
-                if (node->lexeme.text == "in")
-                {
-                    std::string value = evaluate (left);
-                    if (right->type->is (TypeKind::Range))
-                    {
-                        std::string begin = evaluate (right->firstChild);
-                        return "(and (<= " + begin + " " + value + ") (< " + value + " " +
-                               evaluate (right->lastChild) + "))";
-                    }
-                    std::string slice = evaluate (right);
-                    std::string index = "k" + std::to_string (++m_unique);
-                    return "(exists ((" + index + " Int)) (and (<= 0 " + index + ") (< " + index +
-                           " (len " + slice + ")) " +
-                           compare ("==", right->type->element,
-                                    "(select (data " + slice + ") " + index + ")", value) +
-                           "))";
-                }
                 if (left->type->is (TypeKind::None) || right->type->is (TypeKind::None))
                 {
                     const Node* value = left->type->is (TypeKind::None) ? right : left;
@@ -1605,29 +1736,6 @@ namespace levain
                 }
                 std::string first = evaluate (left);
                 return compare (node->lexeme.text, left->type, first, evaluate (right));
-            }
-
-            std::string
-            evaluateChain (const Node* node)
-            {
-                std::string result = "(and";
-                std::string previous;
-                std::string op;
-                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
-                {
-                    if (child->kind == NodeKind::Operator)
-                    {
-                        op = std::string (child->lexeme.text);
-                        continue;
-                    }
-                    std::string term = evaluate (child);
-                    if (!previous.empty ())
-                    {
-                        result += " " + compare (op, child->type, previous, term);
-                    }
-                    previous = term;
-                }
-                return result + ")";
             }
 
             std::string
@@ -1650,7 +1758,8 @@ namespace levain
                 auto getRange = [&] (const std::string& index)
                 {
                     return slice.empty ()
-                               ? "(and (<= " + begin + " " + index + ") (< " + index + " " + end +
+                               ? "(and (<= " + begin + " " + index + ") (" +
+                                     std::string (values->lexeme.text) + " " + index + " " + end +
                                      "))"
                                : "(and (<= 0 " + index + ") (< " + index + " (len " + slice + ")))";
                 };
@@ -1711,7 +1820,7 @@ namespace levain
                     return evaluateBuiltin (node);
                 }
                 const std::vector<Symbol*>& parameters =
-                    symbol->kind == SymbolKind::Struct ? symbol->fields : symbol->parameters;
+                    symbol->kind == SymbolKind::Class ? symbol->fields : symbol->parameters;
                 std::vector<std::string> arguments;
                 const Node* child = node->firstChild->next;
                 for (const Symbol* parameter : parameters)
@@ -1719,7 +1828,7 @@ namespace levain
                     arguments.push_back (evaluate (valueOf (child), parameter->type));
                     child = child->next;
                 }
-                if (symbol->kind == SymbolKind::Struct)
+                if (symbol->kind == SymbolKind::Class)
                 {
                     return make (symbol, arguments);
                 }
@@ -1838,7 +1947,7 @@ namespace levain
             static bool
             looksAround (const Node* node, std::set<const Symbol*>& seen)
             {
-                if (isBuiltin (node, "memory_used"))
+                if (isBuiltin (node, "memoryUsed"))
                 {
                     return true;
                 }
@@ -1999,7 +2108,7 @@ namespace levain
                 {
                     return evaluate (first);
                 }
-                if (name == "memory_used")
+                if (name == "memoryUsed")
                 {
                     std::string term = makeUnknown ("memory", node->type);
                     addFact ("(<= 0 " + term + ")");
@@ -2013,6 +2122,29 @@ namespace levain
                     return "((as slice " + sortOf (node->type) + ") ((as const (Array Int " + sortOfElement (node->type->element) +
                            ")) " + box (value, node->type->element) + ") " + count + ")";
                 }
+                if (name == "contains")
+                {
+                    std::string slice = evaluate (first);
+                    std::string value = evaluate (first->next);
+                    std::string index = "k" + std::to_string (++m_unique);
+                    return "(exists ((" + index + " Int)) (and (<= 0 " + index + ") (< " + index +
+                           " (len " + slice + ")) " +
+                           compare ("==", first->type->element,
+                                    "(select (data " + slice + ") " + index + ")", value) +
+                           "))";
+                }
+                if (name == "concat")
+                {
+                    std::string left = evaluate (first);
+                    std::string right = evaluate (first->next);
+                    std::string term = "(join " + left + " " + right + ")";
+                    addTypeFacts (left, node->type);
+                    addTypeFacts (right, node->type);
+                    addFact ("(= (length " + term + ") (+ (length " + left + ") (length " + right +
+                             ")))");
+                    addTypeFacts (term, node->type);
+                    return term;
+                }
                 if (name == "append")
                 {
                     std::string slice = evaluate (first);
@@ -2024,15 +2156,15 @@ namespace levain
                     store (first, term);
                     return "true";
                 }
-                if (name == "convert")
+                if (name == "convert" || name == "truncate")
                 {
                     return evaluateConversion (node, first);
                 }
-                // wrapping_add, wrapping_sub and wrapping_mul
+                // wrappingAdd, wrappingSub and wrappingMul
                 std::string left = evaluate (first);
                 std::string right = evaluate (first->next);
-                std::string op = name == "wrapping_add"   ? "+"
-                                 : name == "wrapping_sub" ? "-"
+                std::string op = name == "wrappingAdd"   ? "+"
+                                 : name == "wrappingSub" ? "-"
                                                           : "*";
                 return truncate ("(" + op + " " + left + " " + right + ")", node->type);
             }
@@ -2057,7 +2189,7 @@ namespace levain
                 std::string term = evaluate (argument);
                 if (from->is (TypeKind::Int) && to->is (TypeKind::Int))
                 {
-                    if (node->firstChild->lexeme.text.substr (0, 1) == "t")
+                    if (node->symbol->name == "truncate")
                     {
                         return truncate (term, to);
                     }
@@ -2338,8 +2470,7 @@ namespace levain
                                node->firstChild->kind != NodeKind::Number;
                     case NodeKind::Call:
                         return changesSeveralElements (node) || isBuiltin (node, "array") ||
-                               (isBuiltin (node, "convert") && node->type->is (TypeKind::Int) &&
-                                node->firstChild->lexeme.text.substr (0, 1) != "t");
+                               (isBuiltin (node, "convert") && node->type->is (TypeKind::Int));
                     default:
                         return false;
                 }
@@ -2482,7 +2613,8 @@ namespace levain
             bool
             mayNotEnd (const Node* node)
             {
-                if (node->kind == NodeKind::While)
+                if (node->kind == NodeKind::While ||
+                    (node->kind == NodeKind::Count && findEnd (node) == nullptr))
                 {
                     return true;
                 }

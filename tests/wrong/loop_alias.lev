@@ -1,22 +1,25 @@
-fn second(a: [i64], b: [i64]) -> [i64]
+class LoopAlias
 {
-    return b
-}
-
-fn mixed(mine: mut [i64]) -> [i64]
-{
-    let mut own = [1]
-    return second(a: own, b: mine)
-}
-
-fn main()
-{
-    let mut x = [1, 1]
-    let mut y = [1, 1]
-    for v in second(a: x, b: y)
+    static int64[] second (const int64[] a, const int64[] b)
     {
-        x[1] = v
-        y[1] = 0
-        print(10 / v)
+        return b
+    }
+
+    static int64[] mixed (int64[] mine)
+    {
+        int64[] own = [1]
+        return LoopAlias.second (a: own, b: mine)
+    }
+
+    static void main ()
+    {
+        int64[] x = [1, 1]
+        int64[] y = [1, 1]
+        for (const int64 v in LoopAlias.second (a: x, b: y))
+        {
+            x[1] = v
+            y[1] = 0
+            print (10 / v)
+        }
     }
 }

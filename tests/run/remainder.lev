@@ -1,10 +1,13 @@
-fn rest(a: i64, b: i64) -> i64
-    requires b != 0
+class Remainder
 {
-    return a % b
-}
+    static const int64 rest (const int64 a, const int64 b)
+        requires b != 0
+    {
+        return a % b
+    }
 
-fn main()
-{
-    print(rest(a: -9223372036854775808, b: -1))
+    static void main ()
+    {
+        print (Remainder.rest (a: -9223372036854775808, b: -1))
+    }
 }

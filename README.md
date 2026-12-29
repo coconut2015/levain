@@ -5,16 +5,20 @@ A programming language for code written by AI and reviewed by people.
 A person states what must be true, the AI writes the code, and the compiler proves as much as it can
 and checks the rest while the program runs.
 
+The syntax is mainly borrowed from C++ and Java, and some of it from Rust. Features that only save
+typing, such as overloading, are left out, since AI does not need them.
+[The ideas behind Levain](https://coconut2015.github.io/levain/getting-started/ideas.html) explains the rest.
+
 [Documentation](https://coconut2015.github.io/levain/)
 
 ```
 /// Moves money between two accounts.
-fn transfer(from: mut Account, to: mut Account, amount: u64)
+static void transfer (Account from, Account to, const uint64 amount)
     requires from.id != to.id
     requires amount <= from.balance
     requires amount <= MAX_BALANCE - to.balance
-    ensures  from.balance == old(from.balance) - amount
-    ensures  to.balance   == old(to.balance) + amount
+    ensures  from.balance == old (from.balance) - amount
+    ensures  to.balance == old (to.balance) + amount
 {
     from.balance -= amount
     to.balance += amount
@@ -28,7 +32,7 @@ solver Z3, writes C++ and compiles that. [tests/prove/sort.lev](tests/prove/sort
 function that is proved completely, so it runs without a single check.
 
 - **Contracts**: `requires`, `ensures`, `invariant`, `never faults` and more
-- **Types** without null, implicit conversions or silent overflow
+- **Types** without implicit conversions or silent overflow, where only a `T?` can be `null`
 - **Errors** that the compiler tracks, and limits such as `fails only`
 - **Memory** in contexts that are released all at once, with
   [CookMem](https://github.com/coconut2015/cookmem) built in

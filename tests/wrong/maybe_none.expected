@@ -1,4 +1,4 @@
-maybe_none.lev:8:12: error: this may be none; check that it is not before using '.name'
-maybe_none.lev:17:12: error: this may be none; check that it is not before using '.name'
-maybe_none.lev:25:25: error: these have different types, i64? and i64
-maybe_none.lev:27:12: error: this is i64 and never none
+maybe_none.lev:10:16: error: this may be null; check that it is not before using '.name'
+maybe_none.lev:19:16: error: this may be null; check that it is not before using '.name'
+maybe_none.lev:27:37: error: these have different types, int64? and int64
+maybe_none.lev:29:16: error: this is int64 and never null

@@ -1,10 +1,13 @@
 File
-  Function last_line
+  Class NoFinalNewline
     Annotations
-    Parameters
-    Result
-    Contracts
-    Block
-      CallStatement
-        Call
-          Name run
+    Function lastLine static
+      Annotations
+      Parameters
+      Result
+      Contracts
+      Block
+        CallStatement
+          Call
+            Member run
+              TypeName NoFinalNewline

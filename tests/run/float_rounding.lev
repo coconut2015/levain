@@ -1,28 +1,31 @@
-fn f(a: f64, b: f64, c: f64) -> f64
-    ensures result == a * b + c or not (result == result)
+class FloatRounding
 {
-    let product = a * b
-    return product + c
-}
-
-fn g(a: f64, b: f64, c: f64) -> i64
-{
-    let product = a * b
-    if product + c < a * b + c
+    static const float64 f (const float64 a, const float64 b, const float64 c)
+        ensures result == a * b + c or not result == result
     {
-        return 1
+        const float64 product = a * b
+        return product + c
     }
-    if a * b + c < product + c
-    {
-        return 2
-    }
-    return 0
-}
 
-fn main()
-{
-    let x = 0.1
-    let y = 10.0
-    print(g(a: x, b: y, c: -1.0))
-    print(f(a: x, b: y, c: -1.0))
+    static const int64 g (const float64 a, const float64 b, const float64 c)
+    {
+        const float64 product = a * b
+        if (product + c < a * b + c)
+        {
+            return 1
+        }
+        if (a * b + c < product + c)
+        {
+            return 2
+        }
+        return 0
+    }
+
+    static void main ()
+    {
+        const float64 x = 0.1
+        const float64 y = 10.0
+        print (FloatRounding.g (a: x, b: y, c: -1.0))
+        print (FloatRounding.f (a: x, b: y, c: -1.0))
+    }
 }

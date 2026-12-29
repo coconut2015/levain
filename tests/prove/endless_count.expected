@@ -1,0 +1,2 @@
+endless_count.lev:9:19: note: not proved: the result of '-' fits into int64
+endless_count.lev: proved 11 of 12 checks; the program makes the other 1 when it runs

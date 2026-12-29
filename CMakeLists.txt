@@ -29,6 +29,7 @@ add_executable (levain
     src/parser.cpp
     src/program.cpp
     src/prover.cpp
+    src/style.cpp
     src/type_checker.cpp)
 target_link_libraries (levain PRIVATE cookmem::cookmem)
 

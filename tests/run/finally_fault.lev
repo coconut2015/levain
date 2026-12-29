@@ -1,25 +1,28 @@
-fn divide(n: i64) -> i64
+class FinallyFault
 {
-    try
+    static const int64 divide (const int64 n)
     {
-        print("body")
-        return 1
+        try
+        {
+            print ("body")
+            return 1
+        }
+        finally
+        {
+            print (1 / n)
+            print ("never here")
+        }
     }
-    finally
-    {
-        print(1 / n)
-        print("never here")
-    }
-}
 
-fn main()
-{
-    try
+    static void main ()
     {
-        print(divide(1 - 1))
-    }
-    finally
-    {
-        print("outer")
+        try
+        {
+            print (FinallyFault.divide (1 - 1))
+        }
+        finally
+        {
+            print ("outer")
+        }
     }
 }

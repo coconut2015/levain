@@ -15,6 +15,7 @@
  */
 #include "program.hpp"
 
+#include <algorithm>
 #include <sstream>
 
 namespace levain
@@ -25,7 +26,7 @@ namespace levain
          * Writes C++.
          *
          * Names of the program get a prefix, so that they cannot clash with those of C++: fn_ for
-         * functions, v_ for variables, c_ for constants, S_ for structs and f_ for fields.
+         * functions, v_ for variables, c_ for constants, S_ for classes and f_ for fields.
          */
         class Emitter
         {
@@ -45,13 +46,13 @@ namespace levain
                 line ("");
                 line ("const char* const lv::fileName = " + quote (m_fileName) + ";");
                 line ("");
-                for (const Symbol* symbol : m_program.structs)
+                for (const Symbol* symbol : m_program.classes)
                 {
                     line ("struct S_" + symbol->name + ";");
                 }
-                for (const Symbol* symbol : m_program.structs)
+                for (const Symbol* symbol : m_program.classes)
                 {
-                    emitStruct (symbol);
+                    emitClass (symbol);
                 }
                 for (const Symbol* symbol : m_program.constants)
                 {
@@ -65,7 +66,7 @@ namespace levain
                 for (const Symbol* symbol : m_program.functions)
                 {
                     emitFunction (symbol);
-                    if (symbol->name == "main")
+                    if (symbol->isMain)
                     {
                         main = symbol;
                     }
@@ -220,7 +221,7 @@ namespace levain
                         return type->bits == 32 ? "float" : "double";
                     case TypeKind::Str:
                         return "lv::Str";
-                    case TypeKind::Struct:
+                    case TypeKind::Class:
                         return "S_" + type->name;
                     case TypeKind::Slice:
                         return "lv::Slice<" + typeOf (type->element) + ">";
@@ -234,8 +235,18 @@ namespace levain
                 return "";
             }
 
+            /** The name of a function or a constant, which has that of its class in it. */
+            static std::string
+            nameOf (const Symbol* symbol)
+            {
+                std::string name = (symbol->kind == SymbolKind::Constant ? "c_" : "fn_") +
+                                   symbol->name;
+                std::replace (name.begin (), name.end (), '.', '_');
+                return name;
+            }
+
             void
-            emitStruct (const Symbol* symbol)
+            emitClass (const Symbol* symbol)
             {
                 line ("");
                 line ("struct S_" + symbol->name);
@@ -262,7 +273,7 @@ namespace levain
             emitConstant (const Symbol* symbol)
             {
                 line ("");
-                line ("inline " + typeOf (symbol->type) + " c_" + symbol->name + " ()");
+                line ("inline " + typeOf (symbol->type) + " " + nameOf (symbol) + " ()");
                 open ();
                 line ("return " + value (symbol->node->lastChild, symbol->type) + ";");
                 close ();
@@ -277,7 +288,7 @@ namespace levain
                     parameters += (parameters.empty () ? "" : ", ") + typeOf (parameter->type) +
                                   (parameter->isMutable ? "& v_" : " v_") + parameter->name;
                 }
-                return "static " + typeOf (function->type) + " fn_" + function->name + " (" +
+                return "static " + typeOf (function->type) + " " + nameOf (function) + " (" +
                        parameters + ")";
             }
 
@@ -382,7 +393,7 @@ namespace levain
                 open ();
                 line ("try");
                 open ();
-                line ("fn_main ();");
+                line (nameOf (function) + " ();");
                 close ();
                 for (const auto& error : function->errors)
                 {
@@ -456,6 +467,9 @@ namespace levain
                         break;
                     case NodeKind::For:
                         emitFor (node);
+                        break;
+                    case NodeKind::Count:
+                        emitCount (node);
                         break;
                     case NodeKind::While:
                         emitWhile (node);
@@ -545,22 +559,48 @@ namespace levain
                     Loop{values->kind == NodeKind::Name ? values->symbol : nullptr, cppValues,
                          cppIndex});
                 std::string declaration = variable + " = " + cppValues + ".get (" + cppIndex + ");";
-                if (values->type->is (TypeKind::Range))
-                {
-                    line (declaration);
-                }
                 emitInvariants (invariants);
                 line ("if (" + cppValues + ".isEnd (" + cppIndex + "))");
                 open ();
                 line ("break;");
                 close ();
-                if (values->type->is (TypeKind::Slice))
-                {
-                    line (declaration);
-                }
+                line (declaration);
                 line ("(void)v_" + node->symbol->name + ";");
                 emitBlock (node->lastChild->firstChild);
                 m_loops.pop_back ();
+                close ();
+                close ();
+            }
+
+            // the 'for' of C++, so 'continue' goes on with the step there too
+            void
+            emitCount (const Node* node)
+            {
+                const Node* start = node->firstChild->next;
+                const Node* condition = start->next;
+                const Node* step = condition->next;
+                const Type* type = start->symbol->type;
+                std::string variable = "v_" + start->symbol->name;
+                std::string_view op = step->lexeme.text;
+                std::string next = value (step->lastChild, type);
+                if (op != "=")
+                {
+                    // the value first, since it can change the variable
+                    std::string name = unique ("value");
+                    next = "[&] () { const " + typeOf (type) + " " + name + " = " + next +
+                           "; return " +
+                           arithmetic (op.substr (0, 1), type, variable, name, step) + "; }()";
+                }
+                open ();
+                line ("for (" + typeOf (type) + " " + variable + " = " +
+                      value (start->lastChild, type) + ";; " + variable + " = " + next + ")");
+                open ();
+                emitInvariants (step->next);
+                line ("if (!(" + value (condition) + "))");
+                open ();
+                line ("break;");
+                close ();
+                emitBlock (node->lastChild->firstChild);
                 close ();
                 close ();
             }
@@ -714,6 +754,26 @@ namespace levain
                                       : ".at (" + index + ", " + lineOf (node) + ")";
             }
 
+            std::string
+            index (const Node* node)
+            {
+                std::string object = value (node->firstChild);
+                if (!node->firstChild->type->is (TypeKind::Str))
+                {
+                    return object + element (node);
+                }
+                return inOrder ({{node->firstChild, object},
+                                 {node->lastChild, value (node->lastChild)}},
+                                [&] (const std::vector<std::string>& texts)
+                                {
+                                    return node->isProved
+                                               ? "std::uint8_t (" + texts[0] + "[std::size_t (" +
+                                                     texts[1] + ")])"
+                                               : "lv::byteAt (" + join (texts) + ", " +
+                                                     lineOf (node) + ")";
+                                });
+            }
+
             /** A part of an expression, as C++. */
             struct Operand
             {
@@ -816,18 +876,17 @@ namespace levain
                     case NodeKind::Member:
                         return member (node);
                     case NodeKind::Index:
-                        return value (node->firstChild) + element (node);
+                        return index (node);
                     case NodeKind::Unary:
                         return unary (node);
                     case NodeKind::Binary:
                         return binary (node);
                     case NodeKind::Compare:
                         return compare (node);
-                    case NodeKind::CompareChain:
-                        return chain (node);
                     case NodeKind::Range:
                         return typeOf (node->type) + "{" + value (node->firstChild) + ", " +
-                               value (node->lastChild) + "}";
+                               value (node->lastChild) + ", " +
+                               (node->lexeme.text == "<=" ? "true" : "false") + "}";
                     case NodeKind::ForAll:
                     case NodeKind::Exists:
                         return quantifier (node);
@@ -884,7 +943,7 @@ namespace levain
             {
                 if (node->symbol->kind == SymbolKind::Constant)
                 {
-                    return "c_" + node->symbol->name + " ()";
+                    return nameOf (node->symbol) + " ()";
                 }
                 std::string name = "v_" + node->symbol->name;
                 return node->present ? "(*" + name + ")" : name;
@@ -912,7 +971,7 @@ namespace levain
             member (const Node* node)
             {
                 std::string object = value (node->firstChild);
-                if (node->firstChild->type->is (TypeKind::Struct))
+                if (node->firstChild->type->is (TypeKind::Class))
                 {
                     return object + ".f_" + std::string (node->lexeme.text);
                 }
@@ -983,11 +1042,6 @@ namespace levain
                     {{node->firstChild, left}, {node->lastChild, right}},
                     [&] (const std::vector<std::string>& texts)
                     {
-                        if (node->type->is (TypeKind::Str))
-                        {
-                            return "lv::join (" + context (node->context) + ", " + join (texts) +
-                                   ", " + lineOf (node) + ")";
-                        }
                         return arithmetic (op, node->type, texts[0], texts[1], node);
                     });
             }
@@ -1001,40 +1055,9 @@ namespace levain
                     {{node->firstChild, left}, {node->lastChild, right}},
                     [&] (const std::vector<std::string>& texts)
                     {
-                        if (node->lexeme.text == "in")
-                        {
-                            return texts[1] + ".contains (" + texts[0] + ")";
-                        }
                         return "(" + texts[0] + " " + std::string (node->lexeme.text) + " " +
                                texts[1] + ")";
                     });
-            }
-
-            // each operand is evaluated once
-            std::string
-            chain (const Node* node)
-            {
-                std::string statements;
-                std::string result;
-                std::string previous;
-                std::string op;
-                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
-                {
-                    if (child->kind == NodeKind::Operator)
-                    {
-                        op = std::string (child->lexeme.text);
-                        continue;
-                    }
-                    std::string name = unique ("operand");
-                    statements += "const auto " + name + " = " + value (child) + "; ";
-                    if (!previous.empty ())
-                    {
-                        result += (result.empty () ? "" : " && ") + previous + " " + op + " " +
-                                  name;
-                    }
-                    previous = name;
-                }
-                return "[&] () { " + statements + "return " + result + "; }()";
             }
 
             std::string
@@ -1057,7 +1080,7 @@ namespace levain
                 }
                 std::vector<Operand> operands;
                 const std::vector<Symbol*>& parameters =
-                    symbol->kind == SymbolKind::Struct ? symbol->fields : symbol->parameters;
+                    symbol->kind == SymbolKind::Class ? symbol->fields : symbol->parameters;
                 std::vector<std::size_t> elements; // that the function changes
                 const Node* child = first;
                 for (const Symbol* parameter : parameters)
@@ -1074,7 +1097,7 @@ namespace levain
                     operands.push_back (Operand{argument, text, isPlace});
                     child = child->next;
                 }
-                if (symbol->kind == SymbolKind::Struct)
+                if (symbol->kind == SymbolKind::Class)
                 {
                     // braces keep the order
                     std::vector<std::string> fields;
@@ -1089,7 +1112,7 @@ namespace levain
                     operands,
                     [&] (const std::vector<std::string>& texts)
                     {
-                        std::string result = "fn_" + symbol->name + " (" + join (texts) + ")";
+                        std::string result = nameOf (symbol) + " (" + join (texts) + ")";
                         if (!isChecked)
                         {
                             return result;
@@ -1139,7 +1162,7 @@ namespace levain
                     return inOrder (operands, [] (const std::vector<std::string>& texts)
                                     { return "lv::print (" + join (texts) + ")"; });
                 }
-                if (name == "memory_used")
+                if (name == "memoryUsed")
                 {
                     return "std::int64_t (" + context (node->context) + ".getFootprint ())";
                 }
@@ -1147,6 +1170,21 @@ namespace levain
                 {
                     return place (first) + ".append (" + value (first->next, first->type->element) +
                            ", " + lineOf (node) + ")";
+                }
+                if (name == "contains")
+                {
+                    return inOrder ({{first, value (first)}, {first->next, value (first->next)}},
+                                    [] (const std::vector<std::string>& texts)
+                                    { return texts[0] + ".contains (" + texts[1] + ")"; });
+                }
+                if (name == "concat")
+                {
+                    return inOrder ({{first, value (first)}, {first->next, value (first->next)}},
+                                    [&] (const std::vector<std::string>& texts)
+                                    {
+                                        return "lv::join (" + context (node->context) + ", " +
+                                               join (texts) + ", " + lineOf (node) + ")";
+                                    });
                 }
                 if (name == "copy" || name == "promote")
                 {
@@ -1165,16 +1203,15 @@ namespace levain
                         });
                 }
                 std::string type = typeOf (node->type);
-                if (name == "convert")
+                if (name == "convert" || name == "truncate")
                 {
-                    bool isTruncated =
-                        node->firstChild->lexeme.text.substr (0, 1) == "t" || node->isProved;
+                    bool isTruncated = name == "truncate" || node->isProved;
                     return isTruncated ? "static_cast<" + type + "> (" + arguments + ")"
                                        : "lv::convert<" + type + "> (" + arguments + ", " +
                                              lineOf (node) + ")";
                 }
-                const char* op = name == "wrapping_add"   ? "+"
-                                 : name == "wrapping_sub" ? "-"
+                const char* op = name == "wrappingAdd"   ? "+"
+                                 : name == "wrappingSub" ? "-"
                                                           : "*";
                 return inOrder (
                     {{first, value (first)}, {first->next, value (first->next)}},

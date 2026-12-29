@@ -1,22 +1,25 @@
-fn main()
+class LoopsInTry
 {
-    for i in 0..4
+    static void main ()
     {
-        try
+        for (int64 i = 0; i < 4; ++i)
         {
-            if i == 1
+            try
             {
-                continue
+                if (i == 1)
+                {
+                    continue
+                }
+                if (i == 3)
+                {
+                    break
+                }
+                print (i)
             }
-            if i == 3
+            finally
             {
-                break
+                print ("after", i)
             }
-            print(i)
-        }
-        finally
-        {
-            print("after", i)
         }
     }
 }

@@ -1,10 +1,13 @@
-fn main()
+class SameText
 {
-    let same = "a" == "\a"
-    if same
+    static void main ()
     {
-        let none_left: [i64] = []
-        print(none_left[0])
+        const bool same = "a" == "\a"
+        if (same)
+        {
+            const int64[] noneLeft = []
+            print (noneLeft[0])
+        }
+        print ("end")
     }
-    print("end")
 }

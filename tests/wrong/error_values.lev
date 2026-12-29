@@ -1,19 +1,22 @@
 @error
-struct Lost
+class Lost
 {
-    text: str
+    String text
 }
 
-struct Plain
+class Plain
 {
 }
 
-fn plain(name: str)
+class ErrorValues
 {
-    fail Plain()
-}
+    static void plain (const String name)
+    {
+        fail Plain ()
+    }
 
-fn dynamic(name: str)
-{
-    fail Lost(name + "!")
+    static void dynamic (const String name)
+    {
+        fail Lost (String.concat (name, "!"))
+    }
 }

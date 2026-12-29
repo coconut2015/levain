@@ -1,38 +1,43 @@
-fn expressions(user: User?, a: i32) -> bool
+class Expressions
 {
-    // * binds tighter than +, and 'and' tighter than 'or'
-    let x = 1 + 2 * -a - 3
-    let y = not a == 1 and b or c
-    let z = (1 + 2) * 0xff % 1_000
-    let inside = low <= x < high
-    let adults = people.filter(p => p.age >= 18)
-    let total = i64(a) + 2.5
-    let name = "a \"quoted\" name // not a comment"
+    static const bool expressions (const User? user, const int32 a)
+    {
+        // * binds tighter than +, and 'and' tighter than 'or'
+        const int64 x = 1 + 2 * -a - 3
+        const bool y = not a == 1 and b or c
+        const int64 z = (1 + 2) * 0xff % 1_000
+        const bool inside = low <= x and x < high
+        const User[] adults = people.filter ((const User p) => p.age >= 18)
+        const float64 total = int64 (a) + 2.5
+        const String name = "a \"quoted\" name // not a comment"
 
-    resize(
-        width: 800,
-        height: 600)  // a call can take several lines
+        Expressions.resize (
+            width: 800,
+            height: 600)  // a call can take several lines
 
-    if user == none
-    {
-        return false
-    }
-    else if x > 3
-    {
-        try save(user.name)
-    }
-    else
-    {
-        x = 1
-    }
-
-    while exists v in queue: v.ready
-    {
-        if done
+        if (user == null)
         {
-            break
+            return false
         }
-        continue
+        else if (x > 3)
+        {
+            try Expressions.save (user.name)
+        }
+        else
+        {
+            x = 1
+        }
+
+        while (exists (const User v in queue) v.ready)
+        {
+            if (done)
+            {
+                break
+            }
+            ++count
+            count--
+            continue
+        }
+        return inside
     }
-    return inside
 }

@@ -1,0 +1,8 @@
+text.lev:6:21: error: write 'String.concat (a, b)', since it allocates memory
+text.lev:7:9: error: a text cannot change
+text.lev:8:33: error: a text has a length in bytes, '.byteLength'
+text.lev:9:29: error: expected int64, but this is uint8; convert it with 'int64 (...)'
+text.lev:10:35: error: expected int64, but this is String
+text.lev:12:23: error: 'String.concat' takes two arguments, without names
+text.lev:13:21: error: 'String' has no function named 'append'
+text.lev:14:16: error: nothing converts to String

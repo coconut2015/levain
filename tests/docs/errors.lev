@@ -1,43 +1,48 @@
 // [declare]
 @error
-struct TooYoung
+class TooYoung
 {
-    missing_years: i64
+    const int64 missingYears
 }
 
-fn admit(age: i64)
-    requires 0 <= age <= 200
+class Errors
 {
-    if age < 18
+    static void admit (const int64 age)
+        requires 0 <= age
+        requires age <= 200
     {
-        fail TooYoung(18 - age)
+        if (age < 18)
+        {
+            fail TooYoung (18 - age)
+        }
+        print ("welcome")
     }
-    print("welcome")
-}
-// [declare end]
+    // [declare end]
 
-// [handle]
-fn try_to_admit(age: i64)
-    requires 0 <= age <= 200
-    never fails
-{
-    try
+    // [handle]
+    static void tryToAdmit (const int64 age)
+        requires 0 <= age
+        requires age <= 200
+        never fails
     {
-        admit(age)
+        try
+        {
+            Errors.admit (age)
+        }
+        catch (const TooYoung error)
+        {
+            print ("come back in", error.missingYears, "years")
+        }
+        finally
+        {
+            print ("next, please")
+        }
     }
-    catch error: TooYoung
-    {
-        print("come back in", error.missing_years, "years")
-    }
-    finally
-    {
-        print("next, please")
-    }
-}
-// [handle end]
+    // [handle end]
 
-fn main()
-{
-    try_to_admit(30)
-    try_to_admit(16)
+    static void main ()
+    {
+        Errors.tryToAdmit (30)
+        Errors.tryToAdmit (16)
+    }
 }

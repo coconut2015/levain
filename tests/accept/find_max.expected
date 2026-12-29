@@ -1,59 +1,66 @@
 File
-  Function find_max
+  Class FindMax
     Annotations
-    Parameters
-      Parameter values
-        Annotations
-        SliceType
-          TypeName i64
-    Result
-      TypeName i64
-    Contracts
-      Requires
-        Compare >
-          Member length
-            Name values
-          Number 0
-      Ensures
-        Compare in
-          Name result
-          Name values
-      Ensures
-        ForAll v
-          Name values
-          Compare <=
-            Name v
-            Name result
-    Block
-      Let best
-        Mutable
-        Index
-          Name values
-          Number 0
-      For value
-        Annotations
-        Name values
-        Invariants
-          Invariant
-            Compare in
-              Name best
+    Function findMax static
+      Annotations
+      Parameters
+        Parameter values const
+          Annotations
+          SliceType
+            TypeName int64
+      Result const
+        TypeName int64
+      Contracts
+        Requires
+          Compare >
+            Member length
               Name values
-          Invariant
-            ForAll v
+            Number 0
+        Ensures
+          Call
+            Member contains
+              Name values
+            Name result
+        Ensures
+          ForAll v
+            TypeName int64
+            Name values
+            Compare <=
+              Name v
+              Name result
+      Block
+        Let best
+          TypeName int64
+          Index
+            Name values
+            Number 0
+        For value
+          TypeName int64
+          Annotations
+          Name values
+          Invariants
+            Invariant
               Call
-                Name visited
-                Name values
-              Compare <=
-                Name v
+                Member contains
+                  Name values
                 Name best
-        Block
-          If
-            Compare >
-              Name value
-              Name best
-            Block
-              Assign =
-                Name best
+            Invariant
+              ForAll v
+                TypeName int64
+                Call
+                  Name visited
+                  Name values
+                Compare <=
+                  Name v
+                  Name best
+          Block
+            If
+              Compare >
                 Name value
-      Return
-        Name best
+                Name best
+              Block
+                Assign =
+                  Name best
+                  Name value
+        Return
+          Name best

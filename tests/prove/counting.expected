@@ -1,0 +1,9 @@
+counting.lev:39:48: note: not proved: the result of '+' fits into int64
+counting.lev:50:15: note: not proved: the result of '-' fits into int64
+counting.lev:51:20: note: not proved: there is such an element
+counting.lev:57:9: note: not proved: this 'ensures' holds
+counting.lev:73:9: note: not proved: this 'ensures' holds
+counting.lev:85:9: note: not proved: this 'ensures' holds
+counting.lev:98:47: note: not proved: there is such an element
+counting.lev:107:13: note: not proved: this 'invariant' holds
+counting.lev: proved 22 of 30 checks; the program makes the other 8 when it runs

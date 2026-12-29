@@ -1,14 +1,17 @@
-fn main()
+class NestedLoops
 {
-    let values = [1, 2]
-    for a in values
+    static void main ()
     {
-        let mut count = 0
-        for b in values
-            invariant count == visited(values).length
+        const int64[] values = [1, 2]
+        for (const int64 a in values)
         {
-            count += 1
+            int64 count = 0
+            for (const int64 b in values)
+                invariant count == visited (values).length
+            {
+                ++count
+            }
+            print (a, count)
         }
-        print(a, count)
     }
 }

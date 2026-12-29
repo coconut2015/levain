@@ -1,3 +1,3 @@
-control.lev:40:5: note: not proved: this 'ensures' holds
-control.lev:54:5: note: not proved: this 'ensures' holds
-control.lev: proved 9 of 11 checks; the program makes the other 2 when it runs
+control.lev:42:9: note: not proved: this 'ensures' holds
+control.lev:56:9: note: not proved: this 'ensures' holds
+control.lev: proved 10 of 12 checks; the program makes the other 2 when it runs

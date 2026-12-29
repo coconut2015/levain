@@ -30,15 +30,15 @@ namespace levain
 
     // clang-format off
 #define LEVAIN_NODE_KINDS(X)                                                                       \
-    X (File) X (Function) X (Struct) X (Const) X (Field) X (Doc) X (Annotations)                   \
+    X (File) X (Function) X (Class) X (Const) X (Field) X (Doc) X (Annotations)                   \
     X (Annotation)                                                                                 \
-    X (Parameters) X (Parameter) X (Mutable) X (Result)                                            \
+    X (Parameters) X (Parameter) X (Result)                                            \
     X (Contracts) X (Requires) X (Ensures) X (FailsOnly) X (Never) X (Invariants) X (Invariant)    \
     X (TypeName) X (SliceType) X (OptionalType)                                                    \
-    X (Block) X (Let) X (Use) X (Assign) X (CallStatement) X (Return) X (Fail) X (Break)           \
+    X (Block) X (Let) X (Assign) X (CallStatement) X (Return) X (Fail) X (Break)           \
     X (Continue)                                                                                   \
-    X (If) X (For) X (While) X (Try) X (Catch) X (Finally)                                         \
-    X (Lambda) X (ForAll) X (Exists) X (Binary) X (Unary) X (Compare) X (CompareChain)               \
+    X (If) X (For) X (Count) X (While) X (Try) X (Catch) X (Finally)                               \
+    X (Lambda) X (ForAll) X (Exists) X (Binary) X (Unary) X (Compare)               \
     X (Range) X (TryCall) X (Assembly) X (Operands) X (Instruction)                                \
     X (Call) X (Argument) X (Operator) X (Index) X (Member) X (Array)                              \
     X (Name) X (Number) X (Size) X (String) X (True) X (False) X (None)
@@ -69,6 +69,11 @@ namespace levain
         Node* next = nullptr;
         /** Whether '&' is in front of this argument, since the function can change it. */
         bool isMarked = false;
+        bool isPublic = false;
+        bool isStatic = false;
+        bool isConst = false;
+        /** The type of the variable of a 'for', 'forall' or 'exists'. */
+        Node* declaredType = nullptr;
 
         // set by the checker
 

@@ -1,0 +1,16 @@
+class Text
+{
+    static void main ()
+    {
+        String text = "abc"
+        text = text + "d"
+        text[0] = 65
+        const int64 size = text.length
+        const int64 first = text[0]
+        const uint8 second = text["1"]
+        print (size, first, second)
+        print (String.concat ("a"), String.concat (left: "a", right: "b"))
+        print (text.append ("e"))
+        print (String (5), bool (1))
+    }
+}

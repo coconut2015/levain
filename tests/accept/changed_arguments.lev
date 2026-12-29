@@ -1,6 +1,9 @@
-fn main()
+class ChangedArguments
 {
-    transfer(from: &ada, to: &banks[0].accounts[i], amount: 30)
-    sort(&values)
-    let next = 1 + step(&counter, by: 2)
+    static void main ()
+    {
+        ChangedArguments.transfer (from: &ada, to: &banks[0].accounts[i], amount: 30)
+        ChangedArguments.sort (&values)
+        const int64 next = 1 + ChangedArguments.step (&counter, by: 2)
+    }
 }

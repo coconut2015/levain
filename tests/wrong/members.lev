@@ -1,0 +1,45 @@
+class Account
+{
+    static const int64 LIMIT = 100
+    const uint64 id
+    int64 balance
+
+    void deposit (const int64 amount)
+    {
+        balance += amount
+        this.id = 2
+        this.balance += amount
+        this = Account (id: 1, balance: 2)
+    }
+
+    const int64 getBalance () const
+    {
+        this.balance = 0
+        return getLimit ()
+    }
+
+    static const int64 getLimit ()
+    {
+        return this.balance
+    }
+}
+
+class Members
+{
+    static void main ()
+    {
+        const Account ada = Account (id: 1, balance: 2)
+        ada.deposit (5)
+        print (ada.getLimit ())
+        print (Account.getBalance ())
+        print (ada.owner, ada.getBalance)
+        ada.close ()
+        Account.open ()
+        print (Bank.LIMIT, Account.LOWEST)
+        Account bob = Account (id: 2, balance: 0)
+        bob.deposit (&bob.balance)
+        bob.deposit ()
+        Account (id: 3, balance: 0).deposit (1)
+        Members.main (1)
+    }
+}

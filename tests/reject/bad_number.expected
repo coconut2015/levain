@@ -1,1 +1,1 @@
-bad_number.lev:3:13: error: '12abc' is not a number
+bad_number.lev:5:25: error: '12abc' is not a number

@@ -1,11 +1,14 @@
-fn f(n: i64, values: [i64])
+class CannotChange
 {
-    let a = 1
-    a = 2
-    n += 1
-    values[0] = 1
-    for i in 0..3
+    static void f (const int64 n, const int64[] values)
     {
-        i = 4
+        const int64 a = 1
+        a = 2
+        ++n
+        values[0] = 1
+        for (const int64 value in values)
+        {
+            value = 4
+        }
     }
 }

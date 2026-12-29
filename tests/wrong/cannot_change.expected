@@ -1,4 +1,4 @@
-cannot_change.lev:4:5: error: 'a' cannot change; declare it with 'let mut'
-cannot_change.lev:5:5: error: 'n' cannot change; declare it with the type 'mut i64'
-cannot_change.lev:6:5: error: 'values' cannot change; declare it with the type 'mut [i64]'
-cannot_change.lev:9:9: error: 'i' cannot change
+cannot_change.lev:6:9: error: 'a' cannot change, since it is 'const'
+cannot_change.lev:7:11: error: 'n' cannot change, since it is 'const'
+cannot_change.lev:8:9: error: 'values' cannot change, since it is 'const'
+cannot_change.lev:11:13: error: 'value' cannot change, since it is 'const'

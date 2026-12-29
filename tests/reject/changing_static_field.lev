@@ -1,0 +1,4 @@
+class Test
+{
+    static int64 count
+}

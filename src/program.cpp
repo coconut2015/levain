@@ -41,13 +41,13 @@ namespace levain
     Program::getBasicType (std::string_view name)
     {
         static const Type BASIC_TYPES[] = {
-            {TypeKind::Nothing, "nothing"},    {TypeKind::None, "none"},
-            {TypeKind::Bool, "bool"},          {TypeKind::Str, "str"},
-            {TypeKind::Int, "i8", 8, true},    {TypeKind::Int, "i16", 16, true},
-            {TypeKind::Int, "i32", 32, true},  {TypeKind::Int, "i64", 64, true},
-            {TypeKind::Int, "u8", 8, false},   {TypeKind::Int, "u16", 16, false},
-            {TypeKind::Int, "u32", 32, false}, {TypeKind::Int, "u64", 64, false},
-            {TypeKind::Float, "f32", 32},      {TypeKind::Float, "f64", 64},
+            {TypeKind::Nothing, "nothing"},    {TypeKind::None, "null"},
+            {TypeKind::Bool, "bool"},          {TypeKind::Str, "String"},
+            {TypeKind::Int, "int8", 8, true},    {TypeKind::Int, "int16", 16, true},
+            {TypeKind::Int, "int32", 32, true},  {TypeKind::Int, "int64", 64, true},
+            {TypeKind::Int, "uint8", 8, false},   {TypeKind::Int, "uint16", 16, false},
+            {TypeKind::Int, "uint32", 32, false}, {TypeKind::Int, "uint64", 64, false},
+            {TypeKind::Float, "float32", 32},      {TypeKind::Float, "float64", 64},
         };
         for (const Type& type : BASIC_TYPES)
         {
@@ -62,7 +62,7 @@ namespace levain
     const Type*
     Program::getSlice (const Type* element)
     {
-        Type type{TypeKind::Slice, "[" + element->name + "]"};
+        Type type{TypeKind::Slice, element->name + "[]"};
         type.element = element;
         return getType (type);
     }
@@ -107,7 +107,7 @@ namespace levain
     {
         return type->is (TypeKind::Str) || holdsSlices (type) ||
                (type->is (TypeKind::Optional) && holdsPointers (type->element)) ||
-               (type->is (TypeKind::Struct) &&
+               (type->is (TypeKind::Class) &&
                 [type] ()
                 {
                     for (const Symbol* field : type->symbol->fields)
@@ -132,7 +132,7 @@ namespace levain
         {
             return holdsSlices (type->element);
         }
-        if (type->is (TypeKind::Struct))
+        if (type->is (TypeKind::Class))
         {
             for (const Symbol* field : type->symbol->fields)
             {

@@ -1,22 +1,25 @@
-fn main()
+class FinallyFaultOnFault
 {
-    let values = [1, 2]
-    let mut count = 0
-    while count < 3
+    static void main ()
     {
-        count += 1
-        try
+        const int64[] values = [1, 2]
+        int64 count = 0
+        while (count < 3)
         {
-            if count < 2
+            ++count
+            try
             {
-                continue
+                if (count < 2)
+                {
+                    continue
+                }
+                print (values[count])
             }
-            print(values[count])
-        }
-        finally
-        {
-            print("round", count)
-            print(10 / (2 - count))
+            finally
+            {
+                print ("round", count)
+                print (10 / (2 - count))
+            }
         }
     }
 }

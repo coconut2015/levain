@@ -1,7 +1,10 @@
-fn f()
+class UnknownNames
 {
-    let a = b
-    let c = a + 1
-    missing()
-    let d: Thing = 1
+    static void f ()
+    {
+        const int64 a = b
+        const int64 c = a + 1
+        UnknownNames.missing ()
+        const Thing d = 1
+    }
 }

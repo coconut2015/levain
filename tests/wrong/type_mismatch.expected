@@ -1,8 +1,8 @@
-type_mismatch.lev:4:18: error: expected i64, but this is i32; convert it with 'i64(...)'
-type_mismatch.lev:5:15: error: these have different types, i32 and i64; convert one, as in 'i32(...)'
-type_mismatch.lev:6:19: error: expected bool, but this is i64
-type_mismatch.lev:7:17: error: 128 does not fit into i8
-type_mismatch.lev:8:18: error: -1 does not fit into u8
-type_mismatch.lev:9:17: error: '-' needs numbers, and these are str
-type_mismatch.lev:10:8: error: expected bool, but this is i32
-type_mismatch.lev:13:15: error: these have different types, i64 and bool
+type_mismatch.lev:6:25: error: expected int64, but this is int32; convert it with 'int64 (...)'
+type_mismatch.lev:7:27: error: these have different types, int32 and int64; convert one, as in 'int32 (...)'
+type_mismatch.lev:8:24: error: expected bool, but this is int64
+type_mismatch.lev:9:24: error: 128 does not fit into int8
+type_mismatch.lev:10:26: error: -1 does not fit into uint8
+type_mismatch.lev:11:30: error: '-' needs numbers, and these are String
+type_mismatch.lev:12:13: error: expected bool, but this is int32
+type_mismatch.lev:15:26: error: these have different types, int64 and bool

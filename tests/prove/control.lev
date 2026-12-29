@@ -1,98 +1,101 @@
 @error
-struct Bad
+class Bad
 {
 }
 
-fn risky(n: mut i64)
-    ensures n == 8
+class Control
 {
-    n = 7
-    if n > old_limit()
+    static void risky (int64 n)
+        ensures n == 8
     {
-        fail Bad()
-    }
-    n = 8
-}
-
-fn old_limit() -> i64
-    ensures result == 3
-{
-    return 3
-}
-
-fn catches() -> i64
-    ensures result == 8 or result == 0
-{
-    let mut n = 1
-    try
-    {
-        risky(&n)
-    }
-    catch Bad
-    {
-        // n is not known here
-        n = 0
-    }
-    return n
-}
-
-fn wrong_about_catch() -> i64
-    ensures result == 1
-{
-    let mut n = 1
-    try
-    {
-        risky(&n)
-    }
-    catch Bad
-    {
-    }
-    return n
-}
-
-fn wrong_about_finally(n: mut i64)
-    ensures n == 1
-{
-    try
-    {
-        n = 1
-        return
-    }
-    finally
-    {
-        n = 2
-    }
-}
-
-fn breaks(limit: i64) -> i64
-    requires limit > 10
-    ensures  result == 4 or result == 9
-{
-    let mut found = 9
-    for i in 0..limit
-        invariant found == 9
-        invariant i_is_fine()
-    {
-        if i == 7
+        n = 7
+        if (n > Control.oldLimit ())
         {
-            found = 4
-            break
+            fail Bad ()
         }
-        if i == 3
+        n = 8
+    }
+
+    static const int64 oldLimit ()
+        ensures result == 3
+    {
+        return 3
+    }
+
+    static const int64 catches ()
+        ensures result == 8 or result == 0
+    {
+        int64 n = 1
+        try
         {
-            continue
+            Control.risky (&n)
+        }
+        catch (const Bad)
+        {
+            // n is not known here
+            n = 0
+        }
+        return n
+    }
+
+    static const int64 wrongAboutCatch ()
+        ensures result == 1
+    {
+        int64 n = 1
+        try
+        {
+            Control.risky (&n)
+        }
+        catch (const Bad)
+        {
+        }
+        return n
+    }
+
+    static void wrongAboutFinally (int64 n)
+        ensures n == 1
+    {
+        try
+        {
+            n = 1
+            return
+        }
+        finally
+        {
+            n = 2
         }
     }
-    return found
-}
 
-fn i_is_fine() -> bool
-    ensures result
-{
-    return true
-}
+    static const int64 breaks (const int64 limit)
+        requires limit > 10
+        ensures result == 4 or result == 9
+    {
+        int64 found = 9
+        for (int64 i = 0; i < limit; ++i)
+            invariant found == 9
+            invariant Control.iIsFine ()
+        {
+            if (i == 7)
+            {
+                found = 4
+                break
+            }
+            if (i == 3)
+            {
+                continue
+            }
+        }
+        return found
+    }
 
-fn guards(values: [i64], user: i64?) -> bool
-{
-    return values.length > 0 and values[0] > 3 or user != none and user / 1 == 2
+    static const bool iIsFine ()
+        ensures result
+    {
+        return true
+    }
+
+    static const bool guards (const int64[] values, const int64? user)
+    {
+        return values.length > 0 and values[0] > 3 or user != null and user / 1 == 2
+    }
 }

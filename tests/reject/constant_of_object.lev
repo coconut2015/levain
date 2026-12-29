@@ -1,0 +1,4 @@
+class Test
+{
+    const int64 LIMIT = 5
+}

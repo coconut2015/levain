@@ -1,0 +1,19 @@
+class Results
+{
+    int64 size
+
+    int64 getSize () const
+    {
+        return this.size
+    }
+
+    static const Results make ()
+    {
+        return Results (1)
+    }
+
+    public static String? name ()
+    {
+        return null
+    }
+}

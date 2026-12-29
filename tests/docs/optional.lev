@@ -1,37 +1,40 @@
-struct User
+class User
 {
-    name: str
-    age: i64
+    const String name
+    const int64 age
 }
 
-// [find]
-fn find(users: [User], name: str) -> User?
+class Optional
 {
-    for user in users
+    // [find]
+    static User? find (const User[] users, const String name)
     {
-        if user.name == name
+        for (const User user in users)
         {
-            return user
+            if (user.name == name)
+            {
+                return copy (user)
+            }
         }
+        return null
     }
-    return none
-}
 
-fn greet(user: User?)
-{
-    if user == none
+    static void greet (const User? user)
     {
-        print("hello, whoever you are")
-        return
+        if (user == null)
+        {
+            print ("hello, whoever you are")
+            return
+        }
+        // user is known to be present from here on
+        print ("hello,", user.name)
     }
-    // user is known to be present from here on
-    print("hello,", user.name)
-}
-// [find end]
+    // [find end]
 
-fn main()
-{
-    let users = [User(name: "Ada", age: 36)]
-    greet(find(users, "Ada"))
-    greet(find(users, "Eve"))
+    static void main ()
+    {
+        const User[] users = [User (name: "Ada", age: 36)]
+        Optional.greet (Optional.find (users, "Ada"))
+        Optional.greet (Optional.find (users, "Eve"))
+    }
 }

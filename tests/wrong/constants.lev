@@ -1,10 +1,18 @@
-const A: i64 = B
-const B: i64 = 1
-const C: i64 = f()
-const D: str = "a" + "b"
-const E: [i64] = [1]
-
-fn f() -> i64
+class Constants
 {
-    return A
+    static const int64 FIRST = SECOND
+    static const int64 SECOND = 1
+    static const int64 THIRD = Constants.f ()
+    static const String TEXT = String.concat ("a", "b")
+    static const int64[] VALUES = [1]
+    static const int64 OTHER = Limits.MISSING
+
+    static const int64 f ()
+    {
+        return FIRST
+    }
+}
+
+class Limits
+{
 }
