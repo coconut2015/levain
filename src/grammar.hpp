@@ -232,7 +232,7 @@ namespace levain
         [[cookcc::lex ("'<<='", token = LEFT_ASSIGN, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("'>>='", token = RIGHT_ASSIGN, state = "INITIAL,NESTED")]]
         [[cookcc::lex (R"("bool"|"int8"|"int16"|"int32"|"int64"|"uint8"|"uint16"|"uint32"|"uint64"|)"
-                       R"("float32"|"float64")", token = BASIC, state = "INITIAL,NESTED")]]
+                       R"("float16"|"bfloat16"|"float32"|"float64")", token = BASIC, state = "INITIAL,NESTED")]]
         // the letters of a name tell what it is, so that a type can stand in front of a name
         [[cookcc::lex (R"([a-z][a-zA-Z0-9]*)", token = NAME, state = "INITIAL,NESTED")]]
         [[cookcc::lex (R"([A-Z]([a-zA-Z0-9]*[a-z][a-zA-Z0-9]*)?)", token = TYPE,

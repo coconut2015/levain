@@ -1063,7 +1063,10 @@ Most of this table is so today. `a` and `b` are the two sides:
 **Decided**, since calculations for AI need it:
 
 - `int8.saturatingAdd (a, b)` and the like, which stop at the highest and lowest value: 127 for 100 + 100.
-- `float16` and `bfloat16`, with the same rules.
+- `float16` and `bfloat16`, with the same rules. A `float16` has 5 bits for the exponent and 10 for the digits after the
+  first, and a `bfloat16` has 8 and 7. A result is as if it were exact and then rounded once, on every processor. So
+  the runtime calculates in `float64`, and does not depend on what a C++ compiler or a processor has.
+- A literal that is too large for its floating point type is an error, as for integers. It is rounded once too.
 
 ### Bit operations
 

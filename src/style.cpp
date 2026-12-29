@@ -221,7 +221,7 @@ namespace levain
             {
                 static const std::set<std::string_view> BASIC = {
                     "bool",   "int8",   "int16",  "int32",   "int64",  "uint8",
-                    "uint16", "uint32", "uint64", "float32", "float64"};
+                    "uint16", "uint32", "uint64", "float16", "bfloat16", "float32", "float64"};
                 if (word.empty ())
                 {
                     return false;

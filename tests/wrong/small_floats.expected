@@ -1,0 +1,11 @@
+small_floats.lev:8:31: error: 65520 does not fit into float16
+small_floats.lev:9:35: error: -70000.0 does not fit into float16
+small_floats.lev:10:33: error: these have different types, float16 and bfloat16; convert one, as in 'float16 (...)'
+small_floats.lev:11:30: error: expected float32, but this is float16; convert it with 'float32 (...)'
+small_floats.lev:12:32: error: expected bfloat16, but this is float16; convert it with 'bfloat16 (...)'
+small_floats.lev:13:32: error: expected float16, but this is int64; convert it with 'float16 (...)'
+small_floats.lev:14:18: error: '%' needs integers
+small_floats.lev:15:18: error: '&' needs integers, and this is float16
+small_floats.lev:16:18: error: these have different types, bfloat16 and float16; convert one, as in 'bfloat16 (...)'
+small_floats.lev:17:24: error: 'float16' has no function named 'wrappingAdd'
+small_floats.lev:18:40: error: expected float16, but this is bfloat16; convert it with 'float16 (...)'

@@ -1,0 +1,48 @@
+/// The prover knows of them only that the same calculation gives the same result.
+class SmallFloats
+{
+    static const float16 same (const float16 a, const float16 b)
+        requires a + b < 1.0
+        ensures a + b < 1.0
+    {
+        return a + b
+    }
+
+    /// Wrong, since it can be nan.
+    static const bool equal (const float16 a)
+        ensures result
+    {
+        return a == a
+    }
+
+    /// Wrong: 'a' has more digits than fit.
+    static const bfloat16 shorter (const float16 a)
+        requires a < 1.0
+        ensures float16 (result) < 1.0
+    {
+        return bfloat16 (a)
+    }
+
+    /// Wrong: 0.1 is another number in each of the two.
+    static const bool tenth ()
+        ensures result
+    {
+        const float16 a = 0.1
+        const bfloat16 b = 0.1
+        return float32 (a) == float32 (b)
+    }
+
+    /// Wrong: rounding twice can give something else.
+    static const float16 twice (const float64 a)
+        requires float16 (a) < 1.0
+        ensures float16 (float32 (a)) < 1.0
+    {
+        return float16 (a)
+    }
+
+    static const int8 toInteger (const float16 a)
+        requires a < 1.0
+    {
+        return int8 (a)
+    }
+}

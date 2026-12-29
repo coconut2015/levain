@@ -34,6 +34,7 @@
 #include <cstring>
 #include <functional>
 #include <initializer_list>
+#include <levain_float.hpp>
 #include <limits>
 #include <mutex>
 #include <new>
@@ -1204,7 +1205,7 @@ namespace lv
     T
     copy (Context& context, const T& value)
     {
-        if constexpr (std::is_arithmetic<T>::value)
+        if constexpr (std::is_arithmetic<T>::value || IsFloat<T>::value)
         {
             (void)context;
             return value;
@@ -1430,10 +1431,14 @@ namespace lv
     To
     convert (From value, int line)
     {
-        if constexpr (std::is_floating_point<To>::value)
+        if constexpr (IsFloat<To>::value)
         {
             (void)line;
             return static_cast<To> (value);
+        }
+        else if constexpr (IsFloat<From>::value && !std::is_floating_point<From>::value)
+        {
+            return convert<To> (float (value), line);
         }
         else if constexpr (std::is_floating_point<From>::value)
         {
@@ -1556,7 +1561,7 @@ namespace lv
         {
             std::fwrite (value.data (), 1, value.size (), stdout);
         }
-        else if constexpr (std::is_floating_point<T>::value)
+        else if constexpr (IsFloat<T>::value)
         {
             std::printf ("%g", double (value));
         }

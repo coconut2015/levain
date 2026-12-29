@@ -49,6 +49,7 @@ add_custom_command (TARGET levain POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E copy_directory "${cookmem_SOURCE_DIR}/include"
             "$<TARGET_FILE_DIR:levain>/include/levain")
 set_property (TARGET levain APPEND PROPERTY LINK_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/runtime/levain_float.hpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/runtime/levain_runtime.hpp")
 install (TARGETS levain DESTINATION bin)
 install (DIRECTORY runtime/ "${cookmem_SOURCE_DIR}/include/" DESTINATION include/levain)

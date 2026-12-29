@@ -235,7 +235,10 @@ namespace levain
                         return std::string (type->isSigned ? "std::int" : "std::uint") +
                                std::to_string (type->bits) + "_t";
                     case TypeKind::Float:
-                        return type->bits == 32 ? "float" : "double";
+                        return type->name == "bfloat16" ? "lv::BFloat16"
+                               : type->bits == 16       ? "lv::Float16"
+                               : type->bits == 32       ? "float"
+                                                        : "double";
                     case TypeKind::Str:
                         return "lv::Str";
                     case TypeKind::Class:
@@ -1137,7 +1140,15 @@ namespace levain
                     {
                         digits += ".0";
                     }
-                    return type + " (" + (isNegative ? "-" : "") + digits + ")";
+                    std::string sign = isNegative ? "-" : "";
+                    if (node->type->bits == 16)
+                    {
+                        // C++ has no such literals
+                        std::uint16_t bits = *roundNumber (digits, node->type);
+                        return type + "::ofBits (" +
+                               std::to_string (bits | (isNegative ? 0x8000 : 0)) + ")";
+                    }
+                    return type + " (" + sign + digits + (node->type->bits == 32 ? "f" : "") + ")";
                 }
                 // a leading 0 would make it octal in C++
                 if (digits.compare (0, 2, "0x") != 0)
@@ -1543,7 +1554,7 @@ namespace levain
                                      {second, value (second)},
                                      {second->next, value (second->next)}},
                                     [&] (const std::vector<std::string>& texts)
-                                    { return "std::fma (" + join (texts) + ")"; });
+                                    { return "lv::multiplyAdd (" + join (texts) + ")"; });
                 }
                 if (name.compare (0, 10, "saturating") == 0)
                 {

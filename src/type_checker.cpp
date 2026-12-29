@@ -17,7 +17,9 @@
 
 #include <algorithm>
 #include <charconv>
+#include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <limits>
 #include <utility>
 
@@ -2268,7 +2270,17 @@ namespace levain
                     {
                         fail (node, "a hexadecimal number is an integer");
                     }
-                    return hint != nullptr && hint->is (TypeKind::Float) ? hint : m_f64;
+                    const Type* type = hint != nullptr && hint->is (TypeKind::Float) ? hint : m_f64;
+                    bool fits = type->bits == 16 ? roundNumber (digits, type).has_value ()
+                                : type->bits == 32
+                                    ? std::isfinite (std::strtof (digits.c_str (), nullptr))
+                                    : std::isfinite (std::strtod (digits.c_str (), nullptr));
+                    if (!fits)
+                    {
+                        fail (node, (isNegative ? "-" : "") + std::string (node->lexeme.text) +
+                                        " does not fit into " + type->name);
+                    }
+                    return type;
                 }
                 const Type* type = hint != nullptr && hint->is (TypeKind::Int) ? hint : m_i64;
                 bool isHex = digits.compare (0, 2, "0x") == 0;
