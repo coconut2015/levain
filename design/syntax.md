@@ -175,13 +175,28 @@ for (const char c in text.chars ())
 The object before the dot has none: `queue.add (5)` changes `queue`, as every C++ programmer expects.
 Nothing can be changed in two ways at once, so `ada.transferTo (&ada, 30)` is an error, as today.
 
+**Decided: a parameter without `const` is changed for the caller too**, also if it is a number. In C++ this
+would be `int64&`:
+
+```
+public static void addFee (int64 amount)
+{
+    amount += 5
+}
+```
+
+```
+int64 total = 100
+Fees.addFee (&total)            // total is 105
+```
+
+A `const` number is passed in a register, as in C++.
+
 **Proposed:**
 
 - **A `const` that is missing is an error.** If something never changes, the compiler asks for `const`.
   So where there is none, something does change. A public field is left out of this, since other modules
   may change it.
-- **Passing never copies.** A small value goes in a register, but that cannot be seen. So a number
-  without `const` changes the variable of the caller, unlike in C++.
 - **`const` covers everything that an object owns**, also the elements of its arrays. In C++, a `const`
   method can hand out a reference that changes what the object points to. Here that is an error.
 - **Storing makes an object of its own.** After `Account b = copy (a)`, a change of `b` never shows in
