@@ -1400,7 +1400,7 @@ namespace levain
                     for (const Node* contract = getContracts (node->symbol)->firstChild;
                          contract != nullptr; contract = contract->next)
                     {
-                        if (contract->kind == NodeKind::Requires)
+                        if (contract->kind == NodeKind::Requires && !m_isQuiet)
                         {
                             m_unclearRequired.insert ({node, contract});
                         }

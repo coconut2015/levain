@@ -6,4 +6,5 @@ required.lev:95:9: note: not proved: this 'ensures' holds
 required.lev:95:37: note: not proved: 'Required.half' requires value % 2 == 0
 required.lev:97:63: note: not proved: 'Required.half' requires value % 2 == 0
 required.lev:108:39: note: not proved: 'Required.half' requires value % 2 == 0
-required.lev: proved 31 of 39 checks; the program makes the other 8 when it runs
+required.lev:143:25: note: not proved: 'Required.several' requires (x > 0 and (y > 0 or y == -1))
+required.lev: proved 31 of 40 checks; the program makes the other 9 when it runs

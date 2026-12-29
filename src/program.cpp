@@ -45,10 +45,41 @@ namespace levain
         {
             begin = source.find ('\n', begin) + 1;
         }
-        std::string_view text = source.substr (begin, source.find ('\n', begin) - begin);
-        text.remove_prefix (std::min (text.find_first_not_of (" \t"), text.size ()));
-        text = text.substr (0, text.find_last_not_of (" \t\r") + 1);
-        return std::string (text);
+        std::string result;
+        int depth = 0;
+        do
+        {
+            std::size_t end = std::min (source.find ('\n', begin), source.size ());
+            std::string_view text = source.substr (begin, end - begin);
+            text.remove_prefix (std::min (text.find_first_not_of (" \t"), text.size ()));
+            bool isText = false;
+            std::size_t length = 0;
+            for (; length < text.size (); ++length)
+            {
+                char c = text[length];
+                if (isText)
+                {
+                    length += c == '\\' ? 1 : 0;
+                    isText = c != '"';
+                }
+                else if (c == '/' && text.substr (length, 2) == "//")
+                {
+                    break;
+                }
+                else
+                {
+                    isText = c == '"';
+                    depth += c == '(' || c == '[' || c == '{' ? 1 : 0;
+                    depth -= c == ')' || c == ']' || c == '}' ? 1 : 0;
+                }
+            }
+            text = text.substr (0, length);
+            text = text.substr (0, text.find_last_not_of (" \t\r") + 1);
+            bool isFirst = result.empty () || result.back () == '(' || result.back () == '[';
+            result += (isFirst || text.empty () ? "" : " ") + std::string (text);
+            begin = end + 1;
+        } while (depth > 0 && begin < source.size ());
+        return result;
     }
 
     const Type*

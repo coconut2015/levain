@@ -129,4 +129,44 @@ class Required
         }
         return 0
     }
+
+    static const int64 several (const int64 x, const int64 y)
+        requires (x > 0 // the note shows all lines
+            and (y > 0
+                or y == -1))
+    {
+        return x
+    }
+
+    static const int64 callsSeveral (const int64 y)
+    {
+        return Required.several (x: 1, y: y)
+    }
+}
+
+@error
+class Boom
+{
+}
+
+/// Nothing is asked about the 'ensures' of a function that never returns, also not by its callers.
+class NeverReturns
+{
+    static const int64 alwaysFails (const int64[] values)
+        ensures Required.half (4) == 2 and (forall (const int64 v in values) (values.capacity >= 0))
+    {
+        fail Boom ()
+    }
+
+    static void caller (const int64[] values)
+    {
+        try
+        {
+            const int64 x = try NeverReturns.alwaysFails (values)
+            print (x)
+        }
+        catch (const Boom error)
+        {
+        }
+    }
 }
