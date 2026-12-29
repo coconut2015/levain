@@ -87,7 +87,7 @@ class LevainLexer(RegexLexer):
             (r'\d+(KB|MB|GB)\b', Number),
             (r'0x[0-9a-fA-F_]+|\d[\d_]*(\.\d[\d_]*)?', Number),
             (r'\w+', Name),
-            (r'[-+*/%=<>!]+|\.\.', Operator),
+            (r'[-+*/%=<>!&]+|\.\.', Operator),
             (r'[\[\](){}:,.?]', Punctuation),
         ],
     }

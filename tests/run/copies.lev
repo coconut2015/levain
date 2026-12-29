@@ -19,7 +19,7 @@ fn main()
 {
     let original = [5, 2, 9, 1]
     let mut sorted = copy(original)
-    sort(sorted)
+    sort(&sorted)
     for i in 0..sorted.length
     {
         print(original[i], sorted[i])

@@ -77,6 +77,7 @@ namespace levain
             AND [[cookcc::token_name ("'and'")]],
             OR [[cookcc::token_name ("'or'")]],
             NOT [[cookcc::token_name ("'not'")]],
+            AMPERSAND [[cookcc::token_name ("'&'")]],
             TRUE [[cookcc::token_name ("'true'")]],
             FALSE [[cookcc::token_name ("'false'")]],
             NONE [[cookcc::token_name ("'none'")]],
@@ -165,6 +166,7 @@ namespace levain
         [[cookcc::lex ("'/='", token = DIV_ASSIGN, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("'%='", token = MOD_ASSIGN, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("'='", token = ASSIGN, state = "INITIAL,NESTED")]]
+        [[cookcc::lex ("'&'", token = AMPERSAND, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("'..'", token = DOT_DOT, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("'+'", token = ADD, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("'-'", token = SUB, state = "INITIAL,NESTED")]]
@@ -349,6 +351,7 @@ namespace levain
         [[cookcc::rule (invariants, "invariants invariant NEWLINE")]]
         [[cookcc::rule (catches, "catches catch")]]
         [[cookcc::rule (arguments, "arguments ',' argument", args = (1, 3))]]
+        [[cookcc::rule (call_arguments, "call_arguments ',' call_argument", args = (1, 3))]]
         [[cookcc::rule (annotation_arguments, "annotation_arguments ',' annotation_argument",
                         args = (1, 3))]]
         Node*
@@ -868,6 +871,7 @@ namespace levain
         [[cookcc::rule (statement, "if_statement")]]
         [[cookcc::rule (value, "expr")]]
         [[cookcc::rule (argument, "expr")]]
+        [[cookcc::rule (call_argument, "argument")]]
         [[cookcc::rule (annotation_argument, "argument")]]
         [[cookcc::rule (expr, "disjunction")]]
         [[cookcc::rule (expr, "quantifier")]]
@@ -961,7 +965,7 @@ namespace levain
             return node (NodeKind::Call, {}, {function});
         }
 
-        [[cookcc::rule (postfix, "postfix '(' arguments ')'", args = (1, 3))]]
+        [[cookcc::rule (postfix, "postfix '(' call_arguments ')'", args = (1, 3))]]
         Node*
         call (Node* function, Node* arguments)
         {
@@ -976,6 +980,7 @@ namespace levain
         }
 
         [[cookcc::rule (arguments, "argument")]]
+        [[cookcc::rule (call_arguments, "call_argument")]]
         [[cookcc::rule (annotation_arguments, "annotation_argument")]]
         Node*
         firstArgument (Node* argument)
@@ -988,6 +993,22 @@ namespace levain
         namedArgument (Lexeme name, Node* value)
         {
             return node (NodeKind::Argument, name, {value});
+        }
+
+        // only a call can change an argument, so arrays and annotations have no '&'
+        [[cookcc::rule (call_argument, "AMPERSAND postfix", args = 2)]]
+        Node*
+        changedArgument (Node* value)
+        {
+            value->isMarked = true;
+            return value;
+        }
+
+        [[cookcc::rule (call_argument, "NAME ':' AMPERSAND postfix", args = (1, 4))]]
+        Node*
+        changedArgument (Lexeme name, Node* value)
+        {
+            return namedArgument (name, changedArgument (value));
         }
 
         [[cookcc::rule (primary, "'[' ']'")]]
@@ -1110,6 +1131,10 @@ namespace levain
             if (token == yyTokenValue (Token::ASSIGN))
             {
                 return "; an assignment is a statement and has no value";
+            }
+            if (token == yyTokenValue (Token::AMPERSAND))
+            {
+                return "; it only marks an argument that a call can change";
             }
             for (int expected : yyGetExpectedTokens ())
             {

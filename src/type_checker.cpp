@@ -1797,11 +1797,16 @@ namespace levain
                 switch (symbol->kind)
                 {
                     case SymbolKind::Builtin:
+                        if (name != "append")
+                        {
+                            requireNoMarks (node);
+                        }
                         return inferBuiltin (node, name, hint);
                     case SymbolKind::Function:
                         checkArguments (node, symbol->parameters, true);
                         return symbol->type;
                     case SymbolKind::Struct:
+                        requireNoMarks (node);
                         checkArguments (node, symbol->fields, false);
                         return symbol->type;
                     default:
@@ -1821,6 +1826,7 @@ namespace levain
                     return symbol;
                 }();
                 node->symbol = &conversion;
+                requireNoMarks (node);
                 Node* argument = requireOneArgument (node);
                 const Type* from = infer (argument, nullptr);
                 if (!from->is (TypeKind::Int) && !from->is (TypeKind::Float))
@@ -1842,6 +1848,35 @@ namespace levain
                                     "' takes one argument, without a name");
                 }
                 return argument;
+            }
+
+            // a call shows what it changes, so that nobody has to look up the function
+            void
+            requireMark (const Node* value, const std::string& name)
+            {
+                if (!value->isMarked)
+                {
+                    fail (value, "'" + name + "' can change this, so write '&' in front of it");
+                }
+            }
+
+            void
+            requireNoMark (const Node* value, const std::string& name)
+            {
+                if (value->isMarked)
+                {
+                    fail (value, "'" + name + "' does not change this, so leave out '&'");
+                }
+            }
+
+            void
+            requireNoMarks (const Node* call)
+            {
+                for (const Node* child = call->firstChild->next; child != nullptr;
+                     child = child->next)
+                {
+                    requireNoMark (valueOf (child), std::string (call->firstChild->lexeme.text));
+                }
             }
 
             void
@@ -1873,6 +1908,11 @@ namespace levain
                             fail (value, "'" + parameter->name + "' can change this, so it has "
                                          "to be " + parameter->type->name + " exactly");
                         }
+                        requireMark (value, name);
+                    }
+                    else
+                    {
+                        requireNoMark (value, name);
                     }
                     if (!isFunction)
                     {
@@ -2089,7 +2129,7 @@ namespace levain
                 if (slice == nullptr || slice->next == nullptr || slice->next->next != nullptr ||
                     slice->kind == NodeKind::Argument || slice->next->kind == NodeKind::Argument)
                 {
-                    fail (node, "write 'append(slice, value)'");
+                    fail (node, "write 'append(&slice, value)'");
                 }
                 Node* value = slice->next;
                 const Type* type = infer (slice, nullptr);
@@ -2102,6 +2142,8 @@ namespace levain
                     unsupported (slice, "'append' to anything but a variable");
                 }
                 Symbol* root = requireMutable (slice);
+                requireMark (slice, "append");
+                requireNoMark (value, "append");
                 m_target = root;
                 m_hasTarget = true;
                 try

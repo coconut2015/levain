@@ -21,7 +21,7 @@ fn main()
 {
     let mut arr = [100, 200]
     let base = memory_used()
-    add_both(a: arr[idx(base)], b: arr[1])
+    add_both(a: &arr[idx(base)], b: &arr[1])
     print(arr[0], arr[1])
 
     // the index allocates its memory once
@@ -29,6 +29,6 @@ fn main()
     let first = idx(0)
     let once = memory_used() - before
     let middle = memory_used()
-    add_both(a: arr[idx(middle)], b: arr[first])
+    add_both(a: &arr[idx(middle)], b: &arr[first])
     print(memory_used() - middle < once * 2)
 }

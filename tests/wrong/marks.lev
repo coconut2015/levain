@@ -1,0 +1,27 @@
+struct Box
+{
+    items: [i64]
+}
+
+fn grow(count: mut i64, by: i64)
+{
+    count += by
+}
+
+fn main()
+{
+    let mut n = 1
+    let fixed = 1
+    let mut values = [1]
+    grow(count: n, by: 2)
+    grow(count: &n, by: &n)
+    grow(count: &fixed, by: 2)
+    grow(count: values[0], by: 2)
+    append(values, 2)
+    append(&values, &n)
+    print(&n)
+    let wide = f64(&n)
+    let box = Box(&[1])
+    print(wide)
+    print(box.items.length)
+}
