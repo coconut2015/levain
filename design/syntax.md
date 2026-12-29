@@ -85,7 +85,7 @@ other name with a capital first is a type, as `T` and `Account`.
 
 ## 2. Types
 
-**Decided:** names that say what they are, as in C++.
+**All of this is decided**, except for what is marked under Text.
 
 | Today | New |
 |---|---|
@@ -100,14 +100,10 @@ other name with a capital first is a type, as `T` and `Account`.
 compiler asks for a test before an `Account?` is used, as today. So `null` cannot crash a program, unlike in
 C++ and Java.
 
-**Proposed:**
-
-- **The type comes first**, also for fields, parameters and results: `int64 total`, `Account[]
-  accounts`.
-- **Decided:** each declaration has its type. There is no `auto`: AI writes the type, and a reviewer never
+- The type comes before the name, as in C++.
+- Each declaration has its type. There is no `auto`: AI writes the type, and a reviewer never
   has to look it up.
-- `void` is the result of a function that has none.
-- **Decided:** a `T[]` is called an array, not a slice as in the documents of today. A slice is a view of
+- A `T[]` is called an array, not a slice as in the documents of today. A slice is a view of
   another array in Go and Rust, and a `T[]` owns its elements.
 
 ### Text
@@ -838,8 +834,8 @@ has its own tables, so its parser has to show it again before any program is cha
 
 ## Questions
 
-1. **Is everything that is marked as proposed right?** The large ones are types first, no constructors,
-   and a missing `const` as an error.
+1. **Is everything that is marked as proposed right?** The large ones are no constructors, and a
+   missing `const` as an error.
 2. **`Account&` as a result.** There were to be no references in the language. This is the one place
    where something has to tell a part of an object from a new one. *Recommended: `&`, only here.*
 3. **Can a loop change the elements?** `for (Account account in accounts)` could mean that, since there
