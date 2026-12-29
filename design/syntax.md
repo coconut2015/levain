@@ -1405,6 +1405,13 @@ has its own tables, so its parser has to show it again before any program is cha
 - `int128` and `uint128`. **Decided:** they come later, as code of the standard library and not as types of the
   compiler. Since operators cannot be defined for classes, they are used as functions there, such as
   `int128.add (a, b)`, unless the compiler makes an exception for them.
+- `Decimal` and `BigDecimal`. **Decided:** they also come later, as code of the standard library.
+  - `Decimal` has a fixed size: an `int128` and the number of decimal places, so about 38 digits. It allocates nothing
+    and is meant for money. It comes first, after `int128`.
+  - `BigDecimal` has any number of digits, on top of a `BigInteger` with its digits in an array.
+  - Rounding is always written, as in `Decimal.divide (a, b, places: 2, rounding: HalfEven)`.
+  - Formulas with money are the best reason to allow operators for number types of the standard library. That is
+    still open, as for `int128`.
 - Threads, and with them singletons and other `static` fields that can change. Allowing them later breaks no
   program, and taking them back would. The open question is where their memory comes from:
 
