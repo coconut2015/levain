@@ -2,7 +2,7 @@ class ContractMemory
 {
     static const int64 twice (const int64 n)
         requires n < 100
-        ensures array (1000, n).length == 1000
+        ensures array (200_000, n).length == 200_000
     {
         return n
     }

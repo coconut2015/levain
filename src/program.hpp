@@ -88,7 +88,8 @@ namespace levain
         std::map<const Symbol*, Change> changesBeforeError;
         std::map<const Symbol*, Change> handedOut; // what others can change through the result
         std::set<const Symbol*> resultOrigins; // the parameters whose memory the result can use
-        bool looksAround = false;              // its result depends on more than its arguments
+        bool isResultNew = false; // nobody else has the text or the arrays that it gives back
+        bool looksAround = false; // its result depends on more than its arguments
         bool mayNotEnd = false;
         std::string fault; // the first check that is not proved, set by the prover
     };
@@ -109,6 +110,7 @@ namespace levain
         bool isParameter = false;
         int depth = 0;  // how many context blocks enclose the declaration
         int region = 0; // the innermost context that its value can point into
+        bool isOwner = false; // nobody else has its text or its arrays, so it can free them
 
         // functions
         std::vector<Symbol*> parameters;
@@ -260,6 +262,27 @@ namespace levain
      * of all functions.
      */
     void checkReferences (Program& program);
+
+    /**
+     * Finds the texts and arrays that can be freed before their context ends, since nobody uses
+     * them any more. Everything else stays until then. This needs the facts of all functions.
+     */
+    void findReleases (Program& program);
+
+    /**
+     * Whether a value has arrays of its own: it is an array, or an object with one that can change.
+     * Those that cannot change can be shared, so they are not freed with the object.
+     */
+    bool ownsArrays (const Type* type);
+
+    /** Whether it is a text, which can also be missing. */
+    bool isText (const Type* type);
+
+    /** Whether an expression makes a text, an array or an object whose memory nobody else has. */
+    bool isNewValue (const Node* node);
+
+    /** Whether a call of copy () gives back its argument, which is new and in the right context. */
+    bool isNeedlessCopy (const Node* node);
 
     /** Finds what the names of a program mean and checks its types. */
     void checkTypes (Program& program);

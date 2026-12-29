@@ -1,0 +1,158 @@
+/// A result takes its memory along, and a finally block does not free it.
+@error
+class Bad
+{
+    const int64 code
+}
+
+class Item
+{
+    const String name
+    const int64[] parts
+}
+
+class ReleasesResults
+{
+    static const int64 failAt (const String text, const int64 i)
+    {
+        if (i == 2)
+        {
+            fail Bad (text.byteLength)
+        }
+        return i
+    }
+
+    static Item make (const int64 i)
+    {
+        const String name = String.concat ("item", "s")
+        const int64[] parts = [i, i + 1]
+        return Item (name, parts)
+    }
+
+    static Item[] makeAll (const int64 count)
+    {
+        Item[] items = []
+        for (int64 i = 0; i < count; ++i)
+        {
+            const Item item = ReleasesResults.make (i)
+            items.append (copy (item))
+        }
+        return items
+    }
+
+    static String[] words ()
+    {
+        String[] all = []
+        String word = ""
+        for (int64 i = 0; i < 4; ++i)
+        {
+            word = String.concat (word, "w")
+            all.append (word)
+        }
+        return all
+    }
+
+    static const String last (const String[] words)
+        requires words.length > 0
+    {
+        String result = ""
+        for (const String word in words)
+        {
+            result = word
+        }
+        return result
+    }
+
+    static const String either (const bool first)
+    {
+        String result = String.concat ("x", "y")
+        if (first)
+        {
+            result = "literal"
+            return result
+        }
+        while (result.byteLength < 10)
+        {
+            result = String.concat (result, result)
+        }
+        return result
+    }
+
+    static const String empty ()
+    {
+        String blank = ""
+        blank = String.concat (blank, blank)
+        return blank
+    }
+
+    static int64[]? perhaps (const int64 i)
+    {
+        if (i == 0)
+        {
+            return null
+        }
+        return [i]
+    }
+
+    static const String fromATry ()
+    {
+        String text = String.concat ("a", "b")
+        try
+        {
+            return text
+        }
+        finally
+        {
+            text = String.concat ("c", "d")
+        }
+    }
+
+    static void main ()
+    {
+        const String end = ReleasesResults.last (ReleasesResults.words ())
+        print (end, ReleasesResults.fromATry ())
+        for (const Item item in ReleasesResults.makeAll (3))
+        {
+            print (item.name, item.parts[1])
+        }
+        String kept = ""
+        for (int64 i = 0; i < 4; ++i)
+        {
+            const String line = String.concat ("l", "ine")
+            try
+            {
+                const int64 value = try ReleasesResults.failAt (String.concat (line, "!"), i)
+                kept = String.concat (kept, line)
+                if (value == 1)
+                {
+                    continue
+                }
+            }
+            catch (const Bad bad)
+            {
+                print (bad.code, line)
+            }
+            finally
+            {
+                kept = String.concat (kept, ".")
+            }
+        }
+        print (kept)
+        print (ReleasesResults.either (true), ReleasesResults.either (false), ReleasesResults.empty ().byteLength)
+        int64[]? some = [1, 2]
+        some = copy (ReleasesResults.perhaps (4))
+        if (some != null)
+        {
+            print (some == null)
+        }
+        some = null
+        String s = String.concat ("a", "b")
+        s = String.concat (s, "c")
+        print (s)
+        while (String.concat (s, "?").byteLength < 8)
+        {
+            s = String.concat (s, "d")
+        }
+        print (s)
+    }
+}

@@ -247,6 +247,7 @@ namespace levain
 
         private:
             std::map<const Symbol*, Symbols> m_origins;
+            std::map<const Symbol*, Symbols> m_targets; // what can change through a variable
             Symbols m_result;
             bool m_isNew = false;
             bool m_isReference = false;
@@ -273,12 +274,20 @@ namespace levain
                 {
                     case NodeKind::Let:
                         add (m_origins[node->symbol], originsOf (node->lastChild));
+                        if (holdsMutableReferences (node->symbol->type))
+                        {
+                            addNames (node->lastChild, m_targets[node->symbol]);
+                        }
                         break;
                     case NodeKind::Assign:
                         addTo (node->firstChild, node->lastChild);
                         break;
                     case NodeKind::For:
                         add (m_origins[node->symbol], originsOf (node->firstChild->next));
+                        if (node->symbol->isMutable)
+                        {
+                            addNames (node->firstChild->next, m_targets[node->symbol]);
+                        }
                         break;
                     case NodeKind::Return:
                         if (node->firstChild != nullptr)
@@ -307,7 +316,37 @@ namespace levain
                 const Node* root = getRoot (place);
                 if (root != nullptr)
                 {
-                    add (m_origins[root->symbol], originsOf (value));
+                    Symbols reached;
+                    addTo (root->symbol, originsOf (value), reached);
+                }
+            }
+
+            /** The same for a variable, and for what it is an element of or refers to. */
+            void
+            addTo (const Symbol* variable, const Symbols& origins, Symbols& reached)
+            {
+                if (!reached.insert (variable).second)
+                {
+                    return;
+                }
+                add (m_origins[variable], origins);
+                for (const Symbol* target : m_targets[variable])
+                {
+                    addTo (target, origins, reached);
+                }
+            }
+
+            /** Adds all variables in an expression. */
+            static void
+            addNames (const Node* node, Symbols& names)
+            {
+                if (node->kind == NodeKind::Name && node->symbol != nullptr)
+                {
+                    names.insert (node->symbol);
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    addNames (child, names);
                 }
             }
 
@@ -771,6 +810,10 @@ namespace levain
             const Facts& facts = function->facts;
             out << function->name << '\n';
             out << "    changes " << describe (function, facts.changes) << '\n';
+            if (facts.isResultNew)
+            {
+                out << "    result is new, so the caller frees it\n";
+            }
             if (!facts.handedOut.empty ())
             {
                 out << "    lets the caller change " << describe (function, facts.handedOut)

@@ -23,8 +23,8 @@ none is larger, and no index is ever out of bounds.
    marked with ``?`` can be ``null``. One statement stands on each line.
 
 **Memory without a garbage collector.**
-   Memory belongs to a context and is released all at once. A value that would
-   outlive its memory is a compile error. `CookMem
+   The compiler frees what nobody uses any more, and a context releases the rest
+   at once. A value that would outlive its memory is a compile error. `CookMem
    <https://github.com/coconut2015/cookmem>`__ is built in.
 
 **Prove, or try quickly.**

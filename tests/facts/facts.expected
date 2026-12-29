@@ -52,6 +52,7 @@ Facts.lastOf
     result refers to names
 Facts.join
     changes nothing
+    result is new, so the caller frees it
     result refers to nothing else
     allocates memory
 Facts.isEven

@@ -1,0 +1,44 @@
+/// Only arrays that can change are freed with their object, since others can be shared.
+class Box
+{
+    int64[] numbers
+    const int64[] fixed
+    int64[]? other
+}
+
+class ReleasesObjects
+{
+    static int64[] fixedOf (const Box box)
+    {
+        return copy (box.fixed)
+    }
+
+    static void main ()
+    {
+        const int64[] shared = array (5, 7)
+        Box box = Box (numbers: [1], fixed: copy (shared), other: [3])
+        box = Box (numbers: copy (box.numbers), fixed: copy (box.fixed), other: null)
+        box.numbers.append (4)
+        box.other = copy (box.numbers)
+        box.other = [1]
+        box.other = null
+        print (box.numbers.length, box.fixed[4], shared[4])
+        const int64[] fixed = copy (ReleasesObjects.fixedOf (box))
+        {
+            Box second = Box (numbers: [], fixed: copy (fixed), other: [9])
+            second.numbers.append (box.fixed[0])
+            print (second.numbers[0])
+        }
+        print (fixed[0], shared[1])
+        Box[] boxes = []
+        for (int64 i = 0; i < 20; ++i)
+        {
+            Box each = Box (numbers: [i], fixed: copy (fixed), other: null)
+            each.numbers.append (i)
+            boxes.append (copy (each))
+        }
+        print (boxes[0].numbers[1], boxes[1].fixed[0], boxes[19].numbers[1])
+        const Box last = copy (boxes[3])
+        print (last.numbers[0])
+    }
+}

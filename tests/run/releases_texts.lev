@@ -1,0 +1,65 @@
+/// Texts that have a second name are not freed.
+class ReleasesTexts
+{
+    static const String pick (const String[] names, const int64 i)
+        requires i >= 0
+        requires i < names.length
+    {
+        return names[i]
+    }
+
+    static String[] same (const String[] names)
+    {
+        return copy (names)
+    }
+
+    static void main ()
+    {
+        String a = String.concat ("a", "1")
+        String b = String.concat ("b", "2")
+        const String was = a
+        a = b
+        b = was
+        a = String.concat (a, "!")
+        print (a, b)
+        const String[] names = [String.concat (a, "x"), b]
+        const String one = ReleasesTexts.pick (ReleasesTexts.same (names), 0)
+        print (one)
+        const String two = ReleasesTexts.pick ([String.concat (a, "z"), b], 0)
+        String three = two
+        three = String.concat (three, three)
+        three = String.concat (three, three)
+        print (two, three)
+        String? maybe = null
+        for (int64 i = 0; i < 3; ++i)
+        {
+            const String t = String.concat (three, "q")
+            if (i == 1)
+            {
+                maybe = t
+            }
+        }
+        const String? found = maybe
+        if (found != null)
+        {
+            print (found)
+        }
+        String self = String.concat ("s", "e")
+        self = self
+        print (self)
+        const String[] tail = copy (names)
+        print (tail[0])
+        String[] list = [self]
+        list = copy (list)
+        list.append (self)
+        list = [list[0], list[1]]
+        print (list[0], list[1])
+        @context
+        {
+            String inner = copy (promote (self))
+            inner = String.concat (inner, "!")
+            const String[] both = copy (promote ([inner, self]))
+            print (inner, both[0])
+        }
+    }
+}

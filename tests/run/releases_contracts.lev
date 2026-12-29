@@ -1,0 +1,48 @@
+/// Contracts free what they allocate, as everything else does.
+class ReleasesContracts
+{
+    int64[] numbers
+    const String name
+
+    void reset ()
+        requires String.concat (this.name, "x") != ""
+        ensures this.numbers.length == old (this.numbers.length)
+        ensures String.concat (this.name, "y").byteLength == old (String.concat (this.name, "z").byteLength)
+    {
+        for (int64 i = 0; i < this.numbers.length; ++i)
+            invariant i <= this.numbers.length
+            invariant copy (this.numbers).length >= i
+        {
+            this.numbers[i] = 0
+        }
+    }
+
+    const String label () const
+        ensures result != ""
+        ensures String.concat (result, "!") != result
+    {
+        const String made = String.concat (this.name, ":")
+        return made
+    }
+
+    static int64[] ones (const int64 n)
+        requires n >= 0
+        ensures result.length == n
+        ensures forall (const int64 v in result) array (2, v)[1] == 1
+    {
+        int64[] made = []
+        for (int64 i = 0; i < n; ++i)
+            invariant made.length == i
+        {
+            made.append (1)
+        }
+        return made
+    }
+
+    static void main ()
+    {
+        ReleasesContracts bank = ReleasesContracts (numbers: [1, 2], name: String.concat ("a", "b"))
+        bank.reset ()
+        print (bank.label (), bank.numbers[1], ReleasesContracts.ones (3).length)
+    }
+}

@@ -34,7 +34,7 @@ function that is proved completely, so it runs without a single check.
 - **Contracts**: `requires`, `ensures`, `invariant`, `never faults` and more
 - **Types** without implicit conversions or silent overflow, where only a `T?` can be `null`
 - **Errors** that the compiler tracks, and limits such as `fails only`
-- **Memory** in contexts that are released all at once, with
+- **Memory** that the compiler frees, in contexts that release the rest at once, with
   [CookMem](https://github.com/coconut2015/cookmem) built in
 
 Generics, modules, tasks and a standard library do not exist yet. The documentation has the

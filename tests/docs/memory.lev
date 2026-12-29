@@ -1,6 +1,6 @@
 class MemoryExample
 {
-    // [context]
+    // [freed]
     /// The label with the most bytes, such as "Ada, London".
     static const String longestLabel (const String[] names, const String[] cities)
         requires names.length == cities.length
@@ -11,21 +11,18 @@ class MemoryExample
         for (int64 i = 0; i < names.length; ++i)
             invariant 0 <= best and best < names.length
         {
-            @context
+            const String label = MemoryExample.label (name: names[i], city: cities[i])
+            if (label.byteLength > most)
             {
-                const String label = MemoryExample.label (name: names[i], city: cities[i])
-                if (label.byteLength > most)
-                {
-                    most = label.byteLength
-                    best = i
-                }
+                most = label.byteLength
+                best = i
             }
         }
         return MemoryExample.label (name: names[best], city: cities[best])
     }
-    // [context end]
+    // [freed end]
 
-    // [promote]
+    // [context]
     static const String label (const String name, const String city)
     {
         String result = ""
@@ -36,7 +33,7 @@ class MemoryExample
         }
         return result
     }
-    // [promote end]
+    // [context end]
 
     // [append]
     static int64[] evens (const int64 limit)

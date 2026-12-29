@@ -1,0 +1,226 @@
+/// Loops that count with a text or an array, texts that can be missing, and copies of new arrays.
+class ReleasesLoops
+{
+    static String[] wrap (const String s)
+    {
+        return copy ([s])
+    }
+
+    static const String fromALoop ()
+    {
+        for (String s = String.concat ("a", "b"); s.byteLength < 5; s = String.concat (s, "a"))
+        {
+            if (s.byteLength == 4)
+            {
+                return s
+            }
+        }
+        return ""
+    }
+
+    static const String? found (const int64 i)
+    {
+        if (i % 2 == 0)
+        {
+            return null
+        }
+        return String.concat ("fo", "und")
+    }
+
+    static const int64 lengthOf (const String? text)
+    {
+        if (text != null)
+        {
+            return text.byteLength
+        }
+        return 0
+    }
+
+    static const String pick (const String first, const String second)
+    {
+        if (first.byteLength > 100)
+        {
+            return second
+        }
+        return first
+    }
+
+    static int64[]? maybeNumbers (const bool isThere)
+    {
+        const int64[] numbers = [1, 2, 3]
+        if (isThere)
+        {
+            return numbers
+        }
+        return null
+    }
+
+    static const String recursive (const int64 n)
+        requires n >= 0
+    {
+        if (n == 0)
+        {
+            return String.concat ("a", "b")
+        }
+        return ReleasesLoops.recursive (n - 1)
+    }
+
+    /// Only one of the arrays that the contract needs is there at a time.
+    static const int64 down (const int64 n)
+        requires n >= 0
+        requires array (50_000, n).length == 50_000
+    {
+        if (array (50_000, n)[0] == 0)
+        {
+            return 0
+        }
+        return ReleasesLoops.down (n - 1)
+    }
+
+    /// A text that a loop or an element still has is not freed with its variable.
+    static void partsOfResults ()
+    {
+        String text = String.concat ("p", "art")
+        for (const String each in ReleasesLoops.view ([text]))
+        {
+            text = String.concat ("o", "ther")
+            print (each, text)
+        }
+        const String element = ReleasesLoops.view ([text])[0]
+        text = String.concat ("th", "ird")
+        print (element, text)
+        const String first = ReleasesLoops.around (text)[0]
+        text = "last"
+        for (const String each in ReleasesLoops.around (String.concat ("n", "ew")))
+        {
+            print (first, each, text)
+        }
+        text = String.concat ("f", "or")
+        for (const String each in ReleasesLoops.around (text))
+        {
+            text = String.concat ("g", "one")
+            print (each, text)
+        }
+    }
+
+    static String[] filled (const String text)
+    {
+        String[] all = ["a", "b"]
+        for (String& each in all)
+        {
+            each = text
+        }
+        return all
+    }
+
+    static const int64 snapshot ()
+        ensures result == old (array (150_000, 1).length)
+    {
+        return array (150_000, 2).length
+    }
+
+    /// Each array is gone before the next one is made.
+    static void oneAtATime ()
+    {
+        @context (limit: 2MB)
+        {
+            for (int64 i = array (150_000, 0)[0]; i < 3; i += array (150_000, 1)[0])
+            {
+                print (i, array (150_000, 2)[0])
+            }
+            print (ReleasesLoops.snapshot ())
+        }
+        @context (limit: 1MB)
+        {
+            int64 found = 0
+            for (int64 i = 0; i < 50_000; ++i)
+            {
+                const String text = String.concat ("some", "thing")
+                if ([text, "other"].contains ("something"))
+                {
+                    ++found
+                }
+            }
+            print (found)
+        }
+    }
+
+    static String[] view (const String[] texts)
+    {
+        return copy (texts)
+    }
+
+    static String[] around (const String text)
+    {
+        return [text]
+    }
+
+    static void main ()
+    {
+        String s = String.concat ("a", "b")
+        const String[] wrapped = ReleasesLoops.wrap (s)
+        const String[] other = ReleasesLoops.wrap (String.concat ("d", "e"))
+        s = "c"
+        print (wrapped[0], other[0], s)
+        print (ReleasesLoops.fromALoop ())
+        @context (limit: 1MB)
+        {
+            int64 total = 0
+            for (String text = ""; text.byteLength < 5000; text = String.concat (text, "a"))
+            {
+                if (text.byteLength % 2 == 0)
+                {
+                    continue
+                }
+                total += text.byteLength
+            }
+            for (int64[] values = [1]; values.length < 3000; values = array (values.length + 1, 2))
+            {
+                total += values[0]
+            }
+            String? last = null
+            for (int64 i = 0; i < 100_000; ++i)
+            {
+                last = ReleasesLoops.found (i)
+                total += ReleasesLoops.lengthOf (last)
+                const String? here = String.concat ("some", "thing")
+                total += ReleasesLoops.lengthOf (here)
+                total += ReleasesLoops.lengthOf (ReleasesLoops.found (i))
+                const int64[] numbers = [i]
+                for (const int64 number in numbers)
+                    invariant visited (numbers).length <= numbers.length
+                {
+                    total += number
+                }
+            }
+            for (int64 i = 0; i < 50_000; ++i)
+            {
+                total += ReleasesLoops.pick (first: String.concat ("some", "thing"), second: "x").byteLength
+                const int64[]? numbers = ReleasesLoops.maybeNumbers (true)
+                if (numbers != null)
+                {
+                    total += numbers.length
+                }
+                total += ReleasesLoops.recursive (3).byteLength
+            }
+            print (total)
+        }
+        @context (limit: 2MB)
+        {
+            print (ReleasesLoops.down (10))
+        }
+        ReleasesLoops.partsOfResults ()
+        ReleasesLoops.oneAtATime ()
+        String given = String.concat ("gi", "ven")
+        const String[] filled = ReleasesLoops.filled (given)
+        given = "taken"
+        print (filled[0], filled[1], given)
+        String? maybe = String.concat ("m", "aybe")
+        const String? second = maybe
+        maybe = null
+        if (second != null)
+        {
+            print (second, maybe == null)
+        }
+    }
+}
