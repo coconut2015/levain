@@ -728,7 +728,12 @@ cannot be stored, so it is always known which function is called, and it can be 
 
 ### Interfaces
 
-**Decided:** a class says with an annotation that it has an interface.
+**Decided:** a class has an interface in one of two ways:
+
+| | When the class is known | `Clickable item` as a variable, parameter or array | Cost |
+|---|---|---|---|
+| `@implements (Clickable)` | when compiling | no | none |
+| `implements Clickable` | when the program runs | yes | a call through the interface is a virtual call |
 
 **Proposed:** an interface is a file of its own, with functions that have no body:
 
@@ -772,9 +777,30 @@ public class Queue
 - If a function is missing or different, the error is at the class, not inside of a template that uses it.
 - The contracts of the interface hold for each class that has it.
 - All functions of an interface are public, so they have no `public`.
-- An interface is not the type of a variable. As a result in another interface, it stands for any class that
-  has it: `QueueIterator<T>` for `Iterator<T>`.
-- One array cannot hold objects of several classes with the same interface. That needs a common base class.
+- In an interface, another interface as a result stands for any class that has it: `QueueIterator<T>` for
+  `Iterator<T>`.
+
+With `implements`, objects of several classes can be treated alike:
+
+```
+public class Button : Widget implements Clickable
+{
+    ...
+}
+```
+
+```
+for (const Clickable item in items)
+{
+    print (item.getTooltip ())
+}
+```
+
+- It includes what `@implements` does, so such a class works in templates too, at no cost. A call on a `Button`
+  itself also stays direct.
+- For a call through the interface, the rules of virtual functions in section 4 hold: the prover uses only the
+  written contract, and an object is never cut off.
+- If a class only has `@implements` and is used as a `Clickable`, the error says to write `implements`.
 
 ### Iterators
 
