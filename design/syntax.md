@@ -123,12 +123,14 @@ const String text = builder.toString ()
 With `String.concat` in the loop, each round would copy the whole text so far. The builder grows like an
 array, and `toString ()` copies its text once.
 
-**Decided:** a `String` is always valid UTF-8. Anything else comes in as bytes and is converted.
+**Decided:** a `String` is always valid UTF-8. Anything else comes in as bytes and is converted. There are
+two lengths, `text.byteLength` and `text.charLength ()`, and none that is only called `length`.
 
 **Proposed:**
 
-- `text.byteLength` says what it counts. There is no `text.length` and no `text[0]`, which could be half
-  a character.
+- `byteLength` is stored, so it is a field. `charLength ()` goes through the whole text, so it is a
+  function. It counts Unicode code points: 3 for `"né!"`, which has 4 bytes.
+- There is no `text[0]`, which could be half a character.
 - `String.concat (a, b)` in place of `a + b`, since it allocates memory.
 - `\n`, `\t`, `\"`, `\\` and `\u{e9}`. Any other escape is an error. (Today its backslash is lost.)
 - The conversions are functions with the encoding in their name, such as `try String.fromUtf8 (bytes)` and
