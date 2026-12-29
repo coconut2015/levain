@@ -365,6 +365,7 @@ else, and it is never committed.
 | files | module, path, whether it is source or test, hash |
 | symbols | name, kind, module, file, line, whether it is public, comment, contract, the facts of section 2 |
 | uses | who calls, reads or changes what, and on which line |
+| switches | each `switch` over an enum: which enum, on which line, its cases, and whether it has a `default` |
 | checks | each check, whether it is proved, and the example if it is not |
 | proofs | hash of a question, and that it is proved |
 | constants | hash of the code and values that a constant was computed from, and the result |
@@ -378,10 +379,19 @@ so that `levain query` still answers, and says so.
 
 | Detail | Why |
 |---|---|
-| Entries name symbols of other files by their full name, not by a number | Removing a file does not break what others say about it |
+| A symbol is known by its full name. The number of a name stays when its file is removed | Removing a file does not break what others say about it |
 | `proofs` do not belong to a file and stay | They are found by the hash of the question, and moving a function back should not cost a proof |
 | After a file, the facts of its functions are compared with those before | If they are the same, no other file is touched. Otherwise the callers are checked again, and so on |
 | Facts of functions that call each other in a circle are found from nothing, never from the old entries | Otherwise two old facts could justify each other after the reason for both is gone |
+
+**When the values of an enum change, the database gives each `switch` over it**, in all files and modules of
+the program. The compiler prints a note for each one that has no case for a new value and no `default`. It is
+a note and no error, since `switch` has no rules of its own in [syntax.md](syntax.md).
+
+**The size is no problem.** A test had made-up data for a program of a million lines, with 5 million uses of
+names and 5000 switches. The database had 212 MB, and the switches were less than 1 MB of it. The switches
+without a value were found in less than a millisecond, and a file was replaced in 4 milliseconds. For this,
+each full name is stored once, and the other tables have its number.
 
 SQLite fits: one file, safe when two builds run at once, and it answers questions such as "who calls
 this, also through others" without code of our own. It would be the first dependency that is not
@@ -396,6 +406,7 @@ levain query module bank                     # all of that for what is public
 levain query callers bank:Account.withdraw
 levain query errors bank:Main.main           # each error and the way it takes
 levain query unproved
+levain query switches bank:Color             # each switch over an enum, and the values it leaves out
 levain query impact bank:Account.withdraw    # what a change of its contract touches
 ```
 
