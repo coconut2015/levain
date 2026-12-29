@@ -1,0 +1,15 @@
+references.lev:82:14: error: 'bank.accounts' cannot change here, since 'first' refers to it and is still needed
+references.lev:99:18: error: 'bank.accounts' cannot change here, since 'first' refers to it and is still needed
+references.lev:107:14: error: 'bank.accounts' cannot change here, since 'first' refers to it and is still needed
+references.lev:114:16: error: 'bank.count' cannot be used here, since 'editor' can change it and is still needed
+references.lev:123:49: error: this and another argument both refer to 'bank', which can change here
+references.lev:141:53: error: this and another argument both refer to 'bank', which can change here
+references.lev:148:31: error: 'bank.accounts' cannot be used here, since 'account' can change it and is still needed
+references.lev:158:18: error: 'bank.accounts' cannot change here, since 'account' refers to it and is still needed
+references.lev:165:59: error: this and another argument both refer to 'bank', which can change here
+references.lev:174:9: error: 'first' cannot be used here, since 'second' can change it and is still needed
+references.lev:174:15: error: 'first.bank' cannot be used here, since 'second' can change it and is still needed
+references.lev:183:18: error: 'bank.accounts' cannot change here, since 'first' refers to it and is still needed
+references.lev:191:16: error: this refers to 'bank', which is gone when the function returns
+references.lev:208:18: error: 'bank.accounts' cannot change here, since the result refers to it and is still needed
+references.lev:214:31: error: the result of 'Names.of' refers to this object, which is gone after this line; give it a name first

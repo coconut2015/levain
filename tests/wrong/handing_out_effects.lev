@@ -1,0 +1,44 @@
+// A function that hands out a part that can change does nothing else.
+@error
+class Missing
+{
+    const int64 index
+}
+
+class Bank
+{
+    int64[] counts
+    int64 uses
+
+    int64[]& changing ()
+    {
+        this.uses += 1
+        return &this.counts
+    }
+
+    int64[]& failing ()
+    {
+        if (this.uses == 0)
+        {
+            fail Missing (0)
+        }
+        return &this.counts
+    }
+
+    int64[]& printing ()
+    {
+        print ("here")
+        return &this.counts
+    }
+
+    int64[]& right ()
+    {
+        return &this.counts
+    }
+
+    void inContract ()
+        requires this.right ().length == 0
+    {
+        this.right ().append (1)
+    }
+}

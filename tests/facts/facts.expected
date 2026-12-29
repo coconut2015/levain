@@ -2,7 +2,22 @@ Pair.count
     changes this.changes
     can stop with a fault: line 17, not proved: the result of '+' fits into int64
 Pair.clear
-    changes this.left
+    changes this.left[...]
+Parts.pairOf
+    changes nothing
+    lets the caller change this.pair
+    result refers to this
+Parts.listOf
+    changes nothing
+    result refers to this
+Parts.clear
+    changes this.pair, this.list[...]
+Editor.of
+    changes parts
+    lets the caller change parts
+    result refers to parts
+Editor.edit
+    changes this.parts
 Facts.grow
     changes values
     allocates memory
@@ -12,15 +27,15 @@ Facts.growIndirectly
 Facts.set
     changes values[...]
 Facts.setElementOfPair
-    changes pair.left
+    changes pair.left[...]
 Facts.clearAndCount
-    changes pair.left, pair.changes
+    changes pair.left[...], pair.changes
     can stop with a fault: line 17, not proved: the result of '+' fits into int64
 Facts.changeThenFail
-    changes pair.left, count
+    changes pair.left[...], count
     can fail with Broken, after changing count
 Facts.passOn
-    changes pair.left, pair.changes, count
+    changes pair.left[...], pair.changes, count
     can fail with Broken, after changing count
     can stop with a fault: line 17, not proved: the result of '+' fits into int64
 Facts.choose
@@ -54,7 +69,7 @@ Facts.printUsed
     depends on more than its arguments
 Facts.add
     changes nothing
-    can stop with a fault: line 141, not proved: the result of '+' fits into int64
+    can stop with a fault: line 182, not proved: the result of '+' fits into int64
 Facts.addTwice
     changes nothing
-    can stop with a fault: line 141, not proved: the result of '+' fits into int64
+    can stop with a fault: line 182, not proved: the result of '+' fits into int64

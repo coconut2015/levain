@@ -13,5 +13,5 @@ members.lev:37:17: error: 'Account' has no function named 'open'
 members.lev:38:16: error: there is no class named 'Bank'
 members.lev:40:27: error: 'Account.deposit' does not change this, so leave out '&'
 members.lev:41:13: error: 'Account.deposit' takes 1 argument, not 0
-members.lev:42:9: error: this cannot change
+members.lev:42:9: error: 'Account.deposit' changes an object that nobody keeps, so the change is lost; give it a name first
 members.lev:43:17: error: 'Members.main' takes 0 arguments, not 1

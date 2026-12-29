@@ -1,10 +1,10 @@
 # Syntax
 
-**Status: steps 1 and 2 are done**, the new form of what exists and facts in place of bodies. The rest is a proposal. `docs_src/` describes the
+**Status: steps 1 to 3 are done**: the new form of what exists, facts in place of bodies, and passing without copies. The rest is decided, but not there yet. `docs_src/` describes the
 language as it is. Modules, libraries and the database are in
 [modules.md](modules.md).
 
-Each section says what is **decided** and what is only **proposed**. The questions are at the end.
+Everything here is **decided**. What still needs a design of its own is under "Not designed yet".
 
 ## The idea
 
@@ -129,7 +129,7 @@ two lengths, `text.byteLength` and `text.charLength ()`, and none that is only c
 **Decided:** `text[i]` is a byte, a `uint8`, with `i` from 0 to `text.byteLength - 1`. It can be read but not
 changed. A character can have several bytes.
 
-**Proposed:**
+**Decided:**
 
 - `byteLength` is stored, so it is a field. `charLength ()` goes through the whole text, so it is a
   function. It counts Unicode code points: 3 for `"né!"`, which has 4 bytes.
@@ -221,7 +221,7 @@ Then `b` is an object of its own, and a change of it never shows in `a`. The sam
 a field or an array. A new object needs no `copy`, as in `Account a = Account (id: 1, balance: 100)`. Numbers,
 bools, enums and text do not need it either.
 
-**Proposed:**
+**Decided:**
 
 - **`const` covers everything that an object owns**, also the elements of its arrays. In C++, a `const`
   method can hand out a reference that changes what the object points to. Here that is an error.
@@ -248,7 +248,7 @@ try Payment.pay (from: &bank.accountAt (3), to: &bob, amount: 5)
 The `&` after a type is for results, for the elements in a `for`, and for the fields described below. A parameter
 does not need it, since `const` says everything there.
 
-**Proposed:**
+**Decided:**
 
 - **`const Account&`** hands out a part for reading, without a copy. The method can be `const`, and its body
   has `return this.accounts[index]`, without `&`, since nothing can be changed.
@@ -260,11 +260,15 @@ does not need it, since `const` says everything there.
 - `const Account account = bank.accountAt (3)` is fine if the result is a `const Account&`. Then `account` refers
   to the bank, with the rules below.
 - **A change that is lost is an error.** If `createAccount` returns a new `Account`, then
-  `bank.createAccount (3).deposit (5)` changes an account that nobody keeps.
+  `bank.createAccount (3).deposit (5)` changes an account that nobody keeps. This is only so if the function
+  returns nothing: in `Parser (text).parse ()` the result is what matters. A result that refers to the
+  object is an error too, since the object is gone at the end of the line.
 - **It holds the whole object until the statement ends.** Nothing else in the statement can use `bank`,
   so `Payment.pay (from: &bank.accountAt (i), to: &bank.accountAt (j), amount: 5)` is an error: `i` and
   `j` can be equal. The compiler goes by the variable, `bank`, so this also works for a library without
   source.
+- For now, a method with `Account&` only hands out the part. It changes nothing itself, and cannot print or fail, so
+  the order in which a statement does things never matters.
 - A method with `Account&` is not `const`, since its caller can change the object. After the statement the
   prover forgets what it knew about `bank`, except for what is proved to be another part.
 
@@ -276,7 +280,7 @@ the compiler knows for each name that is no copy which variables it refers to.
 **Decided:** a field that refers to an object of someone else has `&`, as in C++: `const Queue<T>& queue`. Without the
 `&`, the object has a queue of its own.
 
-**Proposed:**
+**Decided:**
 
 - There are four ways to get such a name: a `const Account&` as a result, an element in a `for`, a parameter, and
   a field with `&`.
@@ -313,7 +317,7 @@ the compiler knows for each name that is no copy which variables it refers to.
 - There is only `class`, and no `struct`. In C++ they differ in what is public by default, and here that is
   always written.
 
-**Proposed:**
+**Decided:**
 
 - **There are no destructors.** Memory goes with its `@context`, and the rest is closed as described below.
 - `static const` makes a constant of a class, and it is written without the class inside of it.
@@ -340,7 +344,7 @@ MyButton button = MyButton (text: "OK")
 
 So the base class sets its own fields, also those that are private in another module.
 
-**Proposed:**
+**Decided:**
 
 - There is no `new`, since an object is a value and not a pointer.
 - **Each field is set exactly once before `this` is used for anything else.** Otherwise it is an error, so no
@@ -372,7 +376,7 @@ in the reverse order, as in C++.
 **Decided:** `close ()` can also be called by hand, and more than once. If the object is closed already, it does
 nothing. The class has its own flag for that, so an object can also be opened again.
 
-**Proposed:** the interface asks for the flag:
+**Decided:** the interface asks for the flag:
 
 ```
 public interface Closeable
@@ -446,7 +450,7 @@ annotations. If `Button` is public and `Widget` is not, others can use a `Button
 It also works the other way round. A program can have a `MyButton : Widget` that is not public, and pass it to
 the GUI library as a `Widget`. The library calls its `draw`, but never learns that there is a `MyButton`.
 
-**Proposed:** it is written as in C++:
+**Decided:** it is written as in C++:
 
 ```
 public class Widget
@@ -509,7 +513,7 @@ for (const Widget widget in widgets)
 parameters, in their order, and nothing else can be there. They are needed when two parameters have the
 same type, unless a variable has the name of its parameter.
 
-**Proposed:** the functions of `String` and of the number types need no names, as in `String.concat (a, b)` and
+**Decided:** the functions of `String` and of the number types need no names, as in `String.concat (a, b)` and
 `int8.wrappingAdd (a, b)`. They are used like operators.
 
 ### Results
@@ -654,14 +658,14 @@ const int64 result = Math.max (a: first, b: second)
 - A method such as `accountAt`, which hands out an `Account&`, can be used inside of a statement, as long as
   its own body changes nothing, prints nothing and cannot fail.
 
-**Proposed:**
+**Decided:**
 
 - `a > b ? a : b` is new. Both sides have the same type, and there is no `?:` inside of another one. It
   is mostly for contracts, which are one expression.
 
 ### What the prover knows about a loop
 
-**Proposed:** if a loop only ever adds to a variable, the prover knows that it is never below its value at
+**Decided:** if a loop only ever adds to a variable, the prover knows that it is never below its value at
 the start. If the loop only subtracts, it is never above it. This holds for `while` and `for`:
 
 ```
@@ -711,7 +715,7 @@ for (int64 i = 0; i < 10; ++i)
 }
 ```
 
-**Proposed:** a `for` is known to end if all of this holds. Any other `for` is treated as every `while` is
+**Decided:** a `for` is known to end if all of this holds. Any other `for` is treated as every `while` is
 today: it may run forever.
 
 - `i` is an integer. It goes up by one with `<` or `<=`, or down by one with `>` or `>=`.
@@ -775,7 +779,7 @@ public enum Color
 }
 ```
 
-**Proposed:** `Color.RED.index` is the position from 0, for the index of an array. It changes when a value is put
+**Decided:** `Color.RED.index` is the position from 0, for the index of an array. It changes when a value is put
 in front, so it is not for files.
 
 For a fixed set of kinds, such as the nodes of a syntax tree, a class has an `enum` as a field. A contract
@@ -794,7 +798,7 @@ public const int64 getValue () const
 **Decided:** operators cannot be defined for classes. With them, one short line could hide any amount of
 work.
 
-**Proposed: an operator is always cheap.** The exception is `==` for text, which looks at each byte but
+**Decided: an operator is always cheap.** The exception is `==` for text, which looks at each byte but
 allocates nothing. Classes have no `==`.
 
 **Decided: one comparison compares two values.** `0 <= x < 3`, which works today, is an error. It is written
@@ -900,7 +904,7 @@ after the last element, so `i <= MAX` cannot overflow, unlike in a `for`.
 **Decided:** the compiler finds out by itself what it can, such as that a result is never `null`, and
 which fields a function changes.
 
-**Proposed:** `changes only this.balance, other.balance` is a limit on that. It is never needed.
+**Decided:** `changes only this.balance, other.balance` is a limit on that. It is never needed.
 
 An `ensures` is about a normal return. After an error that was caught, only what always holds is known,
 and what the function can have changed before the error has to be taken as changed.
@@ -925,7 +929,7 @@ If one of the four is not known, the expression stays where it is and runs once.
 
 **Decided:** generics are needed, and C++ templates are the way, for speed.
 
-**Proposed:**
+**Decided:**
 
 ```
 template <T>
@@ -992,7 +996,7 @@ cannot be stored, so it is always known which function is called, and it can be 
 | `@implements (Clickable)` | when compiling | no | none |
 | `class Button : Widget, Clickable` | when the program runs | yes | a call through the interface is a virtual call |
 
-**Proposed:** an interface is a file of its own, with functions that have no body:
+**Decided:** an interface is a file of its own, with functions that have no body:
 
 ```
 template <T>
@@ -1081,7 +1085,7 @@ while (iter.hasNext ())
 **Decided:** a class can have two of them. `getReadIterator ()` is for reading, and `getMutableIterator ()` is for
 changing the elements.
 
-**Proposed:** an iterator refers to its container with a field:
+**Decided:** an iterator refers to its container with a field:
 
 ```
 @implements (Iterator<T>)
@@ -1159,7 +1163,7 @@ written is a design of its own.
 
 ## 10. Computed by the compiler
 
-**Proposed:**
+**Decided:**
 
 - **A `static const` is computed by the compiler**, and can call functions. If that is not possible, it
   is an error. A function needs no mark for it.
@@ -1255,7 +1259,7 @@ public class Calculator
 
 ## 11. Built-in functions
 
-**Proposed:** a short list belongs to no class: `print`, `copy`, `promote`, `array`, `check`, `old` and
+**Decided:** a short list belongs to no class: `print`, `copy`, `promote`, `array`, `check`, `old` and
 `visited`. The others belong to a type, such as `String.concat`, `values.append` and
 `int64.wrappingAdd`. `memory_used ()` becomes `Memory.used ()`.
 
@@ -1274,6 +1278,11 @@ has its own tables, so its parser has to show it again before any program is cha
 
 ## Not designed yet
 
+- **Freeing single objects before their context ends.** Decided: it is needed, since a loop that replaces a
+  text or an array keeps each old one until the end of the block. How it works is open. The idea to start
+  from: the compiler frees an array or a text as soon as it is proved that nobody uses it any more. An
+  array that can change has one owner, so it needs no counter. Counting references is only for what is
+  really shared, since a counter costs something at each assignment.
 - Arrays of objects that have to be closed, and handing such an object over to a field
 - What a GUI needs beyond inheritance: how an override calls the function that it replaces, whether there is
   `protected`, and how a widget refers to its parent, which is a case for handles
@@ -1303,16 +1312,14 @@ has its own tables, so its parser has to show it again before any program is cha
    it, and the programs have to give the same output before and after.
 2. **Facts in place of bodies** (done), which is step 2 of [modules.md](modules.md): what a function changes, also before
    an error, and what its result refers to. The next step needs them, and modules only write them down.
-3. **Passing without copies**, handing out a part of an object, and referring to one
-4. **`?:`, bit operations, arithmetic, `enum` and `switch`**
-5. **Modules**, steps 3 to 8 of [modules.md](modules.md). A program in a single file can have several classes until
+3. **Passing without copies** (done), handing out a part of an object, and referring to one
+4. **Freeing single objects**, with a design of its own. It builds on the rules of step 3 about what refers to
+   what, and has to be decided before it is built.
+5. **`?:`, bit operations, arithmetic, `enum` and `switch`**
+6. **Modules**, steps 3 to 8 of [modules.md](modules.md). A program in a single file can have several classes until
    then and after.
-6. **Inheritance**
-7. **Templates and lambdas**, then interfaces, iterators with `text.chars ()`, and `Closeable`
-8. **Libraries**, steps 9 and 10 of [modules.md](modules.md), since they need the tables of virtual functions
-9. **Constants computed by the compiler, and `if const`**
-10. **Processing annotations**, with a design of its own, and the calculator as the test
-
-## Questions
-
-1. **Is everything that is marked as proposed right?**
+7. **Inheritance**
+8. **Templates and lambdas**, then interfaces, iterators with `text.chars ()`, and `Closeable`
+9. **Libraries**, steps 9 and 10 of [modules.md](modules.md), since they need the tables of virtual functions
+10. **Constants computed by the compiler, and `if const`**
+11. **Processing annotations**, with a design of its own, and the calculator as the test

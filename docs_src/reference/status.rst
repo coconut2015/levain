@@ -9,7 +9,7 @@ one.
 
 **Not there yet:** constructors, inheritance, ``@implements``, ``Closeable``,
 critical sections, the database with ``levain query``, ``enum`` and ``switch``, ``?:``, bit
-operations, ``char`` and ``StringBuilder``, handing out a part of an object, generics, modules, interfaces, tasks, files and a standard library.
+operations, ``char`` and ``StringBuilder``, generics, modules, interfaces, tasks, files and a standard library.
 
 **Limits of what is there:**
 
@@ -17,6 +17,10 @@ operations, ``char`` and ``StringBuilder``, handing out a part of an object, gen
   can be caught.
 - An element of an array can only change through a variable or a field,
   as in ``values[i].name = x`` and ``this.values[i] = x``, and not when it holds arrays itself.
+- Memory is only released at the end of a context. Releasing single objects before
+  that is planned.
+- A function that hands out a part that can change cannot do anything else, such as
+  counting its calls.
 - A stack that is too deep crashes the program instead of ending it with a fault.
 - The prover knows nothing about the values of floating point calculations, and
   little about text but its length.

@@ -1,0 +1,87 @@
+class Account
+{
+    const int64 id
+    int64 balance
+
+    void deposit (const int64 amount)
+        requires 0 <= amount
+        requires amount <= 1000
+        requires this.balance <= 1_000_000
+    {
+        this.balance += amount
+    }
+}
+
+// [bank]
+class Bank
+{
+    Account[] accounts
+
+    /// An account that the caller can change.
+    Account& accountAt (const int64 index)
+        requires 0 <= index
+        requires index < this.accounts.length
+    {
+        return &this.accounts[index]
+    }
+
+    /// An account to read.
+    const Account& viewAt (const int64 index) const
+        requires 0 <= index
+        requires index < this.accounts.length
+    {
+        return this.accounts[index]
+    }
+
+    void addBonus ()
+    {
+        for (Account& account in this.accounts)
+        {
+            account.balance += 10
+        }
+    }
+}
+// [bank end]
+
+// [report]
+class Report
+{
+    const Bank& bank
+    int64 position
+
+    const bool isAtEnd () const
+    {
+        return this.position >= this.bank.accounts.length
+    }
+
+    const int64 next ()
+    {
+        const int64 balance = this.bank.accounts[this.position].balance
+        this.position += 1
+        return balance
+    }
+}
+// [report end]
+
+class ReferencesExample
+{
+    static void main ()
+    {
+        Bank bank = Bank ([Account (id: 1, balance: 100), Account (id: 2, balance: 50)])
+        // [use]
+        bank.accountAt (1).deposit (5)
+        bank.accountAt (0).balance = 70
+
+        const Account first = bank.viewAt (0)
+        print (first.id, first.balance)
+        // [use end]
+        bank.addBonus ()
+
+        Report report = Report (bank, position: 0)
+        while (not report.isAtEnd ())
+        {
+            const int64 balance = report.next ()
+            print (balance)
+        }
+    }
+}

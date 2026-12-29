@@ -1,6 +1,6 @@
 # Modules, builds and libraries
 
-**Status: a proposal.** Only step 2 is implemented, the facts of functions within a program. `docs_src/` describes the language as it is. The
+**Status: decided.** Only step 2 is implemented, the facts of functions within a program. `docs_src/` describes the language as it is. The
 examples use the syntax of [syntax.md](syntax.md).
 
 It covers modules, the build tool with its database, dependencies, and compiled libraries, also from

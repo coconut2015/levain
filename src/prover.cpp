@@ -705,7 +705,7 @@ namespace levain
                     m_state.facts.resize (count);
                     giveUp (node);
                     giveUpAll (target);
-                    forgetRoot (target);
+                    forget (node);
                 }
             }
 
@@ -727,6 +727,10 @@ namespace levain
                 {
                     m_state.values[place->symbol] = value;
                     return;
+                }
+                if (getRoot (place) == nullptr || isHandedOut (place))
+                {
+                    return; // nobody keeps it, or the call that handed it out forgot it
                 }
                 const Node* object = place->firstChild;
                 bool isQuiet = m_isQuiet;
@@ -770,23 +774,6 @@ namespace levain
                 return name;
             }
 
-            static const Symbol*
-            getRoot (const Node* place)
-            {
-                while (place->kind != NodeKind::Name)
-                {
-                    place = place->firstChild;
-                }
-                return place->symbol;
-            }
-
-            void
-            forgetRoot (const Node* place)
-            {
-                const Symbol* root = getRoot (place);
-                m_state.values[root] = makeUnknown (root->name, root->type);
-            }
-
             /** Forgets what a piece of code changes. */
             void
             forget (const Node* code)
@@ -826,10 +813,18 @@ namespace levain
                     std::vector<std::string> fields;
                     for (const Symbol* field : structure->fields)
                     {
-                        fields.push_back (
-                            change.fields.count (field) != 0
-                                ? makeUnknown (field->name, field->type)
-                                : "(" + fieldOf (structure, field->name) + " " + old + ")");
+                        std::string part = "(" + fieldOf (structure, field->name) + " " + old + ")";
+                        auto found = change.fields.find (field);
+                        if (found != change.fields.end ())
+                        {
+                            std::string value = makeUnknown (field->name, field->type);
+                            if (field->type->is (TypeKind::Slice) && !found->second)
+                            {
+                                addFact ("(= (len " + value + ") (len " + part + "))");
+                            }
+                            part = value;
+                        }
+                        fields.push_back (part);
                     }
                     return nameTerm (make (structure, fields), symbol->type);
                 }
@@ -848,12 +843,6 @@ namespace levain
                 {
                     forget (m_cleanups[i]);
                 }
-            }
-
-            static const Node*
-            valueOf (const Node* argument)
-            {
-                return argument->kind == NodeKind::Argument ? argument->firstChild : argument;
             }
 
             void
@@ -1127,7 +1116,7 @@ namespace levain
 
                 atIndex ("0");
                 checkInvariants (invariants);
-                forget (node->lastChild);
+                forget (node); // also the elements, if the loop can change them
                 State before = m_state;
 
                 // after the last round
@@ -1685,6 +1674,16 @@ namespace levain
                 }
                 if (symbol->kind == SymbolKind::Class)
                 {
+                    // from now on, the new object can change what it refers to
+                    child = node->firstChild->next;
+                    for (const Symbol* field : parameters)
+                    {
+                        if (field->isReference && field->isMutable)
+                        {
+                            store (valueOf (child), makeUnknown (field->name, field->type));
+                        }
+                        child = child->next;
+                    }
                     return make (symbol, arguments);
                 }
                 return evaluateFunction (node, arguments);
@@ -1726,11 +1725,23 @@ namespace levain
                     }
                     child = child->next;
                 }
-                m_indexes.clear ();
                 if (!m_isQuiet && !m_isBound)
                 {
                     assumeEnsures (function, before, inside, result);
                 }
+                // what it ensures is only true until the caller changes the result
+                child = node->firstChild->next;
+                for (const Symbol* parameter : function->parameters)
+                {
+                    auto found = function->facts.handedOut.find (parameter);
+                    if (found != function->facts.handedOut.end ())
+                    {
+                        store (valueOf (child),
+                               change (parameter, inside[parameter], found->second));
+                    }
+                    child = child->next;
+                }
+                m_indexes.clear ();
                 return result;
             }
 
@@ -1750,7 +1761,8 @@ namespace levain
                 for (const Symbol* parameter : node->symbol->parameters)
                 {
                     const Node* place = valueOf (child);
-                    while (parameter->isMutable && place->kind != NodeKind::Name)
+                    while (parameter->isMutable && getRoot (place) != nullptr &&
+                           !isHandedOut (place) && place->kind != NodeKind::Name)
                     {
                         if (place->kind == NodeKind::Index)
                         {
@@ -1860,11 +1872,12 @@ namespace levain
                 for (const Symbol* parameter : node->symbol->parameters)
                 {
                     const Node* place = valueOf (child);
-                    if (parameter->isMutable && place->kind == NodeKind::Index)
+                    if (parameter->isMutable && place->kind == NodeKind::Index &&
+                        getRoot (place) != nullptr)
                     {
                         bool isQuiet = m_isQuiet;
                         m_isQuiet = true;
-                        indexes[getRoot (place)].push_back (evaluate (place->lastChild));
+                        indexes[getRoot (place)->symbol].push_back (evaluate (place->lastChild));
                         m_isQuiet = isQuiet;
                     }
                     child = child->next;
@@ -2262,7 +2275,8 @@ namespace levain
                 {
                     const Node* place = valueOf (child);
                     if (parameter->isMutable && place->kind == NodeKind::Index &&
-                        !slices.insert (getRoot (place)).second)
+                        getRoot (place) != nullptr &&
+                        !slices.insert (getRoot (place)->symbol).second)
                     {
                         return true;
                     }

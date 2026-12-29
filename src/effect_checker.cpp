@@ -170,9 +170,90 @@ namespace levain
                        (error.second.empty () ? "" : ", through " + error.second);
             }
 
+            /** The first thing that changes a parameter, or nothing. */
+            static const Node*
+            findChange (const Node* node)
+            {
+                const Node* place = node->kind == NodeKind::Assign ? node->firstChild : nullptr;
+                if (isCallOf (node, SymbolKind::Builtin) && node->symbol->name == "append")
+                {
+                    place = node->firstChild->next;
+                }
+                if (node->kind == NodeKind::For &&
+                    node->declaredType->kind == NodeKind::ReferenceType)
+                {
+                    place = node->firstChild->next;
+                }
+                if (place != nullptr && isOfParameter (place))
+                {
+                    return node;
+                }
+                bool isFunction = isCallOf (node, SymbolKind::Function);
+                if (isFunction || isCallOf (node, SymbolKind::Class))
+                {
+                    const Node* argument = node->firstChild->next;
+                    for (const Symbol* parameter :
+                         isFunction ? node->symbol->parameters : node->symbol->fields)
+                    {
+                        bool changes =
+                            parameter->isMutable &&
+                            (isFunction ? !node->symbol->handsOut () : parameter->isReference);
+                        if (changes && isOfParameter (valueOf (argument)))
+                        {
+                            return node;
+                        }
+                        argument = argument->next;
+                    }
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    const Node* found = findChange (child);
+                    if (found != nullptr)
+                    {
+                        return found;
+                    }
+                }
+                return nullptr;
+            }
+
+            static bool
+            isOfParameter (const Node* place)
+            {
+                const Node* root = getRoot (place);
+                return root != nullptr &&
+                       (root->symbol->isParameter ||
+                        (root->symbol->source != nullptr && isOfParameter (root->symbol->source)));
+            }
+
+            // its call is a part of a statement that changes something else
+            void
+            checkHandsOut (Symbol* function)
+            {
+                const Node* change = findChange (getBody (function));
+                std::string what = "'" + function->name +
+                                   "' hands out a part that can change, so it "
+                                   "cannot ";
+                if (change != nullptr)
+                {
+                    report (change, what + "change anything itself");
+                }
+                if (!function->errors.empty ())
+                {
+                    report (function->node, what + "fail; use 'requires'");
+                }
+                if (function->prints)
+                {
+                    report (function->node, what + "print");
+                }
+            }
+
             void
             checkLimits (Symbol* function)
             {
+                if (function->handsOut ())
+                {
+                    checkHandsOut (function);
+                }
                 for (Node* node = getContracts (function)->firstChild; node != nullptr;
                      node = node->next)
                 {
@@ -257,7 +338,8 @@ namespace levain
                     return;
                 }
                 if (isCallOf (node, SymbolKind::Function) &&
-                    (node->symbol->changesArguments () || !node->symbol->errors.empty ()))
+                    (node->symbol->changesArguments () || node->symbol->handsOut () ||
+                     !node->symbol->errors.empty ()))
                 {
                     report (node, "a contract cannot call '" + node->symbol->name +
                                       "', which can change something or fail");

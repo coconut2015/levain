@@ -1,0 +1,104 @@
+// What is known about an object after parts of it are handed out.
+class Account
+{
+    const int64 id
+    int64 balance
+
+    void clear ()
+        ensures this.balance == 0
+    {
+        this.balance = 0
+    }
+}
+
+class Bank
+{
+    Account[] accounts
+    int64 count
+
+    Account& accountAt (const int64 index)
+        requires 0 <= index
+        requires index < this.accounts.length
+        ensures  result.balance == this.accounts[index].balance
+        ensures  this.accounts[0].balance == old (this.accounts[0].balance)
+    {
+        return &this.accounts[index]
+    }
+
+    const Account& viewAt (const int64 index) const
+        requires 0 <= index
+        requires index < this.accounts.length
+        ensures  result.balance == this.accounts[index].balance
+    {
+        return this.accounts[index]
+    }
+}
+
+class Editor
+{
+    Bank& bank
+
+    void clearCount ()
+        ensures this.bank.count == 0
+    {
+        this.bank.count = 0
+    }
+}
+
+class References
+{
+    static void keepsTheRest (Bank bank)
+        requires bank.accounts.length == 3
+        requires bank.count == 5
+        ensures  bank.count == 5
+        ensures  bank.accounts.length == 3
+        ensures  bank.accounts[0].balance == old (bank.accounts[0].balance) // not proved
+    {
+        bank.accountAt (0).clear ()
+    }
+
+    static void seesThePart (const Bank bank)
+        requires bank.accounts.length == 3
+        requires bank.accounts[1].balance == 7
+    {
+        const Account account = bank.viewAt (1)
+        const int64[] values = [1, 2, 3, 4, 5, 6, 7, 8]
+        print (values[account.balance])
+    }
+
+    static void changesTheElements (Account[] accounts)
+        requires accounts.length == 3
+        requires accounts[0].balance == 7
+        ensures  accounts.length == 3
+        ensures  accounts[0].balance == 7 // not proved
+    {
+        for (Account& account in accounts)
+        {
+            account.clear ()
+        }
+    }
+
+    static void changesThroughAField (Bank bank)
+        requires bank.count == 5
+        ensures  bank.count == 5 // not proved
+    {
+        Editor editor = Editor (bank: &bank)
+        editor.clearCount ()
+        const int64[] values = [1]
+        print (values[editor.bank.count])
+    }
+
+    static Editor edit (Bank bank)
+        ensures bank.count == old (bank.count) // not proved
+    {
+        return Editor (bank: &bank)
+    }
+
+    static void changesThroughAResult (Bank bank)
+        requires bank.count == 5
+        ensures  bank.count == 5 // not proved
+    {
+        Editor editor = References.edit (&bank)
+        editor.clearCount ()
+    }
+}

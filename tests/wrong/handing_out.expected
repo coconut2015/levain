@@ -1,0 +1,19 @@
+handing_out.lev:78:17: error: only a part of 'this' can be handed out; without the '&' after the type, this is a new value
+handing_out.lev:84:17: error: only a part of 'this' can be handed out; without the '&' after the type, this is a new value
+handing_out.lev:89:24: error: only a part of 'this' can be handed out; without the '&' after the type, this is a new value
+handing_out.lev:94:21: error: the caller can change this part, so write '&' in front of it
+handing_out.lev:99:22: error: nobody can change this part, so leave out '&'
+handing_out.lev:104:22: error: only a result with '&' after its type is a part that can change, so leave out '&'
+handing_out.lev:111:25: error: the 'finally' block changes 'this' after it is returned; use 'copy'
+handing_out.lev:124:31: error: this copies an object, so write 'copy (...)'
+handing_out.lev:125:36: error: this copies an object, so write 'copy (...)'
+handing_out.lev:126:31: error: this copies an object, so write 'copy (...)'
+handing_out.lev:127:14: error: 'Bank.viewAt' hands this out as 'const', so it cannot change
+handing_out.lev:128:56: error: a part of 'bank' is changed in this statement, so nothing else in it can use 'bank'
+handing_out.lev:129:42: error: a part of 'bank' is changed in this statement, so nothing else in it can use 'bank'
+handing_out.lev:130:43: error: a part of 'bank' is changed in this statement, so nothing else in it can use 'bank'
+handing_out.lev:131:17: error: 'Account.deposit' changes an object that nobody keeps, so the change is lost; give it a name first
+handing_out.lev:132:35: error: the result of 'Bank.viewAt' refers to this object, which is gone after this line; give it a name first
+handing_out.lev:133:38: error: this copies an object, so write 'copy (...)'
+handing_out.lev:134:44: error: 'bank' refers to this object, which is gone after this line; give it a name first
+handing_out.lev:135:9: error: 'View.next' changes an object that nobody keeps, so the change is lost; give it a name first

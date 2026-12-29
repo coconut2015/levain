@@ -1,0 +1,12 @@
+reference_objects.lev:105:9: error: 'View' refers to other objects, so it is only made new and never replaced
+reference_objects.lev:106:15: error: 'View' refers to other objects, so it cannot be a part of anything
+reference_objects.lev:107:15: error: 'View' refers to other objects, so it cannot be a part of anything
+reference_objects.lev:108:39: error: 'Editor' can change this, so write '&' in front of it
+reference_objects.lev:109:40: error: 'View' does not change this, so leave out '&'
+reference_objects.lev:111:31: error: 'Editor' can change what it refers to, and only one object may do that, so it cannot be copied
+reference_objects.lev:112:16: error: what 'bank' refers to cannot be replaced; change its fields
+reference_objects.lev:113:44: error: a part that a function hands out so that it can change is only used in this statement, so nothing can refer to it
+reference_objects.lev:114:58: error: 'bank' is also changed through 'bank'
+reference_objects.lev:115:14: error: 'bank' cannot change, since it is 'const'
+reference_objects.lev:119:40: error: this value can be released before 'labels', which belongs to somebody else
+reference_objects.lev:120:41: error: this value can be released before 'labels', which belongs to somebody else

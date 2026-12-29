@@ -1,0 +1,125 @@
+// What cannot be done with an object that refers to others.
+class Account
+{
+    int64 balance
+
+    void deposit (const int64 amount)
+    {
+        this.balance += amount
+    }
+
+    static Account open ()
+    {
+        return Account (balance: 0)
+    }
+}
+
+class Bank
+{
+    Account[] accounts
+    int64 count
+
+    Account& accountAt (const int64 index)
+    {
+        return &this.accounts[index]
+    }
+
+    const Account& viewAt (const int64 index) const
+    {
+        return this.accounts[index]
+    }
+
+    static Bank load ()
+    {
+        return Bank (accounts: [Account.open ()], count: 0)
+    }
+
+    void change ()
+    {
+        this.accounts[0].balance = 1
+        this.count += 1
+    }
+
+    static void pay (Account from, Account to)
+    {
+        from.balance -= 1
+        to.balance += 1
+    }
+}
+
+class View
+{
+    const Bank& bank
+    int64 position
+
+    void next ()
+    {
+        this.position += 1
+    }
+}
+
+class Editor
+{
+    Bank& bank
+
+    void edit ()
+    {
+        this.bank.count += 1
+    }
+}
+
+class Label
+{
+    String text
+}
+
+class Labels
+{
+    Label& label
+
+    Label& get ()
+    {
+        return &this.label
+    }
+}
+
+class Reader
+{
+    const Account& account
+}
+
+class Names
+{
+    static void takesAnAccount (Bank bank, const Account account)
+    {
+        bank.change ()
+        print (account.balance)
+    }
+}
+
+class Objects
+{
+    static void use (Bank bank, Bank other, Label label)
+    {
+        View view = View (bank, position: 0)
+        view = View (bank: other, position: 0)
+        const View[] views = [View (bank, position: 0)]
+        const View? maybe = null
+        const Editor noMark = Editor (bank)
+        const View mark = View (bank: &bank, position: 0)
+        Editor editor = Editor (bank: &bank)
+        const Editor second = copy (editor)
+        editor.bank = copy (other)
+        const Reader reader = Reader (bank.accountAt (0))
+        Names.takesAnAccount (bank: &bank, account: bank.accounts[0])
+        view.bank.change ()
+        @context
+        {
+            Labels labels = Labels (label: &label)
+            labels.label.text = String.concat ("a", "b")
+            labels.get ().text = String.concat ("a", "b")
+        }
+        print (label.text)
+        print (view.position, reader.account.balance)
+    }
+}

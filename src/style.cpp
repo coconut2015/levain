@@ -194,6 +194,25 @@ namespace levain
                        word[0] == '"' || (isLetter (word[0]) && WORDS.count (word) == 0);
             }
 
+            static bool
+            isType (std::string_view word)
+            {
+                static const std::set<std::string_view> BASIC = {
+                    "bool",   "int8",   "int16",  "int32",   "int64",  "uint8",
+                    "uint16", "uint32", "uint64", "float32", "float64"};
+                if (word.empty ())
+                {
+                    return false;
+                }
+                bool hasSmall = word.size () == 1;
+                for (char c : word)
+                {
+                    hasSmall = hasSmall || std::islower (static_cast<unsigned char> (c));
+                }
+                return BASIC.count (word) != 0 || word == "]" || word == "?" ||
+                       (std::isupper (static_cast<unsigned char> (word[0])) && hasSmall);
+            }
+
             void
             checkGap (std::string_view word, std::size_t position, std::size_t spaces, bool isFirst)
             {
@@ -201,7 +220,9 @@ namespace levain
                     "+", "-", "*", "/", "%", "=", "==", "!=", "<", ">",
                     "<=", ">=", "+=", "-=", "*=", "/=", "%=", "=>"};
                 bool isStep = word == "++" || word == "--";
-                bool isUnary = word == "&" || word == "@" || (word == "-" && !endsValue (m_last)) ||
+                bool isReference = word == "&" && !isFirst && isType (m_last);
+                bool isUnary = (word == "&" && !isReference) || word == "@" ||
+                               (word == "-" && !endsValue (m_last)) ||
                                (isStep && !endsValue (m_last));
                 bool isLastBinary = BINARY.count (m_last) != 0 && !m_lastIsUnary;
                 std::string name (word);
@@ -216,7 +237,7 @@ namespace levain
                     require (spaces == 0, position, "no space after '" + last + "'");
                 }
                 else if (word == ")" || word == "]" || word == "," || word == ":" || word == ";" ||
-                         word == "?")
+                         word == "?" || isReference)
                 {
                     require (spaces == 0, position, "no space before '" + name + "'");
                 }
@@ -238,7 +259,7 @@ namespace levain
                     require (spaces == 1 || (last == "ensures" && spaces == 2), position,
                              "one space after '" + last + "'");
                 }
-                else if (word == "[" && (endsValue (m_last) || last == "?"))
+                else if (word == "[" && last != "&" && (endsValue (m_last) || last == "?"))
                 {
                     require (spaces == 0, position, "no space before '['");
                 }

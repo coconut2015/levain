@@ -1,0 +1,21 @@
+// Where '&' after a type makes no sense.
+class Account
+{
+    int64 balance
+
+    static Account& ofNothing (Account account)
+    {
+        account.balance = 0
+        return &account
+    }
+
+    const int64& getBalance () const
+    {
+        return this.balance
+    }
+
+    int64& balanceOf () const
+    {
+        return &this.balance
+    }
+}

@@ -1,0 +1,3 @@
+handing_out_types.lev:6:12: error: a 'static' function has no object that it could hand out a part of, so leave out '&'
+handing_out_types.lev:12:11: error: int64 is always copied, so leave out '&'
+handing_out_types.lev:17:5: error: the caller can change the object through this result, so write 'const' in front of it, or leave it out after the ')'

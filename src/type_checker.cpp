@@ -76,6 +76,7 @@ namespace levain
                 {
                     return;
                 }
+                m_classesAreKnown = true;
                 for (Symbol* symbol : classes)
                 {
                     m_class = symbol;
@@ -118,6 +119,7 @@ namespace levain
             {
                 Symbol* values; // the slice, if it is a variable, for visited ()
                 std::vector<const Symbol*> changes; // the variables whose elements it can go through
+                const Symbol* field; // the only field of the variable that it goes through
             };
 
             Program& m_program;
@@ -318,8 +320,33 @@ namespace levain
                                                      std::string (node->lexeme.text), node);
                 field->isMutable = !node->isConst;
                 symbol->fields.push_back (field);
-                field->type = resolveType (node->firstChild->next);
+                Node* type = node->firstChild->next;
+                field->isReference = type->kind == NodeKind::ReferenceType;
+                field->type = resolveType (field->isReference ? type->firstChild : type);
+                if (field->isReference && !field->isMutable && isPlain (field->type))
+                {
+                    fail (type, field->type->name + " is always copied, so leave out '&'");
+                }
+                if (field->isReference && symbol->isError)
+                {
+                    fail (type, "an error outlives its function, so it cannot refer to an object");
+                }
             }
+
+            // what refers to others stays where it was made, so that nobody loses sight of it
+            void
+            requireNoReferences (const Node* node, const Type* type)
+            {
+                bool isInside = type->is (TypeKind::Slice) || type->is (TypeKind::Optional);
+                if (m_classesAreKnown && isInside && holdsReferences (type))
+                {
+                    fail (node, "'" + type->element->name +
+                                    "' refers to other objects, so it "
+                                    "cannot be a part of anything");
+                }
+            }
+
+            bool m_classesAreKnown = false;
 
             void
             requireConstFields (const Symbol* symbol)
@@ -360,6 +387,12 @@ namespace levain
                     {
                         orderClass (type->symbol);
                     }
+                    if (!field->isReference && field->type != nullptr &&
+                        holdsReferences (field->type))
+                    {
+                        fail (field->node, "a field of this type needs '&', since '" +
+                                               field->type->name + "' refers to other objects");
+                    }
                     if (symbol->isError && field->type != nullptr && holdsSlices (field->type))
                     {
                         fail (field->node, "an error outlives the memory of its function, so it "
@@ -375,7 +408,9 @@ namespace levain
             {
                 if (node->kind == NodeKind::SliceType)
                 {
-                    return m_program.getSlice (resolveType (node->firstChild));
+                    const Type* type = m_program.getSlice (resolveType (node->firstChild));
+                    requireNoReferences (node->firstChild, type);
+                    return type;
                 }
                 if (node->kind == NodeKind::OptionalType)
                 {
@@ -384,7 +419,9 @@ namespace levain
                     {
                         fail (node, "a value cannot be optional twice");
                     }
-                    return m_program.getOptional (element);
+                    const Type* type = m_program.getOptional (element);
+                    requireNoReferences (node->firstChild, type);
+                    return type;
                 }
                 if (node->firstChild != nullptr)
                 {
@@ -464,14 +501,24 @@ namespace levain
                     function->parameters.push_back (symbol);
                 }
                 Node* result = parameters->next;
+                Node* written = result->firstChild;
+                function->isReference =
+                    written != nullptr && written->kind == NodeKind::ReferenceType;
+                function->isMutable = function->isReference && !result->isConst;
                 function->type =
-                    result->firstChild == nullptr ? m_nothing : resolveType (result->firstChild);
-                if (isPlain (function->type) && !result->isConst)
+                    written == nullptr
+                        ? m_nothing
+                        : resolveType (function->isReference ? written->firstChild : written);
+                if (function->isReference)
+                {
+                    checkReferenceResult (function, written);
+                }
+                else if (isPlain (function->type) && !result->isConst)
                 {
                     fail (result, "nobody can change this result, so write 'const " +
                                       function->type->name + "'");
                 }
-                if (!isPlain (function->type) && result->isConst)
+                else if (!isPlain (function->type) && result->isConst)
                 {
                     fail (result, "this result belongs to the caller, who can change it, so leave "
                                   "out 'const'");
@@ -494,16 +541,23 @@ namespace levain
                 }
             }
 
-            /** Whether a type has no parts that could change, such as a number or a text. */
-            static bool
-            isPlain (const Type* type)
+            void
+            checkReferenceResult (const Symbol* function, const Node* written)
             {
-                if (type->is (TypeKind::Optional))
+                if (function->node->isStatic)
                 {
-                    type = type->element;
+                    fail (written, "a 'static' function has no object that it could hand out a "
+                                   "part of, so leave out '&'");
                 }
-                return type->is (TypeKind::Bool) || type->is (TypeKind::Int) ||
-                       type->is (TypeKind::Float) || type->is (TypeKind::Str);
+                if (!function->isMutable && isPlain (function->type))
+                {
+                    fail (written, function->type->name + " is always copied, so leave out '&'");
+                }
+                if (function->isMutable && function->node->isConst)
+                {
+                    fail (written, "the caller can change the object through this result, so write "
+                                   "'const' in front of it, or leave it out after the ')'");
+                }
             }
 
             void
@@ -771,13 +825,16 @@ namespace levain
                 {
                     type = resolveType (node->firstChild);
                     expect (child, type);
-                    requireCopy (child, isMutable);
-                    if (isMutable && holdsSlices (type) && !isFresh (child))
+                    if (isMutable || !isReferencePlace (child) || child->type != type)
                     {
-                        fail (child, "a variable that can change needs elements of its own; "
-                                     "use 'copy'");
+                        requireCopy (child, isMutable);
+                        if (isMutable && holdsSlices (type) && !isFresh (child))
+                        {
+                            fail (child, "a variable that can change needs elements of its own; "
+                                         "use 'copy'");
+                        }
+                        requireNoAlias (child, type);
                     }
-                    requireNoAlias (child, type);
                 }
                 catch (const Mistake&)
                 {
@@ -786,10 +843,37 @@ namespace levain
                     throw;
                 }
                 m_locals.push_back (addVariable (node, type, isMutable, regionOf (child)));
+                if (!isMutable && !isPlain (type) && child->type == type &&
+                    getRoot (child) != nullptr)
+                {
+                    m_locals.back ()->source = child;
+                }
                 if (findShared (child, true) != nullptr)
                 {
                     m_sharing.insert (m_locals.back ());
                 }
+            }
+
+            /** Whether a value is a part that a function hands out for reading, or a part of that.
+             */
+            static bool
+            isReferencePlace (const Node* node)
+            {
+                if (isHandedOut (node))
+                {
+                    return false;
+                }
+                while (node->kind == NodeKind::Member || node->kind == NodeKind::Index ||
+                       node->kind == NodeKind::TryCall)
+                {
+                    node = node->firstChild;
+                }
+                if (node->kind == NodeKind::Name && node->symbol->source != nullptr &&
+                    node->symbol->node->kind == NodeKind::Let)
+                {
+                    return isReferencePlace (node->symbol->source);
+                }
+                return isReferenceCall (node);
             }
 
             void
@@ -798,7 +882,20 @@ namespace levain
                 Node* target = node->firstChild;
                 Node* value = target->next;
                 const Type* type = infer (target, nullptr);
-                Symbol* root = requireMutable (target);
+                const Symbol* root = requireMutable (target);
+                if (target->kind == NodeKind::Member && getField (target) != nullptr &&
+                    getField (target)->isReference && !isPlain (type))
+                {
+                    fail (target, "what '" + getField (target)->name +
+                                      "' refers to cannot be "
+                                      "replaced; change its fields");
+                }
+                if (holdsReferences (type))
+                {
+                    fail (target, "'" + type->name +
+                                      "' refers to other objects, so it is only "
+                                      "made new and never replaced");
+                }
                 if (target->kind == NodeKind::Name && root->name == "this")
                 {
                     fail (target, "an object cannot be replaced from inside; change its fields");
@@ -815,9 +912,10 @@ namespace levain
                         fail (node, "'%=' needs an integer");
                     }
                     expect (value, type);
+                    requireUnused (target, value);
                     return;
                 }
-                m_target = root;
+                m_target = getOwner (target);
                 m_hasTarget = true;
                 try
                 {
@@ -829,6 +927,7 @@ namespace levain
                     throw;
                 }
                 m_hasTarget = false;
+                requireUnused (target, value);
                 requireCopy (value, true);
                 if (!holdsPointers (type))
                 {
@@ -840,7 +939,55 @@ namespace levain
                     fail (value,
                           "a variable that can change needs elements of its own; use 'copy'");
                 }
-                requireOutlives (value, root);
+                requireOutlives (value, target);
+            }
+
+            static const Symbol*
+            getField (const Node* member)
+            {
+                const Type* type = member->firstChild->type;
+                return type->is (TypeKind::Class) ? type->symbol->findField (member->lexeme.text)
+                                                  : nullptr;
+            }
+
+            /** Checks that a statement leaves an object alone of which a part is handed out. */
+            void
+            requireUnused (const Node* place, const Node* other)
+            {
+                if (isHandedOut (place) && uses (other, getRoot (place)->symbol))
+                {
+                    fail (other, "a part of '" + getRoot (place)->symbol->name +
+                                     "' is changed in this statement, so nothing else in it can "
+                                     "use '" +
+                                     getRoot (place)->symbol->name + "'");
+                }
+            }
+
+            /** The variable whose memory a place is in, or nothing if somebody else owns it. */
+            const Symbol*
+            getOwner (const Node* place) const
+            {
+                while (true)
+                {
+                    const Node* root = getRoot (place);
+                    for (const Node* node = place; node != root;
+                         node = isReferenceCall (node) ? node->firstChild->next : node->firstChild)
+                    {
+                        // the function can hand out what a field with '&' refers to
+                        bool isOther = isReferenceCall (node) &&
+                                       holdsReferences (node->firstChild->next->type);
+                        if (isOther || (node->kind == NodeKind::Member &&
+                                        getField (node) != nullptr && getField (node)->isReference))
+                        {
+                            return nullptr;
+                        }
+                    }
+                    if (root->symbol->source == nullptr)
+                    {
+                        return root->symbol;
+                    }
+                    place = root->symbol->source;
+                }
             }
 
             /** Checks that a part of an error only gets text that is never released. */
@@ -873,6 +1020,14 @@ namespace levain
                 }
             }
 
+            /** Whether a new object only refers to an argument, for a field with '&'. */
+            static bool
+            isReferenceArgument (const Node* call, std::size_t position)
+            {
+                return call->kind == NodeKind::Call && call->symbol->kind == SymbolKind::Class &&
+                       call->symbol->fields[position]->isReference;
+            }
+
             /** Finds the object that a value would share with a variable, or nothing. */
             const Node*
             findShared (const Node* node, bool targetChanges) const
@@ -892,9 +1047,12 @@ namespace levain
                 {
                     child = node->lastChild; // what each element is a copy of
                 }
+                std::size_t position = 0;
                 for (; child != nullptr; child = child->next)
                 {
-                    const Node* found = findShared (child, targetChanges);
+                    const Node* found = isReferenceArgument (node, position++)
+                                            ? nullptr
+                                            : findShared (child, targetChanges);
                     if (found != nullptr)
                     {
                         return found;
@@ -904,6 +1062,14 @@ namespace levain
                 if (type->is (TypeKind::Optional))
                 {
                     type = type->element;
+                }
+                if (node->kind == NodeKind::TryCall)
+                {
+                    return findShared (node->firstChild, targetChanges);
+                }
+                if (isReferenceCall (node))
+                {
+                    return type->is (TypeKind::Class) ? node : nullptr;
                 }
                 bool isPlace = node->kind == NodeKind::Name || node->kind == NodeKind::Member ||
                                node->kind == NodeKind::Index;
@@ -918,30 +1084,67 @@ namespace levain
                 }
                 if (root->kind == NodeKind::Name)
                 {
-                    return targetChanges || root->symbol->isMutable ? node : nullptr;
+                    // another name for a part of something that can change once nobody uses the
+                    // name
+                    bool isPart = root->symbol->source != nullptr && isReferencePlace (root);
+                    return targetChanges || root->symbol->isMutable || isPart ? node : nullptr;
                 }
                 // a part of a new object has no other name, but the array that a function returns
                 // can be that of an argument
                 bool isNew = root->kind == NodeKind::Array ||
-                             (root->kind == NodeKind::Call && root->type->is (TypeKind::Class));
+                             (root->kind == NodeKind::Call && root->type->is (TypeKind::Class) &&
+                              !isReferenceCall (root));
                 return isNew ? findShared (root, targetChanges) : node;
             }
 
-            /** Checks that the memory of a value is not released before a variable. */
+            /** Checks that the memory of a value is not released before the place where it goes. */
             void
-            requireOutlives (const Node* value, const Symbol* root)
+            requireOutlives (const Node* value, const Node* place)
             {
                 int region = regionOf (value);
-                if (root->isParameter && region != STATIC_REGION)
+                const Symbol* owner = getOwner (place);
+                if ((owner == nullptr || owner->isParameter) && region != STATIC_REGION)
                 {
-                    fail (value, "this value can be released before '" + root->name +
-                                     "', which belongs to the caller; return it instead");
+                    fail (value, "this value can be released before '" +
+                                     getRoot (place)->symbol->name + "', which belongs to " +
+                                     (owner == nullptr ? "somebody else"
+                                                       : "the caller; return it instead"));
                 }
-                if (region > root->depth)
+                if (owner != nullptr && region > owner->depth)
                 {
                     fail (value, "this value is released at the end of its context, before '" +
-                                     root->name + "'; use 'promote' to keep it");
+                                     owner->name + "'; use 'promote' to keep it");
                 }
+            }
+
+            /** Checks what a function with '&' at its result gives back: a part of its object. */
+            void
+            checkHandedOut (Node* value)
+            {
+                expect (value, m_function->type);
+                bool isMutable = m_function->isMutable;
+                if (value->isMarked != isMutable)
+                {
+                    fail (value, isMutable ? "the caller can change this part, so write '&' in "
+                                             "front of it"
+                                           : "nobody can change this part, so leave out '&'");
+                }
+                const Node* root = getRoot (value);
+                while (root != nullptr && root->symbol->source != nullptr)
+                {
+                    root = getRoot (root->symbol->source);
+                }
+                if (root == nullptr || root->symbol->name != "this" ||
+                    value->type != m_function->type)
+                {
+                    fail (value, "only a part of 'this' can be handed out; without the '&' after "
+                                 "the type, this is a new value");
+                }
+                if (isMutable)
+                {
+                    requireMutable (value);
+                }
+                m_returned.emplace_back (value, root->symbol);
             }
 
             void
@@ -964,6 +1167,16 @@ namespace levain
                 if (m_function->type == m_nothing)
                 {
                     fail (value, "'" + m_function->name + "' returns nothing");
+                }
+                if (m_function->isReference)
+                {
+                    checkHandedOut (value);
+                    return;
+                }
+                if (value->isMarked)
+                {
+                    fail (value, "only a result with '&' after its type is a part that can change, "
+                                 "so leave out '&'");
                 }
                 m_target = nullptr;
                 m_hasTarget = true;
@@ -1063,12 +1276,38 @@ namespace levain
                     fail (values, "this loop needs an array, and this is " + type->name);
                 }
                 requireElementType (node, type->element);
-                m_loops.push_back (Loop{values->kind == NodeKind::Name ? values->symbol : nullptr,
-                                         findMutableSlices (values)});
+                bool isMutable = node->declaredType->kind == NodeKind::ReferenceType;
+                std::vector<const Symbol*> changes = findMutableSlices (values);
+                if (isMutable)
+                {
+                    if (holdsSlices (type->element))
+                    {
+                        unsupported (values, "changing an array inside an array");
+                    }
+                    if (isHandedOut (values))
+                    {
+                        fail (values, "a part that a function hands out is only used in one "
+                                      "statement; make the loop in a function of its class");
+                    }
+                    changes = {requireMutable (values)};
+                }
+                bool isName = values->kind == NodeKind::Name && !isMutable;
+                m_loops.push_back (Loop{isName ? values->symbol : nullptr, changes,
+                                        changes.size () == 1 ? getFirstField (values) : nullptr});
                 m_scopes.emplace_back ();
                 // the next element may not exist
                 checkInvariants (invariants);
-                attempt ([&] { addVariable (node, type->element, false, regionOf (values)); });
+                attempt (
+                    [&]
+                    {
+                        Symbol* element =
+                            addVariable (node, type->element, isMutable, regionOf (values));
+                        element->source = getRoot (values) != nullptr ? values : nullptr;
+                        if (isMutable)
+                        {
+                            m_locals.push_back (element);
+                        }
+                    });
                 ++m_loopDepth;
                 checkBlock (body, body->firstChild);
                 --m_loopDepth;
@@ -1080,7 +1319,9 @@ namespace levain
             void
             requireElementType (const Node* node, const Type* element)
             {
-                const Type* type = resolveType (node->declaredType);
+                bool isReference = node->declaredType->kind == NodeKind::ReferenceType;
+                const Type* type =
+                    resolveType (isReference ? node->declaredType->firstChild : node->declaredType);
                 if (type != element)
                 {
                     fail (node->declaredType,
@@ -1202,7 +1443,7 @@ namespace levain
             // Memory: regions, copies and changes
             ////////////////////////////////////////////////////////////////////
 
-            Symbol* m_target = nullptr; // what is assigned to, or nothing for a return
+            const Symbol* m_target = nullptr; // what is assigned to, or nothing for a return
             bool m_hasTarget = false;
 
             /** The innermost context whose memory a value can point into. */
@@ -1243,7 +1484,6 @@ namespace levain
                 }
             }
 
-            /** The value of an argument, which can have a name. */
             static Node*
             valueOf (Node* node)
             {
@@ -1253,7 +1493,7 @@ namespace levain
             static const Node*
             valueOf (const Node* node)
             {
-                return node->kind == NodeKind::Argument ? node->firstChild : node;
+                return levain::valueOf (node);
             }
 
             /** Whether nothing else points to the slices of a value. */
@@ -1266,7 +1506,7 @@ namespace levain
                 }
                 if (node->kind == NodeKind::Array)
                 {
-                    return areFresh (node->firstChild);
+                    return areFresh (node, node->firstChild);
                 }
                 if (node->kind != NodeKind::Call)
                 {
@@ -1274,7 +1514,7 @@ namespace levain
                 }
                 if (node->symbol->kind == SymbolKind::Class)
                 {
-                    return areFresh (node->firstChild->next);
+                    return areFresh (node, node->firstChild->next);
                 }
                 return node->symbol->kind == SymbolKind::Builtin &&
                        node->symbol->name != "visited" &&
@@ -1283,11 +1523,12 @@ namespace levain
             }
 
             bool
-            areFresh (const Node* first)
+            areFresh (const Node* whole, const Node* first)
             {
+                std::size_t position = 0;
                 for (const Node* node = first; node != nullptr; node = node->next)
                 {
-                    if (!isFresh (valueOf (node)))
+                    if (!isReferenceArgument (whole, position++) && !isFresh (valueOf (node)))
                     {
                         return false;
                     }
@@ -1305,6 +1546,11 @@ namespace levain
                 }
                 if (node->kind == NodeKind::Name)
                 {
+                    if (node->symbol->source != nullptr &&
+                        node->symbol->node->kind == NodeKind::Let)
+                    {
+                        return findMutableSlices (node->symbol->source);
+                    }
                     return node->symbol->isMutable ? std::vector<const Symbol*>{node->symbol}
                                                    : std::vector<const Symbol*> ();
                 }
@@ -1318,8 +1564,13 @@ namespace levain
                 {
                     child = child->next;
                 }
+                std::size_t position = 0;
                 for (; child != nullptr; child = child->next)
                 {
+                    if (isReferenceArgument (node, position++))
+                    {
+                        continue; // the checker of references looks at these
+                    }
                     std::vector<const Symbol*> more = findMutableSlices (valueOf (child));
                     symbols.insert (symbols.end (), more.begin (), more.end ());
                 }
@@ -1337,7 +1588,7 @@ namespace levain
             changes (const Node* node, const Symbol* symbol)
             {
                 const Node* first = node->firstChild;
-                if (node->kind == NodeKind::Assign && getRoot (first) == symbol)
+                if (node->kind == NodeKind::Assign && isRootOf (first, symbol))
                 {
                     return true;
                 }
@@ -1345,7 +1596,7 @@ namespace levain
                 {
                     const Node* argument = first->next;
                     if (node->symbol->kind == SymbolKind::Builtin &&
-                        node->symbol->name == "append" && getRoot (argument) == symbol)
+                        node->symbol->name == "append" && isRootOf (argument, symbol))
                     {
                         return true;
                     }
@@ -1357,7 +1608,7 @@ namespace levain
                             {
                                 break; // a mistake, which is reported already
                             }
-                            if (parameter->isMutable && getRoot (valueOf (argument)) == symbol)
+                            if (parameter->isMutable && isRootOf (valueOf (argument), symbol))
                             {
                                 return true;
                             }
@@ -1375,15 +1626,11 @@ namespace levain
                 return false;
             }
 
-            /** The variable that a place belongs to, or nothing if it is not a place. */
-            static const Symbol*
-            getRoot (const Node* place)
+            static bool
+            isRootOf (const Node* place, const Symbol* symbol)
             {
-                while (place != nullptr && place->kind != NodeKind::Name)
-                {
-                    place = place->firstChild;
-                }
-                return place == nullptr ? nullptr : place->symbol;
+                const Node* root = place == nullptr ? nullptr : getRoot (place);
+                return root != nullptr && root->symbol == symbol;
             }
 
             void
@@ -1401,7 +1648,8 @@ namespace levain
                 }
             }
 
-            /** Whether an expression is a variable, or a field that belongs to one. */
+            /** Whether an expression is a variable or what a function hands out, or a field of it.
+             */
             static bool
             isPath (const Node* node)
             {
@@ -1409,7 +1657,7 @@ namespace levain
                 {
                     node = node->firstChild;
                 }
-                return node->kind == NodeKind::Name;
+                return node->kind == NodeKind::Name || isHandedOut (node);
             }
 
             /** Checks that a place can be assigned to, and returns its variable. */
@@ -1419,8 +1667,20 @@ namespace levain
                 const Node* node = place;
                 bool isElement = false;
                 std::vector<const Symbol*> path;
-                while (node->kind == NodeKind::Member || node->kind == NodeKind::Index)
+                while (node->kind == NodeKind::Member || node->kind == NodeKind::Index ||
+                       isReferenceCall (node))
                 {
+                    if (isReferenceCall (node))
+                    {
+                        if (!node->symbol->isMutable)
+                        {
+                            fail (place, "'" + node->symbol->name +
+                                             "' hands this out as 'const', "
+                                             "so it cannot change");
+                        }
+                        node = node->firstChild->next;
+                        continue;
+                    }
                     if (node->kind == NodeKind::Index)
                     {
                         if (node->firstChild->type->is (TypeKind::Str))
@@ -1466,7 +1726,10 @@ namespace levain
                 m_changed.insert (node->symbol);
                 for (const Loop& loop : m_loops)
                 {
-                    if (loop.values == node->symbol || isIn (loop.changes, node->symbol))
+                    const Symbol* field = getFirstField (place);
+                    bool isOther = field != nullptr && loop.field != nullptr && field != loop.field;
+                    if (!isOther &&
+                        (loop.values == node->symbol || isIn (loop.changes, node->symbol)))
                     {
                         fail (place, "'" + node->symbol->name +
                                          "' cannot change in a loop over it");
@@ -1742,6 +2005,7 @@ namespace levain
                     {
                         expect (child, element);
                     }
+                    requireNoReferences (child, m_program.getSlice (element));
                     requireNoAlias (child, element);
                     requireCopy (child, false);
                 }
@@ -2097,7 +2361,6 @@ namespace levain
                     fail (callee, "there is no class named '" + name + "'");
                 }
                 setCallee (node, found->second);
-                requireNoMarks (node);
                 checkArguments (node, found->second->fields, false);
                 return found->second->type;
             }
@@ -2307,7 +2570,15 @@ namespace levain
                     checkArgumentName (child, name, parameter, parameters);
                     Node* value = valueOf (child);
                     expect (value, parameter->type);
-                    if (isFunction && parameter->isMutable)
+                    if (parameter->name == "this" && isFunction && getRoot (value) == nullptr)
+                    {
+                        checkNewObject (value, node->symbol);
+                    }
+                    else if (!isFunction && parameter->isReference)
+                    {
+                        checkReferenceField (value, name, parameter);
+                    }
+                    else if (isFunction && parameter->isMutable)
                     {
                         requireMutable (value);
                         if (value->type != parameter->type)
@@ -2321,7 +2592,7 @@ namespace levain
                     {
                         requireNoMark (value, name);
                     }
-                    if (!isFunction)
+                    if (!isFunction && !parameter->isReference)
                     {
                         requireNoAlias (value, parameter->type);
                         requireCopy (value, false);
@@ -2338,6 +2609,63 @@ namespace levain
                 if (isFunction)
                 {
                     checkSeparate (node, parameters);
+                }
+            }
+
+            /** Checks the call of a function of an object that nobody has a name for. */
+            void
+            checkNewObject (const Node* value, const Symbol* function)
+            {
+                if (function->isReference || holdsReferences (function->type))
+                {
+                    fail (value, "the result of '" + function->name +
+                                     "' refers to this object, "
+                                     "which is gone after this line; give it a name first");
+                }
+                if (!function->parameters[0]->isMutable)
+                {
+                    return;
+                }
+                if (value->kind != NodeKind::Call)
+                {
+                    fail (value, "this cannot change");
+                }
+                if (function->type == m_nothing)
+                {
+                    fail (value, "'" + function->name +
+                                     "' changes an object that nobody keeps, so "
+                                     "the change is lost; give it a name first");
+                }
+            }
+
+            /** Checks what a field with '&' gets: an object that has a name. */
+            void
+            checkReferenceField (const Node* value, const std::string& name, const Symbol* field)
+            {
+                if (getRoot (value) == nullptr)
+                {
+                    fail (value, "'" + field->name +
+                                     "' refers to this object, which is gone after "
+                                     "this line; give it a name first");
+                }
+                if (isHandedOut (value))
+                {
+                    fail (value, "a part that a function hands out so that it can change is only "
+                                 "used in this statement, so nothing can refer to it");
+                }
+                if (value->type != field->type)
+                {
+                    fail (value, "'" + field->name + "' refers to this, so it has to be " +
+                                     field->type->name + " exactly");
+                }
+                if (field->isMutable)
+                {
+                    requireMutable (value);
+                    requireMark (value, name);
+                }
+                else
+                {
+                    requireNoMark (value, name);
                 }
             }
 
@@ -2388,10 +2716,10 @@ namespace levain
                     {
                         continue;
                     }
-                    const Node* root = values[i];
-                    while (root->kind != NodeKind::Name)
+                    const Node* root = getRoot (values[i]);
+                    if (root == nullptr)
                     {
-                        root = root->firstChild;
+                        continue; // a new object, which has no other name
                     }
                     for (std::size_t j = 0; j < values.size (); ++j)
                     {
@@ -2399,8 +2727,15 @@ namespace levain
                                             values[i]->kind == NodeKind::Index &&
                                             values[j]->kind == NodeKind::Index;
                         // two elements are compared when the program runs
-                        if (i != j && !bothElements && uses (values[j], root->symbol) &&
-                            (parameters[j]->isMutable || holdsSlices (parameters[j]->type)))
+                        if (i == j)
+                        {
+                            continue;
+                        }
+                        requireUnused (values[i], values[j]);
+                        const Type* type = parameters[j]->type;
+                        bool isShared = parameters[j]->isMutable || holdsSlices (type) ||
+                                        (!isPlain (type) && getRoot (values[j]) != nullptr);
+                        if (!bothElements && isShared && uses (values[j], root->symbol))
                         {
                             fail (values[j], "'" + root->symbol->name +
                                                  "' is also changed through '" +
@@ -2444,6 +2779,18 @@ namespace levain
                     {
                         fail (node, type->name + " is always copied, so '" + name +
                                         "' does nothing");
+                    }
+                    if (holdsMutableReferences (type))
+                    {
+                        fail (node, "'" + type->name +
+                                        "' can change what it refers to, and only "
+                                        "one object may do that, so it cannot be copied");
+                    }
+                    if (name == "promote" && holdsReferences (type))
+                    {
+                        fail (node, "'" + type->name +
+                                        "' refers to other objects, which 'promote' "
+                                        "does not keep");
                     }
                     if (name == "promote")
                     {
@@ -2504,6 +2851,7 @@ namespace levain
                         element = infer (value, nullptr);
                         requireElement (value, element);
                     }
+                    requireNoReferences (value, m_program.getSlice (element));
                     requireNoAlias (value, element);
                     requireCopy (value, false);
                     return m_program.getSlice (element);
@@ -2526,8 +2874,8 @@ namespace levain
                 {
                     unsupported (slice, "'append' to an array inside an array");
                 }
-                Symbol* root = requireMutable (slice);
-                m_target = root;
+                requireMutable (slice);
+                m_target = getOwner (slice);
                 m_hasTarget = true;
                 try
                 {
@@ -2542,7 +2890,7 @@ namespace levain
                 requireNoAlias (value, type->element);
                 requireCopy (value, true);
                 requireLiteralInError (slice, value);
-                requireOutlives (value, root);
+                requireOutlives (value, slice);
                 return m_nothing;
             }
 
@@ -2586,6 +2934,10 @@ namespace levain
                 }
                 m_inOld = false;
                 requireBeforeCall (argument);
+                if (holdsReferences (type))
+                {
+                    fail (node, "'old' cannot keep what an object refers to; use single values");
+                }
                 if (holdsSlices (type))
                 {
                     fail (node, "'old' cannot keep the elements of an array; use single values");

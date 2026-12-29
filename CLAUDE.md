@@ -13,6 +13,7 @@ is now. This file has what they do not: the rules for changes, and where the lan
 | `src/type_checker.cpp` | Names, types, `const`, one owner for arrays that change, and the escape check |
 | `src/effect_checker.cpp` | Which errors a function can raise, `fails only`, `never` |
 | `src/facts.cpp` | What callers know about a function besides its contract. Nothing after it looks into the body of a called function. |
+| `src/reference_checker.cpp` | Nothing changes or goes away while another name still refers to it |
 | `src/prover.cpp` | Turns checks into questions for Z3 |
 | `src/emitter.cpp` | Writes C++ |
 | `runtime/levain_runtime.hpp` | What the generated C++ needs, on CookMem |
@@ -23,8 +24,9 @@ is now. This file has what they do not: the rules for changes, and where the lan
   removes a check that can never fail. Everything else is still checked at run time.
 - **When in doubt, the prover says "not proved"** and the checker says no. A program that is rejected
   is an annoyance; a wrong proof is a bug that nobody sees.
-- **The prover treats arrays as plain values.** That is right only because an array that can change has
-  one name. A new feature that allows a second name breaks the proofs.
+- **The prover treats arrays and objects as plain values.** That is right only because nothing changes while
+  a second name for it is still used, which the type checker and the reference checker enforce. A new feature
+  that allows it breaks the proofs.
 - **Nothing outlives its `@context` block** without `promote`.
 - The parser uses `ecs` tables: the compressed ones of CookCC 1.0 make parsers from cookcc-cpp loop
   forever.
@@ -51,9 +53,10 @@ Look at the difference after `LEVAIN_UPDATE_GOLDEN=1`; do not just accept it.
 
 ## Next
 
-The steps at the end of `design/syntax.md`, and those of `design/modules.md` within them. The first two,
-the new form of what exists and facts in place of bodies, are done. Next are passing without copies, and
-then `?:`, bit operations, `enum` and `switch`.
+The steps at the end of `design/syntax.md`, and those of `design/modules.md` within them. The first
+three are done: the new form of what exists, facts in place of bodies, and passing without copies. Next are
+freeing single objects, whose design has to be approved first, and then `?:`, bit operations, `enum` and
+`switch`.
 
 After them:
 
@@ -62,4 +65,4 @@ After them:
 3. Tasks that share nothing: each has its own context, and sending a value hands over its memory
 4. Platform settings (`@config`, `@when`) and `@asm`, which are parsed but not supported
 
-Not designed yet: changing cyclic data safely, and freeing one object early.
+Not designed yet: changing cyclic data safely.
