@@ -279,6 +279,9 @@ namespace levain
     /** Whether a 'switch' has a 'default', or a 'case' for each value of its enum. */
     bool coversAll (const Node* statement);
 
+    /** Whether a 'break' in a piece of code leaves what is around it, and not a loop inside. */
+    bool hasBreak (const Node* code);
+
     /** Whether the code after the last statement of a 'case' is never reached. */
     bool leavesCase (const Node* body);
 

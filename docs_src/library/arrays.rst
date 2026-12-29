@@ -5,6 +5,10 @@ Arrays
 Without ``const``, elements can change and it can grow. Then it has only one owner,
 so a second name for it needs ``copy``. Arrays with ``const`` are shared without a copy.
 
+Arrays inside of an array can be shared too, also between two elements after ``fill``. So what
+``removeLast``, ``removeAt`` and ``removeSwap`` give back needs a ``const`` name if there are
+arrays in it, and ``copy`` makes one of its own that can change.
+
 .. list-table::
    :header-rows: 1
    :widths: 34 48 18

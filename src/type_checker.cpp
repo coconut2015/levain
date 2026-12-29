@@ -1361,29 +1361,6 @@ namespace levain
                 }
             }
 
-            /** Whether a 'break' in a part of a 'switch' leaves it, and not a loop inside. */
-            static bool
-            hasBreak (const Node* node)
-            {
-                if (node->kind == NodeKind::Break)
-                {
-                    return true;
-                }
-                if (node->kind == NodeKind::For || node->kind == NodeKind::Count ||
-                    node->kind == NodeKind::While || node->kind == NodeKind::Switch)
-                {
-                    return false;
-                }
-                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
-                {
-                    if (hasBreak (child))
-                    {
-                        return true;
-                    }
-                }
-                return false;
-            }
-
             bool
             checkSwitch (Node* node)
             {
@@ -1739,10 +1716,10 @@ namespace levain
                 {
                     return areFresh (node, node->firstChild->next);
                 }
-                return node->symbol->kind == SymbolKind::Builtin &&
+                // what is taken out of an array can share its own arrays with other elements
+                return node->symbol->kind == SymbolKind::Builtin && !takesOut (node) &&
                        node->symbol->name != "visited" &&
-                       (node->symbol->name != "array" ||
-                        isFresh (node->lastChild));
+                       (node->symbol->name != "array" || isFresh (node->lastChild));
             }
 
             bool
@@ -2137,6 +2114,10 @@ namespace levain
                 if (node->kind == NodeKind::Binary && isShift (node->lexeme.text))
                 {
                     return isLiteral (node->firstChild); // the other side can have any type
+                }
+                if (node->kind == NodeKind::Conditional)
+                {
+                    return isLiteral (node->firstChild->next) && isLiteral (node->lastChild);
                 }
                 return node->kind == NodeKind::Binary && isLiteral (node->firstChild) &&
                        isLiteral (node->lastChild);
@@ -3443,9 +3424,13 @@ namespace levain
                 Node* argument = requireOneArgument (node);
                 m_inOld = true;
                 const Type* type = nullptr;
+                // it is evaluated before the call, whatever the rest of the contract asks first
+                std::set<Symbol*> present;
+                std::swap (present, m_present);
                 try
                 {
                     type = infer (argument, hint);
+                    std::swap (present, m_present);
                 }
                 catch (const Mistake&)
                 {

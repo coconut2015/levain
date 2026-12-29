@@ -1,0 +1,15 @@
+/// `old` is evaluated before the call, so a check for `null` next to it comes too late.
+class OldNull
+{
+    static const int64 pick (const int64? x)
+        ensures x != null ? result == old (x) : result == 0
+    {
+        return x != null ? x : 0
+    }
+
+    static const int64 both (const int64? x)
+        ensures x == null or result == old (x)
+    {
+        return x != null ? x : 0
+    }
+}

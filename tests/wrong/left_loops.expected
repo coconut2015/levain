@@ -1,0 +1,2 @@
+left_loops.lev:30:26: error: 'bank.accounts' cannot change here, since 'first' refers to it and is still needed
+left_loops.lev:51:22: error: 'bank.accounts' cannot change here, since 'first' refers to it and is still needed
