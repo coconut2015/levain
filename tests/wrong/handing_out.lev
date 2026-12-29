@@ -129,6 +129,9 @@ class Uses
         bank.accountAt (0).deposit (bank.count)
         bank.accountAt (0).balance = bank.count
         Account.open ().deposit (5)
+        Account.open () = Account.open ()
+        bank.viewAt (0) = Account.open ()
+        bank.accountAt (0) = Account.open ()
         const Account gone = Bank.load ().viewAt (0)
         const Account[] list = [bank.viewAt (0)]
         const View view = View (bank: Bank.load (), position: 0)

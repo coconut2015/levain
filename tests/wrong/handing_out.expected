@@ -13,7 +13,9 @@ handing_out.lev:128:56: error: a part of 'bank' is changed in this statement, so
 handing_out.lev:129:42: error: a part of 'bank' is changed in this statement, so nothing else in it can use 'bank'
 handing_out.lev:130:43: error: a part of 'bank' is changed in this statement, so nothing else in it can use 'bank'
 handing_out.lev:131:17: error: 'Account.deposit' changes an object that nobody keeps, so the change is lost; give it a name first
-handing_out.lev:132:35: error: the result of 'Bank.viewAt' refers to this object, which is gone after this line; give it a name first
-handing_out.lev:133:38: error: this copies an object, so write 'copy (...)'
-handing_out.lev:134:44: error: 'bank' refers to this object, which is gone after this line; give it a name first
-handing_out.lev:135:9: error: 'View.next' changes an object that nobody keeps, so the change is lost; give it a name first
+handing_out.lev:132:17: error: this is a new value, so nobody would see that it changes
+handing_out.lev:133:14: error: 'Bank.viewAt' hands this out as 'const', so it cannot change
+handing_out.lev:135:35: error: the result of 'Bank.viewAt' refers to this object, which is gone after this line; give it a name first
+handing_out.lev:136:38: error: this copies an object, so write 'copy (...)'
+handing_out.lev:137:44: error: 'bank' refers to this object, which is gone after this line; give it a name first
+handing_out.lev:138:9: error: 'View.next' changes an object that nobody keeps, so the change is lost; give it a name first

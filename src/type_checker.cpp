@@ -897,6 +897,10 @@ namespace levain
                 Node* target = node->firstChild;
                 Node* value = target->next;
                 const Type* type = infer (target, nullptr);
+                if (target->kind == NodeKind::Call && !isReferenceCall (target))
+                {
+                    fail (target, "this is a new value, so nobody would see that it changes");
+                }
                 const Symbol* root = requireMutable (target);
                 if (target->kind == NodeKind::Member && getField (target) != nullptr &&
                     getField (target)->isReference && !isPlain (type))
@@ -1499,7 +1503,9 @@ namespace levain
                             }
                             return region;
                         }
-                        return node->context;
+                        // a part of the object that the function belongs to
+                        return isReferenceCall (node) ? regionOf (node->firstChild->next)
+                                                      : node->context;
                     default:
                         return node->context;
                 }

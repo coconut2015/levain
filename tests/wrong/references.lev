@@ -108,6 +108,12 @@ class Holder
     }
 }
 
+@error
+class Failed
+{
+    const int64 code
+}
+
 class Shop
 {
     const Account account
@@ -291,6 +297,58 @@ class Names
         {
             bank.change ()
         }
+    }
+
+    static void changesInLoopsThatGoOn (Bank bank)
+    {
+        const Account first = bank.viewAt (0)
+        for (int64 i = 0; i < 9; ++i)
+        {
+            print (first.balance)
+            while (true)
+            {
+                bank.count = 1
+                break
+            }
+            if (i < 5)
+            {
+                bank.count = 2
+                if (i == 2)
+                {
+                    continue
+                }
+                break
+            }
+            try
+            {
+                bank.count = 3
+                try Names.mayFail (i)
+                break
+            }
+            catch (const Failed failed)
+            {
+                print (failed.code)
+            }
+        }
+    }
+
+    static void mayFail (const int64 code)
+    {
+        if (code == 7)
+        {
+            fail Failed (code)
+        }
+    }
+
+    static void add (int64 value, const int64 other)
+    {
+        value += other
+    }
+
+    static void readsWhatAnArgumentCanChange (int64 value)
+    {
+        Number number = Number (&value)
+        Names.add (value: &number.value, other: value)
     }
 
     static void refersToANewObject ()

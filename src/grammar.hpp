@@ -788,7 +788,9 @@ namespace levain
         assignment (Node* target, Lexeme op, Node* value)
         {
             NodeKind kind = target->kind;
-            if (kind != NodeKind::Name && kind != NodeKind::Member && kind != NodeKind::Index)
+            // the checker of types knows whether a function hands out a part that can change
+            if (kind != NodeKind::Name && kind != NodeKind::Member && kind != NodeKind::Index &&
+                kind != NodeKind::Call)
             {
                 fail (op, "only a variable, a field or an element can be assigned to");
             }

@@ -161,6 +161,105 @@ class Maker
     }
 }
 
+class Visitors
+{
+    int64 count
+    String last
+
+    /// Changes something, but the result is only for reading.
+    Reader visit ()
+    {
+        this.count += 1
+        return Reader (visitors: this)
+    }
+
+    const Visitors& view () const
+    {
+        return this
+    }
+
+    int64& counter ()
+    {
+        return &this.count
+    }
+
+    static void visitors ()
+    {
+        Visitors visitors = Visitors (count: 0, last: "Ada")
+        const Reader reader = visitors.visit ()
+        print (visitors.count, reader.visitors.count)
+        visitors.counter () = 5
+        visitors.counter () += 2
+        ++visitors.counter ()
+
+        String last = ""
+        @context
+        {
+            const Visitors same = visitors.view ()
+            last = same.last
+        }
+        print (visitors.count, last)
+    }
+
+    /// Changes something when no other round of the loop comes.
+    static void beforeTheEnd (Visitors visitors)
+    {
+        const Visitors before = visitors.view ()
+        for (int64 i = 0; i < 9; ++i)
+        {
+            print (before.count)
+            if (i == 1)
+            {
+                visitors.count += 1
+                break
+            }
+        }
+    }
+
+    static void afterAnError (Visitors visitors, const bool isEmpty)
+    {
+        const Visitors before = visitors.view ()
+        try
+        {
+            try Visitors.load (isEmpty)
+        }
+        catch (const Empty empty)
+        {
+            visitors.count = 0
+        }
+        catch (const Missing missing)
+        {
+            print (before.count)
+        }
+    }
+
+    static void load (const bool isEmpty)
+    {
+        if (isEmpty)
+        {
+            fail Empty (0)
+        }
+        fail Missing (0)
+    }
+}
+
+class Reader
+{
+    const Visitors& visitors
+}
+
+@error
+class Empty
+{
+    const int64 code
+}
+
+@error
+class Missing
+{
+    const int64 code
+}
+
 class References
 {
     static Walker walk (const Bank bank)
@@ -245,6 +344,14 @@ class References
         print (city.bank.accounts[0].balance, bank.accounts[0].balance)
 
         References.changeOrShow (bank: &bank, isChanged: true)
+
+        Visitors.visitors ()
+        Visitors some = Visitors (count: 4, last: "Bob")
+        some.last = "Eve"
+        Visitors.afterAnError (visitors: &some, isEmpty: false)
+        Visitors.afterAnError (visitors: &some, isEmpty: true)
+        Visitors.beforeTheEnd (&some)
+        print (some.count)
 
         // a new object can change if the result is what matters
         const int64 parsed = Parser (position: 1).parse ()

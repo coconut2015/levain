@@ -72,8 +72,8 @@ namespace levain
             }
 
         private:
-            /** The branches around a piece of code: which 'if', and which side of it. */
-            typedef std::vector<std::pair<const Node*, bool>> Branches;
+            /** The branches around a piece of code: which 'if' or 'try', and which part of it. */
+            typedef std::vector<std::pair<const Node*, int>> Branches;
 
             struct Use
             {
@@ -89,6 +89,7 @@ namespace levain
                 int position;
                 bool isChange;
                 Branches branches;
+                std::set<std::size_t> left; // the loops that have no other round after it
             };
 
             struct Loop
@@ -116,6 +117,9 @@ namespace levain
             std::vector<References> m_returned;
             std::map<const Symbol*, std::vector<Use>> m_uses;
             Branches m_branches;
+            std::vector<std::size_t> m_openLoops;
+            std::set<std::size_t> m_left;
+            std::vector<std::size_t> m_openTries; // how many loops were open at each 'try'
 
             void
             report (const Node* node, const std::string& message)
@@ -203,6 +207,7 @@ namespace levain
                 }
                 bool isClass = value->symbol->kind == SymbolKind::Class;
                 const Facts& facts = value->symbol->facts;
+                bool canChange = holdsMutableReferences (value->type);
                 for (const Symbol* parameter :
                      isClass ? value->symbol->fields : value->symbol->parameters)
                 {
@@ -215,7 +220,7 @@ namespace levain
                     {
                         add (references, getRoot (place) == nullptr
                                              ? findReferences (place)
-                                             : referTo (place, parameter->isMutable));
+                                             : referTo (place, parameter->isMutable && canChange));
                     }
                     argument = argument->next;
                 }
@@ -268,12 +273,7 @@ namespace levain
                         visitCall (node);
                         break;
                     case NodeKind::Block:
-                        for (const Node* child = node->firstChild; child != nullptr;
-                             child = child->next)
-                        {
-                            checkStatement (child);
-                            visit (child);
-                        }
+                        visitBlock (node);
                         break;
                     case NodeKind::If:
                         visitIf (node);
@@ -301,15 +301,70 @@ namespace levain
             }
 
             void
+            visitBlock (const Node* node)
+            {
+                std::set<std::size_t> left = m_left;
+                addLeft (node);
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    checkStatement (child);
+                    visit (child);
+                }
+                m_left = left;
+            }
+
+            /**
+             * Finds the loops that end with a block, since its last statement is a 'break' or a
+             * 'return'. Then nothing in the block comes before another round, unless a 'continue'
+             * or a caught error goes around the end of the block.
+             */
+            void
+            addLeft (const Node* block)
+            {
+                const Node* last = block->lastChild;
+                bool isReturn = last != nullptr && last->kind == NodeKind::Return;
+                bool isBreak = last != nullptr && last->kind == NodeKind::Break;
+                if ((!isReturn && !isBreak) || m_openLoops.empty () || hasContinue (block))
+                {
+                    return;
+                }
+                std::size_t caught = m_openTries.empty () ? 0 : m_openTries.back ();
+                std::size_t first = isReturn ? caught : std::max (caught, m_openLoops.size () - 1);
+                for (std::size_t i = first; i < m_openLoops.size (); ++i)
+                {
+                    m_left.insert (m_openLoops[i]);
+                }
+            }
+
+            static bool
+            hasContinue (const Node* node)
+            {
+                if (node->kind == NodeKind::Continue)
+                {
+                    return true;
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    if (hasContinue (child))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            void
             visitLoop (const Node* first)
             {
                 std::size_t number = m_loops.size ();
+                m_openLoops.push_back (number);
                 m_loops.push_back (Loop{++m_position, 0});
                 for (const Node* node = first; node != nullptr; node = node->next)
                 {
                     visit (node);
                 }
                 m_loops[number].end = ++m_position;
+                m_openLoops.pop_back ();
             }
 
             void
@@ -317,9 +372,9 @@ namespace levain
             {
                 const Node* body = node->firstChild->next;
                 visit (node->firstChild);
-                m_branches.emplace_back (node, true);
+                m_branches.emplace_back (node, 0);
                 visit (body);
-                m_branches.back ().second = false;
+                m_branches.back ().second = 1;
                 if (body->next != nullptr)
                 {
                     if (body->next->kind == NodeKind::If)
@@ -336,6 +391,8 @@ namespace levain
             visitTry (const Node* node)
             {
                 std::size_t returned = m_returned.size ();
+                int number = 0;
+                m_openTries.push_back (m_openLoops.size ());
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
                     std::size_t first = m_names.size ();
@@ -347,12 +404,23 @@ namespace levain
                         }
                     }
                     std::size_t last = m_names.size ();
+                    // only one 'catch' runs, but all of them come after the block
+                    bool isCatch = child->kind == NodeKind::Catch;
+                    if (isCatch)
+                    {
+                        m_branches.emplace_back (node, ++number);
+                    }
                     visit (child);
+                    if (isCatch)
+                    {
+                        m_branches.pop_back ();
+                    }
                     for (std::size_t i = first; i < last; ++i)
                     {
                         m_names[i].end = m_position;
                     }
                 }
+                m_openTries.pop_back ();
             }
 
             void
@@ -382,7 +450,7 @@ namespace levain
                 ++m_position;
                 m_uses[name->symbol].push_back (Use{m_position, m_branches});
                 m_events.push_back (
-                    Event{name, {name->symbol, field}, m_position, false, m_branches});
+                    Event{name, {name->symbol, field}, m_position, false, m_branches, m_left});
             }
 
             void
@@ -398,7 +466,7 @@ namespace levain
             void
             change (const Node* place, Path path)
             {
-                m_events.push_back (Event{place, path, ++m_position, true, m_branches});
+                m_events.push_back (Event{place, path, ++m_position, true, m_branches, m_left});
             }
 
             void
@@ -438,7 +506,8 @@ namespace levain
                 for (const Node* child = first; child != nullptr; child = child->next)
                 {
                     const Node* root = getRoot (valueOf (child));
-                    if (root != nullptr && !isPlain (valueOf (child)->type))
+                    bool isCopied = isPlain (valueOf (child)->type) && !valueOf (child)->isMarked;
+                    if (root != nullptr && !isCopied)
                     {
                         m_uses[root->symbol].push_back (Use{++m_position, m_branches});
                     }
@@ -645,8 +714,9 @@ namespace levain
 
             /** Whether a name can still be used after a position. */
             bool
-            isNeeded (const Name& name, int position, const Branches& branches) const
+            isNeeded (const Name& name, const Event& event) const
             {
+                int position = event.position;
                 if (name.end != 0)
                 {
                     return position <= name.end;
@@ -658,15 +728,17 @@ namespace levain
                 }
                 for (const auto& [use, itsBranches] : uses->second)
                 {
-                    if (use > position && !areApart (branches, itsBranches))
+                    if (use > position && !areApart (event.branches, itsBranches))
                     {
                         return true;
                     }
-                    for (const Loop& loop : m_loops)
+                    for (std::size_t i = 0; i < m_loops.size (); ++i)
                     {
+                        const Loop& loop = m_loops[i];
                         // the next round comes to the use again
-                        if (name.position < loop.begin && loop.begin <= position &&
-                            position <= loop.end && loop.begin <= use && use <= loop.end)
+                        if (event.left.count (i) == 0 && name.position < loop.begin &&
+                            loop.begin <= position && position <= loop.end && loop.begin <= use &&
+                            use <= loop.end)
                         {
                             return true;
                         }
@@ -687,8 +759,7 @@ namespace levain
                     for (const Reference& reference : name.references)
                     {
                         if (!(event.isChange || reference.canChange) ||
-                            !reference.path.overlaps (event.path) ||
-                            !isNeeded (name, event.position, event.branches))
+                            !reference.path.overlaps (event.path) || !isNeeded (name, event))
                         {
                             continue;
                         }
