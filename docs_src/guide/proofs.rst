@@ -8,7 +8,10 @@ compiler asks the solver Z3 whether a check can fail:
 - Otherwise the program makes the check when it runs, and stops with a fault if it
   fails.
 
-So a proof only ever makes a program faster. It never changes what it does.
+So a proof only ever makes a program faster. It never changes what it does. That
+is why a proved contract stays in the program if it allocates memory, or if it
+calls a function with a ``while`` loop or one that calls itself: the memory counts
+for the limit of a context, and such a function may never return.
 
 .. code-block:: console
 

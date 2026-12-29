@@ -103,8 +103,8 @@ namespace levain
             /** A for loop over a slice. */
             struct Loop
             {
-                Symbol* values;        // the slice, if it is a variable, for visited ()
-                const Symbol* changes; // the variable whose elements it goes through
+                Symbol* values; // the slice, if it is a variable, for visited ()
+                std::vector<const Symbol*> changes; // the variables whose elements it can go through
             };
 
             Program& m_program;
@@ -119,6 +119,8 @@ namespace levain
             std::set<Symbol*> m_present; // optional variables that are known to have a value
             std::map<Symbol*, int> m_structState;
             std::vector<Loop> m_loops;
+            /** Variables that can change and whose elements are returned, and where. */
+            std::vector<std::pair<const Node*, const Symbol*>> m_returned;
             Symbol* m_function = nullptr;
             int m_context = 0;
             int m_loopDepth = 0;
@@ -435,6 +437,7 @@ namespace levain
                 m_context = 0;
                 m_loopDepth = 0;
                 m_present.clear ();
+                m_returned.clear ();
                 m_scopes.assign (1, Scope ());
                 for (Symbol* parameter : function->parameters)
                 {
@@ -734,12 +737,29 @@ namespace levain
                 {
                     return;
                 }
+                requireLiteralInError (target, value);
                 if (holdsSlices (type) && root->isMutable && !isFresh (value))
                 {
                     fail (value,
                           "a variable that can change needs elements of its own; use 'copy'");
                 }
                 requireOutlives (value, root);
+            }
+
+            /** Checks that a part of an error only gets text that is never released. */
+            void
+            requireLiteralInError (const Node* target, const Node* value)
+            {
+                while (target->kind == NodeKind::Member || target->kind == NodeKind::Index)
+                {
+                    target = target->firstChild;
+                    if (target->type->is (TypeKind::Struct) && target->type->symbol->isError &&
+                        regionOf (value) != STATIC_REGION)
+                    {
+                        fail (value, "an error outlives the memory of its function, so its "
+                                     "text has to be a literal");
+                    }
+                }
             }
 
             /** Checks that the memory of a value is not released before a variable. */
@@ -799,11 +819,14 @@ namespace levain
                 }
                 if (holdsSlices (m_function->type))
                 {
-                    const Symbol* alias = findMutableSlice (value);
-                    if (alias != nullptr && alias->isParameter)
+                    for (const Symbol* alias : findMutableSlices (value))
                     {
-                        fail (value, "'" + alias->name +
-                                         "' belongs to the caller, who can change it; use 'copy'");
+                        if (alias->isParameter)
+                        {
+                            fail (value, "'" + alias->name + "' belongs to the caller, who can "
+                                         "change it; use 'copy'");
+                        }
+                        m_returned.emplace_back (value, alias);
                     }
                 }
             }
@@ -867,7 +890,7 @@ namespace levain
                                       type->name);
                 }
                 m_loops.push_back (Loop{values->kind == NodeKind::Name ? values->symbol : nullptr,
-                                         findMutableSlice (values)});
+                                         findMutableSlices (values)});
                 m_scopes.emplace_back ();
                 // the next number of a range exists before the round, but the next element may not
                 if (type->is (TypeKind::Slice))
@@ -907,6 +930,7 @@ namespace levain
             checkTry (Node* node)
             {
                 Node* body = node->firstChild;
+                std::size_t returned = m_returned.size ();
                 bool ends = checkBlock (body, body->firstChild);
                 std::set<Symbol*> caught;
                 for (Node* child = body->next; child != nullptr; child = child->next)
@@ -921,6 +945,15 @@ namespace levain
                         checkBlock (cleanup, cleanup->firstChild);
                         m_inFinally = inFinally;
                         m_loopDepth = loopDepth;
+                        for (std::size_t i = returned; i < m_returned.size (); ++i)
+                        {
+                            const auto& [value, symbol] = m_returned[i];
+                            if (changes (cleanup, symbol))
+                            {
+                                report (value, "the 'finally' block changes '" + symbol->name +
+                                                   "' after it is returned; use 'copy'");
+                            }
+                        }
                         continue;
                     }
                     Node* error = child->firstChild;
@@ -1056,22 +1089,24 @@ namespace levain
                 return true;
             }
 
-            /** A variable that can change and whose elements a value would share. */
-            const Symbol*
-            findMutableSlice (const Node* node)
+            /** The variables that can change and whose elements a value could share. */
+            std::vector<const Symbol*>
+            findMutableSlices (const Node* node)
             {
                 if (node->type == nullptr || !holdsSlices (node->type))
                 {
-                    return nullptr;
+                    return {};
                 }
                 if (node->kind == NodeKind::Name)
                 {
-                    return node->symbol->isMutable ? node->symbol : nullptr;
+                    return node->symbol->isMutable ? std::vector<const Symbol*>{node->symbol}
+                                                   : std::vector<const Symbol*> ();
                 }
                 if (node->kind == NodeKind::Call && node->symbol->kind == SymbolKind::Builtin)
                 {
-                    return nullptr;
+                    return {};
                 }
+                std::vector<const Symbol*> symbols;
                 const Node* child = node->firstChild;
                 if (node->kind == NodeKind::Call)
                 {
@@ -1079,13 +1114,70 @@ namespace levain
                 }
                 for (; child != nullptr; child = child->next)
                 {
-                    const Symbol* symbol = findMutableSlice (valueOf (child));
-                    if (symbol != nullptr)
+                    std::vector<const Symbol*> more = findMutableSlices (valueOf (child));
+                    symbols.insert (symbols.end (), more.begin (), more.end ());
+                }
+                return symbols;
+            }
+
+            static bool
+            isIn (const std::vector<const Symbol*>& symbols, const Symbol* symbol)
+            {
+                return std::find (symbols.begin (), symbols.end (), symbol) != symbols.end ();
+            }
+
+            /** Whether a piece of code changes a variable or a part of it. */
+            static bool
+            changes (const Node* node, const Symbol* symbol)
+            {
+                const Node* first = node->firstChild;
+                if (node->kind == NodeKind::Assign && getRoot (first) == symbol)
+                {
+                    return true;
+                }
+                if (node->kind == NodeKind::Call && node->symbol != nullptr)
+                {
+                    const Node* argument = first->next;
+                    if (node->symbol->kind == SymbolKind::Builtin &&
+                        node->symbol->name == "append" && getRoot (argument) == symbol)
                     {
-                        return symbol;
+                        return true;
+                    }
+                    if (node->symbol->kind == SymbolKind::Function)
+                    {
+                        for (const Symbol* parameter : node->symbol->parameters)
+                        {
+                            if (argument == nullptr)
+                            {
+                                break; // a mistake, which is reported already
+                            }
+                            if (parameter->isMutable && getRoot (valueOf (argument)) == symbol)
+                            {
+                                return true;
+                            }
+                            argument = argument->next;
+                        }
                     }
                 }
-                return nullptr;
+                for (const Node* child = first; child != nullptr; child = child->next)
+                {
+                    if (changes (child, symbol))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            /** The variable that a place belongs to, or nothing if it is not a place. */
+            static const Symbol*
+            getRoot (const Node* place)
+            {
+                while (place != nullptr && place->kind != NodeKind::Name)
+                {
+                    place = place->firstChild;
+                }
+                return place == nullptr ? nullptr : place->symbol;
             }
 
             void
@@ -1095,8 +1187,7 @@ namespace levain
                 {
                     return;
                 }
-                const Symbol* symbol = findMutableSlice (value);
-                if (symbol != nullptr)
+                for (const Symbol* symbol : findMutableSlices (value))
                 {
                     fail (value, "'" + symbol->name +
                                      "' can change, so another name for its elements is not "
@@ -1141,7 +1232,7 @@ namespace levain
                 }
                 for (const Loop& loop : m_loops)
                 {
-                    if (loop.values == node->symbol || loop.changes == node->symbol)
+                    if (loop.values == node->symbol || isIn (loop.changes, node->symbol))
                     {
                         fail (place, "'" + node->symbol->name +
                                          "' cannot change in a loop over it");

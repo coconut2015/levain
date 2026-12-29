@@ -680,6 +680,7 @@ namespace levain
             {
                 const Node* target = node->firstChild;
                 std::string value = evaluateOrUnknown (node->lastChild, target->type, "value");
+                std::size_t count = m_state.facts.size ();
                 try
                 {
                     if (node->lexeme.text != "=")
@@ -695,7 +696,9 @@ namespace levain
                 }
                 catch (const Opaque&)
                 {
+                    m_state.facts.resize (count);
                     giveUp (node);
+                    giveUpAll (target);
                     forgetRoot (target);
                 }
             }
@@ -726,7 +729,7 @@ namespace levain
                 std::string whole;
                 if (place->kind == NodeKind::Index)
                 {
-                    std::string index = evaluate (place->lastChild);
+                    std::string index = evaluateIndex (place);
                     whole = "(slice (store (data " + old + ") " + index + " " +
                             box (value, place->type) +
                             ") (len " + old + "))";
@@ -1065,6 +1068,7 @@ namespace levain
                 std::string slice;
                 std::string begin;
                 std::string count;
+                std::size_t factCount = m_state.facts.size ();
                 try
                 {
                     if (type->is (TypeKind::Range))
@@ -1082,7 +1086,8 @@ namespace levain
                 }
                 catch (const Opaque&)
                 {
-                    giveUp (values);
+                    m_state.facts.resize (factCount);
+                    giveUpAll (values);
                     if (type->is (TypeKind::Range))
                     {
                         begin = makeUnknown ("begin", type->element);
@@ -1220,12 +1225,15 @@ namespace levain
             std::string
             evaluateOrGiveUp (const Node* node)
             {
+                std::size_t count = m_state.facts.size ();
                 try
                 {
                     return evaluate (node);
                 }
                 catch (const Opaque&)
                 {
+                    // some may only hold behind an 'and' or 'or' that was left halfway
+                    m_state.facts.resize (count);
                     giveUpAll (node);
                     return "";
                 }
@@ -1248,6 +1256,19 @@ namespace levain
             giveUpAll (const Node* node)
             {
                 giveUp (node);
+                if (node->kind == NodeKind::Call && node->symbol != nullptr &&
+                    node->symbol->kind == SymbolKind::Function)
+                {
+                    // nobody asked whether this call keeps what the function requires
+                    for (const Node* contract = getContracts (node->symbol)->firstChild;
+                         contract != nullptr; contract = contract->next)
+                    {
+                        if (contract->kind == NodeKind::Requires)
+                        {
+                            giveUp (contract);
+                        }
+                    }
+                }
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
                     giveUpAll (child);
@@ -1301,7 +1322,7 @@ namespace levain
                     case NodeKind::Index:
                     {
                         std::string slice = evaluate (node->firstChild);
-                        std::string index = evaluate (node->lastChild);
+                        std::string index = evaluateIndex (node);
                         require (node, "(and (<= 0 " + index + ") (< " + index + " (len " + slice +
                                            ")))");
                         std::string term = select (slice, index, node->type);
@@ -1355,19 +1376,14 @@ namespace levain
             std::string
             evaluateString (const Node* node)
             {
-                std::string text (node->lexeme.text);
+                // different literals can be the same text, such as "a" and "\a"
+                std::string text = getBytes (node);
                 auto found = m_literals.find (text);
                 if (found == m_literals.end ())
                 {
                     std::string name = "text" + std::to_string (m_literals.size ());
-                    int length = 0;
-                    for (std::size_t i = 1; i + 1 < text.size (); ++i)
-                    {
-                        i += text[i] == '\\';
-                        ++length;
-                    }
                     m_types += "(declare-const " + name + " Str)\n(assert (= (length " + name +
-                               ") " + std::to_string (length) + "))\n";
+                               ") " + std::to_string (text.size ()) + "))\n";
                     found = m_literals.emplace (text, name).first;
                 }
                 return found->second;
@@ -1734,6 +1750,7 @@ namespace levain
                     addTypeFacts (result, function->type);
                 }
                 Environment before = inside;
+                fixIndexes (node);
                 const Node* child = node->firstChild->next;
                 for (const Symbol* parameter : function->parameters)
                 {
@@ -1750,11 +1767,49 @@ namespace levain
                     }
                     child = child->next;
                 }
+                m_indexes.clear ();
                 if (!m_isQuiet && !m_isBound)
                 {
                     assumeEnsures (function, before, inside, result);
                 }
                 return result;
+            }
+
+            std::map<const Node*, std::string> m_indexes; // those that are known already
+
+            /**
+             * Evaluates the indexes of the elements that a call changes. The call finds its elements
+             * before it changes anything, also an index of another one.
+             */
+            void
+            fixIndexes (const Node* node)
+            {
+                std::map<const Node*, std::string> indexes;
+                bool isQuiet = m_isQuiet;
+                m_isQuiet = true; // they were evaluated before
+                const Node* child = node->firstChild->next;
+                for (const Symbol* parameter : node->symbol->parameters)
+                {
+                    const Node* place = valueOf (child);
+                    while (parameter->isMutable && place->kind != NodeKind::Name)
+                    {
+                        if (place->kind == NodeKind::Index)
+                        {
+                            indexes[place] = evaluate (place->lastChild);
+                        }
+                        place = place->firstChild;
+                    }
+                    child = child->next;
+                }
+                m_isQuiet = isQuiet;
+                m_indexes = indexes;
+            }
+
+            std::string
+            evaluateIndex (const Node* node)
+            {
+                auto found = m_indexes.find (node);
+                return found == m_indexes.end () ? evaluate (node->lastChild) : found->second;
             }
 
             // The same arguments give the same result, unless the function looks at something else.
@@ -1865,11 +1920,12 @@ namespace levain
                 return term;
             }
 
-            // two elements that a function changes have to be different ones
+            // two elements of a slice that a function changes have to be different ones
             void
             checkSeparateElements (const Node* node)
             {
-                std::vector<std::string> indexes;
+                // elements of different variables are never the same, whatever their indexes are
+                std::map<const Symbol*, std::vector<std::string>> indexes;
                 const Node* child = node->firstChild->next;
                 for (const Symbol* parameter : node->symbol->parameters)
                 {
@@ -1878,20 +1934,27 @@ namespace levain
                     {
                         bool isQuiet = m_isQuiet;
                         m_isQuiet = true;
-                        // another variable is another slice, but this does not look at that
-                        indexes.push_back (evaluate (place->lastChild));
+                        indexes[getRoot (place)].push_back (evaluate (place->lastChild));
                         m_isQuiet = isQuiet;
                     }
                     child = child->next;
                 }
-                if (indexes.size () > 1)
+                std::string condition = "(and";
+                for (const auto& [slice, terms] : indexes)
                 {
-                    std::string distinct = "(distinct";
-                    for (const std::string& index : indexes)
+                    if (terms.size () > 1)
                     {
-                        distinct += " " + index;
+                        condition += " (distinct";
+                        for (const std::string& term : terms)
+                        {
+                            condition += " " + term;
+                        }
+                        condition += ")";
                     }
-                    require (node, distinct + ")");
+                }
+                if (condition != "(and")
+                {
+                    require (node, condition + ")");
                 }
             }
 
@@ -2232,6 +2295,29 @@ namespace levain
                     Diagnostic{node->lexeme.line, node->lexeme.column, message});
             }
 
+            /** Whether a call changes two elements of one slice, which have to be different. */
+            static bool
+            changesSeveralElements (const Node* node)
+            {
+                if (node->symbol == nullptr || node->symbol->kind != SymbolKind::Function)
+                {
+                    return false;
+                }
+                std::set<const Symbol*> slices;
+                const Node* child = node->firstChild->next;
+                for (const Symbol* parameter : node->symbol->parameters)
+                {
+                    const Node* place = valueOf (child);
+                    if (parameter->isMutable && place->kind == NodeKind::Index &&
+                        !slices.insert (getRoot (place)).second)
+                    {
+                        return true;
+                    }
+                    child = child->next;
+                }
+                return false;
+            }
+
             static bool
             isCheck (const Node* node)
             {
@@ -2251,7 +2337,7 @@ namespace levain
                         return node->type->is (TypeKind::Int) &&
                                node->firstChild->kind != NodeKind::Number;
                     case NodeKind::Call:
-                        return isBuiltin (node, "array") ||
+                        return changesSeveralElements (node) || isBuiltin (node, "array") ||
                                (isBuiltin (node, "convert") && node->type->is (TypeKind::Int) &&
                                 node->firstChild->lexeme.text.substr (0, 1) != "t");
                     default:
@@ -2312,10 +2398,6 @@ namespace levain
                 if (node->kind == NodeKind::Call && node->symbol != nullptr &&
                     node->symbol->kind == SymbolKind::Function)
                 {
-                    if (m_checks.count (node) != 0 && !node->isProved)
-                    {
-                        return node;
-                    }
                     if (seen.insert (node->symbol).second)
                     {
                         const Node* found = findFault (node->symbol->node, seen);
@@ -2355,10 +2437,10 @@ namespace levain
                     {
                         std::set<const Symbol*> seen;
                         seen.insert (function);
-                        // a contract goes away only if evaluating it cannot stop the program
+                        // a contract goes away only if nobody can notice that it is not evaluated
                         if ((node->kind == NodeKind::Requires || node->kind == NodeKind::Ensures))
                         {
-                            keepIfFaulty (node);
+                            keepIfNoticed (node);
                         }
                         if (node->kind != NodeKind::Never || node->lexeme.text != "faults")
                         {
@@ -2374,28 +2456,67 @@ namespace levain
                                     describe (fault)});
                         }
                     }
-                    keepFaultyInvariants (function->node);
+                    keepNoticedInvariants (function->node);
                 }
             }
 
             void
-            keepFaultyInvariants (const Node* node)
+            keepNoticedInvariants (const Node* node)
             {
                 if (node->kind == NodeKind::Invariant)
                 {
-                    keepIfFaulty (node);
+                    keepIfNoticed (node);
                 }
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
-                    keepFaultyInvariants (child);
+                    keepNoticedInvariants (child);
                 }
             }
 
+            std::map<const Symbol*, bool> m_mayNotEnd;
+
+            /**
+             * Whether a condition calls something that could run forever. What a function ensures is
+             * only true if it returns, so the condition has to run before that is used.
+             */
+            bool
+            mayNotEnd (const Node* node)
+            {
+                if (node->kind == NodeKind::While)
+                {
+                    return true;
+                }
+                if (node->kind == NodeKind::Call && node->symbol != nullptr &&
+                    node->symbol->kind == SymbolKind::Function)
+                {
+                    // a function that is still being looked at calls itself
+                    if (m_mayNotEnd.emplace (node->symbol, true).second)
+                    {
+                        bool result = mayNotEnd (node->symbol->node);
+                        m_mayNotEnd[node->symbol] = result;
+                    }
+                    if (m_mayNotEnd[node->symbol])
+                    {
+                        return true;
+                    }
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    if (mayNotEnd (child))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
             void
-            keepIfFaulty (const Node* node)
+            keepIfNoticed (const Node* node)
             {
                 std::set<const Symbol*> seen;
-                if (node->isProved && findFault (node->firstChild, seen) != nullptr)
+                if (node->isProved && (findFault (node->firstChild, seen) != nullptr ||
+                                       findAllocation (node->firstChild) != nullptr ||
+                                       mayNotEnd (node->firstChild)))
                 {
                     const_cast<Node*> (node)->mustRun = true;
                 }

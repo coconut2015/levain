@@ -1,0 +1,12 @@
+fn divide(n: i64) -> i64
+{
+  let ok = n > 0 and (forall i in 0..3: memory_used() >= 0)
+  print(ok)
+  return 10 / n
+}
+
+fn main()
+{
+  print(divide(5))
+  print(divide(0))
+}

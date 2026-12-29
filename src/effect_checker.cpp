@@ -21,6 +21,13 @@ namespace levain
     {
         typedef std::map<Symbol*, std::string> Errors;
 
+        bool
+        isCallOf (const Node* node, SymbolKind kind)
+        {
+            return node->kind == NodeKind::Call && node->symbol != nullptr &&
+                   node->symbol->kind == kind;
+        }
+
         class EffectChecker
         {
         public:
@@ -83,13 +90,6 @@ namespace levain
                 return getContracts (function)->next;
             }
 
-            static bool
-            isCallOf (const Node* node, SymbolKind kind)
-            {
-                return node->kind == NodeKind::Call && node->symbol != nullptr &&
-                       node->symbol->kind == kind;
-            }
-
             ////////////////////////////////////////////////////////////////////
             // What a piece of code does
             ////////////////////////////////////////////////////////////////////
@@ -139,38 +139,6 @@ namespace levain
                 }
                 errors.insert (others.begin (), others.end ());
                 return errors;
-            }
-
-            /** The first expression that allocates memory, or nothing. */
-            const Node*
-            findAllocation (const Node* node)
-            {
-                bool allocates = (node->kind == NodeKind::Array && node->firstChild != nullptr) ||
-                                 (node->kind == NodeKind::Binary && node->type != nullptr &&
-                                  node->type->is (TypeKind::Str));
-                if (isCallOf (node, SymbolKind::Builtin))
-                {
-                    const std::string& name = node->symbol->name;
-                    allocates = name == "copy" || name == "promote" || name == "array" ||
-                                name == "append";
-                }
-                if (isCallOf (node, SymbolKind::Function))
-                {
-                    allocates = node->symbol->allocates;
-                }
-                if (allocates)
-                {
-                    return node;
-                }
-                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
-                {
-                    const Node* found = findAllocation (child);
-                    if (found != nullptr)
-                    {
-                        return found;
-                    }
-                }
-                return nullptr;
             }
 
             bool
@@ -478,6 +446,37 @@ namespace levain
                 return effects;
             }
         };
+    }
+
+    const Node*
+    findAllocation (const Node* node)
+    {
+        bool allocates = (node->kind == NodeKind::Array && node->firstChild != nullptr) ||
+                         (node->kind == NodeKind::Binary && node->type != nullptr &&
+                          node->type->is (TypeKind::Str));
+        if (isCallOf (node, SymbolKind::Builtin))
+        {
+            const std::string& name = node->symbol->name;
+            allocates = name == "copy" || name == "promote" || name == "array" ||
+                        name == "append";
+        }
+        if (isCallOf (node, SymbolKind::Function))
+        {
+            allocates = node->symbol->allocates;
+        }
+        if (allocates)
+        {
+            return node;
+        }
+        for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+        {
+            const Node* found = findAllocation (child);
+            if (found != nullptr)
+            {
+                return found;
+            }
+        }
+        return nullptr;
     }
 
     void

@@ -1,0 +1,3 @@
+finally_alias.lev:21:12: error: the 'finally' block changes 'values' after it is returned; use 'copy'
+finally_alias.lev:37:14: error: the 'finally' block changes 'values' after it is returned; use 'copy'
+finally_alias.lev:55:12: error: the 'finally' block changes 'values' after it is returned; use 'copy'

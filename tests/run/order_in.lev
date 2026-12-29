@@ -1,0 +1,8 @@
+fn main()
+{
+  let a: [i64] = []
+  if a[0] in 0..a[0]
+  {
+    print("yes")
+  }
+}
