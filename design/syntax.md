@@ -275,7 +275,8 @@ for (int64 i = 0; i < values.length; ++i)
 It means the same as in C++: the condition is tested before each round, so a loop whose body appends to
 `values` gets longer. Today the end is worked out once. As everywhere, `i++` is a fault if it overflows.
 
-`for (const int64 value in values)` stays, for when the position does not matter.
+**Decided: `for (const int64 value in values)`** goes through the elements. It has `in` where C++ and Java have
+`:`, since that is clearer. A class needs the interface `Iterable` for it, which is in section 9.
 
 **Decided: `values.contains (value)`** tests whether a value is in an array, in code and in contracts. The
 test of today, `value in values`, is removed: it looks as cheap as `a < b`, but can go through the whole
@@ -294,8 +295,6 @@ work out which change comes first. The header of a `for` is the one place with t
 
 **Proposed:**
 
-- `for (... in ...)` goes through an array, or through a class with the interface `Iterable`. That is in
-  section 9.
 - `a > b ? a : b` is new. Both sides have the same type, and there is no `?:` inside of another one. It
   is mostly for contracts, which are one expression.
 
