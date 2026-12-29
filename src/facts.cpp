@@ -36,12 +36,6 @@ namespace levain
         }
 
         const Node*
-        valueOf (const Node* argument)
-        {
-            return argument->kind == NodeKind::Argument ? argument->firstChild : argument;
-        }
-
-        const Node*
         getBody (const Symbol* function)
         {
             return function->node->lastChild;
@@ -60,28 +54,32 @@ namespace levain
             }
         }
 
-        /** Adds that a place, such as this.accounts[i].balance, gets a new value. */
+        /**
+         * Adds that a place, such as this.accounts[i].balance, gets a new value. The part that a
+         * function hands out counts as changed by the call of that function.
+         */
         void
         addPlace (const Node* place, bool isResized, Changes& changes)
         {
-            Change change;
-            change.isResized = isResized;
-            const Node* part = nullptr; // the outermost part, such as this.accounts
-            while (place->kind != NodeKind::Name)
+            const Node* root = getRoot (place);
+            if (root == nullptr || isHandedOut (place))
             {
-                part = place;
-                place = place->firstChild;
+                return;
             }
-            const Type* type = place->symbol->type;
-            if (part != nullptr && part->kind == NodeKind::Member && type->is (TypeKind::Class))
+            Change change;
+            const Symbol* field = getFirstField (place);
+            if (field != nullptr)
             {
-                change.fields.insert (type->symbol->findField (part->lexeme.text));
+                // the length of the field changes if it is the place itself
+                change.fields[field] =
+                    place->firstChild == root && (isResized || !field->type->is (TypeKind::Slice));
             }
             else
             {
                 change.isWhole = true;
+                change.isResized = isResized && place == root;
             }
-            changes[place->symbol].add (change);
+            changes[root->symbol].add (change);
         }
 
         /** Adds what a call does to its arguments, going by what the function does to its own. */
@@ -101,7 +99,7 @@ namespace levain
                     }
                     else
                     {
-                        addPlace (place, false, changes);
+                        addPlace (place, found->second.isResized, changes);
                     }
                 }
                 argument = argument->next;
@@ -114,7 +112,12 @@ namespace levain
         {
             if (node->kind == NodeKind::Assign)
             {
-                addPlace (node->firstChild, node->firstChild->kind == NodeKind::Name, changes);
+                addPlace (node->firstChild, true, changes);
+            }
+            else if (node->kind == NodeKind::For &&
+                     node->declaredType->kind == NodeKind::ReferenceType)
+            {
+                addPlace (node->firstChild->next, false, changes);
             }
             else if (isBuiltinCall (node, "append"))
             {
@@ -123,6 +126,21 @@ namespace levain
             else if (isFunctionCall (node))
             {
                 addArguments (node, node->symbol->facts.changes, changes);
+                addArguments (node, node->symbol->facts.handedOut, changes);
+            }
+            else if (node->kind == NodeKind::Call && node->symbol != nullptr &&
+                     node->symbol->kind == SymbolKind::Class)
+            {
+                // from now on, the new object can change what it refers to
+                const Node* argument = node->firstChild->next;
+                for (const Symbol* field : node->symbol->fields)
+                {
+                    if (field->isReference && field->isMutable)
+                    {
+                        addPlace (valueOf (argument), true, changes);
+                    }
+                    argument = argument->next;
+                }
             }
         }
 
@@ -208,10 +226,11 @@ namespace levain
             Symbols
             find (const Symbol* function)
             {
-                if (!holdsPointers (function->type))
+                if (!isTracked (function->type) && !function->isReference)
                 {
                     return {};
                 }
+                m_isReference = function->isReference;
                 for (const Symbol* parameter : function->parameters)
                 {
                     m_origins[parameter] = {parameter};
@@ -230,6 +249,14 @@ namespace levain
             std::map<const Symbol*, Symbols> m_origins;
             Symbols m_result;
             bool m_isNew = false;
+            bool m_isReference = false;
+
+            /** Whether a value of the type can be a part of something else, or use its memory. */
+            static bool
+            isTracked (const Type* type)
+            {
+                return !isPlain (type) || holdsPointers (type);
+            }
 
             void
             add (Symbols& symbols, const Symbols& more)
@@ -248,7 +275,7 @@ namespace levain
                         add (m_origins[node->symbol], originsOf (node->lastChild));
                         break;
                     case NodeKind::Assign:
-                        add (m_origins[getRoot (node->firstChild)], originsOf (node->lastChild));
+                        addTo (node->firstChild, node->lastChild);
                         break;
                     case NodeKind::For:
                         add (m_origins[node->symbol], originsOf (node->firstChild->next));
@@ -256,14 +283,15 @@ namespace levain
                     case NodeKind::Return:
                         if (node->firstChild != nullptr)
                         {
-                            add (m_result, originsOf (node->firstChild));
+                            add (m_result, m_isReference ? originsOfPlace (node->firstChild)
+                                                         : originsOf (node->firstChild));
                         }
                         break;
                     default:
                         if (isBuiltinCall (node, "append"))
                         {
                             const Node* values = node->firstChild->next;
-                            add (m_origins[getRoot (values)], originsOf (values->next));
+                            addTo (values, values->next);
                         }
                         break;
                 }
@@ -273,21 +301,21 @@ namespace levain
                 }
             }
 
-            static const Symbol*
-            getRoot (const Node* place)
+            void
+            addTo (const Node* place, const Node* value)
             {
-                while (place->kind != NodeKind::Name)
+                const Node* root = getRoot (place);
+                if (root != nullptr)
                 {
-                    place = place->firstChild;
+                    add (m_origins[root->symbol], originsOf (value));
                 }
-                return place->symbol;
             }
 
             Symbols
             originsOf (const Node* node)
             {
                 node = valueOf (node);
-                if (node->type == nullptr || !holdsPointers (node->type))
+                if (node->type == nullptr || !isTracked (node->type))
                 {
                     return {};
                 }
@@ -308,6 +336,17 @@ namespace levain
                 }
             }
 
+            /**
+             * What a reference to a place refers to. Then a number matters too, which is a copy
+             * everywhere else.
+             */
+            Symbols
+            originsOfPlace (const Node* node)
+            {
+                const Node* root = getRoot (valueOf (node));
+                return root == nullptr ? originsOf (node) : m_origins[root->symbol];
+            }
+
             Symbols
             originsOfAll (const Node* first)
             {
@@ -324,19 +363,32 @@ namespace levain
             originsOfCall (const Node* node)
             {
                 const Node* argument = node->firstChild->next;
-                if (node->symbol->kind == SymbolKind::Class || isBuiltinCall (node, "array") ||
-                    isBuiltinCall (node, "visited"))
+                // a copy still refers to what the object referred to
+                bool isReferring = isBuiltinCall (node, "copy") && holdsReferences (node->type);
+                Symbols all;
+                if (node->symbol->kind == SymbolKind::Class)
+                {
+                    for (const Symbol* field : node->symbol->fields)
+                    {
+                        Symbols more =
+                            field->isReference ? originsOfPlace (argument) : originsOf (argument);
+                        all.insert (more.begin (), more.end ());
+                        argument = argument->next;
+                    }
+                    return all;
+                }
+                if (isBuiltinCall (node, "array") || isBuiltinCall (node, "visited") || isReferring)
                 {
                     return originsOfAll (argument);
                 }
-                Symbols all;
                 if (isFunctionCall (node))
                 {
                     for (const Symbol* parameter : node->symbol->parameters)
                     {
                         if (node->symbol->facts.resultOrigins.count (parameter) != 0)
                         {
-                            Symbols more = originsOf (argument);
+                            Symbols more = parameter->isMutable ? originsOfPlace (argument)
+                                                                : originsOf (argument);
                             all.insert (more.begin (), more.end ());
                         }
                         argument = argument->next;
@@ -363,6 +415,21 @@ namespace levain
                 case NodeKind::Member:
                 {
                     const Node* object = node->firstChild;
+                    if (object->type->is (TypeKind::Slice) && object->kind == NodeKind::Member &&
+                        object->firstChild->kind == NodeKind::Name &&
+                        object->firstChild->type->is (TypeKind::Class))
+                    {
+                        auto outer = changes.find (object->firstChild->symbol);
+                        const Symbol* field =
+                            object->firstChild->type->symbol->findField (object->lexeme.text);
+                        if (outer == changes.end ())
+                        {
+                            return true;
+                        }
+                        auto part = outer->second.fields.find (field);
+                        return !outer->second.isWhole &&
+                               (part == outer->second.fields.end () || !part->second);
+                    }
                     auto found = object->kind == NodeKind::Name ? changes.find (object->symbol)
                                                                 : changes.end ();
                     if (found == changes.end ())
@@ -417,11 +484,19 @@ namespace levain
         bool isNew = (other.isWhole && !isWhole) || (other.isResized && !isResized);
         isWhole = isWhole || other.isWhole;
         isResized = isResized || other.isResized;
-        for (const Symbol* field : other.fields)
+        for (const auto& [field, resizes] : other.fields)
         {
-            isNew = fields.insert (field).second || isNew;
+            auto [found, isAdded] = fields.emplace (field, resizes);
+            isNew = isNew || isAdded || (resizes && !found->second);
+            found->second = found->second || resizes;
         }
         return isNew;
+    }
+
+    void
+    collectOwnChanges (const Node* node, Changes& changes)
+    {
+        addOwnChanges (node, changes);
     }
 
     void
@@ -561,6 +636,46 @@ namespace levain
             return isNew;
         }
 
+        /** Adds the parts that a function with '&' at its result hands out. */
+        void
+        addHandedOut (const Node* node, Changes& changes)
+        {
+            if (node->kind == NodeKind::Return)
+            {
+                const Node* place = node->firstChild;
+                addPlace (place, true, changes);
+                // a part of what another function hands out
+                collectChanges (place, changes);
+            }
+            for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+            {
+                addHandedOut (child, changes);
+            }
+        }
+
+        /** What the caller of a function can change through its result. */
+        Changes
+        findHandedOut (const Symbol* function)
+        {
+            Changes changes;
+            if (function->handsOut ())
+            {
+                addHandedOut (getBody (function), changes);
+            }
+            else if (function->type != nullptr && holdsMutableReferences (function->type))
+            {
+                for (const Symbol* parameter : function->facts.resultOrigins)
+                {
+                    if (parameter->isMutable)
+                    {
+                        changes[parameter].isWhole = true;
+                        changes[parameter].isResized = true;
+                    }
+                }
+            }
+            return changes;
+        }
+
         bool
         updateFacts (Symbol* function)
         {
@@ -574,6 +689,7 @@ namespace levain
             Symbols origins = ResultFinder ().find (function);
             isNew = isNew || origins.size () != facts.resultOrigins.size ();
             facts.resultOrigins = origins;
+            isNew = addParameters (function, findHandedOut (function), facts.handedOut) || isNew;
 
             if (!facts.looksAround && looksAround (function->node))
             {
@@ -605,9 +721,11 @@ namespace levain
                 }
                 for (const Symbol* field : parameter->type->symbol->fields)
                 {
-                    if (change.fields.count (field) != 0)
+                    auto part = change.fields.find (field);
+                    if (part != change.fields.end ())
                     {
-                        add (parameter->name + "." + field->name);
+                        bool isElement = field->type->is (TypeKind::Slice) && !part->second;
+                        add (parameter->name + "." + field->name + (isElement ? "[...]" : ""));
                     }
                 }
             }
@@ -653,6 +771,11 @@ namespace levain
             const Facts& facts = function->facts;
             out << function->name << '\n';
             out << "    changes " << describe (function, facts.changes) << '\n';
+            if (!facts.handedOut.empty ())
+            {
+                out << "    lets the caller change " << describe (function, facts.handedOut)
+                    << '\n';
+            }
             if (!function->errors.empty ())
             {
                 std::set<std::string> names;
@@ -668,7 +791,8 @@ namespace levain
                 out << ", after changing " << describe (function, facts.changesBeforeError)
                     << '\n';
             }
-            if (holdsPointers (function->type))
+            if (holdsPointers (function->type) || function->isReference ||
+                holdsReferences (function->type))
             {
                 out << "    result refers to ";
                 bool isFirst = true;

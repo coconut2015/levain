@@ -1,0 +1,364 @@
+// Nothing changes or goes away while another name refers to it.
+class Account
+{
+    int64 balance
+
+    void deposit (const int64 amount)
+    {
+        this.balance += amount
+    }
+
+    static Account open ()
+    {
+        return Account (balance: 0)
+    }
+}
+
+class Bank
+{
+    Account[] accounts
+    int64 count
+
+    Account& accountAt (const int64 index)
+    {
+        return &this.accounts[index]
+    }
+
+    const Account& viewAt (const int64 index) const
+    {
+        return this.accounts[index]
+    }
+
+    static Bank load ()
+    {
+        return Bank (accounts: [Account.open ()], count: 0)
+    }
+
+    void change ()
+    {
+        this.accounts[0].balance = 1
+        this.count += 1
+    }
+
+    static void pay (Account from, Account to)
+    {
+        from.balance -= 1
+        to.balance += 1
+    }
+}
+
+class View
+{
+    const Bank& bank
+    int64 position
+
+    void next ()
+    {
+        this.position += 1
+    }
+}
+
+class Editor
+{
+    Bank& bank
+
+    void edit ()
+    {
+        this.bank.count += 1
+    }
+}
+
+class Number
+{
+    int64& value
+
+    static Number of (int64 value)
+    {
+        return Number (&value)
+    }
+
+    static Number ofLocal ()
+    {
+        int64 value = 0
+        return Number.of (&value)
+    }
+
+    static void readsTooEarly (int64 value)
+    {
+        Number number = Number.of (&value)
+        print (value)
+        number.value = 2
+        print (value)
+    }
+}
+
+class Editors
+{
+    Bank& first
+    Bank& second
+}
+
+class Holder
+{
+    const Account& account
+
+    static Holder of (const Account account)
+    {
+        return Holder (account)
+    }
+}
+
+@error
+class Failed
+{
+    const int64 code
+}
+
+class Shop
+{
+    const Account account
+
+    Holder holder () const
+    {
+        return Holder (this.account)
+    }
+}
+
+class Names
+{
+    static void changesTooEarly (Bank bank)
+    {
+        const Account first = bank.viewAt (0)
+        bank.change ()
+        print (first.balance)
+    }
+
+    static void changesLater (Bank bank)
+    {
+        const Account first = bank.viewAt (0)
+        print (first.balance)
+        bank.change ()
+    }
+
+    static void changesInTheNextRound (Bank bank)
+    {
+        const Account first = bank.viewAt (0)
+        for (int64 i = 0; i < 3; ++i)
+        {
+            print (first.balance)
+            bank.change ()
+        }
+    }
+
+    static void changesAnotherName (Bank bank)
+    {
+        const View view = View (bank, position: 0)
+        const Account first = view.bank.viewAt (0)
+        bank.change ()
+        print (first.balance)
+    }
+
+    static void readsWhatCanChange (Bank bank)
+    {
+        Editor editor = Editor (bank: &bank)
+        print (bank.count)
+        editor.edit ()
+        print (bank.count)
+    }
+
+    static void readsWhileItChanges (Bank bank)
+    {
+        Editor editor = Editor (bank: &bank)
+        editor.edit ()
+        Names.takesBoth (editor: &editor, bank: bank)
+    }
+
+    static void takesBoth (Editor editor, const Bank bank)
+    {
+        editor.edit ()
+        print (bank.count)
+    }
+
+    static void takesAnAccount (Bank bank, const Account account)
+    {
+        bank.change ()
+        print (account.balance)
+    }
+
+    static void passesAPart (Bank bank)
+    {
+        const Account first = bank.viewAt (0)
+        Names.takesAnAccount (bank: &bank, account: first)
+    }
+
+    static void usesTheArrayInALoop (Bank bank)
+    {
+        for (Account& account in bank.accounts)
+        {
+            account.balance = bank.accounts[0].balance
+            bank.count += 1
+        }
+    }
+
+    static void changesInALoopOfAView (Bank bank)
+    {
+        const View view = View (bank, position: 0)
+        for (const Account account in view.bank.accounts)
+        {
+            bank.change ()
+            print (account.balance)
+        }
+    }
+
+    static void refersTwice (Bank bank)
+    {
+        Editors editors = Editors (first: &bank, second: &bank)
+        editors.first.change ()
+        editors.second.change ()
+    }
+
+    static void changesOneOfTwoNames (Bank bank)
+    {
+        Editor first = Editor (bank: &bank)
+        Editor second = Editor (bank: &first.bank)
+        first.edit ()
+        second.edit ()
+    }
+
+    static void changesWhatALoopNeeds (Bank bank)
+    {
+        const Account first = bank.viewAt (0)
+        while (first.balance < 5)
+        {
+            bank.change ()
+        }
+    }
+
+    static void usesAPartTwice (Bank bank)
+    {
+        print (bank.accountAt (0).balance, bank.count)
+        const int64 sum = bank.accountAt (0).balance + bank.accountAt (1).balance
+        while (bank.accountAt (0).balance < bank.count + sum)
+        {
+            bank.accountAt (0).balance += 1
+        }
+    }
+
+    static void keepsAPart (Bank bank)
+    {
+        const Holder holder = Holder.of (bank.accountAt (0))
+        print (holder.account.balance)
+    }
+
+    static void changesAfterABranch (Bank bank)
+    {
+        const Account first = bank.viewAt (0)
+        for (int64 i = 0; i < 2; ++i)
+        {
+            if (i == 0)
+            {
+                bank.change ()
+            }
+            else
+            {
+                print (first.balance)
+            }
+        }
+    }
+
+    static void changesWhatAFieldNamed (Bank bank)
+    {
+        const View view = View (bank, position: 0)
+        const Bank name = view.bank
+        bank.change ()
+        print (name.count)
+    }
+
+    static View ofLocal ()
+    {
+        Bank bank = copy (Bank.load ())
+        bank.change ()
+        return View (bank, position: 0)
+    }
+
+    static View of (const Bank bank)
+    {
+        return View (bank, position: 0)
+    }
+
+    static View changesAfterwards (Bank bank)
+    {
+        try
+        {
+            const View view = View (bank, position: 0)
+            return copy (view)
+        }
+        finally
+        {
+            bank.change ()
+        }
+    }
+
+    static void changesInLoopsThatGoOn (Bank bank)
+    {
+        const Account first = bank.viewAt (0)
+        for (int64 i = 0; i < 9; ++i)
+        {
+            print (first.balance)
+            while (true)
+            {
+                bank.count = 1
+                break
+            }
+            if (i < 5)
+            {
+                bank.count = 2
+                if (i == 2)
+                {
+                    continue
+                }
+                break
+            }
+            try
+            {
+                bank.count = 3
+                try Names.mayFail (i)
+                break
+            }
+            catch (const Failed failed)
+            {
+                print (failed.code)
+            }
+        }
+    }
+
+    static void mayFail (const int64 code)
+    {
+        if (code == 7)
+        {
+            fail Failed (code)
+        }
+    }
+
+    static void add (int64 value, const int64 other)
+    {
+        value += other
+    }
+
+    static void readsWhatAnArgumentCanChange (int64 value)
+    {
+        Number number = Number (&value)
+        Names.add (value: &number.value, other: value)
+    }
+
+    static void refersToANewObject ()
+    {
+        const Holder holder = Shop (Account (5)).holder ()
+        print (holder.account.balance)
+    }
+
+    static View ofNew ()
+    {
+        return Names.of (Bank.load ())
+    }
+}

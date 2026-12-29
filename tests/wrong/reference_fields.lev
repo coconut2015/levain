@@ -1,0 +1,36 @@
+// Objects that refer to others are only made new, and are never a part of something.
+class Bank
+{
+    int64 count
+}
+
+class Count
+{
+    const int64& number
+}
+
+@error
+class Lost
+{
+    const Bank& bank
+}
+
+class View
+{
+    const Bank& bank
+}
+
+class Holder
+{
+    const View view
+}
+
+class Holders
+{
+    const View[] views
+}
+
+class Lists
+{
+    const View[]& views
+}

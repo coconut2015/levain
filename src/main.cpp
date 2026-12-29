@@ -343,6 +343,11 @@ namespace
             return 1;
         }
         levain::findFacts (program);
+        levain::checkReferences (program);
+        if (report (path, program.diagnostics) != 0)
+        {
+            return 1;
+        }
         if (options.hasProofs)
         {
             int status = prove (program, options);

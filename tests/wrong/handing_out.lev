@@ -1,0 +1,142 @@
+// Functions that hand out parts, and what is done with them.
+class Account
+{
+    int64 balance
+
+    void deposit (const int64 amount)
+    {
+        this.balance += amount
+    }
+
+    static Account open ()
+    {
+        return Account (balance: 0)
+    }
+}
+
+class Bank
+{
+    Account[] accounts
+    int64 count
+
+    Account& accountAt (const int64 index)
+    {
+        return &this.accounts[index]
+    }
+
+    const Account& viewAt (const int64 index) const
+    {
+        return this.accounts[index]
+    }
+
+    static Bank load ()
+    {
+        return Bank (accounts: [Account.open ()], count: 0)
+    }
+
+    void change ()
+    {
+        this.accounts[0].balance = 1
+        this.count += 1
+    }
+
+    static void pay (Account from, Account to)
+    {
+        from.balance -= 1
+        to.balance += 1
+    }
+}
+
+class View
+{
+    const Bank& bank
+    int64 position
+
+    void next ()
+    {
+        this.position += 1
+    }
+}
+
+class Editor
+{
+    Bank& bank
+
+    void edit ()
+    {
+        this.bank.count += 1
+    }
+}
+
+class Bodies
+{
+    Account main
+    int64 number
+
+    Account& ofParameter (Account account)
+    {
+        return &account
+    }
+
+    Account& ofLocal ()
+    {
+        Account local = Account.open ()
+        return &local
+    }
+
+    const Account& ofNew () const
+    {
+        return Account.open ()
+    }
+
+    Account& withoutMark ()
+    {
+        return this.main
+    }
+
+    const Account& withMark () const
+    {
+        return &this.main
+    }
+
+    Account notAReference ()
+    {
+        return &this.main
+    }
+
+    const Account& changedAfterwards ()
+    {
+        try
+        {
+            return this.main
+        }
+        finally
+        {
+            this.main.balance = 0
+        }
+    }
+}
+
+class Uses
+{
+    static void use (Bank bank, const int64 i, const int64 j)
+    {
+        Account second = bank.accountAt (0)
+        const Account third = bank.accountAt (0)
+        Account fourth = bank.viewAt (0)
+        bank.viewAt (0).deposit (5)
+        Bank.pay (from: &bank.accountAt (i), to: &bank.accountAt (j))
+        bank.accountAt (0).deposit (bank.count)
+        bank.accountAt (0).balance = bank.count
+        Account.open ().deposit (5)
+        Account.open () = Account.open ()
+        bank.viewAt (0) = Account.open ()
+        bank.accountAt (0) = Account.open ()
+        const Account gone = Bank.load ().viewAt (0)
+        const Account[] list = [bank.viewAt (0)]
+        const View view = View (bank: Bank.load (), position: 0)
+        View (bank, position: 0).next ()
+        print (second.balance, third.balance, fourth.balance, gone.balance, list.length)
+        print (view.position)
+    }
+}

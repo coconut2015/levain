@@ -110,7 +110,8 @@ copy is written if either of the two can change:
 
    Account other = copy (ada)
 
-Two ``const`` variables can share an object without it.
+Two ``const`` variables can share an object without it. :doc:`references` shows how a
+function hands out a part of an object without a copy.
 
 Names of arguments
 ------------------
@@ -151,6 +152,7 @@ Loops and conditions
 The parentheses and the braces are mandatory. A ``for`` that counts is the one of
 C++: the condition is tested before each round, and ``continue`` goes on with the
 step. A ``for`` with ``in`` goes through an array, which cannot change meanwhile.
+``for (Account& account in accounts)`` can change the elements.
 
 A comparison compares two values: write ``0 <= i and i < 10``, and not
 ``0 <= i < 10``.

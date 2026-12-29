@@ -16,21 +16,43 @@ A program starts with one context. ``@context`` gives a block one of its own:
    :end-before: // [context end]
    :dedent: 4
 
+Each round makes a label and forgets it again. So the loop needs memory for one
+label and not for all of them, however many names there are.
+
 - Everything that the block allocates, also in functions that it calls, is
   released at its end.
 - ``limit`` is the most memory that it can take, in ``KB``, ``MB`` or ``GB``. Going
-  over it is a fault.
-- ``promote`` copies a value, with everything that it points to, to where it is
-  going.
+  over it is a fault. It also limits how long a text in the block can get, so
+  leave it out if you do not know how much is needed.
 
-Without ``promote``, the compiler finds the mistake:
+Keeping a result
+----------------
+
+``promote`` copies a value, with everything that it points to, to where it is
+going:
+
+.. literalinclude:: ../../tests/docs/memory.lev
+   :start-after: // [promote]
+   :end-before: // [promote end]
+   :dedent: 4
+
+The text in between is released, and only the result is copied. Without
+``promote``, the compiler finds the mistake:
 
 .. code-block:: text
 
    example.lev:14:21: error: this value is released at the end of its context, before 'outer'; use 'promote' to keep it
 
-So use a context for work with many temporary values: one request, one file, one
-round of a long loop.
+When to use one
+---------------
+
+A context pays off when much is temporary and little is kept: one request, one
+file, one round of a long loop. It costs more than it saves in two cases:
+
+- **Nothing is released before the end of the block.** A loop inside of one
+  context keeps each text that it replaces. Give each round its own context.
+- **Each** ``promote`` **is a copy.** Keep an index or a number while searching, as
+  the first example does, and promote only what was found.
 
 Arrays that grow
 ----------------

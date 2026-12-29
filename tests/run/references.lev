@@ -1,0 +1,366 @@
+/// Parts of objects without copies: results, loops and fields with '&'.
+class Account
+{
+    const int64 id
+    int64 balance
+
+    void deposit (const int64 amount)
+        requires amount >= 0
+        requires amount <= 1000
+        requires this.balance <= 1_000_000
+    {
+        this.balance += amount
+    }
+
+    const int64 getBalance () const
+    {
+        return this.balance
+    }
+}
+
+class Bank
+{
+    const String name
+    Account[] accounts
+    int64 visits
+
+    Account& accountAt (const int64 index)
+        requires 0 <= index
+        requires index < this.accounts.length
+    {
+        return &this.accounts[index]
+    }
+
+    const Account& viewAt (const int64 index) const
+        requires 0 <= index
+        requires index < this.accounts.length
+        ensures  result.id == this.accounts[index].id
+    {
+        return this.accounts[index]
+    }
+
+    /// The account with the most money.
+    const Account& richest () const
+        requires this.accounts.length > 0
+    {
+        int64 best = 0
+        for (int64 i = 0; i < this.accounts.length; ++i)
+            invariant 0 <= best and best < this.accounts.length
+        {
+            if (this.accounts[i].balance > this.accounts[best].balance)
+            {
+                best = i
+            }
+        }
+        return this.accounts[best]
+    }
+
+    /// Gives back an element from inside of a loop.
+    const Account& find (const int64 id) const
+        requires this.accounts.length > 0
+    {
+        for (const Account account in this.accounts)
+        {
+            if (account.id == id)
+            {
+                return account
+            }
+        }
+        return this.accounts[0]
+    }
+
+    /// Changes something and hands out a part.
+    const Account& visit ()
+        requires this.accounts.length > 0
+    {
+        this.visits += 1
+        return this.accounts[0]
+    }
+
+    const Account[]& all () const
+    {
+        return this.accounts
+    }
+
+    int64& counter ()
+    {
+        return &this.visits
+    }
+
+    void addInterest ()
+    {
+        for (Account& account in this.accounts)
+        {
+            account.balance += account.balance / 10
+            this.visits += 1
+        }
+    }
+}
+
+class City
+{
+    Bank bank
+
+    Account& first ()
+        requires this.bank.accounts.length > 0
+    {
+        return &this.bank.accountAt (0)
+    }
+}
+
+/// Goes through the accounts of a bank without a copy of it.
+class Walker
+{
+    const Bank& bank
+    int64 position
+
+    const bool isAtEnd () const
+    {
+        return this.position >= this.bank.accounts.length
+    }
+
+    const int64 next ()
+    {
+        const int64 balance = this.bank.accounts[this.position].balance
+        this.position += 1
+        return balance
+    }
+}
+
+/// Changes the bank that it refers to.
+class Teller
+{
+    Bank& bank
+    int64 count
+
+    void pay (const int64 index, const int64 amount)
+    {
+        this.bank.accountAt (index).deposit (amount)
+        this.count += 1
+    }
+}
+
+class Parser
+{
+    int64 position
+
+    const int64 parse ()
+    {
+        this.position += 5
+        return this.position
+    }
+}
+
+class Maker
+{
+    const int64 start
+
+    Walker walk (const Bank bank) const
+    {
+        return Walker (bank, position: this.start)
+    }
+}
+
+class Visitors
+{
+    int64 count
+    String last
+
+    /// Changes something, but the result is only for reading.
+    Reader visit ()
+    {
+        this.count += 1
+        return Reader (visitors: this)
+    }
+
+    const Visitors& view () const
+    {
+        return this
+    }
+
+    int64& counter ()
+    {
+        return &this.count
+    }
+
+    static void visitors ()
+    {
+        Visitors visitors = Visitors (count: 0, last: "Ada")
+        const Reader reader = visitors.visit ()
+        print (visitors.count, reader.visitors.count)
+        visitors.counter () = 5
+        visitors.counter () += 2
+        ++visitors.counter ()
+
+        String last = ""
+        @context
+        {
+            const Visitors same = visitors.view ()
+            last = same.last
+        }
+        print (visitors.count, last)
+    }
+
+    /// Changes something when no other round of the loop comes.
+    static void beforeTheEnd (Visitors visitors)
+    {
+        const Visitors before = visitors.view ()
+        for (int64 i = 0; i < 9; ++i)
+        {
+            print (before.count)
+            if (i == 1)
+            {
+                visitors.count += 1
+                break
+            }
+        }
+    }
+
+    static void afterAnError (Visitors visitors, const bool isEmpty)
+    {
+        const Visitors before = visitors.view ()
+        try
+        {
+            try Visitors.load (isEmpty)
+        }
+        catch (const Empty empty)
+        {
+            visitors.count = 0
+        }
+        catch (const Missing missing)
+        {
+            print (before.count)
+        }
+    }
+
+    static void load (const bool isEmpty)
+    {
+        if (isEmpty)
+        {
+            fail Empty (0)
+        }
+        fail Missing (0)
+    }
+}
+
+class Reader
+{
+    const Visitors& visitors
+}
+
+@error
+class Empty
+{
+    const int64 code
+}
+
+@error
+class Missing
+{
+    const int64 code
+}
+
+class References
+{
+    static Walker walk (const Bank bank)
+    {
+        return Walker (bank, position: 0)
+    }
+
+    static const int64 total (const Bank bank)
+    {
+        int64 sum = 0
+        for (const Account account in bank.all ())
+        {
+            sum += account.getBalance ()
+        }
+        return sum
+    }
+
+    static void changeOrShow (Bank bank, const bool isChanged)
+    {
+        const Walker walker = Walker (bank, position: 0)
+        if (isChanged)
+        {
+            bank.visits = 0
+        }
+        else
+        {
+            print (walker.bank.visits)
+        }
+    }
+
+    static void raise (int64 number)
+    {
+        number += 1
+    }
+
+    static void main ()
+    {
+        Account[] accounts = [Account (id: 7, balance: 100), Account (id: 8, balance: 250)]
+        accounts.append (Account (id: 9, balance: 30))
+        Bank bank = Bank (name: "North", accounts: copy (accounts), visits: 0)
+
+        bank.accountAt (1).deposit (5)
+        bank.accountAt (2).balance = 40
+        bank.accountAt (2).balance += 2
+        print (bank.accounts[1].balance, bank.viewAt (2).balance)
+
+        const Account rich = bank.richest ()
+        print (rich.id, rich.balance)
+        const Account found = bank.find (9)
+        print (found.id, found.balance, bank.viewAt (0).id)
+
+        // the names above are not needed any more, so the bank can change
+        bank.addInterest ()
+        print (References.total (bank), bank.visits)
+        const Account first = bank.visit ()
+        print (first.balance)
+        References.raise (&bank.counter ())
+        print (bank.visits)
+
+        References.changeOrShow (bank: &bank, isChanged: false)
+        Walker walker = References.walk (bank)
+        int64 sum = 0
+        while (not walker.isAtEnd ())
+        {
+            const int64 next = walker.next ()
+            sum += next
+        }
+        print (sum)
+        const Walker again = copy (walker)
+        const Walker made = Maker (2).walk (bank)
+        print (made.position)
+        print (again.position)
+
+        Teller teller = Teller (bank: &bank, count: 0)
+        teller.pay (index: 0, amount: 90)
+        teller.pay (index: 0, amount: 1)
+        print (teller.count, teller.bank.accounts[0].balance)
+        print (bank.accounts[0].balance)
+
+        City city = City (bank: copy (bank))
+        city.first ().deposit (1)
+        print (city.bank.accounts[0].balance, bank.accounts[0].balance)
+
+        References.changeOrShow (bank: &bank, isChanged: true)
+
+        Visitors.visitors ()
+        Visitors some = Visitors (count: 4, last: "Bob")
+        some.last = "Eve"
+        Visitors.afterAnError (visitors: &some, isEmpty: false)
+        Visitors.afterAnError (visitors: &some, isEmpty: true)
+        Visitors.beforeTheEnd (&some)
+        print (some.count)
+
+        // a new object can change if the result is what matters
+        const int64 parsed = Parser (position: 1).parse ()
+        print (parsed)
+
+        for (Account& account in accounts)
+        {
+            account.balance = 0
+        }
+        print (accounts[0].balance, accounts[2].balance)
+    }
+}

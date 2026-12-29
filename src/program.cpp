@@ -103,6 +103,130 @@ namespace levain
     }
 
     bool
+    isPlain (const Type* type)
+    {
+        if (type->is (TypeKind::Optional))
+        {
+            type = type->element;
+        }
+        return type->is (TypeKind::Bool) || type->is (TypeKind::Int) ||
+               type->is (TypeKind::Float) || type->is (TypeKind::Str);
+    }
+
+    bool
+    holdsReferences (const Type* type)
+    {
+        while (type->is (TypeKind::Optional) || type->is (TypeKind::Slice))
+        {
+            type = type->element;
+        }
+        if (!type->is (TypeKind::Class))
+        {
+            return false;
+        }
+        // an object with a reference is never a part of another one
+        for (const Symbol* field : type->symbol->fields)
+        {
+            if (field->isReference)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool
+    holdsMutableReferences (const Type* type)
+    {
+        if (!type->is (TypeKind::Class))
+        {
+            return false;
+        }
+        for (const Symbol* field : type->symbol->fields)
+        {
+            if (field->isReference && (field->isMutable || holdsMutableReferences (field->type)))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    const Node*
+    valueOf (const Node* argument)
+    {
+        return argument->kind == NodeKind::Argument ? argument->firstChild : argument;
+    }
+
+    bool
+    isReferenceCall (const Node* node)
+    {
+        return node->kind == NodeKind::Call && node->symbol != nullptr &&
+               node->symbol->kind == SymbolKind::Function && node->symbol->isReference;
+    }
+
+    namespace
+    {
+        /** What a place is a part of, or nothing. */
+        const Node*
+        getOuter (const Node* place)
+        {
+            switch (place->kind)
+            {
+                case NodeKind::Member:
+                case NodeKind::Index:
+                case NodeKind::TryCall:
+                case NodeKind::Argument:
+                    return place->firstChild;
+                case NodeKind::Call:
+                    return isReferenceCall (place) ? place->firstChild->next : nullptr;
+                default:
+                    return nullptr;
+            }
+        }
+    }
+
+    const Node*
+    getRoot (const Node* place)
+    {
+        while (place != nullptr && place->kind != NodeKind::Name)
+        {
+            place = getOuter (place);
+        }
+        return place;
+    }
+
+    bool
+    isHandedOut (const Node* place)
+    {
+        for (; place != nullptr; place = getOuter (place))
+        {
+            if (isReferenceCall (place) && place->symbol->isMutable)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    const Symbol*
+    getFirstField (const Node* place)
+    {
+        const Node* part = nullptr;
+        while (place != nullptr && place->kind != NodeKind::Name)
+        {
+            part = place;
+            place = getOuter (place);
+        }
+        if (place == nullptr || part == nullptr || part->kind != NodeKind::Member ||
+            !place->type->is (TypeKind::Class))
+        {
+            return nullptr;
+        }
+        return place->type->symbol->findField (part->lexeme.text);
+    }
+
+    bool
     holdsPointers (const Type* type)
     {
         return type->is (TypeKind::Str) || holdsSlices (type) ||
@@ -136,7 +260,8 @@ namespace levain
         {
             for (const Symbol* field : type->symbol->fields)
             {
-                if (field->type != nullptr && holdsSlices (field->type))
+                // what a field with '&' refers to belongs to somebody else
+                if (!field->isReference && field->type != nullptr && holdsSlices (field->type))
                 {
                     return true;
                 }

@@ -1,26 +1,42 @@
 class MemoryExample
 {
     // [context]
-    static const String longestLine (const int64 count)
-        requires 0 <= count
-        requires count <= 100
+    /// The label with the most bytes, such as "Ada, London".
+    static const String longestLabel (const String[] names, const String[] cities)
+        requires names.length == cities.length
+        requires names.length > 0
     {
-        String longest = ""
-        @context (limit: 8MB)
+        int64 best = 0
+        int64 most = 0
+        for (int64 i = 0; i < names.length; ++i)
+            invariant 0 <= best and best < names.length
         {
-            String line = "*"
-            for (int64 i = 0; i < count; ++i)
+            @context
             {
-                line = String.concat (line, "*")
-                if (line.byteLength > longest.byteLength)
+                const String label = MemoryExample.label (name: names[i], city: cities[i])
+                if (label.byteLength > most)
                 {
-                    longest = promote (line)
+                    most = label.byteLength
+                    best = i
                 }
             }
         }
-        return longest
+        return MemoryExample.label (name: names[best], city: cities[best])
     }
     // [context end]
+
+    // [promote]
+    static const String label (const String name, const String city)
+    {
+        String result = ""
+        @context (limit: 8MB)
+        {
+            const String place = String.concat (", ", city)
+            result = promote (String.concat (name, place))
+        }
+        return result
+    }
+    // [promote end]
 
     // [append]
     static int64[] evens (const int64 limit)
@@ -43,7 +59,9 @@ class MemoryExample
 
     static void main ()
     {
-        print (MemoryExample.longestLine (5))
+        const String[] names = ["Ada", "Grace", "Alan"]
+        const String[] cities = ["London", "New York", "Wilmslow"]
+        print (MemoryExample.longestLabel (names: names, cities: cities))
         print (MemoryExample.evens (10).length)
     }
 }

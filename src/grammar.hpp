@@ -510,6 +510,7 @@ namespace levain
         }
 
         [[cookcc::rule (member, "prefix modifiers type NAME NEWLINE", args = (1, 2, 3, 4))]]
+        [[cookcc::rule (member, "prefix modifiers reference NAME NEWLINE", args = (1, 2, 3, 4))]]
         Node*
         field (Node* prefix, Node* modifiers, Node* type, Lexeme name)
         {
@@ -523,6 +524,8 @@ namespace levain
             return result;
         }
 
+        [[cookcc::rule (member, "prefix modifiers CONST reference NAME NEWLINE",
+                        args = (1, 2, 4, 5))]]
         [[cookcc::rule (member, "prefix modifiers CONST type NAME NEWLINE",
                         args = (1, 2, 4, 5))]]
         Node*
@@ -558,6 +561,8 @@ namespace levain
 
         [[cookcc::rule (member, "prefix modifiers type signature NEWLINE contracts block NEWLINE",
                         args = (1, 2, 3, 4, 6, 7))]]
+        [[cookcc::rule (member, "prefix modifiers reference signature NEWLINE contracts block NEWLINE",
+                        args = (1, 2, 3, 4, 6, 7))]]
         Node*
         function (Node* prefix, Node* modifiers, Node* type, Node* signature, Node* contracts,
                   Node* body)
@@ -567,6 +572,9 @@ namespace levain
         }
 
         [[cookcc::rule (member, "prefix modifiers CONST type signature NEWLINE "
+                                "contracts block NEWLINE",
+                        args = (1, 2, 4, 5, 7, 8))]]
+        [[cookcc::rule (member, "prefix modifiers CONST reference signature NEWLINE "
                                 "contracts block NEWLINE",
                         args = (1, 2, 4, 5, 7, 8))]]
         Node*
@@ -714,6 +722,14 @@ namespace levain
             return node (NodeKind::SliceType, {}, {element});
         }
 
+        // a part of an object that somebody else has
+        [[cookcc::rule (reference, "type AMPERSAND", args = 1)]]
+        Node*
+        referenceType (Node* type)
+        {
+            return node (NodeKind::ReferenceType, {}, {type});
+        }
+
         [[cookcc::rule (type, "type '?'")]]
         Node*
         optionalType (Node* type)
@@ -772,7 +788,9 @@ namespace levain
         assignment (Node* target, Lexeme op, Node* value)
         {
             NodeKind kind = target->kind;
-            if (kind != NodeKind::Name && kind != NodeKind::Member && kind != NodeKind::Index)
+            // the checker of types knows whether a function hands out a part that can change
+            if (kind != NodeKind::Name && kind != NodeKind::Member && kind != NodeKind::Index &&
+                kind != NodeKind::Call)
             {
                 fail (op, "only a variable, a field or an element can be assigned to");
             }
@@ -819,6 +837,13 @@ namespace levain
         returnNothing (Lexeme word)
         {
             return node (NodeKind::Return, at (word));
+        }
+
+        [[cookcc::rule (statement, "RETURN AMPERSAND postfix NEWLINE", args = (1, 3))]]
+        Node*
+        returnPart (Lexeme word, Node* value)
+        {
+            return returnValue (word, changedArgument (value));
         }
 
         [[cookcc::rule (statement, "RETURN value NEWLINE")]]
@@ -877,6 +902,17 @@ namespace levain
             Node* loop = node (NodeKind::For, name, {annotations, values, invariants, body});
             loop->declaredType = type;
             return loop;
+        }
+
+        // a loop that can change the elements
+        [[cookcc::rule (statement, "marks FOR '(' reference NAME IN expr ')' NEWLINE "
+                                   "invariants block NEWLINE",
+                        args = (1, 4, 5, 7, 10, 11))]]
+        Node*
+        changingLoop (Node* annotations, Node* type, Lexeme name, Node* values, Node* invariants,
+                      Node* body)
+        {
+            return forLoop (annotations, type, name, values, invariants, body);
         }
 
         // the header of a loop that counts, as in C++
@@ -1336,7 +1372,8 @@ namespace levain
             }
             if (token == yyTokenValue (Token::AMPERSAND))
             {
-                return "; it only marks an argument that a call can change";
+                return "; it stands in front of what a call can change, and after the type of a "
+                       "result, a field or the element of a loop";
             }
             if (token == yyTokenValue (Token::INCREMENT) ||
                 token == yyTokenValue (Token::DECREMENT))

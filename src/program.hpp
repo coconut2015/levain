@@ -74,7 +74,8 @@ namespace levain
     {
         bool isWhole = false;            // any part of it
         bool isResized = false;          // also the length of an array, not only its elements
-        std::set<const Symbol*> fields; // only these, of an object
+        /** Only these, of an object, and whether the length of such an array can change. */
+        std::map<const Symbol*, bool> fields;
 
         /** Returns whether there was something new in it. */
         bool add (const Change& other);
@@ -85,6 +86,7 @@ namespace levain
     {
         std::map<const Symbol*, Change> changes; // by parameter
         std::map<const Symbol*, Change> changesBeforeError;
+        std::map<const Symbol*, Change> handedOut; // what others can change through the result
         std::set<const Symbol*> resultOrigins; // the parameters whose memory the result can use
         bool looksAround = false;              // its result depends on more than its arguments
         bool mayNotEnd = false;
@@ -101,7 +103,9 @@ namespace levain
         const Type* type = nullptr; // of a variable or a class; the result of a function
 
         // variables
-        bool isMutable = false;
+        bool isMutable = false; // also of a result with '&'
+        bool isReference = false; // a field or a result that is a part of somebody else's object
+        const Node* source = nullptr; // of a variable that is only another name for something
         bool isParameter = false;
         int depth = 0;  // how many context blocks enclose the declaration
         int region = 0; // the innermost context that its value can point into
@@ -133,9 +137,21 @@ namespace levain
             return nullptr;
         }
 
+        /** Whether the result is a part of the object that the caller can change. */
+        bool
+        handsOut () const
+        {
+            return kind == SymbolKind::Function && isReference && isMutable;
+        }
+
+        // one that hands out a part changes nothing itself
         bool
         changesArguments () const
         {
+            if (handsOut ())
+            {
+                return false;
+            }
             for (const Symbol* parameter : parameters)
             {
                 if (parameter->isMutable)
@@ -203,6 +219,33 @@ namespace levain
     /** Whether a value of the type contains a slice, whose elements can change. */
     bool holdsSlices (const Type* type);
 
+    /** Whether a type has no parts that could change, such as a number or a text. */
+    bool isPlain (const Type* type);
+
+    /** Whether an object refers to others that are not a part of it. */
+    bool holdsReferences (const Type* type);
+
+    /** Whether it can also change one of them. */
+    bool holdsMutableReferences (const Type* type);
+
+    /** The value of an argument, which can have a name. */
+    const Node* valueOf (const Node* argument);
+
+    /** Whether a node is the call of a function whose result has '&'. */
+    bool isReferenceCall (const Node* node);
+
+    /**
+     * The name of the variable that a place belongs to, also through the results of functions with
+     * '&'. Nothing if it is a new value that belongs to no variable.
+     */
+    const Node* getRoot (const Node* place);
+
+    /** Whether a place is a part that a function handed out so that it can change. */
+    bool isHandedOut (const Node* place);
+
+    /** The field of the variable that a place is in, or nothing if it is not only in one. */
+    const Symbol* getFirstField (const Node* place);
+
     /** The bytes that a string literal stands for. */
     std::string getBytes (const Node* string);
 
@@ -211,6 +254,12 @@ namespace levain
      * checkEffects ().
      */
     const Node* findAllocation (const Node* node);
+
+    /**
+     * Checks that nothing changes or goes away while another name refers to it. This needs the facts
+     * of all functions.
+     */
+    void checkReferences (Program& program);
 
     /** Finds what the names of a program mean and checks its types. */
     void checkTypes (Program& program);

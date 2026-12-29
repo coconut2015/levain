@@ -2,6 +2,6 @@ class Test
 {
     static void f ()
     {
-        Test.f (x) = 1
+        Test.f () + 1 = 2
     }
 }

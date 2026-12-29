@@ -385,6 +385,14 @@ namespace lv
         return Str (data, size);
     }
 
+    /** A new object that a function can change, until the end of the statement. */
+    template <class T>
+    T&
+    keep (T&& object)
+    {
+        return object;
+    }
+
     ////////////////////////////////////////////////////////////////////////////
     // Copies of a value and everything that it points to
     ////////////////////////////////////////////////////////////////////////////

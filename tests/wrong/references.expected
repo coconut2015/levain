@@ -1,0 +1,28 @@
+references.lev:83:23: error: this refers to 'value', which is gone when the function returns
+references.lev:89:16: error: 'value' cannot be used here, since 'number' can change it and is still needed
+references.lev:132:14: error: 'bank.accounts' cannot change here, since 'first' refers to it and is still needed
+references.lev:149:18: error: 'bank.accounts' cannot change here, since 'first' refers to it and is still needed
+references.lev:157:14: error: 'bank.accounts' cannot change here, since 'first' refers to it and is still needed
+references.lev:164:16: error: 'bank.count' cannot be used here, since 'editor' can change it and is still needed
+references.lev:173:49: error: this and another argument both refer to 'bank', which can change here
+references.lev:191:53: error: this and another argument both refer to 'bank', which can change here
+references.lev:198:31: error: 'bank.accounts' cannot be used here, since 'account' can change it and is still needed
+references.lev:208:18: error: 'bank.accounts' cannot change here, since 'account' refers to it and is still needed
+references.lev:215:59: error: this and another argument both refer to 'bank', which can change here
+references.lev:224:9: error: 'first' cannot be used here, since 'second' can change it and is still needed
+references.lev:224:15: error: 'first.bank' cannot be used here, since 'second' can change it and is still needed
+references.lev:233:18: error: 'bank.accounts' cannot change here, since 'first' refers to it and is still needed
+references.lev:239:44: error: a part of 'bank' that can change is used in this statement, so nothing else in it can use 'bank'
+references.lev:240:27: error: a part of 'bank' that can change is used in this statement, so nothing else in it can use 'bank'
+references.lev:241:45: error: a part of 'bank' that can change is used in this statement, so nothing else in it can use 'bank'
+references.lev:249:47: error: a part that a function hands out so that it can change is only used in this statement, but the result of 'Holder.of' refers to it
+references.lev:260:22: error: 'bank.accounts' cannot change here, since 'first' refers to it and is still needed
+references.lev:273:14: error: 'bank.accounts' cannot change here, since 'name' refers to it and is still needed
+references.lev:281:16: error: this refers to 'bank', which is gone when the function returns
+references.lev:298:18: error: 'bank.accounts' cannot change here, since the result refers to it and is still needed
+references.lev:310:22: error: 'bank.count' cannot change here, since 'first' refers to it and is still needed
+references.lev:315:22: error: 'bank.count' cannot change here, since 'first' refers to it and is still needed
+references.lev:324:22: error: 'bank.count' cannot change here, since 'first' refers to it and is still needed
+references.lev:351:49: error: 'value' cannot be used here, since 'number' can change it and is still needed
+references.lev:356:31: error: the result of 'Shop.holder' refers to this object, which is gone after this line; give it a name first
+references.lev:362:31: error: the result of 'Names.of' refers to this object, which is gone after this line; give it a name first

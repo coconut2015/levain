@@ -22,6 +22,9 @@ namespace levain
     /** What a piece of code changes: for each variable, which parts of it. */
     typedef std::map<const Symbol*, Change> Changes;
 
+    /** Adds what one node changes itself, without what is below it. */
+    void collectOwnChanges (const Node* node, Changes& changes);
+
     /** Adds everything that a piece of code can change. */
     void collectChanges (const Node* code, Changes& changes);
 

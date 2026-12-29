@@ -24,6 +24,47 @@ class Pair
     }
 }
 
+/// Hands out parts of a pair, and refers to one.
+class Parts
+{
+    Pair pair
+    int64[] list
+
+    Pair& pairOf ()
+    {
+        return &this.pair
+    }
+
+    const int64[]& listOf () const
+    {
+        return this.list
+    }
+
+    void clear ()
+    {
+        for (int64& number in this.list)
+        {
+            number = 0
+        }
+        this.pairOf ().changes = 0
+    }
+}
+
+class Editor
+{
+    Parts& parts
+
+    static Editor of (Parts parts)
+    {
+        return Editor (parts: &parts)
+    }
+
+    void edit ()
+    {
+        this.parts.pairOf ().changes = 1
+    }
+}
+
 class Facts
 {
     static void grow (int64[] values)

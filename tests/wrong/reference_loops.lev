@@ -1,0 +1,55 @@
+// The elements in a loop, with and without '&'.
+class Account
+{
+    int64 balance
+}
+
+class Bank
+{
+    Account[] accounts
+
+    Account[]& all ()
+    {
+        return &this.accounts
+    }
+
+    static void showAll (Bank bank)
+    {
+        for (const Account account in bank.all ())
+        {
+            print (account.balance, bank.accounts.length)
+        }
+        for (Account& account in bank.all ())
+        {
+            account.balance = 0
+        }
+    }
+}
+
+class Loops
+{
+    static void run (const Account[] fixed, Account[] accounts, Account[][] groups)
+    {
+        for (Account& account in fixed)
+        {
+            account.balance = 0
+        }
+        for (Account& account in accounts)
+        {
+            print (account.balance)
+        }
+        for (Account& account in accounts)
+        {
+            accounts.append (Account (0))
+            account.balance = 1
+        }
+        for (Account[]& group in groups)
+        {
+            group.append (Account (0))
+        }
+        for (const Account account in accounts)
+        {
+            account.balance = 0
+        }
+    }
+}
