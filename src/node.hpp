@@ -94,6 +94,8 @@ namespace levain
 
         /** Whether the check that belongs to this node can never fail. */
         bool isProved = false;
+        /** Whether all that a function requires is proved for this call of it. */
+        bool keepsRequired = false;
         /** Whether a proved contract still has to be evaluated, since that could stop the program. */
         bool mustRun = false;
     };

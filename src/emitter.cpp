@@ -68,6 +68,10 @@ namespace levain
                 for (const Symbol* symbol : m_program.functions)
                 {
                     line (getSignature (symbol) + ";");
+                    if (hasTwoEntries (symbol))
+                    {
+                        line (getSignature (symbol, KNOWN) + ";");
+                    }
                 }
                 for (const Symbol* symbol : m_program.functions)
                 {
@@ -193,22 +197,6 @@ namespace levain
                     }
                 }
                 return result + "\"";
-            }
-
-            // the text of a line of the source, for messages
-            std::string
-            getSourceLine (const Node* node)
-            {
-                std::string_view source = m_program.getTree ().getSource ();
-                std::size_t begin = 0;
-                for (int i = 1; i < node->lexeme.line; ++i)
-                {
-                    begin = source.find ('\n', begin) + 1;
-                }
-                std::string_view text = source.substr (begin, source.find ('\n', begin) - begin);
-                text.remove_prefix (std::min (text.find_first_not_of (" \t"), text.size ()));
-                text = text.substr (0, text.find_last_not_of (" \t\r") + 1);
-                return std::string (text);
             }
 
             static std::string
@@ -410,7 +398,7 @@ namespace levain
             }
 
             static std::string
-            getSignature (const Symbol* function)
+            getSignature (const Symbol* function, const char* ending = "")
             {
                 std::string parameters;
                 for (const Symbol* parameter : function->parameters)
@@ -420,8 +408,8 @@ namespace levain
                                                         : parameterTypeOf (parameter->type)) +
                                   " v_" + parameter->name;
                 }
-                return "static " + typeOf (function) + " " + nameOf (function) + " (" + parameters +
-                       ")";
+                return "static " + typeOf (function) + " " + nameOf (function) + ending + " (" +
+                       parameters + ")";
             }
 
             void
@@ -466,6 +454,21 @@ namespace levain
                         emitCheck (node);
                     }
                 }
+                if (hasTwoEntries (function))
+                {
+                    std::string arguments;
+                    for (const Symbol* parameter : function->parameters)
+                    {
+                        arguments += (arguments.empty () ? "v_" : ", v_") + parameter->name;
+                    }
+                    line ("return " + nameOf (function) + KNOWN + " (" + arguments + ");");
+                    close ();
+                    line ("");
+                    line (getSignature (function, KNOWN));
+                    open ();
+                    line ("lv::Context& context0 = lv::current ();");
+                    line ("(void)context0;");
+                }
                 // after everything that is required
                 for (const Node* node = contracts->firstChild; node != nullptr; node = node->next)
                 {
@@ -501,6 +504,31 @@ namespace levain
                 close ();
             }
 
+            static constexpr const char* KNOWN = "_known";
+
+            /**
+             * Whether a function has a second entry, for the calls that are proved to keep all that
+             * it requires. There is none if somebody could notice that this is not evaluated.
+             */
+            static bool
+            hasTwoEntries (const Symbol* function)
+            {
+                bool result = false;
+                for (const Node* node = function->node->firstChild->next->next->next->firstChild;
+                     node != nullptr; node = node->next)
+                {
+                    if (node->kind == NodeKind::Requires)
+                    {
+                        if (node->mustRun)
+                        {
+                            return false;
+                        }
+                        result = true;
+                    }
+                }
+                return result;
+            }
+
             // a contract that is proved does not have to be evaluated, unless that could stop
             static bool
             isNeeded (const Node* node)
@@ -516,7 +544,7 @@ namespace levain
                     return;
                 }
                 line ("lv::check (" + value (node->firstChild) + ", " + lineOf (node) + ", " +
-                      quote (getSourceLine (node)) + ");");
+                      quote (m_program.getSourceLine (node)) + ");");
             }
 
             // old (x) is evaluated before the body
@@ -1407,7 +1435,9 @@ namespace levain
                     operands,
                     [&] (const std::vector<std::string>& texts)
                     {
-                        std::string result = nameOf (symbol) + " (" + join (texts) + ")";
+                        bool isKnown = node->keepsRequired && hasTwoEntries (symbol);
+                        std::string result =
+                            nameOf (symbol) + (isKnown ? KNOWN : "") + " (" + join (texts) + ")";
                         if (!isChecked)
                         {
                             return result;

@@ -36,6 +36,21 @@ namespace levain
         return symbol;
     }
 
+    std::string
+    Program::getSourceLine (const Node* node) const
+    {
+        std::string_view source = m_tree.getSource ();
+        std::size_t begin = 0;
+        for (int i = 1; i < node->lexeme.line; ++i)
+        {
+            begin = source.find ('\n', begin) + 1;
+        }
+        std::string_view text = source.substr (begin, source.find ('\n', begin) - begin);
+        text.remove_prefix (std::min (text.find_first_not_of (" \t"), text.size ()));
+        text = text.substr (0, text.find_last_not_of (" \t\r") + 1);
+        return std::string (text);
+    }
+
     const Type*
     Program::getType (Type type)
     {

@@ -223,6 +223,9 @@ namespace levain
             return m_tree;
         }
 
+        /** The text of the line where something is, for messages. */
+        std::string getSourceLine (const Node* node) const;
+
         /** Constants in the order of the source. */
         std::vector<Symbol*> constants;
         /** Classes, each after those that it contains. */

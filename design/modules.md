@@ -259,16 +259,17 @@ of private functions.
 
 ### Proving `requires` for each call
 
-This has to change first, since it does not work with modules. Today a `requires` is removed when *every
-call in the program* is proved to keep it. A module cannot know every call.
+This is done. Before, a `requires` was removed when *every call in the program* was proved to keep it. A module cannot
+know every call.
 
-Instead each call decides for itself. A function with a `requires` has two entries in C++: one that
+Now each call decides for itself. A function with a `requires` has two entries in C++: one that
 checks and goes on to the other, and one that does not check. A call uses the second one only if all
 that is required is proved there, **and** nobody can notice that it is not evaluated: it allocates
 nothing and always ends. [syntax.md](syntax.md) has the whole rule in section 8.
 
-This is also better without modules. One call that is not proved no longer costs all others their proof,
-and the message can stand at the call that is the problem, where today it is at the `requires`.
+This is also better without modules. One call that is not proved does not cost all others their proof,
+and the message stands at the call that is the problem. `never faults` is only about the function itself: whoever calls
+it without keeping what it requires is the one that can fault.
 
 ## 3. Dependencies
 
@@ -582,7 +583,7 @@ a reviewer finds all of it in one place. The border of section 6 is already plai
 
 Each is a pull request with its tests, and useful alone.
 
-1. **`requires` for each call**, with two entries. It needs no modules, and the proofs get better.
+1. **`requires` for each call** (done), with two entries. It needs no modules, and the proofs get better.
 2. **Facts in place of bodies** (done). The prover asks the facts of a function. More is proved, since it knows
    which fields stay the same, and `levain facts` shows them.
 3. **Modules**: the module file, several source directories, `import` and `public`, dependencies with
