@@ -20,6 +20,7 @@
 #include <cctype>
 #include <set>
 #include <string>
+#include <vector>
 
 namespace levain
 {
@@ -56,6 +57,8 @@ namespace levain
             bool m_inAssembly = false;
             std::string_view m_last;   // the word or symbol before
             bool m_lastIsUnary = false; // whether it belongs to the value after it
+            bool m_lastEndsHeader = false; // whether it is the ')' of a forall or exists
+            std::vector<bool> m_headers;   // for each open bracket, whether it is such a header
 
             [[noreturn]] void
             fail (std::size_t position, const std::string& message) const
@@ -176,8 +179,8 @@ namespace levain
             }
 
             /** Whether a value ends with a word, so that an operator after it has two sides. */
-            static bool
-            endsValue (std::string_view word)
+            bool
+            endsValue (std::string_view word) const
             {
                 static const std::set<std::string_view> WORDS = {
                     "return",  "requires", "ensures", "invariant", "in",  "and", "or",
@@ -186,7 +189,8 @@ namespace levain
                 {
                     return false;
                 }
-                return word == ")" || word == "]" || word == "++" || word == "--" ||
+                return (word == ")" && !m_lastEndsHeader) || word == "]" || word == "++" ||
+                       word == "--" ||
                        word[0] == '"' || (isLetter (word[0]) && WORDS.count (word) == 0);
             }
 
@@ -228,6 +232,12 @@ namespace levain
                 {
                     require (spaces == 1, position, "one space after '" + last + "'");
                 }
+                else if (last == "requires" || last == "ensures")
+                {
+                    // conditions can stand below each other
+                    require (spaces == 1 || (last == "ensures" && spaces == 2), position,
+                             "one space after '" + last + "'");
+                }
                 else if (word == "[" && (endsValue (m_last) || last == "?"))
                 {
                     require (spaces == 0, position, "no space before '['");
@@ -248,12 +258,6 @@ namespace levain
                 {
                     require (spaces == 1, position, "one space after '" + last + "'");
                 }
-                else if (last == "requires" || last == "ensures")
-                {
-                    // conditions can stand below each other
-                    require (spaces == 1 || (last == "ensures" && spaces == 2), position,
-                             "one space after '" + last + "'");
-                }
                 else
                 {
                     require (spaces == 1, position, "one space here");
@@ -273,12 +277,16 @@ namespace levain
             void
             remember (std::string_view word, bool isUnary)
             {
+                bool endsHeader = false;
                 if (word == "(" || word == "[")
                 {
+                    m_headers.push_back (word == "(" && (m_last == "forall" || m_last == "exists"));
                     ++m_brackets;
                 }
                 else if (word == ")" || word == "]")
                 {
+                    endsHeader = m_headers.back ();
+                    m_headers.pop_back ();
                     --m_brackets;
                 }
                 else if (word == "{")
@@ -296,6 +304,7 @@ namespace levain
                     m_beforeAssembly = true;
                 }
                 m_last = word;
+                m_lastEndsHeader = endsHeader;
                 m_lastIsUnary = isUnary;
             }
         };

@@ -47,6 +47,7 @@ What allocates
 --------------
 
 Array literals, ``array``, ``append``, ``copy``, ``promote`` and
-``String.concat``. ``never allocates`` on a function, or ``@noAlloc`` on a function, a block or a
+``String.concat``. ``copy`` and ``promote`` allocate nothing for an object without text
+and arrays. ``never allocates`` on a function, or ``@noAlloc`` on a function, a block or a
 loop, makes any of these an error. ``Memory.used ()`` is the size of the current
 context in bytes.

@@ -132,6 +132,7 @@ namespace levain
             Symbol* m_class = nullptr; // whose code is checked
             std::set<const Symbol*> m_changed; // variables and fields that something changes
             std::vector<Symbol*> m_locals;
+            std::set<const Symbol*> m_sharing; // the locals that share an object with another name
             std::vector<Scope> m_scopes;
             std::set<Symbol*> m_present; // optional variables that are known to have a value
             std::map<Symbol*, int> m_classState;
@@ -470,6 +471,11 @@ namespace levain
                     fail (result, "nobody can change this result, so write 'const " +
                                       function->type->name + "'");
                 }
+                if (!isPlain (function->type) && result->isConst)
+                {
+                    fail (result, "this result belongs to the caller, who can change it, so leave "
+                                  "out 'const'");
+                }
                 if (function->node->isStatic && function->node->lexeme.text == "main")
                 {
                     if (!function->parameters.empty () || function->type != m_nothing)
@@ -506,6 +512,7 @@ namespace levain
                 m_function = function;
                 m_class = function->owner;
                 m_locals.clear ();
+                m_sharing.clear ();
                 m_context = 0;
                 m_loopDepth = 0;
                 m_present.clear ();
@@ -779,6 +786,10 @@ namespace levain
                     throw;
                 }
                 m_locals.push_back (addVariable (node, type, isMutable, regionOf (child)));
+                if (findShared (child, true) != nullptr)
+                {
+                    m_sharing.insert (m_locals.back ());
+                }
             }
 
             void
@@ -855,6 +866,17 @@ namespace levain
             void
             requireCopy (const Node* node, bool targetChanges)
             {
+                const Node* object = findShared (node, targetChanges);
+                if (object != nullptr)
+                {
+                    fail (object, "this copies an object, so write 'copy (...)'");
+                }
+            }
+
+            /** Finds the object that a value would share with a variable, or nothing. */
+            const Node*
+            findShared (const Node* node, bool targetChanges) const
+            {
                 node = valueOf (node);
                 const Node* child = nullptr;
                 if (node->kind == NodeKind::Array)
@@ -872,7 +894,11 @@ namespace levain
                 }
                 for (; child != nullptr; child = child->next)
                 {
-                    requireCopy (child, targetChanges);
+                    const Node* found = findShared (child, targetChanges);
+                    if (found != nullptr)
+                    {
+                        return found;
+                    }
                 }
                 const Type* type = node->type;
                 if (type->is (TypeKind::Optional))
@@ -881,11 +907,24 @@ namespace levain
                 }
                 bool isPlace = node->kind == NodeKind::Name || node->kind == NodeKind::Member ||
                                node->kind == NodeKind::Index;
-                if (isPlace && type->is (TypeKind::Class) &&
-                    (targetChanges || getRoot (node)->isMutable))
+                if (!isPlace || !type->is (TypeKind::Class))
                 {
-                    fail (node, "this copies an object, so write 'copy (...)'");
+                    return nullptr;
                 }
+                const Node* root = node;
+                while (root->kind == NodeKind::Member || root->kind == NodeKind::Index)
+                {
+                    root = root->firstChild;
+                }
+                if (root->kind == NodeKind::Name)
+                {
+                    return targetChanges || root->symbol->isMutable ? node : nullptr;
+                }
+                // a part of a new object has no other name, but the array that a function returns
+                // can be that of an argument
+                bool isNew = root->kind == NodeKind::Array ||
+                             (root->kind == NodeKind::Call && root->type->is (TypeKind::Class));
+                return isNew ? findShared (root, targetChanges) : node;
             }
 
             /** Checks that the memory of a value is not released before a variable. */
@@ -947,7 +986,8 @@ namespace levain
                 const Node* place = valueOf (value);
                 if (place->kind != NodeKind::Name ||
                     std::find (m_locals.begin (), m_locals.end (), place->symbol) ==
-                        m_locals.end ())
+                        m_locals.end () ||
+                    m_sharing.count (place->symbol) != 0)
                 {
                     requireCopy (value, true);
                 }
@@ -2398,7 +2438,9 @@ namespace levain
                 {
                     Node* argument = requireOneArgument (node);
                     const Type* type = infer (argument, hint);
-                    if (!holdsPointers (type) && !type->is (TypeKind::Class))
+                    bool isObject = (type->is (TypeKind::Optional) ? type->element : type)
+                                        ->is (TypeKind::Class);
+                    if (!holdsPointers (type) && !isObject)
                     {
                         fail (node, type->name + " is always copied, so '" + name +
                                         "' does nothing");

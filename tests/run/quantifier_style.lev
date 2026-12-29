@@ -1,0 +1,16 @@
+/// What follows the header of a 'forall' is a value of its own, and no second side of an operator.
+class QuantifierStyle
+{
+    static const int64 count (const int64[] values)
+        requires forall (const int64 value in values) -value <= 0
+        requires exists (int64 i = 0; i < 3; ++i) [1, 2][i] == 2
+        ensures  (result >= 0)
+    {
+        return values.length
+    }
+
+    static void main ()
+    {
+        print (QuantifierStyle.count ([1, 2]))
+    }
+}

@@ -14,8 +14,8 @@ operations, ``char`` and ``StringBuilder``, handing out a part of an object, gen
 
 - Going over the limit of a context is a fault. It is meant to be an error that
   can be caught.
-- An element of an array can only change through a variable, as in
-  ``values[i].name = x``, and not when it holds arrays itself.
+- An element of an array can only change through a variable or a field,
+  as in ``values[i].name = x`` and ``this.values[i] = x``, and not when it holds arrays itself.
 - A stack that is too deep crashes the program instead of ending it with a fault.
 - The prover knows nothing about the values of floating point calculations, and
   little about text but its length.

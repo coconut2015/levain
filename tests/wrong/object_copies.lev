@@ -27,6 +27,17 @@ class ObjectCopies
         return points[0]
     }
 
+    static Point again (const Point point)
+    {
+        const Point same = point
+        return same
+    }
+
+    static Point[] view (const Point[] points)
+    {
+        return points
+    }
+
     static void main ()
     {
         Point point = Point (1)
@@ -35,12 +46,13 @@ class ObjectCopies
         point.x = 2
         const Point[] points = [point, fixed]
         Point[] others = [fixed]
+        Point part = ObjectCopies.view ([fixed])[0]
         Point[] filled = array (2, fixed)
         Point[] more = [Point (3)]
         more[0] = fixed
         more.append (fixed)
         const Point third = more[0]
         const Line line = Line (start: point, end: fixed)
-        print (line.end.x, points.length, others.length, filled.length)
+        print (line.end.x, points.length, others.length, filled.length, part.x)
     }
 }
