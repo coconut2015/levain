@@ -1,0 +1,148 @@
+// Each fact that a caller can ask for.
+
+@error
+class Broken
+{
+    const int64 code
+}
+
+class Pair
+{
+    int64[] left
+    int64 changes
+    const String name
+
+    void count ()
+    {
+        this.changes += 1
+    }
+
+    void clear ()
+        requires this.left.length > 0
+    {
+        this.left[0] = 0
+    }
+}
+
+class Facts
+{
+    static void grow (int64[] values)
+    {
+        values.append (1)
+    }
+
+    static void growIndirectly (int64[] values)
+    {
+        Facts.grow (&values)
+    }
+
+    static void set (int64[] values)
+        requires values.length > 0
+    {
+        values[0] = 1
+    }
+
+    static void setElementOfPair (Pair pair)
+        requires pair.left.length > 0
+    {
+        Facts.set (&pair.left)
+    }
+
+    static void clearAndCount (Pair pair)
+        requires pair.left.length > 0
+    {
+        pair.clear ()
+        pair.count ()
+    }
+
+    static void changeThenFail (Pair pair, int64 count)
+    {
+        count = 1
+        if (pair.left.length == 0)
+        {
+            fail Broken (1)
+        }
+        pair.clear ()
+    }
+
+    static void passOn (Pair pair, int64 count)
+    {
+        try Facts.changeThenFail (&pair, &count)
+        pair.count ()
+    }
+
+    static const String choose (const String a, const String b, const String c)
+    {
+        String chosen = a
+        if (c.byteLength == 0)
+        {
+            chosen = b
+        }
+        return chosen
+    }
+
+    static const String chooseIndirectly (const String a, const String b)
+    {
+        return Facts.choose (a: b, b: "literal", c: a)
+    }
+
+    static const String nameOf (const Pair pair)
+    {
+        return pair.name
+    }
+
+    static const String lastOf (const String[] names)
+    {
+        String last = ""
+        for (const String name in names)
+        {
+            last = name
+        }
+        return last
+    }
+
+    static const String join (const String a, const String b)
+    {
+        return String.concat (a, b)
+    }
+
+    static const bool isEven (const int64 number)
+        requires number >= 0
+    {
+        if (number == 0)
+        {
+            return true
+        }
+        return Facts.isOdd (number - 1)
+    }
+
+    static const bool isOdd (const int64 number)
+        requires number >= 0
+    {
+        if (number == 0)
+        {
+            return false
+        }
+        return Facts.isEven (number - 1)
+    }
+
+    static const int64 used ()
+    {
+        return Memory.used ()
+    }
+
+    static void printUsed ()
+    {
+        print (Facts.used ())
+    }
+
+    static const int64 add (const int64 a, const int64 b)
+    {
+        return a + b
+    }
+
+    static const int64 addTwice (const int64 a, const int64 b)
+    {
+        return Facts.add (a, b) / 2
+    }
+}

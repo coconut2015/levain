@@ -5,12 +5,14 @@
 #   run/     is built and run; the output ends with the exit code
 #   docs/    is the same, and the documentation shows it
 #   prove/   is given to the prover, which tells what it cannot prove
+#   facts/   shows what the callers of each function know about it
 set (accept_command parse)
 set (reject_command parse)
 set (wrong_command check --no-proof)
 set (run_command run --no-proof --debug)
 set (docs_command run --no-proof --debug)
 set (prove_command check --proof)
+set (facts_command facts --proof)
 
 function (add_golden_test name kind file)
     add_test (NAME ${name}
@@ -21,7 +23,7 @@ function (add_golden_test name kind file)
     set_tests_properties (${name} PROPERTIES TIMEOUT 200)
 endfunction ()
 
-foreach (kind accept reject wrong run docs prove)
+foreach (kind accept reject wrong run docs prove facts)
     file (GLOB sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/${kind}/*.lev")
     foreach (source ${sources})
         get_filename_component (name "${source}" NAME_WE)

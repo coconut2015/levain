@@ -1,0 +1,60 @@
+Pair.count
+    changes this.changes
+    can stop with a fault: line 17, not proved: the result of '+' fits into int64
+Pair.clear
+    changes this.left
+Facts.grow
+    changes values
+    allocates memory
+Facts.growIndirectly
+    changes values
+    allocates memory
+Facts.set
+    changes values[...]
+Facts.setElementOfPair
+    changes pair.left
+Facts.clearAndCount
+    changes pair.left, pair.changes
+    can stop with a fault: line 17, not proved: the result of '+' fits into int64
+Facts.changeThenFail
+    changes pair.left, count
+    can fail with Broken, after changing count
+Facts.passOn
+    changes pair.left, pair.changes, count
+    can fail with Broken, after changing count
+    can stop with a fault: line 17, not proved: the result of '+' fits into int64
+Facts.choose
+    changes nothing
+    result refers to a, b
+Facts.chooseIndirectly
+    changes nothing
+    result refers to b
+Facts.nameOf
+    changes nothing
+    result refers to pair
+Facts.lastOf
+    changes nothing
+    result refers to names
+Facts.join
+    changes nothing
+    result refers to nothing else
+    allocates memory
+Facts.isEven
+    changes nothing
+    may run forever
+Facts.isOdd
+    changes nothing
+    may run forever
+Facts.used
+    changes nothing
+    depends on more than its arguments
+Facts.printUsed
+    changes nothing
+    prints
+    depends on more than its arguments
+Facts.add
+    changes nothing
+    can stop with a fault: line 141, not proved: the result of '+' fits into int64
+Facts.addTwice
+    changes nothing
+    can stop with a fault: line 141, not proved: the result of '+' fits into int64

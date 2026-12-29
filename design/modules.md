@@ -582,7 +582,7 @@ a reviewer finds all of it in one place. The border of section 6 is already plai
 Each is a pull request with its tests, and useful alone.
 
 1. **`requires` for each call**, with two entries. It needs no modules, and the proofs get better.
-2. **Facts in place of bodies.** The prover asks the facts of a function. Nothing changes for programs.
+2. **Facts in place of bodies** (done). The prover asks the facts of a function. Nothing changes for programs.
 3. **Modules**: the module file, several source directories, `import` and `public`, dependencies with
    `path`, names in C++, faults that name the right file.
 4. **Tests**: the test directories, `@test` and `levain test`.

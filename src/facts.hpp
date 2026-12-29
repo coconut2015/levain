@@ -1,0 +1,51 @@
+/*
+ * Copyright (c) 2026, Heng Yuan
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#pragma once
+
+#include "program.hpp"
+
+namespace levain
+{
+    /** What a piece of code changes: for each variable, which parts of it. */
+    typedef std::map<const Symbol*, Change> Changes;
+
+    /** Adds everything that a piece of code can change. */
+    void collectChanges (const Node* code, Changes& changes);
+
+    /** What a piece of code can have changed at the moment when an error leaves it. */
+    Changes findChangesBeforeError (const Node* code);
+
+    /**
+     * The comparison that ends a loop which counts by one to an end that stays the same. Nothing if
+     * it is not such a loop.
+     */
+    const Node* findEnd (const Node* loop);
+
+    /** Whether running a piece of code may take forever. */
+    bool mayNotEnd (const Node* code);
+
+    /** Whether the value of a piece of code can depend on more than the variables in it. */
+    bool looksAround (const Node* code);
+
+    /**
+     * Finds the facts of each function. Whoever calls a function asks for these and never looks
+     * into its body, which another module may not even have.
+     */
+    void findFacts (Program& program);
+
+    /** Writes the facts of all functions. */
+    void printFacts (std::ostream& out, const Program& program, bool hasProofs);
+}

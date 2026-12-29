@@ -15,6 +15,8 @@
  */
 #include "program.hpp"
 
+#include "facts.hpp"
+
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -100,6 +102,7 @@ namespace levain
                 }
                 ask ();
                 markProved ();
+                findFaults ();
                 checkNeverFaults ();
             }
 
@@ -784,91 +787,59 @@ namespace levain
                 m_state.values[root] = makeUnknown (root->name, root->type);
             }
 
-            /** Forgets the variables that a piece of code changes. */
+            /** Forgets what a piece of code changes. */
             void
             forget (const Node* code)
             {
-                std::set<const Symbol*> changed;
-                collectChanged (code, changed);
+                Changes changes;
+                collectChanges (code, changes);
+                forget (changes);
+            }
+
+            void
+            forget (const Changes& changes)
+            {
                 std::vector<const Symbol*> known;
                 for (const auto& [symbol, term] : m_state.values)
                 {
-                    if (changed.count (symbol) != 0)
+                    if (changes.count (symbol) != 0)
                     {
                         known.push_back (symbol);
                     }
                 }
                 std::sort (known.begin (), known.end (),
                            [] (const Symbol* a, const Symbol* b) { return a->name < b->name; });
-                std::set<const Symbol*> resized;
-                collectResized (code, resized);
                 for (const Symbol* symbol : known)
                 {
-                    forgetValue (symbol, m_state.values[symbol], resized.count (symbol) != 0);
+                    m_state.values[symbol] =
+                        change (symbol, m_state.values[symbol], changes.at (symbol));
                 }
             }
 
-            void
-            forgetValue (const Symbol* symbol, const std::string& old, bool isResized)
+            /** A value after a change, of which only the parts are known that stay the same. */
+            std::string
+            change (const Symbol* symbol, const std::string& old, const Change& change)
             {
+                if (symbol->type->is (TypeKind::Class) && !change.isWhole)
+                {
+                    const Symbol* structure = symbol->type->symbol;
+                    std::vector<std::string> fields;
+                    for (const Symbol* field : structure->fields)
+                    {
+                        fields.push_back (
+                            change.fields.count (field) != 0
+                                ? makeUnknown (field->name, field->type)
+                                : "(" + fieldOf (structure, field->name) + " " + old + ")");
+                    }
+                    return nameTerm (make (structure, fields), symbol->type);
+                }
                 std::string value = makeUnknown (symbol->name, symbol->type);
-                if (symbol->type->is (TypeKind::Slice) && !isResized)
+                if (symbol->type->is (TypeKind::Slice) && !change.isResized)
                 {
                     addFact ("(= (len " + value + ") (len " + old + "))");
                 }
-                m_state.values[symbol] = value;
+                return value;
             }
-
-            /** Finds the slices whose length a piece of code can change, not only their elements. */
-            void
-            collectResized (const Node* node, std::set<const Symbol*>& resized)
-            {
-                if (node->kind == NodeKind::Assign && node->firstChild->kind == NodeKind::Name)
-                {
-                    resized.insert (node->firstChild->symbol);
-                }
-                if (isBuiltin (node, "append"))
-                {
-                    resized.insert (getRoot (node->firstChild->next));
-                }
-                if (node->kind == NodeKind::Call && node->symbol != nullptr &&
-                    node->symbol->kind == SymbolKind::Function)
-                {
-                    const Node* argument = node->firstChild->next;
-                    for (const Symbol* parameter : node->symbol->parameters)
-                    {
-                        if (parameter->isMutable && isResized (node->symbol, parameter))
-                        {
-                            resized.insert (getRoot (valueOf (argument)));
-                        }
-                        argument = argument->next;
-                    }
-                }
-                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
-                {
-                    collectResized (child, resized);
-                }
-            }
-
-            /** Whether a function can change the length of a parameter. */
-            bool
-            isResized (const Symbol* function, const Symbol* parameter)
-            {
-                auto found = m_resized.find (function);
-                if (found == m_resized.end ())
-                {
-                    // while it is being looked at, a function that calls itself could do anything
-                    m_resized[function].insert (function->parameters.begin (),
-                                                function->parameters.end ());
-                    std::set<const Symbol*> resized;
-                    collectResized (function->node, resized);
-                    m_resized[function] = resized;
-                    found = m_resized.find (function);
-                }
-                return found->second.count (parameter) != 0;
-            }
-
-            std::map<const Symbol*, std::set<const Symbol*>> m_resized;
 
             void
             forgetCleanups (std::size_t first)
@@ -876,36 +847,6 @@ namespace levain
                 for (std::size_t i = first; i < m_cleanups.size (); ++i)
                 {
                     forget (m_cleanups[i]);
-                }
-            }
-
-            static void
-            collectChanged (const Node* node, std::set<const Symbol*>& changed)
-            {
-                if (node->kind == NodeKind::Assign)
-                {
-                    changed.insert (getRoot (node->firstChild));
-                }
-                if (isBuiltin (node, "append"))
-                {
-                    changed.insert (getRoot (node->firstChild->next));
-                }
-                if (node->kind == NodeKind::Call && node->symbol != nullptr &&
-                    node->symbol->kind == SymbolKind::Function)
-                {
-                    const Node* argument = node->firstChild->next;
-                    for (const Symbol* parameter : node->symbol->parameters)
-                    {
-                        if (parameter->isMutable)
-                        {
-                            changed.insert (getRoot (valueOf (argument)));
-                        }
-                        argument = argument->next;
-                    }
-                }
-                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
-                {
-                    collectChanged (child, changed);
                 }
             }
 
@@ -1068,102 +1009,16 @@ namespace levain
                 return node->kind == NodeKind::Name && node->symbol == symbol;
             }
 
-            /**
-             * Whether a loop changes its variable only by one, in its step, and where it ends: the
-             * comparison with an end that stays the same. Nothing if it is not such a loop.
-             */
-            const Node*
-            findEnd (const Node* node)
-            {
-                const Node* start = node->firstChild->next;
-                const Node* condition = start->next;
-                const Node* step = condition->next;
-                const Node* by = step->lastChild;
-                char direction = step->lexeme.text[0];
-                if (!start->symbol->type->is (TypeKind::Int) || step->lexeme.text == "=" ||
-                    (direction != '+' && direction != '-') || by->kind != NodeKind::Number ||
-                    by->lexeme.text != "1")
-                {
-                    return nullptr;
-                }
-                std::set<const Symbol*> changed;
-                collectChanged (node->lastChild, changed);
-                if (changed.count (start->symbol) != 0)
-                {
-                    return nullptr;
-                }
-                changed.insert (start->symbol);
-                std::set<const Symbol*> resized;
-                collectResized (node->lastChild, resized);
-                return findEnd (condition, start->symbol, direction == '+' ? '<' : '>', changed,
-                                resized);
-            }
-
-            static const Node*
-            findEnd (const Node* condition, const Symbol* variable, char op,
-                     const std::set<const Symbol*>& changed, const std::set<const Symbol*>& resized)
-            {
-                if (condition->kind == NodeKind::Binary && condition->lexeme.text == "and")
-                {
-                    const Node* found =
-                        findEnd (condition->firstChild, variable, op, changed, resized);
-                    return found != nullptr
-                               ? found
-                               : findEnd (condition->lastChild, variable, op, changed, resized);
-                }
-                bool isEnd = condition->kind == NodeKind::Compare &&
-                             condition->lexeme.text[0] == op &&
-                             isName (condition->firstChild, variable) &&
-                             isFixed (condition->lastChild, changed, resized);
-                return isEnd ? condition : nullptr;
-            }
-
-            /** Whether an expression has the same value in each round of a loop. */
-            static bool
-            isFixed (const Node* node, const std::set<const Symbol*>& changed,
-                     const std::set<const Symbol*>& resized)
-            {
-                switch (node->kind)
-                {
-                    case NodeKind::Number:
-                        return true;
-                    case NodeKind::Name:
-                        return changed.count (node->symbol) == 0;
-                    case NodeKind::Member:
-                        // the length stays the same when only elements change
-                        if (node->firstChild->kind == NodeKind::Name &&
-                            node->firstChild->type->is (TypeKind::Slice))
-                        {
-                            return changed.count (node->firstChild->symbol) == 0 ||
-                                   resized.count (node->firstChild->symbol) == 0;
-                        }
-                        return isFixed (node->firstChild, changed, resized);
-                    case NodeKind::Unary:
-                    case NodeKind::Binary:
-                        for (const Node* child = node->firstChild; child != nullptr;
-                             child = child->next)
-                        {
-                            if (!isFixed (child, changed, resized))
-                            {
-                                return false;
-                            }
-                        }
-                        return true;
-                    default:
-                        return false; // such as a call, which could look at something else
-                }
-            }
-
             /** Whether the body of a loop leaves its variable alone, and the step goes one way. */
             static char
             getDirection (const Node* node)
             {
                 const Node* start = node->firstChild->next;
                 const Node* step = start->next->next;
-                std::set<const Symbol*> changed;
-                collectChanged (node->lastChild, changed);
+                Changes changes;
+                collectChanges (node->lastChild, changes);
                 bool isSteady = start->symbol->type->is (TypeKind::Int) &&
-                                changed.count (start->symbol) == 0 &&
+                                changes.count (start->symbol) == 0 &&
                                 step->lexeme.text != "=" &&
                                 step->lastChild->kind == NodeKind::Number;
                 char op = step->lexeme.text[0];
@@ -1330,13 +1185,13 @@ namespace levain
                 }
                 execute (node->firstChild->firstChild);
                 states.push_back (m_state);
-                // an error can come from anywhere in the block
+                // an error can come from anywhere in the block, but not before it was changed
                 for (const Node* handler = node->firstChild->next;
                      handler != nullptr && handler->kind == NodeKind::Catch;
                      handler = handler->next)
                 {
                     m_state = before;
-                    forget (node->firstChild);
+                    forget (findChangesBeforeError (node->firstChild));
                     if (handler->symbol != nullptr)
                     {
                         m_state.values[handler->symbol] =
@@ -1863,16 +1718,11 @@ namespace levain
                 const Node* child = node->firstChild->next;
                 for (const Symbol* parameter : function->parameters)
                 {
-                    if (parameter->isMutable)
+                    auto found = function->facts.changes.find (parameter);
+                    if (found != function->facts.changes.end ())
                     {
-                        std::string value = makeUnknown (parameter->name, parameter->type);
-                        inside[parameter] = value;
-                        if (parameter->type->is (TypeKind::Slice) &&
-                            !isResized (function, parameter))
-                        {
-                            addFact ("(= (len " + value + ") (len " + before[parameter] + "))");
-                        }
-                        store (valueOf (child), value);
+                        inside[parameter] = change (parameter, before[parameter], found->second);
+                        store (valueOf (child), inside[parameter]);
                     }
                     child = child->next;
                 }
@@ -1925,8 +1775,7 @@ namespace levain
             std::string
             getResult (const Symbol* function, const std::vector<std::string>& arguments)
             {
-                std::set<const Symbol*> seen;
-                if (looksAround (function, seen))
+                if (function->facts.looksAround)
                 {
                     return makeUnknown (function->name, function->type);
                 }
@@ -1936,34 +1785,6 @@ namespace levain
                     sorts.push_back (sortOf (parameter->type));
                 }
                 return call ("fn_" + function->name, sorts, sortOf (function->type), arguments);
-            }
-
-            static bool
-            looksAround (const Symbol* function, std::set<const Symbol*>& seen)
-            {
-                return seen.insert (function).second && looksAround (function->node, seen);
-            }
-
-            static bool
-            looksAround (const Node* node, std::set<const Symbol*>& seen)
-            {
-                if (isBuiltin (node, "memoryUsed"))
-                {
-                    return true;
-                }
-                if (node->kind == NodeKind::Call && node->symbol != nullptr &&
-                    node->symbol->kind == SymbolKind::Function && looksAround (node->symbol, seen))
-                {
-                    return true;
-                }
-                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
-                {
-                    if (looksAround (child, seen))
-                    {
-                        return true;
-                    }
-                }
-                return false;
             }
 
             void
@@ -2518,44 +2339,58 @@ namespace levain
             // never faults
             ////////////////////////////////////////////////////////////////////
 
-            /** The first check of a function, or of one that it calls, that is not proved. */
-            const Node*
-            findFault (const Node* node, std::set<const Symbol*>& seen)
+            /** The first check in a piece of code, or in what it calls, that is not proved. */
+            std::string
+            findFault (const Node* node)
             {
-                if (isCheck (node) && !node->isProved && m_checks.count (node) + m_unclear.count (node) > 0)
+                if (isCheck (node) && !node->isProved &&
+                    m_checks.count (node) + m_unclear.count (node) > 0)
                 {
-                    return node;
+                    return "line " + std::to_string (node->lexeme.line) + ", " + describe (node);
                 }
                 if (node->kind == NodeKind::Call && node->symbol != nullptr &&
-                    node->symbol->kind == SymbolKind::Function)
+                    node->symbol->kind == SymbolKind::Function &&
+                    !node->symbol->facts.fault.empty ())
                 {
-                    if (seen.insert (node->symbol).second)
-                    {
-                        const Node* found = findFault (node->symbol->node, seen);
-                        if (found != nullptr)
-                        {
-                            return found;
-                        }
-                    }
+                    return node->symbol->facts.fault;
                 }
                 if (node->kind == NodeKind::Name && node->symbol != nullptr &&
                     node->symbol->kind == SymbolKind::Constant)
                 {
-                    const Node* found = findFault (node->symbol->node, seen);
-                    if (found != nullptr)
+                    std::string found = findFault (node->symbol->node);
+                    if (!found.empty ())
                     {
                         return found;
                     }
                 }
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
-                    const Node* found = findFault (child, seen);
-                    if (found != nullptr)
+                    std::string found = findFault (child);
+                    if (!found.empty ())
                     {
                         return found;
                     }
                 }
-                return nullptr;
+                return "";
+            }
+
+            // functions can call each other in circles, so go on until nothing is new
+            void
+            findFaults ()
+            {
+                bool isNew = true;
+                while (isNew)
+                {
+                    isNew = false;
+                    for (Symbol* function : m_program.functions)
+                    {
+                        if (function->facts.fault.empty ())
+                        {
+                            function->facts.fault = findFault (function->node);
+                            isNew = isNew || !function->facts.fault.empty ();
+                        }
+                    }
+                }
             }
 
             void
@@ -2566,8 +2401,6 @@ namespace levain
                     for (const Node* node = getContracts (function)->firstChild; node != nullptr;
                          node = node->next)
                     {
-                        std::set<const Symbol*> seen;
-                        seen.insert (function);
                         // a contract goes away only if nobody can notice that it is not evaluated
                         if ((node->kind == NodeKind::Requires || node->kind == NodeKind::Ensures))
                         {
@@ -2577,14 +2410,12 @@ namespace levain
                         {
                             continue;
                         }
-                        const Node* fault = findFault (function->node, seen);
-                        if (fault != nullptr)
+                        if (!function->facts.fault.empty ())
                         {
                             m_program.diagnostics.push_back (Diagnostic{
                                 node->lexeme.line, node->lexeme.column,
-                                "'" + function->name + "' could stop with a fault: line " +
-                                    std::to_string (fault->lexeme.line) + ", " +
-                                    describe (fault)});
+                                "'" + function->name + "' could stop with a fault: " +
+                                    function->facts.fault});
                         }
                     }
                     keepNoticedInvariants (function->node);
@@ -2604,49 +2435,12 @@ namespace levain
                 }
             }
 
-            std::map<const Symbol*, bool> m_mayNotEnd;
-
-            /**
-             * Whether a condition calls something that could run forever. What a function ensures is
-             * only true if it returns, so the condition has to run before that is used.
-             */
-            bool
-            mayNotEnd (const Node* node)
-            {
-                if (node->kind == NodeKind::While ||
-                    (node->kind == NodeKind::Count && findEnd (node) == nullptr))
-                {
-                    return true;
-                }
-                if (node->kind == NodeKind::Call && node->symbol != nullptr &&
-                    node->symbol->kind == SymbolKind::Function)
-                {
-                    // a function that is still being looked at calls itself
-                    if (m_mayNotEnd.emplace (node->symbol, true).second)
-                    {
-                        bool result = mayNotEnd (node->symbol->node);
-                        m_mayNotEnd[node->symbol] = result;
-                    }
-                    if (m_mayNotEnd[node->symbol])
-                    {
-                        return true;
-                    }
-                }
-                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
-                {
-                    if (mayNotEnd (child))
-                    {
-                        return true;
-                    }
-                }
-                return false;
-            }
-
+            // What a function ensures is only true if it returns, so a condition that calls one which
+            // could run forever has to run before that is used.
             void
             keepIfNoticed (const Node* node)
             {
-                std::set<const Symbol*> seen;
-                if (node->isProved && (findFault (node->firstChild, seen) != nullptr ||
+                if (node->isProved && (!findFault (node->firstChild).empty () ||
                                        findAllocation (node->firstChild) != nullptr ||
                                        mayNotEnd (node->firstChild)))
                 {

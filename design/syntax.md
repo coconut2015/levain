@@ -903,7 +903,7 @@ which fields a function changes.
 **Proposed:** `changes only this.balance, other.balance` is a limit on that. It is never needed.
 
 An `ensures` is about a normal return. After an error that was caught, only what always holds is known,
-and what the function can change has to be taken as changed.
+and what the function can have changed before the error has to be taken as changed.
 
 ### When the compiler may leave out or repeat something
 
@@ -1301,7 +1301,7 @@ has its own tables, so its parser has to show it again before any program is cha
 1. **The new form of what exists** (done): types first, `const`, `class`, methods, `static`, names,
    parentheses, text. One pull request, since each program is written again. A small tool does most of
    it, and the programs have to give the same output before and after.
-2. **Facts in place of bodies**, which is step 2 of [modules.md](modules.md): what a function changes, also before
+2. **Facts in place of bodies** (done), which is step 2 of [modules.md](modules.md): what a function changes, also before
    an error, and what its result refers to. The next step needs them, and modules only write them down.
 3. **Passing without copies**, handing out a part of an object, and referring to one
 4. **`?:`, bit operations, arithmetic, `enum` and `switch`**

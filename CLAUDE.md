@@ -12,6 +12,7 @@ rules for changes, and where the language is going.
 | `src/style.cpp` | The spaces, after the parser |
 | `src/type_checker.cpp` | Names, types, `const`, one owner for arrays that change, and the escape check |
 | `src/effect_checker.cpp` | Which errors a function can raise, `fails only`, `never` |
+| `src/facts.cpp` | What callers know about a function besides its contract. Nothing after it looks into the body of a called function. |
 | `src/prover.cpp` | Turns checks into questions for Z3 |
 | `src/emitter.cpp` | Writes C++ |
 | `runtime/levain_runtime.hpp` | What the generated C++ needs, on CookMem |
@@ -50,9 +51,9 @@ Look at the difference after `LEVAIN_UPDATE_GOLDEN=1`; do not just accept it.
 
 ## Next
 
-The steps at the end of `design/syntax.md`, and those of `design/modules.md` within them. The first one,
-the new form of what exists, is done. Next are facts in place of bodies, passing without copies, and then
-`?:`, bit operations, `enum` and `switch`.
+The steps at the end of `design/syntax.md`, and those of `design/modules.md` within them. The first two,
+the new form of what exists and facts in place of bodies, are done. Next are passing without copies, and
+then `?:`, bit operations, `enum` and `switch`.
 
 After them:
 

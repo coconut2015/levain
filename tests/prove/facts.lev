@@ -1,0 +1,207 @@
+// What the prover knows after a call and after an error, because of what a function changes.
+
+@error
+class Refused
+{
+    const int64 code
+}
+
+class Counter
+{
+    const int64 id
+    int64 count
+    int64 limit
+
+    void reset ()
+    {
+        this.count = 0
+    }
+
+    // the error comes before the change
+    void increment ()
+        requires this.count < 1000
+    {
+        if (this.count >= this.limit)
+        {
+            fail Refused (1)
+        }
+        this.count += 1
+    }
+
+    // the error can come after the change
+    void setThenFail (const int64 count)
+    {
+        this.count = count
+        if (count > this.limit)
+        {
+            fail Refused (2)
+        }
+    }
+
+    // an error can come in a later round, after the change of an earlier one
+    void setInLoop (const int64 rounds)
+    {
+        for (int64 i = 0; i < rounds; ++i)
+        {
+            if (i == 3)
+            {
+                fail Refused (3)
+            }
+            this.count = i
+        }
+    }
+
+    // the 'finally' block runs before anybody sees the error
+    void setInFinally ()
+    {
+        try
+        {
+            fail Refused (4)
+        }
+        finally
+        {
+            this.limit = 7
+        }
+    }
+
+    // changes it through another function, which comes further down
+    void setIndirectly (const int64 count)
+    {
+        this.setLimit (count)
+    }
+
+    void setLimit (const int64 limit)
+    {
+        this.limit = limit
+    }
+}
+
+class Facts
+{
+    static void afterCall (Counter counter)
+        requires counter.count == 5
+        requires counter.limit == 5
+        ensures counter.limit == 5
+        ensures counter.id == old (counter.id)
+        ensures counter.count == 5 // not proved
+    {
+        counter.reset ()
+    }
+
+    static void afterIndirectCall (Counter counter)
+        requires counter.count == 5
+        requires counter.limit == 5
+        ensures counter.count == 5
+        ensures counter.limit == 5 // not proved
+    {
+        counter.setIndirectly (6)
+    }
+
+    static void errorBeforeChange (Counter counter)
+        requires counter.count == 5
+        requires counter.limit == 5
+        ensures counter.count == 5
+        ensures counter.limit == 5
+    {
+        try
+        {
+            counter.increment ()
+        }
+        catch (const Refused error)
+        {
+            print (error.code)
+            return
+        }
+        counter.count = 5
+        counter.limit = 5
+    }
+
+    static void errorAfterChange (Counter counter)
+        requires counter.count == 5
+        requires counter.limit == 5
+        ensures counter.limit == 5
+        ensures counter.count == 5 // not proved
+    {
+        try
+        {
+            counter.setThenFail (9)
+        }
+        catch (const Refused error)
+        {
+            print (error.code)
+            return
+        }
+        counter.count = 5
+        counter.limit = 5
+    }
+
+    static void errorInLaterRound (Counter counter)
+        requires counter.count == 5
+        requires counter.limit == 5
+        ensures counter.limit == 5
+        ensures counter.count == 5 // not proved
+    {
+        try
+        {
+            counter.setInLoop (9)
+        }
+        catch (const Refused error)
+        {
+            print (error.code)
+            return
+        }
+        counter.count = 5
+        counter.limit = 5
+    }
+
+    static void errorWithFinally (Counter counter)
+        requires counter.count == 5
+        requires counter.limit == 5
+        ensures counter.count == 5
+        ensures counter.limit == 5 // not proved
+    {
+        try
+        {
+            counter.setInFinally ()
+        }
+        catch (const Refused error)
+        {
+            print (error.code)
+            return
+        }
+        counter.count = 5
+        counter.limit = 5
+    }
+
+    // the loop ends at a field that the call in it leaves alone
+    static const int64 sum (Counter counter, const int64[] values)
+        requires counter.limit == values.length
+    {
+        int64 found = 0
+        for (int64 i = 0; i < counter.limit; ++i)
+        {
+            counter.reset ()
+            if (values[i] == 0)
+            {
+                found = i
+            }
+        }
+        return found
+    }
+
+    // here the call can move the end
+    static const int64 sumOfMoving (Counter counter, const int64[] values)
+        requires counter.limit == values.length
+    {
+        int64 found = 0
+        for (int64 i = 0; i < counter.limit; ++i)
+        {
+            counter.setLimit (9)
+            if (values[i] == 0) // not proved
+            {
+                found = i
+            }
+        }
+        return found
+    }
+}
