@@ -1,0 +1,32 @@
+/// A part of an array does not keep the array, so nothing that lasts longer can have it.
+class Box
+{
+    const int64[] data
+}
+
+class PartOwners
+{
+    static int64[][] literal ()
+    {
+        const int64[] a = [1]
+        return [a.slice (from: 0, to: 1)]
+    }
+
+    static Box object ()
+    {
+        const int64[] a = [1]
+        const int64[] part = a.slice (from: 0, to: 1)
+        const Box box = Box (data: part)
+        return copy (box)
+    }
+
+    static void others (int64[][] rows)
+    {
+        const int64[] a = [1]
+        rows.append (a.slice (from: 0, to: 1))
+        rows.fill (a.slice (from: 0, to: 1))
+        const int64[][] all = array (2, a.slice (from: 0, to: 1))
+        const int64[]? maybe = a.slice (from: 0, to: 1)
+        print (all.length, maybe == null)
+    }
+}

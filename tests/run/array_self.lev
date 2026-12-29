@@ -1,0 +1,35 @@
+/// An array can get its own elements again, or a part of them, also when it has to move.
+class ArraySelf
+{
+    static void twice (int64[max] a)
+        requires a.maxLength == 2
+        requires a.length == 1
+        ensures a.maxLength == 2
+        ensures a.length == 2
+        never allocates
+    {
+        a.appendAll (a)
+    }
+
+    static void main ()
+    {
+        int64[] a = [1, 2]
+        for (int64 i = 0; i < 6; ++i)
+        {
+            a.appendAll (a.slice (from: 1, to: a.length))
+        }
+        print (a.length, a[2], a[a.length - 1])
+
+        String[] names = [String.concat ("a", "1"), String.concat ("b", "2")]
+        for (int64 i = 0; i < 6; ++i)
+        {
+            names.appendAll (names.slice (from: 0, to: 2))
+        }
+        print (names.length, names[12], names[13])
+
+        int64[max] small = array (max: 2)
+        small.append (7)
+        ArraySelf.twice (&small)
+        print (small.maxLength, small.length, small[1])
+    }
+}

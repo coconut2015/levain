@@ -1,0 +1,2 @@
+visited_max.lev:13:35: error: int64[] has no 'maxLength'
+visited_max.lev:18:40: error: expected int64[max], but this is int64[]; make one with 'array (max: ...)', and add the elements with 'appendAll'

@@ -5,6 +5,10 @@ Arrays
 Without ``const``, elements can change and it can grow. Then it has only one owner,
 so a second name for it needs ``copy``. Arrays with ``const`` are shared without a copy.
 
+Arrays inside of an array can be shared too, also between two elements after ``fill``. So what
+``removeLast``, ``removeAt`` and ``removeSwap`` give back needs a ``const`` name if there are
+arrays in it, and ``copy`` makes one of its own that can change.
+
 .. list-table::
    :header-rows: 1
    :widths: 34 48 18
@@ -145,8 +149,10 @@ Reading a part
    :end-before: // [slice end]
    :dedent: 4
 
-The array cannot change while the part is still used. A part cannot be returned or become a
-field, since it does not keep the array. ``copy`` makes an array of its own from it.
+The array cannot change while the part is still used. A part does not keep the array, so
+nothing that can last longer may have it: it cannot be returned, and cannot become a field or
+an element. A function whose result can keep an argument does not take a part for it either.
+``copy`` makes an array of its own from it.
 
 Arrays with a cap
 -----------------

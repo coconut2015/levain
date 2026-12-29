@@ -959,6 +959,10 @@ namespace levain
                         }
                         requireNoAlias (child, type);
                     }
+                    if (child->type != type)
+                    {
+                        requireNoSlice (child); // the name is a value of its own
+                    }
                 }
                 catch (const Mistake&)
                 {
@@ -1266,8 +1270,9 @@ namespace levain
             {
                 if (findSlice (value) != nullptr)
                 {
-                    fail (value, "this is only a part of an array, made with 'slice', and gone "
-                                 "after the function; use 'copy'");
+                    fail (value,
+                          "this is only a part of an array, made with 'slice', which does not "
+                          "keep the array; use 'copy'");
                 }
             }
 
@@ -1279,39 +1284,6 @@ namespace levain
                     fail (value, "a field with '&' cannot refer to a part of an array made with "
                                  "'slice'; refer to the whole array");
                 }
-            }
-
-            static const Node*
-            findSlice (const Node* node)
-            {
-                node = valueOf (node);
-                if (node->type == nullptr || !holdsSlices (node->type) || isSliceCall (node))
-                {
-                    return node->type != nullptr && isSliceCall (node) ? node : nullptr;
-                }
-                if (node->kind == NodeKind::TryCall)
-                {
-                    return findSlice (node->firstChild);
-                }
-                if (node->kind == NodeKind::Name)
-                {
-                    const Symbol* symbol = node->symbol;
-                    bool isName = symbol->source != nullptr && symbol->node->kind == NodeKind::Let;
-                    return isName ? findSlice (symbol->source) : nullptr;
-                }
-                if (node->kind == NodeKind::Call && node->symbol->kind != SymbolKind::Builtin)
-                {
-                    // the function can give back what it gets
-                    for (const Node* child = node->firstChild->next; child != nullptr;
-                         child = child->next)
-                    {
-                        if (const Node* found = findSlice (child))
-                        {
-                            return found;
-                        }
-                    }
-                }
-                return nullptr;
             }
 
             /** Checks what a function with '&' at its result gives back: a part of its object. */
@@ -1420,29 +1392,6 @@ namespace levain
                         m_returned.emplace_back (value, alias);
                     }
                 }
-            }
-
-            /** Whether a 'break' in a part of a 'switch' leaves it, and not a loop inside. */
-            static bool
-            hasBreak (const Node* node)
-            {
-                if (node->kind == NodeKind::Break)
-                {
-                    return true;
-                }
-                if (node->kind == NodeKind::For || node->kind == NodeKind::Count ||
-                    node->kind == NodeKind::While || node->kind == NodeKind::Switch)
-                {
-                    return false;
-                }
-                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
-                {
-                    if (hasBreak (child))
-                    {
-                        return true;
-                    }
-                }
-                return false;
             }
 
             bool
@@ -1800,8 +1749,9 @@ namespace levain
                 {
                     return areFresh (node, node->firstChild->next);
                 }
+                // what is taken out of an array can share its own arrays with other elements
                 return node->symbol->kind == SymbolKind::Builtin && !isSliceCall (node) &&
-                       node->symbol->name != "visited" &&
+                       !takesOut (node) && node->symbol->name != "visited" &&
                        (node->symbol->name != "array" || isFresh (node->lastChild));
             }
 
@@ -1928,6 +1878,23 @@ namespace levain
                 return root != nullptr && root->symbol == symbol;
             }
 
+            static bool
+            hasSlice (const Node* node)
+            {
+                if (findSlice (node) != nullptr)
+                {
+                    return true;
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    if (hasSlice (child))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
             void
             requireNoAlias (const Node* value, const Type* type)
             {
@@ -1938,7 +1905,7 @@ namespace levain
                 for (const Symbol* symbol : findMutableSlices (value))
                 {
                     fail (value, "'" + symbol->name +
-                                     (symbol->isMutable || findSlice (value) == nullptr
+                                     (symbol->isMutable || !hasSlice (value)
                                           ? "' can change, so another name for its elements is not "
                                             "allowed; use 'copy'"
                                           : "' has these elements, and nothing else can keep a "
@@ -2213,6 +2180,10 @@ namespace levain
                 {
                     return isLiteral (node->firstChild); // the other side can have any type
                 }
+                if (node->kind == NodeKind::Conditional)
+                {
+                    return isLiteral (node->firstChild->next) && isLiteral (node->lastChild);
+                }
                 return node->kind == NodeKind::Binary && isLiteral (node->firstChild) &&
                        isLiteral (node->lastChild);
             }
@@ -2331,6 +2302,7 @@ namespace levain
                     requireNoReferences (child, m_program.getSlice (element));
                     requireNoAlias (child, element);
                     requireCopy (child, false);
+                    requireNoSlice (child);
                 }
                 return hint != nullptr && hint->isCapped ? m_program.getCapped (element)
                                                          : m_program.getSlice (element);
@@ -3107,6 +3079,7 @@ namespace levain
                     {
                         requireNoAlias (value, parameter->type);
                         requireCopy (value, false);
+                        requireNoSlice (value);
                         if (node->symbol->isError && holdsPointers (parameter->type) &&
                             regionOf (value) != STATIC_REGION)
                         {
@@ -3342,7 +3315,7 @@ namespace levain
                         {
                             if (loop.values == argument->symbol)
                             {
-                                return type;
+                                return m_program.getSlice (type->element); // not a T[max]
                             }
                         }
                     }
@@ -3387,6 +3360,7 @@ namespace levain
                     }
                     requireNoReferences (value, m_program.getSlice (element));
                     requireNoAlias (value, element);
+                    requireNoSlice (value);
                     requireCopy (value, false);
                     return m_program.getSlice (element);
                 }
@@ -3494,6 +3468,7 @@ namespace levain
                 if (type == element)
                 {
                     requireCopy (value, true);
+                    requireNoSlice (value);
                 }
                 if (holdsPointers (element))
                 {
@@ -3582,9 +3557,13 @@ namespace levain
                 Node* argument = requireOneArgument (node);
                 m_inOld = true;
                 const Type* type = nullptr;
+                // it is evaluated before the call, whatever the rest of the contract asks first
+                std::set<Symbol*> present;
+                std::swap (present, m_present);
                 try
                 {
                     type = infer (argument, hint);
+                    std::swap (present, m_present);
                 }
                 catch (const Mistake&)
                 {

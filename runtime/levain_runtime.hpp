@@ -31,6 +31,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <functional>
 #include <initializer_list>
 #include <limits>
 #include <new>
@@ -481,15 +482,20 @@ namespace lv
         void
         appendAll (const Slice& others, int line)
         {
-            Slice kept = others; // so this moves to new memory if both are the same
-            if (kept.m_length == 0)
+            if (others.m_length == 0)
             {
                 return;
             }
-            makeRoom (kept.m_length, line);
-            for (std::int64_t i = 0; i < kept.m_length; ++i)
+            // its own elements, or a part of them, can move to new memory while it gets longer
+            std::int64_t count = others.m_length;
+            bool isOwn = m_data != nullptr && !std::less<const T*> () (others.m_data, m_data) &&
+                         !std::less<const T*> () (m_data + m_length, others.m_data + count);
+            std::int64_t first = isOwn ? others.m_data - m_data : 0;
+            makeRoom (count, line);
+            const T* data = isOwn ? m_data + first : others.m_data;
+            for (std::int64_t i = 0; i < count; ++i)
             {
-                new (m_data + m_length) T (kept.m_data[i]);
+                new (m_data + m_length) T (data[i]);
                 ++m_length;
             }
         }

@@ -1,0 +1,29 @@
+/// A function keeps the text that it got, also if it replaces the variable where that came from.
+class ConditionalArguments
+{
+    static void replace (String dest, const String before)
+        requires before.byteLength < 64
+    {
+        dest = "1234567812345678123456781234567812345678123456781234567812345678"
+        print (1 << before.byteLength, before)
+    }
+
+    static void clear (String? dest, const String? before)
+    {
+        if (before != null)
+        {
+            dest = null
+            print (before.byteLength, before)
+        }
+    }
+
+    static void main ()
+    {
+        String text = String.concat ("a", "b")
+        ConditionalArguments.replace (dest: &text, before: text.byteLength > 1 ? text : "none")
+        ConditionalArguments.replace (dest: &text, before: text.byteLength < 1 ? text : "none")
+        String? other = String.concat ("c", "de")
+        ConditionalArguments.clear (dest: &other, before: other != null ? other : "none")
+        print (text.byteLength, other == null)
+    }
+}
