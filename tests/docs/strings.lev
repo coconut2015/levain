@@ -1,0 +1,36 @@
+class Strings
+{
+    // [join]
+    static const String fullName (const String first, const String last)
+        ensures result.byteLength == first.byteLength + last.byteLength + 1
+    {
+        return String.concat (String.concat (first, " "), last)
+    }
+    // [join end]
+
+    // [bytes]
+    static const int64 countSpaces (const String text)
+    {
+        int64 found = 0
+        for (int64 i = 0; i < text.byteLength; ++i)
+            invariant 0 <= i and i <= text.byteLength
+            invariant 0 <= found and found <= i
+        {
+            if (text[i] == 32)
+            {
+                ++found
+            }
+        }
+        return found
+    }
+    // [bytes end]
+
+    static void main ()
+    {
+        const String name = Strings.fullName (first: "Ada", last: "Lovelace")
+        print (name, name.byteLength)
+        print (name == "Ada Lovelace", name != "Ada")
+        print (Strings.countSpaces (name))
+        print ("é".byteLength)
+    }
+}

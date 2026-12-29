@@ -24,5 +24,5 @@ references.lev:310:22: error: 'bank.count' cannot change here, since 'first' ref
 references.lev:315:22: error: 'bank.count' cannot change here, since 'first' refers to it and is still needed
 references.lev:324:22: error: 'bank.count' cannot change here, since 'first' refers to it and is still needed
 references.lev:351:49: error: 'value' cannot be used here, since 'number' can change it and is still needed
-references.lev:356:31: error: the result of 'Shop.holder' refers to this object, which is gone after this line; give it a name first
-references.lev:362:31: error: the result of 'Names.of' refers to this object, which is gone after this line; give it a name first
+references.lev:356:31: error: the result of 'Shop.holder' refers to this value, which is gone after this line; give it a name first
+references.lev:362:31: error: the result of 'Names.of' refers to this value, which is gone after this line; give it a name first

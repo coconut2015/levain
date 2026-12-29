@@ -1,9 +1,9 @@
 Memory
 ======
 
-Levain has no garbage collector, and nothing to free by hand. The compiler frees
-what it knows nobody uses any more. Everything else belongs to a *context*, which
-releases all that is left in one step. This is
+Levain has no garbage collector, and nothing to free by hand. A text or an array is
+freed as soon as nothing refers to it any more. It belongs to a *context*, which can
+also release everything in it in one step. This is
 `CookMem <https://github.com/coconut2015/cookmem>`__, built into the language.
 
 Freed on its own
@@ -17,23 +17,17 @@ Freed on its own
 Each round makes a label, which is freed at the end of the round. So the loop needs
 memory for one label at a time, however many names there are.
 
+- **Texts never change, so they are shared** and not copied. Each text counts how many
+  variables, objects and arrays have it, and is freed with the last of them. Arrays with ``const``
+  work the same way.
 - **An array that can change** has only one owner. It is freed when its variable or
-  field gets another one, and at the end of the block that its variable is in.
-- **A text or an array that is new**, and that no second name, object or array got,
-  is freed at the same moments. Without a name, as in the middle of
-  ``String.concat (String.concat (a, b), c)``, it is freed after the statement or at the
-  end of the block.
-- **A result** takes its memory along. The caller frees it if every ``return`` gives back
-  something new, for which ``levain facts`` says *result is new*.
+  field gets another one, and when its owner is gone.
+- **Reading costs nothing.** A function that gets a text, and a loop that goes through an array, do
+  not count, unless the function could replace that very text. A counter only changes when something keeps the text, such as a new name,
+  an object or an array. Literals are never counted.
+- **No locks.** A context belongs to one thread, so its counters do too.
 
-If the compiler cannot tell whether a second name is left, it keeps the memory until
-the end of the context. This never depends on a proof. These stay until then:
-
-- a text that is stored in an object or an array, or that has a second name
-- an array of an object that is itself an element of an array
-- a ``const`` array of an object, since it can be shared
-- what a function gives back if it can also be a literal or one of its arguments, also when
-  only a variable once had one, as after ``String line = prefix``
+There are no cycles of objects in Levain, so nothing is left over.
 
 Contexts
 --------
@@ -62,9 +56,9 @@ When to use one
 ---------------
 
 A context pays off when much is temporary and little is kept: one request or one
-file, with objects and texts that refer to each other. It also sets a limit. For a few
-texts in a loop it is not needed, since they are freed anyway, and each ``promote`` is
-a copy.
+file. What its variables still have at its end is released at once and not piece by piece.
+It also sets a limit. For a few texts in a loop it is not needed, since they are freed
+anyway, and each ``promote`` is a copy.
 
 Arrays that grow
 ----------------
@@ -82,6 +76,6 @@ What allocates
 
 Array literals, ``array``, ``append``, ``copy``, ``promote`` and
 ``String.concat``. ``copy`` and ``promote`` allocate nothing for an object without text
-and arrays. ``never allocates`` on a function, or ``@noAlloc`` on a function, a block or a
+and arrays, and share a text that is in the right context already. ``never allocates`` on a function, or ``@noAlloc`` on a function, a block or a
 loop, makes any of these an error. ``Memory.used ()`` is the size of the current
 context in bytes.

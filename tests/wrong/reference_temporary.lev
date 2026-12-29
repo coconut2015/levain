@@ -1,0 +1,29 @@
+class Person
+{
+    const String name
+}
+
+class View
+{
+    const Person& first
+}
+
+class ReferenceTemporary
+{
+    static Person[] makePeople ()
+    {
+        return [Person (name: "Ada")]
+    }
+
+    static View viewFirst (const Person[] people)
+        requires people.length > 0
+    {
+        return View (first: people[0])
+    }
+
+    static void main ()
+    {
+        const View view = ReferenceTemporary.viewFirst (ReferenceTemporary.makePeople ())
+        print (view.first.name)
+    }
+}

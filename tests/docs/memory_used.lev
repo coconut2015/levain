@@ -1,0 +1,17 @@
+class MemoryUsed
+{
+    // [used]
+    static void main ()
+    {
+        const int64 before = Memory.used ()
+        int64 total = 0
+        for (int64 i = 0; i < 1000; ++i)
+        {
+            const int64[] values = array (1000, i)
+            total += values[0]
+        }
+        print (total)
+        print (Memory.used () - before < 100_000)
+    }
+    // [used end]
+}

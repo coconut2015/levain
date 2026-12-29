@@ -14,7 +14,6 @@ is now. This file has what they do not: the rules for changes, and where the lan
 | `src/effect_checker.cpp` | Which errors a function can raise, `fails only`, `never` |
 | `src/facts.cpp` | What callers know about a function besides its contract. Nothing after it looks into the body of a called function. |
 | `src/reference_checker.cpp` | Nothing changes or goes away while another name still refers to it |
-| `src/release_finder.cpp` | Which texts and arrays are freed before their context ends |
 | `src/prover.cpp` | Turns checks into questions for Z3 |
 | `src/emitter.cpp` | Writes C++ |
 | `runtime/levain_runtime.hpp` | What the generated C++ needs, on CookMem |
@@ -29,8 +28,9 @@ is now. This file has what they do not: the rules for changes, and where the lan
   a second name for it is still used, which the type checker and the reference checker enforce. A new feature
   that allows it breaks the proofs.
 - **Nothing outlives its `@context` block** without `promote`.
-- **Memory is freed early only if nobody else can have it.** When in doubt it stays until the end of the context.
-  This never depends on a proof. The `freed/` tests report whoever still uses it.
+- **A text or an array lives as long as something counts it.** Parameters, and the elements of a loop that do not
+  change, are only C++ references to what somebody else counts. So nothing may replace it while they are used. The
+  `freed/` tests report whoever still uses freed memory.
 - The parser uses `ecs` tables: the compressed ones of CookCC 1.0 make parsers from cookcc-cpp loop
   forever.
 
@@ -58,7 +58,7 @@ Look at the difference after `LEVAIN_UPDATE_GOLDEN=1`; do not just accept it.
 
 The steps at the end of `design/syntax.md`, and those of `design/modules.md` within them. The first
 four are done: the new form of what exists, facts in place of bodies, passing without copies, and freeing
-single objects. Next are `?:`, bit operations, `enum` and `switch`.
+single objects with counted references. Next are `?:`, bit operations, `enum` and `switch`.
 
 After them:
 

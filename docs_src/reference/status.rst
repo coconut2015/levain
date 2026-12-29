@@ -17,8 +17,6 @@ operations, ``char`` and ``StringBuilder``, generics, modules, interfaces, tasks
   can be caught.
 - An element of an array can only change through a variable or a field,
   as in ``values[i].name = x`` and ``this.values[i] = x``, and not when it holds arrays itself.
-- Texts in objects and arrays, and texts with a second name, are only released at the
-  end of a context. See :doc:`../guide/memory`.
 - A function that hands out a part that can change cannot do anything else, such as
   counting its calls.
 - A stack that is too deep crashes the program instead of ending it with a fault.

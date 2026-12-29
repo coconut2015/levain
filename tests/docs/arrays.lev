@@ -1,0 +1,47 @@
+class Arrays
+{
+    // [make]
+    static const int64 total ()
+    {
+        const int64[] fixed = [3, 1, 2]
+        int64[] counts = array (4, 0)
+        counts[0] = 5
+        counts[3] += fixed[1]
+        return counts[0] + counts[3] + fixed.length
+    }
+    // [make end]
+
+    // [append]
+    static int64[] squares (const int64 count)
+        requires 0 <= count
+        requires count <= 1000
+        ensures result.length == count
+    {
+        int64[] all = []
+        for (int64 i = 0; i < count; ++i)
+            invariant i <= count
+            invariant all.length == i
+        {
+            all.append (i * i)
+        }
+        return all
+    }
+    // [append end]
+
+    // [copy]
+    static int64[] withZero (const int64[] values)
+    {
+        int64[] more = copy (values)
+        more.append (0)
+        return more
+    }
+    // [copy end]
+
+    static void main ()
+    {
+        print (Arrays.total ())
+        const int64[] squares = Arrays.squares (4)
+        print (squares[3], squares.contains (4), squares.contains (5))
+        print (squares.length, Arrays.withZero (squares).length)
+    }
+}
