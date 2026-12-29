@@ -112,4 +112,22 @@ class ArrayParts
         int64[max] found = array (max: count)
         found.clear ()
     }
+
+    static void wrongIndex (int64[max] found, const int64 i)
+        requires found.length < found.maxLength
+    {
+        found.insert (index: i, value: 0)
+    }
+
+    /// What a loop has visited says nothing about the cap, so this must not be proved.
+    static void visiting (const int64[max] found)
+        requires found.length == 3
+        ensures found.length == 4
+    {
+        for (const int64 x in found)
+            invariant visited (found).length >= 0
+        {
+            print (x)
+        }
+    }
 }
