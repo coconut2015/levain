@@ -1,0 +1,65 @@
+class Account
+{
+    const int64 balance
+    const String owner
+}
+
+class Lists
+{
+    int64[] values
+}
+
+class ArrayFunctions
+{
+    static const int64 change (const int64[] fixed, int64[] values, Account[] accounts, Lists[] lists, const int32 small)
+    {
+        fixed.clear ()
+        fixed.reserve (3)
+        values.insert (0, 1)
+        values.insert (value: 1, index: 0)
+        values.insert (index: 0)
+        values.removeAt (index: 0)
+        values.removeAt (small)
+        values.removeLast (1)
+        values.removeRange (from: 0, to: 1, by: 2)
+        values.resize (length: 3, value: small)
+        values.swap (0)
+        values.appendAll (3)
+        values.indexOf (3)
+        const int64 found = values.indexOf (3)
+        const int64? here = accounts.indexOf (accounts[0])
+        lists[0].values.clear ()
+        lists.appendAll (lists)
+        const Account first = accounts[0]
+        accounts.insert (index: 0, value: first)
+        accounts.fill (accounts[0])
+        for (const int64 value in values)
+        {
+            values.swap (0, value)
+        }
+        values.capacity = 3
+        values.sort ()
+        return found
+    }
+
+    static void inContext (String[] names)
+    {
+        @context
+        {
+            const String text = String.concat ("a", "b")
+            names.insert (index: 0, value: text)
+            names.appendAll ([text])
+            names.resize (length: 9, value: text)
+            names.fill (text)
+        }
+    }
+
+    static const String takenOut ()
+    {
+        @context
+        {
+            String[] names = [String.concat ("a", "b")]
+            return names.removeLast ()
+        }
+    }
+}

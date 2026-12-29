@@ -1,0 +1,27 @@
+array_functions.lev:10:9: note: not proved: this 'ensures' holds
+array_functions.lev:20:9: note: not proved: this 'ensures' holds
+array_functions.lev:30:9: note: not proved: this 'ensures' holds
+array_functions.lev:42:9: note: not proved: this 'ensures' holds
+array_functions.lev:53:9: note: not proved: this 'ensures' holds
+array_functions.lev:63:9: note: not proved: this 'ensures' holds
+array_functions.lev:72:9: note: not proved: this 'ensures' holds
+array_functions.lev:80:9: note: not proved: this 'ensures' holds
+array_functions.lev:90:9: note: not proved: this 'ensures' holds
+array_functions.lev:99:9: note: not proved: this 'ensures' holds
+array_functions.lev:109:9: note: not proved: this 'ensures' holds
+array_functions.lev:118:9: note: not proved: this 'ensures' holds
+array_functions.lev:128:9: note: not proved: this 'ensures' holds
+array_functions.lev:138:9: note: not proved: this 'ensures' holds
+array_functions.lev:148:16: note: not proved: 'insert' stays inside of the array
+array_functions.lev:155:16: note: not proved: 'removeAt' stays inside of the array
+array_functions.lev:162:16: note: not proved: 'removeSwap' stays inside of the array
+array_functions.lev:169:16: note: not proved: the array is not empty
+array_functions.lev:176:16: note: not proved: 'truncate' stays inside of the array
+array_functions.lev:183:16: note: not proved: 'swap' stays inside of the array
+array_functions.lev:190:16: note: not proved: 'removeRange' stays inside of the array
+array_functions.lev:197:16: note: not proved: 'removeRange' stays inside of the array
+array_functions.lev:204:16: note: not proved: the length is not negative
+array_functions.lev:211:16: note: not proved: the length is not negative
+array_functions.lev:244:16: note: not proved: the array is not empty
+array_functions.lev:254:9: note: not proved: this 'ensures' holds
+array_functions.lev: proved 137 of 163 checks; the program makes the other 26 when it runs

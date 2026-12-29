@@ -258,6 +258,18 @@ namespace levain
     const Symbol* getFirstField (const Node* place);
 
     /**
+     * The array that a call of a built-in function changes, as in values.append (x), or nothing.
+     * Then the call is a statement or a whole value, since it changes something.
+     */
+    const Node* getChangedArray (const Node* call);
+
+    /** Whether such a call leaves the length as it is. */
+    bool keepsLength (const Node* call);
+
+    /** Whether it gives back the element that it takes out. */
+    bool takesOut (const Node* call);
+
+    /**
      * Finds the number that an integer literal, a constant or the value of an enum stands for.
      *
      * @return  whether it is one of them

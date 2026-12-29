@@ -119,9 +119,9 @@ namespace levain
             {
                 addPlace (node->firstChild->next, false, changes);
             }
-            else if (isBuiltinCall (node, "append"))
+            else if (getChangedArray (node) != nullptr)
             {
-                addPlace (node->firstChild->next, true, changes);
+                addPlace (getChangedArray (node), !keepsLength (node), changes);
             }
             else if (isFunctionCall (node))
             {
@@ -297,10 +297,13 @@ namespace levain
                         }
                         break;
                     default:
-                        if (isBuiltinCall (node, "append"))
+                        if (const Node* values = getChangedArray (node))
                         {
-                            const Node* values = node->firstChild->next;
-                            addTo (values, values->next);
+                            for (const Node* value = values->next; value != nullptr;
+                                 value = value->next)
+                            {
+                                addTo (values, value);
+                            }
                         }
                         break;
                 }
@@ -418,7 +421,8 @@ namespace levain
                     }
                     return all;
                 }
-                if (isBuiltinCall (node, "array") || isBuiltinCall (node, "visited") || isReferring)
+                if (isBuiltinCall (node, "array") || isBuiltinCall (node, "visited") ||
+                    isReferring || takesOut (node))
                 {
                     return originsOfAll (argument);
                 }
@@ -456,6 +460,10 @@ namespace levain
                 case NodeKind::Member:
                 {
                     const Node* object = node->firstChild;
+                    if (node->lexeme.text == "capacity" && object->type->is (TypeKind::Slice))
+                    {
+                        return false;
+                    }
                     if (object->type->is (TypeKind::Slice) && object->kind == NodeKind::Member &&
                         object->firstChild->kind == NodeKind::Name &&
                         object->firstChild->type->is (TypeKind::Class))
@@ -606,7 +614,10 @@ namespace levain
     bool
     looksAround (const Node* code)
     {
-        if (isBuiltinCall (code, "memoryUsed") ||
+        // equal arrays can have different room for more elements
+        bool isCapacity = code->kind == NodeKind::Member && code->lexeme.text == "capacity" &&
+                          code->firstChild->type->is (TypeKind::Slice);
+        if (isCapacity || isBuiltinCall (code, "memoryUsed") ||
             (isFunctionCall (code) && code->symbol->facts.looksAround))
         {
             return true;

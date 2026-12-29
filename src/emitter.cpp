@@ -1168,6 +1168,10 @@ namespace levain
                     return type->element == nullptr ? "std::int64_t (" + object + ")"
                                                     : "index_" + type->name + " (" + object + ")";
                 }
+                if (node->lexeme.text == "capacity")
+                {
+                    return object + ".capacity ()";
+                }
                 return "lv::length (" + object + ")";
             }
 
@@ -1348,6 +1352,29 @@ namespace levain
             }
 
             std::string
+            arrayChange (const Node* node, const std::string& name, const Node* first)
+            {
+                std::vector<Operand> operands = {{first, place (first), true}};
+                for (const Node* child = first->next; child != nullptr; child = child->next)
+                {
+                    bool isElement = child == node->lastChild &&
+                                     (name == "insert" || name == "fill" || name == "resize");
+                    operands.push_back (
+                        {child, isElement ? value (child, first->type->element) : value (child)});
+                }
+                return inOrder (operands,
+                                [&] (const std::vector<std::string>& texts)
+                                {
+                                    std::string call = texts[0] + "." + name + " (";
+                                    for (std::size_t i = 1; i < texts.size (); ++i)
+                                    {
+                                        call += texts[i] + ", ";
+                                    }
+                                    return call + lineOf (node) + ")";
+                                });
+            }
+
+            std::string
             builtin (const Node* node, const Node* first)
             {
                 const std::string& name = node->symbol->name;
@@ -1380,16 +1407,20 @@ namespace levain
                 {
                     return "std::int64_t (" + context (node->context) + ".getFootprint ())";
                 }
+                if (getChangedArray (node) != nullptr && name != "append")
+                {
+                    return arrayChange (node, name, first);
+                }
                 if (name == "append")
                 {
                     return place (first) + ".append (" + value (first->next, first->type->element) +
                            ", " + lineOf (node) + ")";
                 }
-                if (name == "contains")
+                if (name == "contains" || name == "indexOf")
                 {
                     return inOrder ({{first, value (first)}, {first->next, value (first->next)}},
-                                    [] (const std::vector<std::string>& texts)
-                                    { return texts[0] + ".contains (" + texts[1] + ")"; });
+                                    [&] (const std::vector<std::string>& texts)
+                                    { return texts[0] + "." + name + " (" + texts[1] + ")"; });
                 }
                 if (name == "concat")
                 {

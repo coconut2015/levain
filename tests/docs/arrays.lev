@@ -37,11 +37,25 @@ class Arrays
     }
     // [copy end]
 
+    // [change]
+    static const int64[] rotated (const int64[] values)
+        requires values.length > 0
+        ensures result.length == values.length
+        ensures result[0] == values[values.length - 1]
+    {
+        int64[] all = copy (values)
+        const int64 last = all.removeLast ()
+        all.insert (index: 0, value: last)
+        return all
+    }
+    // [change end]
+
     static void main ()
     {
         print (Arrays.total ())
         const int64[] squares = Arrays.squares (4)
         print (squares[3], squares.contains (4), squares.contains (5))
         print (squares.length, Arrays.withZero (squares).length)
+        print (Arrays.rotated (squares)[0])
     }
 }

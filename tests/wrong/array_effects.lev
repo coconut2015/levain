@@ -1,0 +1,41 @@
+/// What changes an array is a line of its own, and some of it needs memory.
+class ArrayEffects
+{
+    static const int64 nested (int64[] values)
+    {
+        const int64 last = values.removeLast () + 1
+        print (values.removeAt (0))
+        if (values.removeLast () == 1)
+        {
+            values.removeAt (values.removeLast ())
+        }
+        return last
+    }
+
+    @noAlloc
+    static void quiet (int64[] values)
+        requires values.length > 3
+    {
+        values.removeAt (0)
+        values.removeLast ()
+        values.removeSwap (0)
+        values.removeRange (from: 0, to: 0)
+        values.swap (0, 0)
+        values.truncate (1)
+        values.fill (1)
+        values.reverse ()
+        values.clear ()
+    }
+
+    static void loud (int64[] values)
+        never allocates
+    {
+        values.reserve (10)
+    }
+
+    static void contract (int64[] values)
+        requires values.removeLast () == 1
+    {
+        values.clear ()
+    }
+}

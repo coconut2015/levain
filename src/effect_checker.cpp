@@ -175,9 +175,9 @@ namespace levain
             findChange (const Node* node)
             {
                 const Node* place = node->kind == NodeKind::Assign ? node->firstChild : nullptr;
-                if (isCallOf (node, SymbolKind::Builtin) && node->symbol->name == "append")
+                if (getChangedArray (node) != nullptr)
                 {
-                    place = node->firstChild->next;
+                    place = getChangedArray (node);
                 }
                 if (node->kind == NodeKind::For &&
                     node->declaredType->kind == NodeKind::ReferenceType)
@@ -332,7 +332,7 @@ namespace levain
             void
             checkCondition (const Node* node)
             {
-                if (isCallOf (node, SymbolKind::Builtin) && node->symbol->name == "append")
+                if (getChangedArray (node) != nullptr)
                 {
                     report (node, "a contract cannot change anything");
                     return;
@@ -498,6 +498,7 @@ namespace levain
                 }
                 int effects = isCallOf (call, SymbolKind::Function) &&
                               (call->symbol->prints || call->symbol->changesArguments ());
+                effects += getChangedArray (call) != nullptr;
                 if (call->kind == NodeKind::Call)
                 {
                     for (const Node* child = call->firstChild->next; child != nullptr;
@@ -534,6 +535,12 @@ namespace levain
             checkParts (const Node* node)
             {
                 int effects = 0;
+                if (getChangedArray (node) != nullptr)
+                {
+                    report (node, "'" + node->symbol->name +
+                                      "' changes the array, so give its "
+                                      "result a name on its own line first");
+                }
                 if (isCallOf (node, SymbolKind::Function))
                 {
                     const Symbol* function = node->symbol;
@@ -563,7 +570,9 @@ namespace levain
         {
             const std::string& name = node->symbol->name;
             allocates = ((name == "copy" || name == "promote") && holdsPointers (node->type)) ||
-                        name == "array" || name == "append" || name == "concat";
+                        name == "array" || name == "concat" || name == "append" ||
+                        name == "appendAll" || name == "insert" || name == "resize" ||
+                        name == "reserve" || name == "shrinkToFit";
         }
         if (isCallOf (node, SymbolKind::Function))
         {

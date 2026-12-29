@@ -1,0 +1,11 @@
+/// An array function that would leave the array is a fault.
+class Fault
+{
+    static void main ()
+    {
+        int64[] values = [1]
+        values.removeLast ()
+        values.removeLast ()
+        print (values.length)
+    }
+}

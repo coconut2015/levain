@@ -1,0 +1,260 @@
+/// What is known after each function that changes an array. The last 'ensures' of each is false.
+class ArrayFunctions
+{
+    static void insert (int64[] values, const int64 x)
+        requires values.length == 5
+        ensures values.length == 6
+        ensures values[2] == x
+        ensures values[1] == old (values[1])
+        ensures values[3] == old (values[2])
+        ensures values[3] == x
+    {
+        values.insert (index: 2, value: x)
+    }
+
+    static void appendAll (int64[] values)
+        requires values.length == 5
+        ensures values.length == 10
+        ensures values[7] == old (values[2])
+        ensures values[2] == old (values[2])
+        ensures values[7] == old (values[3])
+    {
+        values.appendAll (values)
+    }
+
+    static const int64 removeLast (int64[] values)
+        requires values.length == 5
+        ensures values.length == 4
+        ensures result == old (values[4])
+        ensures values[3] == old (values[3])
+        ensures result == old (values[3])
+    {
+        const int64 last = values.removeLast ()
+        return last
+    }
+
+    static const int64 removeAt (int64[] values)
+        requires values.length == 5
+        ensures values.length == 4
+        ensures result == old (values[1])
+        ensures values[0] == old (values[0])
+        ensures values[1] == old (values[2])
+        ensures values[1] == old (values[1])
+    {
+        return values.removeAt (1)
+    }
+
+    static const int64 removeSwap (int64[] values)
+        requires values.length == 5
+        ensures values.length == 4
+        ensures result == old (values[1])
+        ensures values[1] == old (values[4])
+        ensures values[2] == old (values[2])
+        ensures values[2] == old (values[3])
+    {
+        return values.removeSwap (1)
+    }
+
+    static void removeRange (int64[] values)
+        requires values.length == 5
+        ensures values.length == 3
+        ensures values[0] == old (values[0])
+        ensures values[1] == old (values[3])
+        ensures values[1] == old (values[2])
+    {
+        values.removeRange (from: 1, to: 3)
+    }
+
+    static void truncate (int64[] values)
+        requires values.length == 5
+        ensures values.length == 2
+        ensures values[1] == old (values[1])
+        ensures values.length == 3
+    {
+        values.truncate (2)
+    }
+
+    static void clear (int64[] values)
+        requires values.length == 5
+        ensures values.length == 0
+        ensures values.length == 1
+    {
+        values.clear ()
+    }
+
+    static void resize (int64[] values, const int64 x)
+        requires values.length == 5
+        ensures values.length == 7
+        ensures values[4] == old (values[4])
+        ensures values[5] == x
+        ensures values[4] == x
+    {
+        values.resize (length: 7, value: x)
+    }
+
+    static void fill (int64[] values, const int64 x)
+        requires values.length == 5
+        ensures values.length == 5
+        ensures forall (const int64 v in values) v == x
+        ensures x == 0
+    {
+        values.fill (x)
+    }
+
+    static void swap (int64[] values)
+        requires values.length == 5
+        ensures values[0] == old (values[4])
+        ensures values[4] == old (values[0])
+        ensures values[1] == old (values[1])
+        ensures values[0] == old (values[0])
+    {
+        values.swap (0, 4)
+    }
+
+    static void reverse (int64[] values)
+        requires values.length == 5
+        ensures values[0] == old (values[4])
+        ensures values[1] == old (values[3])
+        ensures values[1] == old (values[1])
+    {
+        values.reverse ()
+    }
+
+    static void reserve (int64[] values)
+        requires values.length == 5
+        ensures values.length == 5
+        ensures values[3] == old (values[3])
+        ensures values.capacity >= values.length
+        ensures values.capacity == 5
+    {
+        values.reserve (100)
+        values.shrinkToFit ()
+    }
+
+    static const int64? find (const int64[] values, const int64 x)
+        ensures result == null or values[result] == x
+        ensures result != null or not values.contains (x)
+        ensures result == null or (forall (int64 i = 0; i < result; ++i) values[i] != x)
+        ensures result != null
+    {
+        return values.indexOf (x)
+    }
+
+    /// None of these stay inside of the array for sure.
+    static void unknown0 (int64[] values, const int64 i)
+        requires -1 <= i
+        requires i - 1 <= values.length
+    {
+        values.insert (index: i, value: 1)
+    }
+
+    static void unknown1 (int64[] values, const int64 i)
+        requires -1 <= i
+        requires i - 1 <= values.length
+    {
+        values.removeAt (i)
+    }
+
+    static void unknown2 (int64[] values, const int64 i)
+        requires -1 <= i
+        requires i - 1 <= values.length
+    {
+        values.removeSwap (i)
+    }
+
+    static void unknown3 (int64[] values, const int64 i)
+        requires -1 <= i
+        requires i - 1 <= values.length
+    {
+        values.removeLast ()
+    }
+
+    static void unknown4 (int64[] values, const int64 i)
+        requires -1 <= i
+        requires i - 1 <= values.length
+    {
+        values.truncate (i)
+    }
+
+    static void unknown5 (int64[] values, const int64 i)
+        requires -1 <= i
+        requires i - 1 <= values.length
+    {
+        values.swap (0, i)
+    }
+
+    static void unknown6 (int64[] values, const int64 i)
+        requires -1 <= i
+        requires i - 1 <= values.length
+    {
+        values.removeRange (from: i, to: 3)
+    }
+
+    static void unknown7 (int64[] values, const int64 i)
+        requires -1 <= i
+        requires i - 1 <= values.length
+    {
+        values.removeRange (from: 0, to: i)
+    }
+
+    static void unknown8 (int64[] values, const int64 i)
+        requires -1 <= i
+        requires i - 1 <= values.length
+    {
+        values.resize (length: i, value: 0)
+    }
+
+    static void unknown9 (int64[] values, const int64 i)
+        requires -1 <= i
+        requires i - 1 <= values.length
+    {
+        values.reserve (i)
+    }
+
+    /// And these do.
+    static void known (int64[] values, const int64 i)
+        requires 0 <= i
+        requires i < values.length
+    {
+        values.insert (index: i + 1, value: 1)
+        values.removeAt (i + 1)
+        values.swap (0, i)
+        values.removeSwap (i)
+        values.removeRange (from: i, to: i)
+        values.truncate (i)
+        values.resize (length: i + 1, value: 0)
+        values.removeLast ()
+        values.reserve (i)
+    }
+
+    /// The length stays the same in the loop, but nobody knows the room.
+    static void loops (int64[] values)
+        requires values.length > 2
+    {
+        for (int64 i = 0; i < values.length; ++i)
+        {
+            values.swap (0, i)
+            values.reserve (i)
+        }
+        values[2] = 1
+        while (values.length > 0)
+        {
+            values.removeLast ()
+        }
+        values.removeLast ()
+    }
+
+    static const bool isTight (const int64[] values)
+    {
+        return values.capacity == values.length
+    }
+
+    /// Equal arrays can have different room.
+    static const bool compareRoom (int64[] values)
+        ensures result
+    {
+        const bool before = ArrayFunctions.isTight (values)
+        values.reserve (100)
+        return before == ArrayFunctions.isTight (values)
+    }
+}

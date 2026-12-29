@@ -103,6 +103,42 @@ namespace levain
         return bytes;
     }
 
+    const Node*
+    getChangedArray (const Node* call)
+    {
+        static const std::set<std::string> NAMES = {
+            "append",     "appendAll",   "insert",   "removeLast", "removeAt",
+            "removeSwap", "removeRange", "truncate", "clear",      "resize",
+            "fill",       "swap",        "reverse",  "reserve",    "shrinkToFit"};
+        bool isChanging = call->kind == NodeKind::Call && call->symbol != nullptr &&
+                          call->symbol->kind == SymbolKind::Builtin &&
+                          NAMES.count (call->symbol->name) != 0;
+        // int8.truncate (x) is another function
+        const Node* values = isChanging ? call->firstChild->next : nullptr;
+        bool isArray =
+            values != nullptr && values->type != nullptr && values->type->is (TypeKind::Slice);
+        return isArray ? values : nullptr;
+    }
+
+    bool
+    keepsLength (const Node* call)
+    {
+        const std::string& name = call->symbol->name;
+        return name == "fill" || name == "swap" || name == "reverse" || name == "reserve" ||
+               name == "shrinkToFit";
+    }
+
+    bool
+    takesOut (const Node* call)
+    {
+        if (getChangedArray (call) == nullptr)
+        {
+            return false;
+        }
+        const std::string& name = call->symbol->name;
+        return name == "removeLast" || name == "removeAt" || name == "removeSwap";
+    }
+
     bool
     findNumber (const Node* node, std::string& number)
     {

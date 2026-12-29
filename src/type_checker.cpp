@@ -49,11 +49,15 @@ namespace levain
             {
                 const Node* root = m_program.getTree ().getRoot ();
                 for (const char* name :
-                     {"print",       "copy",          "promote",       "old",
-                      "visited",     "array",         "append",        "contains",
-                      "concat",      "memoryUsed",    "wrappingAdd",   "wrappingSub",
-                      "wrappingMul", "saturatingAdd", "saturatingSub", "saturatingMul",
-                      "multiplyAdd", "convert",       "fromNumber",    "truncate"})
+                     {"print",         "copy",          "promote",       "old",
+                      "visited",       "array",         "append",        "contains",
+                      "appendAll",     "insert",        "removeLast",    "removeAt",
+                      "removeSwap",    "removeRange",   "truncate",      "clear",
+                      "resize",        "fill",          "swap",          "reverse",
+                      "reserve",       "shrinkToFit",   "indexOf",       "concat",
+                      "memoryUsed",    "wrappingAdd",   "wrappingSub",   "wrappingMul",
+                      "saturatingAdd", "saturatingSub", "saturatingMul", "multiplyAdd",
+                      "convert",       "fromNumber",    "truncate"})
                 {
                     m_builtins[name] = m_program.addSymbol (SymbolKind::Builtin, name, nullptr);
                 }
@@ -872,7 +876,7 @@ namespace levain
                     {
                         Node* value = node->firstChild;
                         const Type* type = infer (value, nullptr);
-                        if (type != m_nothing)
+                        if (type != m_nothing && !takesOut (value))
                         {
                             fail (value, "the result of this call, of type " + type->name +
                                              ", is not used");
@@ -1692,8 +1696,9 @@ namespace levain
                             return region;
                         }
                         // a part of the object that the function belongs to
-                        return isReferenceCall (node) ? regionOf (node->firstChild->next)
-                                                      : node->context;
+                        return isReferenceCall (node) || takesOut (node)
+                                   ? regionOf (node->firstChild->next)
+                                   : node->context;
                     default:
                         return node->context;
                 }
@@ -1818,8 +1823,7 @@ namespace levain
                 if (node->kind == NodeKind::Call && node->symbol != nullptr)
                 {
                     const Node* argument = first->next;
-                    if (node->symbol->kind == SymbolKind::Builtin &&
-                        node->symbol->name == "append" && isRootOf (argument, symbol))
+                    if (getChangedArray (node) != nullptr && isRootOf (argument, symbol))
                     {
                         return true;
                     }
@@ -2302,6 +2306,10 @@ namespace levain
                 if (type == m_str && name == "length")
                 {
                     fail (node, "a text has a length in bytes, '.byteLength'");
+                }
+                if (type->is (TypeKind::Slice) && name == "capacity")
+                {
+                    return m_i64;
                 }
                 if (name == (type->is (TypeKind::Slice) ? "length" : "byteLength") &&
                     (type->is (TypeKind::Slice) || type == m_str))
@@ -2817,11 +2825,13 @@ namespace levain
                     fail (object, "this may be null; check that it is not before using '." + name +
                                       "'");
                 }
-                if (type->is (TypeKind::Slice) && (name == "append" || name == "contains"))
+                bool isSearch = name == "contains" || name == "indexOf";
+                if (type->is (TypeKind::Slice) &&
+                    (isSearch || getArrayFunctions ().count (name) != 0))
                 {
                     setCallee (node, m_builtins[name], object);
                     requireNoMarks (node);
-                    return name == "append" ? inferAppend (node) : inferContains (node);
+                    return isSearch ? inferSearch (node) : inferArrayChange (node, name);
                 }
                 Symbol* function =
                     type->is (TypeKind::Class) ? findFunction (type->symbol, name) : nullptr;
@@ -2849,14 +2859,14 @@ namespace levain
             }
 
             const Type*
-            inferContains (Node* node)
+            inferSearch (Node* node)
             {
                 Node* values = node->firstChild->next;
                 Node* value = values->next;
                 if (value == nullptr || value->next != nullptr ||
                     value->kind == NodeKind::Argument)
                 {
-                    fail (node, "'contains' takes one argument, without a name");
+                    fail (node, "'" + node->symbol->name + "' takes one argument, without a name");
                 }
                 const Type* element = values->type->element;
                 requireComparable (node, element, "==");
@@ -2865,7 +2875,7 @@ namespace levain
                 {
                     fail (value, "this may be null; check that it is not first");
                 }
-                return m_bool;
+                return node->symbol->name == "contains" ? m_bool : m_program.getOptional (m_i64);
             }
 
             const Type*
@@ -3252,27 +3262,77 @@ namespace levain
                 fail (node, "'" + name + "' does not work here");
             }
 
+            /** The functions that change an array, with their parameters. */
+            static const std::map<std::string, std::vector<std::string>>&
+            getArrayFunctions ()
+            {
+                static const std::map<std::string, std::vector<std::string>> PARAMETERS = {
+                    {"append", {"value"}},
+                    {"appendAll", {"others"}},
+                    {"insert", {"index", "value"}},
+                    {"removeLast", {}},
+                    {"removeAt", {"index"}},
+                    {"removeSwap", {"index"}},
+                    {"removeRange", {"from", "to"}},
+                    {"truncate", {"length"}},
+                    {"clear", {}},
+                    {"resize", {"length", "value"}},
+                    {"fill", {"value"}},
+                    {"swap", {"i", "j"}},
+                    {"reverse", {}},
+                    {"reserve", {"count"}},
+                    {"shrinkToFit", {}}};
+                return PARAMETERS;
+            }
+
+            /** A function that changes an array, such as values.insert (index: 0, value: x). */
             const Type*
-            inferAppend (Node* node)
+            inferArrayChange (Node* node, const std::string& name)
             {
                 Node* slice = node->firstChild->next;
-                Node* value = slice->next;
-                if (value == nullptr || value->next != nullptr ||
-                    value->kind == NodeKind::Argument)
-                {
-                    fail (node, "'append' takes one argument, without a name");
-                }
                 const Type* type = slice->type;
+                const std::vector<std::string>& parameters = getArrayFunctions ().at (name);
+                takeArguments (node, parameters);
                 if (!isPath (slice))
                 {
-                    unsupported (slice, "'append' to an array inside an array");
+                    unsupported (slice, "'" + name + "' for an array inside an array");
                 }
                 requireMutable (slice);
+                Node* argument = slice->next;
+                for (const std::string& parameter : parameters)
+                {
+                    if (parameter == "value" && (name == "fill" || name == "resize"))
+                    {
+                        expect (argument, type->element);
+                        requireNoAlias (argument, type->element);
+                        requireCopy (argument, false);
+                        requireLiteralInError (slice, argument);
+                        requireOutlives (argument, slice);
+                    }
+                    else if (parameter == "value" || parameter == "others")
+                    {
+                        checkNewElement (slice, argument,
+                                         parameter == "value" ? type->element : type);
+                    }
+                    else
+                    {
+                        expect (argument, m_i64);
+                    }
+                    argument = argument->next;
+                }
+                return takesOut (node) ? type->element : m_nothing;
+            }
+
+            /** Checks what an array gets: one element, or an array whose elements are copied. */
+            void
+            checkNewElement (Node* slice, Node* value, const Type* type)
+            {
+                const Type* element = slice->type->element;
                 m_target = getOwner (slice);
                 m_hasTarget = true;
                 try
                 {
-                    expect (value, type->element);
+                    expect (value, type);
                 }
                 catch (const Mistake&)
                 {
@@ -3280,11 +3340,64 @@ namespace levain
                     throw;
                 }
                 m_hasTarget = false;
-                requireNoAlias (value, type->element);
-                requireCopy (value, true);
-                requireLiteralInError (slice, value);
-                requireOutlives (value, slice);
-                return m_nothing;
+                requireNoAlias (value, element);
+                if (type == element)
+                {
+                    requireCopy (value, true);
+                }
+                if (holdsPointers (element))
+                {
+                    requireLiteralInError (slice, value);
+                    requireOutlives (value, slice);
+                }
+            }
+
+            /**
+             * Checks the number of arguments and their names. Several have names, but for 'swap',
+             * where their order does not matter. Afterwards only the values are there.
+             */
+            void
+            takeArguments (Node* node, const std::vector<std::string>& parameters)
+            {
+                bool isNamed = parameters.size () == 2 && parameters[0] != "i";
+                std::string form;
+                for (const std::string& parameter : parameters)
+                {
+                    form += (form.empty () ? "" : ", ") + parameter + (isNamed ? ": ..." : "");
+                }
+                form = "write '" + node->symbol->name + " (" + form + ")'";
+                Node* before = node->firstChild->next;
+                for (const std::string& parameter : parameters)
+                {
+                    Node* argument = before->next;
+                    if (argument == nullptr)
+                    {
+                        fail (node, form);
+                    }
+                    bool hasName = argument->kind == NodeKind::Argument;
+                    bool isSame = argument->lexeme.text == parameter &&
+                                  (hasName || argument->kind == NodeKind::Name);
+                    if (isNamed ? !isSame : hasName)
+                    {
+                        fail (argument, form);
+                    }
+                    if (hasName)
+                    {
+                        Node* value = argument->firstChild;
+                        value->next = argument->next;
+                        before->next = value;
+                        if (node->lastChild == argument)
+                        {
+                            node->lastChild = value;
+                        }
+                        argument = value;
+                    }
+                    before = argument;
+                }
+                if (before->next != nullptr)
+                {
+                    fail (before->next, form);
+                }
             }
 
             const Type*
