@@ -261,7 +261,7 @@ one is split into several, or gets parentheses of its own.
 **Decided: a loop that counts is the one of C++.** `a..b` is gone.
 
 ```
-for (int64 i = 0; i < values.length; i++)
+for (int64 i = 0; i < values.length; ++i)
 {
     ...
 }
@@ -272,18 +272,19 @@ It means the same as in C++: the condition is tested before each round, so a loo
 
 `for (const int64 value in values)` stays, for when the position does not matter.
 
-**Decided: a statement assigns once.** `=`, `+=`, `i++` and the like are statements and have no value, so
-there is no `a = b = 0`, no `if (a = b)` and no `values[i++] = x`. A reader never has to work out which
-change comes first. The header of a `for` is the one place with two: its start and its step. There is no
-`++i`, since it would do the same as `i++`.
+**Decided: a statement assigns once.** `=`, `+=`, `i++`, `++i` and the like are statements and have
+no value, so there is no `a = b = 0`, no `if (a = b)` and no `values[i++] = x`. A reader never has to
+work out which change comes first. The header of a `for` is the one place with two: its start and its step.
+
+`++i` and `i++` are both fine and do exactly the same, since neither has a value. So are `--i` and `i--`.
 
 **Proposed:**
 
 - If the body does not change `i`, the prover knows by itself that `i` is never below its start, and the
   condition holds at the start of each round. So `values[i]` above needs no `invariant`. If the body
   changes `i`, it is a variable like any other.
-- A `for` that counts is only known to end if it has `i++` with `<` or `<=`, or `i--` with `>` or `>=`,
-  and its body changes neither `i` nor the end. Otherwise it is treated like a `while`.
+- A `for` that counts is only known to end if it goes up by one with `<` or `<=`, or down by one with `>`
+  or `>=`, and its body changes neither `i` nor the end. Otherwise it is treated like a `while`.
 - `x in 0..3` is `0 <= x < 3`, which works today.
 - `for (... in ...)` goes through a slice. Classes that hold others come with templates.
 - `value in values` goes through all of `values`, so it is only for contracts. Code calls
@@ -433,11 +434,11 @@ As today: `requires`, `ensures`, `invariant`, `fails only`, `never fails`, `neve
 
 ```
 ensures forall (const int64 value in values) value <= result
-ensures forall (int64 i = 1; i < values.length; i++) values[i - 1] <= values[i]
+ensures forall (int64 i = 1; i < values.length; ++i) values[i - 1] <= values[i]
 ```
 
-When it counts, it is always from a start, with `<` or `<=`, and with `i++`. So the prover can read it as
-`1 <= i < values.length`, and it always ends when it is checked at run time.
+When it counts, it is always from a start, with `<` or `<=`, and up by one. So the prover can
+read it as `1 <= i < values.length`, and it always ends when it is checked at run time.
 
 **Decided:** the compiler finds out by itself what it can, such as that a result is never `none`, and
 which fields a function changes.
