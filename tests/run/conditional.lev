@@ -52,5 +52,12 @@ class Conditional
             ? values[0]
             : values[1])
         print (biggest)
+
+        // 'null' on either side, where nothing else tells the type
+        const int64? five = 5
+        const bool isFive = biggest == 4
+        print ((isFive ? null : five) == null, (isFive ? five : null) == null)
+        print ((five != null ? five : null) == null, (five == null ? null : five) == null)
+        print ((isFive ? 3 : null) == null, (isFive ? null : text) == null)
     }
 }
