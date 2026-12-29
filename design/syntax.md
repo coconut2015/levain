@@ -381,6 +381,22 @@ work out which change comes first. The header of a `for` is the one place with t
 
 `++i` and `i++` are both fine and do exactly the same, since neither has a value. So are `--i` and `i--`.
 
+**Decided: a statement has one effect.** A call that changes something, prints or can fail is a statement of
+its own, or the whole right side of an assignment. This holds for methods too:
+
+```
+const int64 first = iter.next ()
+const int64 second = iter.next ()
+const int64 result = Math.max (first, second)
+```
+
+- `Math.max (iter.next (), iter.next ())` is an error. In C++ the compiler picks which one runs first.
+- So each end of a line is a sequence point, and there is never more than one effect between two of them.
+- Everything else in an expression is evaluated from left to right. That only shows if it faults, as in
+  `a[0] / b[0]`. Names of arguments make no difference, since they are in the order of the parameters.
+- A method such as `accountAt`, which hands out an `Account&`, can be used inside of a statement, as long as
+  its own body changes nothing.
+
 **Proposed:**
 
 - `a > b ? a : b` is new. Both sides have the same type, and there is no `?:` inside of another one. It
