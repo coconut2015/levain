@@ -356,7 +356,7 @@ public class File : Closeable
         }
     }
 
-    public void open (const String path)
+    public void reopen (const String path)
         requires this.isClosed ()
     {
         ...
@@ -364,7 +364,8 @@ public class File : Closeable
 }
 ```
 
-- **The end of the block always calls `close ()`**, whatever happened before. So a file that was closed and
+- **The end of the block always calls `close ()`**, whatever happened before, unless the object was handed
+  over with `return`. So a file that was closed and
   opened again is closed too. The compiler has no flag of its own, which would miss that.
 - A function that needs an open file has `requires not this.isClosed ()`, so using a closed one is a fault, or
   proved to be impossible.
