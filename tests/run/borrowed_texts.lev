@@ -149,6 +149,34 @@ class BorrowedTexts
         }
     }
 
+    static const String? returned (const String part, const bool isPresent)
+    {
+        const String name = BorrowedTexts.text (part)
+        if (not isPresent)
+        {
+            return null
+        }
+        return name
+    }
+
+    /// The owner changes after the last use, or in the same loop before the next one.
+    static void changedAfterwards ()
+    {
+        Item item = BorrowedTexts.item ("after")
+        const String before = item.name
+        print (before)
+        item.name = "changed"
+        const String second = item.group
+        for (int64 i = 0; i < 2; ++i)
+        {
+            print (second, item.name)
+            item = BorrowedTexts.item ("round")
+        }
+        const String third = item.name
+        BorrowedTexts.rename (&item)
+        print (third)
+    }
+
     static void main ()
     {
         Item item = BorrowedTexts.item ("item")
@@ -160,5 +188,12 @@ class BorrowedTexts
         BorrowedTexts.swap ()
         BorrowedTexts.lastUse ()
         BorrowedTexts.inAFinally ()
+        const String? some = BorrowedTexts.returned ("returned", true)
+        const String? missing = BorrowedTexts.returned ("returned", false)
+        if (some != null)
+        {
+            print (some, missing == null)
+        }
+        BorrowedTexts.changedAfterwards ()
     }
 }

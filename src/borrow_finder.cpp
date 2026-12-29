@@ -70,11 +70,6 @@ namespace levain
             visitText (Node* let)
             {
                 Symbol* symbol = let->symbol;
-                symbol->isBorrowed = !symbol->isMutable && canBorrow (let);
-                if (symbol->isBorrowed)
-                {
-                    return;
-                }
                 Node* last = nullptr; // the statement that uses it last
                 for (Node* statement = let->next; statement != nullptr; statement = statement->next)
                 {
@@ -82,6 +77,11 @@ namespace levain
                     {
                         last = statement;
                     }
+                }
+                symbol->isBorrowed = !symbol->isMutable && last != nullptr && canBorrow (let, last);
+                if (symbol->isBorrowed)
+                {
+                    return;
                 }
                 if (last == nullptr || countUses (last, symbol) != 1)
                 {
@@ -97,9 +97,10 @@ namespace levain
             // Borrowing
             ////////////////////////////////////////////////////////////////////
 
-            /** Whether whoever has the text keeps it until the end of the block. */
+            /** Whether whoever has the text keeps it up to the end of the last statement that uses
+             * it. */
             bool
-            canBorrow (const Node* let) const
+            canBorrow (const Node* let, const Node* last) const
             {
                 const Node* value = let->lastChild;
                 if (isHandedOut (value) || value->type != let->symbol->type)
@@ -116,7 +117,7 @@ namespace levain
                 {
                     const Symbol* owner = root->symbol;
                     if (owner->kind != SymbolKind::Variable || holdsReferences (owner->type) ||
-                        canChange (let->next, owner))
+                        canChange (let->next, last, owner))
                     {
                         return false;
                     }
@@ -128,11 +129,12 @@ namespace levain
                 return getRoot (value) != nullptr;
             }
 
-            /** Whether a variable, or a part of it, can change in one of these statements. */
+            /** Whether a variable, or a part of it, can change from the first to the last
+             * statement. */
             static bool
-            canChange (const Node* first, const Symbol* symbol)
+            canChange (const Node* first, const Node* last, const Symbol* symbol)
             {
-                for (const Node* statement = first; statement != nullptr;
+                for (const Node* statement = first; statement != last->next;
                      statement = statement->next)
                 {
                     Changes changes;
@@ -210,7 +212,8 @@ namespace levain
                           (node->symbol->kind == SymbolKind::Builtin &&
                            node->symbol->name == "append" && child == node->lastChild)));
                     value->isLastUse = isKept;
-                    return isKept;
+                    // C++ moves what is returned by itself, or makes it in place
+                    return isKept || node->kind == NodeKind::Return;
                 }
                 return false;
             }

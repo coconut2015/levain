@@ -312,7 +312,7 @@ the end of the block.
   another name for it is used. Only a text can be replaced while a function still reads it, through another argument.
   Then the call keeps it.
 - **A name that only looks at a text borrows it.** `const String name = item.name` does not count if nothing can change
-  `item` until the end of the block. Rust checks the same, but there people have to write it.
+  `item` up to the last use of the name. Rust checks the same, but there people have to write it.
 - **The last use of a name hands its text over**, as in `names[j] = name`.
 - **At the end of a `@context` block**, what its variables have is not freed one by one.
 - It never depends on a proof.
