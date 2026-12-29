@@ -792,7 +792,7 @@ Most of this table is so today. `a` and `b` are the two sides:
 **Decided: bit operations work on all integers**, signed and unsigned: `a & b`, `a | b`, `a ^ b`, `~a`, `a << n`,
 `a >> n`. Negative numbers are in two's complement.
 
-**Proposed:** their limits. `x` is an `int64` if nothing else is said, and `MIN` is its lowest value.
+**Decided:** their limits. `x` is an `int64` if nothing else is said, and `MIN` is its lowest value.
 
 | Case | Result |
 |---|---|
