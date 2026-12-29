@@ -259,7 +259,8 @@ The `&` after a type is only for results. A parameter does not need it, since `c
 - A file is one class, and nothing is inside another class. Every function is in a class.
 - `public` is on each class, field and function. The rest can be used in the whole module.
 - A function without an object is `static` and called with its class: `Math.max (a, b)`.
-- Fields are always written with `this.`, as in `this.balance`, so they cannot be taken for variables.
+- Fields and functions of the same object are always written with `this.`, as in `this.balance` and
+  `this.getBalance ()`. A call with nothing in front of it is one of the few built-in functions.
 - There is only `class`, and no `struct`. In C++ they differ in what is public by default, and here that is
   always written.
 
