@@ -1,5 +1,5 @@
-# Builds cookcc-cpp at a pinned commit, then builds Levain with it and runs the tests, on Linux and
-# macOS.
+# Builds cookcc-cpp at a pinned commit, then builds Levain with it and runs the tests, on Linux.
+# macOS is tested by hand, where Levain is developed.
 #
 # To move to a newer CookCC or cookcc-cpp, change its commit.
 name: CI
@@ -22,20 +22,15 @@ env:
 jobs:
   test:
     name: Build and test (${{ matrix.name }})
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         include:
           - name: Linux, GCC
-            os: ubuntu-latest
             cxx: g++
           - name: Linux, Clang
-            os: ubuntu-latest
             cxx: clang++-22
-          - name: macOS
-            os: macos-latest
-            cxx: /usr/bin/clang++
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -56,19 +51,12 @@ jobs:
           ref: ${{ env.COOKCC_CPP_COMMIT }}
           path: deps/cookcc-cpp
 
-      - name: Install LLVM, Ninja and Z3 (Linux)
-        if: runner.os == 'Linux'
+      - name: Install LLVM, Ninja and Z3
         run: |
           wget -q https://apt.llvm.org/llvm.sh
           sudo bash llvm.sh "$LLVM_VERSION"
           sudo apt-get install -y "libclang-$LLVM_VERSION-dev" ninja-build z3
           echo "LIBCLANG_ROOT=/usr/lib/llvm-$LLVM_VERSION" >> "$GITHUB_ENV"
-
-      - name: Install LLVM, Ninja and Z3 (macOS)
-        if: runner.os == 'macOS'
-        run: |
-          brew install "llvm@$LLVM_VERSION" ninja z3
-          echo "LIBCLANG_ROOT=$(brew --prefix "llvm@$LLVM_VERSION")" >> "$GITHUB_ENV"
 
       - name: Set up a JDK
         uses: actions/setup-java@v6
