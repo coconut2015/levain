@@ -1551,10 +1551,6 @@ namespace levain
                     m_isQuiet = isQuiet;
                     return term;
                 }
-                if (symbol->maker != nullptr && !m_isQuiet)
-                {
-                    forgetSingletons (symbol->maker); // this can be the use that makes it
-                }
                 std::string term;
                 if (symbol->name == "result" && m_state.values.count (symbol) == 0)
                 {

@@ -24,13 +24,12 @@ class Settings
     const String name
     const int64[] sizes
 
-    /// It uses another one while it is made.
+    /// It uses another one while it is made, but cannot change it.
     @singleton
     static const Settings& getSettings ()
     {
-        Log.getLog ().count += 10
         const String name = String.concat ("set", "tings")
-        return Settings (name: name, sizes: [1, 2, 3])
+        return Settings (name: name, sizes: [1, 2, Log.getLog ().count + 3])
     }
 
     const int64 sum () const

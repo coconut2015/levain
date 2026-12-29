@@ -23,7 +23,6 @@ class Connection
     static const Connection& getConnection ()
         fails only NotReady
     {
-        Tries.getTries ().count += 1
         if (Tries.getTries ().count < 3)
         {
             fail NotReady ()
@@ -38,6 +37,7 @@ class SingletonError
     {
         for (int64 i = 0; i < 4; ++i)
         {
+            Tries.getTries ().count += 1
             try
             {
                 const Connection connection = Connection.getConnection ()

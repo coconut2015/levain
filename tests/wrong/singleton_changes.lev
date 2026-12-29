@@ -1,0 +1,83 @@
+/// The first use of a singleton makes it, and can be in the middle of an expression. So making
+/// it cannot change another one, also not through a function or an object that refers to it.
+class A
+{
+    int64 count
+    int64[] numbers
+
+    @singleton
+    static A& getA ()
+    {
+        return A (count: 5, numbers: [1])
+    }
+
+    static void bump (A a)
+    {
+        a.count += 1
+    }
+}
+
+class View
+{
+    A& a
+}
+
+class B
+{
+    const int64 x
+
+    static void clear ()
+    {
+        A.getA ().numbers.clear ()
+    }
+
+    @singleton
+    static const B& direct ()
+    {
+        A.getA ().count = 0
+        return B (x: 1)
+    }
+
+    @singleton
+    static const B& throughCall ()
+    {
+        B.clear ()
+        return B (x: 1)
+    }
+
+    @singleton
+    static const B& asArgument ()
+    {
+        A.bump (&A.getA ())
+        return B (x: 1)
+    }
+
+    @singleton
+    static const B& throughField ()
+    {
+        View view = View (a: &A.getA ())
+        view.a.count = 0
+        return B (x: 1)
+    }
+
+    /// Only looking at another one works.
+    @singleton
+    static const B& looking ()
+    {
+        return B (x: A.getA ().count)
+    }
+}
+
+class SingletonChanges
+{
+    static void main ()
+    {
+        const int64[] part = A.getA ().numbers.slice (from: 0, to: 1)
+        print (part[0], B.throughCall ().x)
+        print (A.getA ().numbers[B.throughCall ().x - 1])
+        print (B.direct ().x)
+        print (B.asArgument ().x)
+        print (B.throughField ().x)
+        print (B.looking ().x)
+    }
+}

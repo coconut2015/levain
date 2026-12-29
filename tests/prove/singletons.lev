@@ -23,11 +23,9 @@ class Limits
 {
     const int64 most
 
-    /// Making it changes another one.
     @singleton
     static const Limits& getLimits ()
     {
-        Counter.getCounter ().count = 7
         return Limits (most: 10)
     }
 }
@@ -69,6 +67,7 @@ class Singletons
         return Counter.getCounter ().other
     }
 
+    /// Making one changes no other one, so this holds.
     static const int64 afterMaking ()
         ensures result == 1
     {

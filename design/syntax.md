@@ -628,10 +628,14 @@ Closing comes with `Closeable` in step 8. Until then a singleton only has memory
 - **One that can change cannot fail while it is made.** Its uses are parts of other statements, where nobody could
   catch the error. A `const` one can: `const Settings settings = try Settings.getSettings ()`.
 - `promote` puts a text or an array into the global context when a singleton keeps it, also outside of `@context`.
-- The first call allocates, so none of them can be used where memory is not allowed.
+- **Making one cannot change another one.** Any use can be the first, also in the middle of an expression, where nobody
+  would expect a change of something else. It can look at others. A function of its own can fill a list of others.
+- The object itself has a fixed place, so making it only allocates if the function does. One that does cannot be used
+  where memory is not allowed, since any use can be the first.
 
 **Open:** how threads share one that changes. `requests += 1` reads, adds and writes, so two threads can lose one of the
-additions. Texts and arrays in it have counters without locks. The compiler knows which functions change a singleton, so
+additions. Texts and arrays have counters without locks, also those of a singleton that nobody can change, since
+another name for one counts too. The compiler knows which functions change a singleton, so
 it can reject what is not protected once there are threads.
 
 ### Inheritance

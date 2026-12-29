@@ -1,10 +1,10 @@
 start
 made once
 10
-settings 10
+settings 0
 inner! 1 inner?
-10 11
-12 a line of text
+0 1
+2 a line of text
 inner! new text
 6 settings 3
 new text new text! 22

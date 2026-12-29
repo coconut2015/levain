@@ -64,6 +64,10 @@ namespace levain
             void
             check ()
             {
+                if (m_function->isSingleton)
+                {
+                    checkMaking ();
+                }
                 visit (m_function->node->lastChild);
                 for (const Event& event : m_events)
                 {
@@ -121,6 +125,25 @@ namespace levain
             std::set<std::size_t> m_left;
             std::vector<std::size_t> m_openSwitches; // how many loops were open before each
             std::vector<std::size_t> m_openTries;    // how many loops were open at each 'try'
+
+            /**
+             * Any use of a singleton can be the one that makes it, also in the middle of an
+             * expression. So nobody would expect that it changes something else.
+             */
+            void
+            checkMaking ()
+            {
+                for (const auto& change : m_function->facts.changes)
+                {
+                    if (change.first->maker != nullptr)
+                    {
+                        report (m_function->node,
+                                "making this singleton changes '" + change.first->name +
+                                    "', and its first use can be anywhere; change it in a function "
+                                    "of its own");
+                    }
+                }
+            }
 
             void
             report (const Node* node, const std::string& message)
