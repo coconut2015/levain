@@ -1,0 +1,14 @@
+fn main()
+{
+  let values = [1, 2]
+  for a in values
+  {
+    let mut count = 0
+    for b in values
+      invariant count == visited(values).length
+    {
+      count += 1
+    }
+    print(a, count)
+  }
+}

@@ -83,6 +83,25 @@ namespace levain
         return getType (type);
     }
 
+    std::string
+    getBytes (const Node* string)
+    {
+        std::string_view text = string->lexeme.text;
+        text = text.substr (1, text.size () - 2);
+        std::string bytes;
+        for (std::size_t i = 0; i < text.size (); ++i)
+        {
+            if (text[i] != '\\')
+            {
+                bytes += text[i];
+                continue;
+            }
+            ++i;
+            bytes += text[i] == 'n' ? '\n' : text[i] == 't' ? '\t' : text[i];
+        }
+        return bytes;
+    }
+
     bool
     holdsPointers (const Type* type)
     {

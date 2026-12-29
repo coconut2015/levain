@@ -1,0 +1,12 @@
+fn root(n: i64) -> i64
+  requires n > 0
+{
+  return n
+}
+
+fn main()
+{
+  print(root(1))
+  let ok = (forall i in 0..3: memory_used() >= 0) and root(-5) == -5
+  print(ok)
+}

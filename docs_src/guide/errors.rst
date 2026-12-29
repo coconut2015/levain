@@ -30,10 +30,12 @@ the message shows its way:
    example.lev:27:9: error: 'outer' can fail with 'Broken', through 'middle', 'inner'
 
 ``finally`` runs in any case, also after a fault. It can neither return nor let an
-error escape, so it never hides the first problem.
+error escape, so it never hides the first problem. It cannot change a slice that
+the block returns either.
 
 An error lives longer than the memory of the function that raised it. For now its
-text therefore has to be a literal, and it cannot hold a slice.
+text therefore has to be a literal, also when it is set later, and it cannot hold
+a slice.
 
 Faults
 ------

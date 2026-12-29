@@ -480,6 +480,18 @@ namespace lv
         return static_cast<T> (left / right);
     }
 
+    /** A remainder, where the right side is proved not to be 0. */
+    template <class T>
+    T
+    remainder (T left, T right)
+    {
+        if (std::is_signed<T>::value && right == T (-1))
+        {
+            return 0;
+        }
+        return static_cast<T> (left % right);
+    }
+
     template <class T>
     T
     remainder (T left, T right, int line)
@@ -488,11 +500,7 @@ namespace lv
         {
             fault (line, "division by zero");
         }
-        if (std::is_signed<T>::value && right == T (-1))
-        {
-            return 0;
-        }
-        return static_cast<T> (left % right);
+        return remainder<T> (left, right);
     }
 
     template <class T>

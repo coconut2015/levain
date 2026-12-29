@@ -17,7 +17,7 @@ To build ``levain``:
 
 To use it:
 
-- GCC or Clang, since Levain compiles programs through C++
+- GCC 10 or Clang 12, or later, since Levain compiles programs through C++
 - `Z3 <https://github.com/Z3Prover/z3>`__ for the proofs: ``brew install z3``,
   ``apt install z3`` or ``pip install z3-solver``. Without it, use
   ``--no-proof``.

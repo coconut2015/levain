@@ -1,0 +1,30 @@
+@error
+struct Broken
+{
+  text: str
+}
+
+fn work()
+{
+  @context
+  {
+    let problem = Broken("a literal that is long enough to be seen")
+    fail copy(problem)
+  }
+}
+
+fn main()
+{
+  try
+  {
+    work()
+  }
+  catch problem: Broken
+  {
+    @context
+    {
+      let other = array(200, 6148914691236517205)
+      print(problem.text, other.length)
+    }
+  }
+}

@@ -1,0 +1,34 @@
+fn idx(base: i64) -> i64
+{
+  let used = memory_used()
+  let tmp = array(10000, 0)
+  if used == base
+  {
+    return 0
+  }
+  return 1
+}
+
+fn add_both(a: mut i64, b: mut i64)
+  ensures a == old(a) + 1
+  ensures b == old(b) + 10
+{
+  a += 1
+  b += 10
+}
+
+fn main()
+{
+  let mut arr = [100, 200]
+  let base = memory_used()
+  add_both(a: arr[idx(base)], b: arr[1])
+  print(arr[0], arr[1])
+
+  // the index allocates its memory once
+  let before = memory_used()
+  let first = idx(0)
+  let once = memory_used() - before
+  let middle = memory_used()
+  add_both(a: arr[idx(middle)], b: arr[first])
+  print(memory_used() - middle < once * 2)
+}

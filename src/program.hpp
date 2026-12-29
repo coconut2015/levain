@@ -176,6 +176,15 @@ namespace levain
     /** Whether a value of the type contains a slice, whose elements can change. */
     bool holdsSlices (const Type* type);
 
+    /** The bytes that a string literal stands for. */
+    std::string getBytes (const Node* string);
+
+    /**
+     * The first expression that allocates memory, or nothing. What functions do is known after
+     * checkEffects ().
+     */
+    const Node* findAllocation (const Node* node);
+
     /** Finds what the names of a program mean and checks its types. */
     void checkTypes (Program& program);
 

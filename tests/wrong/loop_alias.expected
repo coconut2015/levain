@@ -1,0 +1,3 @@
+loop_alias.lev:9:10: error: 'mine' belongs to the caller, who can change it; use 'copy'
+loop_alias.lev:18:5: error: 'x' cannot change in a loop over it
+loop_alias.lev:19:5: error: 'y' cannot change in a loop over it

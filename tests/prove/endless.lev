@@ -1,0 +1,22 @@
+fn spin(n: i64) -> i64
+  ensures result != result
+{
+  let mut i = n
+  while i != 0
+  {
+    i = i
+  }
+  return spin(n)
+}
+
+fn main()
+{
+  let values = [1, 2]
+  let mut i = 0
+  while i < 1
+    invariant spin(1) == 1
+  {
+    i += 1
+  }
+  print(values[i + 5])
+}

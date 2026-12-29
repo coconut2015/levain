@@ -182,6 +182,8 @@ namespace
         std::string command = getSetting ("CXX", LEVAIN_CXX);
         command += isRelease ? " -O2" : " -O0 -g";
         command += " -std=c++17 -fno-strict-aliasing -w";
+        // a * b + c is rounded twice everywhere, and a loop that never ends really does not end
+        command += " -ffp-contract=off -fno-finite-loops";
         command += " -I" + quote (getIncludeDirectory ().string ());
         command += " " + quote (source.string ()) + " -o " + quote (output.string ());
         int status = runCommand (command);
