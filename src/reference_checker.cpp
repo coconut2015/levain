@@ -64,6 +64,10 @@ namespace levain
             void
             check ()
             {
+                if (m_function->isSingleton)
+                {
+                    checkMaking ();
+                }
                 visit (m_function->node->lastChild);
                 for (const Event& event : m_events)
                 {
@@ -121,6 +125,25 @@ namespace levain
             std::set<std::size_t> m_left;
             std::vector<std::size_t> m_openSwitches; // how many loops were open before each
             std::vector<std::size_t> m_openTries;    // how many loops were open at each 'try'
+
+            /**
+             * Any use of a singleton can be the one that makes it, also in the middle of an
+             * expression. So nobody would expect that it changes something else.
+             */
+            void
+            checkMaking ()
+            {
+                for (const auto& change : m_function->facts.changes)
+                {
+                    if (change.first->maker != nullptr)
+                    {
+                        report (m_function->node,
+                                "making this singleton changes '" + change.first->name +
+                                    "', and its first use can be anywhere; change it in a function "
+                                    "of its own");
+                    }
+                }
+            }
 
             void
             report (const Node* node, const std::string& message)
@@ -248,11 +271,13 @@ namespace levain
                 {
                     case NodeKind::Name:
                         use (node, nullptr);
+                        run (node);
                         break;
                     case NodeKind::Member:
                         if (node->firstChild->kind == NodeKind::Name)
                         {
                             use (node->firstChild, getFirstField (node));
+                            run (node->firstChild);
                             break;
                         }
                         visitChildren (node);
@@ -541,6 +566,25 @@ namespace levain
                     }
                 }
                 checkArguments (node);
+                if (symbol->kind == SymbolKind::Function)
+                {
+                    checkSingletons (node);
+                }
+                run (node);
+            }
+
+            /** Adds what a call does, or making a singleton at the first use of its name. */
+            void
+            run (const Node* node)
+            {
+                if (const Symbol* called = getCalled (node))
+                {
+                    for (const Symbol* singleton : called->singletons)
+                    {
+                        m_events.push_back (Event{
+                            node, {singleton, nullptr}, ++m_position, false, m_branches, m_left});
+                    }
+                }
                 Changes changes;
                 collectOwnChanges (node, changes);
                 for (const auto& [variable, change] : changes)
@@ -672,6 +716,39 @@ namespace levain
                 }
             }
 
+            /** Checks that a function gets no part of a singleton that it finds by itself too. */
+            void
+            checkSingletons (const Node* call)
+            {
+                const Symbol* function = call->symbol;
+                const Changes& changes = function->facts.changes;
+                const Node* child = call->firstChild->next;
+                for (const Symbol* parameter : function->parameters)
+                {
+                    const Node* value = valueOf (child);
+                    child = child->next;
+                    if (!parameter->isMutable && isPlain (value->type))
+                    {
+                        continue; // a copy
+                    }
+                    bool isPlace = getRoot (value) != nullptr;
+                    for (const Reference& reference :
+                         isPlace ? referTo (value, parameter->isMutable) : findReferences (value))
+                    {
+                        const Symbol* singleton = reference.path.variable;
+                        bool canChange = changes.count (singleton) != 0;
+                        if (function->singletons.count (singleton) != 0 &&
+                            (canChange || reference.canChange))
+                        {
+                            report (value, "this is a part of '" + singleton->name + "', which '" +
+                                               function->name + "' also " +
+                                               (canChange ? "changes" : "uses") + " by itself");
+                            return;
+                        }
+                    }
+                }
+            }
+
             /** Checks that no result keeps a part of an array, which does not keep the array. */
             void
             requireNoSlice (const Node* call, const Node* value, const Symbol* parameter)
@@ -729,6 +806,13 @@ namespace levain
                 for (const Reference& reference : m_returned.back ())
                 {
                     const Symbol* variable = reference.path.variable;
+                    if (variable->maker != nullptr)
+                    {
+                        report (node->firstChild, "this refers to the singleton '" +
+                                                      variable->name +
+                                                      "', which the caller would not see");
+                        return;
+                    }
                     // what another name stands for is in the list too
                     if (!variable->isParameter && variable->source == nullptr)
                     {

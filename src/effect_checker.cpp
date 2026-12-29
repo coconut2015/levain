@@ -50,8 +50,14 @@ namespace levain
                         Errors errors = collectErrors (body);
                         bool allocates = findAllocation (function->node) != nullptr;
                         bool prints = doesPrint (function->node);
+                        std::size_t count = function->singletons.size ();
+                        addSingletons (function->node, function->singletons);
+                        bool changes = findChange (function->node, isOfSingleton) != nullptr;
                         isNew = isNew || errors.size () != function->errors.size () ||
-                                allocates != function->allocates || prints != function->prints;
+                                allocates != function->allocates || prints != function->prints ||
+                                count != function->singletons.size () ||
+                                changes != function->changesSingletons;
+                        function->changesSingletons = changes;
                         function->errors.insert (errors.begin (), errors.end ());
                         function->allocates = allocates;
                         function->prints = prints;
@@ -106,12 +112,11 @@ namespace levain
                 {
                     errors[node->firstChild->type->symbol] = "";
                 }
-                if (isCallOf (node, SymbolKind::Function))
+                if (const Symbol* called = getCalled (node))
                 {
-                    for (const auto& [error, way] : node->symbol->errors)
+                    for (const auto& [error, way] : called->errors)
                     {
-                        errors[error] = "'" + node->symbol->name + "'" +
-                                        (way.empty () ? "" : ", " + way);
+                        errors[error] = "'" + called->name + "'" + (way.empty () ? "" : ", " + way);
                     }
                 }
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
@@ -145,7 +150,7 @@ namespace levain
             doesPrint (const Node* node)
             {
                 if ((isCallOf (node, SymbolKind::Builtin) && node->symbol->name == "print") ||
-                    (isCallOf (node, SymbolKind::Function) && node->symbol->prints))
+                    (getCalled (node) != nullptr && getCalled (node)->prints))
                 {
                     return true;
                 }
@@ -159,6 +164,31 @@ namespace levain
                 return false;
             }
 
+            /** Adds the singletons that a piece of code uses, and those that making them uses. */
+            static void
+            addSingletons (const Node* node, std::set<const Symbol*, ByName>& singletons)
+            {
+                if (const Symbol* called = getCalled (node))
+                {
+                    singletons.insert (called->singletons.begin (), called->singletons.end ());
+                    if (node->kind == NodeKind::Name)
+                    {
+                        singletons.insert (node->symbol);
+                    }
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    addSingletons (child, singletons);
+                }
+            }
+
+            static bool
+            isOfSingleton (const Node* place)
+            {
+                const Node* root = getRoot (place);
+                return root != nullptr && root->symbol->maker != nullptr;
+            }
+
             ////////////////////////////////////////////////////////////////////
             // Limits
             ////////////////////////////////////////////////////////////////////
@@ -170,10 +200,16 @@ namespace levain
                        (error.second.empty () ? "" : ", through " + error.second);
             }
 
-            /** The first thing that changes a parameter, or nothing. */
+            typedef bool (*Test) (const Node* place);
+
+            /** The first thing that changes a singleton, or a place that passes the test. */
             static const Node*
-            findChange (const Node* node)
+            findChange (const Node* node, Test isMeant)
             {
+                if (getCalled (node) != nullptr && getCalled (node)->changesSingletons)
+                {
+                    return node;
+                }
                 const Node* place = node->kind == NodeKind::Assign ? node->firstChild : nullptr;
                 if (getChangedArray (node) != nullptr)
                 {
@@ -184,7 +220,7 @@ namespace levain
                 {
                     place = node->firstChild->next;
                 }
-                if (place != nullptr && isOfParameter (place))
+                if (place != nullptr && isMeant (place))
                 {
                     return node;
                 }
@@ -198,7 +234,7 @@ namespace levain
                         bool changes =
                             parameter->isMutable &&
                             (isFunction ? !node->symbol->handsOut () : parameter->isReference);
-                        if (changes && isOfParameter (valueOf (argument)))
+                        if (changes && isMeant (valueOf (argument)))
                         {
                             return node;
                         }
@@ -207,7 +243,7 @@ namespace levain
                 }
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
-                    const Node* found = findChange (child);
+                    const Node* found = findChange (child, isMeant);
                     if (found != nullptr)
                     {
                         return found;
@@ -229,7 +265,7 @@ namespace levain
             void
             checkHandsOut (Symbol* function)
             {
-                const Node* change = findChange (getBody (function));
+                const Node* change = findChange (getBody (function), isOfParameter);
                 std::string what = "'" + function->name +
                                    "' hands out a part that can change, so it "
                                    "cannot ";
@@ -248,11 +284,31 @@ namespace levain
             }
 
             void
+            checkSingleton (const Symbol* function)
+            {
+                if (function->singletons.count (function->singleton) != 0)
+                {
+                    report (function->node,
+                            "'" + function->name + "' needs its own result while it makes it");
+                }
+                if (function->singleton->isMutable && !function->errors.empty ())
+                {
+                    report (function->node, "making this singleton can fail with " +
+                                                describe (*function->errors.begin ()) +
+                                                ", so it has to be 'const'");
+                }
+            }
+
+            void
             checkLimits (Symbol* function)
             {
                 if (function->handsOut ())
                 {
                     checkHandsOut (function);
+                }
+                if (function->isSingleton)
+                {
+                    checkSingleton (function);
                 }
                 for (Node* node = getContracts (function)->firstChild; node != nullptr;
                      node = node->next)
@@ -317,8 +373,8 @@ namespace levain
                 const Node* found = findAllocation (node);
                 if (found != nullptr)
                 {
-                    std::string what = isCallOf (found, SymbolKind::Function)
-                                           ? "'" + found->symbol->name + "' allocates memory"
+                    std::string what = getCalled (found) != nullptr
+                                           ? "'" + getCalled (found)->name + "' allocates memory"
                                            : "this allocates memory";
                     report (found, what + ", which is not allowed here");
                 }
@@ -335,6 +391,15 @@ namespace levain
                 if (getChangedArray (node) != nullptr)
                 {
                     report (node, "a contract cannot change anything");
+                    return;
+                }
+                bool isSingleton = node->kind == NodeKind::Name && getCalled (node) != nullptr;
+                if (isSingleton ||
+                    (getCalled (node) != nullptr && !node->symbol->singletons.empty ()))
+                {
+                    report (node, isSingleton ? "a contract cannot use a singleton"
+                                              : "a contract cannot call '" + node->symbol->name +
+                                                    "', which uses a singleton");
                     return;
                 }
                 if (isCallOf (node, SymbolKind::Function) &&
@@ -484,20 +549,19 @@ namespace levain
             checkValue (const Node* node, bool isInTry)
             {
                 const Node* call = node->kind == NodeKind::TryCall ? node->firstChild : node;
-                bool canFail =
-                    isCallOf (call, SymbolKind::Function) && !call->symbol->errors.empty ();
+                const Symbol* called = getCalled (call);
+                bool canFail = called != nullptr && !called->errors.empty ();
                 if (node->kind == NodeKind::TryCall && !canFail)
                 {
                     report (node, "this call cannot fail, so it needs no 'try'");
                 }
                 if (canFail && node->kind != NodeKind::TryCall && !isInTry)
                 {
-                    report (call, "'" + call->symbol->name + "' can fail with " +
-                                      describe (*call->symbol->errors.begin ()) +
+                    report (call, "'" + called->name + "' can fail with " +
+                                      describe (*called->errors.begin ()) +
                                       "; write 'try' before it, or catch the error");
                 }
-                int effects = isCallOf (call, SymbolKind::Function) &&
-                              (call->symbol->prints || call->symbol->changesArguments ());
+                int effects = called != nullptr && hasEffect (call, called);
                 effects += getChangedArray (call) != nullptr;
                 if (call->kind == NodeKind::Call)
                 {
@@ -507,11 +571,18 @@ namespace levain
                         effects += checkParts (child);
                     }
                 }
-                else
+                else if (called == nullptr)
                 {
                     effects += checkParts (call);
                 }
                 requireOneEffect (node, effects);
+            }
+
+            static bool
+            hasEffect (const Node* node, const Symbol* called)
+            {
+                return called->prints || called->changesSingletons ||
+                       (node->kind == NodeKind::Call && called->changesArguments ());
             }
 
             void
@@ -541,17 +612,20 @@ namespace levain
                                       "' changes the array, so give its "
                                       "result a name on its own line first");
                 }
-                if (isCallOf (node, SymbolKind::Function))
+                if (const Symbol* function = getCalled (node))
                 {
-                    const Symbol* function = node->symbol;
-                    if (!function->errors.empty () || function->changesArguments ())
+                    bool changes = node->kind == NodeKind::Call &&
+                                   (function->changesArguments () || function->changesSingletons);
+                    if (!function->errors.empty () || changes)
                     {
                         report (node, "'" + function->name + "' can " +
-                                          (function->errors.empty () ? "change its arguments"
+                                          (function->errors.empty () ? function->changesArguments ()
+                                                                           ? "change its arguments"
+                                                                           : "change a singleton"
                                                                      : "fail") +
                                           ", so give its result a name on its own line first");
                     }
-                    effects = function->prints;
+                    effects = hasEffect (node, function);
                 }
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
@@ -578,9 +652,9 @@ namespace levain
                         (!isCapped && (name == "append" || name == "appendAll" ||
                                        name == "insert" || name == "resize"));
         }
-        if (isCallOf (node, SymbolKind::Function))
+        if (getCalled (node) != nullptr)
         {
-            allocates = node->symbol->allocates;
+            allocates = getCalled (node)->allocates;
         }
         if (allocates)
         {

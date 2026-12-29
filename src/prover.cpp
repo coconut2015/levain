@@ -377,7 +377,9 @@ namespace levain
             std::string
             declare (const std::string& name, const std::string& sort)
             {
-                std::string term = name + "!" + std::to_string (++m_unique);
+                // the variable of a singleton has the name 'Global.getGlobal ()'
+                std::string term =
+                    name.substr (0, name.find (' ')) + "!" + std::to_string (++m_unique);
                 m_declarations += "(declare-const " + term + " " + sort + ")\n";
                 return term;
             }
@@ -545,6 +547,10 @@ namespace levain
                 for (const Symbol* parameter : function->parameters)
                 {
                     m_state.values[parameter] = makeUnknown (parameter->name, parameter->type);
+                }
+                for (const Symbol* singleton : function->singletons)
+                {
+                    m_state.values[singleton] = makeUnknown (singleton->name, singleton->type);
                 }
                 const Node* contracts = getContracts (function);
                 for (const Node* node = contracts->firstChild; node != nullptr; node = node->next)
@@ -842,6 +848,22 @@ namespace levain
                     m_state.values[symbol] =
                         change (symbol, m_state.values[symbol], changes.at (symbol));
                 }
+            }
+
+            /** Forgets what a function changes of the singletons. */
+            void
+            forgetSingletons (const Symbol* function)
+            {
+                Changes changes;
+                for (const Symbol* singleton : function->singletons)
+                {
+                    auto found = function->facts.changes.find (singleton);
+                    if (found != function->facts.changes.end ())
+                    {
+                        changes[singleton] = found->second;
+                    }
+                }
+                forget (changes);
             }
 
             /** A value after a change, of which only the parts are known that stay the same. */
@@ -1990,6 +2012,7 @@ namespace levain
                     }
                     child = child->next;
                 }
+                forgetSingletons (function);
                 if (!m_isQuiet && !m_isBound)
                 {
                     assumeEnsures (function, before, inside, result);
@@ -2907,12 +2930,11 @@ namespace levain
                 {
                     return "line " + std::to_string (node->lexeme.line) + ", " + describe (node);
                 }
-                if (node->kind == NodeKind::Call && node->symbol != nullptr &&
-                    node->symbol->kind == SymbolKind::Function &&
-                    !node->symbol->facts.fault.empty () &&
-                    !(m_skipsUnknown && node->symbol->facts.fault == UNKNOWN))
+                const Symbol* called = getCalled (node);
+                if (called != nullptr && !called->facts.fault.empty () &&
+                    !(m_skipsUnknown && called->facts.fault == UNKNOWN))
                 {
-                    return node->symbol->facts.fault;
+                    return called->facts.fault;
                 }
                 if (node->kind == NodeKind::Name && node->symbol != nullptr &&
                     node->symbol->kind == SymbolKind::Constant)

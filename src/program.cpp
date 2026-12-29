@@ -335,6 +335,28 @@ namespace levain
         return false;
     }
 
+    bool
+    ByName::operator() (const Symbol* left, const Symbol* right) const
+    {
+        return left->name < right->name;
+    }
+
+    const Symbol*
+    getCalled (const Node* node)
+    {
+        if (node->symbol == nullptr)
+        {
+            return nullptr;
+        }
+        if (node->kind == NodeKind::Name)
+        {
+            return node->symbol->maker;
+        }
+        bool isFunction =
+            node->kind == NodeKind::Call && node->symbol->kind == SymbolKind::Function;
+        return isFunction ? node->symbol : nullptr;
+    }
+
     const Node*
     valueOf (const Node* argument)
     {

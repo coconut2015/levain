@@ -1,0 +1,54 @@
+/// If making a singleton fails, the next use tries again.
+@error
+class NotReady
+{
+}
+
+class Tries
+{
+    int64 count
+
+    @singleton
+    static Tries& getTries ()
+    {
+        return Tries (count: 0)
+    }
+}
+
+class Connection
+{
+    const int64 number
+
+    @singleton
+    static const Connection& getConnection ()
+        fails only NotReady
+    {
+        if (Tries.getTries ().count < 3)
+        {
+            fail NotReady ()
+        }
+        return Connection (number: Tries.getTries ().count)
+    }
+}
+
+class SingletonError
+{
+    static void main ()
+    {
+        for (int64 i = 0; i < 4; ++i)
+        {
+            Tries.getTries ().count += 1
+            try
+            {
+                const Connection connection = Connection.getConnection ()
+                print ("connected", connection.number)
+            }
+            catch (const NotReady error)
+            {
+                print ("not ready", Tries.getTries ().count)
+            }
+        }
+        const Connection connection = try Connection.getConnection ()
+        print (connection.number, Tries.getTries ().count)
+    }
+}

@@ -1,0 +1,2 @@
+singleton_circle.lev:7:25: error: 'First.getFirst' needs its own result while it makes it
+singleton_circle.lev:18:26: error: 'Second.getSecond' needs its own result while it makes it

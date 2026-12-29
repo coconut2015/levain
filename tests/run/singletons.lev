@@ -1,0 +1,113 @@
+/// A singleton is made by its first use, and is the same object everywhere.
+class Log
+{
+    int64 count
+    String last
+    String[] lines
+
+    @singleton
+    static Log& getLog ()
+    {
+        return Log (count: 0, last: "nothing", lines: [])
+    }
+
+    void add (const String line)
+    {
+        this.count += 1
+        this.lines.append ("a line")
+        print (this.count, line)
+    }
+}
+
+class Settings
+{
+    const String name
+    const int64[] sizes
+
+    /// It uses another one while it is made, but cannot change it.
+    @singleton
+    static const Settings& getSettings ()
+    {
+        const String name = String.concat ("set", "tings")
+        return Settings (name: name, sizes: [1, 2, Log.getLog ().count + 3])
+    }
+
+    const int64 sum () const
+    {
+        int64 total = 0
+        for (const int64 size in this.sizes)
+        {
+            total += size
+        }
+        return total
+    }
+}
+
+class Noisy
+{
+    const int64 value
+
+    /// Whoever comes first sees that it is made.
+    @singleton
+    static const Noisy& getNoisy ()
+    {
+        print ("made once")
+        return Noisy (value: 5)
+    }
+}
+
+class Singletons
+{
+    static void keep (const String text)
+    {
+        Log.getLog ().last = promote (String.concat (text, "!"))
+        Log.getLog ().lines.append (promote (String.concat (text, "?")))
+    }
+
+    /// The text comes from the singleton, which gets another one before it is printed.
+    static void replace (const String text)
+    {
+        Log.getLog ().last = promote (String.concat ("new ", "text"))
+        print (text, Log.getLog ().last)
+    }
+
+    static const int64 next ()
+    {
+        Log.getLog ().count += 1
+        return Log.getLog ().count
+    }
+
+    static void main ()
+    {
+        print ("start")
+        const Noisy noisy = Noisy.getNoisy ()
+        const Noisy again = Noisy.getNoisy ()
+        print (noisy.value + again.value)
+        @context
+        {
+            // both are made in here, and stay
+            const Settings inner = Settings.getSettings ()
+            print (inner.name, Log.getLog ().count)
+            Singletons.keep ("inner")
+        }
+        print (Log.getLog ().last, Log.getLog ().lines.length, Log.getLog ().lines[0])
+        const int64 before = Log.getLog ().count
+        const int64 after = Singletons.next ()
+        print (before, after)
+        Log.getLog ().add ("a line of text")
+        Singletons.replace (Log.getLog ().last)
+        const Settings settings = Settings.getSettings ()
+        print (settings.sum (), settings.name, settings.sizes.length)
+        const String kept = Log.getLog ().last
+        for (int64 i = 0; i < 20; ++i)
+        {
+            Singletons.keep (kept)
+        }
+        print (kept, Log.getLog ().last, Log.getLog ().lines.length)
+        for (const String line in Log.getLog ().lines)
+        {
+            print (line)
+            break
+        }
+    }
+}

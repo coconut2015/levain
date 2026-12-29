@@ -580,10 +580,39 @@ The body runs once. Each later call gives the same object without running it.
 several threads make the first call at once, one of them makes the object and the others wait for it.
 
 **Decided: it always uses the global context**, which exists once and as long as the program, and never that of a
-`@context` block around the call. So the object, and all that it points to, lasts until the program ends. What is stored
-in it later from inside a `@context` block has to be promoted, as for any variable outside of the block.
+`@context` block around the call. What is stored in it later from inside a `@context` block has to be promoted, as for
+any variable outside of the block.
 
-**Proposed:**
+**Decided: it can change, but its memory stays** until the program ends. So `global.requests += 1` works, and the object
+itself needs no counter of references. A text or an array in a field that gets another one is freed as everywhere else.
+
+**Decided: nobody sees one that is not finished.** In Java, another thread can get an object before its fields are
+written, since the writes can change their order. Here the compiler writes this code, so nobody can get it wrong:
+
+- The object is published after the function has returned it, with a *release* write, and each call reads it with an
+  *acquire* read. Who sees the object sees all that was written into it before.
+- One thread makes it, and the others wait. Once it is there, a call needs no lock.
+- An object gets all of its fields at once, so there is no constructor that could hand out one that is not finished.
+- If making it raises an error, nothing is published. The caller gets the error, and the next call tries again.
+
+**Decided: singletons are closed when the program ends**, in the reverse order in which they were finished. So one that
+used another while it was made is closed before that one.
+
+- First `main` ends, also with an error, and all threads. Then the singletons are closed, and at last the global
+  context is released. So memory alone needs no `close ()`.
+- The compiler adds a singleton that is `Closeable` to a list when it is finished, before others can see it. One that
+  could not be made is never in it. The place in the list is there from the start, so this cannot fail.
+- **Each library has its own list.** Those of the program are closed first, and those of a library before the ones of
+  the libraries that it uses. Levain calls a function of the library for that, and not a hook of the operating system.
+  A C program calls it by itself. A library is still never unloaded, see [modules.md](modules.md).
+
+**Proposed: whatever the `close ()` of a singleton uses is made before it.** Otherwise a `Log` that was first used after a
+`Database` was made would be closed first, and could not be used in `Database.close ()`. The compiler knows what a
+`close ()` uses, also through other functions. So no singleton is made while the program ends.
+
+Closing comes with `Closeable` in step 8. Until then a singleton only has memory.
+
+**Decided:** the rules for using one:
 
 - **It is a `static` function without parameters**, since only the first call would use them. Its result is a `Global&`,
   or a `const Global&` if nobody can change the object.
@@ -593,12 +622,21 @@ in it later from inside a `@context` block has to be promoted, as for any variab
   object that changes, and the proofs would be wrong.
 - `levain facts` shows which functions use and which change it. That keeps a global variable visible in a review.
 - **A singleton that needs itself while it is made** is an error when compiling, also through others.
-- If making it raises an error, the caller gets the error, and the next call tries again.
-- The prover knows the contract of the function about the object, and nothing about the values that others left in it.
-- The first call allocates, so none of them can be used where memory is not allowed.
+- The prover knows nothing about the values that others left in it. The function has no `requires` or `ensures`, and
+  contracts of others cannot use a singleton: a contract can be left out of a build, and then the object would be made
+  at another moment.
+- **One that can change cannot fail while it is made.** Its uses are parts of other statements, where nobody could
+  catch the error. A `const` one can: `const Settings settings = try Settings.getSettings ()`.
+- `promote` puts a text or an array into the global context when a singleton keeps it, also outside of `@context`.
+- **Making one cannot change another one.** Any use can be the first, also in the middle of an expression, where nobody
+  would expect a change of something else. It can look at others. A function of its own can fill a list of others.
+- The object itself has a fixed place, so making it only allocates if the function does. One that does cannot be used
+  where memory is not allowed, since any use can be the first.
 
-Threads can share one that is `const` without locks once it is made. **Open:** how they share one that changes. All of
-them use the same object, so each use needs a lock, and it has to be clear how long a thread holds it.
+**Open:** how threads share one that changes. `requests += 1` reads, adds and writes, so two threads can lose one of the
+additions. Texts and arrays have counters without locks, also those of a singleton that nobody can change, since
+another name for one counts too. The compiler knows which functions change a singleton, so
+it can reject what is not protected once there are threads.
 
 ### Inheritance
 
@@ -1479,8 +1517,10 @@ has its own tables, so its parser has to show it again before any program is cha
   array that grows in one. The shared pool of CookMem 2.0 replaces it later. All other contexts belong to one thread and
   stay without locks.
 
-  **Proposed:** `main` gets a context of its own, next to the global one. Otherwise nearly every allocation of a program
+  `main` has a context of its own, next to the global one. Otherwise nearly every allocation of a program
   without threads would take the mutex, for nothing.
+
+  The mutex comes with threads. Until then nobody else can allocate there.
 
   The mutex does not protect the counters of texts and arrays in that context. They would have to be atomic
   there, or threads get a copy of what they read. That is open.

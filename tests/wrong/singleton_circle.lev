@@ -1,0 +1,35 @@
+/// None of these could ever be made.
+class First
+{
+    const int64 value
+
+    @singleton
+    static const First& getFirst ()
+    {
+        return First (value: Second.getSecond ().value)
+    }
+}
+
+class Second
+{
+    const int64 value
+
+    @singleton
+    static const Second& getSecond ()
+    {
+        return Second (value: Circle.useFirst ())
+    }
+}
+
+class Circle
+{
+    static const int64 useFirst ()
+    {
+        return First.getFirst ().value
+    }
+
+    static void main ()
+    {
+        print (Circle.useFirst ())
+    }
+}

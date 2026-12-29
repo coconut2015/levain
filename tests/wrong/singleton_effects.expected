@@ -1,0 +1,10 @@
+singleton_effects.lev:17:15: error: making this singleton can fail with 'Broken', so it has to be 'const'
+singleton_effects.lev:63:24: error: a contract cannot use a singleton
+singleton_effects.lev:64:30: error: a contract cannot call 'Effects.read', which uses a singleton
+singleton_effects.lev:73:11: error: 'B.getFine' allocates memory, which is not allowed here
+singleton_effects.lev:78:24: error: 'Effects.next' can change a singleton, so give its result a name on its own line first
+singleton_effects.lev:78:42: error: 'Effects.next' can change a singleton, so give its result a name on its own line first
+singleton_effects.lev:78:9: error: more than one call here prints or changes something; give each its own line
+singleton_effects.lev:79:18: error: 'B.getFailing' can fail, so give its result a name on its own line first
+singleton_effects.lev:80:29: error: 'B.getFailing' can fail with 'Broken'; write 'try' before it, or catch the error
+singleton_effects.lev:84:11: error: 'A.getOther' can fail, so give its result a name on its own line first
