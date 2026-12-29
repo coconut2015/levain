@@ -69,7 +69,7 @@ try ada.transferTo (&bob, 30)
 | Classes, annotations, enums | `UpperCamelCase`, abbreviations as words | `Account`, `HttpServer` |
 | Functions, variables, fields, parameters, directories | `lowerCamelCase` | `checkAmount` |
 | Constants and the values of an enum | `UPPER_CASE`, two characters or more | `MAX_BALANCE` |
-| Plain values that are built in | lower case | `int64`, `bool` |
+| Plain values that are built in | lower case | `int64`, `bool`, `char` |
 
 - **One space before and after each operator** with two sides: `a + b`, `total += 5`, `x == y`, `a ? b : c`,
   `(a, b) => a`. A new line can take the place of a space. There is none between an operator with one side
@@ -138,6 +138,26 @@ changed. A character can have several bytes.
 - The conversions are functions with the encoding in their name, such as `try String.fromUtf8 (bytes)` and
   `try String.fromUtf16LittleEndian (bytes)`, from a `uint8[]`. They raise an error if the bytes are not
   valid, and never put another character in their place. `text.toUtf16LittleEndian ()` goes the other way.
+
+#### Characters
+
+**Proposed:** a `char` is a Unicode code point and has 4 bytes, as `char32_t` in C++. A single byte is a
+`uint8`.
+
+```
+for (const char c in text.chars ())
+{
+    ...
+}
+```
+
+- **`text.chars ()` does not convert the text to UTF-32.** It gives an iterator, which is only the text and a
+  position. `next ()` reads the 1 to 4 bytes of one character and moves on, like `iconv`. It allocates
+  nothing, and since the text is valid, there is no error to handle.
+- `'A'` fits its place, as the number 5 does. Where a `char` is expected, it can be any character. Where a
+  `uint8` is expected, it has to be ASCII: `text[0] == 'A'` is right, and `text[0] == 'é'` is an error.
+- UTF-8 and UTF-16 are built in. Other encodings come with a library, which can use `iconv`. It also has to
+  handle input in pieces, where a character can be cut in half.
 
 ## 3. What can change
 
@@ -822,8 +842,6 @@ has its own tables, so its parser has to show it again before any program is cha
 - How `next ()` can hand out a large element for reading, without the `copy`
 - Handles, for graphs and objects that others also refer to
 - Maps, sets, files and the rest of a standard library
-- Characters: a `char` type, going through the characters of a text, and how to write the byte of a letter,
-  as in `text[0] == 'A'`
 - Threads
 - Calling C
 
