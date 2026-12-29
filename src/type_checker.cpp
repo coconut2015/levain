@@ -57,8 +57,7 @@ namespace levain
                       "reserve",       "shrinkToFit", "indexOf",       "setMaxLength",
                       "slice",         "concat",      "memoryUsed",    "wrappingAdd",
                       "wrappingSub",   "wrappingMul", "saturatingAdd", "saturatingSub",
-                      "saturatingMul", "multiplyAdd", "convert",       "fromNumber",
-                      "truncate"})
+                      "saturatingMul", "multiplyAdd", "convert",       "fromNumber"})
                 {
                     m_builtins[name] = m_program.addSymbol (SymbolKind::Builtin, name, nullptr);
                 }
@@ -3411,15 +3410,7 @@ namespace levain
                 Node* argument = slice->next;
                 for (const std::string& parameter : parameters)
                 {
-                    if (parameter == "value" && (name == "fill" || name == "resize"))
-                    {
-                        expect (argument, type->element);
-                        requireNoAlias (argument, type->element);
-                        requireCopy (argument, false);
-                        requireLiteralInError (slice, argument);
-                        requireOutlives (argument, slice);
-                    }
-                    else if (parameter == "value" || parameter == "others")
+                    if (parameter == "value" || parameter == "others")
                     {
                         checkNewElement (slice, argument,
                                          parameter == "value" ? type->element : type);
