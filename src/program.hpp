@@ -109,6 +109,8 @@ namespace levain
         bool isParameter = false;
         int depth = 0;  // how many context blocks enclose the declaration
         int region = 0; // the innermost context that its value can point into
+        bool isBorrowed = false;   // a text that somebody else keeps as long as it is needed
+        bool isHandedOver = false; // a text that its last use takes
 
         // functions
         std::vector<Symbol*> parameters;
@@ -260,6 +262,12 @@ namespace levain
      * of all functions.
      */
     void checkReferences (Program& program);
+
+    /**
+     * Finds the names for texts that do not have to count them: those that only look at a text
+     * which somebody else keeps, and those that hand it over when they are used for the last time.
+     */
+    void findBorrows (Program& program);
 
     /** Finds what the names of a program mean and checks its types. */
     void checkTypes (Program& program);

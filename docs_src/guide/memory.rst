@@ -23,8 +23,14 @@ memory for one label at a time, however many names there are.
 - **An array that can change** has only one owner. It is freed when its variable or
   field gets another one, and when its owner is gone.
 - **Reading costs nothing.** A function that gets a text, and a loop that goes through an array, do
-  not count, unless the function could replace that very text. A counter only changes when something keeps the text, such as a new name,
-  an object or an array. Literals are never counted.
+  not count, unless the function could replace that very text. A counter only changes
+  when something keeps the text, such as a new name, an object or an array. Literals are
+  never counted.
+- **The compiler leaves out much of what is not needed.** A name such as
+  ``const String name = item.name`` does not count if nothing changes ``item`` up to the last
+  use of the name. If a name is used for the last time where its text is kept, as in
+  ``names.append (name)``, it hands the text over. When the compiler cannot easily see
+  this, for example because the last use is inside an ``if``, it counts.
 - **No locks.** A context belongs to one thread, so its counters do too.
 
 There are no cycles of objects in Levain, so nothing is left over.

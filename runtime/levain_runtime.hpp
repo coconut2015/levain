@@ -629,6 +629,25 @@ namespace lv
         return static_cast<std::uint8_t> (text[std::size_t (index)]);
     }
 
+    /**
+     * An array of the values in braces, which are evaluated from left to right. It takes them over,
+     * so a new text is not counted twice. An std::initializer_list only lets them be copied.
+     */
+    template <class T> class Array
+    {
+    public:
+        template <class... Values> Array (Context& context, int line, Values&&... values)
+        {
+            T* data = allocate<T> (context, sizeof...(values), line);
+            T* next = data;
+            ((new (next) T (std::forward<Values> (values)), ++next), ...);
+            slice = Slice<T> (data, sizeof...(values), context);
+        }
+
+        Slice<T> slice;
+    };
+
+    /** The same for numbers and literals, of which there can be many. */
     template <class T>
     Slice<T>
     array (Context& context, std::initializer_list<T> elements, int line)
