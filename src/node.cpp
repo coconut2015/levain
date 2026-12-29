@@ -55,4 +55,17 @@ namespace levain
             print (out, child, depth + 1);
         }
     }
+
+    bool
+    isBitOperator (std::string_view op)
+    {
+        return op == "&" || op == "|" || op == "^" || op == "<<" || op == ">>";
+    }
+
+    std::string_view
+    getOperator (const Node* assignment)
+    {
+        std::string_view text = assignment->lexeme.text;
+        return text.substr (0, text.size () - 1);
+    }
 }

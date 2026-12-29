@@ -1,0 +1,14 @@
+bits.lev:13:36: note: not proved: the result of '+' fits into int64
+bits.lev:13:65: note: not proved: the result of '-' fits into int64
+bits.lev:17:9: note: not proved: this 'ensures' holds
+bits.lev:23:9: note: not proved: this 'ensures' holds
+bits.lev:31:9: note: not proved: this 'ensures' holds
+bits.lev:39:9: note: not proved: this 'ensures' holds
+bits.lev:39:29: note: not proved: the result of '+' fits into int64
+bits.lev:45:9: note: not proved: this 'ensures' holds
+bits.lev:47:18: note: not proved: '<<' shifts by less than the 64 bits of the number
+bits.lev:52:21: note: not proved: the result of '-' fits into int64
+bits.lev:57:29: note: not proved: the result of '+' fits into int8
+bits.lev:63:9: note: not proved: this 'ensures' holds
+bits.lev:65:59: note: not proved: there is such an element
+bits.lev: proved 13 of 26 checks; the program makes the other 13 when it runs

@@ -1,0 +1,63 @@
+/// `a ? b : c` evaluates only one of its sides.
+class Conditional
+{
+    static const int64 max (const int64 a, const int64 b)
+        ensures result == (a > b ? a : b)
+        ensures result >= a and result >= b
+    {
+        return a > b ? a : b
+    }
+
+    static const String name (const int64 count)
+    {
+        return String.concat (count == 1 ? "one" : String.concat ("ma", "ny"), "!")
+    }
+
+    static const int64 first (const int64[] values)
+    {
+        // the check of the element only happens if there is one
+        return values.length > 0 ? values[0] : -1
+    }
+
+    static const int64 orZero (const int64? value)
+    {
+        return value != null ? value : 0
+    }
+
+    static const int64? half (const int64 value)
+    {
+        return value % 2 == 0 ? value / 2 : null
+    }
+
+    static void main ()
+    {
+        print (Conditional.max (a: 3, b: 5), Conditional.max (a: 5, b: 3))
+        print (Conditional.name (1), Conditional.name (2))
+        print (Conditional.first ([]), Conditional.first ([7]))
+        const int64? three = Conditional.half (6)
+        print (Conditional.orZero (three), Conditional.orZero (Conditional.half (5)))
+        String text = String.concat ("a", "b")
+        for (int64 i = 0; i < 4; ++i)
+        {
+            const String before = text
+            text = i % 2 == 0 ? String.concat (text, ".") : text
+            text = i == 3 ? before : text
+        }
+        print (text)
+        const uint8 small = text.byteLength > 2 ? 255 : 0
+        const bool isBoth = small > 9 ? text == "ab.." : false
+        print (small, isBoth, [small > 9 ? 1 : 2, 3].length)
+        const int64[] values = [4, 2]
+        const int64 biggest = (values[0] > values[1]
+            ? values[0]
+            : values[1])
+        print (biggest)
+
+        // 'null' on either side, where nothing else tells the type
+        const int64? five = 5
+        const bool isFive = biggest == 4
+        print ((isFive ? null : five) == null, (isFive ? five : null) == null)
+        print ((five != null ? five : null) == null, (five == null ? null : five) == null)
+        print ((isFive ? 3 : null) == null, (isFive ? null : text) == null)
+    }
+}

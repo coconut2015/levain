@@ -1,0 +1,25 @@
+class Bits
+{
+    static void types (const int64 a, const int32 b, const bool c, const float64 d)
+    {
+        const int64 mixed = a & b
+        const bool both = c & c
+        const bool either = c | c
+        const float64 real = d ^ d
+        const float64 turned = ~d
+        const int64 count = a << 1.5
+        const int32 shifted = a >> b
+        int64 value = a
+        value &= b
+        value <<= b
+        float64 number = d
+        number |= 1.0
+        const int64 longer = a > 0 ? a : b
+        const int64 kind = a ? 1 : 2
+        const int64? missing = null
+        const int64 present = missing == null ? missing : 0
+        const int64[] values = a > 0 ? [1] : [2]
+        print (mixed, both, either, real, turned, count, shifted, value, number)
+        print (longer, kind, present, values.length)
+    }
+}

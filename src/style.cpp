@@ -57,6 +57,9 @@ namespace levain
             bool m_inAssembly = false;
             std::string_view m_last;   // the word or symbol before
             bool m_lastIsUnary = false; // whether it belongs to the value after it
+            bool m_lastIsType = false;  // whether it ends a type
+            bool m_lastIsChoice = false; // whether it is the '?' or the ':' of 'a ? b : c'
+            std::vector<int> m_questions{0}; // '?' without a ':' so far, in each pair of brackets
             bool m_lastEndsHeader = false; // whether it is the ')' of a forall or exists
             std::vector<bool> m_headers;   // for each open bracket, whether it is such a header
 
@@ -174,7 +177,13 @@ namespace levain
                     return end;
                 }
                 static const std::set<std::string_view> LONG = {"++", "--", "==", "!=", "<=", ">=",
-                                                                "+=", "-=", "*=", "/=", "%=", "=>"};
+                                                                "+=", "-=", "*=", "/=", "%=", "=>",
+                                                                "&=", "|=", "^=", "<<", ">>"};
+                std::string_view three = line.substr (begin, 3);
+                if (three == "<<=" || three == ">>=")
+                {
+                    return begin + 3;
+                }
                 return LONG.count (line.substr (begin, 2)) != 0 ? begin + 2 : end;
             }
 
@@ -209,7 +218,7 @@ namespace levain
                 {
                     hasSmall = hasSmall || std::islower (static_cast<unsigned char> (c));
                 }
-                return BASIC.count (word) != 0 || word == "]" || word == "?" ||
+                return BASIC.count (word) != 0 ||
                        (std::isupper (static_cast<unsigned char> (word[0])) && hasSmall);
             }
 
@@ -218,13 +227,20 @@ namespace levain
             {
                 static const std::set<std::string_view> BINARY = {
                     "+", "-", "*", "/", "%", "=", "==", "!=", "<", ">",
-                    "<=", ">=", "+=", "-=", "*=", "/=", "%=", "=>"};
+                    "<=", ">=", "+=", "-=", "*=", "/=", "%=", "=>", "&", "|", "^",
+                    "<<", ">>", "&=", "|=", "^=", "<<=", ">>="};
                 bool isStep = word == "++" || word == "--";
-                bool isReference = word == "&" && !isFirst && isType (m_last);
-                bool isUnary = (word == "&" && !isReference) || word == "@" ||
+                bool isReference = word == "&" && !isFirst && m_lastIsType;
+                // the '?' of a type that can be null belongs to it, and that of 'a ? b : c' does not
+                bool isQuestion = word == "?" && (isFirst || !m_lastIsType);
+                bool isChoice = isQuestion || (word == ":" && m_questions.back () > 0);
+                bool isUnary = (word == "&" && !isReference && !endsValue (m_last)) ||
+                               word == "@" || word == "~" ||
                                (word == "-" && !endsValue (m_last)) ||
                                (isStep && !endsValue (m_last));
-                bool isLastBinary = BINARY.count (m_last) != 0 && !m_lastIsUnary;
+                bool isLastBinary =
+                    (BINARY.count (m_last) != 0 || m_lastIsChoice) && !m_lastIsUnary && m_last != "&";
+                isLastBinary = isLastBinary || (m_last == "&" && !m_lastIsUnary && !m_lastIsType);
                 std::string name (word);
                 std::string last (m_last);
                 if (isFirst)
@@ -235,6 +251,10 @@ namespace levain
                 {
                     // the operator of an annotation, as in @parallel (reduce: +), needs nothing
                     require (spaces == 0, position, "no space after '" + last + "'");
+                }
+                else if (isChoice)
+                {
+                    require (spaces == 1, position, "one space before '" + name + "' here");
                 }
                 else if (word == ")" || word == "]" || word == "," || word == ":" || word == ";" ||
                          word == "?" || isReference)
@@ -259,7 +279,8 @@ namespace levain
                     require (spaces == 1 || (last == "ensures" && spaces == 2), position,
                              "one space after '" + last + "'");
                 }
-                else if (word == "[" && last != "&" && (endsValue (m_last) || last == "?"))
+                else if (word == "[" && last != "&" && !isLastBinary &&
+                         (endsValue (m_last) || last == "?"))
                 {
                     require (spaces == 0, position, "no space before '['");
                 }
@@ -271,7 +292,7 @@ namespace levain
                 {
                     require (spaces == 0, position, "no space before '" + name + "' here");
                 }
-                else if (!isUnary && BINARY.count (word) != 0)
+                else if (!isUnary && !isReference && BINARY.count (word) != 0)
                 {
                     require (spaces == 1, position, "one space before '" + name + "'");
                 }
@@ -283,7 +304,12 @@ namespace levain
                 {
                     require (spaces == 1, position, "one space here");
                 }
+                bool endsType = isReference || (word == "?" && !isQuestion) ||
+                                (word == "]" ? m_last == "[" : isType (word));
+                m_questions.back () += isQuestion ? 1 : isChoice ? -1 : 0;
                 remember (word, isUnary);
+                m_lastIsType = endsType;
+                m_lastIsChoice = isChoice;
             }
 
             void
@@ -302,12 +328,14 @@ namespace levain
                 if (word == "(" || word == "[")
                 {
                     m_headers.push_back (word == "(" && (m_last == "forall" || m_last == "exists"));
+                    m_questions.push_back (0);
                     ++m_brackets;
                 }
                 else if (word == ")" || word == "]")
                 {
                     endsHeader = m_headers.back ();
                     m_headers.pop_back ();
+                    m_questions.pop_back ();
                     --m_brackets;
                 }
                 else if (word == "{")

@@ -24,6 +24,7 @@
  */
 
 #include <charconv>
+#include <cmath>
 #include <cookmem.h>
 #include <cstddef>
 #include <cstdint>
@@ -861,6 +862,84 @@ namespace lv
     negate (T value, int line)
     {
         return subtract<T> (0, value, line);
+    }
+
+    /** Shifts to the left, where the count is proved to be right. Bits that do not fit are dropped.
+     */
+    template <class T, class Count>
+    T
+    shiftLeft (T value, Count count)
+    {
+        return static_cast<T> (std::uint64_t (value) << count);
+    }
+
+    /** Shifts to the right, which keeps the sign. */
+    template <class T, class Count>
+    T
+    shiftRight (T value, Count count)
+    {
+        return static_cast<T> (value >> count);
+    }
+
+    template <class T, class Count>
+    void
+    checkShift (Count count, int line)
+    {
+        if (count < Count (0) || std::uint64_t (count) >= sizeof (T) * 8)
+        {
+            fault (line, "there are not so many bits to shift");
+        }
+    }
+
+    template <class T, class Count>
+    T
+    shiftLeft (T value, Count count, int line)
+    {
+        checkShift<T> (count, line);
+        return shiftLeft<T> (value, count);
+    }
+
+    template <class T, class Count>
+    T
+    shiftRight (T value, Count count, int line)
+    {
+        checkShift<T> (count, line);
+        return shiftRight<T> (value, count);
+    }
+
+    /** The highest or the lowest value of a type. */
+    template <class T>
+    T
+    getLimit (bool isHigh)
+    {
+        return isHigh ? std::numeric_limits<T>::max () : std::numeric_limits<T>::min ();
+    }
+
+    template <class T>
+    T
+    saturatingAdd (T left, T right)
+    {
+        T result;
+        return __builtin_add_overflow (left, right, &result) ? getLimit<T> (right >= T (0))
+                                                             : result;
+    }
+
+    template <class T>
+    T
+    saturatingSub (T left, T right)
+    {
+        T result;
+        return __builtin_sub_overflow (left, right, &result) ? getLimit<T> (right < T (0)) : result;
+    }
+
+    template <class T>
+    T
+    saturatingMul (T left, T right)
+    {
+        T result;
+        return __builtin_mul_overflow (left, right, &result)
+                   ? getLimit<T> ((left < T (0)) == (right < T (0)))
+                   : result;
     }
 
     template <class To, class From>

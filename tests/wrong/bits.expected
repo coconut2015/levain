@@ -1,0 +1,13 @@
+bits.lev:5:31: error: these have different types, int64 and int32; convert one, as in 'int64 (...)'
+bits.lev:6:29: error: '&' works on bits; write 'and'
+bits.lev:7:31: error: '|' works on bits; write 'or'
+bits.lev:8:32: error: '^' needs integers, and this is float64
+bits.lev:9:32: error: '~' needs an integer, and this is float64
+bits.lev:10:34: error: this is how many bits to shift, so it is an integer and not float64
+bits.lev:11:33: error: expected int32, but this is int64; convert it with 'int32 (...)'
+bits.lev:13:18: error: expected int64, but this is int32; convert it with 'int64 (...)'
+bits.lev:16:16: error: '|=' needs an integer
+bits.lev:17:32: error: these have different types, int64 and int32; convert one, as in 'int64 (...)'
+bits.lev:18:28: error: expected bool, but this is int64
+bits.lev:20:39: error: these have different types, int64? and int64
+bits.lev:21:34: error: '?:' is for numbers, bool and text, and this is int64[]; use 'if'

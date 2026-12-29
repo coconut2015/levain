@@ -561,8 +561,10 @@ namespace levain
                 open ();
                 std::string name = unique ("value");
                 bool isMoved = holdsPointers (target->type);
-                line ((isMoved ? "" : "const ") + typeOf (target->type) + " " + name + " = " +
-                      value (source, target->type) + ";");
+                // how many bits to shift can have a type of its own
+                const Type* type = op == "<<=" || op == ">>=" ? source->type : target->type;
+                line ((isMoved ? "" : "const ") + typeOf (type) + " " + name + " = " +
+                      value (source, type) + ";");
                 if (op == "=")
                 {
                     line (place (target) + " = " + (isMoved ? "std::move (" + name + ")" : name) +
@@ -571,8 +573,9 @@ namespace levain
                 else
                 {
                     line ("auto& target = " + place (target) + ";");
-                    line ("target = " + arithmetic (op.substr (0, 1), target->type, "target", name,
-                                                    node) + ";");
+                    line ("target = " +
+                          arithmetic (getOperator (node), target->type, "target", name, node) +
+                          ";");
                 }
                 close ();
             }
@@ -655,14 +658,16 @@ namespace levain
                 const Type* type = start->symbol->type;
                 std::string variable = "v_" + start->symbol->name;
                 std::string_view op = step->lexeme.text;
-                std::string next = value (step->lastChild, type);
+                // how many bits to shift can have a type of its own
+                const Type* by = op == "<<=" || op == ">>=" ? step->lastChild->type : type;
+                std::string next = value (step->lastChild, by);
                 if (op != "=")
                 {
                     // the value first, since it can change the variable
                     std::string name = unique ("value");
-                    next = "[&] () { const " + typeOf (type) + " " + name + " = " + next +
+                    next = "[&] () { const " + typeOf (by) + " " + name + " = " + next +
                            "; return " +
-                           arithmetic (op.substr (0, 1), type, variable, name, step) + "; }()";
+                           arithmetic (getOperator (step), type, variable, name, step) + "; }()";
                 }
                 open ();
                 emitLet (start);
@@ -973,6 +978,15 @@ namespace levain
                         return binary (node);
                     case NodeKind::Compare:
                         return compare (node);
+                    case NodeKind::Conditional:
+                    {
+                        const Node* first = node->firstChild->next;
+                        std::string text = "(" + value (node->firstChild) + " ? " +
+                                           value (first, node->type) + " : " +
+                                           value (node->lastChild, node->type) + ")";
+                        // a text of its own, since C++ would give a reference to one of the two
+                        return holdsPointers (node->type) ? typeOf (node->type) + " " + text : text;
+                    }
                     case NodeKind::Range:
                         return typeOf (node->type) + "{" + value (node->firstChild) + ", " +
                                value (node->lastChild) + ", " +
@@ -1084,6 +1098,10 @@ namespace levain
                 {
                     return "(!" + value (operand) + ")";
                 }
+                if (node->lexeme.text == "~")
+                {
+                    return "static_cast<" + typeOf (node->type) + "> (~" + value (operand) + ")";
+                }
                 if (operand->kind == NodeKind::Number)
                 {
                     return number (operand, true);
@@ -1107,12 +1125,18 @@ namespace levain
                 {
                     return "(" + left + " " + std::string (op) + " " + right + ")";
                 }
+                if (op == "<<" || op == ">>")
+                {
+                    return std::string ("lv::") + (op == "<<" ? "shiftLeft" : "shiftRight") + "<" +
+                           typeOf (type) + "> (" + left + ", " + right +
+                           (node->isProved ? "" : ", " + lineOf (node)) + ")";
+                }
                 if (node->isProved && op == "%")
                 {
                     // not with the operator of C++, which cannot divide the smallest number by -1
                     return "lv::remainder<" + typeOf (type) + "> (" + left + ", " + right + ")";
                 }
-                if (node->isProved)
+                if (node->isProved || isBitOperator (op))
                 {
                     return "static_cast<" + typeOf (type) + "> (" + left + " " + std::string (op) +
                            " " + right + ")";
@@ -1318,6 +1342,22 @@ namespace levain
                     return isTruncated ? "static_cast<" + type + "> (" + value (first) + ")"
                                        : "lv::convert<" + type + "> (" + value (first) + ", " +
                                              lineOf (node) + ")";
+                }
+                if (name == "multiplyAdd")
+                {
+                    const Node* second = first->next;
+                    return inOrder ({{first, value (first)},
+                                     {second, value (second)},
+                                     {second->next, value (second->next)}},
+                                    [&] (const std::vector<std::string>& texts)
+                                    { return "std::fma (" + join (texts) + ")"; });
+                }
+                if (name.compare (0, 10, "saturating") == 0)
+                {
+                    return inOrder (
+                        {{first, value (first)}, {first->next, value (first->next)}},
+                        [&] (const std::vector<std::string>& texts)
+                        { return "lv::" + name + "<" + type + "> (" + join (texts) + ")"; });
                 }
                 const char* op = name == "wrappingAdd"   ? "+"
                                  : name == "wrappingSub" ? "-"

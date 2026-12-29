@@ -1,0 +1,28 @@
+/// Bits, and a choice between two values.
+class Numbers
+{
+    // [bucket]
+    static const int64 bucketOf (const int64 hash)
+        ensures result >= 0 and result < 16
+    {
+        return (hash ^ (hash >> 32)) & 15
+    }
+    // [bucket end]
+
+    // [larger]
+    static const int64 larger (const int64 first, const int64 second)
+        ensures result == (first > second ? first : second)
+    {
+        if (first > second)
+        {
+            return first
+        }
+        return second
+    }
+    // [larger end]
+
+    static void main ()
+    {
+        print (Numbers.bucketOf (-77), Numbers.larger (first: 3, second: 4))
+    }
+}

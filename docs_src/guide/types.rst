@@ -37,10 +37,48 @@ Nothing is converted silently:
 ``int8 (count)`` is a *fault* if the number does not fit, and so is any result that
 is too large. A fault stops the program with a message. ``int8.truncate`` keeps the
 lowest bits instead, and ``int8.wrappingAdd (a, b)``, ``wrappingSub`` and
-``wrappingMul`` wrap around.
+``wrappingMul`` wrap around. ``int8.saturatingAdd (a, b)``, ``saturatingSub`` and
+``saturatingMul`` stop at the highest and the lowest value, so 100 + 100 is 127.
+
+``float32.multiplyAdd (a, b, c)`` is ``a * b + c``, rounded only once. The compiler
+never does that by itself.
 
 A literal takes the type that is needed. Without one it is an ``int64``, or a
 ``float64`` if it has a point.
+
+Bits
+----
+
+``a & b``, ``a | b``, ``a ^ b``, ``~a``, ``a << n`` and ``a >> n`` work on all integers.
+The result has the type of ``a``, and ``n`` can be any integer:
+
+.. literalinclude:: ../../tests/docs/numbers.lev
+   :start-after: // [bucket]
+   :end-before: // [bucket end]
+   :dedent: 4
+
+- **Only these operators drop bits.** ``x << 63`` is no fault, but ``x + 1`` is one if it does
+  not fit.
+- Shifting by a negative number, or by all the bits of the type or more, is a fault.
+- ``>>`` keeps the sign, so it rounds down: ``-7 >> 1`` is -4, and ``-7 / 2`` is -3.
+- Next to other operators they need parentheses, as in ``(a & b) == 0``.
+- The prover knows the result of a shift by a number, such as ``x >> 3``, and of ``&`` with a
+  number whose lowest bits are all set, such as ``x & 15``. Of anything else it knows only the
+  sign and the size.
+
+One of two values
+-----------------
+
+``a ? b : c`` is ``b`` if ``a`` is true, and otherwise ``c``. Only that side is evaluated. It
+is mostly for contracts, which are a single expression:
+
+.. literalinclude:: ../../tests/docs/numbers.lev
+   :start-after: // [larger]
+   :end-before: // [larger end]
+   :dedent: 4
+
+Both sides have the same type: a number, a ``bool`` or a text, or one of these that can be
+``null``. There is no ``?:`` inside of another one.
 
 Values that can be missing
 --------------------------

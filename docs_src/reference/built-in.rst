@@ -21,6 +21,11 @@ The functions of a type have pages of their own: :doc:`../library/string`,
      - The lowest bits of an integer
    * - ``int64.wrappingAdd (a, b)``, ...
      - ``a + b``, which wraps around. Also ``wrappingSub`` and ``wrappingMul``.
+   * - ``int64.saturatingAdd (a, b)``, ...
+     - ``a + b``, or the highest or lowest value if it does not fit. Also ``saturatingSub``
+       and ``saturatingMul``.
+   * - ``float64.multiplyAdd (a, b, c)``, ...
+     - ``a * b + c``, rounded once
    * - ``copy (x)``
      - A copy of a value and everything that it points to
    * - ``promote (x)``

@@ -1,0 +1,12 @@
+/// Shifting by all bits of a number is a fault, also after some that work.
+class ShiftFault
+{
+    static void main ()
+    {
+        const int32 value = 1
+        for (int8 count = 28; count < 40; ++count)
+        {
+            print (value << count)
+        }
+    }
+}

@@ -428,8 +428,7 @@ if (found.length < found.maxLength)
   has one constructor at most. A name always says which function runs, and it is also what `levain query` takes.
   Other ways to make an object get names, such as `File.open`. An `override` has the name of what it replaces.
 - For now, a `static` field has to be `const`. One that can change would be a global variable, such as a
-  singleton or a counter of objects. It waits for the design of threads, as "Not designed yet" explains.
-  Until then, what a program has only once is made in `main` and passed on.
+  counter of objects. A field of a singleton takes its place, as described below.
 - There is only `class`, and no `struct`. In C++ they differ in what is public by default, and here that is
   always written.
 
@@ -548,6 +547,50 @@ public class File : Closeable
 - `promote` of such an object is an error, like `copy`. The same holds for each class that has one as a field.
 - `close ()` cannot fail, since nobody could catch the error. What can fail comes before, such as
   `try file.flush ()`.
+
+### Singletons
+
+**Decided:** a function marked `@singleton` gives the one object of the whole program. It is made by the first call, and
+how that is set up is the work of the compiler:
+
+```
+public class Global
+{
+    int64 requests
+
+    @singleton
+    public static Global& getGlobal ()
+    {
+        return Global (requests: 0)
+    }
+}
+```
+
+The body runs once. Each later call gives the same object without running it.
+
+**Decided: it is global.** There is one object for the whole program, and not one for each thread, task or `@context`. If
+several threads make the first call at once, one of them makes the object and the others wait for it.
+
+**Decided: it always uses the global context**, which exists once and as long as the program, and never that of a
+`@context` block around the call. So the object, and all that it points to, lasts until the program ends. What is stored
+in it later from inside a `@context` block has to be promoted, as for any variable outside of the block.
+
+**Proposed:**
+
+- **It is a `static` function without parameters**, since only the first call would use them. Its result is a `Global&`,
+  or a `const Global&` if nobody can change the object.
+- **It is a hidden parameter of each function that uses it**, also through other functions. The compiler finds them, as
+  it finds what a function changes. So `const int64 count = Global.getGlobal ().requests` is a copy, and a name for a part
+  of the object cannot be used after a call that changes it. Without this rule, two calls would give two names for one
+  object that changes, and the proofs would be wrong.
+- `levain facts` shows which functions use and which change it. That keeps a global variable visible in a review.
+- **A singleton that needs itself while it is made** is an error when compiling, also through others.
+- If making it raises an error, the caller gets the error, and the next call tries again.
+- The prover knows the contract of the function about the object, and nothing about the values that others left in it.
+- The first call allocates, so none of them can be used where memory is not allowed.
+
+Threads can share one that is `const` without locks once it is made. **Open:** how they share one that changes. All of
+them use the same object, so each use needs a lock, and it has to be clear how long a thread holds it.
 
 ### Inheritance
 
@@ -777,7 +820,8 @@ const int64 result = Math.max (a: first, b: second)
 **Decided:**
 
 - `a > b ? a : b` is new. Both sides have the same type, and there is no `?:` inside of another one. It
-  is mostly for contracts, which are one expression.
+  is mostly for contracts, which are one expression. It is for numbers, `bool` and text. An object or an array would be
+  copied or shared, which has to be visible.
 
 ### What the prover knows about a loop
 
@@ -995,6 +1039,7 @@ Most of this table is so today. `a` and `b` are the two sides:
   value.
 - Mixed with other operators they need parentheses: `(a & b) == c`. In C++, `a & b == c` means
   `a & (b == c)`.
+- `x &= y` and the like exist for all of them except `~`. Two shifts in a row need parentheses too.
 - `&` in front of an argument is a mark, and between two values it is an operation. The parser can always tell.
 - The prover knows simple facts, as for `x & 15`. What it does not know is checked at run time.
 
@@ -1414,18 +1459,16 @@ has its own tables, so its parser has to show it again before any program is cha
   - Rounding is always written, as in `Decimal.divide (a, b, places: 2, rounding: HalfEven)`.
   - Formulas with money are the best reason to allow operators for number types of the standard library. That is
     still open, as for `int128`.
-- Threads, and with them singletons and other `static` fields that can change. Allowing them later breaks no
-  program, and taking them back would. The open question is where their memory comes from:
+- Threads, and with them singletons that change and are used by several threads.
+- **Decided: the global context has a simple mutex**, since each thread can allocate in it, for a singleton and for an
+  array that grows in one. The shared pool of CookMem 2.0 replaces it later. All other contexts belong to one thread and
+  stay without locks.
 
-  | Allocate from | What goes wrong |
-  |---|---|
-  | the thread that makes the object | the memory is gone when that thread ends |
-  | a context for each thread | each thread has its own object, so it is no singleton |
-  | one context for all | each allocation needs a lock |
+  **Proposed:** `main` gets a context of its own, next to the global one. Otherwise nearly every allocation of a program
+  without threads would take the mutex, for nothing.
 
-  An array also grows in the context that it was made in, so the same holds for each later change. One way
-  could be a context for the singleton alone, with one lock for both. It also has to be clear when it is
-  made: not before `main`, where C++ has no order, and not hidden in the first access, as in Java.
+  The mutex does not protect the counters of texts and arrays in that context. They would have to be atomic
+  there, or threads get a copy of what they read. That is open.
 - Calling C
 - Building with measured branches, as GCC and Clang can do, in place of writing in the source how likely a branch
   is

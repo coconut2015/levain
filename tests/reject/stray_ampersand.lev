@@ -2,6 +2,6 @@ class Test
 {
     static void f ()
     {
-        const int64 c = 6 & 3
+        const int64 c = 6 + & 3
     }
 }

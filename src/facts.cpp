@@ -368,6 +368,8 @@ namespace levain
                         return originsOf (node->firstChild);
                     case NodeKind::Array:
                         return originsOfAll (node->firstChild);
+                    case NodeKind::Conditional:
+                        return originsOfAll (node->firstChild->next);
                     case NodeKind::Call:
                         return originsOfCall (node);
                     default:
@@ -486,6 +488,8 @@ namespace levain
                 }
                 case NodeKind::Unary:
                 case NodeKind::Binary:
+                case NodeKind::Compare:
+                case NodeKind::Conditional:
                     for (const Node* child = node->firstChild; child != nullptr;
                          child = child->next)
                     {
