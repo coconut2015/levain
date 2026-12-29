@@ -777,7 +777,7 @@ public static T sum (const T[SIZE] values)
 
 ### Functions as arguments
 
-**Proposed:**
+**Decided:**
 
 ```
 template <T>
