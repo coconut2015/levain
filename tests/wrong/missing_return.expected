@@ -1,2 +1,2 @@
-missing_return.lev:1:4: error: 'f' can end without returning a value
-missing_return.lev:12:5: error: this statement is never reached
+missing_return.lev:3:24: error: 'MissingReturn.f' can end without returning a value
+missing_return.lev:14:9: error: this statement is never reached

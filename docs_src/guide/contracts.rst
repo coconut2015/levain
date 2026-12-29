@@ -31,16 +31,18 @@ In conditions
 
 .. code-block:: levain
 
-   ensures  to.balance == old(to.balance) + amount
-   ensures  forall i in 1..values.length: values[i - 1] <= values[i]
-   requires exists user in users: user.id == wanted
-   invariant forall v in visited(values): v <= best
+   ensures  to.balance == old (to.balance) + amount
+   ensures  forall (int64 i = 1; i < values.length; ++i) values[i - 1] <= values[i]
+   requires exists (const User user in users) user.id == wanted
+   invariant forall (const int64 v in visited (values)) v <= best
 
-- ``old(x)`` is the value of ``x`` when the function was called.
-- ``forall`` and ``exists`` go through a slice or a range.
-- ``visited(values)`` is the part of a slice that the ``for`` loop has already gone
+- ``old (x)`` is the value of ``x`` when the function was called.
+- ``forall`` and ``exists`` have the header of a ``for``. When they count, it is
+  always up by one, with ``<`` or ``<=``.
+- ``visited (values)`` is the part of an array that the ``for`` loop has already gone
   through.
-- An invariant can use the variable of a loop over a range: it is the number of
-  the next round.
+- An invariant can use the variable of a loop that counts. It is tested before the
+  condition of the loop, so after the last round the variable is already past the
+  end: ``invariant i <= count`` holds, and ``invariant i < count`` does not.
 
 A condition cannot print, change anything or fail.

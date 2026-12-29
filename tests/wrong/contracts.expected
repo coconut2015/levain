@@ -1,6 +1,6 @@
-contracts.lev:2:14: error: there is nothing named 'result'
-contracts.lev:3:14: error: 'old' only works in 'ensures'
-contracts.lev:4:18: error: 'result' does not exist before the call
-contracts.lev:5:36: error: 'i' does not exist before the call
-contracts.lev:6:14: error: expected bool, but this is i64
-contracts.lev:8:18: error: 'visited' only works in an 'invariant', with the slice that its loop goes through
+contracts.lev:4:18: error: there is nothing named 'result'
+contracts.lev:5:18: error: 'old' only works in 'ensures'
+contracts.lev:6:22: error: 'result' does not exist before the call
+contracts.lev:7:55: error: 'i' does not exist before the call
+contracts.lev:8:18: error: expected bool, but this is int64
+contracts.lev:10:30: error: 'visited' only works in an 'invariant', with the array that its loop goes through

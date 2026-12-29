@@ -1,33 +1,39 @@
 File
-  Function main
+  Class ChangedArguments
     Annotations
-    Parameters
-    Result
-    Contracts
-    Block
-      CallStatement
-        Call
-          Name transfer
-          Argument from
-            Name ada (&)
-          Argument to
-            Index (&)
-              Member accounts
-                Index
-                  Name banks
-                  Number 0
-              Name i
-          Argument amount
-            Number 30
-      CallStatement
-        Call
-          Name sort
-          Name values (&)
-      Let next
-        Binary +
-          Number 1
+    Function main static
+      Annotations
+      Parameters
+      Result
+      Contracts
+      Block
+        CallStatement
           Call
-            Name step
-            Name counter (&)
-            Argument by
-              Number 2
+            Member transfer
+              TypeName ChangedArguments
+            Argument from
+              Name ada (&)
+            Argument to
+              Index (&)
+                Member accounts
+                  Index
+                    Name banks
+                    Number 0
+                Name i
+            Argument amount
+              Number 30
+        CallStatement
+          Call
+            Member sort
+              TypeName ChangedArguments
+            Name values (&)
+        Let next const
+          TypeName int64
+          Binary +
+            Number 1
+            Call
+              Member step
+                TypeName ChangedArguments
+              Name counter (&)
+              Argument by
+                Number 2

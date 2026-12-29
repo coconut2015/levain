@@ -1,42 +1,45 @@
-fn change(first: mut [i64], second: [i64])
+class Pair
 {
-    first[0] = second[0]
+    int64 left
+    int64 right
 }
 
-fn f(values: [i64], mine: mut [i64]) -> [i64]
+class Aliases
 {
-    let mut a = values
-    let mut b = copy(values)
-    let c = b
-    change(first: &b, second: b)
-    change(first: &values, second: b)
-    return mine
-}
-
-struct Pair
-{
-    left: i64
-    right: i64
-}
-
-fn swap(left: mut i64, right: mut i64)
-{
-    let old_left = left
-    left = right
-    right = old_left
-}
-
-fn g()
-{
-    let mut n = 1
-    swap(left: &n, right: &n)
-    for value in [1, 2]
+    static void change (int64[] first, const int64[] second)
     {
-        print(value)
+        first[0] = second[0]
     }
-    let mut values = [1, 2]
-    for value in values
+
+    static int64[] f (const int64[] values, int64[] mine)
     {
-        values[0] = value
+        int64[] a = values
+        int64[] b = copy (values)
+        const int64[] c = b
+        Aliases.change (first: &b, second: b)
+        Aliases.change (first: &values, second: b)
+        return mine
+    }
+
+    static void swap (int64 left, int64 right)
+    {
+        const int64 oldLeft = left
+        left = right
+        right = oldLeft
+    }
+
+    static void g ()
+    {
+        int64 n = 1
+        Aliases.swap (left: &n, right: &n)
+        for (const int64 value in [1, 2])
+        {
+            print (value)
+        }
+        int64[] values = [1, 2]
+        for (const int64 value in values)
+        {
+            values[0] = value
+        }
     }
 }

@@ -1,12 +1,15 @@
-fn main()
+class FinallyOnFault
 {
-    try
+    static void main ()
     {
-        let values = [1]
-        print(values[1])
-    }
-    finally
-    {
-        print("cleaned up")
+        try
+        {
+            const int64[] values = [1]
+            print (values[1])
+        }
+        finally
+        {
+            print ("cleaned up")
+        }
     }
 }

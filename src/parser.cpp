@@ -16,6 +16,7 @@
 #include "parser.hpp"
 
 #include "grammar.hpp"
+#include "style.hpp"
 
 namespace levain
 {
@@ -24,5 +25,6 @@ namespace levain
     {
         Grammar grammar (tree);
         grammar.yyParse ();
+        checkStyle (tree.getSource ());
     }
 }

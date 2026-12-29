@@ -1,27 +1,31 @@
-struct Account
+class Account
 {
-    id: u64
-    balance: i64
+    const uint64 id
+    int64 balance
 }
 
-const MAX_BALANCE: i64 = 1_000_000
-
-fn transfer(from: mut Account, to: mut Account, amount: i64)
-    requires 0 < amount <= from.balance
-    requires 0 <= to.balance
-    requires amount <= MAX_BALANCE - to.balance
-    ensures  from.balance == old(from.balance) - amount
-    ensures  to.balance == old(to.balance) + amount
-    never faults
+class Bank
 {
-    from.balance -= amount
-    to.balance += amount
-}
+    static const int64 MAX_BALANCE = 1_000_000
 
-fn main()
-{
-    let mut ada = Account(id: 1, balance: 100)
-    let mut bob = Account(id: 2, balance: 5)
-    transfer(from: &ada, to: &bob, amount: 30)
-    transfer(from: &bob, to: &ada, amount: 35)
+    static void transfer (Account from, Account to, const int64 amount)
+        requires 0 < amount
+        requires amount <= from.balance
+        requires 0 <= to.balance
+        requires amount <= MAX_BALANCE - to.balance
+        ensures from.balance == old (from.balance) - amount
+        ensures to.balance == old (to.balance) + amount
+        never faults
+    {
+        from.balance -= amount
+        to.balance += amount
+    }
+
+    static void main ()
+    {
+        Account ada = Account (id: 1, balance: 100)
+        Account bob = Account (id: 2, balance: 5)
+        Bank.transfer (from: &ada, to: &bob, amount: 30)
+        Bank.transfer (from: &bob, to: &ada, amount: 35)
+    }
 }

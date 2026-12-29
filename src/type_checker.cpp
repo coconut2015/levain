@@ -35,12 +35,12 @@ namespace levain
         public:
             explicit TypeChecker (Program& program)
                 : m_program (program)
-                , m_i64 (program.getBasicType ("i64"))
-                , m_f64 (program.getBasicType ("f64"))
+                , m_i64 (program.getBasicType ("int64"))
+                , m_f64 (program.getBasicType ("float64"))
                 , m_bool (program.getBasicType ("bool"))
-                , m_str (program.getBasicType ("str"))
+                , m_str (program.getBasicType ("String"))
                 , m_nothing (program.getBasicType ("nothing"))
-                , m_none (program.getBasicType ("none"))
+                , m_none (program.getBasicType ("null"))
             {
             }
 
@@ -49,42 +49,47 @@ namespace levain
             {
                 const Node* root = m_program.getTree ().getRoot ();
                 for (const char* name : {"print", "copy", "promote", "old", "visited", "array",
-                                         "append", "memory_used", "wrapping_add", "wrapping_sub",
-                                         "wrapping_mul"})
+                                         "append", "contains", "concat", "memoryUsed",
+                                         "wrappingAdd", "wrappingSub", "wrappingMul", "convert",
+                                         "truncate"})
                 {
-                    m_globals[name] = m_program.addSymbol (SymbolKind::Builtin, name, nullptr);
+                    m_builtins[name] = m_program.addSymbol (SymbolKind::Builtin, name, nullptr);
                 }
                 for (Node* node = root->firstChild; node != nullptr; node = node->next)
                 {
                     attempt ([&] { declare (node); });
                 }
+                std::vector<Symbol*> classes;
                 for (Node* node = root->firstChild; node != nullptr; node = node->next)
                 {
-                    if (node->kind == NodeKind::Struct && node->symbol != nullptr)
+                    if (node->symbol != nullptr)
                     {
-                        resolveFields (node->symbol);
+                        classes.push_back (node->symbol);
+                        resolveMembers (node->symbol);
                     }
                 }
-                for (Node* node = root->firstChild; node != nullptr; node = node->next)
+                for (Symbol* symbol : classes)
                 {
-                    if (node->kind == NodeKind::Struct && node->symbol != nullptr)
-                    {
-                        attempt ([&] { orderStruct (node->symbol); });
-                    }
+                    attempt ([&] { orderClass (symbol); });
                 }
                 if (!m_program.diagnostics.empty ())
                 {
                     return;
                 }
-                for (Node* node = root->firstChild; node != nullptr; node = node->next)
+                for (Symbol* symbol : classes)
                 {
-                    if (node->kind == NodeKind::Const)
+                    m_class = symbol;
+                    for (Node* node = symbol->node->firstChild->next; node != nullptr;
+                         node = node->next)
                     {
-                        attempt ([&] { checkConstant (node); });
-                    }
-                    else if (node->kind == NodeKind::Function)
-                    {
-                        attempt ([&] { resolveSignature (node->symbol); });
+                        if (node->kind == NodeKind::Const)
+                        {
+                            attempt ([&] { checkConstant (node); });
+                        }
+                        else if (node->kind == NodeKind::Function)
+                        {
+                            attempt ([&] { resolveSignature (node->symbol); });
+                        }
                     }
                 }
                 if (!m_program.diagnostics.empty ())
@@ -94,6 +99,14 @@ namespace levain
                 for (Symbol* function : m_program.functions)
                 {
                     checkFunction (function);
+                }
+                // whether something changes is only clear if everything else is right
+                if (m_program.diagnostics.empty ())
+                {
+                    for (Symbol* symbol : classes)
+                    {
+                        requireConstFields (symbol);
+                    }
                 }
             }
 
@@ -114,10 +127,14 @@ namespace levain
             const Type* m_str;
             const Type* m_nothing;
             const Type* m_none;
-            Scope m_globals;
+            Scope m_classes;
+            Scope m_builtins;
+            Symbol* m_class = nullptr; // whose code is checked
+            std::set<const Symbol*> m_changed; // variables and fields that something changes
+            std::vector<Symbol*> m_locals;
             std::vector<Scope> m_scopes;
             std::set<Symbol*> m_present; // optional variables that are known to have a value
-            std::map<Symbol*, int> m_structState;
+            std::map<Symbol*, int> m_classState;
             std::vector<Loop> m_loops;
             /** Variables that can change and whose elements are returned, and where. */
             std::vector<std::pair<const Node*, const Symbol*>> m_returned;
@@ -174,27 +191,18 @@ namespace levain
             void
             declare (Node* node)
             {
-                SymbolKind kind = node->kind == NodeKind::Function ? SymbolKind::Function
-                                  : node->kind == NodeKind::Struct ? SymbolKind::Struct
-                                                                   : SymbolKind::Constant;
                 std::string name (node->lexeme.text);
-                if (m_program.getBasicType (name) != nullptr || m_globals.count (name) != 0)
+                if (m_program.getBasicType (name) != nullptr || name == "Memory" ||
+                    m_classes.count (name) != 0)
                 {
                     fail (node, "there is already something named '" + name + "'");
                 }
-                Symbol* symbol = m_program.addSymbol (kind, name, node);
+                Symbol* symbol = m_program.addSymbol (SymbolKind::Class, name, node);
                 node->symbol = symbol;
-                m_globals[name] = symbol;
-                if (kind == SymbolKind::Function)
-                {
-                    m_program.functions.push_back (symbol);
-                }
-                if (kind == SymbolKind::Struct)
-                {
-                    Type type{TypeKind::Struct, name};
-                    type.symbol = symbol;
-                    symbol->type = m_program.getType (type);
-                }
+                m_classes[name] = symbol;
+                Type type{TypeKind::Class, name};
+                type.symbol = symbol;
+                symbol->type = m_program.getType (type);
                 checkAnnotations (node, node->firstChild);
             }
 
@@ -209,12 +217,13 @@ namespace levain
                     }
                     std::string_view name = node->lexeme.text;
                     bool isBlock = owner->kind == NodeKind::Block;
-                    bool isLoop = owner->kind == NodeKind::For || owner->kind == NodeKind::While;
-                    if (name == "error" && owner->kind == NodeKind::Struct)
+                    bool isLoop = owner->kind == NodeKind::For || owner->kind == NodeKind::Count ||
+                                  owner->kind == NodeKind::While;
+                    if (name == "error" && owner->kind == NodeKind::Class)
                     {
                         owner->symbol->isError = true;
                     }
-                    else if (name == "no_alloc" &&
+                    else if (name == "noAlloc" &&
                              (owner->kind == NodeKind::Function || isBlock || isLoop))
                     {
                         // checkEffects () enforces it
@@ -225,7 +234,7 @@ namespace levain
                             node->firstChild->kind != NodeKind::String)
                         {
                             fail (node, "'@unproven' needs a reason, such as "
-                                        "@unproven(\"vendor library\")");
+                                        "@unproven (\"vendor library\")");
                         }
                     }
                     else if (name == "context" && isBlock)
@@ -251,7 +260,7 @@ namespace levain
                     argument->lexeme.text != "limit" ||
                     argument->firstChild->kind != NodeKind::Size)
                 {
-                    fail (annotation, "write the limit of a context as @context(limit: 64MB)");
+                    fail (annotation, "write the limit of a context as @context (limit: 64MB)");
                 }
                 std::string_view size = argument->firstChild->lexeme.text;
                 std::uint32_t number = 0;
@@ -264,7 +273,7 @@ namespace levain
             }
 
             void
-            resolveFields (Symbol* symbol)
+            resolveMembers (Symbol* symbol)
             {
                 for (Node* node = symbol->node->firstChild->next; node != nullptr;
                      node = node->next)
@@ -272,25 +281,63 @@ namespace levain
                     attempt (
                         [&]
                         {
-                            checkAnnotations (node, node->firstChild);
                             std::string name (node->lexeme.text);
-                            if (symbol->findField (name) != nullptr)
+                            if (symbol->findField (name) != nullptr ||
+                                symbol->members.count (name) != 0)
                             {
-                                fail (node, "there is already a field named '" + name + "'");
+                                fail (node, "there is already something named '" + name +
+                                                "' in '" + symbol->name + "'");
                             }
-                            Symbol* field =
-                                m_program.addSymbol (SymbolKind::Variable, name, node);
-                            symbol->fields.push_back (field);
-                            field->type = resolveType (node->firstChild->next);
+                            if (node->kind == NodeKind::Field)
+                            {
+                                addField (symbol, node);
+                                return;
+                            }
+                            bool isFunction = node->kind == NodeKind::Function;
+                            Symbol* member = m_program.addSymbol (
+                                isFunction ? SymbolKind::Function : SymbolKind::Constant,
+                                symbol->name + "." + name, node);
+                            member->owner = symbol;
+                            symbol->members[name] = member;
+                            node->symbol = member;
+                            if (isFunction)
+                            {
+                                m_program.functions.push_back (member);
+                            }
+                            checkAnnotations (node, node->firstChild);
                         });
                 }
             }
 
-            // C++ needs a struct after those that it contains
             void
-            orderStruct (Symbol* symbol)
+            addField (Symbol* symbol, Node* node)
             {
-                int& state = m_structState[symbol];
+                checkAnnotations (node, node->firstChild);
+                Symbol* field = m_program.addSymbol (SymbolKind::Variable,
+                                                     std::string (node->lexeme.text), node);
+                field->isMutable = !node->isConst;
+                symbol->fields.push_back (field);
+                field->type = resolveType (node->firstChild->next);
+            }
+
+            void
+            requireConstFields (const Symbol* symbol)
+            {
+                for (const Symbol* field : symbol->fields)
+                {
+                    if (field->isMutable && !field->node->isPublic && m_changed.count (field) == 0)
+                    {
+                        report (field->node, "nothing changes '" + field->name +
+                                                 "', so it has to be 'const'");
+                    }
+                }
+            }
+
+            // C++ needs a class after those that it contains
+            void
+            orderClass (Symbol* symbol)
+            {
+                int& state = m_classState[symbol];
                 if (state == 2)
                 {
                     return;
@@ -298,7 +345,7 @@ namespace levain
                 if (state == 1)
                 {
                     fail (symbol->node, "'" + symbol->name +
-                                            "' contains itself; use a slice for the inner ones");
+                                            "' contains itself; use an array for the inner ones");
                 }
                 state = 1;
                 for (const Symbol* field : symbol->fields)
@@ -308,18 +355,18 @@ namespace levain
                     {
                         type = type->element;
                     }
-                    if (type != nullptr && type->is (TypeKind::Struct))
+                    if (type != nullptr && type->is (TypeKind::Class))
                     {
-                        orderStruct (type->symbol);
+                        orderClass (type->symbol);
                     }
                     if (symbol->isError && field->type != nullptr && holdsSlices (field->type))
                     {
                         fail (field->node, "an error outlives the memory of its function, so it "
-                                           "cannot hold a slice");
+                                           "cannot hold an array");
                     }
                 }
-                m_structState[symbol] = 2;
-                m_program.structs.push_back (symbol);
+                m_classState[symbol] = 2;
+                m_program.classes.push_back (symbol);
             }
 
             const Type*
@@ -348,8 +395,8 @@ namespace levain
                 {
                     return basic;
                 }
-                auto found = m_globals.find (name);
-                if (found == m_globals.end () || found->second->kind != SymbolKind::Struct)
+                auto found = m_classes.find (name);
+                if (found == m_classes.end ())
                 {
                     fail (node, "there is no type named '" + std::string (name) + "'");
                 }
@@ -364,7 +411,7 @@ namespace levain
                 if (!type->is (TypeKind::Int) && !type->is (TypeKind::Float) &&
                     !type->is (TypeKind::Bool) && !type->is (TypeKind::Str))
                 {
-                    fail (typeNode, "a constant is a number, a bool or a str");
+                    fail (typeNode, "a constant is a number, a bool or a String");
                 }
                 Node* value = typeNode->next;
                 requireConstant (value);
@@ -372,7 +419,7 @@ namespace levain
                 if (type == m_str && value->kind != NodeKind::String &&
                     value->kind != NodeKind::Name)
                 {
-                    fail (value, "a constant str is a literal");
+                    fail (value, "a constant String is a literal");
                 }
                 // only now, so that a constant can use only those before it
                 node->symbol->type = type;
@@ -411,34 +458,60 @@ namespace levain
                     Symbol* symbol = m_program.addSymbol (SymbolKind::Variable, name, node);
                     symbol->isParameter = true;
                     node->symbol = symbol;
-                    Node* type = node->firstChild->next;
-                    if (type->kind == NodeKind::Mutable)
-                    {
-                        symbol->isMutable = true;
-                        type = type->firstChild;
-                    }
-                    symbol->type = resolveType (type);
+                    symbol->isMutable = !node->isConst;
+                    symbol->type = resolveType (node->firstChild->next);
                     function->parameters.push_back (symbol);
                 }
                 Node* result = parameters->next;
                 function->type =
                     result->firstChild == nullptr ? m_nothing : resolveType (result->firstChild);
-                if (function->name == "main" &&
-                    (!function->parameters.empty () || function->type != m_nothing))
+                if (isPlain (function->type) && !result->isConst)
                 {
-                    fail (function->node, "'main' takes no parameters and returns nothing");
+                    fail (result, "nobody can change this result, so write 'const " +
+                                      function->type->name + "'");
                 }
+                if (function->node->isStatic && function->node->lexeme.text == "main")
+                {
+                    if (!function->parameters.empty () || function->type != m_nothing)
+                    {
+                        fail (function->node, "'main' takes no parameters and returns nothing");
+                    }
+                    for (const Symbol* other : m_program.functions)
+                    {
+                        if (other->isMain)
+                        {
+                            fail (function->node, "there is already a program, '" + other->name +
+                                                      "'");
+                        }
+                    }
+                    function->isMain = true;
+                }
+            }
+
+            /** Whether a type has no parts that could change, such as a number or a text. */
+            static bool
+            isPlain (const Type* type)
+            {
+                if (type->is (TypeKind::Optional))
+                {
+                    type = type->element;
+                }
+                return type->is (TypeKind::Bool) || type->is (TypeKind::Int) ||
+                       type->is (TypeKind::Float) || type->is (TypeKind::Str);
             }
 
             void
             checkFunction (Symbol* function)
             {
                 m_function = function;
+                m_class = function->owner;
+                m_locals.clear ();
                 m_context = 0;
                 m_loopDepth = 0;
                 m_present.clear ();
                 m_returned.clear ();
                 m_scopes.assign (1, Scope ());
+                std::size_t mistakes = m_program.diagnostics.size ();
                 for (Symbol* parameter : function->parameters)
                 {
                     attempt ([&] { addToScope (parameter); });
@@ -449,7 +522,6 @@ namespace levain
                     attempt ([&] { checkContract (node); });
                 }
                 Node* body = contracts->next;
-                std::size_t mistakes = m_program.diagnostics.size ();
                 bool ends = checkBlock (body, body->firstChild);
                 // a statement with a mistake may be the one that returns
                 if (!ends && function->type != m_nothing &&
@@ -457,6 +529,38 @@ namespace levain
                 {
                     report (function->node,
                             "'" + function->name + "' can end without returning a value");
+                }
+                if (m_program.diagnostics.size () == mistakes)
+                {
+                    requireConst (function);
+                }
+            }
+
+            // what never changes says so, except where a later version may change it
+            void
+            requireConst (const Symbol* function)
+            {
+                for (const Symbol* parameter : function->parameters)
+                {
+                    if (function->node->isPublic || !parameter->isMutable ||
+                        m_changed.count (parameter) != 0)
+                    {
+                        continue;
+                    }
+                    report (parameter->node,
+                            parameter->name == "this"
+                                ? "'" + function->name + "' does not change its object, so write "
+                                                         "'const' after the ')'"
+                                : "nothing changes '" + parameter->name +
+                                      "', so it has to be 'const'");
+                }
+                for (const Symbol* local : m_locals)
+                {
+                    if (local->isMutable && m_changed.count (local) == 0)
+                    {
+                        report (local->node, "nothing changes '" + local->name +
+                                                 "', so it has to be 'const'");
+                    }
                 }
             }
 
@@ -505,9 +609,9 @@ namespace levain
             resolveError (Node* node)
             {
                 const Type* type = resolveType (node);
-                if (!type->is (TypeKind::Struct) || !type->symbol->isError)
+                if (!type->is (TypeKind::Class) || !type->symbol->isError)
                 {
-                    fail (node, "'" + type->name + "' is not an error; mark the struct '@error'");
+                    fail (node, "'" + type->name + "' is not an error; mark the class '@error'");
                 }
                 return type->symbol;
             }
@@ -539,8 +643,7 @@ namespace levain
                         return found->second;
                     }
                 }
-                auto found = m_globals.find (name);
-                return found == m_globals.end () ? nullptr : found->second;
+                return nullptr;
             }
 
             // a variable without a type comes from a statement that has a mistake
@@ -615,10 +718,10 @@ namespace levain
                             fail (node, "a 'finally' block cannot let an error escape");
                         }
                         const Type* type = infer (node->firstChild, nullptr);
-                        if (!type->is (TypeKind::Struct) || !type->symbol->isError)
+                        if (!type->is (TypeKind::Class) || !type->symbol->isError)
                         {
                             fail (node, "'" + type->name +
-                                            "' is not an error; mark the struct '@error'");
+                                            "' is not an error; mark the class '@error'");
                         }
                         return true;
                     }
@@ -634,6 +737,9 @@ namespace levain
                     case NodeKind::For:
                         checkFor (node);
                         return false;
+                    case NodeKind::Count:
+                        checkCount (node);
+                        return false;
                     case NodeKind::While:
                         checkWhile (node);
                         return false;
@@ -641,8 +747,6 @@ namespace levain
                         return checkTry (node);
                     case NodeKind::Block:
                         return checkInnerBlock (node);
-                    case NodeKind::Use:
-                        unsupported (node, "'use'");
                     case NodeKind::Assembly:
                         unsupported (node, "'@asm'");
                     default:
@@ -653,37 +757,14 @@ namespace levain
             void
             checkLet (Node* node)
             {
-                Node* child = node->firstChild;
-                bool isMutable = child->kind == NodeKind::Mutable;
-                if (isMutable)
-                {
-                    child = child->next;
-                }
+                Node* child = node->firstChild->next;
+                bool isMutable = !node->isConst;
                 const Type* type = nullptr;
                 try
                 {
-                    if (child->next != nullptr)
-                    {
-                        type = resolveType (child);
-                        child = child->next;
-                        expect (child, type);
-                    }
-                    else
-                    {
-                        type = infer (child, nullptr);
-                    }
-                    if (type == m_nothing)
-                    {
-                        fail (child, "this call returns nothing");
-                    }
-                    if (type == m_none)
-                    {
-                        fail (child, "the type is not clear; write it, as in 'let x: i64? = none'");
-                    }
-                    if (type->is (TypeKind::Range))
-                    {
-                        unsupported (child, "a range in a variable");
-                    }
+                    type = resolveType (node->firstChild);
+                    expect (child, type);
+                    requireCopy (child, isMutable);
                     if (isMutable && holdsSlices (type) && !isFresh (child))
                     {
                         fail (child, "a variable that can change needs elements of its own; "
@@ -697,7 +778,7 @@ namespace levain
                     addVariable (node, nullptr, isMutable, 0);
                     throw;
                 }
-                addVariable (node, type, isMutable, regionOf (child));
+                m_locals.push_back (addVariable (node, type, isMutable, regionOf (child)));
             }
 
             void
@@ -707,6 +788,10 @@ namespace levain
                 Node* value = target->next;
                 const Type* type = infer (target, nullptr);
                 Symbol* root = requireMutable (target);
+                if (target->kind == NodeKind::Name && root->name == "this")
+                {
+                    fail (target, "an object cannot be replaced from inside; change its fields");
+                }
                 if (node->lexeme.text != "=")
                 {
                     if (!type->is (TypeKind::Int) && !type->is (TypeKind::Float))
@@ -733,6 +818,7 @@ namespace levain
                     throw;
                 }
                 m_hasTarget = false;
+                requireCopy (value, true);
                 if (!holdsPointers (type))
                 {
                     return;
@@ -753,12 +839,47 @@ namespace levain
                 while (target->kind == NodeKind::Member || target->kind == NodeKind::Index)
                 {
                     target = target->firstChild;
-                    if (target->type->is (TypeKind::Struct) && target->type->symbol->isError &&
+                    if (target->type->is (TypeKind::Class) && target->type->symbol->isError &&
                         regionOf (value) != STATIC_REGION)
                     {
                         fail (value, "an error outlives the memory of its function, so its "
                                      "text has to be a literal");
                     }
+                }
+            }
+
+            /**
+             * Checks that an object gets a second place only with 'copy', if one of the two can
+             * change. Then the copy and its cost can be seen.
+             */
+            void
+            requireCopy (const Node* node, bool targetChanges)
+            {
+                node = valueOf (node);
+                const Node* child = nullptr;
+                if (node->kind == NodeKind::Array)
+                {
+                    child = node->firstChild;
+                }
+                if (node->kind == NodeKind::Call && node->symbol->kind == SymbolKind::Class)
+                {
+                    child = node->firstChild->next;
+                }
+                for (; child != nullptr; child = child->next)
+                {
+                    requireCopy (child, targetChanges);
+                }
+                const Type* type = node->type;
+                if (type->is (TypeKind::Optional))
+                {
+                    type = type->element;
+                }
+                bool isPlace = node->kind == NodeKind::Name || node->kind == NodeKind::Member ||
+                               node->kind == NodeKind::Index;
+                if (isPlace && type->is (TypeKind::Class) &&
+                    (targetChanges || getRoot (node)->isMutable))
+                {
+                    fail (node, "this copies an object, so write 'copy (...)'");
                 }
             }
 
@@ -816,6 +937,14 @@ namespace levain
                 {
                     fail (value, "this value is released at the end of its context, before the "
                                  "caller gets it; use 'promote' to keep it");
+                }
+                // a variable of this function is handed over, and anything else stays where it is
+                const Node* place = valueOf (value);
+                if (place->kind != NodeKind::Name ||
+                    std::find (m_locals.begin (), m_locals.end (), place->symbol) ==
+                        m_locals.end ())
+                {
+                    requireCopy (value, true);
                 }
                 if (holdsSlices (m_function->type))
                 {
@@ -884,29 +1013,61 @@ namespace levain
                 Node* body = invariants->next;
                 checkAnnotations (node, annotations);
                 const Type* type = infer (values, nullptr);
-                if (!type->is (TypeKind::Slice) && !type->is (TypeKind::Range))
+                if (!type->is (TypeKind::Slice))
                 {
-                    fail (values, "a 'for' loop needs a slice or a range, and this is " +
-                                      type->name);
+                    fail (values, "this loop needs an array, and this is " + type->name);
                 }
+                requireElementType (node, type->element);
                 m_loops.push_back (Loop{values->kind == NodeKind::Name ? values->symbol : nullptr,
                                          findMutableSlices (values)});
                 m_scopes.emplace_back ();
-                // the next number of a range exists before the round, but the next element may not
-                if (type->is (TypeKind::Slice))
-                {
-                    checkInvariants (invariants);
-                }
+                // the next element may not exist
+                checkInvariants (invariants);
                 attempt ([&] { addVariable (node, type->element, false, regionOf (values)); });
-                if (type->is (TypeKind::Range))
-                {
-                    checkInvariants (invariants);
-                }
                 ++m_loopDepth;
                 checkBlock (body, body->firstChild);
                 --m_loopDepth;
                 m_scopes.pop_back ();
                 m_loops.pop_back ();
+            }
+
+            // the type that is written has to be that of the elements
+            void
+            requireElementType (const Node* node, const Type* element)
+            {
+                const Type* type = resolveType (node->declaredType);
+                if (type != element)
+                {
+                    fail (node->declaredType,
+                          "the elements are " + element->name + ", and not " + type->name);
+                }
+            }
+
+            void
+            checkCount (Node* node)
+            {
+                Node* start = node->firstChild->next;
+                Node* condition = start->next;
+                Node* step = condition->next;
+                Node* invariants = step->next;
+                Node* body = invariants->next;
+                checkAnnotations (node, node->firstChild);
+                m_scopes.emplace_back ();
+                attempt (
+                    [&]
+                    {
+                        checkLet (start);
+                        expect (condition, m_bool);
+                        checkInvariants (invariants);
+                        ++m_loopDepth;
+                        std::set<Symbol*> present = m_present;
+                        addPresent (condition, true);
+                        checkBlock (body, body->firstChild);
+                        m_present = present;
+                        --m_loopDepth;
+                        checkAssign (step);
+                    });
+                m_scopes.pop_back ();
             }
 
             void
@@ -1021,7 +1182,7 @@ namespace levain
                     case NodeKind::TryCall:
                         return regionOf (node->firstChild);
                     case NodeKind::Call:
-                        if (node->symbol->kind == SymbolKind::Struct)
+                        if (node->symbol->kind == SymbolKind::Class)
                         {
                             int region = STATIC_REGION;
                             for (const Node* child = node->firstChild->next; child != nullptr;
@@ -1066,7 +1227,7 @@ namespace levain
                 {
                     return false;
                 }
-                if (node->symbol->kind == SymbolKind::Struct)
+                if (node->symbol->kind == SymbolKind::Class)
                 {
                     return areFresh (node->firstChild->next);
                 }
@@ -1195,21 +1356,52 @@ namespace levain
                 }
             }
 
+            /** Whether an expression is a variable, or a field that belongs to one. */
+            static bool
+            isPath (const Node* node)
+            {
+                while (node->kind == NodeKind::Member)
+                {
+                    node = node->firstChild;
+                }
+                return node->kind == NodeKind::Name;
+            }
+
             /** Checks that a place can be assigned to, and returns its variable. */
             Symbol*
             requireMutable (const Node* place)
             {
                 const Node* node = place;
                 bool isElement = false;
+                std::vector<const Symbol*> path;
                 while (node->kind == NodeKind::Member || node->kind == NodeKind::Index)
                 {
                     if (node->kind == NodeKind::Index)
                     {
-                        if (node->firstChild->kind != NodeKind::Name)
+                        if (node->firstChild->type->is (TypeKind::Str))
                         {
-                            unsupported (place, "changing an element of anything but a variable");
+                            fail (place, "a text cannot change");
+                        }
+                        if (!isPath (node->firstChild))
+                        {
+                            unsupported (place, "changing an element of an array inside an array");
                         }
                         isElement = true;
+                    }
+                    else if (!node->firstChild->type->is (TypeKind::Class))
+                    {
+                        fail (place, "this cannot change");
+                    }
+                    else
+                    {
+                        const Symbol* field =
+                            node->firstChild->type->symbol->findField (node->lexeme.text);
+                        if (!field->isMutable)
+                        {
+                            fail (place,
+                                  "'" + field->name + "' cannot change, since it is 'const'");
+                        }
+                        path.push_back (field);
                     }
                     node = node->firstChild;
                 }
@@ -1219,17 +1411,14 @@ namespace levain
                 }
                 if (!node->symbol->isMutable)
                 {
-                    std::string hint;
-                    if (node->symbol->isParameter)
-                    {
-                        hint = "; declare it with the type 'mut " + node->symbol->type->name + "'";
-                    }
-                    else if (node->symbol->node->kind == NodeKind::Let)
-                    {
-                        hint = "; declare it with 'let mut'";
-                    }
-                    fail (place, "'" + node->symbol->name + "' cannot change" + hint);
+                    fail (place, node->symbol->name == "this"
+                                     ? "'" + m_function->name + "' cannot change its object, since "
+                                                                "it has 'const' after the ')'"
+                                     : "'" + node->symbol->name +
+                                           "' cannot change, since it is 'const'");
                 }
+                m_changed.insert (path.begin (), path.end ());
+                m_changed.insert (node->symbol);
                 for (const Loop& loop : m_loops)
                 {
                     if (loop.values == node->symbol || isIn (loop.changes, node->symbol))
@@ -1240,7 +1429,7 @@ namespace levain
                 }
                 if (isElement && holdsSlices (place->type))
                 {
-                    unsupported (place, "changing a slice inside a slice");
+                    unsupported (place, "changing an array inside an array");
                 }
                 return node->symbol;
             }
@@ -1310,16 +1499,16 @@ namespace levain
                 if (type->is (TypeKind::Int) &&
                     (actual->is (TypeKind::Int) || actual->is (TypeKind::Float)))
                 {
-                    message += "; convert it with '" + type->name + "(...)'";
+                    message += "; convert it with '" + type->name + " (...)'";
                 }
                 if (type->is (TypeKind::Float) &&
                     (actual->is (TypeKind::Int) || actual->is (TypeKind::Float)))
                 {
-                    message += "; convert it with '" + type->name + "(...)'";
+                    message += "; convert it with '" + type->name + " (...)'";
                 }
                 if (actual->is (TypeKind::Optional) && actual->element == type)
                 {
-                    message += "; check that it is not none first";
+                    message += "; check that it is not null first";
                 }
                 fail (node, message);
             }
@@ -1366,18 +1555,6 @@ namespace levain
                         return inferBinary (node, hint);
                     case NodeKind::Compare:
                         return inferCompare (node);
-                    case NodeKind::CompareChain:
-                        return inferChain (node);
-                    case NodeKind::Range:
-                    {
-                        const Type* type =
-                            inferPair (node->firstChild, node->lastChild, hint, node);
-                        if (!type->is (TypeKind::Int))
-                        {
-                            fail (node, "a range needs integers, and these are " + type->name);
-                        }
-                        return m_program.getRange (type);
-                    }
                     case NodeKind::ForAll:
                     case NodeKind::Exists:
                         return inferQuantifier (node);
@@ -1458,14 +1635,26 @@ namespace levain
             inferName (Node* node)
             {
                 std::string_view name = node->lexeme.text;
+                if (node->symbol != nullptr)
+                {
+                    return node->type; // a constant of a class, which is known already
+                }
                 Symbol* symbol = find (name);
+                auto member = m_class->members.find (name);
+                if (symbol == nullptr && member != m_class->members.end () &&
+                    member->second->kind == SymbolKind::Constant)
+                {
+                    symbol = member->second;
+                }
                 if (symbol == nullptr)
                 {
-                    fail (node, "there is nothing named '" + std::string (name) + "'");
-                }
-                if (symbol->kind != SymbolKind::Variable && symbol->kind != SymbolKind::Constant)
-                {
-                    fail (node, "'" + std::string (name) + "' is not a value");
+                    std::string hint =
+                        m_class->findField (name) != nullptr
+                            ? "; a field is written as 'this." + std::string (name) + "'"
+                        : name == "this"
+                            ? "; a 'static' function has no object"
+                            : "";
+                    fail (node, "there is nothing named '" + std::string (name) + "'" + hint);
                 }
                 node->symbol = symbol;
                 if (symbol->type == nullptr)
@@ -1491,7 +1680,7 @@ namespace levain
                     hint != nullptr && hint->is (TypeKind::Slice) ? hint->element : nullptr;
                 if (node->firstChild == nullptr && element == nullptr)
                 {
-                    fail (node, "the type is not clear; write it, as in 'let x: [i64] = []'");
+                    fail (node, "the type is not clear; write it, as in 'int64[] values = []'");
                 }
                 for (Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
@@ -1509,6 +1698,7 @@ namespace levain
                         expect (child, element);
                     }
                     requireNoAlias (child, element);
+                    requireCopy (child, false);
                 }
                 return m_program.getSlice (element);
             }
@@ -1526,36 +1716,86 @@ namespace levain
             inferMember (Node* node)
             {
                 Node* object = node->firstChild;
-                const Type* type = infer (object, nullptr);
                 std::string name (node->lexeme.text);
+                if (object->kind == NodeKind::TypeName)
+                {
+                    return inferConstant (node, object, name);
+                }
+                const Type* type = infer (object, nullptr);
                 if (type->is (TypeKind::Optional))
                 {
-                    fail (object, "this may be none; check that it is not before using '." +
+                    fail (object, "this may be null; check that it is not before using '." +
                                       name + "'");
                 }
-                if (type->is (TypeKind::Struct))
+                if (type->is (TypeKind::Class))
                 {
                     Symbol* field = type->symbol->findField (name);
                     if (field == nullptr)
                     {
-                        fail (node, "'" + type->name + "' has no field named '" + name + "'");
+                        fail (node, "'" + type->name + "' has no field named '" + name + "'" +
+                                        (type->symbol->members.count (name) != 0
+                                             ? "; a function is called with '()'"
+                                             : ""));
                     }
                     return field->type;
                 }
-                if ((type->is (TypeKind::Slice) || type->is (TypeKind::Str)) && name == "length")
+                if (type == m_str && name == "length")
+                {
+                    fail (node, "a text has a length in bytes, '.byteLength'");
+                }
+                if (name == (type->is (TypeKind::Slice) ? "length" : "byteLength") &&
+                    (type->is (TypeKind::Slice) || type == m_str))
                 {
                     return m_i64;
                 }
                 fail (node, type->name + " has no '" + name + "'");
             }
 
+            /** A constant of a class, as in Account.MAX_BALANCE. It is a plain name afterwards. */
+            const Type*
+            inferConstant (Node* node, const Node* object, const std::string& name)
+            {
+                std::string className (object->lexeme.text);
+                auto owner = m_classes.find (className);
+                if (owner == m_classes.end ())
+                {
+                    fail (object, "there is no class named '" + className + "'");
+                }
+                auto member = owner->second->members.find (name);
+                if (member == owner->second->members.end () ||
+                    member->second->kind != SymbolKind::Constant)
+                {
+                    fail (node, "'" + className + "' has no constant named '" + name + "'");
+                }
+                if (member->second->type == nullptr)
+                {
+                    fail (node, "a constant can only use those before it");
+                }
+                becomeName (node, member->second);
+                return member->second->type;
+            }
+
+            static void
+            becomeName (Node* node, Symbol* symbol)
+            {
+                node->kind = NodeKind::Name;
+                node->symbol = symbol;
+                node->firstChild = nullptr;
+                node->lastChild = nullptr;
+            }
+
             const Type*
             inferIndex (Node* node)
             {
                 const Type* type = infer (node->firstChild, nullptr);
+                if (type == m_str)
+                {
+                    expect (node->lastChild, m_i64);
+                    return m_program.getBasicType ("uint8");
+                }
                 if (!type->is (TypeKind::Slice))
                 {
-                    fail (node, "only a slice has elements, and this is " + type->name);
+                    fail (node, "only an array has elements, and this is " + type->name);
                 }
                 expect (node->lastChild, m_i64);
                 return type->element;
@@ -1608,7 +1848,7 @@ namespace levain
                     if ((left->is (TypeKind::Int) || left->is (TypeKind::Float)) &&
                         (right->is (TypeKind::Int) || right->is (TypeKind::Float)))
                     {
-                        message += "; convert one, as in '" + left->name + "(...)'";
+                        message += "; convert one, as in '" + left->name + " (...)'";
                     }
                     fail (place, message);
                 }
@@ -1632,7 +1872,7 @@ namespace levain
                 const Type* type = inferPair (left, right, hint, node);
                 if (type == m_str && op == "+")
                 {
-                    return type;
+                    fail (node, "write 'String.concat (a, b)', since it allocates memory");
                 }
                 if (!type->is (TypeKind::Int) && !type->is (TypeKind::Float))
                 {
@@ -1663,21 +1903,6 @@ namespace levain
                 std::string_view op = node->lexeme.text;
                 Node* left = node->firstChild;
                 Node* right = node->lastChild;
-                if (op == "in")
-                {
-                    const Type* values = infer (right, nullptr);
-                    if (!values->is (TypeKind::Slice) && !values->is (TypeKind::Range))
-                    {
-                        fail (node, "'in' needs a slice or a range, and this is " + values->name);
-                    }
-                    requireComparable (node, values->element, "==");
-                    expect (left, values->element);
-                    if (left->type->is (TypeKind::Optional))
-                    {
-                        fail (left, "this may be none; check that it is not first");
-                    }
-                    return m_bool;
-                }
                 bool leftIsNone = left->kind == NodeKind::None;
                 if (leftIsNone || right->kind == NodeKind::None)
                 {
@@ -1687,11 +1912,11 @@ namespace levain
                     none->type = m_none;
                     if (!type->is (TypeKind::Optional))
                     {
-                        fail (value, "this is " + type->name + " and never none");
+                        fail (value, "this is " + type->name + " and never null");
                     }
                     if (op != "==" && op != "!=")
                     {
-                        fail (node, "none can only be compared with '==' and '!='");
+                        fail (node, "null can only be compared with '==' and '!='");
                     }
                     return m_bool;
                 }
@@ -1700,42 +1925,30 @@ namespace levain
             }
 
             const Type*
-            inferChain (Node* node)
-            {
-                const Type* type = nullptr;
-                for (Node* child = node->firstChild; child != nullptr; child = child->next)
-                {
-                    if (child->kind != NodeKind::Operator && !isLiteral (child))
-                    {
-                        type = infer (child, type);
-                        break;
-                    }
-                }
-                for (Node* child = node->firstChild; child != nullptr; child = child->next)
-                {
-                    if (child->kind == NodeKind::Operator)
-                    {
-                        continue;
-                    }
-                    const Type* other = infer (child, type);
-                    if (type == nullptr)
-                    {
-                        type = other;
-                    }
-                    requireSame (type, other, child);
-                }
-                requireComparable (node, type, node->lexeme.text);
-                return m_bool;
-            }
-
-            const Type*
             inferQuantifier (Node* node)
             {
                 Node* values = node->firstChild;
-                const Type* type = infer (values, nullptr);
-                if (!type->is (TypeKind::Slice) && !type->is (TypeKind::Range))
+                const Type* type = nullptr;
+                if (values->kind == NodeKind::Range)
                 {
-                    fail (values, "this needs a slice or a range, and is " + type->name);
+                    const Type* counted = resolveType (node->declaredType);
+                    if (!counted->is (TypeKind::Int))
+                    {
+                        fail (node->declaredType, "this counts integers, and not " + counted->name);
+                    }
+                    expect (values->firstChild, counted);
+                    expect (values->lastChild, counted);
+                    type = m_program.getRange (counted);
+                    values->type = type;
+                }
+                else
+                {
+                    type = infer (values, nullptr);
+                    if (!type->is (TypeKind::Slice))
+                    {
+                        fail (values, "this needs an array, and is " + type->name);
+                    }
+                    requireElementType (node, type->element);
                 }
                 m_scopes.emplace_back ();
                 try
@@ -1763,69 +1976,215 @@ namespace levain
             inferCall (Node* node, const Type* hint)
             {
                 Node* callee = node->firstChild;
+                if (callee->symbol != nullptr)
+                {
+                    return node->type; // the object of a call, which is known already
+                }
+                std::string name (callee->lexeme.text);
+                if (callee->kind == NodeKind::TypeName)
+                {
+                    return inferConstruction (node, callee, name);
+                }
+                if (callee->kind == NodeKind::Member)
+                {
+                    return callee->firstChild->kind == NodeKind::TypeName
+                               ? inferStaticCall (node, callee, name)
+                               : inferMethodCall (node, callee, name);
+                }
                 if (callee->kind != NodeKind::Name)
                 {
                     unsupported (callee, "a call of anything but a named function");
                 }
-                std::string name (callee->lexeme.text);
-                const Type* basic = m_program.getBasicType (name);
-                if (basic != nullptr &&
-                    (basic->is (TypeKind::Int) || basic->is (TypeKind::Float)))
+                static const std::set<std::string> PLAIN = {"print", "copy",    "promote",
+                                                            "old",   "visited", "array"};
+                if (PLAIN.count (name) == 0)
                 {
-                    return inferConversion (node, basic);
-                }
-                const std::string truncate = "truncate_";
-                if (name.compare (0, truncate.size (), truncate) == 0)
-                {
-                    basic = m_program.getBasicType (name.substr (truncate.size ()));
-                    if (basic != nullptr && basic->is (TypeKind::Int))
+                    auto member = m_class->members.find (name);
+                    std::string hint;
+                    if (member != m_class->members.end () &&
+                        member->second->kind == SymbolKind::Function)
                     {
-                        const Type* type = inferConversion (node, basic);
-                        if (!node->lastChild->type->is (TypeKind::Int))
-                        {
-                            fail (node, "'" + name + "' needs an integer");
-                        }
-                        return type;
+                        hint = "; write '" +
+                               (member->second->node->isStatic ? m_class->name : "this") + "." +
+                               name + " (...)'";
+                    }
+                    fail (callee, "there is no function named '" + name + "'" + hint);
+                }
+                setCallee (node, m_builtins[name]);
+                requireNoMarks (node);
+                return inferBuiltin (node, name, hint);
+            }
+
+            /** Makes a call of a known function. An object goes in front of the arguments. */
+            void
+            setCallee (Node* node, Symbol* symbol, Node* object = nullptr)
+            {
+                Node* callee = node->firstChild;
+                becomeName (callee, symbol);
+                node->symbol = symbol;
+                if (object != nullptr)
+                {
+                    object->next = callee->next;
+                    callee->next = object;
+                    if (node->lastChild == callee)
+                    {
+                        node->lastChild = object;
                     }
                 }
-                Symbol* symbol = find (name);
-                if (symbol == nullptr)
+            }
+
+            const Type*
+            inferConstruction (Node* node, Node* callee, const std::string& name)
+            {
+                const Type* basic = m_program.getBasicType (name);
+                if (basic != nullptr)
                 {
-                    fail (callee, "there is no function named '" + name + "'");
+                    if (!basic->is (TypeKind::Int) && !basic->is (TypeKind::Float))
+                    {
+                        fail (callee, "nothing converts to " + name);
+                    }
+                    setCallee (node, m_builtins["convert"]);
+                    return inferConversion (node, basic);
                 }
-                node->symbol = symbol;
-                switch (symbol->kind)
+                auto found = m_classes.find (name);
+                if (found == m_classes.end ())
                 {
-                    case SymbolKind::Builtin:
-                        if (name != "append")
-                        {
-                            requireNoMarks (node);
-                        }
-                        return inferBuiltin (node, name, hint);
-                    case SymbolKind::Function:
-                        checkArguments (node, symbol->parameters, true);
-                        return symbol->type;
-                    case SymbolKind::Struct:
-                        requireNoMarks (node);
-                        checkArguments (node, symbol->fields, false);
-                        return symbol->type;
-                    default:
-                        fail (callee, "'" + name + "' is not a function");
+                    fail (callee, "there is no class named '" + name + "'");
                 }
+                setCallee (node, found->second);
+                requireNoMarks (node);
+                checkArguments (node, found->second->fields, false);
+                return found->second->type;
+            }
+
+            // Account.open (...), int64.wrappingAdd (...), String.concat (...) and Memory.used ()
+            const Type*
+            inferStaticCall (Node* node, Node* callee, const std::string& name)
+            {
+                std::string owner (callee->firstChild->lexeme.text);
+                const Type* basic = m_program.getBasicType (owner);
+                if (basic != nullptr && basic->is (TypeKind::Int) && name == "truncate")
+                {
+                    setCallee (node, m_builtins[name]);
+                    const Type* type = inferConversion (node, basic);
+                    if (!node->lastChild->type->is (TypeKind::Int))
+                    {
+                        fail (node, "'truncate' needs an integer");
+                    }
+                    return type;
+                }
+                bool isWrapping =
+                    name == "wrappingAdd" || name == "wrappingSub" || name == "wrappingMul";
+                if ((basic != nullptr && basic->is (TypeKind::Int) && isWrapping) ||
+                    (basic == m_str && name == "concat"))
+                {
+                    setCallee (node, m_builtins[name]);
+                    requireNoMarks (node);
+                    Node* left = node->firstChild->next;
+                    if (left == nullptr || left->next == nullptr || left->next->next != nullptr ||
+                        left->kind == NodeKind::Argument ||
+                        left->next->kind == NodeKind::Argument)
+                    {
+                        fail (node, "'" + owner + "." + name +
+                                        "' takes two arguments, without names");
+                    }
+                    expect (left, basic);
+                    expect (left->next, basic);
+                    return basic;
+                }
+                if (owner == "Memory" && name == "used")
+                {
+                    if (callee->next != nullptr)
+                    {
+                        fail (node, "'Memory.used' takes no arguments");
+                    }
+                    setCallee (node, m_builtins["memoryUsed"]);
+                    return m_i64;
+                }
+                auto found = m_classes.find (owner);
+                if (found == m_classes.end () && basic == nullptr && owner != "Memory")
+                {
+                    fail (callee, "there is no class named '" + owner + "'");
+                }
+                Symbol* function =
+                    found == m_classes.end () ? nullptr : findFunction (found->second, name);
+                if (function == nullptr)
+                {
+                    fail (callee, "'" + owner + "' has no function named '" + name + "'");
+                }
+                if (!function->node->isStatic)
+                {
+                    fail (callee, "'" + function->name + "' needs an object in front of the dot");
+                }
+                setCallee (node, function);
+                checkArguments (node, function->parameters, true);
+                return function->type;
+            }
+
+            const Type*
+            inferMethodCall (Node* node, Node* callee, const std::string& name)
+            {
+                Node* object = callee->firstChild;
+                const Type* type = infer (object, nullptr);
+                if (type->is (TypeKind::Optional))
+                {
+                    fail (object, "this may be null; check that it is not before using '." + name +
+                                      "'");
+                }
+                if (type->is (TypeKind::Slice) && (name == "append" || name == "contains"))
+                {
+                    setCallee (node, m_builtins[name], object);
+                    requireNoMarks (node);
+                    return name == "append" ? inferAppend (node) : inferContains (node);
+                }
+                Symbol* function =
+                    type->is (TypeKind::Class) ? findFunction (type->symbol, name) : nullptr;
+                if (function == nullptr)
+                {
+                    fail (callee, "'" + type->name + "' has no function named '" + name + "'");
+                }
+                if (function->node->isStatic)
+                {
+                    fail (callee, "'" + function->name + "' is static, so call it with its class");
+                }
+                setCallee (node, function, object);
+                object->isMarked = function->parameters[0]->isMutable;
+                checkArguments (node, function->parameters, true);
+                return function->type;
+            }
+
+            static Symbol*
+            findFunction (const Symbol* owner, const std::string& name)
+            {
+                auto found = owner->members.find (name);
+                bool isFunction =
+                    found != owner->members.end () && found->second->kind == SymbolKind::Function;
+                return isFunction ? found->second : nullptr;
+            }
+
+            const Type*
+            inferContains (Node* node)
+            {
+                Node* values = node->firstChild->next;
+                Node* value = values->next;
+                if (value == nullptr || value->next != nullptr ||
+                    value->kind == NodeKind::Argument)
+                {
+                    fail (node, "'contains' takes one argument, without a name");
+                }
+                const Type* element = values->type->element;
+                requireComparable (node, element, "==");
+                expect (value, element);
+                if (value->type->is (TypeKind::Optional))
+                {
+                    fail (value, "this may be null; check that it is not first");
+                }
+                return m_bool;
             }
 
             const Type*
             inferConversion (Node* node, const Type* type)
             {
-                // a conversion is not a symbol of its own
-                static Symbol conversion = [] ()
-                {
-                    Symbol symbol;
-                    symbol.kind = SymbolKind::Builtin;
-                    symbol.name = "convert";
-                    return symbol;
-                }();
-                node->symbol = &conversion;
                 requireNoMarks (node);
                 Node* argument = requireOneArgument (node);
                 const Type* from = infer (argument, nullptr);
@@ -1882,7 +2241,7 @@ namespace levain
             void
             checkArguments (Node* node, const std::vector<Symbol*>& parameters, bool isFunction)
             {
-                std::string name (node->firstChild->lexeme.text);
+                std::string name = node->symbol->name;
                 std::size_t count = 0;
                 for (Node* child = node->firstChild->next; child != nullptr; child = child->next)
                 {
@@ -1890,9 +2249,12 @@ namespace levain
                 }
                 if (count != parameters.size ())
                 {
-                    fail (node, "'" + name + "' takes " + std::to_string (parameters.size ()) +
-                                    (parameters.size () == 1 ? " argument" : " arguments") +
-                                    ", not " + std::to_string (count));
+                    // the object is an argument too, but nobody writes it as one
+                    std::size_t objects = isFunction && !node->symbol->node->isStatic;
+                    std::size_t expected = parameters.size () - objects;
+                    fail (node, "'" + name + "' takes " + std::to_string (expected) +
+                                    (expected == 1 ? " argument" : " arguments") + ", not " +
+                                    std::to_string (count - objects));
                 }
                 Node* child = node->firstChild->next;
                 for (const Symbol* parameter : parameters)
@@ -1917,6 +2279,7 @@ namespace levain
                     if (!isFunction)
                     {
                         requireNoAlias (value, parameter->type);
+                        requireCopy (value, false);
                         if (node->symbol->isError && holdsPointers (parameter->type) &&
                             regionOf (value) != STATIC_REGION)
                         {
@@ -1947,13 +2310,15 @@ namespace levain
                     }
                     return;
                 }
-                if (argument->kind == NodeKind::Name && argument->lexeme.text == parameter->name)
+                if (parameter->name == "this" ||
+                    (argument->kind == NodeKind::Name && argument->lexeme.text == parameter->name))
                 {
                     return;
                 }
                 for (const Symbol* other : parameters)
                 {
-                    if (other != parameter && other->type == parameter->type)
+                    if (other != parameter && other->type == parameter->type &&
+                        other->name != "this")
                     {
                         fail (argument, "'" + parameter->name + "' and '" + other->name + "' of '" +
                                             function + "' are both " + parameter->type->name +
@@ -2028,7 +2393,7 @@ namespace levain
                 {
                     Node* argument = requireOneArgument (node);
                     const Type* type = infer (argument, hint);
-                    if (!holdsPointers (type))
+                    if (!holdsPointers (type) && !type->is (TypeKind::Class))
                     {
                         fail (node, type->name + " is always copied, so '" + name +
                                         "' does nothing");
@@ -2067,7 +2432,7 @@ namespace levain
                             }
                         }
                     }
-                    fail (node, "'visited' only works in an 'invariant', with the slice that its "
+                    fail (node, "'visited' only works in an 'invariant', with the array that its "
                                 "loop goes through");
                 }
                 if (name == "array")
@@ -2077,7 +2442,7 @@ namespace levain
                         count->next->next != nullptr || count->kind == NodeKind::Argument ||
                         count->next->kind == NodeKind::Argument)
                     {
-                        fail (node, "write 'array(count, value)'");
+                        fail (node, "write 'array (count, value)'");
                     }
                     expect (count, m_i64);
                     Node* value = count->next;
@@ -2093,57 +2458,28 @@ namespace levain
                         requireElement (value, element);
                     }
                     requireNoAlias (value, element);
+                    requireCopy (value, false);
                     return m_program.getSlice (element);
                 }
-                if (name == "memory_used")
-                {
-                    if (node->firstChild->next != nullptr)
-                    {
-                        fail (node, "'memory_used' takes no arguments");
-                    }
-                    return m_i64;
-                }
-                if (name == "append")
-                {
-                    return inferAppend (node);
-                }
-                // wrapping_add, wrapping_sub and wrapping_mul
-                Node* left = node->firstChild->next;
-                if (left == nullptr || left->next == nullptr || left->next->next != nullptr ||
-                    left->kind == NodeKind::Argument || left->next->kind == NodeKind::Argument)
-                {
-                    fail (node, "'" + name + "' takes two arguments, without names");
-                }
-                const Type* type = inferPair (left, left->next, hint, node);
-                if (!type->is (TypeKind::Int))
-                {
-                    fail (node, "'" + name + "' needs integers");
-                }
-                return type;
+                fail (node, "'" + name + "' does not work here");
             }
 
             const Type*
             inferAppend (Node* node)
             {
                 Node* slice = node->firstChild->next;
-                if (slice == nullptr || slice->next == nullptr || slice->next->next != nullptr ||
-                    slice->kind == NodeKind::Argument || slice->next->kind == NodeKind::Argument)
-                {
-                    fail (node, "write 'append(&slice, value)'");
-                }
                 Node* value = slice->next;
-                const Type* type = infer (slice, nullptr);
-                if (!type->is (TypeKind::Slice))
+                if (value == nullptr || value->next != nullptr ||
+                    value->kind == NodeKind::Argument)
                 {
-                    fail (slice, "'append' needs a slice, and this is " + type->name);
+                    fail (node, "'append' takes one argument, without a name");
                 }
-                if (slice->kind != NodeKind::Name)
+                const Type* type = slice->type;
+                if (!isPath (slice))
                 {
-                    unsupported (slice, "'append' to anything but a variable");
+                    unsupported (slice, "'append' to an array inside an array");
                 }
                 Symbol* root = requireMutable (slice);
-                requireMark (slice, "append");
-                requireNoMark (value, "append");
                 m_target = root;
                 m_hasTarget = true;
                 try
@@ -2157,6 +2493,8 @@ namespace levain
                 }
                 m_hasTarget = false;
                 requireNoAlias (value, type->element);
+                requireCopy (value, true);
+                requireLiteralInError (slice, value);
                 requireOutlives (value, root);
                 return m_nothing;
             }
@@ -2203,7 +2541,7 @@ namespace levain
                 requireBeforeCall (argument);
                 if (holdsSlices (type))
                 {
-                    fail (node, "'old' cannot keep the elements of a slice; use single values");
+                    fail (node, "'old' cannot keep the elements of an array; use single values");
                 }
                 return type;
             }

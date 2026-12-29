@@ -10,20 +10,21 @@ compiler asks the solver Z3 whether a check can fail:
 
 So a proof only ever makes a program faster. It never changes what it does. That
 is why a proved contract stays in the program if it allocates memory, or if it
-calls a function with a ``while`` loop or one that calls itself: the memory counts
-for the limit of a context, and such a function may never return.
+calls a function that may never return, such as one with a ``while`` loop or one that
+calls itself: the memory counts
+for the limit of a context, and without the call the program would go on.
 
 .. code-block:: console
 
    $ levain check average.lev
-   average.lev:6:13: note: not proved: the result of '+' fits into i64
+   average.lev:8:17: note: not proved: the result of '+' fits into int64
        it could fail with sum = 9223372036854775807, value = 1, values.length = 1
-   average.lev:8:16: note: not proved: '/' does not divide by zero or overflow
+   average.lev:10:20: note: not proved: '/' does not divide by zero or overflow
        it could fail with sum = 0, values.length = 0
    average.lev: proved 0 of 2 checks; the program makes the other 2 when it runs
 
 The second note is a mistake in the function: it has no answer for an empty
-slice. ``requires values.length > 0`` fixes it.
+array. ``requires values.length > 0`` fixes it.
 
 An example shows one state that fits everything the prover knows. It may be one
 that cannot really happen, which means that the prover needs to be told more.
@@ -35,8 +36,21 @@ Helping the prover
 its invariants afterwards. This one makes the whole search provable:
 
 .. literalinclude:: ../../tests/prove/sort.lev
-   :start-at: fn find(
-   :end-before: fn main
+   :start-at: static const int64? find
+   :end-before: static void main
+   :dedent: 4
+
+**Loops that count need fewer.** The variable of a ``for`` that only goes up never
+goes below its start. If the loop goes up by one to an end that stays the same,
+it never goes past that end either. So ``values[i]`` is proved without an
+invariant here:
+
+.. code-block:: levain
+
+   for (int64 i = 0; i < values.length; ++i)
+   {
+       print (values[i])
+   }
 
 **Calls need contracts.** The prover does not look into a function that is called.
 It knows only what ``ensures`` says.

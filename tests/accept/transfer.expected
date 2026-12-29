@@ -1,65 +1,65 @@
 File
-  Function transfer
+  Class Transfer
     Annotations
-      Doc /// Moves money between two accounts.
-    Parameters
-      Parameter from
-        Annotations
-        Mutable
+    Function transfer static
+      Annotations
+        Doc /// Moves money between two accounts.
+      Parameters
+        Parameter from
+          Annotations
           TypeName Account
-      Parameter to
-        Annotations
-        Mutable
+        Parameter to
+          Annotations
           TypeName Account
-      Parameter amount
-        Annotations
-        TypeName u64
-    Result
-    Contracts
-      Requires
-        Compare !=
-          Member id
-            Name from
-          Member id
-            Name to
-      Requires
-        Compare <=
-          Name amount
-          Member balance
-            Name from
-      Requires
-        Compare <=
-          Name amount
-          Binary -
-            Name MAX_BALANCE
-            Member balance
+        Parameter amount const
+          Annotations
+          TypeName uint64
+      Result
+      Contracts
+        Requires
+          Compare !=
+            Member id
+              Name from
+            Member id
               Name to
-      Ensures
-        Compare ==
-          Member balance
-            Name from
-          Binary -
-            Call
-              Name old
-              Member balance
-                Name from
+        Requires
+          Compare <=
             Name amount
-      Ensures
-        Compare ==
-          Member balance
-            Name to
-          Binary +
-            Call
-              Name old
+            Member balance
+              Name from
+        Requires
+          Compare <=
+            Name amount
+            Binary -
+              Name MAX_BALANCE
               Member balance
                 Name to
-            Name amount
-    Block
-      Assign -=
-        Member balance
-          Name from
-        Name amount
-      Assign +=
-        Member balance
-          Name to
-        Name amount
+        Ensures
+          Compare ==
+            Member balance
+              Name from
+            Binary -
+              Call
+                Name old
+                Member balance
+                  Name from
+              Name amount
+        Ensures
+          Compare ==
+            Member balance
+              Name to
+            Binary +
+              Call
+                Name old
+                Member balance
+                  Name to
+              Name amount
+      Block
+        Assign -=
+          Member balance
+            Name from
+          Name amount
+        Assign +=
+          Member balance
+            Name to
+          Name amount

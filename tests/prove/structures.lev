@@ -1,38 +1,42 @@
-struct Tree
+class Tree
 {
-    value: i64
-    children: [Tree]
+    const int64 value
+    const Tree[] children
 }
 
-fn count(tree: Tree) -> i64
-    requires tree.children.length < 100
-    ensures  result == tree.children.length + 1
-    never faults
+class Structures
 {
-    return tree.children.length + 1
-}
-
-fn squares(size: i64) -> [i64]
-    requires 0 <= size <= 1000
-    ensures  result.length == size
-    ensures  forall i in 0..size: result[i] == i * i
-    never faults
-{
-    let mut found: [i64] = []
-    for i in 0..size
-        invariant found.length == i
-        invariant forall k in 0..found.length: found[k] == k * k
+    static const int64 count (const Tree tree)
+        requires tree.children.length < 100
+        ensures result == tree.children.length + 1
+        never faults
     {
-        append(&found, i * i)
+        return tree.children.length + 1
     }
-    return found
-}
 
-fn main()
-{
-    let leaf = Tree(value: 1, children: [])
-    let root = Tree(value: 2, children: [leaf, leaf])
-    print(count(root))
-    let some = squares(10)
-    print(some[9], some.length)
+    static int64[] squares (const int64 size)
+        requires 0 <= size
+        requires size <= 1000
+        ensures result.length == size
+        ensures forall (int64 i = 0; i < size; ++i) result[i] == i * i
+        never faults
+    {
+        int64[] found = []
+        for (int64 i = 0; i < size; ++i)
+            invariant found.length == i
+            invariant forall (int64 k = 0; k < found.length; ++k) found[k] == k * k
+        {
+            found.append (i * i)
+        }
+        return found
+    }
+
+    static void main ()
+    {
+        const Tree leaf = Tree (value: 1, children: [])
+        const Tree root = Tree (value: 2, children: [leaf, leaf])
+        print (Structures.count (root))
+        const int64[] some = Structures.squares (10)
+        print (some[9], some.length)
+    }
 }

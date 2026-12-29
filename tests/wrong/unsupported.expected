@@ -1,4 +1,3 @@
-unsupported.lev:3:6: error: '@simd' here is not supported yet
-unsupported.lev:7:17: error: a call of anything but a named function is not supported yet
-unsupported.lev:7:9: error: there is already something named 'g'; choose another name
-unsupported.lev:8:9: error: 'use' is not supported yet
+unsupported.lev:5:10: error: '@simd' here is not supported yet
+unsupported.lev:10:37: error: 'int64[]' has no function named 'map'
+unsupported.lev:11:29: error: a lambda is not supported yet

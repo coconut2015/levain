@@ -1,6 +1,9 @@
-fn f()
+class Test
 {
-    if x = next()
+    static void f ()
     {
+        if (x = Test.next ())
+        {
+        }
     }
 }

@@ -1,14 +1,18 @@
-fn f()
+class Unsupported
 {
-    @simd
-    for i in 0..3
+    static void f ()
+    {
+        @simd
+        for (int64 i = 0; i < 3; ++i)
+        {
+        }
+        const int64[] values = [1]
+        const int64[] more = values.map ((const int64 x) => x)
+        print ((const int64 x) => x)
+    }
+
+    static void g (const int64 n)
+        never faults
     {
     }
-    let g = [1].map(x => x)
-    use file = open("a")
-}
-
-fn g(n: i64)
-    never faults
-{
 }

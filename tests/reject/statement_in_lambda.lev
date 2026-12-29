@@ -1,4 +1,7 @@
-fn f()
+class Test
 {
-    each(x => y = x)
+    static void f ()
+    {
+        Test.each ((const int64 x) => y = x)
+    }
 }

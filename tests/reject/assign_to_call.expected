@@ -1,1 +1,1 @@
-assign_to_call.lev:3:10: error: only a variable, a field or an element can be assigned to
+assign_to_call.lev:5:20: error: only a variable, a field or an element can be assigned to

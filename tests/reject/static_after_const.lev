@@ -1,0 +1,7 @@
+class Test
+{
+    static const int64 f () const
+    {
+        return 1
+    }
+}

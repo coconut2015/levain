@@ -1,35 +1,38 @@
 @error
-struct Broken
+class Broken
 {
-    code: i64
+    const int64 code
 }
 
-fn work(values: [i64])
+class FinallyFaultOnError
 {
-    try
+    static void work (const int64[] values)
     {
-        fail Broken(1)
+        try
+        {
+            fail Broken (1)
+        }
+        finally
+        {
+            print ("cleanup", values.length)
+            print (values[3])
+        }
     }
-    finally
-    {
-        print("cleanup", values.length)
-        print(values[3])
-    }
-}
 
-fn main()
-{
-    try
+    static void main ()
     {
-        work([1, 2])
+        try
+        {
+            FinallyFaultOnError.work ([1, 2])
+        }
+        catch (const Broken problem)
+        {
+            print ("a fault is not caught", problem.code)
+        }
+        finally
+        {
+            print ("outer")
+        }
+        print ("never here")
     }
-    catch problem: Broken
-    {
-        print("a fault is not caught", problem.code)
-    }
-    finally
-    {
-        print("outer")
-    }
-    print("never here")
 }

@@ -1,6 +1,9 @@
-fn main()
+class Narrowing
 {
-    let big = 3_000_000_000
-    print(i64(u32(big)))
-    print(i32(big))
+    static void main ()
+    {
+        const int64 big = 3_000_000_000
+        print (int64 (uint32 (big)))
+        print (int32 (big))
+    }
 }

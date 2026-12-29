@@ -1,0 +1,1 @@
+constant_of_object.lev:3:17: error: a constant belongs to its class, so write 'static const'

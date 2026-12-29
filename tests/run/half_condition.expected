@@ -1,5 +1,5 @@
 true
 2
 false
-half_condition.lev:5: fault: division by zero
+half_condition.lev:7: fault: division by zero
 exit code 1

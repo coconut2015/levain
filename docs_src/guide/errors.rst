@@ -8,11 +8,12 @@ Only errors can be caught.
 Errors
 ------
 
-An error is a struct marked ``@error``, and ``fail`` raises it:
+An error is a class marked ``@error``, and ``fail`` raises it:
 
 .. literalinclude:: ../../tests/docs/errors.lev
    :start-after: // [declare]
    :end-before: // [declare end]
+   :dedent: 4
 
 The compiler finds out which errors a function can raise, so nobody has to
 write them down. A call that can fail is marked with ``try``, which passes the
@@ -21,21 +22,22 @@ error on, or stands in a ``try`` block:
 .. literalinclude:: ../../tests/docs/errors.lev
    :start-after: // [handle]
    :end-before: // [handle end]
+   :dedent: 4
 
 ``fails only`` and ``never fails`` are limits. When something else gets through,
 the message shows its way:
 
 .. code-block:: text
 
-   example.lev:27:11: error: 'outer' can fail with 'Broken', through 'middle', 'inner'
+   example.lev:29:15: error: 'Errors.outer' can fail with 'Broken', through 'Errors.middle', 'Errors.inner'
 
 ``finally`` runs in any case, also after a fault. It can neither return nor let
 an error escape, so only a fault of its own can take the place of an error. It
-cannot change a slice that the block returns either.
+cannot change an array that the block returns either.
 
 An error lives longer than the memory of the function that raised it. For now its
 text therefore has to be a literal, also when it is set later, and it cannot hold
-a slice.
+an array.
 
 Faults
 ------
@@ -45,4 +47,4 @@ with the exit code 1. A fault in a ``finally`` block does the same:
 
 .. code-block:: text
 
-   example.lev:6: fault: there is no such element: index 3, length 3
+   example.lev:8: fault: there is no such element: index 3, length 3

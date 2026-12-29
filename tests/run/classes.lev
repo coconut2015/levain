@@ -1,0 +1,110 @@
+/// Objects with functions, and what belongs to a class.
+@error
+class TooLittle
+{
+    const int64 missing
+}
+
+public class Account
+{
+    public static const int64 MAX_BALANCE = 1_000_000
+
+    public const uint64 id
+    int64 balance
+
+    public static Account open (const uint64 id)
+    {
+        return Account (id: id, balance: 0)
+    }
+
+    public const int64 getBalance () const
+    {
+        return this.balance
+    }
+
+    public void deposit (const int64 amount)
+        requires amount > 0
+        requires this.getBalance () <= MAX_BALANCE - amount
+        ensures  this.balance == old (this.balance) + amount
+    {
+        this.balance += amount
+    }
+
+    public void transferTo (Account other, const int64 amount)
+        requires amount > 0
+        requires other.balance <= MAX_BALANCE - amount
+        ensures  this.balance == old (this.balance) - amount
+        ensures  other.balance == old (other.balance) + amount
+        fails only TooLittle
+    {
+        if (amount > this.balance)
+        {
+            fail TooLittle (amount - this.balance)
+        }
+        this.balance -= amount
+        other.deposit (amount)
+    }
+
+    // a number that is not const is changed for the caller
+    public void moveAllTo (int64 total)
+    {
+        total += this.balance
+        this.balance = 0
+    }
+}
+
+class Bank
+{
+    Account[] accounts
+    int64 changes
+
+    void add (const uint64 id)
+        ensures this.accounts.length == old (this.accounts.length) + 1
+    {
+        this.accounts.append (Account.open (id))
+        ++this.changes
+    }
+
+    const bool contains (const uint64 id) const
+    {
+        return exists (const Account account in this.accounts) account.id == id
+    }
+}
+
+class Classes
+{
+    static void main ()
+    {
+        Account ada = Account.open (1)
+        Account bob = Account (id: 2, balance: 5)
+        ada.deposit (100)
+        try ada.transferTo (&bob, 30)
+        print (ada.getBalance (), bob.getBalance (), Account.MAX_BALANCE)
+        try
+        {
+            bob.transferTo (&ada, 50)
+        }
+        catch (const TooLittle error)
+        {
+            print ("missing", error.missing)
+        }
+        int64 total = 1
+        ada.moveAllTo (&total)
+        print (total, ada.balance)
+
+        Bank bank = Bank (accounts: [], changes: 0)
+        for (int64 i = 1; i <= 3; ++i)
+        {
+            bank.add (uint64 (i))
+        }
+        bank.accounts[1].deposit (7)
+        print (bank.contains (3), bank.contains (4), bank.changes)
+        print (bank.accounts[0].getBalance (), bank.accounts[1].getBalance ())
+
+        // a copy does not change with the original
+        Bank other = copy (bank)
+        other.accounts[1].deposit (1)
+        print (bank.accounts[1].balance, other.accounts[1].balance)
+        bank.accounts[2].deposit (0)
+    }
+}

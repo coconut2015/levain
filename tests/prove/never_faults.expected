@@ -1,2 +1,2 @@
-never_faults.lev:7:11: error: 'f' could stop with a fault: line 9, not proved: there is such an element
-never_faults.lev:22:11: error: 'g' could stop with a fault: line 24, not proved: there is such an element
+never_faults.lev:9:15: error: 'NeverFaults.f' could stop with a fault: line 13, not proved: there is such an element
+never_faults.lev:26:15: error: 'NeverFaults.g' could stop with a fault: line 28, not proved: there is such an element

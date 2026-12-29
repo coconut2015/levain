@@ -9,12 +9,12 @@ and checks the rest while the program runs.
 
 ```
 /// Moves money between two accounts.
-fn transfer(from: mut Account, to: mut Account, amount: u64)
+static void transfer (Account from, Account to, const uint64 amount)
     requires from.id != to.id
     requires amount <= from.balance
     requires amount <= MAX_BALANCE - to.balance
-    ensures  from.balance == old(from.balance) - amount
-    ensures  to.balance   == old(to.balance) + amount
+    ensures  from.balance == old (from.balance) - amount
+    ensures  to.balance == old (to.balance) + amount
 {
     from.balance -= amount
     to.balance += amount
@@ -28,7 +28,7 @@ solver Z3, writes C++ and compiles that. [tests/prove/sort.lev](tests/prove/sort
 function that is proved completely, so it runs without a single check.
 
 - **Contracts**: `requires`, `ensures`, `invariant`, `never faults` and more
-- **Types** without null, implicit conversions or silent overflow
+- **Types** without implicit conversions or silent overflow, where only a `T?` can be `null`
 - **Errors** that the compiler tracks, and limits such as `fails only`
 - **Memory** in contexts that are released all at once, with
   [CookMem](https://github.com/coconut2015/cookmem) built in

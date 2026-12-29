@@ -1,4 +1,7 @@
-fn f()
+class Test
 {
-    a + b
+    static void f ()
+    {
+        a + b
+    }
 }

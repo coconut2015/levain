@@ -1,0 +1,14 @@
+class Results
+{
+    int64 size
+
+    int64 getSize () const
+    {
+        return this.size
+    }
+
+    public static String? name ()
+    {
+        return null
+    }
+}

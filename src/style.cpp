@@ -1,0 +1,309 @@
+/*
+ * Copyright (c) 2026, Heng Yuan
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#include "style.hpp"
+
+#include "syntax_error.hpp"
+
+#include <cctype>
+#include <set>
+#include <string>
+
+namespace levain
+{
+    namespace
+    {
+        /** Goes through the words and symbols of a file, and looks at what is between them. */
+        class StyleChecker
+        {
+        public:
+            explicit StyleChecker (std::string_view source)
+                : m_source (source)
+            {
+            }
+
+            void
+            check ()
+            {
+                std::size_t begin = 0;
+                while (begin < m_source.size ())
+                {
+                    std::size_t end = m_source.find ('\n', begin);
+                    checkLine (m_source.substr (begin, end - begin));
+                    begin = end + 1;
+                    ++m_line;
+                }
+            }
+
+        private:
+            std::string_view m_source;
+            int m_line = 1;
+            int m_blocks = 0;   // the open braces
+            int m_brackets = 0; // the open parentheses and brackets
+            bool m_beforeAssembly = false;
+            bool m_inAssembly = false;
+            std::string_view m_last;   // the word or symbol before
+            bool m_lastIsUnary = false; // whether it belongs to the value after it
+
+            [[noreturn]] void
+            fail (std::size_t position, const std::string& message) const
+            {
+                throw SyntaxError (m_line, int (position) + 1, message);
+            }
+
+            void
+            checkLine (std::string_view line)
+            {
+                if (!line.empty () && line.back () == '\r')
+                {
+                    line.remove_suffix (1);
+                }
+                std::size_t first = line.find_first_not_of (' ');
+                if (first == std::string_view::npos)
+                {
+                    return;
+                }
+                if (line[first] == '\t')
+                {
+                    fail (first, "use 4 spaces and no tab");
+                }
+                if (m_inAssembly && line[first] != '}')
+                {
+                    return;
+                }
+                m_inAssembly = false;
+                if (m_brackets == 0)
+                {
+                    m_last = std::string_view (); // a statement does not go on in the next line
+                    m_lastIsUnary = false;
+                }
+                bool isComment = line.substr (first, 2) == "//" && line.substr (first, 3) != "///";
+                if (m_brackets == 0 && !isComment)
+                {
+                    checkIndentation (line, first);
+                }
+                std::size_t end = first;
+                bool isFirst = true;
+                while (true)
+                {
+                    std::size_t begin = line.find_first_not_of (' ', end);
+                    if (begin == std::string_view::npos)
+                    {
+                        return;
+                    }
+                    if (line[begin] == '\t')
+                    {
+                        fail (begin, "use a space and no tab");
+                    }
+                    if (line.substr (begin, 2) == "//")
+                    {
+                        return;
+                    }
+                    std::size_t next = findEnd (line, begin);
+                    std::string_view word = line.substr (begin, next - begin);
+                    checkGap (word, begin, begin - end, isFirst);
+                    isFirst = false;
+                    end = next;
+                }
+            }
+
+            void
+            checkIndentation (std::string_view line, std::size_t first)
+            {
+                static const std::set<std::string_view> CONTRACTS = {"requires", "ensures", "fails",
+                                                                     "never", "invariant"};
+                std::string_view word = line.substr (first, findEnd (line, first) - first);
+                int depth = m_blocks;
+                if (word == "}")
+                {
+                    --depth;
+                }
+                else if (CONTRACTS.count (word) != 0)
+                {
+                    ++depth;
+                }
+                if (first != std::size_t (depth) * 4)
+                {
+                    fail (first, "this line starts after " + std::to_string (first) +
+                                     (first == 1 ? " space" : " spaces") + ", and not after " +
+                                     std::to_string (depth * 4));
+                }
+            }
+
+            static bool
+            isLetter (char c)
+            {
+                return std::isalnum (static_cast<unsigned char> (c)) || c == '_';
+            }
+
+            static std::size_t
+            findEnd (std::string_view line, std::size_t begin)
+            {
+                std::size_t end = begin + 1;
+                if (line[begin] == '"')
+                {
+                    while (end < line.size () && line[end] != '"')
+                    {
+                        end += line[end] == '\\' ? 2 : 1;
+                    }
+                    return end + 1;
+                }
+                if (isLetter (line[begin]))
+                {
+                    bool isNumber = std::isdigit (static_cast<unsigned char> (line[begin]));
+                    while (end < line.size () &&
+                           (isLetter (line[end]) || (isNumber && line[end] == '.')))
+                    {
+                        ++end;
+                    }
+                    return end;
+                }
+                static const std::set<std::string_view> LONG = {"++", "--", "==", "!=", "<=", ">=",
+                                                                "+=", "-=", "*=", "/=", "%=", "=>"};
+                return LONG.count (line.substr (begin, 2)) != 0 ? begin + 2 : end;
+            }
+
+            /** Whether a value ends with a word, so that an operator after it has two sides. */
+            static bool
+            endsValue (std::string_view word)
+            {
+                static const std::set<std::string_view> WORDS = {
+                    "return",  "requires", "ensures", "invariant", "in",  "and", "or",
+                    "not",     "if",       "while",   "for",       "try", "fail"};
+                if (word.empty ())
+                {
+                    return false;
+                }
+                return word == ")" || word == "]" || word == "++" || word == "--" ||
+                       word[0] == '"' || (isLetter (word[0]) && WORDS.count (word) == 0);
+            }
+
+            void
+            checkGap (std::string_view word, std::size_t position, std::size_t spaces, bool isFirst)
+            {
+                static const std::set<std::string_view> BINARY = {
+                    "+", "-", "*", "/", "%", "=", "==", "!=", "<", ">",
+                    "<=", ">=", "+=", "-=", "*=", "/=", "%=", "=>"};
+                bool isStep = word == "++" || word == "--";
+                bool isUnary = word == "&" || word == "@" || (word == "-" && !endsValue (m_last)) ||
+                               (isStep && !endsValue (m_last));
+                bool isLastBinary = BINARY.count (m_last) != 0 && !m_lastIsUnary;
+                std::string name (word);
+                std::string last (m_last);
+                if (isFirst)
+                {
+                    // the new line takes the place of the space
+                }
+                else if (last == "(" || last == "[")
+                {
+                    // the operator of an annotation, as in @parallel (reduce: +), needs nothing
+                    require (spaces == 0, position, "no space after '" + last + "'");
+                }
+                else if (word == ")" || word == "]" || word == "," || word == ":" || word == ";" ||
+                         word == "?")
+                {
+                    require (spaces == 0, position, "no space before '" + name + "'");
+                }
+                else if (word == "." || last == ".")
+                {
+                    require (spaces == 0, position, "no space around '.'");
+                }
+                else if (m_lastIsUnary)
+                {
+                    require (spaces == 0, position, "no space after '" + last + "' here");
+                }
+                else if (last == "," || last == ":" || last == ";")
+                {
+                    require (spaces == 1, position, "one space after '" + last + "'");
+                }
+                else if (word == "[" && (endsValue (m_last) || last == "?"))
+                {
+                    require (spaces == 0, position, "no space before '['");
+                }
+                else if (word == "(")
+                {
+                    require (spaces == 1, position, "one space before '('");
+                }
+                else if (isStep && !isUnary)
+                {
+                    require (spaces == 0, position, "no space before '" + name + "' here");
+                }
+                else if (!isUnary && BINARY.count (word) != 0)
+                {
+                    require (spaces == 1, position, "one space before '" + name + "'");
+                }
+                else if (isLastBinary)
+                {
+                    require (spaces == 1, position, "one space after '" + last + "'");
+                }
+                else if (last == "requires" || last == "ensures")
+                {
+                    // conditions can stand below each other
+                    require (spaces == 1 || (last == "ensures" && spaces == 2), position,
+                             "one space after '" + last + "'");
+                }
+                else
+                {
+                    require (spaces == 1, position, "one space here");
+                }
+                remember (word, isUnary);
+            }
+
+            void
+            require (bool isRight, std::size_t position, const std::string& style) const
+            {
+                if (!isRight)
+                {
+                    fail (position, "write " + style);
+                }
+            }
+
+            void
+            remember (std::string_view word, bool isUnary)
+            {
+                if (word == "(" || word == "[")
+                {
+                    ++m_brackets;
+                }
+                else if (word == ")" || word == "]")
+                {
+                    --m_brackets;
+                }
+                else if (word == "{")
+                {
+                    ++m_blocks;
+                    m_inAssembly = m_beforeAssembly;
+                    m_beforeAssembly = false;
+                }
+                else if (word == "}")
+                {
+                    --m_blocks;
+                }
+                else if (word == "asm" && m_last == "@")
+                {
+                    m_beforeAssembly = true;
+                }
+                m_last = word;
+                m_lastIsUnary = isUnary;
+            }
+        };
+    }
+
+    void
+    checkStyle (std::string_view source)
+    {
+        StyleChecker (source).check ();
+    }
+}

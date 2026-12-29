@@ -1,7 +1,10 @@
-fn f()
+class Test
 {
-    try
+    static void f ()
     {
-        run()
+        try
+        {
+            Test.run ()
+        }
     }
 }

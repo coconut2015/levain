@@ -366,11 +366,11 @@ namespace
         bool hasMain = false;
         for (const levain::Symbol* function : program.functions)
         {
-            hasMain = hasMain || function->name == "main";
+            hasMain = hasMain || function->isMain;
         }
         if (!hasMain)
         {
-            std::cerr << path << ": error: there is no function 'main' to start with\n";
+            std::cerr << path << ": error: there is no 'static void main ()' to start with\n";
             return 1;
         }
         if (command == "build")

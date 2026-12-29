@@ -1,19 +1,22 @@
-fn find_max(values: [i64]) -> i64
-    requires values.length > 0
-    ensures  result in values
-    ensures  forall v in values: v <= result
+class FindMax
 {
-    let mut best = values[0]
-
-    for value in values
-        invariant best in values
-        invariant forall v in visited(values): v <= best
+    static const int64 findMax (const int64[] values)
+        requires values.length > 0
+        ensures values.contains (result)
+        ensures forall (const int64 v in values) v <= result
     {
-        if value > best
-        {
-            best = value
-        }
-    }
+        int64 best = values[0]
 
-    return best
+        for (const int64 value in values)
+            invariant values.contains (best)
+            invariant forall (const int64 v in visited (values)) v <= best
+        {
+            if (value > best)
+            {
+                best = value
+            }
+        }
+
+        return best
+    }
 }

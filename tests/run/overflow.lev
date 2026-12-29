@@ -1,8 +1,11 @@
-fn main()
+class Overflow
 {
-    let small: i8 = 127
-    print(wrapping_add(small, 1))
-    print(truncate_i8(300))
-    let sum = small + 1
-    print(sum)
+    static void main ()
+    {
+        const int8 small = 127
+        print (int8.wrappingAdd (small, 1))
+        print (int8.truncate (300))
+        const int8 sum = small + 1
+        print (sum)
+    }
 }

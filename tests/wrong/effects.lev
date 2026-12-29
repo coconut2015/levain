@@ -1,43 +1,46 @@
-fn next(counter: mut i64) -> i64
+class Effects
 {
-    counter += 1
-    return counter
-}
-
-fn noisy() -> i64
-{
-    print("noise")
-    return 1
-}
-
-fn f(n: i64) -> i64
-    requires noisy() == 1
-{
-    let mut counter = n
-    let a = next(&counter) + counter
-    let b = noisy() + noisy()
-    let c = next(&counter)
-    return a + b + c
-}
-
-@no_alloc
-fn g() -> str
-{
-    return h()
-}
-
-fn h() -> str
-{
-    return "a" + "b"
-}
-
-fn k()
-    never allocates
-{
-    let values = [1]
-    @no_alloc
-    for value in values
+    static const int64 next (int64 counter)
     {
-        let more = [value]
+        ++counter
+        return counter
+    }
+
+    static const int64 noisy ()
+    {
+        print ("noise")
+        return 1
+    }
+
+    static const int64 f (const int64 n)
+        requires Effects.noisy () == 1
+    {
+        int64 counter = n
+        const int64 a = Effects.next (&counter) + counter
+        const int64 b = Effects.noisy () + Effects.noisy ()
+        const int64 c = Effects.next (&counter)
+        return a + b + c
+    }
+
+    @noAlloc
+    static const String g ()
+    {
+        return Effects.h ()
+    }
+
+    static const String h ()
+    {
+        return String.concat ("a", "b")
+    }
+
+    static void k ()
+        never allocates
+    {
+        const int64[] values = [1]
+        @noAlloc
+        for (const int64 value in values)
+        {
+            const int64[] more = [value]
+        }
     }
 }

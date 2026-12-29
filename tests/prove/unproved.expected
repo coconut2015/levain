@@ -1,6 +1,6 @@
-unproved.lev:6:13: note: not proved: the result of '+' fits into i64
-unproved.lev:8:16: note: not proved: '/' does not divide by zero or overflow
-unproved.lev:12:5: note: not proved for every call: this 'requires' holds
-unproved.lev:21:31: note: not proved: the result of '+' fits into i64
-unproved.lev:23:33: note: not proved: there is such an element
-unproved.lev: proved 4 of 9 checks; the program makes the other 5 when it runs
+unproved.lev:8:17: note: not proved: the result of '+' fits into int64
+unproved.lev:10:20: note: not proved: '/' does not divide by zero or overflow
+unproved.lev:14:9: note: not proved for every call: this 'requires' holds
+unproved.lev:23:45: note: not proved: the result of '+' fits into int64
+unproved.lev:25:43: note: not proved: there is such an element
+unproved.lev: proved 5 of 10 checks; the program makes the other 5 when it runs

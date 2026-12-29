@@ -1,53 +1,62 @@
 File
-  Function load_config
+  Class LoadConfig
     Annotations
-    Parameters
-      Parameter path
-        Annotations
-        TypeName str
-    Result
-      TypeName Config
-    Contracts
-      FailsOnly
-        TypeName IOError
-    Block
-      Use file
-        TryCall
-          Call
-            Name open
-            Name path
-      Try
-        Block
-          Let text
+    Function loadConfig static
+      Annotations
+      Parameters
+        Parameter path const
+          Annotations
+          TypeName String
+      Result
+        TypeName Config
+      Contracts
+        FailsOnly
+          TypeName IoError
+      Block
+        Let file const
+          TypeName File
+          TryCall
             Call
-              Member read_all
-                Name file
-          Return
-            Call
-              Name parse_config
-              Name text
-        Catch error
-          TypeName ParseError
+              Member open
+                TypeName File
+              Name path
+        Try
           Block
-            CallStatement
+            Let text const
+              TypeName String
               Call
-                Name log_warning
-                Name error
+                Member readAll
+                  Name file
             Return
               Call
-                Name default_config
-        Finally
-          Block
-            CallStatement
-              Call
-                Name record_load_attempt
-                Name path
-  Function shutdown
-    Annotations
-    Parameters
-    Result
-    Contracts
-      Never fails
-      Never modifies
-        Name shared
-    Block
+                Member parseConfig
+                  TypeName LoadConfig
+                Name text
+          Catch error
+            TypeName ParseError
+            Block
+              CallStatement
+                Call
+                  Member logWarning
+                    TypeName LoadConfig
+                  Name error
+              Return
+                Call
+                  Member defaultConfig
+                    TypeName LoadConfig
+          Finally
+            Block
+              CallStatement
+                Call
+                  Member recordLoadAttempt
+                    TypeName LoadConfig
+                  Name path
+    Function shutdown static
+      Annotations
+      Parameters
+      Result
+      Contracts
+        Never fails
+        Never modifies
+          Name shared
+      Block

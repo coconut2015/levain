@@ -1,4 +1,7 @@
-fn main()
+class Test
 {
-    let c = 6 & 3
+    static void f ()
+    {
+        const int64 c = 6 & 3
+    }
 }

@@ -223,7 +223,7 @@ namespace levain
                 for (const Node* mark = annotations->firstChild; mark != nullptr;
                      mark = mark->next)
                 {
-                    if (mark->lexeme.text == "no_alloc")
+                    if (mark->lexeme.text == "noAlloc")
                     {
                         requireNoAllocation (owner);
                     }
@@ -326,6 +326,23 @@ namespace levain
                         checkPart (values);
                         for (const Node* invariant = values->next->firstChild;
                              invariant != nullptr; invariant = invariant->next)
+                        {
+                            checkCondition (invariant->firstChild);
+                        }
+                        checkBlock (node->lastChild->firstChild, isInTry);
+                        break;
+                    }
+                    case NodeKind::Count:
+                    {
+                        const Node* start = node->firstChild->next;
+                        const Node* condition = start->next;
+                        const Node* step = condition->next;
+                        checkMarks (node, node->firstChild);
+                        checkStatement (start, isInTry);
+                        checkPart (condition);
+                        checkStatement (step, isInTry);
+                        for (const Node* invariant = step->next->firstChild; invariant != nullptr;
+                             invariant = invariant->next)
                         {
                             checkCondition (invariant->firstChild);
                         }
@@ -451,14 +468,12 @@ namespace levain
     const Node*
     findAllocation (const Node* node)
     {
-        bool allocates = (node->kind == NodeKind::Array && node->firstChild != nullptr) ||
-                         (node->kind == NodeKind::Binary && node->type != nullptr &&
-                          node->type->is (TypeKind::Str));
+        bool allocates = node->kind == NodeKind::Array && node->firstChild != nullptr;
         if (isCallOf (node, SymbolKind::Builtin))
         {
             const std::string& name = node->symbol->name;
-            allocates = name == "copy" || name == "promote" || name == "array" ||
-                        name == "append";
+            allocates = ((name == "copy" || name == "promote") && holdsPointers (node->type)) ||
+                        name == "array" || name == "append" || name == "concat";
         }
         if (isCallOf (node, SymbolKind::Function))
         {

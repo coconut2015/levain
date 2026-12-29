@@ -1,9 +1,12 @@
-fn main()
+class InvariantFault
 {
-    let mut i = 0
-    while i < 10
-        invariant i != 4
+    static void main ()
     {
-        i += 1
+        int64 i = 0
+        while (i < 10)
+            invariant i != 4
+        {
+            ++i
+        }
     }
 }

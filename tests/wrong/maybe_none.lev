@@ -1,28 +1,31 @@
-struct User
+class User
 {
-    name: str
+    String name
 }
 
-fn f(user: User?) -> str
+class MaybeNone
 {
-    return user.name
-}
-
-fn g(user: User?) -> str
-{
-    if user != none
+    static const String f (const User? user)
     {
-        print(user.name)
+        return user.name
     }
-    return user.name
-}
 
-fn h(number: i64) -> bool
-{
-    let mut maybe: i64? = 1
-    if maybe != none
+    static const String g (const User? user)
     {
-        let sum = maybe + 1
+        if (user != null)
+        {
+            print (user.name)
+        }
+        return user.name
     }
-    return number == none
+
+    static const bool h (const int64 number)
+    {
+        int64? maybe = 1
+        if (maybe != null)
+        {
+            const int64 sum = maybe + 1
+        }
+        return number == null
+    }
 }

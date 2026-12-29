@@ -1,0 +1,45 @@
+class Point
+{
+    int64 x
+}
+
+class Line
+{
+    Point start
+    const Point end
+
+    Point getStart () const
+    {
+        return this.start
+    }
+
+    void setStart (const Point point)
+    {
+        this.start = point
+        this.start.x += 1
+    }
+}
+
+class ObjectCopies
+{
+    static Point first (const Point[] points)
+    {
+        return points[0]
+    }
+
+    static void main ()
+    {
+        Point point = Point (1)
+        const Point fixed = Point (2)
+        const Point second = point
+        point.x = 2
+        const Point[] points = [point, fixed]
+        Point[] others = [fixed]
+        Point[] more = [Point (3)]
+        more[0] = fixed
+        more.append (fixed)
+        const Point third = more[0]
+        const Line line = Line (start: point, end: fixed)
+        print (line.end.x, points.length, others.length)
+    }
+}

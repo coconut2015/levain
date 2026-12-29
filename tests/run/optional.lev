@@ -1,39 +1,42 @@
-struct User
+class User
 {
-    name: str
-    age: i64?
+    const String name
+    const int64? age
 }
 
-fn find(users: [User], name: str) -> User?
+class Optional
 {
-    for user in users
+    static User? find (const User[] users, const String name)
     {
-        if user.name == name
+        for (const User user in users)
         {
-            return user
+            if (user.name == name)
+            {
+                return copy (user)
+            }
         }
+        return null
     }
-    return none
-}
 
-fn describe(user: User?) -> str
-{
-    if user == none
+    static const String describe (const User? user)
     {
-        return "nobody"
+        if (user == null)
+        {
+            return "nobody"
+        }
+        const int64? age = user.age
+        if (age != null and age >= 18)
+        {
+            return String.concat (user.name, " is an adult")
+        }
+        return user.name
     }
-    let age = user.age
-    if age != none and age >= 18
-    {
-        return user.name + " is an adult"
-    }
-    return user.name
-}
 
-fn main()
-{
-    let users = [User(name: "Ada", age: 36), User(name: "Tim", age: none)]
-    print(describe(find(users, "Ada")))
-    print(describe(find(users, "Tim")))
-    print(describe(find(users, "Eve")))
+    static void main ()
+    {
+        const User[] users = [User (name: "Ada", age: 36), User (name: "Tim", age: null)]
+        print (Optional.describe (Optional.find (users, "Ada")))
+        print (Optional.describe (Optional.find (users, "Tim")))
+        print (Optional.describe (Optional.find (users, "Eve")))
+    }
 }

@@ -1,0 +1,61 @@
+/// Loops that count do what they do in C++.
+class Counting
+{
+    static const int64 limit (const int64 value)
+    {
+        return value
+    }
+
+    static void main ()
+    {
+        // the end is looked at before each round
+        int64[] values = [1, 2, 3]
+        for (int64 i = 0; i < values.length; ++i)
+        {
+            if (values.length < 6)
+            {
+                values.append (values[i] * 10)
+            }
+        }
+        print (values.length, values[5])
+
+        // 'continue' goes on with the step
+        int64 sum = 0
+        for (int64 i = 10; i >= 0; i -= 3)
+        {
+            if (i == 7)
+            {
+                continue
+            }
+            sum += i
+        }
+        print (sum)
+
+        for (int64 i = 0; i < Counting.limit (10); i++)
+            invariant i != 5
+        {
+            ++i
+            print (i)
+        }
+        for (uint8 i = 3; i > 0; i--)
+        {
+            print (i)
+        }
+        for (int64 i = 1; i < 100 and i != 16; i *= 2)
+        {
+            print (i)
+        }
+        for (float64 x = 0; x <= 1; x += 0.5)
+        {
+            print (x)
+        }
+        print (forall (int64 i = 1; i <= 3; ++i) i <= 3, exists (int64 i = 4; i <= 3; ++i) true)
+        print (exists (uint8 i = 250; i <= 255; ++i) i == 255)
+
+        // the step after the last round does not fit
+        for (int8 i = 126; i <= 127; ++i)
+        {
+            print (i)
+        }
+    }
+}

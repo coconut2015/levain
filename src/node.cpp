@@ -44,7 +44,12 @@ namespace levain
         {
             out << " (&)";
         }
-        out << '\n';
+        out << (node->isPublic ? " public" : "") << (node->isStatic ? " static" : "")
+            << (node->isConst ? " const" : "") << '\n';
+        if (node->declaredType != nullptr)
+        {
+            print (out, node->declaredType, depth + 1);
+        }
         for (const Node* child = node->firstChild; child != nullptr; child = child->next)
         {
             print (out, child, depth + 1);

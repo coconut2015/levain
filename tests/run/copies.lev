@@ -1,27 +1,31 @@
-fn sort(values: mut [i64])
-    ensures forall i in 1..values.length: values[i - 1] <= values[i]
+class Copies
 {
-    for i in 1..values.length
+    static void sort (int64[] values)
+        ensures forall (int64 i = 1; i < values.length; ++i) values[i - 1] <= values[i]
     {
-        let mut j = i
-        while j > 0 and values[j - 1] > values[j]
-            invariant 0 <= j <= i
+        for (int64 i = 1; i < values.length; ++i)
         {
-            let moved = values[j]
-            values[j] = values[j - 1]
-            values[j - 1] = moved
-            j -= 1
+            int64 j = i
+            while (j > 0 and values[j - 1] > values[j])
+                invariant 0 <= j
+                invariant j <= i
+            {
+                const int64 moved = values[j]
+                values[j] = values[j - 1]
+                values[j - 1] = moved
+                --j
+            }
         }
     }
-}
 
-fn main()
-{
-    let original = [5, 2, 9, 1]
-    let mut sorted = copy(original)
-    sort(&sorted)
-    for i in 0..sorted.length
+    static void main ()
     {
-        print(original[i], sorted[i])
+        const int64[] original = [5, 2, 9, 1]
+        int64[] sorted = copy (original)
+        Copies.sort (&sorted)
+        for (int64 i = 0; i < sorted.length; ++i)
+        {
+            print (original[i], sorted[i])
+        }
     }
 }

@@ -1,4 +1,7 @@
-fn last_line()
+class NoFinalNewline
 {
-    run()
+    static void lastLine ()
+    {
+        NoFinalNewline.run ()
+    }
 }

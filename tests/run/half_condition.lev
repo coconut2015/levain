@@ -1,12 +1,15 @@
-fn divide(n: i64) -> i64
+class HalfCondition
 {
-    let ok = n > 0 and (forall i in 0..3: memory_used() >= 0)
-    print(ok)
-    return 10 / n
-}
+    static const int64 divide (const int64 n)
+    {
+        const bool ok = n > 0 and (forall (int64 i = 0; i < 3; ++i) Memory.used () >= 0)
+        print (ok)
+        return 10 / n
+    }
 
-fn main()
-{
-    print(divide(5))
-    print(divide(0))
+    static void main ()
+    {
+        print (HalfCondition.divide (5))
+        print (HalfCondition.divide (0))
+    }
 }

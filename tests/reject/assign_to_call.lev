@@ -1,4 +1,7 @@
-fn f()
+class Test
 {
-    f(x) = 1
+    static void f ()
+    {
+        Test.f (x) = 1
+    }
 }

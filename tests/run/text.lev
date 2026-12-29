@@ -1,0 +1,28 @@
+class Text
+{
+    static const int64 countSpaces (const String text)
+        ensures 0 <= result
+    {
+        int64 count = 0
+        for (int64 i = 0; i < text.byteLength; ++i)
+            invariant 0 <= count
+            invariant count <= i
+        {
+            if (text[i] == 32)
+            {
+                ++count
+            }
+        }
+        return count
+    }
+
+    static void main ()
+    {
+        const String text = "né in Oslo"
+        print (text.byteLength, text[1], text[2])
+        print (Text.countSpaces (text))
+        print (int8.truncate (200), int8.wrappingAdd (100, 100), uint8.wrappingSub (0, 1))
+        print (["a", "b"].contains (String.concat ("", "b")), [1, 2].contains (3))
+        print (text[text.byteLength])
+    }
+}

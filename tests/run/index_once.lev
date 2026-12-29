@@ -1,34 +1,37 @@
-fn idx(base: i64) -> i64
+class IndexOnce
 {
-    let used = memory_used()
-    let tmp = array(10000, 0)
-    if used == base
+    static const int64 idx (const int64 base)
     {
-        return 0
+        const int64 used = Memory.used ()
+        const int64[] tmp = array (10000, 0)
+        if (used == base)
+        {
+            return 0
+        }
+        return 1
     }
-    return 1
-}
 
-fn add_both(a: mut i64, b: mut i64)
-    ensures a == old(a) + 1
-    ensures b == old(b) + 10
-{
-    a += 1
-    b += 10
-}
+    static void addBoth (int64 a, int64 b)
+        ensures a == old (a) + 1
+        ensures b == old (b) + 10
+    {
+        ++a
+        b += 10
+    }
 
-fn main()
-{
-    let mut arr = [100, 200]
-    let base = memory_used()
-    add_both(a: &arr[idx(base)], b: &arr[1])
-    print(arr[0], arr[1])
+    static void main ()
+    {
+        int64[] arr = [100, 200]
+        const int64 base = Memory.used ()
+        IndexOnce.addBoth (a: &arr[IndexOnce.idx (base)], b: &arr[1])
+        print (arr[0], arr[1])
 
-    // the index allocates its memory once
-    let before = memory_used()
-    let first = idx(0)
-    let once = memory_used() - before
-    let middle = memory_used()
-    add_both(a: &arr[idx(middle)], b: &arr[first])
-    print(memory_used() - middle < once * 2)
+        // the index allocates its memory once
+        const int64 before = Memory.used ()
+        const int64 first = IndexOnce.idx (0)
+        const int64 once = Memory.used () - before
+        const int64 middle = Memory.used ()
+        IndexOnce.addBoth (a: &arr[IndexOnce.idx (middle)], b: &arr[first])
+        print (Memory.used () - middle < once * 2)
+    }
 }

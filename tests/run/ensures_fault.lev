@@ -1,11 +1,14 @@
-fn double(value: i64) -> i64
-    ensures result == value + value
+class EnsuresFault
 {
-    return value * 3
-}
+    static const int64 double (const int64 value)
+        ensures result == value + value
+    {
+        return value * 3
+    }
 
-fn main()
-{
-    print(double(0))
-    print(double(1))
+    static void main ()
+    {
+        print (EnsuresFault.double (0))
+        print (EnsuresFault.double (1))
+    }
 }

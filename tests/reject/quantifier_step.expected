@@ -1,0 +1,1 @@
+quantifier_step.lev:5:38: error: this counts up by one, as in '(int64 i = 0; i < count; ++i)'

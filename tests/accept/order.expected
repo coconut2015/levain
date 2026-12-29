@@ -1,85 +1,93 @@
 File
-  Struct Order
+  Class Order
     Annotations
     Field qty
       Annotations
         Annotation Bounded
           Number 1
           Number 1000
-      TypeName i64
+      TypeName int64
     Field id
       Annotations
         Doc /// The number that the customer sees.
         Annotation Json
           String "order_id"
-      TypeName u64
+      TypeName uint64
     Field note
       Annotations
       OptionalType
-        TypeName str
-  Function process
+        TypeName String
+  Class OrderTest
     Annotations
-      Annotation no_alloc
-    Parameters
-      Parameter orders
-        Annotations
-          Annotation Sorted
-        SliceType
-          TypeName Order
-      Parameter n
-        Annotations
-        TypeName i32
-    Result
-      TypeName i64
-    Contracts
-    Block
-      Let total
-        Mutable
-        TypeName i64
-        Number 0
-      Block
-        Annotations
-          Annotation context
-            Argument limit
-              Size 64MB
-        For order
+    Function process static
+      Annotations
+        Annotation noAlloc
+      Parameters
+        Parameter orders const
           Annotations
-            Annotation parallel
-              Argument reduce
-                Operator +
-          Name orders
-          Invariants
-          Block
-            Assign +=
-              Name total
-              Member qty
-                Name order
-        For i
+          SliceType
+            TypeName Order
+        Parameter n const
           Annotations
-            Annotation simd
-          Range
-            Number 0
-            Name n
-          Invariants
-          Block
-            Assign =
-              Index
-                Name out
-                Name i
-              Binary *
-                Index
-                  Name a
-                  Name i
-                Index
-                  Name b
-                  Name i
+          TypeName int32
+      Result const
+        TypeName int64
+      Contracts
       Block
-        Annotations
-          Annotation unproven
-            String "vendor C library"
-        CallStatement
-          Call
-            Name legacy_call
-            Name buffer
-      Return
-        Name total
+        Let total
+          TypeName int64
+          Number 0
+        Block
+          Annotations
+            Annotation context
+              Argument limit
+                Size 64MB
+          For order
+            TypeName Order
+            Annotations
+              Annotation parallel
+                Argument reduce
+                  Operator +
+            Name orders
+            Invariants
+            Block
+              Assign +=
+                Name total
+                Member qty
+                  Name order
+          Count i
+            Annotations
+              Annotation simd
+            Let i
+              TypeName int64
+              Number 0
+            Compare <
+              Name i
+              Name n
+            Assign ++
+              Name i
+              Number 1
+            Invariants
+            Block
+              Assign =
+                Index
+                  Name out
+                  Name i
+                Binary *
+                  Index
+                    Name a
+                    Name i
+                  Index
+                    Name b
+                    Name i
+        Block
+          Annotations
+            Annotation unproven
+              String "vendor C library"
+          CallStatement
+            Call
+              Member legacyCall
+                TypeName OrderTest
+              Name buffer
+        Return
+          Name total

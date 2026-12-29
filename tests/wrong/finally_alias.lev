@@ -1,79 +1,82 @@
-struct Box
+class Box
 {
-    values: [i64]
+    int64[] values
 }
 
-fn change(values: mut [i64])
+class FinallyAlias
 {
-    values[0] = 9
-}
-
-fn first(a: [i64], b: [i64]) -> [i64]
-{
-    return a
-}
-
-fn assigned() -> [i64]
-{
-    let mut values = [1]
-    try
+    static void change (int64[] values)
     {
-        return values
+        values[0] = 9
     }
-    finally
-    {
-        values[0] = 0
-    }
-}
 
-fn appended() -> [i64]
-{
-    let mut box = Box([1])
-    let mut values = [1]
-    try
+    static int64[] first (const int64[] a, const int64[] b)
     {
+        return a
+    }
+
+    static int64[] assigned ()
+    {
+        int64[] values = [1]
         try
         {
-            return first(a: box.values, b: values)
+            return values
         }
         finally
         {
-            print("inner")
+            values[0] = 0
         }
     }
-    finally
-    {
-        append(&values, 2)
-    }
-}
 
-fn called() -> [i64]
-{
-    let mut values = [1]
-    try
+    static int64[] appended ()
     {
-        return values
-    }
-    finally
-    {
-        change(&values)
-    }
-}
-
-fn fine() -> [i64]
-{
-    let mut values = [1]
-    let mut others = [2]
-    try
-    {
-        if values.length > 1
+        Box box = Box ([1])
+        int64[] values = [1]
+        try
         {
-            return copy(others)
+            try
+            {
+                return FinallyAlias.first (a: box.values, b: values)
+            }
+            finally
+            {
+                print ("inner")
+            }
         }
-        return values
+        finally
+        {
+            values.append (2)
+        }
     }
-    finally
+
+    static int64[] called ()
     {
-        others[0] = 0
+        int64[] values = [1]
+        try
+        {
+            return values
+        }
+        finally
+        {
+            FinallyAlias.change (&values)
+        }
+    }
+
+    static int64[] fine ()
+    {
+        const int64[] values = [1]
+        int64[] others = [2]
+        try
+        {
+            if (values.length > 1)
+            {
+                return copy (others)
+            }
+            return values
+        }
+        finally
+        {
+            others[0] = 0
+        }
     }
 }

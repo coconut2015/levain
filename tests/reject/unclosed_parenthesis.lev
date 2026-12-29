@@ -1,4 +1,7 @@
-fn f()
+class Test
 {
-    run(a, b
+    static void f ()
+    {
+        Test.run (a, b
+    }
 }

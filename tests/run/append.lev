@@ -1,64 +1,67 @@
-struct Bag
+class Bag
 {
-    items: [i64]
+    int64[] items
 }
 
-fn add_squares(numbers: mut [i64], count: i64)
-    ensures numbers.length == old(numbers.length) + count
+class Append
 {
-    for i in 0..count
+    static void addSquares (int64[] numbers, const int64 count)
+        ensures numbers.length == old (numbers.length) + count
     {
-        append(&numbers, i * i)
-    }
-}
-
-fn primes(limit: i64) -> [i64]
-    ensures forall p in result: p < limit
-{
-    let mut found: [i64] = []
-    for candidate in 2..limit
-    {
-        if not exists p in found: candidate % p == 0
+        for (int64 i = 0; i < count; ++i)
         {
-            append(&found, candidate)
+            numbers.append (i * i)
         }
     }
-    return found
-}
 
-fn main()
-{
-    let mut numbers = [7]
-    add_squares(&numbers, count: 1000)
-    print(numbers.length, numbers[0], numbers[1000])
-
-    // an element of the slice itself, while the slice moves
-    for i in 0..100
+    static int64[] primes (const int64 limit)
+        ensures forall (const int64 p in result) p < limit
     {
-        append(&numbers, numbers[0])
-    }
-    print(numbers[1100])
-
-    let found = primes(50)
-    for p in found
-    {
-        print(p)
-    }
-
-    let mut bag = Bag(items: [])
-    add_squares(&bag.items, count: 20)
-    print(bag.items.length)
-
-    let mut words: [str] = []
-    @context(limit: 4MB)
-    {
-        let mut word = "a"
-        for i in 0..3
+        int64[] found = []
+        for (int64 candidate = 2; candidate < limit; ++candidate)
         {
-            word = word + "b"
-            append(&words, promote(word))
+            if (not (exists (const int64 p in found) candidate % p == 0))
+            {
+                found.append (candidate)
+            }
         }
-        print(memory_used() > 0)
+        return found
     }
-    print(words[0], words[1], words[2])
+
+    static void main ()
+    {
+        int64[] numbers = [7]
+        Append.addSquares (&numbers, count: 1000)
+        print (numbers.length, numbers[0], numbers[1000])
+
+        // an element of the array itself, while the array moves
+        for (int64 i = 0; i < 100; ++i)
+        {
+            numbers.append (numbers[0])
+        }
+        print (numbers[1100])
+
+        const int64[] found = Append.primes (50)
+        for (const int64 p in found)
+        {
+            print (p)
+        }
+
+        Bag bag = Bag (items: [])
+        Append.addSquares (&bag.items, count: 20)
+        print (bag.items.length)
+
+        String[] words = []
+        @context (limit: 4MB)
+        {
+            String word = "a"
+            for (int64 i = 0; i < 3; ++i)
+            {
+                word = String.concat (word, "b")
+                words.append (promote (word))
+            }
+            print (Memory.used () > 0)
+        }
+        print (words[0], words[1], words[2])
+    }
 }

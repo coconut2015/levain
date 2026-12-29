@@ -1,40 +1,43 @@
 // Annotations on fields, blocks and loops.
 
-struct Order
+class Order
 {
-    @Bounded(1, 1000)
-    qty: i64
+    @Bounded (1, 1000)
+    int64 qty
 
     /// The number that the customer sees.
-    @Json("order_id")
-    id: u64
-    note: str?
+    @Json ("order_id")
+    uint64 id
+    String? note
 }
 
-@no_alloc
-fn process(@Sorted orders: [Order], n: i32) -> i64
+class OrderTest
 {
-    let mut total: i64 = 0
-
-    @context(limit: 64MB)
+    @noAlloc
+    static const int64 process (const Order[] orders, const int32 n)
     {
-        @parallel(reduce: +)
-        for order in orders
+        int64 total = 0
+
+        @context (limit: 64MB)
         {
-            total += order.qty
+            @parallel (reduce: +)
+            for (const Order order in orders)
+            {
+                total += order.qty
+            }
+
+            @simd
+            for (int64 i = 0; i < n; ++i)
+            {
+                out[i] = a[i] * b[i]
+            }
         }
 
-        @simd
-        for i in 0..n
+        @unproven ("vendor C library")
         {
-            out[i] = a[i] * b[i]
+            OrderTest.legacyCall (buffer)
         }
-    }
 
-    @unproven("vendor C library")
-    {
-        legacy_call(buffer)
+        return total
     }
-
-    return total
 }

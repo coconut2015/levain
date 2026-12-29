@@ -1,0 +1,4 @@
+missing_const.lev:13:17: error: 'Counter.getCount' does not change its object, so write 'const' after the ')'
+missing_const.lev:23:31: error: nothing changes 'counter', so it has to be 'const'
+missing_const.lev:25:15: error: nothing changes 'total', so it has to be 'const'
+missing_const.lev:26:16: error: nothing changes 'text', so it has to be 'const'

@@ -1,0 +1,7 @@
+class Test
+{
+    static void f ()
+    {
+        const int64 [] a = values
+    }
+}

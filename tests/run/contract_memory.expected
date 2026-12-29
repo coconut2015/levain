@@ -1,2 +1,2 @@
-contract_memory.lev:3: fault: the context reached its limit
+contract_memory.lev:5: fault: the context reached its limit
 exit code 1

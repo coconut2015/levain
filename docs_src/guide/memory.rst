@@ -14,6 +14,7 @@ A program starts with one context. ``@context`` gives a block one of its own:
 .. literalinclude:: ../../tests/docs/memory.lev
    :start-after: // [context]
    :end-before: // [context end]
+   :dedent: 4
 
 - Everything that the block allocates, also in functions that it calls, is
   released at its end.
@@ -26,25 +27,26 @@ Without ``promote``, the compiler finds the mistake:
 
 .. code-block:: text
 
-   example.lev:12:17: error: this value is released at the end of its context, before 'outer'; use 'promote' to keep it
+   example.lev:14:21: error: this value is released at the end of its context, before 'outer'; use 'promote' to keep it
 
 So use a context for work with many temporary values: one request, one file, one
 round of a long loop.
 
-Slices that grow
+Arrays that grow
 ----------------
 
 .. literalinclude:: ../../tests/docs/memory.lev
    :start-after: // [append]
    :end-before: // [append end]
+   :dedent: 4
 
-``append`` makes the slice longer, in place when the memory after it is free.
-Moving it is safe, since a slice that can change has no other name.
+``append`` makes the array longer, in place when the memory after it is free.
+Moving it is safe, since an array that can change has no other name.
 
 What allocates
 --------------
 
-Array literals, ``array``, ``append``, ``copy``, ``promote`` and joining text with
-``+``. ``never allocates`` on a function, or ``@no_alloc`` on a function, a block or a
-loop, makes any of these an error. ``memory_used()`` is the size of the current
+Array literals, ``array``, ``append``, ``copy``, ``promote`` and
+``String.concat``. ``never allocates`` on a function, or ``@noAlloc`` on a function, a block or a
+loop, makes any of these an error. ``Memory.used ()`` is the size of the current
 context in bytes.

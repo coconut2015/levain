@@ -1,0 +1,29 @@
+class Counter
+{
+    int64 count
+    int64 step
+    public int64 seen
+
+    public const int64 next (int64 unused)
+    {
+        this.count += this.step
+        return this.count
+    }
+
+    const int64 getCount ()
+    {
+        return this.count
+    }
+
+    const int64 getStep () const
+    {
+        return this.step
+    }
+
+    static void show (Counter counter, const Counter other)
+    {
+        int64 total = counter.count + other.count
+        String text = "total"
+        print (text, total)
+    }
+}

@@ -1,11 +1,14 @@
-/// Moves money between two accounts.
-fn transfer(from: mut Account, to: mut Account, amount: u64)
-    requires from.id != to.id
-    requires amount <= from.balance
-    requires amount <= MAX_BALANCE - to.balance
-    ensures  from.balance == old(from.balance) - amount
-    ensures  to.balance   == old(to.balance) + amount
+class Transfer
 {
-    from.balance -= amount
-    to.balance += amount
+    /// Moves money between two accounts.
+    static void transfer (Account from, Account to, const uint64 amount)
+        requires from.id != to.id
+        requires amount <= from.balance
+        requires amount <= MAX_BALANCE - to.balance
+        ensures from.balance == old (from.balance) - amount
+        ensures to.balance == old (to.balance) + amount
+    {
+        from.balance -= amount
+        to.balance += amount
+    }
 }

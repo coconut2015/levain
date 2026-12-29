@@ -1,1 +1,1 @@
-try_without_call.lev:3:13: error: only a call can follow 'try'
+try_without_call.lev:5:25: error: only a call can follow 'try'

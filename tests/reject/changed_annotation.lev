@@ -1,6 +1,9 @@
-fn main()
+class Test
 {
-    @context(limit: &64MB)
+    static void f ()
     {
+        @context (limit: &64MB)
+        {
+        }
     }
 }

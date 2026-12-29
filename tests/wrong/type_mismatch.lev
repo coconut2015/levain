@@ -1,15 +1,18 @@
-fn f(n: i64)
+class TypeMismatch
 {
-    let a: i32 = 1
-    let b: i64 = a
-    let c = a + n
-    let d: bool = 1
-    let e: i8 = 128
-    let g: u8 = -1
-    let h = "a" - "b"
-    if a
+    static void f (const int64 n)
     {
+        const int32 a = 1
+        const int64 b = a
+        const int64 c = a + n
+        const bool d = 1
+        const int8 e = 128
+        const uint8 g = -1
+        const String h = "a" - "b"
+        if (a)
+        {
+        }
+        const bool k = 1 == true
+        const float64 m = b
     }
-    let k = 1 == true
-    let m: f64 = b
 }

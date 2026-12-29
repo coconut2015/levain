@@ -1,6 +1,6 @@
 round 1
 10
-finally_fault_on_fault.lev:14: fault: there is no such element: index 2, length 2
+finally_fault_on_fault.lev:16: fault: there is no such element: index 2, length 2
 round 2
-finally_fault_on_fault.lev:19: fault: division by zero
+finally_fault_on_fault.lev:21: fault: division by zero
 exit code 1

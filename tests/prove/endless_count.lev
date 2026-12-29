@@ -1,0 +1,37 @@
+/// A contract that calls a loop without an end has to stay in the program.
+class EndlessCount
+{
+    static const int64 spin (const int64 n)
+        ensures result != result
+    {
+        for (int64 i = n; i < 1; ++i)
+        {
+            i = i - 1
+        }
+        return EndlessCount.spin (n)
+    }
+
+    static const int64 twice (const int64 n)
+        requires 0 <= n
+        requires n < 1000
+    {
+        int64 sum = 0
+        for (int64 i = 0; i < n; ++i)
+            invariant sum == 2 * i
+        {
+            sum += 2
+        }
+        return sum
+    }
+
+    static void main ()
+    {
+        const int64[] values = [1, 2]
+        for (int64 i = 0; i < 1; ++i)
+            invariant EndlessCount.spin (1) == 1
+        {
+            print (EndlessCount.twice (i))
+        }
+        print (values[5])
+    }
+}

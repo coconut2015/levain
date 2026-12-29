@@ -1,13 +1,16 @@
-fn f(n: i64) -> i64
+class MissingReturn
 {
-    if n > 0
+    static const int64 f (const int64 n)
+    {
+        if (n > 0)
+        {
+            return 1
+        }
+    }
+
+    static const int64 g ()
     {
         return 1
+        print ("never")
     }
-}
-
-fn g() -> i64
-{
-    return 1
-    print("never")
 }

@@ -1,7 +1,7 @@
 # Syntax
 
-**Status: a proposal.** Nothing here is implemented, except that calls mark what they change with `&`.
-`docs_src/` describes the language as it is. Modules, libraries and the database are in
+**Status: step 1 is done**, the new form of what exists. The rest is a proposal. `docs_src/` describes the
+language as it is. Modules, libraries and the database are in
 [modules.md](modules.md).
 
 Each section says what is **decided** and what is only **proposed**. The questions are at the end.
@@ -1298,7 +1298,7 @@ has its own tables, so its parser has to show it again before any program is cha
 
 ## Steps
 
-1. **The new form of what exists**: types first, `const`, `class`, methods, `static`, names,
+1. **The new form of what exists** (done): types first, `const`, `class`, methods, `static`, names,
    parentheses, text. One pull request, since each program is written again. A small tool does most of
    it, and the programs have to give the same output before and after.
 2. **Facts in place of bodies**, which is step 2 of [modules.md](modules.md): what a function changes, also before
