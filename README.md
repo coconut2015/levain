@@ -1,6 +1,6 @@
 # Levain
 
-A programming language for code written by AI and reviewed by people.
+A programming language for code written by AI, where people review the decisions that matter.
 
 A person states what must be true, the AI writes the code, and the compiler proves as much as it can
 and checks the rest while the program runs.

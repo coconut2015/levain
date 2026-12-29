@@ -1,8 +1,9 @@
 The Ideas Behind Levain
 =======================
 
-AI writes most of the code, and people review it. Each choice in the language
-follows from that.
+AI writes the code. People review some of it: the key decisions and algorithms, but
+not every line. Each choice in the language follows from that. What nobody reads has
+to be checked by the compiler, and what somebody does read has to be clear.
 
 This page describes the goal. What is marked as *planned* does not work yet, and
 :doc:`../reference/status` has the full list.
@@ -65,8 +66,9 @@ has to be closed costs anything.
 Proofs
 ------
 
-Nobody can review as fast as AI writes. So a person reviews what a function
-promises, and the prover shows that the code keeps it. What cannot be proved is
+Nobody can review as fast as AI writes. So a person reviews what the important
+functions promise, and the prover shows that the code keeps it, also where nobody
+looked. What cannot be proved is
 checked when the program runs. See :doc:`../guide/proofs`.
 
 Performance

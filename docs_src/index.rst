@@ -1,8 +1,8 @@
 Levain
 ======
 
-Levain is a programming language for code that AI writes and people review. A
-person states what must be true, the AI writes the code, and the compiler proves
+Levain is a programming language for code that AI writes, where people review the
+decisions that matter. A person states what must be true, the AI writes the code, and the compiler proves
 as much as it can and checks the rest while the program runs.
 
 .. literalinclude:: ../tests/docs/first.lev
