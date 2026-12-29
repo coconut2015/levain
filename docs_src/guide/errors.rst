@@ -13,7 +13,6 @@ An error is a class marked ``@error``, and ``fail`` raises it:
 .. literalinclude:: ../../tests/docs/errors.lev
    :start-after: // [declare]
    :end-before: // [declare end]
-   :dedent: 4
 
 The compiler finds out which errors a function can raise, so nobody has to
 write them down. A call that can fail is marked with ``try``, which passes the
