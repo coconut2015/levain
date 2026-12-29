@@ -1,0 +1,57 @@
+// Everything here is proved, so the program makes no checks at all.
+fn sort(values: mut [i64])
+  never faults
+  ensures values.length == old(values.length)
+  ensures forall k in 1..values.length: values[k - 1] <= values[k]
+{
+  for i in 0..values.length
+    invariant forall k in 1..i: values[k - 1] <= values[k]
+  {
+    let mut j = i
+    // sorted, except that the element at j may be too small for its place
+    while j > 0 and values[j - 1] > values[j]
+      invariant 0 <= j <= i
+      invariant forall k in 1..i + 1: k == j or values[k - 1] <= values[k]
+      invariant j == 0 or j == i or values[j - 1] <= values[j + 1]
+    {
+      let moved = values[j]
+      values[j] = values[j - 1]
+      values[j - 1] = moved
+      j -= 1
+    }
+  }
+}
+
+fn find(values: [i64], wanted: i64) -> i64?
+  never faults
+  requires forall a in 0..values.length: forall b in a..values.length: values[a] <= values[b]
+  ensures  result == none or 0 <= result and result < values.length
+{
+  let mut low = 0
+  let mut high = values.length
+  while low < high
+    invariant 0 <= low <= high <= values.length
+  {
+    let middle = low + (high - low) / 2
+    if values[middle] == wanted
+    {
+      return middle
+    }
+    if values[middle] < wanted
+    {
+      low = middle + 1
+    }
+    else
+    {
+      high = middle
+    }
+  }
+  return none
+}
+
+fn main()
+{
+  let mut values = [5, 3, 9, -2]
+  sort(values)
+  print(values[0])
+}

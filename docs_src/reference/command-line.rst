@@ -1,0 +1,62 @@
+Command Line
+============
+
+.. code-block:: text
+
+   levain <command> <file.lev> [options]
+
+.. list-table::
+   :header-rows: 1
+   :widths: 20 80
+
+   * - Command
+     - What it does
+   * - ``check``
+     - Looks for mistakes, and lists the checks that are not proved
+   * - ``run``
+     - Builds the program in a temporary directory and runs it
+   * - ``build``
+     - Makes an executable, and keeps the C++ next to it
+   * - ``emit``
+     - Prints the program as C++
+   * - ``parse``
+     - Prints the syntax tree
+
+.. list-table::
+   :header-rows: 1
+   :widths: 20 80
+
+   * - Option
+     - Meaning
+   * - ``--proof``
+     - Proves what can be proved (default)
+   * - ``--no-proof``
+     - Proves nothing
+   * - ``--strict``
+     - Makes it an error if something is not proved
+   * - ``--debug``
+     - Compiles fast, for a debugger (default)
+   * - ``--release``
+     - Makes the program fast
+   * - ``-o <file>``
+     - Where ``build`` puts the executable
+   * - ``--version``
+     - Prints the version
+
+See :doc:`../guide/builds` for how they fit together.
+
+Environment
+-----------
+
+``CXX``
+   The C++ compiler, GCC or Clang. Without it, Levain uses the one that built it.
+
+``LEVAIN_Z3``
+   The command that starts Z3. The default is ``z3``.
+
+Exit codes
+----------
+
+``0`` is success and ``1`` a mistake in the program. ``2`` means that something else went
+wrong, such as a file that is missing. ``run`` returns the exit code of the program,
+which is ``1`` after a fault.

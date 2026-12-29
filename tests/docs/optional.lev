@@ -1,0 +1,37 @@
+struct User
+{
+  name: str
+  age: i64
+}
+
+// [find]
+fn find(users: [User], name: str) -> User?
+{
+  for user in users
+  {
+    if user.name == name
+    {
+      return user
+    }
+  }
+  return none
+}
+
+fn greet(user: User?)
+{
+  if user == none
+  {
+    print("hello, whoever you are")
+    return
+  }
+  // user is known to be present from here on
+  print("hello,", user.name)
+}
+// [find end]
+
+fn main()
+{
+  let users = [User(name: "Ada", age: 36)]
+  greet(find(users, "Ada"))
+  greet(find(users, "Eve"))
+}

@@ -1,6 +1,6 @@
 cmake_minimum_required (VERSION 3.20)
 
-project (levain LANGUAGES CXX)
+project (levain VERSION 0.1.0 LANGUAGES CXX)
 
 set (CMAKE_CXX_STANDARD 17)
 set (CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -28,11 +28,14 @@ add_executable (levain
     src/node.cpp
     src/parser.cpp
     src/program.cpp
+    src/prover.cpp
     src/type_checker.cpp)
 target_link_libraries (levain PRIVATE cookmem::cookmem)
 
 # the compiler that "levain build" uses, unless the environment variable CXX names another
-target_compile_definitions (levain PRIVATE LEVAIN_CXX="${CMAKE_CXX_COMPILER}")
+target_compile_definitions (levain PRIVATE
+    LEVAIN_CXX="${CMAKE_CXX_COMPILER}"
+    LEVAIN_VERSION="${PROJECT_VERSION}")
 
 # The programs that levain makes need its runtime, which has CookMem built in. The headers are kept
 # next to levain, so that it works without the sources of either.

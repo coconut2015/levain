@@ -3,19 +3,32 @@
 #   reject/  has a syntax error
 #   wrong/   parses, but has mistakes that "levain check" finds
 #   run/     is built and run; the output ends with the exit code
+#   docs/    is the same, and the documentation shows it
+#   prove/   is given to the prover, which tells what it cannot prove
 set (accept_command parse)
 set (reject_command parse)
-set (wrong_command check)
-set (run_command run)
-foreach (kind accept reject wrong run)
+set (wrong_command check --no-proof)
+set (run_command run --no-proof --debug)
+set (docs_command run --no-proof --debug)
+set (prove_command check --proof)
+
+function (add_golden_test name kind file)
+    add_test (NAME ${name}
+        COMMAND "${CMAKE_COMMAND}" -DLEVAIN=$<TARGET_FILE:levain> -DKIND=${kind}
+                "-DCOMMAND=${ARGN}" -DNAME=${file}
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/run_golden.cmake"
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/${kind}")
+    set_tests_properties (${name} PROPERTIES TIMEOUT 200)
+endfunction ()
+
+foreach (kind accept reject wrong run docs prove)
     file (GLOB sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/${kind}/*.lev")
     foreach (source ${sources})
         get_filename_component (name "${source}" NAME_WE)
-        add_test (NAME ${kind}/${name}
-            COMMAND "${CMAKE_COMMAND}" -DLEVAIN=$<TARGET_FILE:levain> -DKIND=${kind}
-                    -DCOMMAND=${${kind}_command} -DNAME=${name}
-                    -P "${CMAKE_CURRENT_SOURCE_DIR}/run_golden.cmake"
-            WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/${kind}")
-        set_tests_properties (${kind}/${name} PROPERTIES TIMEOUT 120)
+        add_golden_test (${kind}/${name} ${kind} ${name} ${${kind}_command})
+        # a program does the same with proofs, although it makes fewer checks then
+        if (kind MATCHES "run|docs")
+            add_golden_test (${kind}_proved/${name} ${kind} ${name} run --proof --release)
+        endif ()
     endforeach ()
 endforeach ()

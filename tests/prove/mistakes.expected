@@ -1,0 +1,1 @@
+mistakes.lev:12:9: error: 'last' could stop with a fault: line 14, not proved: there is such an element

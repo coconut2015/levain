@@ -1,0 +1,50 @@
+Proofs
+======
+
+Every contract, index and calculation that could go wrong is a *check*. The
+compiler asks the solver Z3 whether a check can fail:
+
+- If it cannot, the check is **proved**, and the program does not make it.
+- Otherwise the program makes the check when it runs, and stops with a fault if it
+  fails.
+
+So a proof only ever makes a program faster. It never changes what it does.
+
+.. code-block:: console
+
+   $ levain check average.lev
+   average.lev:6:9: note: not proved: the result of '+' fits into i64
+       it could fail with sum = 9223372036854775807, value = 1, values.length = 1
+   average.lev:8:14: note: not proved: '/' does not divide by zero or overflow
+       it could fail with sum = 0, values.length = 0
+   average.lev: proved 0 of 2 checks; the program makes the other 2 when it runs
+
+The second note is a mistake in the function: it has no answer for an empty
+slice. ``requires values.length > 0`` fixes it.
+
+An example shows one state that fits everything the prover knows. It may be one
+that cannot really happen, which means that the prover needs to be told more.
+
+Helping the prover
+------------------
+
+**Loops need invariants.** The prover forgets what a loop changes, and knows only
+its invariants afterwards. This one makes the whole search provable:
+
+.. literalinclude:: ../../tests/prove/sort.lev
+   :start-at: fn find(
+   :end-before: fn main
+
+**Calls need contracts.** The prover does not look into a function that is called.
+It knows only what ``ensures`` says.
+
+``--strict`` makes everything that is not proved an error. The programs in
+:source:`tests/prove` show more, such as a sorting function that is proved
+completely.
+
+What a proof relies on
+----------------------
+
+A proof is as good as the parts that it trusts: the prover of Levain and Z3, the
+C++ compiler, and the contract. A contract that leaves something out is proved
+all the same, so read it with care.

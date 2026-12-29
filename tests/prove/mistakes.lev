@@ -1,0 +1,28 @@
+fn average(values: [i64]) -> i64
+{
+  let mut sum = 0
+  for value in values
+  {
+    sum += value
+  }
+  return sum / values.length
+}
+
+fn last(values: [i64]) -> i64
+  never faults
+{
+  return values[values.length]
+}
+
+fn half(value: i64) -> i64
+  requires value % 2 == 0
+  ensures  result * 2 == value
+{
+  return value / 2
+}
+
+fn main()
+{
+  print(half(4))
+  print(half(7))
+}

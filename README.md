@@ -2,8 +2,10 @@
 
 A programming language for code written by AI and reviewed by people.
 
-A person states what must be true, the AI writes the code and its proof, and the compiler checks
-both.
+A person states what must be true, the AI writes the code, and the compiler proves as much as it can
+and checks the rest while the program runs.
+
+[Documentation](https://coconut2015.github.io/levain/)
 
 ```
 /// Moves money between two accounts.
@@ -21,53 +23,35 @@ fn transfer(from: mut Account, to: mut Account, amount: u64)
 
 ## Status
 
-Levain is young, but small programs work: `levain` checks them, writes C++ and compiles that. This is
-[tests/run/find_max.lev](tests/run/find_max.lev), with its contract:
+Levain is at its beginning. Small programs work: `levain` checks them, proves what it can with the
+solver Z3, writes C++ and compiles that. [tests/prove/sort.lev](tests/prove/sort.lev) is a sorting
+function that is proved completely, so it runs without a single check.
 
-```
-fn find_max(values: [i64]) -> i64
-  requires values.length > 0
-  ensures  result in values
-  ensures  forall v in values: v <= result
-```
+- **Contracts**: `requires`, `ensures`, `invariant`, `never faults` and more
+- **Types** without null, implicit conversions or silent overflow
+- **Errors** that the compiler tracks, and limits such as `fails only`
+- **Memory** in contexts that are released all at once, with
+  [CookMem](https://github.com/coconut2015/cookmem) built in
 
-**Contracts are not proved yet.** They are checked while the program runs, and one that does not hold
-stops it with a fault. The prover, which will make most of these checks unnecessary, comes later.
-
-What works:
-
-- **Types** without implicit conversions. Overflow, a bad index and a number that does not fit are
-  faults, never silent.
-- **No null.** `User?` may be missing, and has to be compared with `none` before it is used.
-- **Contracts**: `requires`, `ensures`, `invariant`, `old`, `forall` and `exists`.
-- **Errors** are structs marked `@error`, raised with `fail`. The compiler finds which ones a function
-  can raise, and `fails only` and `never fails` limit them.
-- **Memory** has [CookMem](https://github.com/coconut2015/cookmem) built in. An `@context` block
-  releases everything it allocated at its end, all at once, and can have a limit. `promote` copies a
-  value out. A value that would outlive its memory is an error. `append` grows a slice, in place when
-  the memory after it is free, and `memory_used` tells the size of the current context.
-- **No aliases of what can change**: a slice that can change belongs to one variable, and `copy` makes
-  another one.
-
-What is parsed but not supported yet: lambdas, `use`, `@asm`, `@parallel`, `@simd`, `@when`, `@config`
-and annotations of libraries. Generics, modules, interfaces and tasks do not exist yet. Going over the
-limit of a context is a fault for now, and will be an error that can be caught.
-
-The style rules are part of the grammar. Two statements on one line, or an assignment inside a
-condition, are syntax errors.
+Generics, modules, tasks and a standard library do not exist yet. The documentation has the
+[full list](https://coconut2015.github.io/levain/reference/status.html).
 
 ## Using it
 
 ```sh
-levain check bank.lev           # look for mistakes
+levain check bank.lev           # look for mistakes, and list what is not proved
 levain run bank.lev             # build and run
 levain build bank.lev -o bank   # make an executable
-levain emit bank.lev            # print the C++
-levain parse bank.lev           # print the syntax tree
 ```
 
-Programs are compiled with the C++ compiler that built `levain`, or the one in the environment variable
-`CXX`. It has to be GCC or Clang.
+| | `--debug` (default) | `--release` |
+|---|---|---|
+| **`--no-proof`** | trying something out | measuring it |
+| **`--proof`** (default) | everyday work | what you ship |
+
+A program does the same in all four. A proof only removes checks that can never fail.
+
+Programs are compiled with GCC or Clang, and the proofs need [Z3](https://github.com/Z3Prover/z3).
 
 ## Building
 
@@ -90,9 +74,16 @@ cmake --install build --prefix <dir>
 ```
 
 The tests give the `.lev` files in `tests/` to `levain` and compare what comes out with the `.expected`
-file next to each: syntax trees in `accept`, syntax errors in `reject`, mistakes in `wrong`, and the
-output of programs in `run`. After a deliberate change, `LEVAIN_UPDATE_GOLDEN=1 ctest --test-dir build`
-rewrites those files; review the diff.
+file next to each; [tests/CMakeLists.txt](tests/CMakeLists.txt) says what each directory is for. Every
+program runs twice, without proofs and with them. After a deliberate change,
+`LEVAIN_UPDATE_GOLDEN=1 ctest --test-dir build` rewrites the files; review the diff.
+
+The documentation is in `docs_src/` and is built with Sphinx:
+
+```sh
+pip install -r docs_src/requirements.txt
+sphinx-build -W --keep-going -b html docs_src build/docs
+```
 
 ## License
 

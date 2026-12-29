@@ -32,13 +32,86 @@
 
 namespace
 {
-    const char* const USAGE = "usage: levain <command> <file.lev>\n"
-                              "\n"
-                              "  parse <file.lev>              print the syntax tree\n"
-                              "  check <file.lev>              look for mistakes\n"
-                              "  emit <file.lev>               print the program as C++\n"
-                              "  build <file.lev> [-o <file>]  make an executable\n"
-                              "  run <file.lev>                build and run it\n";
+    const char* const USAGE =
+        "usage: levain <command> <file.lev> [options]\n"
+        "\n"
+        "commands:\n"
+        "  check       look for mistakes, and list what is not proved\n"
+        "  run         build and run the program\n"
+        "  build       make an executable\n"
+        "  emit        print the program as C++\n"
+        "  parse       print the syntax tree\n"
+        "\n"
+        "proofs:\n"
+        "  --proof     prove what can be proved, and check the rest at run time (default)\n"
+        "  --no-proof  prove nothing and check everything at run time, for quick tries\n"
+        "  --strict    make it an error if something is not proved\n"
+        "\n"
+        "builds, with the same checks in both:\n"
+        "  --debug     compile fast, for a debugger (default)\n"
+        "  --release   make the program fast\n"
+        "\n"
+        "  -o <file>   where build puts the executable\n";
+
+    struct Options
+    {
+        std::string command;
+        std::string path;
+        std::string output;
+        bool hasProofs = true;
+        bool isStrict = false;
+        bool isRelease = false;
+    };
+
+    /** Reads the command line. Returns whether it makes sense. */
+    bool
+    readOptions (int argc, char* argv[], Options& options)
+    {
+        std::vector<std::string> words;
+        for (int i = 1; i < argc; ++i)
+        {
+            std::string word = argv[i];
+            if (word == "-o" && i + 1 < argc)
+            {
+                ++i;
+                options.output = argv[i];
+            }
+            else if (word == "--proof" || word == "--no-proof")
+            {
+                options.hasProofs = word == "--proof";
+            }
+            else if (word == "--strict")
+            {
+                options.isStrict = true;
+            }
+            else if (word == "--debug" || word == "--release")
+            {
+                options.isRelease = word == "--release";
+            }
+            else if (word[0] == '-')
+            {
+                return false;
+            }
+            else
+            {
+                words.push_back (word);
+            }
+        }
+        if (words.size () != 2 || (options.isStrict && !options.hasProofs))
+        {
+            return false;
+        }
+        options.command = words[0];
+        options.path = words[1];
+        for (const char* command : {"parse", "check", "emit", "build", "run"})
+        {
+            if (options.command == command)
+            {
+                return options.output.empty () || options.command == "build";
+            }
+        }
+        return false;
+    }
 
     std::string
     quote (const std::string& text)
@@ -93,7 +166,7 @@ namespace
 
     /** Compiles the C++ of a program. */
     int
-    compile (const std::string& code, const std::filesystem::path& output)
+    compile (const std::string& code, const std::filesystem::path& output, bool isRelease)
     {
         std::filesystem::path source = output;
         source += ".cpp";
@@ -107,7 +180,8 @@ namespace
             }
         }
         std::string command = getSetting ("CXX", LEVAIN_CXX);
-        command += " -std=c++17 -O2 -fno-strict-aliasing -w";
+        command += isRelease ? " -O2" : " -O0 -g";
+        command += " -std=c++17 -fno-strict-aliasing -w";
         command += " -I" + quote (getIncludeDirectory ().string ());
         command += " " + quote (source.string ()) + " -o " + quote (output.string ());
         int status = runCommand (command);
@@ -156,9 +230,80 @@ namespace
         return diagnostics.empty () ? 0 : 1;
     }
 
+    /** Runs the prover, and tells what it could not prove. */
     int
-    process (const std::string& command, const std::string& path, std::string output)
+    prove (levain::Program& program, const Options& options)
     {
+        std::string solver = getSetting ("LEVAIN_Z3", "z3");
+        if (runCommand (solver + " --version >/dev/null 2>&1") != 0)
+        {
+            std::cerr << "levain: proofs need the solver Z3, and '" << solver
+                      << "' does not start. Install it, or use --no-proof.\n";
+            return 2;
+        }
+        try
+        {
+            levain::prove (program, solver);
+        }
+        catch (const std::exception& error)
+        {
+            std::cerr << "levain: " << error.what ()
+                      << "\nThis is a bug in levain. Use --no-proof to go on without proofs.\n";
+            return 2;
+        }
+        if (report (options.path, program.diagnostics) != 0)
+        {
+            return 1;
+        }
+        std::size_t unproved = program.unproved.size ();
+        if (options.command == "check" || options.isStrict)
+        {
+            for (const levain::Diagnostic& check : program.unproved)
+            {
+                std::cerr << options.path << ":" << check.line << ":" << check.column << ": "
+                          << (options.isStrict ? "error: " : "note: ") << check.message << '\n';
+            }
+        }
+        if (options.isStrict && unproved != 0)
+        {
+            return 1;
+        }
+        if (options.command == "check" || unproved != 0)
+        {
+            std::cerr << options.path << ": proved " << program.provedCount << " of "
+                      << program.provedCount + unproved << " checks";
+            if (unproved != 0)
+            {
+                std::cerr << "; the program makes the other " << unproved << " when it runs";
+            }
+            std::cerr << '\n';
+        }
+        return 0;
+    }
+
+    void
+    warnAboutPromises (const levain::Program& program, const std::string& path)
+    {
+        for (const levain::Symbol* function : program.functions)
+        {
+            const levain::Node* contracts = function->node->firstChild->next->next->next;
+            for (const levain::Node* node = contracts->firstChild; node != nullptr;
+                 node = node->next)
+            {
+                if (node->kind == levain::NodeKind::Never && node->lexeme.text == "faults")
+                {
+                    std::cerr << path << ":" << node->lexeme.line << ":" << node->lexeme.column
+                              << ": note: 'never faults' is not checked without proofs\n";
+                }
+            }
+        }
+    }
+
+    int
+    process (const Options& options)
+    {
+        const std::string& command = options.command;
+        const std::string& path = options.path;
         std::ifstream file (path, std::ios::binary);
         if (!file)
         {
@@ -193,12 +338,24 @@ namespace
         {
             return 1;
         }
+        if (options.hasProofs)
+        {
+            int status = prove (program, options);
+            if (status != 0)
+            {
+                return status;
+            }
+        }
+        else
+        {
+            warnAboutPromises (program, path);
+        }
         if (command == "check")
         {
             return 0;
         }
 
-        std::string code = levain::emit (program, path);
+        std::string code = levain::emit (program, path, !options.isRelease);
         if (command == "emit")
         {
             std::cout << code;
@@ -216,15 +373,16 @@ namespace
         }
         if (command == "build")
         {
+            std::string output = options.output;
             if (output.empty ())
             {
                 output = std::filesystem::path (path).stem ().string ();
             }
-            return compile (code, output);
+            return compile (code, output, options.isRelease);
         }
         TemporaryDirectory directory;
         std::filesystem::path executable = directory.path / "program";
-        int status = compile (code, executable);
+        int status = compile (code, executable, options.isRelease);
         return status != 0 ? status : runCommand (quote (executable.string ()));
     }
 }
@@ -232,23 +390,20 @@ namespace
 int
 main (int argc, char* argv[])
 {
-    std::string command = argc >= 3 ? argv[1] : "";
-    std::string output;
-    bool isValid = argc == 3 && (command == "parse" || command == "check" || command == "emit" ||
-                                 command == "build" || command == "run");
-    if (argc == 5 && command == "build" && std::string (argv[3]) == "-o")
+    if (argc == 2 && std::string (argv[1]) == "--version")
     {
-        isValid = true;
-        output = argv[4];
+        std::cout << "levain " << LEVAIN_VERSION << '\n';
+        return 0;
     }
-    if (!isValid)
+    Options options;
+    if (!readOptions (argc, argv, options))
     {
         std::cerr << USAGE;
         return 2;
     }
     try
     {
-        return process (command, argv[2], output);
+        return process (options);
     }
     catch (const std::exception& error)
     {

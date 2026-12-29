@@ -30,9 +30,10 @@ namespace levain
         class Emitter
         {
         public:
-            Emitter (Program& program, const std::string& fileName)
+            Emitter (Program& program, const std::string& fileName, bool hasLines)
                 : m_program (program)
                 , m_fileName (fileName)
+                , m_hasLines (hasLines)
             {
             }
 
@@ -86,6 +87,7 @@ namespace levain
 
             Program& m_program;
             std::string m_fileName;
+            bool m_hasLines;
             std::ostringstream m_out;
             int m_depth = 0;
             int m_unique = 0;
@@ -105,6 +107,19 @@ namespace levain
                     m_out << std::string (m_depth * 4, ' ');
                 }
                 m_out << text << '\n';
+            }
+
+            void
+            markLine (const Node* node)
+            {
+                if (m_hasLines)
+                {
+                    m_out << "#line " << node->lexeme.line << ' ' << quote (m_fileName) << '\n';
+                }
+                else
+                {
+                    line ("// line " + lineOf (node));
+                }
             }
 
             void
@@ -283,7 +298,11 @@ namespace levain
                     {
                         emitCheck (node);
                     }
-                    if (node->kind == NodeKind::Ensures)
+                }
+                // after everything that is required
+                for (const Node* node = contracts->firstChild; node != nullptr; node = node->next)
+                {
+                    if (node->kind == NodeKind::Ensures && isNeeded (node))
                     {
                         hasEnsures = true;
                         emitOld (node);
@@ -315,9 +334,20 @@ namespace levain
                 close ();
             }
 
+            // a contract that is proved does not have to be evaluated, unless that could stop
+            static bool
+            isNeeded (const Node* node)
+            {
+                return !node->isProved || node->mustRun;
+            }
+
             void
             emitCheck (const Node* node)
             {
+                if (!isNeeded (node))
+                {
+                    return;
+                }
                 line ("lv::check (" + value (node->firstChild) + ", " + lineOf (node) + ", " +
                       quote (getSourceLine (node)) + ");");
             }
@@ -391,7 +421,7 @@ namespace levain
             void
             emitStatement (const Node* node)
             {
-                line ("// line " + lineOf (node));
+                markLine (node);
                 switch (node->kind)
                 {
                     case NodeKind::Let:
@@ -512,12 +542,20 @@ namespace levain
                 m_loops.push_back (
                     Loop{values->kind == NodeKind::Name ? values->symbol : nullptr, cppValues,
                          cppIndex});
+                std::string declaration = variable + " = " + cppValues + ".get (" + cppIndex + ");";
+                if (values->type->is (TypeKind::Range))
+                {
+                    line (declaration);
+                }
                 emitInvariants (invariants);
                 line ("if (" + cppValues + ".isEnd (" + cppIndex + "))");
                 open ();
                 line ("break;");
                 close ();
-                line (variable + " = " + cppValues + ".get (" + cppIndex + ");");
+                if (values->type->is (TypeKind::Slice))
+                {
+                    line (declaration);
+                }
                 line ("(void)v_" + node->symbol->name + ";");
                 emitBlock (node->lastChild->firstChild);
                 m_loops.pop_back ();
@@ -642,11 +680,18 @@ namespace levain
                     case NodeKind::Member:
                         return place (node->firstChild) + ".f_" + std::string (node->lexeme.text);
                     case NodeKind::Index:
-                        return place (node->firstChild) + ".at (" + value (node->lastChild) + ", " +
-                               lineOf (node) + ")";
+                        return place (node->firstChild) + element (node);
                     default:
                         return "v_" + node->symbol->name;
                 }
+            }
+
+            std::string
+            element (const Node* node)
+            {
+                std::string index = value (node->lastChild);
+                return node->isProved ? ".proved (" + index + ")"
+                                      : ".at (" + index + ", " + lineOf (node) + ")";
             }
 
             std::string
@@ -672,8 +717,7 @@ namespace levain
                     case NodeKind::Member:
                         return member (node);
                     case NodeKind::Index:
-                        return value (node->firstChild) + ".at (" + value (node->lastChild) + ", " +
-                               lineOf (node) + ")";
+                        return value (node->firstChild) + element (node);
                     case NodeKind::Unary:
                         return unary (node);
                     case NodeKind::Binary:
@@ -804,6 +848,10 @@ namespace levain
                 {
                     return "(-" + value (operand) + ")";
                 }
+                if (node->isProved)
+                {
+                    return "static_cast<" + typeOf (node->type) + "> (-" + value (operand) + ")";
+                }
                 return "lv::negate (" + value (operand) + ", " + lineOf (node) + ")";
             }
 
@@ -814,6 +862,11 @@ namespace levain
                 if (type->is (TypeKind::Float))
                 {
                     return "(" + left + " " + std::string (op) + " " + right + ")";
+                }
+                if (node->isProved)
+                {
+                    return "static_cast<" + typeOf (type) + "> (" + left + " " + std::string (op) +
+                           " " + right + ")";
                 }
                 const char* function = op == "+"   ? "add"
                                        : op == "-" ? "subtract"
@@ -923,7 +976,7 @@ namespace levain
                     return "S_" + symbol->name + "{" + arguments + "}";
                 }
                 std::string result = "fn_" + symbol->name + " (" + arguments + ")";
-                if (elements.size () < 2)
+                if (elements.size () < 2 || node->isProved)
                 {
                     return result;
                 }
@@ -985,7 +1038,8 @@ namespace levain
                 std::string type = typeOf (node->type);
                 if (name == "convert")
                 {
-                    bool isTruncated = node->firstChild->lexeme.text.substr (0, 1) == "t";
+                    bool isTruncated =
+                        node->firstChild->lexeme.text.substr (0, 1) == "t" || node->isProved;
                     return isTruncated ? "static_cast<" + type + "> (" + arguments + ")"
                                        : "lv::convert<" + type + "> (" + arguments + ", " +
                                              lineOf (node) + ")";
@@ -1000,8 +1054,8 @@ namespace levain
     }
 
     std::string
-    emit (Program& program, const std::string& fileName)
+    emit (Program& program, const std::string& fileName, bool hasLines)
     {
-        return Emitter (program, fileName).emit ();
+        return Emitter (program, fileName, hasLines).emit ();
     }
 }

@@ -233,6 +233,10 @@ namespace levain
                                               describe (error));
                         }
                     }
+                    else if (node->kind == NodeKind::Never && node->lexeme.text == "faults")
+                    {
+                        // the prover checks it
+                    }
                     else if (node->kind == NodeKind::Never)
                     {
                         requireNoAllocation (function->node);

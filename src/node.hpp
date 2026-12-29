@@ -78,6 +78,13 @@ namespace levain
         int context = 0;
         /** Whether an optional value is known to be present here. */
         bool present = false;
+
+        // set by the prover
+
+        /** Whether the check that belongs to this node can never fail. */
+        bool isProved = false;
+        /** Whether a proved contract still has to be evaluated, since that could stop the program. */
+        bool mustRun = false;
     };
 
     std::string_view getKindName (NodeKind kind);

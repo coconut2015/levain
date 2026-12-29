@@ -2,13 +2,18 @@
 execute_process (COMMAND "${LEVAIN}" ${COMMAND} "${NAME}.lev"
     OUTPUT_VARIABLE output ERROR_VARIABLE output RESULT_VARIABLE result)
 
+# examples depend on the version of the solver
+string (REGEX REPLACE "\n    it could fail with [^\n]*" "" output "${output}")
+
 if (KIND STREQUAL "accept" AND NOT result EQUAL 0)
     message (FATAL_ERROR "should parse, but levain returned ${result}:\n${output}")
 endif ()
 if (KIND MATCHES "reject|wrong" AND NOT result EQUAL 1)
     message (FATAL_ERROR "should be an error, but levain returned ${result}:\n${output}")
 endif ()
-if (KIND STREQUAL "run")
+if (KIND MATCHES "run|docs")
+    # how much was proved is not a part of what the program does
+    string (REGEX REPLACE "[^\n]*: proved [^\n]*\n" "" output "${output}")
     if (NOT result MATCHES "^[01]$")
         message (FATAL_ERROR "should run, but levain returned ${result}:\n${output}")
     endif ()
