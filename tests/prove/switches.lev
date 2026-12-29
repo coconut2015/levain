@@ -1,0 +1,117 @@
+/// What is known in and after a `switch`.
+enum Kind
+{
+    SMALL
+    LARGE
+    HUGE
+}
+
+enum Code : int32
+{
+    LOW = 10
+    HIGH = 90
+}
+
+class Switches
+{
+    static const int64 size (const Kind kind)
+        ensures result > 0
+        ensures kind != Kind.HUGE or result == 100
+        ensures result < 100
+    {
+        switch (kind)
+        {
+            case Kind.SMALL:
+                return 1
+            case Kind.LARGE:
+                return 10
+            case Kind.HUGE:
+                return 100
+        }
+    }
+
+    static const int64 look (const int64[] values, const Kind kind)
+        requires values.length == 3
+    {
+        return values[kind.index]
+    }
+
+    static const int64 lookOneShort (const int64[] values, const Kind kind)
+        requires values.length == 2
+    {
+        return values[kind.index]
+    }
+
+    static const int64 through (const int64 x)
+        ensures result >= 1
+        ensures result == 1 or result == 3
+        ensures result != 2
+    {
+        int64 sum = 0
+        switch (x)
+        {
+            case 1:
+                sum += 1
+            case 2:
+                sum += 2
+                break
+            default:
+                sum = 1
+        }
+        return sum
+    }
+
+    static const int64 noDefault (const int64 x)
+        ensures result == 0 or x == 5
+        ensures result == 1
+    {
+        int64 sum = 0
+        switch (x)
+        {
+            case 5:
+                sum = 1
+                break
+            case 6:
+                break
+        }
+        return sum
+    }
+
+    static void rounds (const int64 x)
+    {
+        int64 i = 0
+        while (i < 10)
+            invariant i <= 10
+        {
+            switch (x)
+            {
+                case 0:
+                    i += 1
+                    continue
+                case 1:
+                    i += 5
+                    continue
+                case 2:
+                    break
+                default:
+                    return
+            }
+            i += 1
+        }
+    }
+
+    static const int32 number (const Code code)
+        ensures result == 10 or result == 90
+        ensures result == 10
+        ensures code.index < 2
+    {
+        return int32 (code)
+    }
+
+    static const bool known (const int32 number)
+        ensures result == (number == 10 or number == 90)
+        ensures result
+    {
+        return Code.fromNumber (number) != null
+    }
+}

@@ -31,7 +31,7 @@ namespace levain
     // clang-format off
 #define LEVAIN_NODE_KINDS(X)                                                                       \
     X (File) X (Function) X (Class) X (Const) X (Field) X (Doc) X (Annotations)                   \
-    X (Annotation)                                                                                 \
+    X (Annotation) X (Enum) X (EnumValue) X (Switch) X (Case) X (Default)                                                                  \
     X (Parameters) X (Parameter) X (Result)                                            \
     X (Contracts) X (Requires) X (Ensures) X (FailsOnly) X (Never) X (Invariants) X (Invariant)    \
     X (TypeName) X (SliceType) X (OptionalType) X (ReferenceType)                                  \

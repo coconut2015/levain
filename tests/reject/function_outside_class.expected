@@ -1,1 +1,1 @@
-function_outside_class.lev:1:8: error: unexpected 'void', expecting 'class', 'public' or 'static'
+function_outside_class.lev:1:8: error: unexpected 'void', expecting 'class', 'public', 'static' or 'enum'

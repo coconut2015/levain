@@ -1,0 +1,132 @@
+/// Leaving a `switch` through `finally` and `@context`, and the largest numbers.
+enum Big : uint64
+{
+    TOP = 18_446_744_073_709_551_615
+    ONE = 1
+}
+
+enum Low : int64
+{
+    BOTTOM = -9223372036854775808
+    ONE = 1
+}
+
+class Corners
+{
+    static const uint8 LETTER = 3
+
+    static const int64 leave (const int64 x)
+    {
+        int64 log = 0
+        for (int64 i = 0; i < 3; ++i)
+        {
+            switch (x)
+            {
+                case 0:
+                    try
+                    {
+                        log += 1
+                        break
+                    }
+                    finally
+                    {
+                        log += 10
+                    }
+                case 1:
+                    try
+                    {
+                        log += 2
+                        continue
+                    }
+                    finally
+                    {
+                        log += 20
+                    }
+                case 2:
+                    @context
+                    {
+                        const String text = String.concat ("a", "b")
+                        log += text.byteLength
+                        if (i == 1)
+                        {
+                            break
+                        }
+                        log += 5
+                    }
+                    break
+                default:
+                    try
+                    {
+                        log += 3
+                    }
+                    finally
+                    {
+                        switch (i)
+                        {
+                            case 0:
+                                log += 7
+                                break
+                            default:
+                                log += 9
+                        }
+                    }
+            }
+            log += 100
+        }
+        return log
+    }
+
+    static const String big (const Big big, const Low low, const uint8 small)
+    {
+        String text = "?"
+        switch (big)
+        {
+            case Big.TOP:
+                text = "top"
+                break
+            case Big.ONE:
+                text = "one"
+        }
+        switch (low)
+        {
+            case Low.BOTTOM:
+                text = String.concat (text, "-bottom")
+            case Low.ONE:
+                text = String.concat (text, "+")
+        }
+        switch (small)
+        {
+            case Corners.LETTER:
+                text = String.concat (text, "3")
+                break
+            case 255:
+                text = String.concat (text, "255")
+        }
+        return text
+    }
+
+    static const String hand (const int64 x)
+    {
+        const String text = String.concat ("x", "y")
+        String[] kept = []
+        switch (x)
+        {
+            case 1:
+                kept.append (text)
+            case 2:
+                kept.append (text)
+                break
+            default:
+                return text
+        }
+        kept.append (text)
+        return kept[0]
+    }
+
+    static void main ()
+    {
+        print (Corners.leave (0), Corners.leave (1), Corners.leave (2), Corners.leave (3))
+        print (Corners.big (Big.TOP, Low.BOTTOM, 3), Corners.big (Big.ONE, Low.ONE, 255))
+        print (Corners.hand (1), Corners.hand (2), Corners.hand (3), uint64 (Big.TOP), int64 (Low.BOTTOM), Big.fromNumber (2) == null)
+    }
+}

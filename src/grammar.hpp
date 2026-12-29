@@ -58,6 +58,10 @@ namespace levain
             THIS [[cookcc::token_name ("'this'")]],
             CONST [[cookcc::token_name ("'const'")]],
             FAIL [[cookcc::token_name ("'fail'")]],
+            ENUM [[cookcc::token_name ("'enum'")]],
+            SWITCH [[cookcc::token_name ("'switch'")]],
+            CASE [[cookcc::token_name ("'case'")]],
+            DEFAULT [[cookcc::token_name ("'default'")]],
             RETURN [[cookcc::token_name ("'return'")]],
             BREAK [[cookcc::token_name ("'break'")]],
             CONTINUE [[cookcc::token_name ("'continue'")]],
@@ -145,7 +149,7 @@ namespace levain
                            : "a variable has its type in front, as in 'const int64 count = 1'"));
         }
 
-        [[cookcc::lex (R"("enum"|"switch"|"case"|"interface"|"virtual"|"override"|)"
+        [[cookcc::lex (R"("interface"|"virtual"|"override"|)"
                        R"("template"|"discard")", state = "INITIAL,NESTED")]]
         void
         laterWord ()
@@ -167,6 +171,10 @@ namespace levain
         [[cookcc::lex ("this", token = THIS, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("const", token = CONST, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("fail", token = FAIL, state = "INITIAL,NESTED")]]
+        [[cookcc::lex ("enum", token = ENUM, state = "INITIAL,NESTED")]]
+        [[cookcc::lex ("switch", token = SWITCH, state = "INITIAL,NESTED")]]
+        [[cookcc::lex ("case", token = CASE, state = "INITIAL,NESTED")]]
+        [[cookcc::lex ("default", token = DEFAULT, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("return", token = RETURN, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("break", token = BREAK, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("continue", token = CONTINUE, state = "INITIAL,NESTED")]]
@@ -404,6 +412,7 @@ namespace levain
 
         [[cookcc::rule (declarations, "declarations declaration")]]
         [[cookcc::rule (members, "members member")]]
+        [[cookcc::rule (enum_values, "enum_values enum_value")]]
         [[cookcc::rule (prefix, "prefix annotation NEWLINE")]]
         [[cookcc::rule (marks, "marks annotation NEWLINE")]]
         [[cookcc::rule (inline_marks, "inline_marks annotation")]]
@@ -434,6 +443,7 @@ namespace levain
 
         [[cookcc::rule (annotation, "'@' NAME", args = 2)]]
         [[cookcc::rule (annotation, "'@' TYPE", args = 2)]]
+        [[cookcc::rule (annotation, "'@' DEFAULT", args = 2)]]
         Node*
         annotation (Lexeme name)
         {
@@ -442,6 +452,7 @@ namespace levain
 
         [[cookcc::rule (annotation, "'@' NAME '(' annotation_arguments ')'", args = (2, 4))]]
         [[cookcc::rule (annotation, "'@' TYPE '(' annotation_arguments ')'", args = (2, 4))]]
+        [[cookcc::rule (annotation, "'@' DEFAULT '(' annotation_arguments ')'", args = (2, 4))]]
         Node*
         annotation (Lexeme name, Node* arguments)
         {
@@ -520,6 +531,57 @@ namespace levain
             Node* result = adopt (node (NodeKind::Class, name, {prefix}), members);
             result->isPublic = modifiers->isPublic;
             return result;
+        }
+
+        [[cookcc::rule (declaration, "prefix modifiers ENUM TYPE number_type NEWLINE "
+                                     "'{' NEWLINE enum_values '}' NEWLINE",
+                        args = (1, 2, 4, 5, 9))]]
+        Node*
+        enumDeclaration (Node* prefix, Node* modifiers, Lexeme name, Node* type, Node* values)
+        {
+            if (modifiers->isStatic)
+            {
+                fail (name, "an enum cannot be 'static'");
+            }
+            Node* result = node (NodeKind::Enum, name, {prefix, values});
+            result->declaredType = type;
+            result->isPublic = modifiers->isPublic;
+            return result;
+        }
+
+        [[cookcc::rule (number_type, "")]]
+        Node*
+        noNumberType ()
+        {
+            return nullptr;
+        }
+
+        [[cookcc::rule (number_type, "':' BASIC", args = 2)]]
+        Node*
+        numberType (Lexeme name)
+        {
+            return node (NodeKind::TypeName, name);
+        }
+
+        [[cookcc::rule (enum_values, "")]]
+        Node*
+        noEnumValues ()
+        {
+            return node (NodeKind::Block);
+        }
+
+        [[cookcc::rule (enum_value, "prefix CONSTANT NEWLINE", args = (1, 2))]]
+        Node*
+        enumValue (Node* prefix, Lexeme name)
+        {
+            return node (NodeKind::EnumValue, name, {prefix});
+        }
+
+        [[cookcc::rule (enum_value, "prefix CONSTANT ASSIGN expr NEWLINE", args = (1, 2, 4))]]
+        Node*
+        enumValue (Node* prefix, Lexeme name, Node* number)
+        {
+            return node (NodeKind::EnumValue, name, {prefix, number});
         }
 
         [[cookcc::rule (members, "")]]
@@ -888,6 +950,62 @@ namespace levain
         failWith (Lexeme word, Node* error)
         {
             return node (NodeKind::Fail, at (word), {error});
+        }
+
+        [[cookcc::rule (statement, "SWITCH '(' expr ')' NEWLINE '{' NEWLINE cases '}' NEWLINE",
+                        args = (1, 3, 8))]]
+        Node*
+        switchStatement (Lexeme word, Node* value, Node* cases)
+        {
+            Node* last = cases->lastChild;
+            if (last == nullptr)
+            {
+                fail (word, "this 'switch' has no 'case'");
+            }
+            if (last->lastChild->firstChild == nullptr)
+            {
+                fail (last->lexeme, "the last 'case' needs a statement, such as 'break'");
+            }
+            return adopt (node (NodeKind::Switch, at (word), {value}), cases);
+        }
+
+        [[cookcc::rule (cases, "")]]
+        Node*
+        noCases ()
+        {
+            return node (NodeKind::Block);
+        }
+
+        // 'case' lines without a statement between them belong together
+        [[cookcc::rule (cases, "cases case_label statements")]]
+        Node*
+        addCase (Node* cases, Node* label, Node* body)
+        {
+            Node* last = cases->lastChild;
+            if (last != nullptr && last->lastChild->firstChild == nullptr)
+            {
+                Node* labels = last->firstChild;
+                add (labels, label);
+                labels->next = body;
+                last->lastChild = body;
+                return cases;
+            }
+            Node* labels = node (NodeKind::Block, label->lexeme, {label});
+            return add (cases, node (NodeKind::Case, label->lexeme, {labels, body}));
+        }
+
+        [[cookcc::rule (case_label, "CASE expr ':' NEWLINE", args = 2)]]
+        Node*
+        caseLabel (Node* value)
+        {
+            return value;
+        }
+
+        [[cookcc::rule (case_label, "DEFAULT ':' NEWLINE", args = 1)]]
+        Node*
+        defaultLabel (Lexeme word)
+        {
+            return node (NodeKind::Default, word);
         }
 
         [[cookcc::rule (statement, "BREAK NEWLINE")]]

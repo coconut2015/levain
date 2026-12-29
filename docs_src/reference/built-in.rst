@@ -26,6 +26,8 @@ The functions of a type have pages of their own: :doc:`../library/string`,
        and ``saturatingMul``.
    * - ``float64.multiplyAdd (a, b, c)``, ...
      - ``a * b + c``, rounded once
+   * - ``HttpStatus.fromNumber (x)``, ...
+     - The value of an enum with this number, or ``null``
    * - ``copy (x)``
      - A copy of a value and everything that it points to
    * - ``promote (x)``

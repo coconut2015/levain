@@ -156,3 +156,16 @@ step. A ``for`` with ``in`` goes through an array, which cannot change meanwhile
 
 A comparison compares two values: write ``0 <= i and i < 10``, and not
 ``0 <= i < 10``.
+
+``switch`` is the one of C++, for integers and enums:
+
+.. literalinclude:: ../../tests/docs/enums.lev
+   :start-after: // [switch]
+   :end-before: // [switch end]
+   :dedent: 4
+
+- ``break`` leaves the ``switch``. **Without it, the program goes on with the next** ``case``.
+- ``default`` is for all other values. Without it, nothing happens for them.
+- The ``case`` for each value of an enum is enough for a function to return in all of them, as
+  above. If the enum gets another value, this function is an error until it has a ``case`` too.
+- A variable of one ``case`` does not exist in the next one.

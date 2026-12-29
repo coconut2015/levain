@@ -80,7 +80,7 @@ class LevainLexer(RegexLexer):
                     'exists'), suffix=r'\b'), Keyword.Declaration),
             (words(('class', 'public', 'static', 'const', 'this', 'return', 'break', 'continue',
                     'if', 'else', 'for', 'while', 'in', 'try', 'catch', 'finally', 'fail', 'and',
-                    'or', 'not'), suffix=r'\b'), Keyword),
+                    'or', 'not', 'enum', 'switch', 'case', 'default'), suffix=r'\b'), Keyword),
             (words(('true', 'false', 'null'), suffix=r'\b'), Keyword.Constant),
             (words(('void', 'bool', 'String', 'int8', 'int16', 'int32', 'int64', 'uint8',
                     'uint16', 'uint32', 'uint64', 'float32', 'float64'), suffix=r'\b'), Keyword.Type),

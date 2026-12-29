@@ -1,0 +1,41 @@
+/// The programs of the documentation about enums and `switch`.
+// [enums]
+enum Color
+{
+    RED
+    GREEN
+    BLUE
+}
+
+enum HttpStatus : int32
+{
+    OK = 200
+    NOT_FOUND = 404
+}
+// [enums end]
+
+class Enums
+{
+    // [switch]
+    static const bool isWarm (const Color color)
+    {
+        switch (color)
+        {
+            case Color.RED:
+                return true
+            case Color.GREEN:
+            case Color.BLUE:
+                return false
+        }
+    }
+    // [switch end]
+
+    static void main ()
+    {
+        // [numbers]
+        const int32 code = int32 (HttpStatus.NOT_FOUND)
+        const HttpStatus? status = HttpStatus.fromNumber (code)
+        // [numbers end]
+        print (Enums.isWarm (Color.RED), Color.BLUE.index, code, status != null)
+    }
+}

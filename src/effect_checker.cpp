@@ -400,6 +400,14 @@ namespace levain
                         }
                         break;
                     }
+                    case NodeKind::Switch:
+                        checkPart (node->firstChild);
+                        for (const Node* part = node->firstChild->next; part != nullptr;
+                             part = part->next)
+                        {
+                            checkBlock (part->lastChild->firstChild, isInTry);
+                        }
+                        break;
                     case NodeKind::For:
                     case NodeKind::While:
                     {

@@ -1,0 +1,68 @@
+class Account
+{
+    const int64 balance
+}
+
+class Bank
+{
+    Account[] accounts
+
+    const Account& first () const
+        requires this.accounts.length > 0
+    {
+        return this.accounts[0]
+    }
+}
+
+class SwitchReferences
+{
+    /// The 'break' only leaves the 'switch', so the next round changes what 'first' refers to.
+    static void inLoop (Bank bank, const int64 kind)
+        requires bank.accounts.length > 0
+    {
+        const Account first = bank.first ()
+        for (int64 i = 0; i < 2; ++i)
+        {
+            print (first.balance)
+            switch (kind)
+            {
+                case 1:
+                    bank.accounts.append (Account (balance: i))
+                    break
+                default:
+                    break
+            }
+        }
+    }
+
+    /// The first part goes on into the second one.
+    static void fallsThrough (Bank bank, const int64 kind)
+        requires bank.accounts.length > 0
+    {
+        const Account first = bank.first ()
+        switch (kind)
+        {
+            case 1:
+                bank.accounts.append (Account (balance: 1))
+            case 2:
+                print (first.balance)
+                break
+        }
+    }
+
+    /// This is right, since only one of the parts runs.
+    static void separate (Bank bank, const int64 kind)
+        requires bank.accounts.length > 0
+    {
+        const Account first = bank.first ()
+        switch (kind)
+        {
+            case 1:
+                bank.accounts.append (Account (balance: 1))
+                break
+            case 2:
+                print (first.balance)
+                break
+        }
+    }
+}

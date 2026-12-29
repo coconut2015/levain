@@ -1,0 +1,42 @@
+enum Color
+{
+    RED
+    GREEN
+    RED
+}
+
+enum Status : int8
+{
+    OK = 200
+}
+
+enum Twice : int32
+{
+    ONE = 1
+    FIRST = 0x1
+}
+
+enum Half : int32
+{
+    ONE = 1
+    TWO
+}
+
+enum Untyped
+{
+    ONE = 1
+}
+
+enum Computed : int32
+{
+    ONE = 1 + 1
+}
+
+enum Real : float32
+{
+    ONE = 1.0
+}
+
+enum Empty
+{
+}

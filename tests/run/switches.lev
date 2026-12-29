@@ -1,0 +1,125 @@
+/// `switch` works as in C++: without a `break`, one part goes on into the next.
+enum Kind
+{
+    NUMBER
+    PLUS
+    MINUS
+    END
+}
+
+class Switches
+{
+    static const int64 LIMIT = 7
+
+    /// Each value has a part, so there is always a result.
+    static const String nameOf (const Kind kind)
+    {
+        switch (kind)
+        {
+            case Kind.NUMBER:
+                return "number"
+            case Kind.PLUS:
+            case Kind.MINUS:
+                return "sign"
+            case Kind.END:
+                return "end"
+        }
+    }
+
+    static const int64 through (const int64 start)
+        ensures result >= 0
+    {
+        int64 sum = 0
+        switch (start)
+        {
+            case 1:
+                sum += 1
+            case 2:
+                sum += 10
+                break
+            default:
+                sum += 100
+            case -3:
+                sum += 1000
+                break
+            case Switches.LIMIT:
+                const int64 inner = 5
+                sum += inner
+        }
+        return sum
+    }
+
+    static const int64 run (const Kind[] kinds)
+    {
+        int64 value = 0
+        for (const Kind kind in kinds)
+        {
+            switch (kind)
+            {
+                case Kind.NUMBER:
+                    for (int64 i = 0; i < 10; ++i)
+                    {
+                        if (i == 3)
+                        {
+                            break
+                        }
+                        value += 1
+                    }
+                    break
+                case Kind.PLUS:
+                    if (value > 5)
+                    {
+                        break
+                    }
+                    continue
+                case Kind.MINUS:
+                    switch (value)
+                    {
+                        case 6:
+                            value = 60
+                            break
+                        default:
+                            break
+                    }
+                    break
+                case Kind.END:
+                    return value
+            }
+            value += 100
+        }
+        return -1
+    }
+
+    static const String texts (const uint8 kind)
+    {
+        String text = String.concat ("a", "b")
+        try
+        {
+            switch (kind)
+            {
+                case 0:
+                    const String more = String.concat (text, "0")
+                    text = more
+                    break
+                case 1:
+                    return text
+                default:
+                    text = String.concat (text, "?")
+            }
+            text = String.concat (text, ".")
+        }
+        finally
+        {
+            text = String.concat (text, "!")
+        }
+        return text
+    }
+
+    static void main ()
+    {
+        print (Switches.nameOf (Kind.NUMBER), Switches.nameOf (Kind.MINUS), Switches.nameOf (Kind.END))
+        print (Switches.through (1), Switches.through (2), Switches.through (3), Switches.through (-3), Switches.through (7))
+        print (Switches.run ([Kind.PLUS, Kind.NUMBER, Kind.END]), Switches.run ([Kind.NUMBER, Kind.PLUS]))
+        print (Switches.texts (0), Switches.texts (1), Switches.texts (2))
+    }
+}

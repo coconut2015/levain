@@ -905,6 +905,13 @@ switch (color)
 }
 ```
 
+- It works for integers and enums. A `case` is a literal, a constant that is one, or the value of an enum, and each comes
+  only once.
+- If each value of an enum has its `case`, the code after the `switch` is only reached by a `break`. So a function can
+  return in each `case` without a `default`, and a new value of the enum makes it an error.
+- Each part has a scope of its own. In C++ a variable of one `case` can be seen in the next, without its value.
+- The last `case` needs a statement, as in C++.
+
 ## 6. Enums
 
 **Decided:** an enum has a file of its own, like a class. Its values can have numbers, with the type of the
