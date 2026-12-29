@@ -69,6 +69,28 @@ namespace levain
     /** The region of memory that is never released, such as that of string literals. */
     constexpr int STATIC_REGION = -1;
 
+    /** What is changed of a variable. */
+    struct Change
+    {
+        bool isWhole = false;            // any part of it
+        bool isResized = false;          // also the length of an array, not only its elements
+        std::set<const Symbol*> fields; // only these, of an object
+
+        /** Returns whether there was something new in it. */
+        bool add (const Change& other);
+    };
+
+    /** What a caller has to know about a function besides its contract. */
+    struct Facts
+    {
+        std::map<const Symbol*, Change> changes; // by parameter
+        std::map<const Symbol*, Change> changesBeforeError;
+        std::set<const Symbol*> resultOrigins; // the parameters whose memory the result can use
+        bool looksAround = false;              // its result depends on more than its arguments
+        bool mayNotEnd = false;
+        std::string fault; // the first check that is not proved, set by the prover
+    };
+
     /** Something with a name. */
     struct Symbol
     {
@@ -90,6 +112,7 @@ namespace levain
         bool allocates = false;
         bool prints = false;
         bool isMain = false;
+        Facts facts;
 
         // classes
         std::vector<Symbol*> fields;

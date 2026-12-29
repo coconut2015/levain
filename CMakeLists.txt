@@ -24,6 +24,7 @@ FetchContent_MakeAvailable (cookmem)
 add_executable (levain
     src/effect_checker.cpp
     src/emitter.cpp
+    src/facts.cpp
     src/main.cpp
     src/node.cpp
     src/parser.cpp

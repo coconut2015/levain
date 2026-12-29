@@ -53,7 +53,18 @@ invariant here:
    }
 
 **Calls need contracts.** The prover does not look into a function that is called.
-It knows only what ``ensures`` says.
+It knows what ``ensures`` says, and a few facts that the compiler finds out by
+itself, such as which fields the function changes, also before an error.
+``levain facts`` shows them:
+
+.. code-block:: text
+
+   Account.transferTo
+       changes this.balance, other.balance
+       can fail with TooLittle, after changing nothing
+
+So ``this.id`` is still the same after a call, and after a ``catch`` the balances are
+too. Everything else that a caller relies on belongs into ``ensures``.
 
 ``--strict`` makes everything that is not proved an error. The programs in
 :source:`tests/prove` show more, such as a sorting function that is proved

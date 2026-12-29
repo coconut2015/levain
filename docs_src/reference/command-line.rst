@@ -19,6 +19,9 @@ Command Line
      - Makes an executable, and keeps the C++ next to it
    * - ``emit``
      - Prints the program as C++
+   * - ``facts``
+     - Prints what the callers of each function know about it besides its contract:
+       what it changes, how it can fail, and what its result refers to
    * - ``parse``
      - Prints the syntax tree
 

@@ -1,6 +1,6 @@
 # Modules, builds and libraries
 
-**Status: a proposal.** Nothing here is implemented. `docs_src/` describes the language as it is. The
+**Status: a proposal.** Only step 2 is implemented, the facts of functions within a program. `docs_src/` describes the language as it is. The
 examples use the syntax of [syntax.md](syntax.md).
 
 It covers modules, the build tool with its database, dependencies, and compiled libraries, also from
@@ -213,8 +213,9 @@ How a program declares and reads its own annotations is in [syntax.md](syntax.md
 
 ### What is in it
 
-Today the compiler looks into the body of a function when another one calls it. Each such look has to
-become a fact that is written down. These are all of them:
+The compiler never looks into the body of a function when another one calls it. It finds out these facts
+once, and callers ask for them. `src/facts.cpp` does that within a program, and `levain facts` shows them.
+Modules will write them down:
 
 | Fact | Who uses it |
 |---|---|
@@ -222,7 +223,7 @@ become a fact that is written down. These are all of them:
 | Errors that it can raise | `fails only`, `try` |
 | Whether it allocates | `never allocates`, and which proved contracts stay |
 | Whether it prints | contracts, and the order of effects |
-| Whether it can change the length of each array that is not `const` | the prover |
+| What it changes of each parameter that is not `const`: which fields, and whether the length of an array | the prover |
 | Whether its result depends on more than its arguments, such as `Memory.used ()` | the prover |
 | Whether it may run forever (`while`, recursion) | which proved contracts stay |
 | Whether a check in it, or in what it calls, is not proved | `never faults` |
@@ -582,7 +583,8 @@ a reviewer finds all of it in one place. The border of section 6 is already plai
 Each is a pull request with its tests, and useful alone.
 
 1. **`requires` for each call**, with two entries. It needs no modules, and the proofs get better.
-2. **Facts in place of bodies.** The prover asks the facts of a function. Nothing changes for programs.
+2. **Facts in place of bodies** (done). The prover asks the facts of a function. More is proved, since it knows
+   which fields stay the same, and `levain facts` shows them.
 3. **Modules**: the module file, several source directories, `import` and `public`, dependencies with
    `path`, names in C++, faults that name the right file.
 4. **Tests**: the test directories, `@test` and `levain test`.

@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include "facts.hpp"
 #include "parser.hpp"
 #include "program.hpp"
 
@@ -40,6 +41,7 @@ namespace
         "  run         build and run the program\n"
         "  build       make an executable\n"
         "  emit        print the program as C++\n"
+        "  facts       print what callers know about each function\n"
         "  parse       print the syntax tree\n"
         "\n"
         "proofs:\n"
@@ -103,7 +105,7 @@ namespace
         }
         options.command = words[0];
         options.path = words[1];
-        for (const char* command : {"parse", "check", "emit", "build", "run"})
+        for (const char* command : {"parse", "facts", "check", "emit", "build", "run"})
         {
             if (options.command == command)
             {
@@ -270,7 +272,7 @@ namespace
         {
             return 1;
         }
-        if (options.command == "check" || unproved != 0)
+        if (options.command == "check" || (unproved != 0 && options.command != "facts"))
         {
             std::cerr << options.path << ": proved " << program.provedCount << " of "
                       << program.provedCount + unproved << " checks";
@@ -340,6 +342,7 @@ namespace
         {
             return 1;
         }
+        levain::findFacts (program);
         if (options.hasProofs)
         {
             int status = prove (program, options);
@@ -351,6 +354,11 @@ namespace
         else
         {
             warnAboutPromises (program, path);
+        }
+        if (command == "facts")
+        {
+            levain::printFacts (std::cout, program, options.hasProofs);
+            return 0;
         }
         if (command == "check")
         {
