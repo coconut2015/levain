@@ -264,8 +264,6 @@ The `&` after a type is only for results. A parameter does not need it, since `c
 
 **Proposed:**
 
-- **There is no inheritance and no overriding.** An object has its fields and nothing else, and each
-  call has one target.
 - **An object is made with all of its fields**: `Account (id: 1, balance: 100)`. There are no
   constructors. Where rules are needed, a static function has a name that says what it does, as
   `Vault.open (1)`.
@@ -273,6 +271,52 @@ The `&` after a type is only for results. A parameter does not need it, since `c
 - **Fields are always written with `this.`**, so they cannot be taken for variables.
 - `static const` makes a constant of a class, and it is written without the class inside of it. A
   `static` field without `const` would be a global variable, and is an error.
+
+### Inheritance
+
+**Decided:** a class can inherit from another one, but this is strongly discouraged. A field, an interface, a
+template or an `enum` is nearly always clearer. It is right where the class of an object is only known when
+the program runs, and others can add classes, as with shapes or plug-ins.
+
+**Proposed:** it is written as in C++:
+
+```
+public class Shape
+{
+    public virtual float64 area () const = 0
+        never fails
+        ensures result >= 0.0
+}
+```
+
+```
+public class Circle : Shape
+{
+    const float64 radius
+
+    public override float64 area () const
+    {
+        return 3.14159 * this.radius * this.radius
+    }
+}
+```
+
+- **Only a class with a `virtual` function can be inherited from**, and there is one base class at most. All
+  other classes stay as fast as they are: each call has one target, and an array has the objects themselves.
+- **`override` is mandatory**, and only a `virtual` function can be replaced.
+- **An override keeps the contract of the base class.** It cannot require more, promise less, raise other
+  errors or change more. Here `area` of a `Circle` is only accepted if its result is proved or checked to be
+  at least 0.
+- **For a virtual call, only the written contract counts.** What the compiler finds out about one body does
+  not hold for the others, and other modules can add more. So without `never fails` or `fails only`, a virtual
+  function counts as one that can raise any error. The same holds for what it changes.
+- A `Circle` can be passed where a `Shape` is expected. This is no conversion: it stays the same object.
+- **An object is never cut off.** In C++, storing a `Circle` in a `Shape` keeps only the part of the `Shape`.
+  Here a variable or an array of a class with `virtual` functions holds whole objects of any size, each in
+  its own piece of memory. `copy` copies the whole object.
+- There is no cast from a `Shape` to a `Circle`. What differs belongs in a virtual function.
+
+`levain query` lists each class that inherits, so that a reviewer can ask whether it has to.
 
 ### Names of arguments
 
@@ -519,7 +563,7 @@ The compiler may test a later condition first only if all of this is proved:
 
 The first version only passes the numbers on and keeps the order.
 
-## 6. Enums and variants
+## 6. Enums
 
 **Proposed.** An enum has a file of its own, like a class:
 
@@ -534,43 +578,16 @@ public enum Color
 
 It does not convert to a number by itself. `Color.RED.index` is its position.
 
-A variant is a value of one of several classes, such as a node of a syntax tree. It is what C++ has as
-`std::variant`:
+For a fixed set of kinds, such as the nodes of a syntax tree, a class has an `enum` as a field. A `switch`
+over it covers all of them, and a contract says which fields belong to which kind:
 
 ```
-public variant Node
+public int64 getValue () const
+    requires this.kind == NodeKind.NUMBER
 {
-    Number
-    Call
-    Name
+    return this.value
 }
 ```
-
-```
-switch (node)
-{
-    case const Number number
-    {
-        return number.value
-    }
-    case const Call call
-    {
-        ...
-    }
-    case const Name name
-    {
-        ...
-    }
-}
-```
-
-A node is made with `Node (number)`. That is written, as there are no implicit conversions. To get the
-`Number` back there is only `switch`, so nobody can take a node for the wrong one.
-
-The name in a case is no copy: it is the value inside of `node`, and it is always `const`. `node` cannot
-change inside of the `switch`, or the name would stand for something that is gone.
-
-A variant cannot contain itself directly, as with classes today: `Call` has a `Node[]`.
 
 ## 7. Operators
 
@@ -732,14 +749,14 @@ public class Queue
 }
 ```
 
-- **It is a promise that the compiler checks**, and nothing else. There is no inheritance, and each call
-  still has one target that is known when compiling. So it costs nothing when the program runs.
+- **It is a promise that the compiler checks**, and nothing else. Each call still has one target that is known
+  when compiling. So it costs nothing when the program runs, unlike inheritance.
 - If a function is missing or different, the error is at the class, not inside of a template that uses it.
 - The contracts of the interface hold for each class that has it.
 - All functions of an interface are public, so they have no `public`.
 - An interface is not the type of a variable. As a result in another interface, it stands for any class that
   has it: `QueueIterator<T>` for `Iterator<T>`.
-- One array cannot hold objects of several classes with the same interface. A variant is for that.
+- One array cannot hold objects of several classes with the same interface. That needs a common base class.
 
 ### Iterators
 
@@ -884,7 +901,7 @@ Annotations of the language are lower case: `@context (limit: 64MB)`, `@test`, `
 
 A prototype of this grammar for Bison has no conflicts. It has types first, `T[]`, `T[SIZE]`, `T?`,
 `?:`, templates, `Queue<Queue<int64>>`, lambdas, both meanings of `&`, `switch`, `try`, classes as
-arguments, annotations, enums, variants, interfaces, `for const`, and the `for` of C++, also in
+arguments, annotations, enums, inheritance, interfaces, `for const`, and the `for` of C++, also in
 `forall`. It works because the letters of a name tell types from values.
 
 It does not have contracts such as `fails only` and `invariant`, or where a line can be broken. CookCC
@@ -907,7 +924,7 @@ has its own tables, so its parser has to show it again before any program is cha
 3. **`?:`, bit operations, `enum`, `switch` and `@chance`**
 4. **Modules**, as in [modules.md](modules.md). A program in a single file can have several classes
    until then and after.
-5. **Variants**
+5. **Inheritance**
 6. **Templates and lambdas**, then interfaces and iterators
 7. **Constants computed by the compiler, `if const`, and annotations**, with the calculator as the test
 
@@ -917,7 +934,5 @@ has its own tables, so its parser has to show it again before any program is cha
 2. **Can a loop change the elements?** `for (Account account in accounts)` could mean that, since there
    is no `const`. *Recommended: yes, with `&accounts` in the loop, as in a call, and nothing else can
    use `accounts` inside. Until then `const` is required.*
-3. **`variant` or something else?** *Recommended: as above, since a `switch` over it is complete and
-   safe.*
-4. **No `break` out of a `switch`, not even to end a loop around it?** *Recommended: yes. Otherwise it
+3. **No `break` out of a `switch`, not even to end a loop around it?** *Recommended: yes. Otherwise it
    needs a name for the loop.*
