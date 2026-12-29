@@ -981,8 +981,11 @@ namespace levain
                     case NodeKind::Conditional:
                     {
                         const Node* first = node->firstChild->next;
-                        return "(" + value (node->firstChild) + " ? " + value (first, node->type) +
-                               " : " + value (node->lastChild, node->type) + ")";
+                        std::string text = "(" + value (node->firstChild) + " ? " +
+                                           value (first, node->type) + " : " +
+                                           value (node->lastChild, node->type) + ")";
+                        // a text of its own, since C++ would give a reference to one of the two
+                        return holdsPointers (node->type) ? typeOf (node->type) + " " + text : text;
                     }
                     case NodeKind::Range:
                         return typeOf (node->type) + "{" + value (node->firstChild) + ", " +

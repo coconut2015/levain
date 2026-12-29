@@ -1958,6 +1958,10 @@ namespace levain
                 {
                     return isLiteral (node->firstChild); // the other side can have any type
                 }
+                if (node->kind == NodeKind::Conditional)
+                {
+                    return isLiteral (node->firstChild->next) && isLiteral (node->lastChild);
+                }
                 return node->kind == NodeKind::Binary && isLiteral (node->firstChild) &&
                        isLiteral (node->lastChild);
             }
@@ -3113,9 +3117,13 @@ namespace levain
                 Node* argument = requireOneArgument (node);
                 m_inOld = true;
                 const Type* type = nullptr;
+                // it is evaluated before the call, whatever the rest of the contract asks first
+                std::set<Symbol*> present;
+                std::swap (present, m_present);
                 try
                 {
                     type = infer (argument, hint);
+                    std::swap (present, m_present);
                 }
                 catch (const Mistake&)
                 {

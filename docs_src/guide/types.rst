@@ -62,8 +62,9 @@ The result has the type of ``a``, and ``n`` can be any integer:
 - Shifting by a negative number, or by all the bits of the type or more, is a fault.
 - ``>>`` keeps the sign, so it rounds down: ``-7 >> 1`` is -4, and ``-7 / 2`` is -3.
 - Next to other operators they need parentheses, as in ``(a & b) == 0``.
-- With a number on the right, such as ``x & 15`` or ``x >> 3``, the prover knows the result.
-  With two variables it knows only the sign and the size.
+- The prover knows the result of a shift by a number, such as ``x >> 3``, and of ``&`` with a
+  number whose lowest bits are all set, such as ``x & 15``. Of anything else it knows only the
+  sign and the size.
 
 One of two values
 -----------------
