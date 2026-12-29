@@ -775,6 +775,55 @@ allocates nothing. Classes have no `==`.
 `0 <= x and x < 3`. In C++ the short form is accepted, but compares the result of `0 <= x` with 3, so it is
 always true. The same holds for `a == b == c`. The error says how to write it.
 
+### Arithmetic
+
+**Decided: nothing is promoted.** Both sides of an operator have the same type, and the result has it too. In
+C++, everything smaller than an `int` becomes an `int`, and `x * 0.1` is a `double` for a `float x`, since `0.1`
+is one. Here a calculation is done in the type that is written, and another type is always visible:
+
+```
+int32 sum = 0
+for (int64 i = 0; i < a.length; ++i)
+{
+    sum += int32 (a[i]) * int32 (b[i])          // a and b are int8[]
+}
+```
+
+Most of this table is so today. `a` and `b` are the two sides:
+
+| Case | Levain | C++ |
+|---|---|---|
+| `int8`: 100 + 100, or 100 * 100 | fault | 200 and 10000, as `int` |
+| `int8.wrappingAdd (100, 100)` | -56 | a cast of the `int` |
+| `int32 (a) * int32 (b)` for two `int8` | 10000 | the same |
+| `uint8`: 0 - 1 | fault | -1, as `int` |
+| `int32` or `int64` that overflows | fault | undefined |
+| `uint32` or `uint64` that overflows | fault | wraps around |
+| `int8` + `int16`, or `int32` + `uint32` | error | converted. `-1 < 1u` is false |
+| Integer division by 0 | fault | undefined |
+| `-7 / 2` and `-7 % 3` | -3 and -1 | the same |
+| `int8`: -128 / -1 | fault | 128, as `int` |
+| `int8`: -128 % -1 | 0 | the same. For `int32` and `int64` it is undefined |
+| `float32` + `float32` | `float32`, rounded once | the same on most platforms |
+| `x * 0.1` for a `float32 x` | `float32`: the number fits its place | `double` |
+| `float32` + `float64` | error | `double` |
+| `1.0 / 0.0` and `0.0 / 0.0` | infinity and NaN | the same, if the platform follows IEEE 754 |
+| `float32 (x)` for a `float64 x` | rounded to the nearest | the same |
+| `float64 (x)` for an `int64 x` over 2^53 | rounded to the nearest | the same |
+| `int64 (x)` for a `float64 x` | drops what is after the point: 2.75 is 2 | the same |
+| `int8 (x)` for a `float64 x` of 300.0 | fault | undefined |
+
+- **Floating point gives the same result everywhere.** The compiler never does two steps in one, such as
+  `a * b + c` with one rounding, and never changes the order of a sum. Both can be asked for: a function such as
+  `float32.multiplyAdd (a, b, c)`, and SIMD types.
+
+**Proposed**, since calculations for AI need it:
+
+- `int8.saturatingAdd (a, b)` and the like, which stop at the highest and lowest value: 127 for 100 + 100.
+- `float16` and `bfloat16`, with the same rules.
+
+### Bit operations
+
 **Decided: bit operations work on all integers**, signed and unsigned: `a & b`, `a | b`, `a ^ b`, `~a`, `a << n`,
 `a >> n`. Negative numbers are in two's complement.
 
