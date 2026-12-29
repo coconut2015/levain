@@ -571,12 +571,14 @@ The body runs once. Each later call gives the same object without running it.
 **Decided: it is global.** There is one object for the whole program, and not one for each thread, task or `@context`. If
 several threads make the first call at once, one of them makes the object and the others wait for it.
 
+**Decided: it always uses the global context**, which is the one that a program starts with, and never that of a
+`@context` block around the call. So the object, and all that it points to, lasts until the program ends. What is stored
+in it later from inside a `@context` block has to be promoted, as for any variable outside of the block.
+
 **Proposed:**
 
 - **It is a `static` function without parameters**, since only the first call would use them. Its result is a `Global&`,
   or a `const Global&` if nobody can change the object.
-- **The object has a memory context of its own**, which lasts until the program ends. So the first call can also come
-  from inside a `@context` block, and what is stored in the object later has to be promoted, as for any longer context.
 - **It is a hidden parameter of each function that uses it**, also through other functions. The compiler finds them, as
   it finds what a function changes. So `const int64 count = Global.getGlobal ().requests` is a copy, and a name for a part
   of the object cannot be used after a call that changes it. Without this rule, two calls would give two names for one
@@ -588,7 +590,8 @@ several threads make the first call at once, one of them makes the object and th
 - The first call allocates, so none of them can be used where memory is not allowed.
 
 Threads can share one that is `const` without locks once it is made. **Open:** how they share one that changes. All of
-them use the same object, so each use needs a lock, and it has to be clear how long a thread holds it.
+them use the same object, so each use needs a lock, and it has to be clear how long a thread holds it. The global context
+also needs one for each allocation, or a part of its own for each singleton.
 
 ### Inheritance
 
@@ -1457,8 +1460,8 @@ has its own tables, so its parser has to show it again before any program is cha
   - Rounding is always written, as in `Decimal.divide (a, b, places: 2, rounding: HalfEven)`.
   - Formulas with money are the best reason to allow operators for number types of the standard library. That is
     still open, as for `int128`.
-- Threads, and with them singletons that change and are used by several tasks. Each allocation in the context of such an
-  object needs a lock, also when an array in it grows. One lock for the object and its context could do both.
+- Threads, and with them singletons that change and are used by several threads. They allocate in the global context, also
+  when an array in one grows, so that context needs a lock.
 - Calling C
 - Building with measured branches, as GCC and Clang can do, in place of writing in the source how likely a branch
   is
