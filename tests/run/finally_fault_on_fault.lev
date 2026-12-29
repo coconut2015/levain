@@ -1,0 +1,22 @@
+fn main()
+{
+  let values = [1, 2]
+  let mut count = 0
+  while count < 3
+  {
+    count += 1
+    try
+    {
+      if count < 2
+      {
+        continue
+      }
+      print(values[count])
+    }
+    finally
+    {
+      print("round", count)
+      print(10 / (2 - count))
+    }
+  }
+}

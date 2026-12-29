@@ -1,0 +1,4 @@
+body
+finally_fault.lev:10: fault: division by zero
+outer
+exit code 1

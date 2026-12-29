@@ -582,7 +582,13 @@ namespace lv
         }
     }
 
-    /** Runs a finally block at the end of the block that it is in. */
+    /**
+     * Runs a finally block at the end of the block that it is in.
+     *
+     * The destructor runs it when the block ends in a normal way, also with return, break or
+     * continue. A fault can leave it then. C++ allows no exception to leave a destructor that runs
+     * because of another one, so for errors and faults the block has to catch them and call run ().
+     */
     template <class Action>
     class Finally
     {
@@ -595,13 +601,24 @@ namespace lv
         Finally (const Finally&) = delete;
         Finally& operator= (const Finally&) = delete;
 
-        ~Finally ()
+        ~Finally () noexcept (false)
         {
+            if (!m_hasRun)
+            {
+                run ();
+            }
+        }
+
+        void
+        run ()
+        {
+            m_hasRun = true;
             m_action ();
         }
 
     private:
         Action m_action;
+        bool m_hasRun = false;
     };
 
     template <class Action>

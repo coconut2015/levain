@@ -584,19 +584,38 @@ namespace levain
             emitTry (const Node* node)
             {
                 const Node* last = node->lastChild;
-                open ();
-                if (last->kind == NodeKind::Finally)
+                if (last->kind != NodeKind::Finally)
                 {
-                    line ("const auto cleanup = lv::finally ([&] ()");
-                    open ();
-                    emitStatements (last->firstChild->firstChild);
-                    close (");");
+                    emitCatches (node);
+                    return;
                 }
+                open ();
+                std::string cleanup = unique ("cleanup");
+                line ("auto " + cleanup + " = lv::finally ([&] ()");
+                open ();
+                emitStatements (last->firstChild->firstChild);
+                close (");");
+                line ("try");
+                open ();
+                emitCatches (node);
+                close ();
+                // an error or a fault goes on after the finally block, unless that has a fault
+                line ("catch (...)");
+                open ();
+                line (cleanup + ".run ();");
+                line ("throw;");
+                close ();
+                close ();
+            }
+
+            /** The block of a try statement and what catches its errors, without the finally block. */
+            void
+            emitCatches (const Node* node)
+            {
                 const Node* handler = node->firstChild->next;
                 if (handler->kind != NodeKind::Catch)
                 {
                     emitBlock (node->firstChild->firstChild);
-                    close ();
                     return;
                 }
                 line ("try");
@@ -611,7 +630,6 @@ namespace levain
                     line ("catch (const S_" + error->symbol->name + "&" + name + ")");
                     emitBlock (error->next->firstChild);
                 }
-                close ();
             }
 
             void

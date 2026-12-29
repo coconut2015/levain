@@ -1,0 +1,35 @@
+@error
+struct Broken
+{
+  code: i64
+}
+
+fn work(values: [i64])
+{
+  try
+  {
+    fail Broken(1)
+  }
+  finally
+  {
+    print("cleanup", values.length)
+    print(values[3])
+  }
+}
+
+fn main()
+{
+  try
+  {
+    work([1, 2])
+  }
+  catch problem: Broken
+  {
+    print("a fault is not caught", problem.code)
+  }
+  finally
+  {
+    print("outer")
+  }
+  print("never here")
+}
