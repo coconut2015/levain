@@ -36,7 +36,9 @@ In conditions
    requires exists (const User user in users) user.id == wanted
    invariant forall (const int64 v in visited (values)) v <= best
 
-- ``old (x)`` is the value of ``x`` when the function was called.
+- ``old (x)`` is the value of ``x`` when the function was called. It is always evaluated then, also
+  if it is in the part of an ``and``, ``or`` or ``?:`` that is not needed. So
+  ``x == 0 or old (1 / x) == 1`` is a fault if ``x`` is 0.
 - ``forall`` and ``exists`` have the header of a ``for``. When they count, it is
   always up by one, with ``<`` or ``<=``.
 - ``visited (values)`` is the part of an array that the ``for`` loop has already gone

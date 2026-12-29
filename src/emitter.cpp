@@ -338,6 +338,7 @@ namespace levain
             emitSwitch (const Node* node)
             {
                 const Node* value_ = node->firstChild;
+                bool hasDefault = false;
                 line ("switch (" + value (value_) + ")");
                 open ();
                 for (const Node* part = value_->next; part != nullptr; part = part->next)
@@ -346,11 +347,18 @@ namespace levain
                          label = label->next)
                     {
                         std::string number;
+                        hasDefault = hasDefault || label->kind == NodeKind::Default;
                         line (findNumber (label, number)
                                   ? "case " + literal (number, value_->type) + ":"
                                   : "default:");
                     }
                     emitBlock (part->lastChild->firstChild);
+                }
+                if (value_->type->is (TypeKind::Enum) && coversAll (node) && !hasDefault)
+                {
+                    // C++ does not know that an enum has no other values
+                    line ("break;"); // the last part can go on to its end
+                    line ("default: std::abort ();");
                 }
                 close ();
             }
@@ -1055,8 +1063,11 @@ namespace levain
                     case NodeKind::Conditional:
                     {
                         const Node* first = node->firstChild->next;
-                        return "(" + value (node->firstChild) + " ? " + value (first, node->type) +
-                               " : " + value (node->lastChild, node->type) + ")";
+                        std::string text = "(" + value (node->firstChild) + " ? " +
+                                           value (first, node->type) + " : " +
+                                           value (node->lastChild, node->type) + ")";
+                        // a text of its own, since C++ would give a reference to one of the two
+                        return holdsPointers (node->type) ? typeOf (node->type) + " " + text : text;
                     }
                     case NodeKind::Range:
                         return typeOf (node->type) + "{" + value (node->firstChild) + ", " +

@@ -166,12 +166,54 @@ namespace levain
     }
 
     bool
+    hasBreak (const Node* code)
+    {
+        if (code->kind == NodeKind::Break)
+        {
+            return true;
+        }
+        if (code->kind == NodeKind::For || code->kind == NodeKind::Count ||
+            code->kind == NodeKind::While || code->kind == NodeKind::Switch)
+        {
+            return false;
+        }
+        for (const Node* child = code->firstChild; child != nullptr; child = child->next)
+        {
+            if (hasBreak (child))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool
     leavesCase (const Node* body)
     {
         const Node* last = body->lastChild;
-        return last != nullptr &&
-               (last->kind == NodeKind::Break || last->kind == NodeKind::Return ||
-                last->kind == NodeKind::Continue || last->kind == NodeKind::Fail);
+        if (last == nullptr)
+        {
+            return false;
+        }
+        if (last->kind == NodeKind::Block)
+        {
+            return leavesCase (last);
+        }
+        if (last->kind == NodeKind::If)
+        {
+            // both sides have to leave it, where the other one can be an 'if' again
+            const Node* first = last->firstChild->next;
+            const Node* second = first->next;
+            while (second != nullptr && second->kind == NodeKind::If && leavesCase (first))
+            {
+                first = second->firstChild->next;
+                second = first->next;
+            }
+            return second != nullptr && second->kind != NodeKind::If && leavesCase (first) &&
+                   leavesCase (second);
+        }
+        return last->kind == NodeKind::Break || last->kind == NodeKind::Return ||
+               last->kind == NodeKind::Continue || last->kind == NodeKind::Fail;
     }
 
     bool

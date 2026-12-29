@@ -328,7 +328,9 @@ namespace levain
                 const Node* last = block->lastChild;
                 bool isReturn = last != nullptr && last->kind == NodeKind::Return;
                 bool isBreak = last != nullptr && last->kind == NodeKind::Break;
-                if (isBreak && !m_openSwitches.empty () &&
+                // a 'break' before the 'return' leaves less than that
+                bool canBreak = isBreak || (isReturn && hasBreak (block));
+                if (canBreak && !m_openSwitches.empty () &&
                     m_openSwitches.back () == m_openLoops.size ())
                 {
                     return; // it only leaves the 'switch'
@@ -338,7 +340,7 @@ namespace levain
                     return;
                 }
                 std::size_t caught = m_openTries.empty () ? 0 : m_openTries.back ();
-                std::size_t first = isReturn ? caught : std::max (caught, m_openLoops.size () - 1);
+                std::size_t first = canBreak ? std::max (caught, m_openLoops.size () - 1) : caught;
                 for (std::size_t i = first; i < m_openLoops.size (); ++i)
                 {
                     m_left.insert (m_openLoops[i]);
