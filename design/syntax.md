@@ -192,11 +192,22 @@ Fees.addFee (&total)            // total is 105
 
 A `const` number is passed in a register, as in C++.
 
+**Decided: a missing `const` is an error, except where it is public.** If something never changes, the
+compiler asks for `const`:
+
+| | Never changes, and has no `const` |
+|---|---|
+| Local variable | error |
+| Parameter, or the object of a method, if the function is not public | error |
+| The same in a public function | allowed, since a later version may change it |
+| Field that is not public | error |
+| Public field | allowed, since other modules may change it |
+
+For a public function, the signature is a promise. If it got its `const` now and lost it later, each call in
+other modules would need another `&`. Passing something on with `&` counts as a change.
+
 **Proposed:**
 
-- **A `const` that is missing is an error.** If something never changes, the compiler asks for `const`.
-  So where there is none, something does change. A public field is left out of this, since other modules
-  may change it.
 - **`const` covers everything that an object owns**, also the elements of its arrays. In C++, a `const`
   method can hand out a reference that changes what the object points to. Here that is an error.
 - **Storing makes an object of its own.** After `Account b = copy (a)`, a change of `b` never shows in
@@ -875,8 +886,7 @@ has its own tables, so its parser has to show it again before any program is cha
 
 ## Questions
 
-1. **Is everything that is marked as proposed right?** The large ones are no constructors, and a
-   missing `const` as an error.
+1. **Is everything that is marked as proposed right?** The largest one is that there are no constructors.
 2. **`Account&` as a result.** There were to be no references in the language. This is the one place
    where something has to tell a part of an object from a new one. *Recommended: `&`, only here.*
 3. **Can a loop change the elements?** `for (Account account in accounts)` could mean that, since there
