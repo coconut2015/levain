@@ -276,6 +276,11 @@ It means the same as in C++: the condition is tested before each round, so a loo
 
 `for (const int64 value in values)` stays, for when the position does not matter.
 
+**Decided: `values.contains (value)`** tests whether a value is in an array, in code and in contracts. The
+test of today, `value in values`, is removed: it looks as cheap as `a < b`, but can go through the whole
+array. So `in` only means going through elements, in `for`, `forall` and `exists`. The prover knows what
+`contains` means, so nothing that is proved today is lost.
+
 **Decided: `values.append (5)`** replaces `append (&values, 5)`. As with `queue.add (5)`, the object before the
 dot has no `&`. A `T[]` can grow, like `std::vector` in C++. A `const T[]` and a `T[SIZE]` cannot, so there it
 is an error.
@@ -289,8 +294,6 @@ work out which change comes first. The header of a `for` is the one place with t
 **Proposed:**
 
 - `for (... in ...)` goes through an array. Classes that hold others come with templates.
-- `value in values` goes through all of `values`, so it is only for contracts. Code calls
-  `values.contains (value)`.
 - `a > b ? a : b` is new. Both sides have the same type, and there is no `?:` inside of another one. It
   is mostly for contracts, which are one expression.
 
