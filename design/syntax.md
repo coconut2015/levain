@@ -429,7 +429,6 @@ if (found.length < found.maxLength)
   Other ways to make an object get names, such as `File.open`. An `override` has the name of what it replaces.
 - For now, a `static` field has to be `const`. One that can change would be a global variable, such as a
   counter of objects. A field of a singleton takes its place, as described below.
-  Until then, what a program has only once is made in `main` and passed on.
 - There is only `class`, and no `struct`. In C++ they differ in what is public by default, and here that is
   always written.
 
@@ -569,6 +568,9 @@ public class Global
 
 The body runs once. Each later call gives the same object without running it.
 
+**Decided: it is global.** There is one object for the whole program, and not one for each thread, task or `@context`. If
+several threads make the first call at once, one of them makes the object and the others wait for it.
+
 **Proposed:**
 
 - **It is a `static` function without parameters**, since only the first call would use them. Its result is a `Global&`,
@@ -585,8 +587,8 @@ The body runs once. Each later call gives the same object without running it.
 - The prover knows the contract of the function about the object, and nothing about the values that others left in it.
 - The first call allocates, so none of them can be used where memory is not allowed.
 
-With tasks, one that is `const` can be shared, and only making it needs a lock. **Open:** whether tasks can use one that
-changes. That needs a lock around each use, or stays limited to one task.
+Threads can share one that is `const` without locks once it is made. **Open:** how they share one that changes. All of
+them use the same object, so each use needs a lock, and it has to be clear how long a thread holds it.
 
 ### Inheritance
 
