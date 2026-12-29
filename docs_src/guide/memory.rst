@@ -23,15 +23,16 @@ memory for one label at a time, however many names there are.
   is freed at the same moments. Without a name, as in the middle of
   ``String.concat (String.concat (a, b), c)``, it is freed after the statement or at the
   end of the block.
-- **A result** takes its memory along, and then belongs to the caller. ``levain facts``
-  says *result is new* for such a function.
+- **A result** takes its memory along. The caller frees it if every ``return`` gives back
+  something new, for which ``levain facts`` says *result is new*.
 
 If the compiler cannot tell whether a second name is left, it keeps the memory until
 the end of the context. This never depends on a proof. These stay until then:
 
 - a text that is stored in an object or an array, or that has a second name
 - an array of an object that is itself an element of an array
-- what a function gives back if it can also be one of its arguments
+- what a function gives back if it can also be one of its arguments, or a variable
+  that once had a text which was not new, as in ``String line = prefix``
 
 Contexts
 --------

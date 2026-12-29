@@ -554,7 +554,7 @@ namespace levain
             {
                 const Symbol* symbol = node->symbol;
                 std::string text = value (node->lastChild, symbol->type);
-                bool isText = symbol->type->is (TypeKind::Str);
+                bool isText = levain::isText (symbol->type);
                 if (symbol->isOwner && isText)
                 {
                     line ("lv::Text " + ownerOf (symbol) + ";");
@@ -630,7 +630,7 @@ namespace levain
                 line ("const " + typeOf (target->type) + " " + name + " = " +
                       value (source, target->type) + ";");
                 bool isOwner = target->kind == NodeKind::Name && target->symbol->isOwner;
-                if (op == "=" && target->type->is (TypeKind::Str) && isOwner)
+                if (op == "=" && isText (target->type) && isOwner)
                 {
                     line (place (target) + " = " + owned (target->symbol, source, name) + ";");
                 }
@@ -739,9 +739,19 @@ namespace levain
                            "; return " +
                            arithmetic (op.substr (0, 1), type, variable, name, step) + "; }()";
                 }
+                else if (start->symbol->isOwner && isText (type))
+                {
+                    next = owned (start->symbol, step->lastChild, next);
+                }
+                else if (ownsArrays (type))
+                {
+                    std::string name = unique ("value");
+                    next = "[&] () { const " + typeOf (type) + " " + name + " = " + next +
+                           "; lv::release (" + variable + "); return " + name + "; }()";
+                }
                 open ();
-                line ("for (" + typeOf (type) + " " + variable + " = " +
-                      value (start->lastChild, type) + ";; " + variable + " = " + next + ")");
+                emitLet (start);
+                line ("for (;; " + variable + " = " + next + ")");
                 open ();
                 emitInvariants (step->next);
                 line ("if (!(" + value (condition) + "))");
@@ -1021,7 +1031,7 @@ namespace levain
                 {
                     return text;
                 }
-                bool isText = node->type->is (TypeKind::Str);
+                bool isText = levain::isText (node->type);
                 std::string name = unique ("temporary");
                 m_temporaries.push_back (
                     (isText ? "lv::Text " : "lv::Temporary<" + typeOf (node->type) + "> ") + name +

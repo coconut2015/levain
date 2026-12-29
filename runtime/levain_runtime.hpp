@@ -462,9 +462,17 @@ namespace lv
             return text;
         }
 
+        std::optional<Str>
+        keep (Context& context, const std::optional<Str>& text)
+        {
+            keep (context, text.value_or (Str ()));
+            return text;
+        }
+
         /** Frees the text, since a variable gets one that others can have too. */
-        Str
-        replace (Str text)
+        template <class T>
+        T
+        replace (const T& text)
         {
             release ();
             return text;

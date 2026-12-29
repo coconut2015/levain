@@ -275,6 +275,9 @@ namespace levain
      */
     bool ownsArrays (const Type* type);
 
+    /** Whether it is a text, which can also be missing. */
+    bool isText (const Type* type);
+
     /** Whether an expression makes a text, an array or an object whose memory nobody else has. */
     bool isNewValue (const Node* node);
 

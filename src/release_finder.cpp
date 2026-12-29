@@ -23,7 +23,7 @@ namespace levain
         bool
         hasMemory (const Type* type)
         {
-            return type != nullptr && (type->is (TypeKind::Str) || ownsArrays (type));
+            return type != nullptr && (isText (type) || ownsArrays (type));
         }
 
         const Node*
@@ -90,7 +90,7 @@ namespace levain
                 {
                     return false;
                 }
-                if (type->is (TypeKind::Str))
+                if (isText (type))
                 {
                     return m_new.count (variable) != 0;
                 }
@@ -108,10 +108,9 @@ namespace levain
                 for (const Node* result : m_results)
                 {
                     const Node* value = unwrap (result);
-                    bool isOwned =
-                        value->kind == NodeKind::Name && value->symbol->isOwner &&
-                        value->symbol->type == m_function->type &&
-                        (!value->type->is (TypeKind::Str) || m_mixed.count (value->symbol) == 0);
+                    bool isOwned = value->kind == NodeKind::Name && value->symbol->isOwner &&
+                                   value->symbol->type == m_function->type &&
+                                   (!isText (value->type) || m_mixed.count (value->symbol) == 0);
                     if (!isOwned && !isNewValue (value))
                     {
                         return false;
@@ -232,8 +231,8 @@ namespace levain
                         // a text, or the arrays of an object without a name, can be others
                         // afterwards
                         bool canChange =
-                            parameter->isMutable && (parameter->type->is (TypeKind::Str) ||
-                                                     getRoot (valueOf (argument)) == nullptr);
+                            parameter->isMutable &&
+                            (isText (parameter->type) || getRoot (valueOf (argument)) == nullptr);
                         visit (argument,
                                canChange || symbol->facts.resultOrigins.count (parameter) != 0);
                         argument = argument->next;
@@ -242,7 +241,7 @@ namespace levain
                 }
                 // the value itself is the copy if it is new
                 bool isKept = symbol->kind == SymbolKind::Class || isBuiltin (node, "array") ||
-                              isBuiltin (node, "visited") || isNeedlessCopy (node);
+                              isNeedlessCopy (node);
                 for (int i = 0; argument != nullptr; argument = argument->next, ++i)
                 {
                     visit (argument, isKept || (isBuiltin (node, "append") && i == 1));
@@ -324,10 +323,21 @@ namespace levain
     }
 
     bool
+    isText (const Type* type)
+    {
+        return type->is (TypeKind::Str) ||
+               (type->is (TypeKind::Optional) && type->element->is (TypeKind::Str));
+    }
+
+    bool
     isNeedlessCopy (const Node* node)
     {
         const Node* argument = node->firstChild->next;
-        return isBuiltin (node, "copy") && isNewValue (argument) &&
+        const Type* type = node->type->is (TypeKind::Optional) ? node->type->element : node->type;
+        // what the elements of a new array point to does not have to be new
+        bool isDeep = type->is (TypeKind::Str) ||
+                      (type->is (TypeKind::Slice) && !holdsPointers (type->element));
+        return isBuiltin (node, "copy") && isDeep && isNewValue (argument) &&
                unwrap (argument)->context == node->context;
     }
 

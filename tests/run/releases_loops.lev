@@ -1,0 +1,87 @@
+/// Loops that count with a text or an array, texts that can be missing, and copies of new arrays.
+class ReleasesLoops
+{
+    static String[] wrap (const String s)
+    {
+        return copy ([s])
+    }
+
+    static const String fromALoop ()
+    {
+        for (String s = String.concat ("a", "b"); s.byteLength < 5; s = String.concat (s, "a"))
+        {
+            if (s.byteLength == 4)
+            {
+                return s
+            }
+        }
+        return ""
+    }
+
+    static const String? found (const int64 i)
+    {
+        if (i % 2 == 0)
+        {
+            return null
+        }
+        return String.concat ("fo", "und")
+    }
+
+    static const int64 lengthOf (const String? text)
+    {
+        if (text != null)
+        {
+            return text.byteLength
+        }
+        return 0
+    }
+
+    static void main ()
+    {
+        String s = String.concat ("a", "b")
+        const String[] wrapped = ReleasesLoops.wrap (s)
+        const String[] other = ReleasesLoops.wrap (String.concat ("d", "e"))
+        s = "c"
+        print (wrapped[0], other[0], s)
+        print (ReleasesLoops.fromALoop ())
+        @context (limit: 1MB)
+        {
+            int64 total = 0
+            for (String text = ""; text.byteLength < 5000; text = String.concat (text, "a"))
+            {
+                if (text.byteLength % 2 == 0)
+                {
+                    continue
+                }
+                total += text.byteLength
+            }
+            for (int64[] values = [1]; values.length < 3000; values = array (values.length + 1, 2))
+            {
+                total += values[0]
+            }
+            String? last = null
+            for (int64 i = 0; i < 100_000; ++i)
+            {
+                last = ReleasesLoops.found (i)
+                total += ReleasesLoops.lengthOf (last)
+                const String? here = String.concat ("some", "thing")
+                total += ReleasesLoops.lengthOf (here)
+                total += ReleasesLoops.lengthOf (ReleasesLoops.found (i))
+                const int64[] numbers = [i]
+                for (const int64 number in numbers)
+                    invariant visited (numbers).length <= numbers.length
+                {
+                    total += number
+                }
+            }
+            print (total)
+        }
+        String? maybe = String.concat ("m", "aybe")
+        const String? second = maybe
+        maybe = null
+        if (second != null)
+        {
+            print (second, maybe == null)
+        }
+    }
+}
