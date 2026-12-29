@@ -718,7 +718,27 @@ The first version only passes the numbers on and keeps the order.
 
 ## 6. Enums
 
-**Proposed.** An enum has a file of its own, like a class:
+**Decided:** an enum has a file of its own, like a class. Its values can have numbers, with the type of the
+numbers as in the `enum class` of C++:
+
+```
+public enum HttpStatus : int32
+{
+    OK = 200
+    NOT_FOUND = 404
+}
+```
+
+```
+const int32 code = int32 (HttpStatus.NOT_FOUND)
+const HttpStatus? status = HttpStatus.fromNumber (code)
+```
+
+- The conversion is always written. `fromNumber` gives `null` if no value has the number.
+- **Two values with the same number are an error.**
+- Either all values have a number, or none. So a new value in the middle never changes the others.
+
+Without numbers there is no conversion:
 
 ```
 public enum Color
@@ -729,7 +749,8 @@ public enum Color
 }
 ```
 
-It does not convert to a number by itself. `Color.RED.index` is its position.
+**Proposed:** `Color.RED.index` is the position from 0, for the index of an array. It changes when a value is put
+in front, so it is not for files.
 
 For a fixed set of kinds, such as the nodes of a syntax tree, a class has an `enum` as a field. A contract
 says which fields belong to which kind:
