@@ -276,28 +276,43 @@ The `&` after a type is only for results. A parameter does not need it, since `c
 
 **Decided:** a class can inherit from another one, but this is strongly discouraged. A field, an interface, a
 template or an `enum` is nearly always clearer. It is right where the class of an object is only known when
-the program runs, and others can add classes, as with shapes or plug-ins.
+the program runs, and others can add classes. The main example is a GUI, where each program adds widgets to
+those of a library.
 
 **Proposed:** it is written as in C++:
 
 ```
-public class Shape
+public class Widget
 {
-    public virtual float64 area () const = 0
+    int64 width
+    int64 height
+
+    public int64 getWidth () const
+    {
+        return this.width
+    }
+
+    public virtual void draw (Canvas canvas) const = 0
         never fails
-        ensures result >= 0.0
 }
 ```
 
 ```
-public class Circle : Shape
+public class Label : Widget
 {
-    const float64 radius
+    const String text
 
-    public override float64 area () const
+    public override void draw (Canvas canvas) const
     {
-        return 3.14159 * this.radius * this.radius
+        canvas.drawText (this.text)
     }
+}
+```
+
+```
+for (const Widget widget in widgets)
+{
+    widget.draw (&canvas)
 }
 ```
 
@@ -305,16 +320,15 @@ public class Circle : Shape
   other classes stay as fast as they are: each call has one target, and an array has the objects themselves.
 - **`override` is mandatory**, and only a `virtual` function can be replaced.
 - **An override keeps the contract of the base class.** It cannot require more, promise less, raise other
-  errors or change more. Here `area` of a `Circle` is only accepted if its result is proved or checked to be
-  at least 0.
+  errors or change more. Here `draw` of a `Label` is an error if `drawText` can fail.
 - **For a virtual call, only the written contract counts.** What the compiler finds out about one body does
   not hold for the others, and other modules can add more. So without `never fails` or `fails only`, a virtual
   function counts as one that can raise any error. The same holds for what it changes.
-- A `Circle` can be passed where a `Shape` is expected. This is no conversion: it stays the same object.
-- **An object is never cut off.** In C++, storing a `Circle` in a `Shape` keeps only the part of the `Shape`.
+- A `Label` can be passed where a `Widget` is expected. This is no conversion: it stays the same object.
+- **An object is never cut off.** In C++, storing a `Label` in a `Widget` keeps only the part of the `Widget`.
   Here a variable or an array of a class with `virtual` functions holds whole objects of any size, each in
   its own piece of memory. `copy` copies the whole object.
-- There is no cast from a `Shape` to a `Circle`. What differs belongs in a virtual function.
+- There is no cast from a `Widget` to a `Label`. What differs belongs in a virtual function.
 
 `levain query` lists each class that inherits, so that a reviewer can ask whether it has to.
 
@@ -909,6 +923,9 @@ has its own tables, so its parser has to show it again before any program is cha
 
 ## Not designed yet
 
+- What a GUI needs beyond inheritance: how a class makes an object whose base class has private fields in
+  another module, how an override calls the function that it replaces, whether there is `protected`, and how
+  a widget refers to its parent, which is a case for handles
 - How a template asks for an interface, such as a `T` that is `Comparable`
 - Handles, for graphs and objects that others also refer to
 - Maps, sets, files and the rest of a standard library
