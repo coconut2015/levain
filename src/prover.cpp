@@ -1940,8 +1940,8 @@ namespace levain
                     std::string count = evaluate (first);
                     std::string value = evaluate (first->next, node->type->element);
                     require (node, "(<= 0 " + count + ")");
-                    return "((as slice " + sortOf (node->type) + ") ((as const (Array Int " + sortOfElement (node->type->element) +
-                           ")) " + box (value, node->type->element) + ") " + count + ")";
+                    return "((as slice " + sortOf (node->type) + ") ((as const (Array Int " +
+                           sortOfElement (node->type->element) + ")) " + box (value, node->type->element) + ") " + count + ")";
                 }
                 if (name == "contains")
                 {
