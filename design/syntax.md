@@ -216,10 +216,11 @@ other modules would need another `&`. Passing something on with `&` counts as a 
 
 ### Handing out a part of an object
 
-**Decided:** there is no `Account&` as a type. A result without `const` can be changed, like everything else:
+**Decided:** `Account&` is a result that is still a part of the object, as in C++. `Account` is a new one that
+belongs to the caller:
 
 ```
-public Account accountAt (const int64 index)
+public Account& accountAt (const int64 index)
     requires 0 <= index
     requires index < this.accounts.length
 {
@@ -232,20 +233,23 @@ bank.accountAt (3).deposit (5)
 try Payment.pay (from: &bank.accountAt (3), to: &bob, amount: 5)
 ```
 
+The `&` after a type is only for results. A parameter does not need it, since `const` says everything there.
+
 **Proposed:**
 
-- **`return &` hands out the part itself**, like the `&` in a call. `return copy (this.accounts[index])` makes
-  a new account, which belongs to the caller. With neither, it is an error, except for what needs no `copy`,
-  such as a number.
-- The compiler knows from the body which of the two a function does, and it is a part of the interface of
-  the module. All `return` of a function have to do the same.
+- **`const Account&`** hands out a part for reading, without a copy. The method can be `const`, and its body
+  has `return this.accounts[index]`, without `&`, since nothing can be changed.
 - `Account account = bank.accountAt (3)` is an error that says to write `copy`, since it would be a second
-  name for a part of the bank. The part itself is only used in the statement that calls the function.
+  name for a part of the bank. A part that can change is only used in the statement that calls the function.
+- `const Account account = bank.accountAt (3)` is fine if the result is a `const Account&`. The bank cannot
+  change as long as `account` is in use, as with iterators in section 9.
+- **A change that is lost is an error.** If `createAccount` returns a new `Account`, then
+  `bank.createAccount (3).deposit (5)` changes an account that nobody keeps.
 - **It holds the whole object until the statement ends.** Nothing else in the statement can use `bank`,
   so `Payment.pay (from: &bank.accountAt (i), to: &bank.accountAt (j), amount: 5)` is an error: `i` and
   `j` can be equal. The compiler goes by the variable, `bank`, so this also works for a library without
   source.
-- It is a part of `this`, so the method is not `const`. After the statement the prover forgets what it
+- A method with `Account&` is not `const`, since its caller can change the object. After the statement the prover forgets what it
   knew about `bank`, except for what is proved to be another part.
 
 ## 4. Classes
@@ -684,7 +688,7 @@ public interface Iterator
 {
     bool hasNext () const
 
-    T next ()
+    const T& next ()
         requires this.hasNext ()
 }
 ```
@@ -750,11 +754,11 @@ public class QueueIterator
         return this.position < this.queue.items.length
     }
 
-    public T next ()
+    public const T& next ()
     {
         const int64 current = this.position
         ++this.position
-        return copy (this.queue.items[current])
+        return this.queue.items[current]
     }
 }
 ```
@@ -765,6 +769,8 @@ public class QueueIterator
   compiler: `queue.add (5)` inside of the loop above.
 - The same rule holds for every object with a `const` field that is no copy. Across modules it needs what a
   result can point to, which is a part of the interface in [modules.md](modules.md).
+- `next ()` hands out a part of the queue for reading, so a large element is not copied. It is no part of
+  `iter`, which can move on.
 - An array works in `for` directly, without an iterator. So it is proved as well as today.
 - A loop over an `Iterable` can run forever, as far as the compiler knows. So it counts as a `while`.
 
@@ -870,7 +876,6 @@ has its own tables, so its parser has to show it again before any program is cha
 ## Not designed yet
 
 - How a template asks for an interface, such as a `T` that is `Comparable`
-- How `next ()` can hand out a large element for reading, without the `copy`
 - Handles, for graphs and objects that others also refer to
 - Maps, sets, files and the rest of a standard library
 - Threads
