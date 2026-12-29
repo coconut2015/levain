@@ -279,6 +279,9 @@ template or an `enum` is nearly always clearer. It is right where the class of a
 the program runs, and others can add classes. The main example is a GUI, where each program adds widgets to
 those of a library.
 
+**Decided:** a class has one base class at most, as in Java. It can have any number of interfaces, which are in
+section 9.
+
 **Proposed:** it is written as in C++:
 
 ```
@@ -316,8 +319,7 @@ for (const Widget widget in widgets)
 }
 ```
 
-- **Only a class with a `virtual` function can be inherited from**, and there is one base class at most. All
-  other classes stay as fast as they are: each call has one target, and an array has the objects themselves.
+- **Only a class with a `virtual` function can be inherited from.** All other classes stay as fast as they are: each call has one target, and an array has the objects themselves.
 - **`override` is mandatory**, and only a `virtual` function can be replaced.
 - **An override keeps the contract of the base class.** It cannot require more, promise less, raise other
   errors or change more. Here `draw` of a `Label` is an error if `drawText` can fail.
@@ -765,6 +767,8 @@ public class Queue
 
 - **It is a promise that the compiler checks**, and nothing else. Each call still has one target that is known
   when compiling. So it costs nothing when the program runs, unlike inheritance.
+- Several are written as `@implements (Iterable<T>, Comparable<T>)`. If two of them have the same function, the
+  class keeps the contracts of both.
 - If a function is missing or different, the error is at the class, not inside of a template that uses it.
 - The contracts of the interface hold for each class that has it.
 - All functions of an interface are public, so they have no `public`.
