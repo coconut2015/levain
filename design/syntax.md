@@ -571,7 +571,7 @@ The body runs once. Each later call gives the same object without running it.
 **Decided: it is global.** There is one object for the whole program, and not one for each thread, task or `@context`. If
 several threads make the first call at once, one of them makes the object and the others wait for it.
 
-**Decided: it always uses the global context**, which is the one that a program starts with, and never that of a
+**Decided: it always uses the global context**, which exists once and as long as the program, and never that of a
 `@context` block around the call. So the object, and all that it points to, lasts until the program ends. What is stored
 in it later from inside a `@context` block has to be promoted, as for any variable outside of the block.
 
@@ -1460,12 +1460,14 @@ has its own tables, so its parser has to show it again before any program is cha
   - Formulas with money are the best reason to allow operators for number types of the standard library. That is
     still open, as for `int128`.
 - Threads, and with them singletons that change and are used by several threads.
-- **Decided: the global context gets a synchronized pool**, since each thread can allocate in it, for a singleton and
-  for an array that grows in one. All other contexts belong to one thread and stay without locks. This is a new feature
-  of CookMem, as an option for a context, because CookMem has none that threads can share. It is only needed once there
-  are threads.
+- **Decided: the global context has a simple mutex**, since each thread can allocate in it, for a singleton and for an
+  array that grows in one. The shared pool of CookMem 2.0 replaces it later. All other contexts belong to one thread and
+  stay without locks.
 
-  The lock of the pool does not protect the counters of texts and arrays in that context. They would have to be atomic
+  **Proposed:** `main` gets a context of its own, next to the global one. Otherwise nearly every allocation of a program
+  without threads would take the mutex, for nothing.
+
+  The mutex does not protect the counters of texts and arrays in that context. They would have to be atomic
   there, or threads get a copy of what they read. That is open.
 - Calling C
 - Building with measured branches, as GCC and Clang can do, in place of writing in the source how likely a branch
