@@ -2,7 +2,9 @@ The Ideas Behind Levain
 =======================
 
 AI writes most of the code, and people review it. Each choice in the language
-follows from that. What is marked as *planned* is designed, but does not work yet;
+follows from that.
+
+This page describes the goal. What is marked as *planned* does not work yet, and
 :doc:`../reference/status` has the full list.
 
 Familiar syntax
@@ -43,8 +45,8 @@ They stand on classes and functions, and also on **blocks and loops**:
 - ``@context`` gives a block its own memory, and ``@noAlloc`` forbids a function, a
   block or a loop to allocate any.
 - *Planned:* ``@asm`` for a block of assembly inside a function.
-- *An idea so far:* an annotation that marks a block as a critical section. It comes
-  with the design of threads, which does not exist yet.
+- *Planned:* an annotation that marks a block as a critical section. It comes with
+  threads, which are not designed yet.
 - *Planned:* ``@implements (Clickable)`` checks that a class has all functions of an
   interface, without inheriting anything from it. The check is made when compiling,
   and costs nothing when the program runs.
