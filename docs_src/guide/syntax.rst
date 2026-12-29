@@ -1,7 +1,8 @@
 Syntax
 ======
 
-Levain looks like C++, with the names of Java. Its style rules belong to the
+The syntax of Levain is mainly borrowed from C++ and Java, and some of it from Rust.
+Its style rules belong to the
 language, so all code looks the same. Anything else is an error that says how to
 write it:
 

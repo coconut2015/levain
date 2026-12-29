@@ -7,7 +7,8 @@ What works is described in the guide. This is what does not work yet.
 ``@when``, ``@config`` and annotations of libraries. The compiler says so when it finds
 one.
 
-**Not there yet:** constructors, inheritance, ``enum`` and ``switch``, ``?:``, bit
+**Not there yet:** constructors, inheritance, ``@implements``, ``Closeable``,
+critical sections, the database with ``levain query``, ``enum`` and ``switch``, ``?:``, bit
 operations, ``char`` and ``StringBuilder``, handing out a part of an object, generics, modules, interfaces, tasks, files and a standard library.
 
 **Limits of what is there:**

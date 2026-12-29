@@ -30,7 +30,8 @@ rules for changes, and where the language is going.
 
 ## Decisions about the language
 
-- C and C++ are the model, with the names of Java. `design/syntax.md` has all decisions.
+- C and C++ are the model, with the names of Java and a little from Rust.
+  `docs_src/getting-started/ideas.rst` has the ideas behind the language. `design/syntax.md` has all decisions.
 - One statement on each line, also in examples. Opening braces go on their own line. Indent by 4
   spaces, never with tabs. The compiler enforces the style.
 - What is not `const` can change, and a call marks it with `&`. A missing `const` is an error.

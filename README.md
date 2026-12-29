@@ -5,6 +5,10 @@ A programming language for code written by AI and reviewed by people.
 A person states what must be true, the AI writes the code, and the compiler proves as much as it can
 and checks the rest while the program runs.
 
+The syntax is mainly borrowed from C++ and Java, and some of it from Rust. Features that only save
+typing, such as overloading, are left out, since AI does not need them.
+[The ideas behind Levain](https://coconut2015.github.io/levain/getting-started/ideas.html) explains the rest.
+
 [Documentation](https://coconut2015.github.io/levain/)
 
 ```

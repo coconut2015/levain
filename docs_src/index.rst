@@ -30,6 +30,8 @@ none is larger, and no index is ever out of bounds.
    ``--no-proof`` skips the proofs for a quick try. The program does the same
    either way.
 
+:doc:`getting-started/ideas` explains why the language is the way it is.
+
 Status
 ------
 
@@ -46,6 +48,7 @@ Levain is licensed under the `Apache License 2.0
 
    getting-started/installation
    getting-started/first-program
+   getting-started/ideas
 
 .. toctree::
    :maxdepth: 2
