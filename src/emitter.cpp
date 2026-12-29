@@ -585,7 +585,11 @@ namespace levain
                 std::string next = value (step->lastChild, type);
                 if (op != "=")
                 {
-                    next = arithmetic (op.substr (0, 1), type, variable, next, step);
+                    // the value first, since it can change the variable
+                    std::string name = unique ("value");
+                    next = "[&] () { const " + typeOf (type) + " " + name + " = " + next +
+                           "; return " +
+                           arithmetic (op.substr (0, 1), type, variable, name, step) + "; }()";
                 }
                 open ();
                 line ("for (" + typeOf (type) + " " + variable + " = " +

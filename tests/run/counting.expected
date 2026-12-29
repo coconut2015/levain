@@ -17,7 +17,8 @@
 1
 true false
 true
+127
 126
 127
-counting.lev:56: fault: the result of '+' does not fit
+counting.lev:70: fault: the result of '+' does not fit
 exit code 1

@@ -865,6 +865,11 @@ namespace levain
                 {
                     child = node->firstChild->next;
                 }
+                if (node->kind == NodeKind::Call && node->symbol->name == "array" &&
+                    node->symbol->kind == SymbolKind::Builtin)
+                {
+                    child = node->lastChild; // what each element is a copy of
+                }
                 for (; child != nullptr; child = child->next)
                 {
                     requireCopy (child, targetChanges);

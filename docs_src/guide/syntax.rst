@@ -103,11 +103,13 @@ Copies
 ------
 
 An object is a value, and two variables never share one that can change. So a
-copy is always written:
+copy is written if either of the two can change:
 
 .. code-block:: levain
 
    Account other = copy (ada)
+
+Two ``const`` variables can share an object without it.
 
 Names of arguments
 ------------------

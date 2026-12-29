@@ -1,6 +1,14 @@
 /// Loops that count do what they do in C++.
 class Counting
 {
+    static const int8 reset (int8 number)
+        ensures number == 0
+        ensures result == 1
+    {
+        number = 0
+        return 1
+    }
+
     static const int64 limit (const int64 value)
     {
         return value
@@ -51,6 +59,12 @@ class Counting
         }
         print (forall (int64 i = 1; i <= 3; ++i) i <= 3, exists (int64 i = 4; i <= 3; ++i) true)
         print (exists (uint8 i = 250; i <= 255; ++i) i == 255)
+
+        // the value of a step comes before the variable is read
+        for (int8 i = 127; i == 127; i += Counting.reset (&i))
+        {
+            print (i)
+        }
 
         // the step after the last round does not fit
         for (int8 i = 126; i <= 127; ++i)

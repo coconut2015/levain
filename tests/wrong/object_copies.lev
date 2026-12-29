@@ -35,11 +35,12 @@ class ObjectCopies
         point.x = 2
         const Point[] points = [point, fixed]
         Point[] others = [fixed]
+        Point[] filled = array (2, fixed)
         Point[] more = [Point (3)]
         more[0] = fixed
         more.append (fixed)
         const Point third = more[0]
         const Line line = Line (start: point, end: fixed)
-        print (line.end.x, points.length, others.length)
+        print (line.end.x, points.length, others.length, filled.length)
     }
 }
