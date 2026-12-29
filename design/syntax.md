@@ -282,8 +282,6 @@ work out which change comes first. The header of a `for` is the one place with t
 
 **Proposed:**
 
-- A `for` that counts is only known to end if it goes up by one with `<` or `<=`, or down by one with `>`
-  or `>=`, and its body changes neither `i` nor the end. Otherwise it is treated like a `while`.
 - `for (... in ...)` goes through a slice. Classes that hold others come with templates.
 - `value in values` goes through all of `values`, so it is only for contracts. Code calls
   `values.contains (value)`.
@@ -314,6 +312,40 @@ that the loop changes.
   change `i`, such as `i = j` or a call with `&i`, or if it goes both up and down, the prover assumes
   nothing. Then `values[i]` is checked at run time, or an `invariant` helps.
 - An `invariant` is for what cannot be read off like this, such as that `best` is the largest value so far.
+
+**Whether a loop ends** matters for contracts only, and never limits what can be written. A contract that is
+proved is left out of the program. If it calls a function that could run forever, the program would hang
+with the check and go on without it. So such a contract stays, as section 8 says.
+
+This loop surely ends, since `i` gets closer to the end in each round, and the end stays where it is:
+
+```
+for (int64 i = 0; i < values.length; ++i)
+{
+    total += values[i]
+}
+```
+
+These two may not:
+
+```
+for (int64 i = 0; i < values.length; ++i)
+{
+    values.append (0)
+}
+
+for (int64 i = 0; i < 10; ++i)
+{
+    --i
+}
+```
+
+**Proposed:** a `for` is known to end if all of this holds. Any other `for` is treated as every `while` is
+today: it may run forever.
+
+- It goes up by one with `<` or `<=`, or down by one with `>` or `>=`.
+- Its body changes neither `i` nor the end.
+- Everything in its body ends too.
 
 ### switch
 
