@@ -418,8 +418,10 @@ namespace levain
                 {
                     return;
                 }
+                m_unused.clear ();
                 line ("lv::check (" + value (node->firstChild) + ", " + lineOf (node) + ", " +
                       quote (getSourceLine (node)) + ");");
+                releaseUnused ();
             }
 
             // old (x) is evaluated before the body
@@ -658,7 +660,16 @@ namespace levain
             emitIf (const Node* node)
             {
                 const Node* body = node->firstChild->next;
-                line ("if (" + value (node->firstChild) + ")");
+                m_unused.clear ();
+                std::string condition = value (node->firstChild);
+                if (!m_unused.empty ())
+                {
+                    std::string name = unique ("condition");
+                    line ("const bool " + name + " = " + condition + ";");
+                    releaseUnused ();
+                    condition = name;
+                }
+                line ("if (" + condition + ")");
                 emitBlock (body->firstChild);
                 if (body->next == nullptr)
                 {
@@ -754,10 +765,12 @@ namespace levain
                 line ("for (;; " + variable + " = " + next + ")");
                 open ();
                 emitInvariants (step->next);
+                m_unused.clear ();
                 line ("if (!(" + value (condition) + "))");
                 open ();
                 line ("break;");
                 close ();
+                releaseUnused ();
                 emitBlock (node->lastChild->firstChild);
                 close ();
                 close ();
@@ -770,10 +783,12 @@ namespace levain
                 line ("for (;;)");
                 open ();
                 emitInvariants (condition->next);
+                m_unused.clear ();
                 line ("if (!(" + value (condition) + "))");
                 open ();
                 line ("break;");
                 close ();
+                releaseUnused ();
                 emitBlock (node->lastChild->firstChild);
                 close ();
             }

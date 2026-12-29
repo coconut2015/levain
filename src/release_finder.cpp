@@ -57,7 +57,7 @@ namespace levain
             {
             }
 
-            /** Returns whether the result turned out to be new. */
+            /** Returns whether the result turned out not to be new. */
             bool
             find ()
             {
@@ -68,10 +68,12 @@ namespace levain
                 {
                     variable->isOwner = isOwner (variable);
                 }
-                bool isNew = isResultNew ();
-                bool isFirst = isNew && !m_function->facts.isResultNew;
-                m_function->facts.isResultNew = isNew;
-                return isFirst;
+                if (!m_function->facts.isResultNew || isResultNew ())
+                {
+                    return false;
+                }
+                m_function->facts.isResultNew = false;
+                return true;
             }
 
         private:
@@ -109,7 +111,6 @@ namespace levain
                 {
                     const Node* value = unwrap (result);
                     bool isOwned = value->kind == NodeKind::Name && value->symbol->isOwner &&
-                                   value->symbol->type == m_function->type &&
                                    (!isText (value->type) || m_mixed.count (value->symbol) == 0);
                     if (!isOwned && !isNewValue (value))
                     {
@@ -145,6 +146,25 @@ namespace levain
             void
             visit (Node* node, bool isKept)
             {
+                visit (node, isKept, isKept);
+            }
+
+            /**
+             * The same for a value of which only a part may be kept.
+             *
+             * @param   isPartKept
+             *          whether somebody can still have what the value points to, such as the text
+             * of an element
+             */
+            void
+            visit (Node* node, bool isKept, bool isPartKept)
+            {
+                if (node->type != nullptr && isPlain (node->type) && !isText (node->type))
+                {
+                    // a number is copied, whatever it was read from
+                    isKept = false;
+                    isPartKept = false;
+                }
                 bool isValue = node->kind == NodeKind::Array || node->kind == NodeKind::Call;
                 node->isTemporary = isValue && !isKept && isNewValue (node);
                 switch (node->kind)
@@ -167,22 +187,30 @@ namespace levain
                         break;
                     case NodeKind::Member:
                         // an array of an object belongs to the variable of the object
-                        visit (node->firstChild, isKept && holdsSlices (node->type));
+                        visit (node->firstChild, isKept && holdsSlices (node->type), isPartKept);
                         break;
                     case NodeKind::Index:
                         // an element is copied, and what it points to is never freed
-                        visitChildren (node, false);
+                        visit (node->firstChild, false, isPartKept);
+                        visit (node->lastChild, false);
+                        break;
+                    case NodeKind::For:
+                        // the elements are used in the loop, where a text can be replaced
+                        for (Node* child = node->firstChild; child != nullptr; child = child->next)
+                        {
+                            visit (child, false, child == node->firstChild->next);
+                        }
                         break;
                     case NodeKind::Argument:
                     case NodeKind::TryCall:
-                        visit (node->firstChild, isKept);
+                        visit (node->firstChild, isKept, isPartKept);
                         break;
                     case NodeKind::Array:
                     case NodeKind::Fail:
                         visitChildren (node, true);
                         break;
                     case NodeKind::Call:
-                        visitCall (node);
+                        visitCall (node, isPartKept);
                         break;
                     default:
                         visitChildren (node, false);
@@ -220,7 +248,7 @@ namespace levain
             }
 
             void
-            visitCall (Node* node)
+            visitCall (Node* node, bool isPartKept)
             {
                 Node* argument = node->firstChild->next;
                 const Symbol* symbol = node->symbol;
@@ -234,7 +262,8 @@ namespace levain
                             parameter->isMutable &&
                             (isText (parameter->type) || getRoot (valueOf (argument)) == nullptr);
                         visit (argument,
-                               canChange || symbol->facts.resultOrigins.count (parameter) != 0);
+                               canChange || (isPartKept &&
+                                             symbol->facts.resultOrigins.count (parameter) != 0));
                         argument = argument->next;
                     }
                     return;
@@ -344,14 +373,19 @@ namespace levain
     void
     findReleases (Program& program)
     {
-        // a result is new only if that follows from functions which were found before
-        bool isNew = true;
-        while (isNew)
+        // each result is new until a function is found that gives back something else, so that
+        // functions can call each other
+        for (Symbol* function : program.functions)
         {
-            isNew = false;
+            function->facts.isResultNew = hasMemory (function->type) && !function->isReference;
+        }
+        bool isChanged = true;
+        while (isChanged)
+        {
+            isChanged = false;
             for (Symbol* function : program.functions)
             {
-                isNew = ReleaseFinder (function).find () || isNew;
+                isChanged = ReleaseFinder (function).find () || isChanged;
             }
         }
     }

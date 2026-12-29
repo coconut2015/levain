@@ -36,6 +36,83 @@ class ReleasesLoops
         return 0
     }
 
+    static const String pick (const String first, const String second)
+    {
+        if (first.byteLength > 100)
+        {
+            return second
+        }
+        return first
+    }
+
+    static int64[]? maybeNumbers (const bool isThere)
+    {
+        const int64[] numbers = [1, 2, 3]
+        if (isThere)
+        {
+            return numbers
+        }
+        return null
+    }
+
+    static const String recursive (const int64 n)
+        requires n >= 0
+    {
+        if (n == 0)
+        {
+            return String.concat ("a", "b")
+        }
+        return ReleasesLoops.recursive (n - 1)
+    }
+
+    /// Only one of the arrays that the contract needs is there at a time.
+    static const int64 down (const int64 n)
+        requires n >= 0
+        requires array (50_000, n).length == 50_000
+    {
+        if (array (50_000, n)[0] == 0)
+        {
+            return 0
+        }
+        return ReleasesLoops.down (n - 1)
+    }
+
+    /// A text that a loop or an element still has is not freed with its variable.
+    static void partsOfResults ()
+    {
+        String text = String.concat ("p", "art")
+        for (const String each in ReleasesLoops.view ([text]))
+        {
+            text = String.concat ("o", "ther")
+            print (each, text)
+        }
+        const String element = ReleasesLoops.view ([text])[0]
+        text = String.concat ("th", "ird")
+        print (element, text)
+        const String first = ReleasesLoops.around (text)[0]
+        text = "last"
+        for (const String each in ReleasesLoops.around (String.concat ("n", "ew")))
+        {
+            print (first, each, text)
+        }
+        text = String.concat ("f", "or")
+        for (const String each in ReleasesLoops.around (text))
+        {
+            text = String.concat ("g", "one")
+            print (each, text)
+        }
+    }
+
+    static String[] view (const String[] texts)
+    {
+        return copy (texts)
+    }
+
+    static String[] around (const String text)
+    {
+        return [text]
+    }
+
     static void main ()
     {
         String s = String.concat ("a", "b")
@@ -74,8 +151,23 @@ class ReleasesLoops
                     total += number
                 }
             }
+            for (int64 i = 0; i < 50_000; ++i)
+            {
+                total += ReleasesLoops.pick (first: String.concat ("some", "thing"), second: "x").byteLength
+                const int64[]? numbers = ReleasesLoops.maybeNumbers (true)
+                if (numbers != null)
+                {
+                    total += numbers.length
+                }
+                total += ReleasesLoops.recursive (3).byteLength
+            }
             print (total)
         }
+        @context (limit: 2MB)
+        {
+            print (ReleasesLoops.down (10))
+        }
+        ReleasesLoops.partsOfResults ()
         String? maybe = String.concat ("m", "aybe")
         const String? second = maybe
         maybe = null
