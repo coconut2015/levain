@@ -216,10 +216,10 @@ other modules would need another `&`. Passing something on with `&` counts as a 
 
 ### Handing out a part of an object
 
-**Proposed:** a method can let its caller change a part of the object in place:
+**Decided:** there is no `Account&` as a type. A result without `const` can be changed, like everything else:
 
 ```
-public Account& accountAt (const int64 index)
+public Account accountAt (const int64 index)
     requires 0 <= index
     requires index < this.accounts.length
 {
@@ -232,16 +232,21 @@ bank.accountAt (3).deposit (5)
 try Payment.pay (from: &bank.accountAt (3), to: &bob, amount: 5)
 ```
 
-- It is used in the statement that calls it, and never stored. So it cannot outlive the object or become
-  a second name for it.
+**Proposed:**
+
+- **`return &` hands out the part itself**, like the `&` in a call. `return copy (this.accounts[index])` makes
+  a new account, which belongs to the caller. With neither, it is an error, except for what needs no `copy`,
+  such as a number.
+- The compiler knows from the body which of the two a function does, and it is a part of the interface of
+  the module. All `return` of a function have to do the same.
+- `Account account = bank.accountAt (3)` is an error that says to write `copy`, since it would be a second
+  name for a part of the bank. The part itself is only used in the statement that calls the function.
 - **It holds the whole object until the statement ends.** Nothing else in the statement can use `bank`,
   so `Payment.pay (from: &bank.accountAt (i), to: &bank.accountAt (j), amount: 5)` is an error: `i` and
   `j` can be equal. The compiler goes by the variable, `bank`, so this also works for a library without
   source.
 - It is a part of `this`, so the method is not `const`. After the statement the prover forgets what it
   knew about `bank`, except for what is proved to be another part.
-- This is the only place where `&` belongs to a declaration. Without it, a result that belongs to the
-  caller and one that is still a part of the bank would look the same.
 
 ## 4. Classes
 
@@ -876,7 +881,7 @@ has its own tables, so its parser has to show it again before any program is cha
 1. **The new form of what exists**: types first, `const`, `class`, methods, `static`, names,
    parentheses, text. One pull request, since each program is written again. A small tool does most of
    it, and the programs have to give the same output before and after.
-2. **Passing without copies**, and `Type&` as a result
+2. **Passing without copies**, and handing out a part of an object
 3. **`?:`, bit operations, `enum`, `switch` and `@chance`**
 4. **Modules**, as in [modules.md](modules.md). A program in a single file can have several classes
    until then and after.
@@ -887,12 +892,10 @@ has its own tables, so its parser has to show it again before any program is cha
 ## Questions
 
 1. **Is everything that is marked as proposed right?** The largest one is that there are no constructors.
-2. **`Account&` as a result.** There were to be no references in the language. This is the one place
-   where something has to tell a part of an object from a new one. *Recommended: `&`, only here.*
-3. **Can a loop change the elements?** `for (Account account in accounts)` could mean that, since there
+2. **Can a loop change the elements?** `for (Account account in accounts)` could mean that, since there
    is no `const`. *Recommended: yes, with `&accounts` in the loop, as in a call, and nothing else can
    use `accounts` inside. Until then `const` is required.*
-4. **`variant` or something else?** *Recommended: as above, since a `switch` over it is complete and
+3. **`variant` or something else?** *Recommended: as above, since a `switch` over it is complete and
    safe.*
-5. **No `break` out of a `switch`, not even to end a loop around it?** *Recommended: yes. Otherwise it
+4. **No `break` out of a `switch`, not even to end a loop around it?** *Recommended: yes. Otherwise it
    needs a name for the loop.*

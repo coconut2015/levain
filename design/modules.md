@@ -225,7 +225,7 @@ become a fact that is written down. These are all of them:
 | Whether its result depends on more than its arguments, such as `Memory.used ()` | the prover |
 | Whether it may run forever (`while`, recursion) | which proved contracts stay |
 | Whether a check in it, or in what it calls, is not proved | `never faults` |
-| What its result can point to: new memory, a parameter, or a literal | the check that nothing outlives its context |
+| What its result is: new, a literal, or a part of the object or a parameter | the check that nothing outlives its context |
 | What it can have changed when it raises an error | the prover, after a `catch` |
 
 These facts are inside a module too, so that a function is proved the same way whether it calls its own
