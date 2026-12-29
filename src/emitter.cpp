@@ -432,7 +432,12 @@ namespace levain
                     node->symbol->kind == SymbolKind::Builtin && node->symbol->name == "old")
                 {
                     std::string name = unique ("old");
+                    m_unused.clear ();
                     line ("const auto " + name + " = " + value (node->lastChild) + ";");
+                    if (!holdsPointers (node->type))
+                    {
+                        releaseUnused ();
+                    }
                     m_old[node] = name;
                     return;
                 }
@@ -497,13 +502,7 @@ namespace levain
                 switch (node->kind)
                 {
                     case NodeKind::Let:
-                        m_unused.clear ();
                         emitLet (node);
-                        // a large value is a reference in C++, maybe to a part of a temporary one
-                        if (node->symbol->isMutable || !isLarge (node->symbol->type))
-                        {
-                            releaseUnused ();
-                        }
                         break;
                     case NodeKind::Assign:
                         emitAssign (node);
@@ -555,6 +554,7 @@ namespace levain
             emitLet (const Node* node)
             {
                 const Symbol* symbol = node->symbol;
+                m_unused.clear ();
                 std::string text = value (node->lastChild, symbol->type);
                 bool isText = levain::isText (symbol->type);
                 if (symbol->isOwner && isText)
@@ -568,6 +568,11 @@ namespace levain
                 {
                     line ("lv::Owner<" + typeOf (symbol->type) + "> " + ownerOf (symbol) + " (v_" +
                           symbol->name + ");");
+                }
+                // a large value is a reference in C++, maybe to a part of a temporary one
+                if (symbol->isMutable || !isLarge (symbol->type))
+                {
+                    releaseUnused ();
                 }
             }
 
@@ -759,6 +764,18 @@ namespace levain
                     std::string name = unique ("value");
                     next = "[&] () { const " + typeOf (type) + " " + name + " = " + next +
                            "; lv::release (" + variable + "); return " + name + "; }()";
+                }
+                if (!m_temporaries.empty ())
+                {
+                    // the step runs again and again, and needs them only for itself
+                    std::string declarations;
+                    for (const std::string& temporary : m_temporaries)
+                    {
+                        declarations += temporary + " ";
+                    }
+                    m_temporaries.clear ();
+                    next = "[&] () -> " + typeOf (type) + " { " + declarations + "return " + next +
+                           "; }()";
                 }
                 open ();
                 emitLet (start);

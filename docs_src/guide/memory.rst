@@ -32,8 +32,8 @@ the end of the context. This never depends on a proof. These stay until then:
 - a text that is stored in an object or an array, or that has a second name
 - an array of an object that is itself an element of an array
 - a ``const`` array of an object, since it can be shared
-- what a function gives back if it can also be a literal or one of its arguments, or a variable
-  that once had a text which was not new, as in ``String line = prefix``
+- what a function gives back if it can also be a literal or one of its arguments, also when
+  only a variable once had one, as after ``String line = prefix``
 
 Contexts
 --------

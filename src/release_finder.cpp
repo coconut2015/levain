@@ -206,6 +206,9 @@ namespace levain
                         visit (node->firstChild, isKept, isPartKept);
                         break;
                     case NodeKind::Array:
+                        // only the array itself is freed after the statement
+                        visitChildren (node, isPartKept);
+                        break;
                     case NodeKind::Fail:
                         visitChildren (node, true);
                         break;
@@ -268,12 +271,28 @@ namespace levain
                     }
                     return;
                 }
-                // the value itself is the copy if it is new
-                bool isKept = symbol->kind == SymbolKind::Class || isBuiltin (node, "array") ||
-                              isNeedlessCopy (node);
                 for (int i = 0; argument != nullptr; argument = argument->next, ++i)
                 {
-                    visit (argument, isKept || (isBuiltin (node, "append") && i == 1));
+                    bool isKept = false;
+                    if (symbol->kind == SymbolKind::Class)
+                    {
+                        // an object frees its arrays itself
+                        isKept = isPartKept || ownsArrays (valueOf (argument)->type);
+                    }
+                    else if (isBuiltin (node, "array"))
+                    {
+                        isKept = isPartKept;
+                    }
+                    else if (isBuiltin (node, "append"))
+                    {
+                        isKept = i == 1;
+                    }
+                    else
+                    {
+                        // the value itself is the copy if it is new
+                        isKept = isNeedlessCopy (node);
+                    }
+                    visit (argument, isKept);
                 }
             }
         };

@@ -103,6 +103,48 @@ class ReleasesLoops
         }
     }
 
+    static String[] filled (const String text)
+    {
+        String[] all = ["a", "b"]
+        for (String& each in all)
+        {
+            each = text
+        }
+        return all
+    }
+
+    static const int64 snapshot ()
+        ensures result == old (array (150_000, 1).length)
+    {
+        return array (150_000, 2).length
+    }
+
+    /// Each array is gone before the next one is made.
+    static void oneAtATime ()
+    {
+        @context (limit: 2MB)
+        {
+            for (int64 i = array (150_000, 0)[0]; i < 3; i += array (150_000, 1)[0])
+            {
+                print (i, array (150_000, 2)[0])
+            }
+            print (ReleasesLoops.snapshot ())
+        }
+        @context (limit: 1MB)
+        {
+            int64 found = 0
+            for (int64 i = 0; i < 50_000; ++i)
+            {
+                const String text = String.concat ("some", "thing")
+                if ([text, "other"].contains ("something"))
+                {
+                    ++found
+                }
+            }
+            print (found)
+        }
+    }
+
     static String[] view (const String[] texts)
     {
         return copy (texts)
@@ -168,6 +210,11 @@ class ReleasesLoops
             print (ReleasesLoops.down (10))
         }
         ReleasesLoops.partsOfResults ()
+        ReleasesLoops.oneAtATime ()
+        String given = String.concat ("gi", "ven")
+        const String[] filled = ReleasesLoops.filled (given)
+        given = "taken"
+        print (filled[0], filled[1], given)
         String? maybe = String.concat ("m", "aybe")
         const String? second = maybe
         maybe = null
