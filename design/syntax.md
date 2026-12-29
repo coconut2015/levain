@@ -273,10 +273,13 @@ does not need it, since `const` says everything there.
 Two names for one object are safe only if neither can change it, and if both are gone before the object is. So
 the compiler knows for each name that is no copy which variables it refers to.
 
+**Decided:** a field that refers to an object of someone else has `&`, as in C++: `const Queue<T>& queue`. Without the
+`&`, the object has a queue of its own.
+
 **Proposed:**
 
 - There are four ways to get such a name: a `const Account&` as a result, an element in a `for`, a parameter, and
-  a field with `&`, such as `const Queue<T>& queue`. The `&` shows that the object does not own it.
+  a field with `&`.
 - **A field without `const`, such as `Queue<T>& queue`, can change what it refers to.** It is the only name for it
   then: as long as the object with the field is used, nothing else can change or even read the queue. Such an
   object cannot be copied. It is made with `&`, as in `(queue: &this, position: 0)`. After that the prover forgets
@@ -301,6 +304,9 @@ the compiler knows for each name that is no copy which variables it refers to.
 - A function without an object is `static` and called with its class: `Math.max (a, b)`.
 - Fields and functions of the same object are always written with `this.`, as in `this.balance` and
   `this.getBalance ()`. A call with nothing in front of it is one of the few built-in functions.
+- **Each function of a class has its own name**, also if the parameters differ. So there is no overloading, and a class
+  has one constructor at most. A name always says which function runs, and it is also what `levain query` takes.
+  Other ways to make an object get names, such as `File.open`. An `override` has the name of what it replaces.
 - For now, a `static` field has to be `const`. One that can change would be a global variable, such as a
   singleton or a counter of objects. It waits for the design of threads, as "Not designed yet" explains.
   Until then, what a program has only once is made in `main` and passed on.
@@ -314,7 +320,7 @@ the compiler knows for each name that is no copy which variables it refers to.
 
 ### Making objects
 
-**Decided:** a class can have constructors, as in C++:
+**Decided:** a class can have a constructor, as in C++:
 
 ```
 public class MyButton : Widget
@@ -1310,8 +1316,3 @@ has its own tables, so its parser has to show it again before any program is cha
 ## Questions
 
 1. **Is everything that is marked as proposed right?**
-2. **`&` on a field that refers to something**, as in `const Queue<T>& queue`? *Recommended: yes, as in C++. Without
-   it, nobody sees whether an object has a queue of its own.*
-3. **Can two functions of a class have the same name?** C++ and Java allow it, if the parameters differ.
-   *Recommended: no, and one constructor for each class. Then a name says which function runs, also in
-   `levain query`. Other ways to make an object get names, as `File.open`.*
