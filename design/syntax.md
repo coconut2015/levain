@@ -258,10 +258,31 @@ if (account.balance >= amount
 Braces are mandatory too, as today, also around a single statement. Contracts have no parentheses. A long
 one is split into several, or gets parentheses of its own.
 
+**Decided: a loop that counts is the one of C++.** `a..b` is gone.
+
+```
+for (int64 i = 0; i < values.length; i++)
+{
+    ...
+}
+```
+
+It means the same as in C++: the condition is tested before each round, so a loop whose body appends to
+`values` gets longer. Today the end is worked out once. As everywhere, `i++` is a fault if it overflows.
+
+`for (const int64 value in values)` stays, for when the position does not matter.
+
 **Proposed:**
 
-- `a..b` is a range without `b`, as today. A `for` goes through a slice or a range. Classes that hold
-  others come with templates.
+- `i++` and `i--` are statements, or the last part of a `for`. They are not values, so there is no
+  `values[i++]`, and no `++i` that would do the same.
+- If the body does not change `i`, the prover knows by itself that `i` is never below its start, and the
+  condition holds at the start of each round. So `values[i]` above needs no `invariant`. If the body
+  changes `i`, it is a variable like any other.
+- A `for` that counts is only known to end if it has `i++` with `<` or `<=`, or `i--` with `>` or `>=`,
+  and its body changes neither `i` nor the end. Otherwise it is treated like a `while`.
+- `x in 0..3` is `0 <= x < 3`, which works today.
+- `for (... in ...)` goes through a slice. Classes that hold others come with templates.
 - `value in values` goes through all of `values`, so it is only for contracts. Code calls
   `values.contains (value)`.
 - `values.append (5)` replaces `append (&values, 5)`.
@@ -403,7 +424,17 @@ lowest bits. `int64 (x)` converts and checks, as today.
 ## 8. Contracts
 
 As today: `requires`, `ensures`, `invariant`, `fails only`, `never fails`, `never faults`, `forall` and
-`exists`. A variable in `forall` has its type: `forall int64 v in values: v <= result`.
+`exists`.
+
+**Proposed:** `forall` and `exists` have the same parentheses as `for`:
+
+```
+ensures forall (const int64 value in values) value <= result
+ensures forall (int64 i = 1; i < values.length; i++) values[i - 1] <= values[i]
+```
+
+When it counts, it is always from a start, with `<` or `<=`, and with `i++`. So the prover can read it as
+`1 <= i < values.length`, and it always ends when it is checked at run time.
 
 **Decided:** the compiler finds out by itself what it can, such as that a result is never `none`, and
 which fields a function changes.
@@ -580,7 +611,7 @@ Annotations of the language are lower case: `@context (limit: 64MB)`, `@test`, `
 
 A prototype of this grammar for Bison has no conflicts. It has types first, `T[]`, `T[SIZE]`, `T?`,
 `?:`, templates, `Queue<Queue<int64>>`, lambdas, both meanings of `&`, `switch`, `try`, classes as
-arguments, annotations, enums, variants and `for const`. It works because the letters of a name tell
+arguments, annotations, enums, variants, `for const`, and the `for` of C++, also in `forall`. It works because the letters of a name tell
 types from values.
 
 It does not have contracts such as `fails only` and `invariant`, or where a line can be broken. CookCC
