@@ -1582,7 +1582,9 @@ namespace levain
                 if (left->type->is (TypeKind::None) || right->type->is (TypeKind::None))
                 {
                     const Node* value = left->type->is (TypeKind::None) ? right : left;
-                    std::string term = "((_ is missing) " + evaluate (value) + ")";
+                    // not with a tester, which versions of Z3 write in different ways
+                    std::string term =
+                        "(= " + evaluate (value) + " (as missing " + sortOf (value->type) + "))";
                     return node->lexeme.text == "==" ? term : "(not " + term + ")";
                 }
                 std::string first = evaluate (left);
