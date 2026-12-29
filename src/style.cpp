@@ -17,6 +17,7 @@
 
 #include "syntax_error.hpp"
 
+#include <algorithm>
 #include <cctype>
 #include <set>
 #include <string>
@@ -53,6 +54,9 @@ namespace levain
             int m_line = 1;
             int m_blocks = 0;   // the open braces
             int m_brackets = 0; // the open parentheses and brackets
+            std::vector<bool> m_switches; // for each open brace, whether it is one of a 'switch'
+            bool m_beforeSwitch = false;
+            bool m_inEnumHeader = false;
             bool m_beforeAssembly = false;
             bool m_inAssembly = false;
             std::string_view m_last;   // the word or symbol before
@@ -93,6 +97,7 @@ namespace levain
                 if (m_brackets == 0)
                 {
                     m_last = std::string_view (); // a statement does not go on in the next line
+                    m_inEnumHeader = false;
                     m_lastIsUnary = false;
                 }
                 bool isComment = line.substr (first, 2) == "//" && line.substr (first, 3) != "///";
@@ -131,8 +136,14 @@ namespace levain
                 static const std::set<std::string_view> CONTRACTS = {"requires", "ensures", "fails",
                                                                      "never", "invariant"};
                 std::string_view word = line.substr (first, findEnd (line, first) - first);
-                int depth = m_blocks;
+                // what belongs to a 'case' is one step further in than the 'case' itself
+                int depth = m_blocks + int (std::count (m_switches.begin (), m_switches.end (), true));
+                bool isInSwitch = !m_switches.empty () && m_switches.back ();
                 if (word == "}")
+                {
+                    depth -= isInSwitch ? 2 : 1;
+                }
+                else if (isInSwitch && (word == "case" || word == "default"))
                 {
                     --depth;
                 }
@@ -193,7 +204,8 @@ namespace levain
             {
                 static const std::set<std::string_view> WORDS = {
                     "return",  "requires", "ensures", "invariant", "in",  "and", "or",
-                    "not",     "if",       "while",   "for",       "try", "fail"};
+                    "not",     "if",       "while",   "for",       "try", "fail",
+                    "case",    "switch"};
                 if (word.empty ())
                 {
                     return false;
@@ -233,7 +245,9 @@ namespace levain
                 bool isReference = word == "&" && !isFirst && m_lastIsType;
                 // the '?' of a type that can be null belongs to it, and that of 'a ? b : c' does not
                 bool isQuestion = word == "?" && (isFirst || !m_lastIsType);
-                bool isChoice = isQuestion || (word == ":" && m_questions.back () > 0);
+                bool isChoiceEnd = word == ":" && m_questions.back () > 0;
+                bool isChoice =
+                    isQuestion || isChoiceEnd || (word == ":" && m_inEnumHeader);
                 bool isUnary = (word == "&" && !isReference && !endsValue (m_last)) ||
                                word == "@" || word == "~" ||
                                (word == "-" && !endsValue (m_last)) ||
@@ -306,7 +320,7 @@ namespace levain
                 }
                 bool endsType = isReference || (word == "?" && !isQuestion) ||
                                 (word == "]" ? m_last == "[" : isType (word));
-                m_questions.back () += isQuestion ? 1 : isChoice ? -1 : 0;
+                m_questions.back () += isQuestion ? 1 : isChoiceEnd ? -1 : 0;
                 remember (word, isUnary);
                 m_lastIsType = endsType;
                 m_lastIsChoice = isChoice;
@@ -341,12 +355,26 @@ namespace levain
                 else if (word == "{")
                 {
                     ++m_blocks;
+                    m_switches.push_back (m_beforeSwitch);
+                    m_beforeSwitch = false;
                     m_inAssembly = m_beforeAssembly;
                     m_beforeAssembly = false;
                 }
                 else if (word == "}")
                 {
                     --m_blocks;
+                    if (!m_switches.empty ())
+                    {
+                        m_switches.pop_back ();
+                    }
+                }
+                else if (word == "switch")
+                {
+                    m_beforeSwitch = true;
+                }
+                else if (word == "enum")
+                {
+                    m_inEnumHeader = true;
                 }
                 else if (word == "asm" && m_last == "@")
                 {

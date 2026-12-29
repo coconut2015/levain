@@ -49,10 +49,11 @@ namespace levain
             {
                 const Node* root = m_program.getTree ().getRoot ();
                 for (const char* name :
-                     {"print", "copy", "promote", "old", "visited", "array", "append", "contains",
-                      "concat", "memoryUsed", "wrappingAdd", "wrappingSub", "wrappingMul",
-                      "saturatingAdd", "saturatingSub", "saturatingMul", "multiplyAdd", "convert",
-                      "truncate"})
+                     {"print",       "copy",          "promote",       "old",
+                      "visited",     "array",         "append",        "contains",
+                      "concat",      "memoryUsed",    "wrappingAdd",   "wrappingSub",
+                      "wrappingMul", "saturatingAdd", "saturatingSub", "saturatingMul",
+                      "multiplyAdd", "convert",       "fromNumber",    "truncate"})
                 {
                     m_builtins[name] = m_program.addSymbol (SymbolKind::Builtin, name, nullptr);
                 }
@@ -63,7 +64,11 @@ namespace levain
                 std::vector<Symbol*> classes;
                 for (Node* node = root->firstChild; node != nullptr; node = node->next)
                 {
-                    if (node->symbol != nullptr)
+                    if (node->symbol != nullptr && node->kind == NodeKind::Enum)
+                    {
+                        attempt ([&] { resolveEnum (node); });
+                    }
+                    else if (node->symbol != nullptr)
                     {
                         classes.push_back (node->symbol);
                         resolveMembers (node->symbol);
@@ -145,6 +150,7 @@ namespace levain
             Symbol* m_function = nullptr;
             int m_context = 0;
             int m_loopDepth = 0;
+            int m_switchDepth = 0;
             bool m_inEnsures = false;
             bool m_inOld = false;
             bool m_inInvariant = false;
@@ -204,13 +210,105 @@ namespace levain
                 {
                     fail (node, "there is already something named '" + name + "'");
                 }
-                Symbol* symbol = m_program.addSymbol (SymbolKind::Class, name, node);
+                bool isEnum = node->kind == NodeKind::Enum;
+                Symbol* symbol =
+                    m_program.addSymbol (isEnum ? SymbolKind::Enum : SymbolKind::Class, name, node);
                 node->symbol = symbol;
                 m_classes[name] = symbol;
-                Type type{TypeKind::Class, name};
+                Type type{isEnum ? TypeKind::Enum : TypeKind::Class, name};
+                if (isEnum)
+                {
+                    setNumberType (node, type);
+                }
                 type.symbol = symbol;
                 symbol->type = m_program.getType (type);
                 checkAnnotations (node, node->firstChild);
+            }
+
+            /** What an enum is stored in: its number, or else its position in few bytes. */
+            void
+            setNumberType (const Node* node, Type& type)
+            {
+                if (node->declaredType != nullptr)
+                {
+                    const Type* number = m_program.getBasicType (node->declaredType->lexeme.text);
+                    if (!number->is (TypeKind::Int))
+                    {
+                        report (node->declaredType,
+                                "the numbers of an enum are integers, and not " + number->name);
+                        number = m_i64; // so that the enum has a type all the same
+                    }
+                    type.element = number;
+                    type.bits = number->bits;
+                    type.isSigned = number->isSigned;
+                    return;
+                }
+                int count = 0;
+                for (const Node* value = node->lastChild->firstChild; value != nullptr;
+                     value = value->next)
+                {
+                    ++count;
+                }
+                type.bits = count <= 256 ? 8 : count <= 65536 ? 16 : 32;
+            }
+
+            void
+            resolveEnum (Node* node)
+            {
+                Symbol* symbol = node->symbol;
+                const Type* type = symbol->type;
+                std::map<std::string, const Symbol*> numbers;
+                for (Node* child = node->lastChild->firstChild; child != nullptr;
+                     child = child->next)
+                {
+                    std::string name (child->lexeme.text);
+                    if (symbol->members.count (name) != 0)
+                    {
+                        fail (child, "there is already something named '" + name + "' in '" +
+                                         symbol->name + "'");
+                    }
+                    checkAnnotations (child, child->firstChild);
+                    Symbol* value = m_program.addSymbol (SymbolKind::EnumValue,
+                                                         symbol->name + "." + name, child);
+                    value->owner = symbol;
+                    value->type = type;
+                    value->index = int (symbol->values.size ());
+                    value->number = std::to_string (value->index);
+                    child->symbol = value;
+                    Node* number = child->firstChild->next;
+                    if (type->element == nullptr && number != nullptr)
+                    {
+                        fail (number, "'" + symbol->name +
+                                          "' has no type for its numbers; write "
+                                          "'enum " +
+                                          symbol->name + " : int32'");
+                    }
+                    if (type->element != nullptr && number == nullptr)
+                    {
+                        fail (child, "either all values of an enum have a number, or none");
+                    }
+                    if (number != nullptr)
+                    {
+                        if (!findNumber (number, value->number))
+                        {
+                            fail (number, "the number of an enum value is a literal");
+                        }
+                        expect (number, type->element);
+                    }
+                    auto [found, isNew] = numbers.emplace (value->number, value);
+                    if (!isNew)
+                    {
+                        fail (number, "'" + found->second->name + "' has the number " +
+                                          value->number + " too");
+                    }
+                    symbol->values.push_back (value);
+                    symbol->members[name] = value;
+                }
+                if (symbol->values.empty ())
+                {
+                    fail (node, "this enum has no values");
+                }
+                m_program.enums.push_back (symbol);
             }
 
             void
@@ -460,9 +558,11 @@ namespace levain
                 Node* typeNode = node->firstChild->next;
                 const Type* type = resolveType (typeNode);
                 if (!type->is (TypeKind::Int) && !type->is (TypeKind::Float) &&
-                    !type->is (TypeKind::Bool) && !type->is (TypeKind::Str))
+                    !type->is (TypeKind::Bool) && !type->is (TypeKind::Str) &&
+                    !type->is (TypeKind::Enum))
                 {
-                    fail (typeNode, "a constant is a number, a bool or a String");
+                    fail (typeNode, "a constant is a number, a bool, a String or the value of an "
+                                    "enum");
                 }
                 Node* value = typeNode->next;
                 requireConstant (value);
@@ -801,13 +901,16 @@ namespace levain
                     }
                     case NodeKind::Break:
                     case NodeKind::Continue:
-                        if (m_loopDepth == 0)
+                        if (m_loopDepth == 0 &&
+                            (node->kind == NodeKind::Continue || m_switchDepth == 0))
                         {
                             fail (node, "there is no loop to leave here");
                         }
                         return true;
                     case NodeKind::If:
                         return checkIf (node);
+                    case NodeKind::Switch:
+                        return checkSwitch (node);
                     case NodeKind::For:
                         checkFor (node);
                         return false;
@@ -1255,6 +1358,53 @@ namespace levain
             }
 
             bool
+            checkSwitch (Node* node)
+            {
+                Node* value = node->firstChild;
+                const Type* type = infer (value, nullptr);
+                if (!type->is (TypeKind::Int) && !type->is (TypeKind::Enum))
+                {
+                    fail (value,
+                          "'switch' works for integers and enums, and this is " + type->name);
+                }
+                std::set<std::string> numbers;
+                bool ends = false;
+                bool canBreak = false;
+                for (Node* part = value->next; part != nullptr; part = part->next)
+                {
+                    for (Node* label = part->firstChild->firstChild; label != nullptr;
+                         label = label->next)
+                    {
+                        attempt ([&] { checkLabel (label, type, numbers); });
+                    }
+                    ++m_switchDepth;
+                    ends = checkBlock (part->lastChild, part->lastChild->firstChild);
+                    --m_switchDepth;
+                    canBreak = canBreak || hasBreak (part->lastChild);
+                }
+                return ends && !canBreak && coversAll (node);
+            }
+
+            void
+            checkLabel (Node* label, const Type* type, std::set<std::string>& numbers)
+            {
+                std::string number = "default";
+                if (label->kind != NodeKind::Default)
+                {
+                    expect (label, type);
+                    if (!findNumber (label, number))
+                    {
+                        fail (label, "a 'case' is a literal, a constant that is one, or the value "
+                                     "of an enum");
+                    }
+                }
+                if (!numbers.insert (number).second)
+                {
+                    fail (label, "this 'switch' has the same 'case' already");
+                }
+            }
+
+            bool
             checkIf (Node* node)
             {
                 Node* condition = node->firstChild;
@@ -1424,11 +1574,14 @@ namespace levain
                         Node* cleanup = child->firstChild;
                         bool inFinally = m_inFinally;
                         int loopDepth = m_loopDepth;
+                        int switchDepth = m_switchDepth;
+                        m_switchDepth = 0;
                         m_inFinally = true;
                         m_loopDepth = 0;
                         checkBlock (cleanup, cleanup->firstChild);
                         m_inFinally = inFinally;
                         m_loopDepth = loopDepth;
+                        m_switchDepth = switchDepth;
                         for (std::size_t i = returned; i < m_returned.size (); ++i)
                         {
                             const auto& [value, symbol] = m_returned[i];
@@ -2126,6 +2279,10 @@ namespace levain
                     }
                     return field->type;
                 }
+                if (type->is (TypeKind::Enum) && name == "index")
+                {
+                    return m_i64;
+                }
                 if (type == m_str && name == "length")
                 {
                     fail (node, "a text has a length in bytes, '.byteLength'");
@@ -2150,9 +2307,12 @@ namespace levain
                 }
                 auto member = owner->second->members.find (name);
                 if (member == owner->second->members.end () ||
-                    member->second->kind != SymbolKind::Constant)
+                    (member->second->kind != SymbolKind::Constant &&
+                     member->second->kind != SymbolKind::EnumValue))
                 {
-                    fail (node, "'" + className + "' has no constant named '" + name + "'");
+                    bool isEnum = owner->second->kind == SymbolKind::Enum;
+                    fail (node, "'" + className + "' has no " + (isEnum ? "value" : "constant") +
+                                    " named '" + name + "'");
                 }
                 if (member->second->type == nullptr)
                 {
@@ -2272,8 +2432,8 @@ namespace levain
                 m_present = present;
                 if (!isPlain (type) || type == m_none || type == m_nothing)
                 {
-                    fail (node, "'?:' is for numbers, bool and text, and this is " + type->name +
-                                    "; use 'if'");
+                    fail (node, "'?:' is for numbers, bool, enums and text, and this is " +
+                                    type->name + "; use 'if'");
                 }
                 return type;
             }
@@ -2365,7 +2525,8 @@ namespace levain
             {
                 bool isOrder = op != "==" && op != "!=";
                 bool isNumber = type->is (TypeKind::Int) || type->is (TypeKind::Float);
-                if (!isNumber && (isOrder || (type != m_bool && type != m_str)))
+                if (!isNumber &&
+                    (isOrder || (type != m_bool && type != m_str && !type->is (TypeKind::Enum))))
                 {
                     fail (place, "'" + std::string (op) + "' does not work for " + type->name);
                 }
@@ -2525,6 +2686,13 @@ namespace levain
                 {
                     fail (callee, "there is no class named '" + name + "'");
                 }
+                if (found->second->kind == SymbolKind::Enum)
+                {
+                    fail (callee, "an enum has only the values that are listed" +
+                                      std::string (found->second->type->element != nullptr
+                                                       ? "; use '" + name + ".fromNumber (...)'"
+                                                       : ""));
+                }
                 setCallee (node, found->second);
                 checkArguments (node, found->second->fields, false);
                 return found->second->type;
@@ -2599,6 +2767,19 @@ namespace levain
                     return m_i64;
                 }
                 auto found = m_classes.find (owner);
+                if (found != m_classes.end () && found->second->kind == SymbolKind::Enum &&
+                    name == "fromNumber")
+                {
+                    const Type* type = found->second->type;
+                    if (type->element == nullptr)
+                    {
+                        fail (callee, "'" + owner + "' has no numbers");
+                    }
+                    setCallee (node, m_builtins[name]);
+                    requireNoMarks (node);
+                    expect (requireOneArgument (node), type->element);
+                    return m_program.getOptional (type);
+                }
                 if (found == m_classes.end () && basic == nullptr && owner != "Memory")
                 {
                     fail (callee, "there is no class named '" + owner + "'");
@@ -2685,6 +2866,16 @@ namespace levain
                 requireNoMarks (node);
                 Node* argument = requireOneArgument (node);
                 const Type* from = infer (argument, nullptr);
+                if (from->is (TypeKind::Enum) && type->is (TypeKind::Int))
+                {
+                    if (from->element == nullptr)
+                    {
+                        fail (argument, "'" + from->name +
+                                            "' has no numbers; '.index' is the "
+                                            "position of a value");
+                    }
+                    return type;
+                }
                 if (!from->is (TypeKind::Int) && !from->is (TypeKind::Float))
                 {
                     fail (argument, "only a number converts to " + type->name +
@@ -3101,7 +3292,10 @@ namespace levain
                     if (!type->is (TypeKind::Int) && !type->is (TypeKind::Float) &&
                         type != m_bool && type != m_str)
                     {
-                        fail (child, "'print' cannot write " + type->name);
+                        fail (child, "'print' cannot write " + type->name +
+                                         (type->is (TypeKind::Enum)
+                                              ? "; '.index' is the position of a value"
+                                              : ""));
                     }
                 }
                 return m_nothing;

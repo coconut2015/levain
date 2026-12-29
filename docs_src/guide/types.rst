@@ -77,8 +77,31 @@ is mostly for contracts, which are a single expression:
    :end-before: // [larger end]
    :dedent: 4
 
-Both sides have the same type: a number, a ``bool`` or a text, or one of these that can be
+Both sides have the same type: a number, a ``bool``, an enum or a text, or one of these that can be
 ``null``. There is no ``?:`` inside of another one.
+
+Enums
+-----
+
+An ``enum`` is a type with a fixed list of values. They can have numbers, whose type is
+after the ``:``, and then all of them have one:
+
+.. literalinclude:: ../../tests/docs/enums.lev
+   :start-after: // [enums]
+   :end-before: // [enums end]
+
+Nothing converts between an enum and a number silently. ``fromNumber`` is ``null`` if no
+value has the number:
+
+.. literalinclude:: ../../tests/docs/enums.lev
+   :start-after: // [numbers]
+   :end-before: // [numbers end]
+   :dedent: 8
+
+- ``Color.RED.index`` is the position in the list, starting with 0. It is for the index of an
+  array, and not for files, since it changes when somebody adds a value in front.
+- ``==`` and ``!=`` compare two values of the same enum. There is no order.
+- ``print`` cannot write a value, only its ``index`` or its number.
 
 Values that can be missing
 --------------------------

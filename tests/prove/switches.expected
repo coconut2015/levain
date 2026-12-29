@@ -1,0 +1,8 @@
+switches.lev:20:9: note: not proved: this 'ensures' holds
+switches.lev:42:16: note: not proved: there is such an element
+switches.lev:47:9: note: not proved: this 'ensures' holds
+switches.lev:66:9: note: not proved: this 'ensures' holds
+switches.lev:84:13: note: not proved: this 'invariant' holds
+switches.lev:105:9: note: not proved: this 'ensures' holds
+switches.lev:113:9: note: not proved: this 'ensures' holds
+switches.lev: proved 15 of 22 checks; the program makes the other 7 when it runs

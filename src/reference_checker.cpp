@@ -119,7 +119,8 @@ namespace levain
             Branches m_branches;
             std::vector<std::size_t> m_openLoops;
             std::set<std::size_t> m_left;
-            std::vector<std::size_t> m_openTries; // how many loops were open at each 'try'
+            std::vector<std::size_t> m_openSwitches; // how many loops were open before each
+            std::vector<std::size_t> m_openTries;    // how many loops were open at each 'try'
 
             void
             report (const Node* node, const std::string& message)
@@ -278,6 +279,9 @@ namespace levain
                     case NodeKind::If:
                         visitIf (node);
                         break;
+                    case NodeKind::Switch:
+                        visitSwitch (node);
+                        break;
                     case NodeKind::Try:
                         visitTry (node);
                         break;
@@ -324,12 +328,19 @@ namespace levain
                 const Node* last = block->lastChild;
                 bool isReturn = last != nullptr && last->kind == NodeKind::Return;
                 bool isBreak = last != nullptr && last->kind == NodeKind::Break;
+                // a 'break' before the 'return' leaves less than that
+                bool canBreak = isBreak || (isReturn && hasBreak (block));
+                if (canBreak && !m_openSwitches.empty () &&
+                    m_openSwitches.back () == m_openLoops.size ())
+                {
+                    return; // it only leaves the 'switch'
+                }
                 if ((!isReturn && !isBreak) || m_openLoops.empty () || hasContinue (block))
                 {
                     return;
                 }
                 std::size_t caught = m_openTries.empty () ? 0 : m_openTries.back ();
-                std::size_t first = isReturn ? caught : std::max (caught, m_openLoops.size () - 1);
+                std::size_t first = canBreak ? std::max (caught, m_openLoops.size () - 1) : caught;
                 for (std::size_t i = first; i < m_openLoops.size (); ++i)
                 {
                     m_left.insert (m_openLoops[i]);
@@ -384,6 +395,23 @@ namespace levain
                     visit (body->next);
                 }
                 m_branches.pop_back ();
+            }
+
+            void
+            visitSwitch (const Node* node)
+            {
+                visit (node->firstChild);
+                m_openSwitches.push_back (m_openLoops.size ());
+                int number = 0;
+                for (const Node* part = node->firstChild->next; part != nullptr; part = part->next)
+                {
+                    // a part that goes on into the next one is not an alternative to it
+                    m_branches.emplace_back (node, number);
+                    visit (part->lastChild);
+                    m_branches.pop_back ();
+                    number += leavesCase (part->lastChild);
+                }
+                m_openSwitches.pop_back ();
             }
 
             // a 'finally' block runs after the result is made and before the caller gets it
@@ -552,7 +580,7 @@ namespace levain
                     // these are statements of their own, or say something about the loop
                     if (child->kind != NodeKind::Block && child->kind != NodeKind::If &&
                         child->kind != NodeKind::Catch && child->kind != NodeKind::Finally &&
-                        child->kind != NodeKind::Invariants)
+                        child->kind != NodeKind::Case && child->kind != NodeKind::Invariants)
                     {
                         findRoots (child, names, handedOut);
                     }

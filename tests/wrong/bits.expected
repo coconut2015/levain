@@ -10,4 +10,4 @@ bits.lev:16:16: error: '|=' needs an integer
 bits.lev:17:32: error: these have different types, int64 and int32; convert one, as in 'int64 (...)'
 bits.lev:18:28: error: expected bool, but this is int64
 bits.lev:20:39: error: these have different types, int64? and int64
-bits.lev:21:34: error: '?:' is for numbers, bool and text, and this is int64[]; use 'if'
+bits.lev:21:34: error: '?:' is for numbers, bool, enums and text, and this is int64[]; use 'if'

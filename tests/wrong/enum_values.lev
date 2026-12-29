@@ -1,0 +1,76 @@
+enum Color
+{
+    RED
+    GREEN
+}
+
+enum Status : int32
+{
+    OK = 200
+}
+
+class EnumValues
+{
+    static const int64 result (const Color color)
+    {
+        switch (color)
+        {
+            case Color.RED:
+                return 1
+        }
+    }
+
+    static const int64 broken (const Color color)
+    {
+        switch (color)
+        {
+            case Color.RED:
+                if (color.index > 0)
+                {
+                    break
+                }
+                return 1
+            case Color.GREEN:
+                return 2
+        }
+    }
+
+    static void use (const Color color, const Status status, const Color? missing, const String text)
+    {
+        const bool order = color < Color.GREEN
+        const bool same = color == status
+        const int64 number = int64 (color)
+        const Color? made = Color.fromNumber (1)
+        const Color other = Color (1)
+        const Color blue = Color.BLUE
+        const Status? found = Status.fromNumber (int64 (200))
+        print (color)
+        print (order, same, number, made == null, other.index, blue.index, found == null)
+        Color changing = color
+        changing.index = 1
+        switch (text)
+        {
+            case "a":
+                break
+        }
+        switch (missing)
+        {
+            case Color.RED:
+                break
+        }
+        const int64 limit = 3
+        switch (limit)
+        {
+            case 1:
+            case 0x1:
+                break
+            case limit:
+                break
+            case Color.RED:
+                break
+            default:
+            default:
+                continue
+        }
+    }
+}

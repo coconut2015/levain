@@ -1,0 +1,61 @@
+/// A 'case' that always leaves the 'switch' does not go on into the next one.
+class Account
+{
+    const int64 balance
+}
+
+class Bank
+{
+    Account[] accounts
+
+    const Account& first () const
+        requires this.accounts.length > 0
+    {
+        return this.accounts[0]
+    }
+}
+
+class LeftCases
+{
+    static void change (Bank bank, const int64 kind, const bool flag)
+        requires bank.accounts.length > 0
+    {
+        const Account first = bank.first ()
+        switch (kind)
+        {
+            case 1:
+                bank.accounts.append (Account (balance: 1))
+                if (flag)
+                {
+                    break
+                }
+                else if (kind > 5)
+                {
+                    break
+                }
+                else
+                {
+                    return
+                }
+            case 2:
+                bank.accounts.append (Account (balance: 2))
+                @context
+                {
+                    break
+                }
+            default:
+                print (first.balance)
+                break
+        }
+        print ("after", bank.accounts.length)
+    }
+
+    static void main ()
+    {
+        Bank bank = Bank (accounts: [Account (balance: 42)])
+        LeftCases.change (bank: &bank, kind: 1, flag: true)
+        LeftCases.change (bank: &bank, kind: 1, flag: false)
+        LeftCases.change (bank: &bank, kind: 2, flag: true)
+        LeftCases.change (bank: &bank, kind: 3, flag: true)
+    }
+}

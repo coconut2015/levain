@@ -8,8 +8,7 @@ What works is described in the guide. This is what does not work yet.
 one.
 
 **Not there yet:** constructors, inheritance, ``@implements``, ``Closeable``,
-critical sections, the database with ``levain query``, ``enum`` and ``switch``,
-``float16``, ``char`` and ``StringBuilder``, generics, modules, interfaces, tasks, files and a standard library.
+critical sections, the database with ``levain query``, ``float16``, ``char`` and ``StringBuilder``, generics, modules, interfaces, tasks, files and a standard library.
 
 **Limits of what is there:**
 

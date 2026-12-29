@@ -46,6 +46,13 @@ namespace levain
                 line ("");
                 line ("const char* const lv::fileName = " + quote (m_fileName) + ";");
                 line ("");
+                for (const Symbol* symbol : m_program.enums)
+                {
+                    if (symbol->type->element != nullptr)
+                    {
+                        emitEnum (symbol);
+                    }
+                }
                 for (const Symbol* symbol : m_program.classes)
                 {
                     line ("struct S_" + symbol->name + ";");
@@ -217,6 +224,7 @@ namespace levain
                     case TypeKind::Bool:
                         return "bool";
                     case TypeKind::Int:
+                    case TypeKind::Enum:
                         return std::string (type->isSigned ? "std::int" : "std::uint") +
                                std::to_string (type->bits) + "_t";
                     case TypeKind::Float:
@@ -282,6 +290,77 @@ namespace levain
                                    symbol->name;
                 std::replace (name.begin (), name.end (), '.', '_');
                 return name;
+            }
+
+            /** The positions of the values of an enum with numbers, and the way back from them. */
+            void
+            emitEnum (const Symbol* symbol)
+            {
+                std::string type = typeOf (symbol->type);
+                line ("inline std::int64_t");
+                line ("index_" + symbol->name + " (" + type + " value)");
+                open ();
+                line ("switch (value)");
+                open ();
+                for (const Symbol* value : symbol->values)
+                {
+                    line ("case " + literal (value->number, symbol->type) + ": return " +
+                          std::to_string (value->index) + ";");
+                }
+                line ("default: return 0;");
+                close ();
+                close ();
+                line ("inline std::optional<" + type + ">");
+                line ("fromNumber_" + symbol->name + " (" + type + " value)");
+                open ();
+                line ("switch (value)");
+                open ();
+                for (const Symbol* value : symbol->values)
+                {
+                    line ("case " + literal (value->number, symbol->type) + ":");
+                }
+                line ("return value;");
+                line ("default: return std::nullopt;");
+                close ();
+                close ();
+            }
+
+            /** An integer as C++. */
+            static std::string
+            literal (const std::string& number, const Type* type)
+            {
+                bool isNegative = number[0] == '-';
+                return typeOf (type) + (isNegative ? " (0 - " : " (") +
+                       number.substr (isNegative ? 1 : 0) + "ull)";
+            }
+
+            void
+            emitSwitch (const Node* node)
+            {
+                const Node* value_ = node->firstChild;
+                bool hasDefault = false;
+                line ("switch (" + value (value_) + ")");
+                open ();
+                for (const Node* part = value_->next; part != nullptr; part = part->next)
+                {
+                    for (const Node* label = part->firstChild->firstChild; label != nullptr;
+                         label = label->next)
+                    {
+                        std::string number;
+                        hasDefault = hasDefault || label->kind == NodeKind::Default;
+                        line (findNumber (label, number)
+                                  ? "case " + literal (number, value_->type) + ":"
+                                  : "default:");
+                    }
+                    emitBlock (part->lastChild->firstChild);
+                }
+                if (value_->type->is (TypeKind::Enum) && coversAll (node) && !hasDefault)
+                {
+                    // C++ does not know that an enum has no other values
+                    line ("break;"); // the last part can go on to its end
+                    line ("default: std::abort ();");
+                }
+                close ();
             }
 
             void
@@ -518,6 +597,9 @@ namespace levain
                         break;
                     case NodeKind::If:
                         emitIf (node);
+                        break;
+                    case NodeKind::Switch:
+                        emitSwitch (node);
                         break;
                     case NodeKind::For:
                         emitFor (node);
@@ -1045,6 +1127,10 @@ namespace levain
             std::string
             name (const Node* node)
             {
+                if (node->symbol->kind == SymbolKind::EnumValue)
+                {
+                    return literal (node->symbol->number, node->type);
+                }
                 if (node->symbol->kind == SymbolKind::Constant)
                 {
                     return nameOf (node->symbol) + " ()";
@@ -1086,6 +1172,12 @@ namespace levain
                 if (node->firstChild->type->is (TypeKind::Class))
                 {
                     return object + ".f_" + std::string (node->lexeme.text);
+                }
+                const Type* type = node->firstChild->type;
+                if (type->is (TypeKind::Enum))
+                {
+                    return type->element == nullptr ? "std::int64_t (" + object + ")"
+                                                    : "index_" + type->name + " (" + object + ")";
                 }
                 return "lv::length (" + object + ")";
             }
@@ -1336,6 +1428,10 @@ namespace levain
                         });
                 }
                 std::string type = typeOf (node->type);
+                if (name == "fromNumber")
+                {
+                    return "fromNumber_" + node->type->element->name + " (" + value (first) + ")";
+                }
                 if (name == "convert" || name == "truncate")
                 {
                     bool isTruncated = name == "truncate" || node->isProved;

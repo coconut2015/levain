@@ -1,0 +1,9 @@
+enums.lev:35:13: error: the numbers of an enum are integers, and not float32
+enums.lev:5:5: error: there is already something named 'RED' in 'Color'
+enums.lev:10:10: error: 200 does not fit into int8
+enums.lev:16:13: error: 'Twice.ONE' has the number 1 too
+enums.lev:22:5: error: either all values of an enum have a number, or none
+enums.lev:27:11: error: 'Untyped' has no type for its numbers; write 'enum Untyped : int32'
+enums.lev:32:13: error: the number of an enum value is a literal
+enums.lev:37:11: error: the number of an enum value is a literal
+enums.lev:40:6: error: this enum has no values

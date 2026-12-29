@@ -1,0 +1,70 @@
+/// Enums with and without numbers.
+public enum Color
+{
+    RED
+    /// Between the two others.
+    GREEN
+    BLUE
+}
+
+enum HttpStatus : int32
+{
+    OK = 200
+    NOT_FOUND = 404
+    SERVER_ERROR = 0x1F4
+}
+
+enum Sign : int8
+{
+    MINUS = -1
+    ZERO = 0
+    LOWEST = -128
+}
+
+class Light
+{
+    Color color
+    const Color? before
+}
+
+class Enums
+{
+    static const Color FIRST = Color.RED
+
+    static const Color next (const Color color)
+        ensures result != color
+    {
+        return color == Color.BLUE ? Color.RED : Color.BLUE
+    }
+
+    static const int64 count (const Color[] colors, const Color color)
+    {
+        int64 found = 0
+        for (const Color each in colors)
+        {
+            found += each == color ? 1 : 0
+        }
+        return found
+    }
+
+    static void main ()
+    {
+        const String[] names = ["red", "green", "blue"]
+        Light light = Light (color: Enums.FIRST, before: null)
+        print (names[light.color.index], light.before == null, Enums.next (light.color).index)
+        light.color = Color.BLUE
+        print (names[light.color.index], light.color == Color.BLUE)
+        const Color[] colors = [Color.RED, Color.BLUE, Color.RED]
+        print (Enums.count (colors: colors, color: Color.RED), colors.contains (Color.GREEN))
+
+        print (int32 (HttpStatus.NOT_FOUND), HttpStatus.NOT_FOUND.index, int64 (Sign.LOWEST))
+        const int32[] codes = [200, 404, 500, 403]
+        for (const int32 code in codes)
+        {
+            const HttpStatus? status = HttpStatus.fromNumber (code)
+            print (code, status != null ? status.index : -1)
+        }
+        const Sign? sign = Sign.fromNumber (-1)
+        print (sign == null, sign != null ? int8 (sign) : 9)
+    }
+}

@@ -1,0 +1,10 @@
+red true 2
+blue true
+2 false
+404 1 -128
+200 0
+404 1
+500 2
+403 -1
+false -1
+exit code 0

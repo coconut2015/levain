@@ -33,6 +33,7 @@ namespace levain
         Int,
         Float,
         Str,
+        Enum, // with the bits of what it is stored in
         Class,
         Slice,
         Optional,
@@ -47,8 +48,8 @@ namespace levain
         std::string name;
         int bits = 0;
         bool isSigned = false;
-        const Type* element = nullptr; // of a slice, an optional or a range
-        Symbol* symbol = nullptr;      // of a class
+        const Type* element = nullptr; // of a slice, an optional or a range; the numbers of an enum
+        Symbol* symbol = nullptr;      // of a class or an enum
 
         bool
         is (TypeKind other) const
@@ -63,6 +64,8 @@ namespace levain
         Constant,
         Function,
         Class,
+        Enum,
+        EnumValue,
         Builtin,
     };
 
@@ -125,6 +128,11 @@ namespace levain
         /** The functions and constants, by their names without the class. */
         std::map<std::string, Symbol*, std::less<>> members;
         bool isError = false;
+
+        // enums
+        std::vector<Symbol*> values;
+        std::string number; // of a value: what it is stored as, such as "-1"
+        int index = 0;      // of a value: its position
 
         Symbol*
         findField (std::string_view fieldName) const
@@ -196,6 +204,7 @@ namespace levain
         /** Classes, each after those that it contains. */
         std::vector<Symbol*> classes;
         std::vector<Symbol*> functions;
+        std::vector<Symbol*> enums;
         std::vector<Diagnostic> diagnostics;
 
         /** Checks that the prover could not remove. The program makes them when it runs. */
@@ -247,6 +256,22 @@ namespace levain
 
     /** The field of the variable that a place is in, or nothing if it is not only in one. */
     const Symbol* getFirstField (const Node* place);
+
+    /**
+     * Finds the number that an integer literal, a constant or the value of an enum stands for.
+     *
+     * @return  whether it is one of them
+     */
+    bool findNumber (const Node* node, std::string& number);
+
+    /** Whether a 'switch' has a 'default', or a 'case' for each value of its enum. */
+    bool coversAll (const Node* statement);
+
+    /** Whether a 'break' in a piece of code leaves what is around it, and not a loop inside. */
+    bool hasBreak (const Node* code);
+
+    /** Whether the code after the last statement of a 'case' is never reached. */
+    bool leavesCase (const Node* body);
 
     /** The bytes that a string literal stands for. */
     std::string getBytes (const Node* string);

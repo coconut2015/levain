@@ -1,9 +1,3 @@
-class Test
+interface Test
 {
-    static void f ()
-    {
-        switch (a)
-        {
-        }
-    }
 }

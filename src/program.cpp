@@ -15,6 +15,7 @@
  */
 #include "program.hpp"
 
+#include <cstdlib>
 #include <utility>
 
 namespace levain
@@ -103,13 +104,126 @@ namespace levain
     }
 
     bool
+    findNumber (const Node* node, std::string& number)
+    {
+        if (node->kind == NodeKind::Name && node->symbol != nullptr)
+        {
+            if (node->symbol->kind == SymbolKind::EnumValue)
+            {
+                number = node->symbol->number;
+                return true;
+            }
+            return node->symbol->kind == SymbolKind::Constant &&
+                   findNumber (node->symbol->node->lastChild, number);
+        }
+        bool isNegative = node->kind == NodeKind::Unary && node->lexeme.text == "-";
+        const Node* literal = isNegative ? node->firstChild : node;
+        if (literal->kind != NodeKind::Number ||
+            literal->lexeme.text.find ('.') != std::string_view::npos)
+        {
+            return false;
+        }
+        std::string digits;
+        for (char c : literal->lexeme.text)
+        {
+            if (c != '_')
+            {
+                digits += c;
+            }
+        }
+        bool isHex = digits.compare (0, 2, "0x") == 0;
+        number = std::to_string (
+            std::strtoull (digits.c_str () + (isHex ? 2 : 0), nullptr, isHex ? 16 : 10));
+        if (isNegative && number != "0")
+        {
+            number = "-" + number;
+        }
+        return true;
+    }
+
+    bool
+    coversAll (const Node* statement)
+    {
+        std::set<std::string> numbers;
+        for (const Node* part = statement->firstChild->next; part != nullptr; part = part->next)
+        {
+            for (const Node* label = part->firstChild->firstChild; label != nullptr;
+                 label = label->next)
+            {
+                std::string number;
+                if (label->kind == NodeKind::Default)
+                {
+                    return true;
+                }
+                if (findNumber (label, number))
+                {
+                    numbers.insert (number);
+                }
+            }
+        }
+        const Type* type = statement->firstChild->type;
+        return type->is (TypeKind::Enum) && numbers.size () == type->symbol->values.size ();
+    }
+
+    bool
+    hasBreak (const Node* code)
+    {
+        if (code->kind == NodeKind::Break)
+        {
+            return true;
+        }
+        if (code->kind == NodeKind::For || code->kind == NodeKind::Count ||
+            code->kind == NodeKind::While || code->kind == NodeKind::Switch)
+        {
+            return false;
+        }
+        for (const Node* child = code->firstChild; child != nullptr; child = child->next)
+        {
+            if (hasBreak (child))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool
+    leavesCase (const Node* body)
+    {
+        const Node* last = body->lastChild;
+        if (last == nullptr)
+        {
+            return false;
+        }
+        if (last->kind == NodeKind::Block)
+        {
+            return leavesCase (last);
+        }
+        if (last->kind == NodeKind::If)
+        {
+            // both sides have to leave it, where the other one can be an 'if' again
+            const Node* first = last->firstChild->next;
+            const Node* second = first->next;
+            while (second != nullptr && second->kind == NodeKind::If && leavesCase (first))
+            {
+                first = second->firstChild->next;
+                second = first->next;
+            }
+            return second != nullptr && second->kind != NodeKind::If && leavesCase (first) &&
+                   leavesCase (second);
+        }
+        return last->kind == NodeKind::Break || last->kind == NodeKind::Return ||
+               last->kind == NodeKind::Continue || last->kind == NodeKind::Fail;
+    }
+
+    bool
     isPlain (const Type* type)
     {
         if (type->is (TypeKind::Optional))
         {
             type = type->element;
         }
-        return type->is (TypeKind::Bool) || type->is (TypeKind::Int) ||
+        return type->is (TypeKind::Bool) || type->is (TypeKind::Int) || type->is (TypeKind::Enum) ||
                type->is (TypeKind::Float) || type->is (TypeKind::Str);
     }
 

@@ -112,6 +112,7 @@ namespace levain
                 std::vector<State> breaks;
                 std::function<void ()> onContinue;
                 std::size_t cleanups; // how many finally blocks were around the loop
+                bool isSwitch = false; // which 'break' leaves too, but 'continue' does not
             };
 
             Program& m_program;
@@ -175,6 +176,24 @@ namespace levain
                 return "(and (<= " + low + " " + term + ") (< " + term + " " + end + "))";
             }
 
+            /** Whether a number is that of a value of an enum. */
+            static std::string
+            isValue (const std::string& term, const Type* type)
+            {
+                const std::vector<Symbol*>& values = type->symbol->values;
+                if (type->element == nullptr)
+                {
+                    return "(and (<= 0 " + term + ") (< " + term + " " +
+                           std::to_string (values.size ()) + "))";
+                }
+                std::string condition = "(or false";
+                for (const Symbol* value : values)
+                {
+                    condition += " (= " + term + " " + number (value->number) + ")";
+                }
+                return condition + ")";
+            }
+
             static std::string
             sortOf (const Type* type)
             {
@@ -183,6 +202,7 @@ namespace levain
                     case TypeKind::Bool:
                         return "Bool";
                     case TypeKind::Int:
+                    case TypeKind::Enum:
                         return "Int";
                     case TypeKind::Float:
                         return type->bits == 32 ? "F32" : "F64";
@@ -394,6 +414,10 @@ namespace levain
                 if (type->is (TypeKind::Int))
                 {
                     addFact (isInRange (term, type));
+                }
+                else if (type->is (TypeKind::Enum))
+                {
+                    addFact (isValue (term, type));
                 }
                 else if (type->is (TypeKind::Slice))
                 {
@@ -654,9 +678,19 @@ namespace levain
                         m_state.isReachable = false;
                         break;
                     case NodeKind::Continue:
-                        forgetCleanups (m_loops.back ().cleanups);
-                        m_loops.back ().onContinue ();
+                    {
+                        std::size_t loop = m_loops.size () - 1;
+                        while (m_loops[loop].isSwitch)
+                        {
+                            --loop;
+                        }
+                        forgetCleanups (m_loops[loop].cleanups);
+                        m_loops[loop].onContinue ();
                         m_state.isReachable = false;
+                        break;
+                    }
+                    case NodeKind::Switch:
+                        executeSwitch (node);
                         break;
                     case NodeKind::If:
                         executeIf (node);
@@ -878,6 +912,70 @@ namespace levain
                     execute (otherwise->firstChild);
                 }
                 states.push_back (m_state);
+                merge (before, states);
+            }
+
+            void
+            executeSwitch (const Node* node)
+            {
+                const Node* first = node->firstChild->next;
+                std::string value = evaluateOrGiveUp (node->firstChild);
+                State before = m_state;
+
+                // what holds for each part, and what holds if no 'case' fits
+                std::vector<std::string> conditions;
+                std::string other = "(and true";
+                std::size_t defaultPart = std::size_t (-1);
+                for (const Node* part = first; part != nullptr; part = part->next)
+                {
+                    std::string condition = "(or false";
+                    for (const Node* label = part->firstChild->firstChild; label != nullptr;
+                         label = label->next)
+                    {
+                        std::string text;
+                        if (!findNumber (label, text))
+                        {
+                            defaultPart = conditions.size ();
+                            continue;
+                        }
+                        condition += " (= " + value + " " + number (text) + ")";
+                        other += " (not (= " + value + " " + number (text) + "))";
+                    }
+                    conditions.push_back (condition);
+                }
+                other += ")";
+
+                m_loops.push_back (Loop{{}, [] {}, m_cleanups.size (), true});
+                State fromAbove = before; // the end of a part without a 'break'
+                fromAbove.isReachable = false;
+                std::size_t index = 0;
+                for (const Node* part = first; part != nullptr; part = part->next, ++index)
+                {
+                    m_state = before;
+                    if (!value.empty ())
+                    {
+                        addFact (conditions[index] +
+                                 (index == defaultPart ? " " + other + ")" : ")"));
+                    }
+                    if (fromAbove.isReachable)
+                    {
+                        merge (before, {m_state, fromAbove});
+                    }
+                    execute (part->lastChild->firstChild);
+                    fromAbove = m_state;
+                }
+                std::vector<State> states = m_loops.back ().breaks;
+                m_loops.pop_back ();
+                states.push_back (fromAbove);
+                if (!coversAll (node))
+                {
+                    m_state = before;
+                    if (!value.empty ())
+                    {
+                        addFact (other);
+                    }
+                    states.push_back (m_state);
+                }
                 merge (before, states);
             }
 
@@ -1406,6 +1504,10 @@ namespace levain
             evaluateName (const Node* node)
             {
                 const Symbol* symbol = node->symbol;
+                if (symbol->kind == SymbolKind::EnumValue)
+                {
+                    return number (symbol->number);
+                }
                 if (symbol->kind == SymbolKind::Constant)
                 {
                     bool isQuiet = m_isQuiet;
@@ -1474,6 +1576,20 @@ namespace levain
                     return field;
                 }
                 addTypeFacts (term, object->type);
+                if (object->type->is (TypeKind::Enum))
+                {
+                    if (object->type->element == nullptr)
+                    {
+                        return term;
+                    }
+                    std::string index = "0";
+                    for (const Symbol* value : object->type->symbol->values)
+                    {
+                        index = "(ite (= " + term + " " + number (value->number) + ") " +
+                                std::to_string (value->index) + " " + index + ")";
+                    }
+                    return index;
+                }
                 return "(" + std::string (object->type->is (TypeKind::Str) ? "length" : "len") +
                        " " + term + ")";
             }
@@ -2111,6 +2227,13 @@ namespace levain
                     store (first, term);
                     return "true";
                 }
+                if (name == "fromNumber")
+                {
+                    std::string term = evaluate (first);
+                    std::string sort = sortOf (node->type);
+                    return "(ite " + isValue (term, node->type->element) + " ((as some " + sort +
+                           ") " + term + ") (as missing " + sort + "))";
+                }
                 if (name == "convert" || name == "truncate")
                 {
                     return evaluateConversion (node, first);
@@ -2158,7 +2281,8 @@ namespace levain
                 const Type* from = argument->type;
                 const Type* to = node->type;
                 std::string term = evaluate (argument);
-                if (from->is (TypeKind::Int) && to->is (TypeKind::Int))
+                if ((from->is (TypeKind::Int) || from->is (TypeKind::Enum)) &&
+                    to->is (TypeKind::Int))
                 {
                     if (node->symbol->name == "truncate")
                     {
