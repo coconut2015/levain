@@ -1,0 +1,106 @@
+/// `slice` reads a part of an array without a copy, and a `T[max]` never gets longer than its cap.
+class Box
+{
+    const String[] names
+}
+
+class Buffer
+{
+    int64[max] values
+
+    @noAlloc
+    void add (const int64 value)
+    {
+        if (this.values.length == this.values.maxLength)
+        {
+            this.values.removeAt (0)
+        }
+        this.values.append (value)
+    }
+}
+
+class ArrayParts
+{
+    static const int64 sum (const int64[] values)
+    {
+        int64 total = 0
+        for (const int64 value in values)
+        {
+            total += value
+        }
+        return total
+    }
+
+    static const String join (const String[] names)
+    {
+        const Box box = Box (names: names)
+        String all = ""
+        for (const String name in box.names)
+        {
+            all = String.concat (all, name)
+        }
+        return all
+    }
+
+    static void parts ()
+    {
+        int64[] values = [1, 2, 3, 4, 5, 6]
+        const int64[] middle = values.slice (from: 1, to: 5)
+        const int64[] inner = middle.slice (from: 1, to: 3)
+        print (middle.length, middle[0], inner[1], inner.capacity, ArrayParts.sum (inner))
+        print (middle.contains (6), middle.indexOf (4) == null, ArrayParts.sum (values.slice (from: 3, to: 3)))
+        int64[] copied = copy (inner)
+        copied.append (9)
+        values.append (7)
+        for (const int64 value in values.slice (from: 5, to: values.length))
+        {
+            print (value)
+        }
+        print (copied.length, values.length)
+
+        String[] names = [String.concat ("a", "1"), String.concat ("b", "2"), String.concat ("c", "3")]
+        const String[] last = names.slice (from: 1, to: 3)
+        const String second = last[0]
+        print (ArrayParts.join (last), ArrayParts.join (names.slice (from: 0, to: 1)))
+        names.clear ()
+        print (second)
+    }
+
+    static void capped ()
+    {
+        int64[max] found = array (max: 3)
+        print (found.length, found.maxLength)
+        found.append (1)
+        found.insert (index: 0, value: 2)
+        found.resize (length: 3, value: 8)
+        print (found[0], found[2], found.length == found.maxLength)
+        found.setMaxLength (5)
+        found.appendAll ([5, 6])
+        print (found.length, found.maxLength, ArrayParts.sum (found.slice (from: 0, to: found.length)))
+        found.clear ()
+        found.setMaxLength (0)
+        print (found.length, found.maxLength)
+        const int64[max] three = [1, 2, 3]
+        int64[] more = [0]
+        more.appendAll (three)
+        print (three.maxLength, more.length)
+
+        String[max] names = array (max: 2)
+        names.append (String.concat ("x", "y"))
+        String[max] others = copy (names)
+        others.append (String.concat ("z", names[0]))
+        print (others.maxLength, others[1], names.length)
+    }
+
+    static void main ()
+    {
+        ArrayParts.parts ()
+        ArrayParts.capped ()
+        Buffer buffer = Buffer (values: array (max: 2))
+        for (int64 i = 0; i < 5; ++i)
+        {
+            buffer.add (i)
+        }
+        print (buffer.values[0], buffer.values[1], buffer.values.maxLength)
+    }
+}

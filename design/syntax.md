@@ -365,6 +365,9 @@ are from C++ and Java.
   happen. The prover knows the new length after each of them, and the elements where that is simple.
 - `slice` gives a `const T[]&`, with the rules for a reference: the array cannot change while the slice is still used.
   So the pointers that are wrong after a `push_back` in C++ do not exist here.
+- A slice does not keep its array. So it cannot be returned, become a field or an element, or be what a field with `&`
+  refers to. It can be a name, an argument, or what a loop goes through. If the result of a function can keep an
+  argument, that argument cannot be a slice.
 - `values[0]` and `values[values.length - 1]` are the first and the last element, without functions of their own.
 - What takes a function waits for lambdas. The rest does not.
 - `insert`, `removeRange` and `resize` need the names of their arguments. `swap (i, j)` does not, since the order does not
@@ -406,7 +409,8 @@ if (found.length < found.maxLength)
 - **Going over the cap is a fault**, unless it is proved that it cannot happen, as with the `if` above. If a full array
   is normal, the program tests for it.
 - **`found.setMaxLength (count)`** changes the cap later. A larger one allocates and can move the elements. One below
-  the length is a fault, since it would lose elements. An `int64[max] found = []` starts with a cap of 0.
+  the length is a fault, since it would lose elements. An `int64[max] found = []` starts with a cap of 0. With elements
+  in it, the cap is their number.
 - The cap stays with the array, so a function that takes a `T[max]` can ask for `maxLength`. `levain facts` shows which
   functions can change it.
 - **It is a type of its own.** If each `T[]` could have a cap, each `append` could be a fault. There is no silent
@@ -1450,8 +1454,8 @@ has its own tables, so its parser has to show it again before any program is cha
 
 ## Not designed yet
 
-- Giving a `T[max]` or a `T[SIZE]` to a function that only reads a `const T[]`. Each has a type of its own and nothing
-  is converted silently, but a second function for each of them would be worse.
+- Giving a `T[max]` or a `T[SIZE]` to a function that only reads a `const T[]` without writing more. For now
+  `values.slice (from: 0, to: values.length)` does it, without a copy.
 - Arrays of objects that have to be closed, and handing such an object over to a field
 - What a GUI needs beyond inheritance: how an override calls the function that it replaces, whether there is
   `protected`, and how a widget refers to its parent, which is a case for handles
@@ -1493,7 +1497,7 @@ has its own tables, so its parser has to show it again before any program is cha
    an error, and what its result refers to. The next step needs them, and modules only write them down.
 3. **Passing without copies** (done), handing out a part of an object, and referring to one
 4. **Freeing single objects** (done), by counting references. It builds on the rules of step 3 about what refers to what.
-5. **`?:`, bit operations, arithmetic, `enum` and `switch`**, and what arrays can do, with `T[max]`. What takes a
+5. **`?:`, bit operations, arithmetic, `enum` and `switch`** (done), and what arrays can do, with `T[max]`. What takes a
    function comes with step 8.
 6. **Modules**, steps 3 to 8 of [modules.md](modules.md). A program in a single file can have several classes until
    then and after.

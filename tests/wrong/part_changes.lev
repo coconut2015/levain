@@ -1,0 +1,20 @@
+/// An array stays as it is while a part of it is used.
+class PartChanges
+{
+    static const int64 first (const int64[] values)
+        requires values.length > 0
+    {
+        return values[0]
+    }
+
+    static const int64 change (int64[] values)
+        requires values.length > 3
+    {
+        const int64[] part = values.slice (from: 1, to: 3)
+        const int64[] inner = part.slice (from: 0, to: 1)
+        values.append (1)
+        const int64 before = PartChanges.first (inner)
+        values.append (2)
+        return before
+    }
+}

@@ -69,6 +69,15 @@ namespace levain
     }
 
     const Type*
+    Program::getCapped (const Type* element)
+    {
+        Type type{TypeKind::Slice, element->name + "[max]"};
+        type.element = element;
+        type.isCapped = true;
+        return getType (type);
+    }
+
+    const Type*
     Program::getOptional (const Type* element)
     {
         Type type{TypeKind::Optional, element->name + "?"};
@@ -107,9 +116,9 @@ namespace levain
     getChangedArray (const Node* call)
     {
         static const std::set<std::string> NAMES = {
-            "append",     "appendAll",   "insert",   "removeLast", "removeAt",
-            "removeSwap", "removeRange", "truncate", "clear",      "resize",
-            "fill",       "swap",        "reverse",  "reserve",    "shrinkToFit"};
+            "append",      "appendAll", "insert",      "removeLast",  "removeAt", "removeSwap",
+            "removeRange", "truncate",  "clear",       "resize",      "fill",     "swap",
+            "reverse",     "reserve",   "shrinkToFit", "setMaxLength"};
         bool isChanging = call->kind == NodeKind::Call && call->symbol != nullptr &&
                           call->symbol->kind == SymbolKind::Builtin &&
                           NAMES.count (call->symbol->name) != 0;
@@ -120,12 +129,36 @@ namespace levain
         return isArray ? values : nullptr;
     }
 
-    bool
-    keepsLength (const Node* call)
+    Extent
+    getExtent (const Node* call)
     {
         const std::string& name = call->symbol->name;
-        return name == "fill" || name == "swap" || name == "reverse" || name == "reserve" ||
-               name == "shrinkToFit";
+        if (name == "setMaxLength")
+        {
+            return Extent::Maximum;
+        }
+        bool isElements = name == "fill" || name == "swap" || name == "reverse" ||
+                          name == "reserve" || name == "shrinkToFit";
+        return isElements ? Extent::Elements : Extent::Length;
+    }
+
+    bool
+    isSliceCall (const Node* node)
+    {
+        return node->kind == NodeKind::Call && node->symbol != nullptr &&
+               node->symbol->kind == SymbolKind::Builtin && node->symbol->name == "slice";
+    }
+
+    const Node*
+    findSlice (const Node* node)
+    {
+        node = valueOf (node);
+        while (node->kind == NodeKind::Name && node->symbol->source != nullptr &&
+               node->symbol->node->kind == NodeKind::Let)
+        {
+            node = node->symbol->source;
+        }
+        return isSliceCall (node) ? node : nullptr;
     }
 
     bool
@@ -312,7 +345,9 @@ namespace levain
     isReferenceCall (const Node* node)
     {
         return node->kind == NodeKind::Call && node->symbol != nullptr &&
-               node->symbol->kind == SymbolKind::Function && node->symbol->isReference;
+               (node->symbol->kind == SymbolKind::Function ||
+                node->symbol->kind == SymbolKind::Builtin) &&
+               node->symbol->isReference;
     }
 
     namespace

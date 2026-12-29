@@ -1,0 +1,19 @@
+array_parts.lev:9:9: note: not proved: this 'ensures' holds
+array_parts.lev:19:16: note: not proved: there is such an element
+array_parts.lev:25:23: note: not proved: there are such elements
+array_parts.lev:30:15: note: not proved: the array has room for this
+array_parts.lev:36:9: note: not proved: this 'ensures' holds
+array_parts.lev:56:15: note: not proved: the array is not longer than that
+array_parts.lev:65:15: note: not proved: the array has room for this
+array_parts.lev:77:15: note: not proved: the array has room for this
+array_parts.lev:81:31: note: not proved: the result of '+' fits into int64
+array_parts.lev:88:15: note: not proved: there is such an index, and room for this
+array_parts.lev:92:31: note: not proved: the result of '+' fits into int64
+array_parts.lev:95:15: note: not proved: the array has room for this
+array_parts.lev:100:15: note: not proved: the length is not negative, and there is room for it
+array_parts.lev:100:47: note: not proved: the result of '+' fits into int64
+array_parts.lev:107:15: note: not proved: the array has room for this
+array_parts.lev:112:28: note: not proved: the length is not negative
+array_parts.lev:119:15: note: not proved: there is such an index, and room for this
+array_parts.lev:125:9: note: not proved: this 'ensures' holds
+array_parts.lev: proved 25 of 43 checks; the program makes the other 18 when it runs

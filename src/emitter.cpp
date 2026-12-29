@@ -234,7 +234,8 @@ namespace levain
                     case TypeKind::Class:
                         return "S_" + type->name;
                     case TypeKind::Slice:
-                        return "lv::Slice<" + typeOf (type->element) + ">";
+                        return (type->isCapped ? "lv::Capped<" : "lv::Slice<") +
+                               typeOf (type->element) + ">";
                     case TypeKind::Optional:
                         return "std::optional<" + typeOf (type->element) + ">";
                     case TypeKind::Range:
@@ -1144,6 +1145,20 @@ namespace levain
             array (const Node* node)
             {
                 std::string element = typeOf (node->type->element);
+                if (node->type->isCapped && node->firstChild == nullptr)
+                {
+                    return "lv::Capped<" + element + "> (" + context (node->context) + ", 0, 0)";
+                }
+                if (node->type->isCapped)
+                {
+                    return "lv::Capped<" + element + "> (" + elements (node, element) + ")";
+                }
+                return elements (node, element);
+            }
+
+            std::string
+            elements (const Node* node, const std::string& element)
+            {
                 if (node->firstChild == nullptr)
                 {
                     return "lv::Slice<" + element + "> (" + context (node->context) + ")";
@@ -1179,7 +1194,7 @@ namespace levain
                     return type->element == nullptr ? "std::int64_t (" + object + ")"
                                                     : "index_" + type->name + " (" + object + ")";
                 }
-                if (node->lexeme.text == "capacity")
+                if (node->lexeme.text == "capacity" || node->lexeme.text == "maxLength")
                 {
                     return object + ".capacity ()";
                 }
@@ -1445,6 +1460,22 @@ namespace levain
                 if (name == "copy" || name == "promote")
                 {
                     return "lv::copy (" + context (node->context) + ", " + value (first) + ")";
+                }
+                if (name == "slice")
+                {
+                    return inOrder ({{first, value (first)},
+                                     {first->next, value (first->next)},
+                                     {first->next->next, value (first->next->next)}},
+                                    [&] (const std::vector<std::string>& texts)
+                                    {
+                                        return texts[0] + ".slice (" + texts[1] + ", " + texts[2] +
+                                               ", " + lineOf (node) + ")";
+                                    });
+                }
+                if (name == "array" && node->type->isCapped)
+                {
+                    return typeOf (node->type) + " (" + context (node->context) + ", " +
+                           value (first) + ", " + lineOf (node) + ")";
                 }
                 if (name == "array")
                 {

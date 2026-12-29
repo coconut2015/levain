@@ -1,0 +1,133 @@
+/// What is known about a part of an array, and about arrays with a cap.
+class ArrayParts
+{
+    static const int64 part (const int64[] values, const int64 i)
+        requires values.length == 5
+        requires 0 <= i
+        requires i < 3
+        ensures result == values[i + 1]
+        ensures result == values[i]
+    {
+        const int64[] middle = values.slice (from: 1, to: 4)
+        return middle[i]
+    }
+
+    static const int64 outside (const int64[] values)
+        requires values.length == 5
+    {
+        const int64[] middle = values.slice (from: 1, to: 4)
+        return middle[3]
+    }
+
+    static const int64 tooLong (const int64[] values, const int64 end)
+        requires end <= values.length
+    {
+        return values.slice (from: 0, to: end).length
+    }
+
+    static void appendOne (int64[max] found)
+    {
+        found.append (1)
+    }
+
+    static void appendIfRoom (int64[max] found)
+        ensures found.length <= found.maxLength
+        ensures found.maxLength == old (found.maxLength)
+        ensures found.length == old (found.length)
+    {
+        if (found.length < found.maxLength)
+        {
+            found.append (1)
+        }
+    }
+
+    /// The cap is still known after a call that only appends.
+    static void calls ()
+    {
+        int64[max] found = array (max: 2)
+        ArrayParts.appendIfRoom (&found)
+        found.setMaxLength (3)
+        ArrayParts.appendIfRoom (&found)
+        found.setMaxLength (2)
+    }
+
+    static void grow (int64[max] found, const int64 count)
+    {
+        found.setMaxLength (count)
+    }
+
+    /// But not after one that changes it.
+    static void recapped ()
+        ensures true
+    {
+        int64[max] found = array (max: 2)
+        ArrayParts.grow (found: &found, count: 5)
+        found.append (1)
+    }
+
+    static void fillAll (const int64 limit)
+        requires limit >= 0
+    {
+        int64[max] found = array (max: limit)
+        for (int64 i = 0; i < limit; ++i)
+            invariant found.length == i
+        {
+            found.append (i)
+        }
+        found.append (0)
+    }
+
+    static void others (int64[max] found, const int64[] more)
+        requires found.length + 2 == found.maxLength
+        requires more.length == 2
+    {
+        found.insert (index: 0, value: 1)
+        found.removeLast ()
+        found.appendAll (more)
+        found.resize (length: found.maxLength, value: 0)
+        found.insert (index: 0, value: 1)
+    }
+
+    static void tooMany (int64[max] found, const int64[] more)
+        requires found.length + 1 == found.maxLength
+        requires more.length == 2
+    {
+        found.appendAll (more)
+    }
+
+    static void tooFar (int64[max] found)
+    {
+        found.resize (length: found.maxLength + 1, value: 0)
+    }
+
+    static void literal ()
+    {
+        int64[max] found = [1, 2]
+        found[1] = 3
+        found.append (4)
+    }
+
+    static void negative (const int64 count)
+    {
+        int64[max] found = array (max: count)
+        found.clear ()
+    }
+
+    static void wrongIndex (int64[max] found, const int64 i)
+        requires found.length < found.maxLength
+    {
+        found.insert (index: i, value: 0)
+    }
+
+    /// What a loop has visited says nothing about the cap, so this must not be proved.
+    static void visiting (const int64[max] found)
+        requires found.length == 3
+        ensures found.length == 4
+    {
+        for (const int64 x in found)
+            invariant visited (found).length >= 0
+        {
+            print (x)
+        }
+    }
+}

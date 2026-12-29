@@ -549,9 +549,9 @@ namespace levain
                     {
                         this->change (node, {variable, nullptr});
                     }
-                    for (const auto& [field, resizes] : change.fields)
+                    for (const auto& [field, extent] : change.fields)
                     {
-                        (void)resizes;
+                        (void)extent;
                         this->change (node, {variable, field});
                     }
                 }
@@ -639,6 +639,7 @@ namespace levain
                     if (!isClass)
                     {
                         requireName (node, value, parameter);
+                        requireNoSlice (node, value, parameter);
                     }
                     child = child->next;
                 }
@@ -668,6 +669,19 @@ namespace levain
                             }
                         }
                     }
+                }
+            }
+
+            /** Checks that no result keeps a part of an array, which does not keep the array. */
+            void
+            requireNoSlice (const Node* call, const Node* value, const Symbol* parameter)
+            {
+                if (holdsSlices (call->symbol->type) && findSlice (value) != nullptr &&
+                    call->symbol->facts.resultOrigins.count (parameter) != 0)
+                {
+                    report (value, "the result of '" + call->symbol->name +
+                                       "' can keep this part of an array, made with 'slice', which "
+                                       "does not keep the array; use 'copy'");
                 }
             }
 

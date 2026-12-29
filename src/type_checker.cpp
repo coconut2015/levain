@@ -49,18 +49,19 @@ namespace levain
             {
                 const Node* root = m_program.getTree ().getRoot ();
                 for (const char* name :
-                     {"print",         "copy",          "promote",       "old",
-                      "visited",       "array",         "append",        "contains",
-                      "appendAll",     "insert",        "removeLast",    "removeAt",
-                      "removeSwap",    "removeRange",   "truncate",      "clear",
-                      "resize",        "fill",          "swap",          "reverse",
-                      "reserve",       "shrinkToFit",   "indexOf",       "concat",
-                      "memoryUsed",    "wrappingAdd",   "wrappingSub",   "wrappingMul",
-                      "saturatingAdd", "saturatingSub", "saturatingMul", "multiplyAdd",
-                      "convert",       "fromNumber"})
+                     {"print",         "copy",        "promote",       "old",
+                      "visited",       "array",       "append",        "contains",
+                      "appendAll",     "insert",      "removeLast",    "removeAt",
+                      "removeSwap",    "removeRange", "truncate",      "clear",
+                      "resize",        "fill",        "swap",          "reverse",
+                      "reserve",       "shrinkToFit", "indexOf",       "setMaxLength",
+                      "slice",         "concat",      "memoryUsed",    "wrappingAdd",
+                      "wrappingSub",   "wrappingMul", "saturatingAdd", "saturatingSub",
+                      "saturatingMul", "multiplyAdd", "convert",       "fromNumber"})
                 {
                     m_builtins[name] = m_program.addSymbol (SymbolKind::Builtin, name, nullptr);
                 }
+                m_builtins["slice"]->isReference = true; // a part of the array
                 for (Node* node = root->firstChild; node != nullptr; node = node->next)
                 {
                     attempt ([&] { declare (node); });
@@ -523,7 +524,9 @@ namespace levain
             {
                 if (node->kind == NodeKind::SliceType)
                 {
-                    const Type* type = m_program.getSlice (resolveType (node->firstChild));
+                    const Type* element = resolveType (node->firstChild);
+                    const Type* type = node->lexeme.text.empty () ? m_program.getSlice (element)
+                                                                  : m_program.getCapped (element);
                     requireNoReferences (node->firstChild, type);
                     return type;
                 }
@@ -955,6 +958,10 @@ namespace levain
                         }
                         requireNoAlias (child, type);
                     }
+                    if (child->type != type)
+                    {
+                        requireNoSlice (child); // the name is a value of its own
+                    }
                 }
                 catch (const Mistake&)
                 {
@@ -1255,11 +1262,35 @@ namespace levain
                 }
             }
 
+            /** Checks that a result is no part of an array made with 'slice', which has no owner.
+             */
+            void
+            requireNoSlice (const Node* value)
+            {
+                if (findSlice (value) != nullptr)
+                {
+                    fail (value,
+                          "this is only a part of an array, made with 'slice', which does not "
+                          "keep the array; use 'copy'");
+                }
+            }
+
+            void
+            requireNoSliceInReference (const Node* value)
+            {
+                if (findSlice (value) != nullptr)
+                {
+                    fail (value, "a field with '&' cannot refer to a part of an array made with "
+                                 "'slice'; refer to the whole array");
+                }
+            }
+
             /** Checks what a function with '&' at its result gives back: a part of its object. */
             void
             checkHandedOut (Node* value)
             {
                 expect (value, m_function->type);
+                requireNoSlice (value);
                 bool isMutable = m_function->isMutable;
                 if (value->isMarked != isMutable)
                 {
@@ -1328,6 +1359,7 @@ namespace levain
                     throw;
                 }
                 m_hasTarget = false;
+                requireNoSlice (value);
                 if (holdsPointers (m_function->type) && regionOf (value) > 0)
                 {
                     fail (value, "this value is released at the end of its context, before the "
@@ -1717,8 +1749,8 @@ namespace levain
                     return areFresh (node, node->firstChild->next);
                 }
                 // what is taken out of an array can share its own arrays with other elements
-                return node->symbol->kind == SymbolKind::Builtin && !takesOut (node) &&
-                       node->symbol->name != "visited" &&
+                return node->symbol->kind == SymbolKind::Builtin && !isSliceCall (node) &&
+                       !takesOut (node) && node->symbol->name != "visited" &&
                        (node->symbol->name != "array" || isFresh (node->lastChild));
             }
 
@@ -1754,7 +1786,8 @@ namespace levain
                     return node->symbol->isMutable ? std::vector<const Symbol*>{node->symbol}
                                                    : std::vector<const Symbol*> ();
                 }
-                if (node->kind == NodeKind::Call && node->symbol->kind == SymbolKind::Builtin)
+                if (node->kind == NodeKind::Call && node->symbol->kind == SymbolKind::Builtin &&
+                    !isSliceCall (node))
                 {
                     return {};
                 }
@@ -1844,6 +1877,23 @@ namespace levain
                 return root != nullptr && root->symbol == symbol;
             }
 
+            static bool
+            hasSlice (const Node* node)
+            {
+                if (findSlice (node) != nullptr)
+                {
+                    return true;
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    if (hasSlice (child))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
             void
             requireNoAlias (const Node* value, const Type* type)
             {
@@ -1854,8 +1904,11 @@ namespace levain
                 for (const Symbol* symbol : findMutableSlices (value))
                 {
                     fail (value, "'" + symbol->name +
-                                     "' can change, so another name for its elements is not "
-                                     "allowed; use 'copy'");
+                                     (symbol->isMutable || !hasSlice (value)
+                                          ? "' can change, so another name for its elements is not "
+                                            "allowed; use 'copy'"
+                                          : "' has these elements, and nothing else can keep a "
+                                            "part of it; use 'copy'"));
                 }
             }
 
@@ -1897,6 +1950,10 @@ namespace levain
                         if (node->firstChild->type->is (TypeKind::Str))
                         {
                             fail (place, "a text cannot change");
+                        }
+                        if (isSliceCall (node->firstChild))
+                        {
+                            fail (place, "a part made with 'slice' is only for reading");
                         }
                         if (!isPath (node->firstChild))
                         {
@@ -2024,6 +2081,13 @@ namespace levain
                     (actual->is (TypeKind::Int) || actual->is (TypeKind::Float)))
                 {
                     message += "; convert it with '" + type->name + " (...)'";
+                }
+                if (actual->is (TypeKind::Slice) && type->is (TypeKind::Slice) &&
+                    actual->element == type->element)
+                {
+                    message += type->isCapped ? "; make one with 'array (max: ...)', and add the "
+                                                "elements with 'appendAll'"
+                                              : "; 'slice' gives a part of it for reading";
                 }
                 if (actual->is (TypeKind::Optional) && actual->element == type)
                 {
@@ -2237,8 +2301,10 @@ namespace levain
                     requireNoReferences (child, m_program.getSlice (element));
                     requireNoAlias (child, element);
                     requireCopy (child, false);
+                    requireNoSlice (child);
                 }
-                return m_program.getSlice (element);
+                return hint != nullptr && hint->isCapped ? m_program.getCapped (element)
+                                                         : m_program.getSlice (element);
             }
 
             void
@@ -2291,7 +2357,8 @@ namespace levain
                 {
                     fail (node, "a text has a length in bytes, '.byteLength'");
                 }
-                if (type->is (TypeKind::Slice) && name == "capacity")
+                if (type->is (TypeKind::Slice) &&
+                    name == (type->isCapped ? "maxLength" : "capacity"))
                 {
                     return m_i64;
                 }
@@ -2817,6 +2884,30 @@ namespace levain
                     fail (object, "this may be null; check that it is not before using '." + name +
                                       "'");
                 }
+                if (type->is (TypeKind::Slice) && name == "slice")
+                {
+                    setCallee (node, m_builtins[name], object);
+                    requireNoMarks (node);
+                    takeArguments (node, {"from", "to"});
+                    expect (object->next, m_i64);
+                    expect (object->next->next, m_i64);
+                    if (getRoot (object) == nullptr)
+                    {
+                        fail (object,
+                              "this array is gone after this line, so give it a name before "
+                              "using a part of it");
+                    }
+                    return m_program.getSlice (type->element);
+                }
+                bool isRoom = name == "reserve" || name == "shrinkToFit";
+                if (type->is (TypeKind::Slice) &&
+                    (type->isCapped ? isRoom : name == "setMaxLength"))
+                {
+                    fail (callee, type->isCapped
+                                      ? "all of the room of an " + type->name +
+                                            " is there from the start; use 'setMaxLength'"
+                                      : "only a T[max] has a largest length");
+                }
                 bool isSearch = name == "contains" || name == "indexOf";
                 if (type->is (TypeKind::Slice) &&
                     (isSearch || getArrayFunctions ().count (name) != 0))
@@ -2967,6 +3058,7 @@ namespace levain
                     else if (!isFunction && parameter->isReference)
                     {
                         checkReferenceField (value, name, parameter);
+                        requireNoSliceInReference (value);
                     }
                     else if (isFunction && parameter->isMutable)
                     {
@@ -2986,12 +3078,17 @@ namespace levain
                     {
                         requireNoAlias (value, parameter->type);
                         requireCopy (value, false);
+                        requireNoSlice (value);
                         if (node->symbol->isError && holdsPointers (parameter->type) &&
                             regionOf (value) != STATIC_REGION)
                         {
                             fail (value, "an error outlives the memory of its function, so its "
                                          "text has to be a literal");
                         }
+                    }
+                    if (isFunction && holdsReferences (node->symbol->type))
+                    {
+                        requireNoSliceInReference (value); // the result could refer to it
                     }
                     child->type = value->type;
                     child = child->next;
@@ -3217,7 +3314,7 @@ namespace levain
                         {
                             if (loop.values == argument->symbol)
                             {
-                                return type;
+                                return m_program.getSlice (type->element); // not a T[max]
                             }
                         }
                     }
@@ -3227,11 +3324,25 @@ namespace levain
                 if (name == "array")
                 {
                     Node* count = node->firstChild->next;
+                    if (count != nullptr && count->next == nullptr &&
+                        count->kind == NodeKind::Argument && count->lexeme.text == "max")
+                    {
+                        if (hint == nullptr || !hint->isCapped)
+                        {
+                            fail (node, "this makes a T[max], so write the type, as in 'int64[max] "
+                                        "values = array (max: 10)'");
+                        }
+                        Node* maximum = count->firstChild;
+                        node->firstChild->next = maximum;
+                        node->lastChild = maximum;
+                        expect (maximum, m_i64);
+                        return hint;
+                    }
                     if (count == nullptr || count->next == nullptr ||
                         count->next->next != nullptr || count->kind == NodeKind::Argument ||
                         count->next->kind == NodeKind::Argument)
                     {
-                        fail (node, "write 'array (count, value)'");
+                        fail (node, "write 'array (count, value)' or 'array (max: ...)'");
                     }
                     expect (count, m_i64);
                     Node* value = count->next;
@@ -3248,6 +3359,7 @@ namespace levain
                     }
                     requireNoReferences (value, m_program.getSlice (element));
                     requireNoAlias (value, element);
+                    requireNoSlice (value);
                     requireCopy (value, false);
                     return m_program.getSlice (element);
                 }
@@ -3273,7 +3385,8 @@ namespace levain
                     {"swap", {"i", "j"}},
                     {"reverse", {}},
                     {"reserve", {"count"}},
-                    {"shrinkToFit", {}}};
+                    {"shrinkToFit", {}},
+                    {"setMaxLength", {"count"}}};
                 return PARAMETERS;
             }
 
@@ -3285,6 +3398,10 @@ namespace levain
                 const Type* type = slice->type;
                 const std::vector<std::string>& parameters = getArrayFunctions ().at (name);
                 takeArguments (node, parameters);
+                if (isSliceCall (slice))
+                {
+                    fail (slice, "a part made with 'slice' is only for reading");
+                }
                 if (!isPath (slice))
                 {
                     unsupported (slice, "'" + name + "' for an array inside an array");
@@ -3316,7 +3433,21 @@ namespace levain
                 m_hasTarget = true;
                 try
                 {
-                    expect (value, type);
+                    if (type == element)
+                    {
+                        expect (value, type);
+                    }
+                    else
+                    {
+                        // the elements are copied, so it can be a T[] or a T[max]
+                        const Type* plain = m_program.getSlice (element);
+                        const Type* actual = infer (value, plain);
+                        if (!actual->is (TypeKind::Slice) || actual->element != element)
+                        {
+                            fail (value,
+                                  "expected " + plain->name + ", but this is " + actual->name);
+                        }
+                    }
                 }
                 catch (const Mistake&)
                 {
@@ -3328,6 +3459,7 @@ namespace levain
                 if (type == element)
                 {
                     requireCopy (value, true);
+                    requireNoSlice (value);
                 }
                 if (holdsPointers (element))
                 {

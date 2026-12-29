@@ -1,0 +1,38 @@
+/// A field with '&' would refer to the part itself, which is gone before the array.
+class View
+{
+    const int64[]& values
+}
+
+class Box
+{
+    const int64[] values
+}
+
+class PartReferences
+{
+    static View view (const int64[] values)
+    {
+        return View (values: values)
+    }
+
+    static View returned (const int64[] values)
+        requires values.length > 2
+    {
+        const int64[] part = values.slice (from: 0, to: 2)
+        return View (values: part)
+    }
+
+    static const int64 direct (const int64[] values)
+        requires values.length > 2
+    {
+        const View first = View (values: values.slice (from: 0, to: 2))
+        const View second = PartReferences.view (values.slice (from: 0, to: 2))
+        return first.values[0] + second.values[0]
+    }
+
+    static void keep (Box[] boxes, const int64[] values)
+    {
+        boxes.append (Box (values: values))
+    }
+}
