@@ -446,6 +446,11 @@ GCC can then use a library built with Clang.
 
 - **A library always checks its `requires`.** It has only the first entry of section 2, since it cannot
   know who calls.
+- **Calls also go back into the program.** If a GUI library gets a `MyButton` as its `Widget`, it calls the
+  `draw` of the program. So an object of a class with `virtual` functions brings a table with it: its size,
+  how to copy and promote it, and its virtual functions, all in C. The rules above hold in this direction
+  too: the context is passed, and errors are returned and raised again on the other side. The table has no
+  names, so the library learns nothing about `MyButton`.
 - **A library is never unloaded.** The checker lets text from literals live forever, and that text is in
   the library.
 

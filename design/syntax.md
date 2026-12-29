@@ -286,6 +286,9 @@ section 9.
 annotations. If `Button` is public and `Widget` is not, others can use a `Button`, but do not know that it is a
 `Widget`. The same holds for interfaces.
 
+It also works the other way round. A program can have a `MyButton : Widget` that is not public, and pass it to
+the GUI library as a `Widget`. The library calls its `draw`, but never learns that there is a `MyButton`.
+
 **Proposed:** it is written as in C++:
 
 ```
