@@ -1402,6 +1402,9 @@ has its own tables, so its parser has to show it again before any program is cha
 - How a template asks for an interface, such as a `T` that is `Comparable`
 - Handles, for graphs and objects that others also refer to
 - Maps, sets, files and the rest of a standard library
+- `int128` and `uint128`. **Decided:** they come later, as code of the standard library and not as types of the
+  compiler. Since operators cannot be defined for classes, they are used as functions there, such as
+  `int128.add (a, b)`, unless the compiler makes an exception for them.
 - Threads, and with them singletons and other `static` fields that can change. Allowing them later breaks no
   program, and taking them back would. The open question is where their memory comes from:
 
