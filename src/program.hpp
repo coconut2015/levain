@@ -48,6 +48,7 @@ namespace levain
         std::string name;
         int bits = 0;
         bool isSigned = false;
+        bool isCapped = false;         // of a slice: a T[max], which never gets longer than that
         const Type* element = nullptr; // of a slice, an optional or a range; the numbers of an enum
         Symbol* symbol = nullptr;      // of a class or an enum
 
@@ -72,13 +73,21 @@ namespace levain
     /** The region of memory that is never released, such as that of string literals. */
     constexpr int STATIC_REGION = -1;
 
+    /** How much of an array changes. */
+    enum class Extent
+    {
+        Elements,
+        Length,  // and the elements
+        Maximum, // all of it, also the largest length of a T[max]
+    };
+
     /** What is changed of a variable. */
     struct Change
     {
         bool isWhole = false;            // any part of it
-        bool isResized = false;          // also the length of an array, not only its elements
-        /** Only these, of an object, and whether the length of such an array can change. */
-        std::map<const Symbol*, bool> fields;
+        Extent extent = Extent::Elements; // of an array
+        /** Only these, of an object, and how much of them if they are arrays. */
+        std::map<const Symbol*, Extent> fields;
 
         /** Returns whether there was something new in it. */
         bool add (const Change& other);
@@ -215,6 +224,7 @@ namespace levain
         const Type* getType (Type type);
         const Type* getBasicType (std::string_view name);
         const Type* getSlice (const Type* element);
+        const Type* getCapped (const Type* element);
         const Type* getOptional (const Type* element);
         const Type* getRange (const Type* element);
 
@@ -263,8 +273,11 @@ namespace levain
      */
     const Node* getChangedArray (const Node* call);
 
-    /** Whether such a call leaves the length as it is. */
-    bool keepsLength (const Node* call);
+    /** How much of the array such a call changes. */
+    Extent getExtent (const Node* call);
+
+    /** Whether a value is a part of an array, as in values.slice (from: 0, to: 2). */
+    bool isSliceCall (const Node* node);
 
     /** Whether it gives back the element that it takes out. */
     bool takesOut (const Node* call);

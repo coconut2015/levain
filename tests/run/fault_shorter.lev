@@ -1,0 +1,10 @@
+/// Going over the cap, or outside of the array, is a fault.
+class Fault
+{
+    static void main ()
+    {
+        int64[max] values = [1, 2]
+        values.setMaxLength (1)
+        print (values.length)
+    }
+}

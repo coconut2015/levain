@@ -57,6 +57,7 @@ namespace levain
             std::vector<bool> m_switches; // for each open brace, whether it is one of a 'switch'
             bool m_beforeSwitch = false;
             bool m_inEnumHeader = false;
+            bool m_isArrayType = false; // after the '[' of a type, as in 'int64[max]'
             bool m_beforeAssembly = false;
             bool m_inAssembly = false;
             std::string_view m_last;   // the word or symbol before
@@ -319,7 +320,9 @@ namespace levain
                     require (spaces == 1, position, "one space here");
                 }
                 bool endsType = isReference || (word == "?" && !isQuestion) ||
-                                (word == "]" ? m_last == "[" : isType (word));
+                                (word == "]" ? m_last == "[" || (m_last == "max" && m_isArrayType)
+                                             : isType (word));
+                m_isArrayType = word == "[" ? m_lastIsType : m_isArrayType && word == "max";
                 m_questions.back () += isQuestion ? 1 : isChoiceEnd ? -1 : 0;
                 remember (word, isUnary);
                 m_lastIsType = endsType;

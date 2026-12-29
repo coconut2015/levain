@@ -402,7 +402,7 @@ namespace lv
             , m_capacity (other.m_capacity)
             , m_context (other.m_context)
         {
-            if (m_data != nullptr)
+            if (m_data != nullptr && m_capacity != PART)
             {
                 ++headerOf (m_data)->count;
             }
@@ -431,7 +431,7 @@ namespace lv
 
         ~Slice ()
         {
-            if (m_data == nullptr || --headerOf (m_data)->count != 0)
+            if (m_data == nullptr || m_capacity == PART || --headerOf (m_data)->count != 0)
             {
                 return;
             }
@@ -546,10 +546,7 @@ namespace lv
         {
             if (from < 0 || from > to || to > m_length)
             {
-                char text[96];
-                std::snprintf (text, sizeof (text), "from %lld to %lld, length %lld",
-                               (long long)from, (long long)to, (long long)m_length);
-                fault (line, "there are no such elements", text);
+                failRange (from, to, line);
             }
             close (from, to);
         }
@@ -625,7 +622,7 @@ namespace lv
         std::int64_t
         capacity () const
         {
-            return m_capacity;
+            return m_capacity == PART ? m_length : m_capacity;
         }
 
         void
@@ -669,6 +666,28 @@ namespace lv
             return m_data[index];
         }
 
+        /**
+         * A part of the elements, without a copy. It does not count, since the checker makes sure
+         * that this slice stays as it is while the part is used.
+         */
+        Slice
+        slice (std::int64_t from, std::int64_t to, int line) const
+        {
+            if (from < 0 || from > to || to > m_length)
+            {
+                failRange (from, to, line);
+            }
+            Slice part;
+            part.m_context = m_context;
+            if (from != to)
+            {
+                part.m_data = m_data + from;
+                part.m_length = to - from;
+                part.m_capacity = PART;
+            }
+            return part;
+        }
+
         /** The same elements up to one of them. It must not be the last slice of them. */
         Slice
         first (std::int64_t count) const
@@ -708,14 +727,26 @@ namespace lv
         bool
         isOnlyOneIn (const Context& context) const
         {
-            return m_context == &context && (m_data == nullptr || headerOf (m_data)->count == 1);
+            return m_context == &context && m_capacity != PART &&
+                   (m_data == nullptr || headerOf (m_data)->count == 1);
         }
 
-    private:
+    protected:
+        static constexpr std::int64_t PART = -1; // the capacity of a part of another slice
+
         T* m_data = nullptr;
         std::int64_t m_length = 0;
         std::int64_t m_capacity = 0;
         Context* m_context = nullptr;
+
+        [[noreturn]] void
+        failRange (std::int64_t from, std::int64_t to, int line) const
+        {
+            char text[96];
+            std::snprintf (text, sizeof (text), "from %lld to %lld, length %lld", (long long)from,
+                           (long long)to, (long long)m_length);
+            fault (line, "there are no such elements", text);
+        }
 
         [[noreturn]] void
         failAt (std::int64_t index, int line) const
@@ -822,6 +853,104 @@ namespace lv
                 m_data = reinterpret_cast<T*> (static_cast<Header*> (memory) + 1);
             }
             m_capacity = capacity;
+        }
+    };
+
+    /** An array that never gets longer than its room, which is made at once. */
+    template <class T> class Capped : public Slice<T>
+    {
+    public:
+        Capped () = default;
+
+        Capped (Context& context, std::int64_t count, int line)
+            : Slice<T> (context)
+        {
+            if (count < 0)
+            {
+                fault (line, "an array cannot have a negative length");
+            }
+            if (count > 0)
+            {
+                this->setCapacity (count, line);
+            }
+        }
+
+        /** Without room for more elements than these. */
+        explicit Capped (Slice<T> elements)
+            : Slice<T> (std::move (elements))
+        {
+        }
+
+        void
+        append (T value, int line)
+        {
+            requireRoom (1, line);
+            Slice<T>::append (std::move (value), line);
+        }
+
+        void
+        appendAll (const Slice<T>& others, int line)
+        {
+            requireRoom (others.length (), line);
+            Slice<T>::appendAll (others, line);
+        }
+
+        void
+        insert (std::int64_t index, T value, int line)
+        {
+            if (index < 0 || index > this->m_length)
+            {
+                this->failAt (index, line);
+            }
+            requireRoom (1, line);
+            Slice<T>::insert (index, std::move (value), line);
+        }
+
+        void
+        resize (std::int64_t length, T value, int line)
+        {
+            if (length > this->m_length)
+            {
+                requireRoom (length - this->m_length, line);
+            }
+            Slice<T>::resize (length, std::move (value), line);
+        }
+
+        void
+        setMaxLength (std::int64_t count, int line)
+        {
+            if (count < this->m_length)
+            {
+                char text[64];
+                std::snprintf (text, sizeof (text), "from %lld to %lld", (long long)this->m_length,
+                               (long long)count);
+                fault (line, "'setMaxLength' cannot make an array shorter", text);
+            }
+            if (count == 0)
+            {
+                *this = Capped (*this->m_context, 0, line);
+            }
+            else if (count != this->m_capacity)
+            {
+                this->setCapacity (count, line);
+            }
+        }
+
+    private:
+        void
+        requireRoom (std::int64_t count, int line)
+        {
+            if (count > this->m_capacity - this->m_length)
+            {
+                char text[96];
+                std::snprintf (text, sizeof (text), "length %lld, largest length %lld",
+                               (long long)this->m_length, (long long)this->m_capacity);
+                fault (line, "the array has no room for this", text);
+            }
+            if (count > 0 && headerOf (this->m_data)->count != 1)
+            {
+                this->setCapacity (this->m_capacity, line); // as large as before
+            }
         }
     };
 
@@ -968,6 +1097,8 @@ namespace lv
 
     template <class T> Slice<T> copy (Context& context, Slice<T>&& slice);
 
+    template <class T> Capped<T> copy (Context& context, const Capped<T>& values);
+
     template <class T>
     std::optional<T> copy (Context& context, const std::optional<T>& value);
 
@@ -1013,6 +1144,19 @@ namespace lv
             new (data + i) T (copy (context, slice.get (i)));
         }
         return Slice<T> (data, slice.length (), context);
+    }
+
+    /** The copy has as much room. */
+    template <class T>
+    Capped<T>
+    copy (Context& context, const Capped<T>& values)
+    {
+        Capped<T> result (context, values.capacity (), 0);
+        for (std::int64_t i = 0; i < values.length (); ++i)
+        {
+            result.append (copy (context, values.get (i)), 0);
+        }
+        return result;
     }
 
     /** An array without a name is only copied if something else has it too. */

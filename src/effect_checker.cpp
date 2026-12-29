@@ -569,10 +569,14 @@ namespace levain
         if (isCallOf (node, SymbolKind::Builtin))
         {
             const std::string& name = node->symbol->name;
+            // all the room of a T[max] is there from the start
+            const Node* values = getChangedArray (node);
+            bool isCapped = values != nullptr && values->type->isCapped;
             allocates = ((name == "copy" || name == "promote") && holdsPointers (node->type)) ||
-                        name == "array" || name == "concat" || name == "append" ||
-                        name == "appendAll" || name == "insert" || name == "resize" ||
-                        name == "reserve" || name == "shrinkToFit";
+                        name == "array" || name == "concat" || name == "setMaxLength" ||
+                        name == "reserve" || name == "shrinkToFit" ||
+                        (!isCapped && (name == "append" || name == "appendAll" ||
+                                       name == "insert" || name == "resize"));
         }
         if (isCallOf (node, SymbolKind::Function))
         {

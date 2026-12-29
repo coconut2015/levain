@@ -59,7 +59,7 @@ namespace levain
          * function hands out counts as changed by the call of that function.
          */
         void
-        addPlace (const Node* place, bool isResized, Changes& changes)
+        addPlace (const Node* place, Extent extent, Changes& changes)
         {
             const Node* root = getRoot (place);
             if (root == nullptr || isHandedOut (place))
@@ -71,13 +71,15 @@ namespace levain
             if (field != nullptr)
             {
                 // the length of the field changes if it is the place itself
-                change.fields[field] =
-                    place->firstChild == root && (isResized || !field->type->is (TypeKind::Slice));
+                bool isArray = field->type->is (TypeKind::Slice);
+                change.fields[field] = place->firstChild != root ? Extent::Elements
+                                       : isArray                 ? extent
+                                                                 : Extent::Maximum;
             }
             else
             {
                 change.isWhole = true;
-                change.isResized = isResized && place == root;
+                change.extent = place == root ? extent : Extent::Elements;
             }
             changes[root->symbol].add (change);
         }
@@ -99,7 +101,7 @@ namespace levain
                     }
                     else
                     {
-                        addPlace (place, found->second.isResized, changes);
+                        addPlace (place, found->second.extent, changes);
                     }
                 }
                 argument = argument->next;
@@ -112,16 +114,16 @@ namespace levain
         {
             if (node->kind == NodeKind::Assign)
             {
-                addPlace (node->firstChild, true, changes);
+                addPlace (node->firstChild, Extent::Maximum, changes);
             }
             else if (node->kind == NodeKind::For &&
                      node->declaredType->kind == NodeKind::ReferenceType)
             {
-                addPlace (node->firstChild->next, false, changes);
+                addPlace (node->firstChild->next, Extent::Elements, changes);
             }
             else if (getChangedArray (node) != nullptr)
             {
-                addPlace (getChangedArray (node), !keepsLength (node), changes);
+                addPlace (getChangedArray (node), getExtent (node), changes);
             }
             else if (isFunctionCall (node))
             {
@@ -137,7 +139,7 @@ namespace levain
                 {
                     if (field->isReference && field->isMutable)
                     {
-                        addPlace (valueOf (argument), true, changes);
+                        addPlace (valueOf (argument), Extent::Maximum, changes);
                     }
                     argument = argument->next;
                 }
@@ -422,7 +424,7 @@ namespace levain
                     return all;
                 }
                 if (isBuiltinCall (node, "array") || isBuiltinCall (node, "visited") ||
-                    isReferring || takesOut (node))
+                    isSliceCall (node) || isReferring || takesOut (node))
                 {
                     return originsOfAll (argument);
                 }
@@ -464,6 +466,9 @@ namespace levain
                     {
                         return false;
                     }
+                    // what has to change for this number to be another one
+                    Extent extent =
+                        node->lexeme.text == "maxLength" ? Extent::Maximum : Extent::Length;
                     if (object->type->is (TypeKind::Slice) && object->kind == NodeKind::Member &&
                         object->firstChild->kind == NodeKind::Name &&
                         object->firstChild->type->is (TypeKind::Class))
@@ -477,7 +482,7 @@ namespace levain
                         }
                         auto part = outer->second.fields.find (field);
                         return !outer->second.isWhole &&
-                               (part == outer->second.fields.end () || !part->second);
+                               (part == outer->second.fields.end () || part->second < extent);
                     }
                     auto found = object->kind == NodeKind::Name ? changes.find (object->symbol)
                                                                 : changes.end ();
@@ -488,7 +493,7 @@ namespace levain
                     if (object->type->is (TypeKind::Slice))
                     {
                         // the length stays the same when only elements change
-                        return !found->second.isResized;
+                        return found->second.extent < extent;
                     }
                     return object->type->is (TypeKind::Class) && !found->second.isWhole &&
                            found->second.fields.count (
@@ -532,14 +537,14 @@ namespace levain
     bool
     Change::add (const Change& other)
     {
-        bool isNew = (other.isWhole && !isWhole) || (other.isResized && !isResized);
+        bool isNew = (other.isWhole && !isWhole) || other.extent > extent;
         isWhole = isWhole || other.isWhole;
-        isResized = isResized || other.isResized;
-        for (const auto& [field, resizes] : other.fields)
+        extent = std::max (extent, other.extent);
+        for (const auto& [field, more] : other.fields)
         {
-            auto [found, isAdded] = fields.emplace (field, resizes);
-            isNew = isNew || isAdded || (resizes && !found->second);
-            found->second = found->second || resizes;
+            auto [found, isAdded] = fields.emplace (field, more);
+            isNew = isNew || isAdded || more > found->second;
+            found->second = std::max (found->second, more);
         }
         return isNew;
     }
@@ -697,7 +702,7 @@ namespace levain
             if (node->kind == NodeKind::Return)
             {
                 const Node* place = node->firstChild;
-                addPlace (place, true, changes);
+                addPlace (place, Extent::Maximum, changes);
                 // a part of what another function hands out
                 collectChanges (place, changes);
             }
@@ -723,7 +728,7 @@ namespace levain
                     if (parameter->isMutable)
                     {
                         changes[parameter].isWhole = true;
-                        changes[parameter].isResized = true;
+                        changes[parameter].extent = Extent::Maximum;
                     }
                 }
             }
@@ -767,10 +772,18 @@ namespace levain
                     continue;
                 }
                 const Change& change = found->second;
+                auto addArray = [&] (const std::string& name, const Type* type, Extent extent)
+                {
+                    bool isArray = type->is (TypeKind::Slice);
+                    add (name + (isArray && extent == Extent::Elements ? "[...]" : ""));
+                    if (type->isCapped && extent == Extent::Maximum)
+                    {
+                        add (name + ".maxLength");
+                    }
+                };
                 if (change.isWhole)
                 {
-                    bool isSlice = parameter->type->is (TypeKind::Slice);
-                    add (parameter->name + (isSlice && !change.isResized ? "[...]" : ""));
+                    addArray (parameter->name, parameter->type, change.extent);
                     continue;
                 }
                 for (const Symbol* field : parameter->type->symbol->fields)
@@ -778,8 +791,7 @@ namespace levain
                     auto part = change.fields.find (field);
                     if (part != change.fields.end ())
                     {
-                        bool isElement = field->type->is (TypeKind::Slice) && !part->second;
-                        add (parameter->name + "." + field->name + (isElement ? "[...]" : ""));
+                        addArray (parameter->name + "." + field->name, field->type, part->second);
                     }
                 }
             }

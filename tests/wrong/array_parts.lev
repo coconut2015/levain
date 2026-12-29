@@ -1,0 +1,98 @@
+class Box
+{
+    const int64[] values
+}
+
+class Holder
+{
+    int64[] values
+
+    const int64[]& part () const
+        requires this.values.length > 2
+    {
+        return this.values.slice (from: 0, to: 2)
+    }
+
+    const int64[]& named () const
+        requires this.values.length > 2
+    {
+        const int64[] part = this.values.slice (from: 0, to: 2)
+        return part
+    }
+}
+
+class ArrayParts
+{
+    static int64[] same (const int64[] values)
+    {
+        return values
+    }
+
+    static int64[] returned ()
+    {
+        const int64[] values = [1, 2, 3]
+        return values.slice (from: 0, to: 1)
+    }
+
+    static int64[] through (const int64[] values)
+    {
+        const int64[] part = values.slice (from: 0, to: 1)
+        return ArrayParts.same (part)
+    }
+
+    static Box boxed (const int64[] values)
+    {
+        return Box (values: values.slice (from: 0, to: 1))
+    }
+
+    /// The caller can change these elements while the part of them is used.
+    static const int64 together (int64[] values)
+        requires values.length > 3
+    {
+        return ArrayParts.both (values: &values, part: values.slice (from: 1, to: 3))
+    }
+
+    static const int64 both (int64[] values, const int64[] part)
+    {
+        values.append (1)
+        return part.length
+    }
+
+    static void changed (int64[] values, const int64[] fixed)
+    {
+        values.slice (from: 0, to: 1)[0] = 1
+        values.slice (from: 0, to: 1).append (2)
+        int64[] own = values.slice (from: 0, to: 1)
+        const int64[] kept = ArrayParts.same (fixed.slice (from: 0, to: 1))
+        const int64[] gone = copy (fixed).slice (from: 0, to: 1)
+        const int64[] unnamed = fixed.slice (0, 1)
+        for (const int64 value in values.slice (from: 0, to: 1))
+        {
+            values.append (value)
+        }
+        own.append (kept[0] + gone[0] + unnamed[0])
+    }
+
+    static void capped (const int64[] fixed, int64[max] found)
+    {
+        int64[max] made = array (3, 0)
+        const int64[] unclear = array (max: 3)
+        const int64[] read = found
+        found.reserve (10)
+        found.shrinkToFit ()
+        print (found.capacity, fixed.maxLength)
+        ArrayParts.changed (values: &found, fixed: fixed)
+        int64[] other = [1]
+        other.setMaxLength (3)
+        made.append (unclear[0] + read[0])
+        found.appendAll (["a"])
+    }
+
+    @noAlloc
+    static void quiet (int64[max] found)
+    {
+        found.append (1)
+        found.appendAll (found)
+        found.setMaxLength (100)
+    }
+}

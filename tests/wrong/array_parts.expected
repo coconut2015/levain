@@ -1,0 +1,22 @@
+array_parts.lev:13:28: error: this is only a part of an array, made with 'slice', and gone after the function; use 'copy'
+array_parts.lev:20:16: error: this is only a part of an array, made with 'slice', and gone after the function; use 'copy'
+array_parts.lev:34:23: error: this is only a part of an array, made with 'slice', and gone after the function; use 'copy'
+array_parts.lev:40:27: error: this is only a part of an array, made with 'slice', and gone after the function; use 'copy'
+array_parts.lev:45:36: error: 'values' has these elements, and nothing else can keep a part of it; use 'copy'
+array_parts.lev:52:63: error: 'values' is also changed through 'values'
+array_parts.lev:63:16: error: a part made with 'slice' is only for reading
+array_parts.lev:64:16: error: a part made with 'slice' is only for reading
+array_parts.lev:65:30: error: a variable that can change needs elements of its own; use 'copy'
+array_parts.lev:66:41: error: 'fixed' has these elements, and nothing else can keep a part of it; use 'copy'
+array_parts.lev:67:30: error: this array is gone after this line, so give it a name before using a part of it
+array_parts.lev:68:46: error: write 'slice (from: ..., to: ...)'
+array_parts.lev:71:13: error: 'values' cannot change in a loop over it
+array_parts.lev:78:27: error: expected int64[max], but this is int64[]; make one with 'array (max: ...)', and add the elements with 'appendAll'
+array_parts.lev:79:33: error: this makes a T[max], so write the type, as in 'int64[max] values = array (max: 10)'
+array_parts.lev:80:30: error: expected int64[], but this is int64[max]; 'slice' gives a part of it for reading
+array_parts.lev:81:15: error: all of the room of an int64[max] is there from the start; use 'setMaxLength'
+array_parts.lev:82:15: error: all of the room of an int64[max] is there from the start; use 'setMaxLength'
+array_parts.lev:83:22: error: int64[max] has no 'capacity'
+array_parts.lev:84:38: error: expected int64[], but this is int64[max]; 'slice' gives a part of it for reading
+array_parts.lev:86:15: error: only a T[max] has a largest length
+array_parts.lev:88:27: error: expected int64, but this is String

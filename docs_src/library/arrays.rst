@@ -80,6 +80,9 @@ so a second name for it needs ``copy``. Arrays with ``const`` are shared without
    * - ``values.indexOf (x)``
      - The first index of an element that is equal to ``x``, or ``null``
      - no
+   * - ``values.slice (from: i, to: j)``
+     - The elements from ``i`` up to the one before ``j``, for reading and without a copy
+     - no
    * - ``values.contains (x)``
      - Whether an element is equal to ``x``. It goes through all of them. Only for
        elements that ``==`` can compare.
@@ -132,5 +135,52 @@ Copying
    :end-before: // [copy end]
    :dedent: 4
 
-*Planned:* sorting, reading a part without a copy, changing an array inside an array, and
-arrays with a largest length, ``T[max]``.
+Reading a part
+--------------
+
+``slice`` gives a part of an array without a copy, for a name, an argument or a loop:
+
+.. literalinclude:: ../../tests/docs/arrays.lev
+   :start-after: // [slice]
+   :end-before: // [slice end]
+   :dedent: 4
+
+The array cannot change while the part is still used. A part cannot be returned or become a
+field, since it does not keep the array. ``copy`` makes an array of its own from it.
+
+Arrays with a cap
+-----------------
+
+A ``T[max]`` never gets longer than its cap, which can be any number:
+
+.. literalinclude:: ../../tests/docs/arrays.lev
+   :start-after: // [capped]
+   :end-before: // [capped end]
+   :dedent: 4
+
+All of the room is made at once, so ``append`` and ``insert`` never allocate. Going over the
+cap is a fault, unless it is proved that it cannot happen, as with the ``if`` above.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 34 48 18
+
+   * - Written as
+     - Meaning
+     - Allocates
+   * - ``array (max: n)``
+     - An empty array with room for ``n`` elements. ``[]`` has a cap of 0, and ``[a, b]``
+       one of 2.
+     - yes, unless ``n`` is 0
+   * - ``values.maxLength``
+     - The cap
+     - no
+   * - ``values.setMaxLength (n)``
+     - Another cap. It is a fault if the array is longer.
+     - yes
+
+It has all other functions of a ``T[]`` but ``capacity``, ``reserve`` and ``shrinkToFit``.
+The two types never change into each other. A function that takes a ``const T[]`` can read a
+``T[max]`` with ``values.slice (from: 0, to: values.length)``, and ``appendAll`` takes both.
+
+*Planned:* sorting, and changing an array inside an array.

@@ -804,6 +804,18 @@ namespace levain
             return node (NodeKind::SliceType, {}, {element});
         }
 
+        // an array with a cap; 'max' is only a word of the language here
+        [[cookcc::rule (type, "type '[' NAME ']'", args = (1, 3))]]
+        Node*
+        cappedType (Node* element, Lexeme max)
+        {
+            if (max.text != "max")
+            {
+                fail (max, "the type of an array is 'T[]' or 'T[max]'");
+            }
+            return node (NodeKind::SliceType, max, {element});
+        }
+
         // a part of an object that somebody else has
         [[cookcc::rule (reference, "type AMPERSAND", args = 1)]]
         Node*

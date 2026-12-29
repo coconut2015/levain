@@ -547,9 +547,9 @@ namespace levain
                     {
                         this->change (node, {variable, nullptr});
                     }
-                    for (const auto& [field, resizes] : change.fields)
+                    for (const auto& [field, extent] : change.fields)
                     {
-                        (void)resizes;
+                        (void)extent;
                         this->change (node, {variable, field});
                     }
                 }

@@ -315,7 +315,7 @@ namespace levain
                           "(declare-fun length (Str) Int)\n"
                           "(declare-fun join (Str Str) Str)\n"
                           "(declare-datatypes ((Slice 1)) ((par (T) "
-                          "((slice (data (Array Int T)) (len Int))))))\n"
+                          "((slice (data (Array Int T)) (len Int) (cap Int))))))\n"
                           "(declare-datatypes ((Opt 1)) ((par (T) ((missing) (some (val T))))))\n"
                           "(define-fun quotient ((a Int) (b Int)) Int "
                           "(ite (>= a 0) (div a b) (- (div (- a) b))))\n"
@@ -423,6 +423,11 @@ namespace levain
                 {
                     addFact ("(and (<= 0 (len " + term + ")) (< (len " + term + ") " + power (63) +
                              "))");
+                    if (type->isCapped)
+                    {
+                        addFact ("(and (<= (len " + term + ") (cap " + term + ")) (< (cap " + term +
+                                 ") " + power (63) + "))");
+                    }
                 }
                 else if (type->is (TypeKind::Str))
                 {
@@ -778,8 +783,7 @@ namespace levain
                 {
                     std::string index = evaluateIndex (place);
                     whole = "(slice (store (data " + old + ") " + index + " " +
-                            box (value, place->type) +
-                            ") (len " + old + "))";
+                            box (value, place->type) + ") (len " + old + ") (cap " + old + "))";
                 }
                 else
                 {
@@ -855,10 +859,7 @@ namespace levain
                         if (found != change.fields.end ())
                         {
                             std::string value = makeUnknown (field->name, field->type);
-                            if (field->type->is (TypeKind::Slice) && !found->second)
-                            {
-                                addFact ("(= (len " + value + ") (len " + part + "))");
-                            }
+                            keepExtent (field->type, found->second, part, value);
                             part = value;
                         }
                         fields.push_back (part);
@@ -866,11 +867,23 @@ namespace levain
                     return nameTerm (make (structure, fields), symbol->type);
                 }
                 std::string value = makeUnknown (symbol->name, symbol->type);
-                if (symbol->type->is (TypeKind::Slice) && !change.isResized)
+                keepExtent (symbol->type, change.extent, old, value);
+                return value;
+            }
+
+            /** Adds what stays the same of an array that changes. */
+            void
+            keepExtent (const Type* type, Extent extent, const std::string& old,
+                        const std::string& value)
+            {
+                if (type->is (TypeKind::Slice) && extent < Extent::Length)
                 {
                     addFact ("(= (len " + value + ") (len " + old + "))");
                 }
-                return value;
+                if (type->is (TypeKind::Slice) && type->isCapped && extent < Extent::Maximum)
+                {
+                    addFact ("(= (cap " + value + ") (cap " + old + "))");
+                }
             }
 
             void
@@ -1211,7 +1224,7 @@ namespace levain
                 {
                     if (source != nullptr)
                     {
-                        m_visited[source] = "(slice (data " + slice + ") " + index + ")";
+                        m_visited[source] = "(slice (data " + slice + ") " + index + " 0)";
                     }
                 };
 
@@ -1550,8 +1563,9 @@ namespace levain
                             ")";
                     ++count;
                 }
-                return "((as slice " + sortOf (node->type) + ") " + array + " " +
-                       std::to_string (count) + ")";
+                std::string length = std::to_string (count);
+                return "((as slice " + sortOf (node->type) + ") " + array + " " + length + " " +
+                       (node->type->isCapped ? length : "0") + ")";
             }
 
             // the elements of an empty slice, which nothing is known about
@@ -1586,6 +1600,10 @@ namespace levain
                     return capacity;
                 }
                 addTypeFacts (term, object->type);
+                if (object->type->is (TypeKind::Slice) && node->lexeme.text == "maxLength")
+                {
+                    return "(cap " + term + ")";
+                }
                 if (object->type->is (TypeKind::Enum))
                 {
                     if (object->type->element == nullptr)
@@ -2195,13 +2213,35 @@ namespace levain
                     addFact ("(<= 0 " + term + ")");
                     return term;
                 }
+                if (name == "slice")
+                {
+                    std::string slice = evaluate (first);
+                    std::string from = evaluate (first->next);
+                    std::string to = evaluate (first->next->next);
+                    addTypeFacts (slice, first->type);
+                    require (node, "(and (<= 0 " + from + ") (<= " + from + " " + to +
+                                       ") (<= " + to + " (len " + slice + ")))");
+                    std::string k = "k" + std::to_string (++m_unique);
+                    return nameTerm ("((as slice " + sortOf (node->type) + ") (lambda ((" + k +
+                                         " Int)) (select (data " + slice + ") (+ " + k + " " +
+                                         from + "))) (- " + to + " " + from + ") 0)",
+                                     node->type);
+                }
+                if (name == "array" && node->type->isCapped)
+                {
+                    std::string count = evaluate (first);
+                    require (node, "(<= 0 " + count + ")");
+                    return "((as slice " + sortOf (node->type) + ") " +
+                           getEmptyArray (node->type->element) + " 0 " + count + ")";
+                }
                 if (name == "array")
                 {
                     std::string count = evaluate (first);
                     std::string value = evaluate (first->next, node->type->element);
                     require (node, "(<= 0 " + count + ")");
                     return "((as slice " + sortOf (node->type) + ") ((as const (Array Int " +
-                           sortOfElement (node->type->element) + ")) " + box (value, node->type->element) + ") " + count + ")";
+                           sortOfElement (node->type->element) + ")) " +
+                           box (value, node->type->element) + ") " + count + " 0)";
                 }
                 if (name == "indexOf")
                 {
@@ -2238,8 +2278,14 @@ namespace levain
                 {
                     std::string slice = evaluate (first);
                     std::string value = evaluate (first->next, first->type->element);
+                    if (first->type->isCapped)
+                    {
+                        addTypeFacts (slice, first->type);
+                        require (node, "(< (len " + slice + ") (cap " + slice + "))");
+                    }
                     std::string whole = "(slice (store (data " + slice + ") (len " + slice + ") " +
-                                        box (value, first->type->element) + ") (+ (len " + slice + ") 1))";
+                                        box (value, first->type->element) + ") (+ (len " + slice +
+                                        ") 1) (cap " + slice + "))";
                     std::string term = nameTerm (whole, first->type);
                     addTypeFacts (term, first->type); // there is not enough memory for more
                     store (first, term);
@@ -2318,6 +2364,8 @@ namespace levain
                 std::string slice = evaluate (first);
                 std::string length = "(len " + slice + ")";
                 std::string data = "(data " + slice + ")";
+                std::string cap = "(cap " + slice + ")";
+                addTypeFacts (slice, first->type);
                 std::vector<std::string> values;
                 for (const Node* child = first->next; child != nullptr; child = child->next)
                 {
@@ -2388,6 +2436,11 @@ namespace levain
                                        "))");
                     length = values[0];
                 }
+                else if (name == "setMaxLength")
+                {
+                    require (node, "(<= " + length + " " + values[0] + ")");
+                    cap = values[0];
+                }
                 else if (name == "clear")
                 {
                     length = "0";
@@ -2424,8 +2477,13 @@ namespace levain
                     }
                     return result;
                 }
+                bool canGrow = name == "insert" || name == "appendAll" || name == "resize";
+                if (first->type->isCapped && canGrow)
+                {
+                    require (node, "(<= " + length + " " + cap + ")");
+                }
                 std::string term = nameTerm ("((as slice " + sortOf (first->type) + ") " + data +
-                                                 " " + length + ")",
+                                                 " " + length + " " + cap + ")",
                                              first->type);
                 addTypeFacts (term, first->type); // there is not enough memory for more
                 store (first, term);
@@ -2726,7 +2784,8 @@ namespace levain
             canFailToChange (const Node* call)
             {
                 const std::string& name = call->symbol->name;
-                return name != "append" && name != "appendAll" && name != "clear" &&
+                bool isAppend = name == "append" || name == "appendAll";
+                return (!isAppend || getChangedArray (call)->type->isCapped) && name != "clear" &&
                        name != "fill" && name != "reverse" && name != "shrinkToFit";
             }
 
@@ -2751,6 +2810,7 @@ namespace levain
                                node->firstChild->kind != NodeKind::Number;
                     case NodeKind::Call:
                         return changesSeveralElements (node) || isBuiltin (node, "array") ||
+                               isSliceCall (node) ||
                                (getChangedArray (node) != nullptr && canFailToChange (node)) ||
                                (isBuiltin (node, "convert") && node->type->is (TypeKind::Int));
                     default:
@@ -2772,6 +2832,21 @@ namespace levain
                     case NodeKind::Index:
                         return "not proved: there is such an element";
                     case NodeKind::Call:
+                        if (isSliceCall (node))
+                        {
+                            return "not proved: there are such elements";
+                        }
+                        if (isBuiltin (node, "setMaxLength"))
+                        {
+                            return "not proved: the array is not longer than that";
+                        }
+                        if (getChangedArray (node) != nullptr &&
+                            getChangedArray (node)->type->isCapped &&
+                            (isBuiltin (node, "append") || isBuiltin (node, "appendAll") ||
+                             isBuiltin (node, "insert") || isBuiltin (node, "resize")))
+                        {
+                            return "not proved: the array has room for this";
+                        }
                         if (isBuiltin (node, "array") || isBuiltin (node, "resize") ||
                             isBuiltin (node, "reserve"))
                         {

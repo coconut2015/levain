@@ -50,6 +50,42 @@ class Arrays
     }
     // [change end]
 
+    // [slice]
+    static const int64 sum (const int64[] values)
+    {
+        int64 total = 0
+        for (const int64 value in values)
+        {
+            total += value
+        }
+        return total
+    }
+
+    static const int64 sumOfHalf (const int64[] values)
+    {
+        const int64[] half = values.slice (from: 0, to: values.length / 2)
+        return Arrays.sum (half)
+    }
+    // [slice end]
+
+    // [capped]
+    static int64[max] firstOnes (const int64[] values, const int64 limit)
+        requires limit >= 0
+        ensures result.length <= limit
+    {
+        int64[max] found = array (max: limit)
+        for (const int64 value in values)
+            invariant found.maxLength == limit
+        {
+            if (found.length < found.maxLength)
+            {
+                found.append (value)
+            }
+        }
+        return found
+    }
+    // [capped end]
+
     static void main ()
     {
         print (Arrays.total ())
@@ -57,5 +93,6 @@ class Arrays
         print (squares[3], squares.contains (4), squares.contains (5))
         print (squares.length, Arrays.withZero (squares).length)
         print (Arrays.rotated (squares)[0])
+        print (Arrays.sumOfHalf (squares), Arrays.firstOnes (values: squares, limit: 3).length)
     }
 }

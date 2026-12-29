@@ -1,0 +1,10 @@
+/// Going over the cap, or outside of the array, is a fault.
+class Fault
+{
+    static void main ()
+    {
+        const int64[] values = [1, 2]
+        print (values.slice (from: 1, to: 3)[0])
+        print (values.length)
+    }
+}
