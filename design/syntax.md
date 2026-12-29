@@ -1,6 +1,6 @@
 # Syntax
 
-**Status: step 1 is done**, the new form of what exists. The rest is a proposal. `docs_src/` describes the
+**Status: steps 1 and 2 are done**, the new form of what exists and facts in place of bodies. The rest is a proposal. `docs_src/` describes the
 language as it is. Modules, libraries and the database are in
 [modules.md](modules.md).
 

@@ -1,8 +1,8 @@
 # Working on Levain
 
-Levain is a language for code that AI writes. People review the key decisions and algorithms, not every
-line. `README.md` says how to build and test it, and `docs_src/` describes the language as it is now. This file has what they do not: the
-rules for changes, and where the language is going.
+Levain is a language for code that AI writes. People review the key decisions and algorithms, not
+every line. `README.md` says how to build and test it, and `docs_src/` describes the language as it
+is now. This file has what they do not: the rules for changes, and where the language is going.
 
 ## Map
 

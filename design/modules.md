@@ -1,6 +1,6 @@
 # Modules, builds and libraries
 
-**Status: a proposal.** Nothing here is implemented. `docs_src/` describes the language as it is. The
+**Status: a proposal.** Only step 2 is implemented, the facts of functions within a program. `docs_src/` describes the language as it is. The
 examples use the syntax of [syntax.md](syntax.md).
 
 It covers modules, the build tool with its database, dependencies, and compiled libraries, also from
@@ -583,7 +583,8 @@ a reviewer finds all of it in one place. The border of section 6 is already plai
 Each is a pull request with its tests, and useful alone.
 
 1. **`requires` for each call**, with two entries. It needs no modules, and the proofs get better.
-2. **Facts in place of bodies** (done). The prover asks the facts of a function. Nothing changes for programs.
+2. **Facts in place of bodies** (done). The prover asks the facts of a function. More is proved, since it knows
+   which fields stay the same, and `levain facts` shows them.
 3. **Modules**: the module file, several source directories, `import` and `public`, dependencies with
    `path`, names in C++, faults that name the right file.
 4. **Tests**: the test directories, `@test` and `levain test`.

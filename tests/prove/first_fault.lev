@@ -37,4 +37,18 @@ class FirstFault
         }
         return FirstFault.ping (n - 1)
     }
+
+    // the call of 'last' comes first, also if another function was looked at before it
+    static const int64 two (const int64 n)
+        never faults
+    {
+        const int64 x = FirstFault.last (n)
+        const int64 y = FirstFault.inner (n)
+        return int64.wrappingAdd (x, y)
+    }
+
+    static const int64 last (const int64 n)
+    {
+        return n + 2
+    }
 }

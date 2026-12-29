@@ -2,3 +2,4 @@ first_fault.lev:5:15: error: 'FirstFault.outer' could stop with a fault: line 13
 first_fault.lev:17:15: error: 'FirstFault.outerBelow' could stop with a fault: line 13, not proved: '/' does not divide by zero or overflow
 first_fault.lev:25:15: error: 'FirstFault.ping' could stop with a fault: line 28, not proved: the result of '+' fits into int64
 first_fault.lev:32:15: error: 'FirstFault.pong' could stop with a fault: line 28, not proved: the result of '+' fits into int64
+first_fault.lev:43:15: error: 'FirstFault.two' could stop with a fault: line 52, not proved: the result of '+' fits into int64
