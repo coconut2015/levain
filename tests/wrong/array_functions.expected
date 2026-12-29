@@ -1,0 +1,27 @@
+array_functions.lev:16:9: error: 'fixed' cannot change, since it is 'const'
+array_functions.lev:17:9: error: 'fixed' cannot change, since it is 'const'
+array_functions.lev:18:24: error: write 'insert (index: ..., value: ...)'
+array_functions.lev:19:24: error: write 'insert (index: ..., value: ...)'
+array_functions.lev:20:16: error: write 'insert (index: ..., value: ...)'
+array_functions.lev:21:26: error: write 'removeAt (index)'
+array_functions.lev:22:26: error: expected int64, but this is int32; convert it with 'int64 (...)'
+array_functions.lev:23:28: error: write 'removeLast ()'
+array_functions.lev:24:45: error: write 'removeRange (from: ..., to: ...)'
+array_functions.lev:25:42: error: expected int64, but this is int32; convert it with 'int64 (...)'
+array_functions.lev:26:16: error: write 'swap (i, j)'
+array_functions.lev:27:27: error: expected int64[], but this is int64
+array_functions.lev:28:16: error: the result of this call, of type int64?, is not used
+array_functions.lev:29:36: error: expected int64, but this is int64?; check that it is not null first
+array_functions.lev:30:38: error: '==' does not work for Account
+array_functions.lev:31:18: error: 'clear' for an array inside an array is not supported yet
+array_functions.lev:32:26: error: 'lists' can change, so another name for its elements is not allowed; use 'copy'
+array_functions.lev:33:31: error: this copies an object, so write 'copy (...)'
+array_functions.lev:35:24: error: this copies an object, so write 'copy (...)'
+array_functions.lev:38:13: error: 'values' cannot change in a loop over it
+array_functions.lev:40:16: error: this cannot change
+array_functions.lev:41:16: error: 'int64[]' has no function named 'sort'
+array_functions.lev:50:44: error: this value can be released before 'names', which belongs to the caller; return it instead
+array_functions.lev:51:31: error: this value can be released before 'names', which belongs to the caller; return it instead
+array_functions.lev:52:45: error: this value can be released before 'names', which belongs to the caller; return it instead
+array_functions.lev:53:25: error: this value can be released before 'names', which belongs to the caller; return it instead
+array_functions.lev:62:26: error: this value is released at the end of its context, before the caller gets it; use 'promote' to keep it

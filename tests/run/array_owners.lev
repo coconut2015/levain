@@ -1,0 +1,50 @@
+/// What is taken out of an array can share its own arrays, so it is copied before it changes.
+class Box
+{
+    int64[] items
+}
+
+class ArrayOwners
+{
+    static void main ()
+    {
+        int64[][] rows = [[0], [0]]
+        const int64[] fixed = [1]
+        rows.fill (fixed)
+        rows.insert (index: 0, value: fixed)
+        const int64[] taken = rows.removeLast ()
+        int64[] own = copy (taken)
+        own[0] = 9
+        print (rows[0][0], rows[1][0], taken[0], own[0], fixed[0])
+
+        const Box[] boxes = [Box (items: [5])]
+        Box[] more = []
+        more.appendAll (boxes)
+        const Box shared = more.removeLast ()
+        Box box = copy (shared)
+        box.items[0] = 7
+        print (boxes[0].items[0], box.items[0])
+
+        int64[] numbers = [1, 2]
+        numbers.reserve (20)
+        numbers.appendAll (numbers)
+        print (numbers.capacity, numbers.length, numbers[3])
+        String[] names = [String.concat ("a", "1"), String.concat ("b", "2")]
+        for (int64 i = 0; i < 5; ++i)
+        {
+            names.appendAll (names)
+        }
+        print (names.length, names[62], names[63])
+        // 'promote' copies to where the array is, and not only out of the inner block
+        @context
+        {
+            @context
+            {
+                const String text = String.concat ("c", "3")
+                names.fill (promote (text))
+                names.resize (length: 66, value: promote (text))
+            }
+        }
+        print (names.length, names[0], names[65])
+    }
+}

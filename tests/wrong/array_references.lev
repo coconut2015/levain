@@ -1,0 +1,55 @@
+class Account
+{
+    int64 balance
+}
+
+class Bank
+{
+    Account[] accounts
+
+    Account& at (const int64 i)
+        requires 0 <= i
+        requires i < this.accounts.length
+    {
+        return &this.accounts[i]
+    }
+
+    const Account& look (const int64 i) const
+        requires 0 <= i
+        requires i < this.accounts.length
+    {
+        return this.accounts[i]
+    }
+}
+
+/// Making room and taking out elements moves the others, so nothing may refer to them.
+class ArrayReferences
+{
+    static const int64 change (Bank bank, const int64 which)
+        requires bank.accounts.length > 2
+    {
+        const Account first = bank.look (0)
+        switch (which)
+        {
+            case 0:
+                bank.accounts.reserve (100)
+                break
+            case 1:
+                bank.accounts.shrinkToFit ()
+                break
+            case 2:
+                bank.accounts.removeAt (1)
+                break
+            case 3:
+                bank.accounts.swap (0, 1)
+                break
+            case 4:
+                bank.accounts.reverse ()
+                break
+            default:
+                bank.accounts.clear ()
+        }
+        bank.at (0).balance = 1
+        return first.balance
+    }
+}

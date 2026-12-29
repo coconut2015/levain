@@ -31,6 +31,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <functional>
 #include <initializer_list>
 #include <limits>
 #include <new>
@@ -456,10 +457,7 @@ namespace lv
         {
             if (index < 0 || index >= m_length)
             {
-                char text[64];
-                std::snprintf (text, sizeof (text), "index %lld, length %lld", (long long)index,
-                               (long long)m_length);
-                fault (line, "there is no such element", text);
+                failAt (index, line);
             }
             return m_data[index];
         }
@@ -475,12 +473,194 @@ namespace lv
         void
         append (T value, int line)
         {
-            if (m_length == m_capacity || headerOf (m_data)->count != 1)
-            {
-                grow (line);
-            }
+            makeRoom (1, line);
             new (m_data + m_length) T (std::move (value));
             ++m_length;
+        }
+
+        /** Adds copies of all elements of another array, which can be this one. */
+        void
+        appendAll (const Slice& others, int line)
+        {
+            if (others.m_length == 0)
+            {
+                return;
+            }
+            // its own elements, or a part of them, can move to new memory while it gets longer
+            std::int64_t count = others.m_length;
+            bool isOwn = m_data != nullptr && !std::less<const T*> () (others.m_data, m_data) &&
+                         !std::less<const T*> () (m_data + m_length, others.m_data + count);
+            std::int64_t first = isOwn ? others.m_data - m_data : 0;
+            makeRoom (count, line);
+            const T* data = isOwn ? m_data + first : others.m_data;
+            for (std::int64_t i = 0; i < count; ++i)
+            {
+                new (m_data + m_length) T (data[i]);
+                ++m_length;
+            }
+        }
+
+        void
+        insert (std::int64_t index, T value, int line)
+        {
+            if (index < 0 || index > m_length)
+            {
+                failAt (index, line);
+            }
+            makeRoom (1, line);
+            // as in grow (), elements can be moved as bytes
+            std::memmove (static_cast<void*> (m_data + index + 1), m_data + index,
+                          std::size_t (m_length - index) * sizeof (T));
+            new (m_data + index) T (std::move (value));
+            ++m_length;
+        }
+
+        T
+        removeLast (int line)
+        {
+            if (m_length == 0)
+            {
+                fault (line, "the array is empty");
+            }
+            T value = std::move (m_data[m_length - 1]);
+            drop (m_length - 1);
+            return value;
+        }
+
+        T
+        removeAt (std::int64_t index, int line)
+        {
+            T value = std::move (at (index, line));
+            close (index, index + 1);
+            return value;
+        }
+
+        T
+        removeSwap (std::int64_t index, int line)
+        {
+            T value = std::move (at (index, line));
+            if (index != m_length - 1)
+            {
+                m_data[index] = std::move (m_data[m_length - 1]);
+            }
+            drop (m_length - 1);
+            return value;
+        }
+
+        void
+        removeRange (std::int64_t from, std::int64_t to, int line)
+        {
+            if (from < 0 || from > to || to > m_length)
+            {
+                char text[96];
+                std::snprintf (text, sizeof (text), "from %lld to %lld, length %lld",
+                               (long long)from, (long long)to, (long long)m_length);
+                fault (line, "there are no such elements", text);
+            }
+            close (from, to);
+        }
+
+        void
+        truncate (std::int64_t length, int line)
+        {
+            if (length < 0 || length > m_length)
+            {
+                char text[64];
+                std::snprintf (text, sizeof (text), "from %lld to %lld", (long long)m_length,
+                               (long long)length);
+                fault (line, "'truncate' cannot make an array longer or negative", text);
+            }
+            drop (length);
+        }
+
+        void
+        clear (int)
+        {
+            drop (0);
+        }
+
+        void
+        resize (std::int64_t length, T value, int line)
+        {
+            if (length < 0)
+            {
+                fault (line, "an array cannot have a negative length");
+            }
+            if (length <= m_length)
+            {
+                drop (length);
+                return;
+            }
+            makeRoom (length - m_length, line);
+            while (m_length < length)
+            {
+                new (m_data + m_length) T (value);
+                ++m_length;
+            }
+        }
+
+        void
+        fill (T value, int)
+        {
+            for (std::int64_t i = 0; i < m_length; ++i)
+            {
+                m_data[i] = value;
+            }
+        }
+
+        void
+        swap (std::int64_t i, std::int64_t j, int line)
+        {
+            T& first = at (i, line);
+            T& second = at (j, line);
+            if (i != j)
+            {
+                std::swap (first, second);
+            }
+        }
+
+        void
+        reverse (int)
+        {
+            for (std::int64_t i = 0, j = m_length - 1; i < j; ++i, --j)
+            {
+                std::swap (m_data[i], m_data[j]);
+            }
+        }
+
+        std::int64_t
+        capacity () const
+        {
+            return m_capacity;
+        }
+
+        void
+        reserve (std::int64_t count, int line)
+        {
+            if (count < 0)
+            {
+                fault (line, "an array cannot have a negative length");
+            }
+            if (count > m_capacity)
+            {
+                setCapacity (count, line);
+            }
+        }
+
+        void
+        shrinkToFit (int line)
+        {
+            // a second name that nobody uses any more can still have the elements
+            if (m_length == m_capacity || headerOf (m_data)->count != 1)
+            {
+                return;
+            }
+            if (m_length == 0)
+            {
+                *this = Slice (*m_context);
+                return;
+            }
+            setCapacity (m_length, line);
         }
 
         bool
@@ -517,6 +697,19 @@ namespace lv
             return false;
         }
 
+        std::optional<std::int64_t>
+        indexOf (const T& value) const
+        {
+            for (std::int64_t i = 0; i < m_length; ++i)
+            {
+                if (m_data[i] == value)
+                {
+                    return i;
+                }
+            }
+            return std::nullopt;
+        }
+
         /** Whether nothing else has these elements, and they are in the context. */
         bool
         isOnlyOneIn (const Context& context) const
@@ -530,14 +723,75 @@ namespace lv
         std::int64_t m_capacity = 0;
         Context* m_context = nullptr;
 
-        void
-        grow (int line)
+        [[noreturn]] void
+        failAt (std::int64_t index, int line) const
         {
-            if (m_capacity > std::numeric_limits<std::int64_t>::max () / 2)
+            char text[64];
+            std::snprintf (text, sizeof (text), "index %lld, length %lld", (long long)index,
+                           (long long)m_length);
+            fault (line, "there is no such element", text);
+        }
+
+        /**
+         * Takes off all elements from an index on. Something else can still have them, although
+         * nobody looks at them any more. Then it is the one that ends them, so they become empty.
+         */
+        void
+        drop (std::int64_t length)
+        {
+            if constexpr (!std::is_trivially_destructible<T>::value)
+            {
+                bool isShared = m_data != nullptr && headerOf (m_data)->count != 1;
+                for (std::int64_t i = length; i < m_length; ++i)
+                {
+                    if (!isShared)
+                    {
+                        m_data[i].~T ();
+                    }
+                    else if constexpr (std::is_default_constructible<T>::value)
+                    {
+                        m_data[i] = T ();
+                    }
+                }
+            }
+            m_length = length;
+        }
+
+        /** Takes out the elements of a range, and moves those after it to its place. */
+        void
+        close (std::int64_t from, std::int64_t to)
+        {
+            if (from != to)
+            {
+                for (std::int64_t i = to; i < m_length; ++i)
+                {
+                    m_data[from + i - to] = std::move (m_data[i]);
+                }
+                drop (m_length - (to - from));
+            }
+        }
+
+        /** Makes sure that there is room for more elements, and that nothing else has these. */
+        void
+        makeRoom (std::int64_t count, int line)
+        {
+            if (count <= m_capacity - m_length && headerOf (m_data)->count == 1)
+            {
+                return;
+            }
+            std::int64_t most = std::numeric_limits<std::int64_t>::max ();
+            if (count > most - m_length || m_capacity > most / 2)
             {
                 fault (line, "out of memory");
             }
             std::int64_t capacity = m_capacity < 4 ? 8 : m_capacity * 2;
+            std::int64_t needed = m_length + count;
+            setCapacity (needed > capacity ? needed : capacity, line);
+        }
+
+        void
+        setCapacity (std::int64_t capacity, int line)
+        {
             if (m_data == nullptr)
             {
                 m_data = allocate<T> (*m_context, capacity, line);

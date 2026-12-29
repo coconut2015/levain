@@ -210,7 +210,8 @@ namespace levain
                         (node->kind == NodeKind::Call && index > 0 &&
                          (node->symbol->kind == SymbolKind::Class ||
                           (node->symbol->kind == SymbolKind::Builtin &&
-                           node->symbol->name == "append" && child == node->lastChild)));
+                           (node->symbol->name == "append" || node->symbol->name == "insert") &&
+                           child == node->lastChild)));
                     value->isLastUse = isKept;
                     // C++ moves what is returned by itself, or makes it in place
                     return isKept || node->kind == NodeKind::Return;

@@ -59,8 +59,8 @@ Look at the difference after `LEVAIN_UPDATE_GOLDEN=1`; do not just accept it.
 
 The steps at the end of `design/syntax.md`, and those of `design/modules.md` within them. The first
 four are done: the new form of what exists, facts in place of bodies, passing without copies, and freeing
-single objects with counted references. Of the fifth, `?:`, bit operations, `enum`
-and `switch` are there, and what arrays can do is next.
+single objects with counted references. Of the fifth, `?:`, bit operations, `enum`,
+`switch` and the functions of arrays are there, and `slice` and `T[max]` are next.
 
 After them:
 

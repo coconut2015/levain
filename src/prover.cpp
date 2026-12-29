@@ -1575,6 +1575,16 @@ namespace levain
                     addTypeFacts (field, node->type);
                     return field;
                 }
+                if (object->type->is (TypeKind::Slice) && node->lexeme.text == "capacity")
+                {
+                    if (m_isBound)
+                    {
+                        throw Opaque ();
+                    }
+                    std::string capacity = makeUnknown ("capacity", node->type);
+                    addFact ("(<= (len " + term + ") " + capacity + ")");
+                    return capacity;
+                }
                 addTypeFacts (term, object->type);
                 if (object->type->is (TypeKind::Enum))
                 {
@@ -2193,6 +2203,14 @@ namespace levain
                     return "((as slice " + sortOf (node->type) + ") ((as const (Array Int " +
                            sortOfElement (node->type->element) + ")) " + box (value, node->type->element) + ") " + count + ")";
                 }
+                if (name == "indexOf")
+                {
+                    return evaluateIndexOf (node, first);
+                }
+                if (getChangedArray (node) != nullptr && name != "append")
+                {
+                    return evaluateArrayChange (node, name, first);
+                }
                 if (name == "contains")
                 {
                     std::string slice = evaluate (first);
@@ -2261,6 +2279,157 @@ namespace levain
                            " " + end + ") (- " + end + " 1) " + exact + "))";
                 }
                 return truncate ("(" + op + " " + left + " " + right + ")", node->type);
+            }
+
+            /** The first index of a value, or missing. */
+            std::string
+            evaluateIndexOf (const Node* node, const Node* first)
+            {
+                std::string slice = evaluate (first);
+                std::string value = evaluate (first->next);
+                if (m_isBound)
+                {
+                    throw Opaque (); // it would need another index for each value of the variable
+                }
+                std::string result = makeUnknown ("index", node->type);
+                std::string index = "k" + std::to_string (++m_unique);
+                std::string isBefore =
+                    "(forall ((" + index + " Int)) (=> (and (<= 0 " + index + ") (< " + index + " ";
+                std::string isOther =
+                    ")) (not " +
+                    compare ("==", first->type->element,
+                             "(select (data " + slice + ") " + index + ")", value) +
+                    ")))";
+                std::string found = "(val " + result + ")";
+                addFact ("(ite (= " + result + " (as missing " + sortOf (node->type) + ")) " +
+                         isBefore + "(len " + slice + ")" + isOther + " (and (<= 0 " + found +
+                         ") (< " + found + " (len " + slice + ")) " +
+                         compare ("==", first->type->element,
+                                  "(select (data " + slice + ") " + found + ")", value) +
+                         " " + isBefore + found + isOther + "))");
+                return result;
+            }
+
+            /** Everything but 'append': the check, the new length and the new elements. */
+            std::string
+            evaluateArrayChange (const Node* node, const std::string& name, const Node* first)
+            {
+                const Type* element = first->type->element;
+                std::string slice = evaluate (first);
+                std::string length = "(len " + slice + ")";
+                std::string data = "(data " + slice + ")";
+                std::vector<std::string> values;
+                for (const Node* child = first->next; child != nullptr; child = child->next)
+                {
+                    bool isElement = child == node->lastChild &&
+                                     (name == "insert" || name == "fill" || name == "resize");
+                    values.push_back (isElement ? box (evaluate (child, element), element)
+                                                : evaluate (child));
+                }
+                auto isIndex = [&] (const std::string& term)
+                {
+                    return "(and (<= 0 " + term + ") (< " + term + " " + length + "))";
+                };
+                std::string k = "k" + std::to_string (++m_unique);
+                // the elements, going by the index k
+                auto makeData = [&] (const std::string& term)
+                {
+                    return "(lambda ((" + k + " Int)) " + term + ")";
+                };
+                std::string result = "true";
+                if (name == "appendAll")
+                {
+                    std::string other = values[0];
+                    data =
+                        makeData ("(ite (< " + k + " " + length + ") (select " + data + " " + k +
+                                  ") (select (data " + other + ") (- " + k + " " + length + ")))");
+                    length = "(+ " + length + " (len " + other + "))";
+                }
+                else if (name == "insert")
+                {
+                    require (node, "(and (<= 0 " + values[0] + ") (<= " + values[0] + " " + length +
+                                       "))");
+                    data = makeData ("(ite (= " + k + " " + values[0] + ") " + values[1] +
+                                     " (select " + data + " (ite (< " + k + " " + values[0] + ") " +
+                                     k + " (- " + k + " 1))))");
+                    length = "(+ " + length + " 1)";
+                }
+                else if (takesOut (node))
+                {
+                    std::string last = "(- " + length + " 1)";
+                    std::string index = name == "removeLast" ? last : values[0];
+                    require (node, isIndex (index));
+                    result = nameTerm (select (slice, index, element), element);
+                    addTypeFacts (result, element);
+                    if (name == "removeAt")
+                    {
+                        data = makeData ("(select " + data + " (ite (< " + k + " " + index + ") " +
+                                         k + " (+ " + k + " 1)))");
+                    }
+                    else if (name == "removeSwap")
+                    {
+                        data =
+                            "(store " + data + " " + index + " (select " + data + " " + last + "))";
+                    }
+                    length = last;
+                }
+                else if (name == "removeRange")
+                {
+                    require (node, "(and (<= 0 " + values[0] + ") (<= " + values[0] + " " +
+                                       values[1] + ") (<= " + values[1] + " " + length + "))");
+                    std::string count = "(- " + values[1] + " " + values[0] + ")";
+                    data = makeData ("(select " + data + " (ite (< " + k + " " + values[0] + ") " +
+                                     k + " (+ " + k + " " + count + ")))");
+                    length = "(- " + length + " " + count + ")";
+                }
+                else if (name == "truncate")
+                {
+                    require (node, "(and (<= 0 " + values[0] + ") (<= " + values[0] + " " + length +
+                                       "))");
+                    length = values[0];
+                }
+                else if (name == "clear")
+                {
+                    length = "0";
+                }
+                else if (name == "resize")
+                {
+                    require (node, "(<= 0 " + values[0] + ")");
+                    data = makeData ("(ite (< " + k + " " + length + ") (select " + data + " " + k +
+                                     ") " + values[1] + ")");
+                    length = values[0];
+                }
+                else if (name == "fill")
+                {
+                    data = "((as const (Array Int " + sortOfElement (element) + ")) " + values[0] +
+                           ")";
+                }
+                else if (name == "swap")
+                {
+                    require (node, "(and " + isIndex (values[0]) + " " + isIndex (values[1]) + ")");
+                    data = "(store (store " + data + " " + values[0] + " (select " + data + " " +
+                           values[1] + ")) " + values[1] + " (select " + data + " " + values[0] +
+                           "))";
+                }
+                else if (name == "reverse")
+                {
+                    data = makeData ("(select " + data + " (- " + length + " 1 " + k + "))");
+                }
+                else
+                {
+                    // it is only about the room for more elements
+                    if (name == "reserve")
+                    {
+                        require (node, "(<= 0 " + values[0] + ")");
+                    }
+                    return result;
+                }
+                std::string term = nameTerm ("((as slice " + sortOf (first->type) + ") " + data +
+                                                 " " + length + ")",
+                                             first->type);
+                addTypeFacts (term, first->type); // there is not enough memory for more
+                store (first, term);
+                return result;
             }
 
             static std::string
@@ -2552,6 +2721,15 @@ namespace levain
                 return op != "&" && op != "|" && op != "^";
             }
 
+            /** Whether there is a condition for a change of an array. */
+            static bool
+            canFailToChange (const Node* call)
+            {
+                const std::string& name = call->symbol->name;
+                return name != "append" && name != "appendAll" && name != "clear" &&
+                       name != "fill" && name != "reverse" && name != "shrinkToFit";
+            }
+
             static bool
             isCheck (const Node* node)
             {
@@ -2573,6 +2751,7 @@ namespace levain
                                node->firstChild->kind != NodeKind::Number;
                     case NodeKind::Call:
                         return changesSeveralElements (node) || isBuiltin (node, "array") ||
+                               (getChangedArray (node) != nullptr && canFailToChange (node)) ||
                                (isBuiltin (node, "convert") && node->type->is (TypeKind::Int));
                     default:
                         return false;
@@ -2593,9 +2772,17 @@ namespace levain
                     case NodeKind::Index:
                         return "not proved: there is such an element";
                     case NodeKind::Call:
-                        if (isBuiltin (node, "array"))
+                        if (isBuiltin (node, "array") || isBuiltin (node, "resize") ||
+                            isBuiltin (node, "reserve"))
                         {
                             return "not proved: the length is not negative";
+                        }
+                        if (getChangedArray (node) != nullptr)
+                        {
+                            return isBuiltin (node, "removeLast")
+                                       ? "not proved: the array is not empty"
+                                       : "not proved: '" + node->symbol->name +
+                                             "' stays inside of the array";
                         }
                         if (isBuiltin (node, "convert"))
                         {

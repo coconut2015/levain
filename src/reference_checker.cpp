@@ -524,7 +524,7 @@ namespace levain
                 }
                 if (symbol->kind == SymbolKind::Builtin)
                 {
-                    if (symbol->name == "append")
+                    if (getChangedArray (node) != nullptr)
                     {
                         change (first);
                     }

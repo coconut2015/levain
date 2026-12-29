@@ -1,0 +1,119 @@
+/// All functions of arrays, for numbers, text and objects.
+class Account
+{
+    const String owner
+    int64[] history
+}
+
+class ArrayFunctions
+{
+    static void show (const String[] names)
+    {
+        String line = ""
+        for (const String name in names)
+        {
+            line = String.concat (line, name)
+        }
+        print (names.length, line)
+    }
+
+    static void numbers ()
+    {
+        int64[] values = [5, 6]
+        values.insert (index: 0, value: 4)
+        values.insert (index: 3, value: 7)
+        values.appendAll ([8, 9])
+        values.appendAll (values)
+        print (values.length, values[3], values[11], values.indexOf (9) == null)
+        const int64 last = values.removeLast ()
+        const int64 second = values.removeAt (1)
+        const int64 swapped = values.removeSwap (0)
+        print (last, second, swapped, values[0], values.length)
+        values.removeRange (from: 1, to: 7)
+        values.swap (0, 1)
+        values.reverse ()
+        print (values.length, values[0], values[1], values[2])
+        values.resize (length: 5, value: values[0])
+        print (values[4], values.capacity >= 5)
+        values.truncate (2)
+        values.shrinkToFit ()
+        print (values.length, values.capacity)
+        values.reserve (50)
+        values.fill (3)
+        print (values[0] + values[1], values.capacity)
+        values.clear ()
+        print (values.length, values.capacity)
+        values.shrinkToFit ()
+        values.append (1)
+        print (values.length, values.capacity)
+    }
+
+    static void texts ()
+    {
+        String[] names = []
+        for (int64 i = 0; i < 3; ++i)
+        {
+            names.append (String.concat ("n", i == 1 ? "1" : "0"))
+        }
+        const String made = String.concat ("m", "!")
+        names.insert (index: 1, value: made)
+        names.insert (index: 0, value: names[2])
+        ArrayFunctions.show (names)
+        const int64? where = names.indexOf ("m!")
+        print (where != null ? where : -1)
+        const String gone = names.removeAt (0)
+        names.removeLast ()
+        names.appendAll (names)
+        ArrayFunctions.show (names)
+        names.removeRange (from: 1, to: 4)
+        names.resize (length: 5, value: gone)
+        names.swap (0, 4)
+        ArrayFunctions.show (names)
+        names.fill (names[4])
+        names.reverse ()
+        ArrayFunctions.show (names)
+        names.clear ()
+        ArrayFunctions.show (names)
+        print (gone)
+    }
+
+    static void objects ()
+    {
+        Account[] accounts = []
+        accounts.append (Account (owner: "Ada", history: [1]))
+        accounts.insert (index: 0, value: Account (owner: "Bob", history: [2, 3]))
+        const Account[] copied = copy (accounts)
+        accounts.appendAll (copied)
+        const Account taken = accounts.removeSwap (2)
+        Account other = copy (taken)
+        other.history.append (4)
+        accounts.append (copy (other))
+        const Account bob = accounts.removeAt (0)
+        print (bob.owner, bob.history.length, copied[0].history.length)
+        const Account end = accounts.removeLast ()
+        Account last = copy (end)
+        last.history.append (9)
+        print (last.owner, last.history.length, accounts.length, accounts[1].history.length)
+    }
+
+    static const String fromContext (String[] names)
+        requires names.length > 0
+    {
+        @context
+        {
+            const String text = names.removeLast ()
+            names.insert (index: 0, value: "literal")
+            return text
+        }
+    }
+
+    static void main ()
+    {
+        ArrayFunctions.numbers ()
+        ArrayFunctions.texts ()
+        ArrayFunctions.objects ()
+        String[] names = [String.concat ("a", "b"), String.concat ("c", "d")]
+        const String taken = ArrayFunctions.fromContext (&names)
+        print (taken, names[0], names[1])
+    }
+}

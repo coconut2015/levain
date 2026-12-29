@@ -1,0 +1,49 @@
+/// Changing what is taken out of an array would also change what shares its elements.
+class Box
+{
+    int64[] items
+}
+
+class Point
+{
+    const int64 x
+}
+
+class ArrayOwners
+{
+    static int64[] taken (const int64[] fixed)
+    {
+        int64[][] rows = [[0]]
+        rows.fill (fixed)
+        return rows.removeLast ()
+    }
+
+    static void main ()
+    {
+        int64[][] rows = [[0], [0]]
+        rows.fill ([1])
+        const Point point = Point (x: 1)
+        Point[] points = [Point (x: 0)]
+        points.fill (point)
+        points.resize (length: 3, value: point)
+        int64[] last = rows.removeLast ()
+        last[0] = 9
+        const Box[] boxes = [Box (items: [5])]
+        Box[] more = []
+        more.appendAll (boxes)
+        Box box = more.removeAt (0)
+        box.items[0] = 9
+        int64[] result = ArrayOwners.taken ([1])
+        result[0] = 9
+    }
+
+    static void assigned (Box[] more, int64[][] rows)
+    {
+        Box box = Box (items: [1])
+        int64[] last = [1]
+        box = more.removeSwap (0)
+        last = rows.removeLast ()
+        box.items[0] = 2
+        last[0] = 2
+    }
+}

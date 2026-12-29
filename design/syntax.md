@@ -367,6 +367,10 @@ are from C++ and Java.
   So the pointers that are wrong after a `push_back` in C++ do not exist here.
 - `values[0]` and `values[values.length - 1]` are the first and the last element, without functions of their own.
 - What takes a function waits for lambdas. The rest does not.
+- `insert`, `removeRange` and `resize` need the names of their arguments. `swap (i, j)` does not, since the order does not
+  matter.
+- `truncate (length)` is a fault if the array is shorter already, since `resize` is there to make it longer.
+- A function that takes out an element is a statement or the whole value of one, as any call that changes something.
 
 **Decided: `values.reserve (count)`** makes room for `count` elements in total, as in C++ and not in addition, as in
 Rust:
