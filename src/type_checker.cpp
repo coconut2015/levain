@@ -48,10 +48,11 @@ namespace levain
             check ()
             {
                 const Node* root = m_program.getTree ().getRoot ();
-                for (const char* name : {"print", "copy", "promote", "old", "visited", "array",
-                                         "append", "contains", "concat", "memoryUsed",
-                                         "wrappingAdd", "wrappingSub", "wrappingMul", "convert",
-                                         "truncate"})
+                for (const char* name :
+                     {"print", "copy", "promote", "old", "visited", "array", "append", "contains",
+                      "concat", "memoryUsed", "wrappingAdd", "wrappingSub", "wrappingMul",
+                      "saturatingAdd", "saturatingSub", "saturatingMul", "multiplyAdd", "convert",
+                      "truncate"})
                 {
                     m_builtins[name] = m_program.addSymbol (SymbolKind::Builtin, name, nullptr);
                 }
@@ -926,11 +927,19 @@ namespace levain
                         fail (node, "'" + std::string (node->lexeme.text) +
                                         "' needs a number, and this is " + type->name);
                     }
-                    if (type->is (TypeKind::Float) && node->lexeme.text == "%=")
+                    std::string_view op = getOperator (node);
+                    if (type->is (TypeKind::Float) && (op == "%" || isBitOperator (op)))
                     {
-                        fail (node, "'%=' needs an integer");
+                        fail (node, "'" + std::string (node->lexeme.text) + "' needs an integer");
                     }
-                    expect (value, type);
+                    if (isShift (op))
+                    {
+                        requireShiftCount (value);
+                    }
+                    else
+                    {
+                        expect (value, type);
+                    }
                     requireUnused (target, value);
                     return;
                 }
@@ -1492,6 +1501,9 @@ namespace levain
                         return regionOf (node->firstChild);
                     case NodeKind::TryCall:
                         return regionOf (node->firstChild);
+                    case NodeKind::Conditional:
+                        return std::max (regionOf (node->firstChild->next),
+                                         regionOf (node->lastChild));
                     case NodeKind::Call:
                         if (node->symbol->kind == SymbolKind::Class)
                         {
@@ -1872,6 +1884,10 @@ namespace levain
             const Type*
             inferKind (Node* node, const Type* hint)
             {
+                if (node->kind == NodeKind::Conditional)
+                {
+                    return inferConditional (node, hint);
+                }
                 if (hint != nullptr && hint->is (TypeKind::Optional) &&
                     node->kind != NodeKind::None && node->kind != NodeKind::Name)
                 {
@@ -1919,15 +1935,25 @@ namespace levain
             }
 
             static bool
+            isShift (std::string_view op)
+            {
+                return op == "<<" || op == ">>";
+            }
+
+            static bool
             isLiteral (const Node* node)
             {
                 if (node->kind == NodeKind::Number)
                 {
                     return true;
                 }
-                if (node->kind == NodeKind::Unary && node->lexeme.text == "-")
+                if (node->kind == NodeKind::Unary)
                 {
                     return isLiteral (node->firstChild);
+                }
+                if (node->kind == NodeKind::Binary && isShift (node->lexeme.text))
+                {
+                    return isLiteral (node->firstChild); // the other side can have any type
                 }
                 return node->kind == NodeKind::Binary && isLiteral (node->firstChild) &&
                        isLiteral (node->lastChild);
@@ -2164,6 +2190,15 @@ namespace levain
                     expect (operand, m_bool);
                     return m_bool;
                 }
+                if (node->lexeme.text == "~")
+                {
+                    const Type* type = infer (operand, hint);
+                    if (!type->is (TypeKind::Int))
+                    {
+                        fail (node, "'~' needs an integer, and this is " + type->name);
+                    }
+                    return type;
+                }
                 if (operand->kind == NodeKind::Number)
                 {
                     operand->type = inferNumber (operand, hint, true);
@@ -2189,6 +2224,42 @@ namespace levain
                 }
                 const Type* type = infer (left, hint);
                 requireSame (type, infer (right, type), place);
+                return type;
+            }
+
+            const Type*
+            inferConditional (Node* node, const Type* hint)
+            {
+                Node* first = node->firstChild->next;
+                Node* second = node->lastChild;
+                expect (node->firstChild, m_bool);
+                std::set<Symbol*> present = m_present;
+                const Type* type = hint;
+                if (hint != nullptr && hint->is (TypeKind::Optional))
+                {
+                    addPresent (node->firstChild, true);
+                    expect (first, type);
+                    m_present = present;
+                    addPresent (node->firstChild, false);
+                    expect (second, type);
+                }
+                else
+                {
+                    // a literal takes the type of the other side
+                    bool isSwapped = isLiteral (first) && !isLiteral (second);
+                    addPresent (node->firstChild, !isSwapped);
+                    type = infer (isSwapped ? second : first, hint);
+                    m_present = present;
+                    addPresent (node->firstChild, isSwapped);
+                    const Type* other = infer (isSwapped ? first : second, type);
+                    requireSame (isSwapped ? other : type, isSwapped ? type : other, node);
+                }
+                m_present = present;
+                if (!isPlain (type) || type == m_none || type == m_nothing)
+                {
+                    fail (node, "'?:' is for numbers, bool and text, and this is " + type->name +
+                                    "; use 'if'");
+                }
                 return type;
             }
 
@@ -2223,7 +2294,30 @@ namespace levain
                     m_present = present;
                     return m_bool;
                 }
-                const Type* type = inferPair (left, right, hint, node);
+                bool isBits = isBitOperator (op);
+                const Type* type = nullptr;
+                if (isShift (op))
+                {
+                    type = infer (left, hint);
+                    requireShiftCount (right);
+                }
+                else
+                {
+                    type = inferPair (left, right, hint, node);
+                }
+                if (isBits && type == m_bool && !isShift (op))
+                {
+                    fail (node, "'" + std::string (op) + "' works on bits; write '" +
+                                    (op == "&"   ? "and"
+                                     : op == "|" ? "or"
+                                                 : "!=") +
+                                    "'");
+                }
+                if (isBits && !type->is (TypeKind::Int))
+                {
+                    fail (node,
+                          "'" + std::string (op) + "' needs integers, and this is " + type->name);
+                }
                 if (type == m_str && op == "+")
                 {
                     fail (node, "write 'String.concat (a, b)', since it allocates memory");
@@ -2238,6 +2332,17 @@ namespace levain
                     fail (node, "'%' needs integers");
                 }
                 return type;
+            }
+
+            void
+            requireShiftCount (Node* count)
+            {
+                const Type* type = infer (count, nullptr);
+                if (!type->is (TypeKind::Int))
+                {
+                    fail (count, "this is how many bits to shift, so it is an integer and not " +
+                                     type->name);
+                }
             }
 
             void
@@ -2426,8 +2531,32 @@ namespace levain
                     }
                     return type;
                 }
-                bool isWrapping =
-                    name == "wrappingAdd" || name == "wrappingSub" || name == "wrappingMul";
+                bool isWrapping = name == "wrappingAdd" || name == "wrappingSub" ||
+                                  name == "wrappingMul" || name == "saturatingAdd" ||
+                                  name == "saturatingSub" || name == "saturatingMul";
+                if (basic != nullptr && basic->is (TypeKind::Float) && name == "multiplyAdd")
+                {
+                    setCallee (node, m_builtins[name]);
+                    requireNoMarks (node);
+                    int count = 0;
+                    for (Node* child = node->firstChild->next; child != nullptr;
+                         child = child->next)
+                    {
+                        count += child->kind == NodeKind::Argument ? 4 : 1;
+                    }
+                    if (count != 3)
+                    {
+                        fail (node, "'" + owner +
+                                        ".multiplyAdd' takes three arguments, without "
+                                        "names");
+                    }
+                    for (Node* child = node->firstChild->next; child != nullptr;
+                         child = child->next)
+                    {
+                        expect (child, basic);
+                    }
+                    return basic;
+                }
                 if ((basic != nullptr && basic->is (TypeKind::Int) && isWrapping) ||
                     (basic == m_str && name == "concat"))
                 {

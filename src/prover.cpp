@@ -685,13 +685,16 @@ namespace levain
             executeAssign (const Node* node)
             {
                 const Node* target = node->firstChild;
-                std::string value = evaluateOrUnknown (node->lastChild, target->type, "value");
+                std::string_view text = node->lexeme.text;
+                bool isShift = text == "<<=" || text == ">>=";
+                std::string value = evaluateOrUnknown (
+                    node->lastChild, isShift ? node->lastChild->type : target->type, "value");
                 std::size_t count = m_state.facts.size ();
                 try
                 {
                     if (node->lexeme.text != "=")
                     {
-                        value = arithmetic (node, node->lexeme.text.substr (0, 1), target->type,
+                        value = arithmetic (node, getOperator (node), target->type,
                                             evaluate (target), value);
                     }
                     else
@@ -1337,6 +1340,16 @@ namespace levain
                         return evaluateBinary (node);
                     case NodeKind::Compare:
                         return evaluateCompare (node);
+                    case NodeKind::Conditional:
+                    {
+                        const Node* first = node->firstChild->next;
+                        std::string condition = evaluate (node->firstChild);
+                        std::string yes = evaluateIf (condition, first, node->type);
+                        std::string no =
+                            evaluateIf ("(not " + condition + ")", node->lastChild, node->type);
+                        return nameTerm ("(ite " + condition + " " + yes + " " + no + ")",
+                                         node->type);
+                    }
                     case NodeKind::ForAll:
                     case NodeKind::Exists:
                         return evaluateQuantifier (node);
@@ -1473,6 +1486,13 @@ namespace levain
                 {
                     return "(not " + evaluate (operand) + ")";
                 }
+                if (node->lexeme.text == "~")
+                {
+                    // all bits change, so that a number and the result make -1, or the highest one
+                    std::string highest =
+                        node->type->isSigned ? "(- 1)" : "(- " + power (node->type->bits) + " 1)";
+                    return "(- " + highest + " " + evaluate (operand) + ")";
+                }
                 if (operand->kind == NodeKind::Number)
                 {
                     return evaluateNumber (operand, true);
@@ -1492,6 +1512,10 @@ namespace levain
             arithmetic (const Node* node, std::string_view op, const Type* type,
                         const std::string& left, const std::string& right)
             {
+                if (isBitOperator (op))
+                {
+                    return bitOperation (node, op, type, left, right);
+                }
                 const char* name = op == "+"   ? "+"
                                    : op == "-" ? "-"
                                    : op == "*" ? "*"
@@ -1521,6 +1545,115 @@ namespace levain
                 return result;
             }
 
+            /** Evaluates what only counts, and only runs, if a condition holds. */
+            std::string
+            evaluateIf (const std::string& guard, const Node* node, const Type* type)
+            {
+                std::size_t count = m_state.facts.size ();
+                addFact (guard);
+                std::string term = evaluate (node, type);
+                if (!m_isBound)
+                {
+                    std::vector<std::string> more (m_state.facts.begin () + count + 1,
+                                                   m_state.facts.end ());
+                    m_state.facts.resize (count);
+                    for (const std::string& fact : more)
+                    {
+                        addFact ("(=> " + guard + " " + fact + ")");
+                    }
+                }
+                return term;
+            }
+
+            /** Reads a term that is only a number and not negative. */
+            static bool
+            readNumber (const std::string& term, std::uint64_t& value)
+            {
+                if (term.empty () || term.find_first_not_of ("0123456789") != std::string::npos)
+                {
+                    return false;
+                }
+                value = std::strtoull (term.c_str (), nullptr, 10);
+                return true;
+            }
+
+            /**
+             * A bit operation. With a number on the right it is arithmetic that the solver knows,
+             * and otherwise a function of which only the sign and the size are known.
+             */
+            std::string
+            bitOperation (const Node* node, std::string_view op, const Type* type, std::string left,
+                          std::string right)
+            {
+                std::uint64_t number = 0;
+                std::uint64_t bits = std::uint64_t (type->bits);
+                if (op == "<<" || op == ">>")
+                {
+                    require (node, "(and (<= 0 " + right + ") (< " + right + " " +
+                                       std::to_string (bits) + "))");
+                    if (readNumber (right, number) && number < bits)
+                    {
+                        std::string factor = std::to_string (std::uint64_t (1) << number);
+                        // 'div' rounds down, as the shift does
+                        return op == "<<" ? truncate ("(* " + left + " " + factor + ")", type)
+                                          : "(div " + left + " " + factor + ")";
+                    }
+                }
+                if (op == "&" && readNumber (left, number))
+                {
+                    std::swap (left, right);
+                }
+                if (op == "&" && readNumber (right, number) && (number & (number + 1)) == 0)
+                {
+                    // the lowest bits, also of a negative number
+                    return number + 1 == 0
+                               ? left
+                               : "(mod " + left + " " + std::to_string (number + 1) + ")";
+                }
+                std::string term = call ("|bits " + getBitName (op) + " " + type->name + "|",
+                                         {"Int", "Int"}, "Int", {left, right});
+                addTypeFacts (term, type);
+                std::string isLeft = "(<= 0 " + left + ")";
+                std::string isRight = "(<= 0 " + right + ")";
+                std::string isBoth = "(and " + isLeft + " " + isRight + ")";
+                std::string isResult = "(<= 0 " + term + ")";
+                if (op == "&")
+                {
+                    addFact ("(=> " + isLeft + " (<= 0 " + term + " " + left + "))");
+                    addFact ("(=> " + isRight + " (<= 0 " + term + " " + right + "))");
+                    addFact ("(= " + isResult + " (or " + isLeft + " " + isRight + "))");
+                }
+                else if (op == "|")
+                {
+                    addFact ("(=> " + isBoth + " (and (<= " + left + " " + term + ") (<= " + right +
+                             " " + term + " (+ " + left + " " + right + "))))");
+                    addFact ("(= " + isResult + " " + isBoth + ")");
+                }
+                else if (op == "^")
+                {
+                    addFact ("(=> " + isBoth + " (<= " + term + " (+ " + left + " " + right +
+                             ")))");
+                    addFact ("(= " + isResult + " (= " + isLeft + " " + isRight + "))");
+                    addFact ("(= (= " + term + " 0) (= " + left + " " + right + "))");
+                }
+                else if (op == ">>")
+                {
+                    addFact ("(ite " + isLeft + " (<= 0 " + term + " " + left +
+                             ") (and (<= " + left + " " + term + ") (< " + term + " 0)))");
+                }
+                return term;
+            }
+
+            static std::string
+            getBitName (std::string_view op)
+            {
+                return op == "&"    ? "and"
+                       : op == "|"  ? "or"
+                       : op == "^"  ? "xor"
+                       : op == "<<" ? "left"
+                                    : "right";
+            }
+
             std::string
             evaluateBinary (const Node* node)
             {
@@ -1530,19 +1663,7 @@ namespace levain
                 {
                     // the right side only counts if the left one does not decide it
                     std::string guard = op == "and" ? left : "(not " + left + ")";
-                    std::size_t count = m_state.facts.size ();
-                    addFact (guard);
-                    std::string right = evaluate (node->lastChild);
-                    if (!m_isBound)
-                    {
-                        std::vector<std::string> more (m_state.facts.begin () + count + 1,
-                                                       m_state.facts.end ());
-                        m_state.facts.resize (count);
-                        for (const std::string& fact : more)
-                        {
-                            addFact ("(=> " + guard + " " + fact + ")");
-                        }
-                    }
+                    std::string right = evaluateIf (guard, node->lastChild, node->lastChild->type);
                     return "(" + std::string (op) + " " + left + " " + right + ")";
                 }
                 std::string right = evaluate (node->lastChild);
@@ -1994,12 +2115,28 @@ namespace levain
                 {
                     return evaluateConversion (node, first);
                 }
-                // wrappingAdd, wrappingSub and wrappingMul
+                if (name == "multiplyAdd")
+                {
+                    std::string sort = sortOf (node->type);
+                    std::string a = evaluate (first);
+                    std::string b = evaluate (first->next);
+                    std::string c = evaluate (first->next->next);
+                    return call ("|multiplyAdd " + sort + "|", {sort, sort, sort}, sort, {a, b, c});
+                }
+                // wrappingAdd, saturatingAdd and the like
                 std::string left = evaluate (first);
                 std::string right = evaluate (first->next);
-                std::string op = name == "wrappingAdd"   ? "+"
-                                 : name == "wrappingSub" ? "-"
-                                                          : "*";
+                std::string word = name.substr (name.size () - 3);
+                std::string op = word == "Add" ? "+" : word == "Sub" ? "-" : "*";
+                if (name.compare (0, 10, "saturating") == 0)
+                {
+                    const Type* type = node->type;
+                    std::string exact = nameTerm ("(" + op + " " + left + " " + right + ")", type);
+                    std::string end = power (type->isSigned ? type->bits - 1 : type->bits);
+                    std::string low = type->isSigned ? "(- " + end + ")" : "0";
+                    return "(ite (< " + exact + " " + low + ") " + low + " (ite (>= " + exact +
+                           " " + end + ") (- " + end + " 1) " + exact + "))";
+                }
                 return truncate ("(" + op + " " + left + " " + right + ")", node->type);
             }
 
@@ -2286,6 +2423,12 @@ namespace levain
             }
 
             static bool
+            canFail (std::string_view op)
+            {
+                return op != "&" && op != "|" && op != "^";
+            }
+
+            static bool
             isCheck (const Node* node)
             {
                 switch (node->kind)
@@ -2297,11 +2440,12 @@ namespace levain
                         return true;
                     case NodeKind::Assign:
                         return node->lexeme.text != "=" &&
-                               node->firstChild->type->is (TypeKind::Int);
+                               node->firstChild->type->is (TypeKind::Int) &&
+                               canFail (getOperator (node));
                     case NodeKind::Binary:
-                        return node->type->is (TypeKind::Int);
+                        return node->type->is (TypeKind::Int) && canFail (node->lexeme.text);
                     case NodeKind::Unary:
-                        return node->type->is (TypeKind::Int) &&
+                        return node->type->is (TypeKind::Int) && node->lexeme.text != "~" &&
                                node->firstChild->kind != NodeKind::Number;
                     case NodeKind::Call:
                         return changesSeveralElements (node) || isBuiltin (node, "array") ||
@@ -2336,11 +2480,20 @@ namespace levain
                         return "not proved: these are different elements";
                     default:
                     {
-                        std::string op (node->lexeme.text.substr (0, 1));
+                        std::string op (node->kind == NodeKind::Assign ? getOperator (node)
+                                                                       : node->lexeme.text);
                         if (op == "%" || op == "/")
                         {
                             return "not proved: '" + op + "' does not divide by zero" +
                                    (op == "/" ? " or overflow" : "");
+                        }
+                        if (op.compare (0, 2, "<<") == 0 || op.compare (0, 2, ">>") == 0)
+                        {
+                            return "not proved: '" + op + "' shifts by less than the " +
+                                   std::to_string (
+                                       (node->kind == NodeKind::Assign ? node->firstChild : node)
+                                           ->type->bits) +
+                                   " bits of the number";
                         }
                         return "not proved: the result of '" + op + "' fits into " +
                                (node->kind == NodeKind::Assign ? node->firstChild : node)

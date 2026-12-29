@@ -1,0 +1,2 @@
+conditional_context.lev:10:26: error: this value is released at the end of its context, before 'kept'; use 'promote' to keep it
+conditional_context.lev:11:26: error: this value is released at the end of its context, before 'kept'; use 'promote' to keep it

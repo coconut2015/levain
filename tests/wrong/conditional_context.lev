@@ -1,0 +1,16 @@
+class ConditionalContext
+{
+    static void main ()
+    {
+        String kept = ""
+        const int64 count = 3
+        @context
+        {
+            const String text = String.concat ("a", "b")
+            kept = count > 2 ? text : "none"
+            kept = count > 2 ? "none" : String.concat (text, "c")
+            kept = promote (count > 2 ? text : "none")
+        }
+        print (kept)
+    }
+}

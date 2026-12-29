@@ -1,0 +1,67 @@
+/// What is known about bit operations, and what is not.
+class Bits
+{
+    static const int64 bucket (const int64 hash)
+        ensures result >= 0 and result < 16
+    {
+        return hash & 15
+    }
+
+    static const int64 lookUp (const int64[] values, const int64 hash)
+        requires values.length == 256
+    {
+        return values[hash & 0xFF] + values[(hash >> 8) & 0xFF] - values[~hash & 7]
+    }
+
+    static const int64 half (const int64 x)
+        ensures result == x / 2
+    {
+        return x >> 1
+    }
+
+    static const uint8 double (const uint8 x)
+        ensures result >= x
+    {
+        return x << 1
+    }
+
+    static const int64 mask (const int64 a, const int64 b)
+        requires a >= 0
+        ensures result >= 0 and result <= a
+        ensures result <= b
+    {
+        return a & b
+    }
+
+    static const int64 join (const int64 a, const int64 b)
+        requires a >= 0 and b >= 0
+        ensures result >= a and result >= b
+        ensures result == a + b
+    {
+        return a | b
+    }
+
+    static const int64 shift (const int64 x, const int32 count)
+        ensures result == x
+    {
+        return x << count
+    }
+
+    static const int64 lowest (const int64 x)
+    {
+        return x & (-x)
+    }
+
+    static const int8 stop (const int8 a, const int8 b)
+        ensures a > 0 or b > 0 or result <= a
+        ensures result == a + b
+    {
+        return int8.saturatingAdd (a, b)
+    }
+
+    static const int64 choose (const int64[] values, const int64 i)
+        ensures result >= 0
+    {
+        return i >= 0 and i < values.length ? values[i] : values[0]
+    }
+}

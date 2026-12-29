@@ -1,0 +1,69 @@
+/// Bit operations at their limits, on small and large integers.
+class Bits
+{
+    static const int64 MASK = 0xF0 | 0x0F
+
+    static void shifts (const int64 one, const int64 count)
+        requires count >= 0 and count < 64
+    {
+        const int64 low = (one << 63)
+        print (low, (one << 63) >> 63, one << count, one >> count, one << 0)
+        print ((one * 3) << 63, -7 >> 1, -7 / 2, -1 >> 63)
+        const uint8 small = 200
+        const int8 minus = -128
+        print (small << 1, small >> 3, minus >> 7, minus << 1, int8 (1) << 7)
+        const uint8 by = 4
+        print (uint64 (1) << 63, one << by, small >> by)
+    }
+
+    static void logic (const int64 a, const int64 b)
+    {
+        print (a & b, a | b, a ^ b, ~a, ~~b)
+        print (-7 & 15, (a & b) == 0, (a | b | 1) + 1, a & (-a))
+        const uint8 zero = 0
+        const int8 empty = 0
+        print (~zero, ~empty, uint8 (200) & 0x0F, ~zero ^ 1)
+        print (MASK, ~MASK & 0xFFFF)
+    }
+
+    static void assign ()
+    {
+        int32[] values = [6, 5]
+        values[0] &= 3
+        values[1] |= 8
+        values[1] ^= 1
+        values[0] <<= int64 (4)
+        values[1] >>= 2
+        print (values[0], values[1])
+        uint64 hash = 14695981039346656037
+        for (int64 i = 0; i < 3; ++i)
+        {
+            hash ^= uint64 (i)
+            hash = uint64.wrappingMul (hash, 1099511628211)
+            hash ^= hash >> 32
+        }
+        print (hash)
+    }
+
+    static void saturate ()
+    {
+        const int8 high = 100
+        const int8 low = -100
+        const uint8 small = 3
+        print (int8.saturatingAdd (high, high), int8.saturatingAdd (low, low), int8.saturatingAdd (high, low))
+        print (int8.saturatingSub (high, low), int8.saturatingSub (low, high), int8.saturatingSub (0, -128))
+        print (int8.saturatingMul (high, low), int8.saturatingMul (low, low), int8.saturatingMul (high, high))
+        print (uint8.saturatingSub (small, 4), uint8.saturatingAdd (small, 255), uint8.saturatingMul (small, 90))
+        print (int64.saturatingAdd (9223372036854775807, 1), int64.saturatingMul (-9223372036854775807, 2))
+        print (float64.multiplyAdd (2.0, 3.0, 4.0), float32.multiplyAdd (0.5, 0.5, 1.0))
+    }
+
+    static void main ()
+    {
+        Bits.shifts (one: 1, count: 62)
+        Bits.logic (a: 12, b: 10)
+        Bits.logic (a: -12, b: 10)
+        Bits.assign ()
+        Bits.saturate ()
+    }
+}

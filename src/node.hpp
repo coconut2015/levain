@@ -38,7 +38,7 @@ namespace levain
     X (Block) X (Let) X (Assign) X (CallStatement) X (Return) X (Fail) X (Break)           \
     X (Continue)                                                                                   \
     X (If) X (For) X (Count) X (While) X (Try) X (Catch) X (Finally)                               \
-    X (Lambda) X (ForAll) X (Exists) X (Binary) X (Unary) X (Compare)               \
+    X (Lambda) X (ForAll) X (Exists) X (Binary) X (Unary) X (Compare) X (Conditional)              \
     X (Range) X (TryCall) X (Assembly) X (Operands) X (Instruction)                                \
     X (Call) X (Argument) X (Operator) X (Index) X (Member) X (Array)                              \
     X (Name) X (Number) X (Size) X (String) X (True) X (False) X (None)
@@ -72,6 +72,8 @@ namespace levain
         bool isPublic = false;
         bool isStatic = false;
         bool isConst = false;
+        /** Whether there are parentheses around an expression. */
+        bool isInParentheses = false;
         /** The type of the variable of a 'for', 'forall' or 'exists'. */
         Node* declaredType = nullptr;
 
@@ -97,6 +99,12 @@ namespace levain
     };
 
     std::string_view getKindName (NodeKind kind);
+
+    /** Whether an operator with two sides works on bits: '&', '|', '^', '<<' or '>>'. */
+    bool isBitOperator (std::string_view op);
+
+    /** The operator of an assignment without its '=', such as '<<' for '<<=' and '+' for '++'. */
+    std::string_view getOperator (const Node* assignment);
 
     /** Writes a node and everything below it, one node per line. */
     void print (std::ostream& out, const Node* node, int depth = 0);

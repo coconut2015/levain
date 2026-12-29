@@ -1,0 +1,59 @@
+/// The text of `a ? b : c` is kept as long as it is needed, whichever side it comes from.
+class Item
+{
+    String name
+}
+
+class ConditionalTexts
+{
+    static const String pick (const String a, const String b, const bool isFirst)
+    {
+        return isFirst ? a : b
+    }
+
+    static const String? maybe (const String a, const bool isThere)
+    {
+        const String made = String.concat (a, "?")
+        return isThere ? made : null
+    }
+
+    static const String cleaned (const bool isFirst)
+    {
+        String[] names = [String.concat ("fin", "ally"), "literal"]
+        try
+        {
+            return isFirst ? names[0] : names[1]
+        }
+        finally
+        {
+            names[0] = "gone"
+        }
+    }
+
+    static void main ()
+    {
+        Item item = Item (name: String.concat ("first", "!"))
+        const String before = item.name.byteLength > 3 ? item.name : "short"
+        item.name = String.concat ("second", "!")
+        print (before, item.name)
+        String kept = ""
+        @context
+        {
+            const String inner = String.concat ("in", "ner")
+            kept = promote (before.byteLength > 3 ? inner : before)
+        }
+        print (kept)
+        print (ConditionalTexts.pick (a: String.concat ("x", "1"), b: String.concat ("y", "2"), isFirst: false))
+        const String? there = ConditionalTexts.maybe (a: "there", isThere: true)
+        print (there != null ? there : "nothing")
+        print (ConditionalTexts.cleaned (true), ConditionalTexts.cleaned (false))
+        String[] all = []
+        for (int64 i = 0; i < 3; ++i)
+        {
+            const String made = String.concat ("n", i == 1 ? "one" : "other")
+            all.append (i == 2 ? kept : made)
+            kept = i == 0 ? made : kept
+        }
+        print (all[0], all[1], all[2], kept)
+    }
+}

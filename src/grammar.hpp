@@ -103,7 +103,17 @@ namespace levain
             SUB [[cookcc::token_name ("'-'")]],
             MUL [[cookcc::token_name ("'*'")]],
             DIV [[cookcc::token_name ("'/'")]],
-            MOD [[cookcc::token_name ("'%'")]]
+            MOD [[cookcc::token_name ("'%'")]],
+            BIT_OR [[cookcc::token_name ("'|'")]],
+            BIT_XOR [[cookcc::token_name ("'^'")]],
+            BIT_NOT [[cookcc::token_name ("'~'")]],
+            SHIFT_LEFT [[cookcc::token_name ("'<<'")]],
+            SHIFT_RIGHT [[cookcc::token_name ("'>>'")]],
+            AND_ASSIGN [[cookcc::token_name ("'&='")]],
+            OR_ASSIGN [[cookcc::token_name ("'|='")]],
+            XOR_ASSIGN [[cookcc::token_name ("'^='")]],
+            LEFT_ASSIGN [[cookcc::token_name ("'<<='")]],
+            RIGHT_ASSIGN [[cookcc::token_name ("'>>='")]]
         };
 
         explicit Grammar (SyntaxTree& tree)
@@ -203,6 +213,16 @@ namespace levain
         [[cookcc::lex ("'*'", token = MUL, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("'/'", token = DIV, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("'%'", token = MOD, state = "INITIAL,NESTED")]]
+        [[cookcc::lex ("'|'", token = BIT_OR, state = "INITIAL,NESTED")]]
+        [[cookcc::lex ("'^'", token = BIT_XOR, state = "INITIAL,NESTED")]]
+        [[cookcc::lex ("'~'", token = BIT_NOT, state = "INITIAL,NESTED")]]
+        [[cookcc::lex ("'<<'", token = SHIFT_LEFT, state = "INITIAL,NESTED")]]
+        [[cookcc::lex ("'>>'", token = SHIFT_RIGHT, state = "INITIAL,NESTED")]]
+        [[cookcc::lex ("'&='", token = AND_ASSIGN, state = "INITIAL,NESTED")]]
+        [[cookcc::lex ("'|='", token = OR_ASSIGN, state = "INITIAL,NESTED")]]
+        [[cookcc::lex ("'^='", token = XOR_ASSIGN, state = "INITIAL,NESTED")]]
+        [[cookcc::lex ("'<<='", token = LEFT_ASSIGN, state = "INITIAL,NESTED")]]
+        [[cookcc::lex ("'>>='", token = RIGHT_ASSIGN, state = "INITIAL,NESTED")]]
         [[cookcc::lex (R"("bool"|"int8"|"int16"|"int32"|"int64"|"uint8"|"uint16"|"uint32"|"uint64"|)"
                        R"("float32"|"float64")", token = BASIC, state = "INITIAL,NESTED")]]
         // the letters of a name tell what it is, so that a type can stand in front of a name
@@ -770,6 +790,16 @@ namespace levain
         [[cookcc::rule (assign, "MUL_ASSIGN")]]
         [[cookcc::rule (assign, "DIV_ASSIGN")]]
         [[cookcc::rule (assign, "MOD_ASSIGN")]]
+        [[cookcc::rule (assign, "AND_ASSIGN")]]
+        [[cookcc::rule (assign, "OR_ASSIGN")]]
+        [[cookcc::rule (assign, "XOR_ASSIGN")]]
+        [[cookcc::rule (assign, "LEFT_ASSIGN")]]
+        [[cookcc::rule (assign, "RIGHT_ASSIGN")]]
+        [[cookcc::rule (bit_operator, "AMPERSAND")]]
+        [[cookcc::rule (bit_operator, "BIT_OR")]]
+        [[cookcc::rule (bit_operator, "BIT_XOR")]]
+        [[cookcc::rule (bit_operator, "SHIFT_LEFT")]]
+        [[cookcc::rule (bit_operator, "SHIFT_RIGHT")]]
         [[cookcc::rule (compare, "EQ")]]
         [[cookcc::rule (compare, "NE")]]
         [[cookcc::rule (compare, "LT")]]
@@ -1126,17 +1156,58 @@ namespace levain
         [[cookcc::rule (disjunction, "conjunction")]]
         [[cookcc::rule (conjunction, "negation")]]
         [[cookcc::rule (negation, "comparison")]]
-        [[cookcc::rule (comparison, "sum")]]
+        [[cookcc::rule (comparison, "bits")]]
         [[cookcc::rule (comparison, "chain")]]
+        [[cookcc::rule (bits, "sum")]]
         [[cookcc::rule (sum, "product")]]
         [[cookcc::rule (product, "unary")]]
         [[cookcc::rule (unary, "postfix")]]
-        [[cookcc::rule (primary, "'(' expr ')'", args = 2)]]
         [[cookcc::rule (postfix, "primary")]]
         Node*
         same (Node* node)
         {
             return node;
+        }
+
+        [[cookcc::rule (primary, "'(' expr ')'", args = 2)]]
+        Node*
+        inParentheses (Node* node)
+        {
+            node->isInParentheses = true;
+            return node;
+        }
+
+        [[cookcc::rule (expr, "disjunction '?' disjunction ':' disjunction", args = (1, 3, 5))]]
+        Node*
+        conditional (Node* condition, Node* first, Node* second)
+        {
+            for (const Node* part : {condition, first, second})
+            {
+                if (hasConditional (part))
+                {
+                    fail (part->lexeme, "there is no '?:' inside of another one; use 'if'");
+                }
+            }
+            return node (NodeKind::Conditional, {}, {condition, first, second});
+        }
+
+        // the order of these operators is not what people expect, so they always need parentheses
+        [[cookcc::rule (bits, "bits bit_operator sum")]]
+        Node*
+        bitOperation (Node* left, Lexeme op, Node* right)
+        {
+            bool isShift = op.text[0] == '<' || op.text[0] == '>';
+            bool isSame = isBitOperation (left) && left->lexeme.text == op.text && !isShift;
+            for (const Node* side : {left, right})
+            {
+                if (side->kind == NodeKind::Binary && !side->isInParentheses &&
+                    !(side == left && isSame))
+                {
+                    fail (op, "'" + std::string (side->lexeme.text) + "' next to '" +
+                                  std::string (op.text) + "' needs parentheses");
+                }
+            }
+            return binary (left, op, right);
         }
 
         [[cookcc::rule (disjunction, "disjunction OR conjunction")]]
@@ -1155,20 +1226,29 @@ namespace levain
         [[cookcc::rule (expr, "NOT quantifier")]]
         [[cookcc::rule (negation, "NOT negation")]]
         [[cookcc::rule (unary, "SUB unary")]]
+        [[cookcc::rule (unary, "BIT_NOT unary")]]
         Node*
         unary (Lexeme op, Node* operand)
         {
             return node (NodeKind::Unary, op, {operand});
         }
 
-        [[cookcc::rule (chain, "sum compare sum")]]
+        [[cookcc::rule (chain, "bits compare bits")]]
         Node*
         comparison (Node* left, Lexeme op, Node* right)
         {
+            for (const Node* side : {left, right})
+            {
+                if (isBitOperation (side) && !side->isInParentheses)
+                {
+                    fail (side->lexeme, "'" + std::string (side->lexeme.text) + "' next to '" +
+                                            std::string (op.text) + "' needs parentheses");
+                }
+            }
             return node (NodeKind::Compare, op, {left, right});
         }
 
-        [[cookcc::rule (chain, "chain compare sum")]]
+        [[cookcc::rule (chain, "chain compare bits")]]
         Node*
         longerComparison (Node*, Lexeme op, Node*)
         {
@@ -1350,6 +1430,29 @@ namespace levain
         fail (Lexeme lexeme, const std::string& message)
         {
             throw SyntaxError (lexeme.line, lexeme.column, message);
+        }
+
+        static bool
+        hasConditional (const Node* node)
+        {
+            if (node->kind == NodeKind::Conditional)
+            {
+                return true;
+            }
+            for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+            {
+                if (hasConditional (child))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        static bool
+        isBitOperation (const Node* node)
+        {
+            return node->kind == NodeKind::Binary && levain::isBitOperator (node->lexeme.text);
         }
 
         // reminds of the style rule that was probably broken

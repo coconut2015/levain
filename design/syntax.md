@@ -777,7 +777,8 @@ const int64 result = Math.max (a: first, b: second)
 **Decided:**
 
 - `a > b ? a : b` is new. Both sides have the same type, and there is no `?:` inside of another one. It
-  is mostly for contracts, which are one expression.
+  is mostly for contracts, which are one expression. It is for numbers, `bool` and text. An object or an array would be
+  copied or shared, which has to be visible.
 
 ### What the prover knows about a loop
 
@@ -995,6 +996,7 @@ Most of this table is so today. `a` and `b` are the two sides:
   value.
 - Mixed with other operators they need parentheses: `(a & b) == c`. In C++, `a & b == c` means
   `a & (b == c)`.
+- `x &= y` and the like exist for all of them except `~`. Two shifts in a row need parentheses too.
 - `&` in front of an argument is a mark, and between two values it is an operation. The parser can always tell.
 - The prover knows simple facts, as for `x & 15`. What it does not know is checked at run time.
 
