@@ -60,7 +60,7 @@ namespace
     {
         int digits = fraction + 1;
         // each number is itself again, and what is between two goes to the nearest
-        for (unsigned bits = 0; bits < 0x7fff; ++bits)
+        for (unsigned bits = 0; bits <= 0x7fff; ++bits)
         {
             Small small = Small::ofBits (std::uint16_t (bits));
             double value = double (small);
@@ -182,7 +182,7 @@ namespace
         expect (std::signbit (double (multiplyAdd (-zero, Small (1), -zero))), "-0 * 1 + -0", 0, 0,
                 0);
         // numbers that are the middle of two, but for the last bit
-        for (int i = digits + 1; i < 64; ++i)
+        for (int i = digits + 1; i <= 64; ++i)
         {
             for (std::uint64_t more : {0, 1})
             {
@@ -190,8 +190,52 @@ namespace
                 value += i > digits + 1 ? more : 0;
                 isExact ("the middle as uint64", Small (value), Whole (value), 0, false, Small (0),
                          Small (0), Small (0));
+                if (i < 64)
+                {
+                    std::int64_t negative = -std::int64_t (value);
+                    isExact ("the middle as int64", Small (negative), Whole (negative), 0, true,
+                             Small (0), Small (0), Small (0));
+                }
             }
         }
+    }
+
+    /** Every number of one type as the other one, and what is near the largest bfloat16. */
+    void
+    checkBoth ()
+    {
+        for (unsigned bits = 0; bits <= 0xffff; ++bits)
+        {
+            lv::Float16 a = lv::Float16::ofBits (std::uint16_t (bits));
+            lv::BFloat16 b = lv::BFloat16::ofBits (std::uint16_t (bits));
+            double first = double (a);
+            double second = double (b);
+            bool isNan = first != first;
+            expect (isNan || lv::BFloat16 (a).getBits () == lv::BFloat16 (first).getBits (),
+                    "float16 as bfloat16", first, 0, 0);
+            expect (isNan || lv::Float16 (float (a)).getBits () == bits, "from float32", first, 0,
+                    0);
+            if (!isNan)
+            {
+                // a float16 is a whole number of steps of 2^-24
+                Whole whole = a.isInfinite () ? 0 : Whole (std::ldexp (first, 24));
+                expect (a.isInfinite () || lv::BFloat16 (a).getBits () ==
+                                               nearest (whole, -24, 7, -126, std::signbit (first)),
+                        "float16 as bfloat16, exactly", first, 0, 0);
+            }
+            isNan = second != second;
+            expect (isNan || lv::Float16 (b).getBits () == lv::Float16 (second).getBits (),
+                    "bfloat16 as float16", second, 0, 0);
+        }
+        lv::BFloat16 a (std::ldexp (73.0, 60));
+        lv::BFloat16 b (std::ldexp (7.0, 59)); // a * b is the middle of the largest and 2^128
+        lv::BFloat16 tiny = lv::BFloat16::ofBits (1);
+        lv::BFloat16 most = lv::BFloat16::ofBits (0x7f7f);
+        expect (multiplyAdd (a, b, -tiny).getBits () == 0x7f7f, "below the end", 0, 0, 0);
+        expect (multiplyAdd (a, b, tiny).getBits () == 0x7f80, "above the end", 0, 0, 0);
+        expect (multiplyAdd (a, b, lv::BFloat16 (0)).getBits () == 0x7f80, "the end", 0, 0, 0);
+        expect (multiplyAdd (most, lv::BFloat16 (2), -most).getBits () == 0x7f7f, "2 * most - most",
+                0, 0, 0);
     }
 
 #ifdef __FLT16_MANT_DIG__
@@ -229,6 +273,7 @@ main ()
 {
     checkAll<lv::Float16> (10, -14);
     checkAll<lv::BFloat16> (7, -126);
+    checkBoth ();
 #ifdef __FLT16_MANT_DIG__
     checkProcessor ();
 #endif
