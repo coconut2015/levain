@@ -123,14 +123,17 @@ const String text = builder.toString ()
 With `String.concat` in the loop, each round would copy the whole text so far. The builder grows like an
 array, and `toString ()` copies its text once.
 
+**Decided:** a `String` is always valid UTF-8. Anything else comes in as bytes and is converted.
+
 **Proposed:**
 
-- A `String` is always valid UTF-8.
 - `text.byteLength` says what it counts. There is no `text.length` and no `text[0]`, which could be half
   a character.
 - `String.concat (a, b)` in place of `a + b`, since it allocates memory.
 - `\n`, `\t`, `\"`, `\\` and `\u{e9}`. Any other escape is an error. (Today its backslash is lost.)
-- Bytes from outside are `uint8[]`. Making a `String` of them can fail with an error.
+- The conversions are functions with the encoding in their name, such as `try String.fromUtf8 (bytes)` and
+  `try String.fromUtf16LittleEndian (bytes)`, from a `uint8[]`. They raise an error if the bytes are not
+  valid, and never put another character in their place. `text.toUtf16LittleEndian ()` goes the other way.
 
 ## 3. What can change
 
