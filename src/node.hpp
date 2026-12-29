@@ -83,6 +83,8 @@ namespace levain
         Symbol* symbol = nullptr;
         /** How many context blocks enclose the memory that this expression allocates. */
         int context = 0;
+        /** Whether this new text, array or object is only used by the statement that it is in. */
+        bool isTemporary = false;
         /** Whether an optional value is known to be present here. */
         bool present = false;
 

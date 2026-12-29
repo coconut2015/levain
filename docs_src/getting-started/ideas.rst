@@ -78,6 +78,8 @@ Levain is compiled to C++, and nothing should cost more than it does there.
 
 - **Memory contexts are fine-grained.** A request, a file or one round of a loop can
   have its own, which is released in one step. See :doc:`../guide/memory`.
+- **No counters for references.** The compiler knows when an array or a text has one
+  owner, and frees it then. Whatever is shared stays until its context ends.
 - **No locks that nobody needs.** A context belongs to one thread, so allocating
   memory does not have to be synchronized with others.
 - **A check that is proved is not made** when the program runs.

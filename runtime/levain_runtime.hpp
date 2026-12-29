@@ -23,11 +23,11 @@
  * one in its place and releases it at the end, all at once.
  */
 
-#include <cookmem.h>
-
 #include <charconv>
+#include <cookmem.h>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <initializer_list>
 #include <limits>
@@ -143,12 +143,29 @@ namespace lv
         {
             fault (line, "out of memory");
         }
+#ifdef LEVAIN_CHECK_FREED
+        // for AddressSanitizer, which cannot see who uses memory of CookMem after it is freed
+        void* memory = std::malloc (std::size_t (count) * sizeof (T));
+#else
         void* memory = context.allocateAligned (std::size_t (count) * sizeof (T), alignof (T));
+#endif
         if (memory == nullptr)
         {
             outOfMemory (context, line);
         }
         return static_cast<T*> (memory);
+    }
+
+    /** Frees memory before its context ends. */
+    inline void
+    deallocate (Context& context, void* memory)
+    {
+#ifdef LEVAIN_CHECK_FREED
+        (void)context;
+        std::free (memory);
+#else
+        context.deallocate (memory);
+#endif
     }
 
     ////////////////////////////////////////////////////////////////////////////
@@ -222,6 +239,16 @@ namespace lv
             return index >= m_length;
         }
 
+        /** Frees the elements, but not what they point to. */
+        void
+        release () const
+        {
+            if (m_data != nullptr)
+            {
+                deallocate (*m_context, m_data);
+            }
+        }
+
         const T&
         get (std::int64_t index) const
         {
@@ -266,8 +293,12 @@ namespace lv
             }
             else
             {
+#ifdef LEVAIN_CHECK_FREED
+                void* data = std::realloc (m_data, std::size_t (capacity) * sizeof (T));
+#else
                 // CookMem grows it in place when the memory after it is free
                 void* data = m_context->reallocate (m_data, std::size_t (capacity) * sizeof (T));
+#endif
                 if (data == nullptr)
                 {
                     outOfMemory (*m_context, line);
@@ -384,6 +415,146 @@ namespace lv
         }
         return Str (data, size);
     }
+
+    ////////////////////////////////////////////////////////////////////////////
+    // Memory that is freed before its context ends
+    ////////////////////////////////////////////////////////////////////////////
+
+    template <class T>
+    void
+    release (const std::optional<T>& value)
+    {
+        if (value.has_value ())
+        {
+            value->release ();
+        }
+    }
+
+    /** Frees the arrays of an array or an object. */
+    template <class T>
+    void
+    release (const T& value)
+    {
+        value.release ();
+    }
+
+    /** Has a text that nobody else has, or nothing. */
+    class Text
+    {
+    public:
+        Text () = default;
+        Text (const Text&) = delete;
+        Text& operator= (const Text&) = delete;
+
+        ~Text ()
+        {
+            release ();
+        }
+
+        /** Takes a new text, and frees the one before it. */
+        Str
+        keep (Context& context, Str text)
+        {
+            release ();
+            m_context = &context;
+            // an empty text has no memory, but it can point to a literal
+            m_data = text.empty () ? nullptr : const_cast<char*> (text.data ());
+            return text;
+        }
+
+        /** Frees the text, since a variable gets one that others can have too. */
+        Str
+        replace (Str text)
+        {
+            release ();
+            return text;
+        }
+
+        void
+        handOver ()
+        {
+            m_data = nullptr;
+        }
+
+        void
+        release ()
+        {
+            if (m_data != nullptr)
+            {
+                deallocate (*m_context, m_data);
+                m_data = nullptr;
+            }
+        }
+
+    private:
+        Context* m_context = nullptr;
+        char* m_data = nullptr;
+    };
+
+    /** Has a new array or object without a name, until the end of a statement. */
+    template <class T> class Temporary
+    {
+    public:
+        Temporary () = default;
+        Temporary (const Temporary&) = delete;
+        Temporary& operator= (const Temporary&) = delete;
+
+        ~Temporary ()
+        {
+            release ();
+        }
+
+        const T&
+        keep (const T& value)
+        {
+            release ();
+            m_value.emplace (value);
+            return *m_value;
+        }
+
+        void
+        release ()
+        {
+            if (m_value.has_value ())
+            {
+                lv::release (*m_value);
+                m_value.reset ();
+            }
+        }
+
+    private:
+        std::optional<T> m_value;
+    };
+
+    /** Frees the arrays of a variable at the end of its block, unless they are handed over. */
+    template <class T> class Owner
+    {
+    public:
+        explicit Owner (const T& variable)
+            : m_variable (&variable)
+        {
+        }
+
+        Owner (const Owner&) = delete;
+        Owner& operator= (const Owner&) = delete;
+
+        ~Owner ()
+        {
+            if (m_variable != nullptr)
+            {
+                lv::release (*m_variable);
+            }
+        }
+
+        void
+        handOver ()
+        {
+            m_variable = nullptr;
+        }
+
+    private:
+        const T* m_variable;
+    };
 
     /** A new object that a function can change, until the end of the statement. */
     template <class T>

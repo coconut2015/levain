@@ -31,6 +31,7 @@ add_executable (levain
     src/program.cpp
     src/prover.cpp
     src/reference_checker.cpp
+    src/release_finder.cpp
     src/style.cpp
     src/type_checker.cpp)
 target_link_libraries (levain PRIVATE cookmem::cookmem)

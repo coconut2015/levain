@@ -1,0 +1,225 @@
+/// Each loop needs far more memory in all than its context has, so it only works if what is not used
+/// any more is freed.
+class Bank
+{
+    int64[] numbers
+    const String name
+
+    void renew (const int64 i)
+    {
+        this.numbers.append (i)
+    }
+
+    const int64 first () const
+        requires this.numbers.length > 0
+    {
+        return this.numbers[0]
+    }
+}
+
+@error
+class Odd
+{
+    const int64 number
+}
+
+class Releases
+{
+    static const String line (const int64 length)
+    {
+        String line = "*"
+        for (int64 i = 0; i < length; ++i)
+        {
+            line = String.concat (line, "*")
+        }
+        return line
+    }
+
+    /// The result is always new.
+    static const String twice (const String text)
+    {
+        String result = String.concat (text, text)
+        if (result.byteLength > 4)
+        {
+            result = String.concat (result, "!")
+        }
+        return result
+    }
+
+    static const String oneOfThem (const String first, const String second)
+    {
+        if (first.byteLength > 1000)
+        {
+            return second
+        }
+        return first
+    }
+
+    static int64[] squares (const int64 count)
+    {
+        int64[] found = []
+        for (int64 i = 0; i < count; ++i)
+        {
+            found.append (i * i)
+        }
+        return found
+    }
+
+    static const int64 sum (const int64[] values)
+    {
+        int64 total = 0
+        for (const int64 value in values)
+        {
+            total += value
+        }
+        return total
+    }
+
+    static const int64 mayFail (const int64 i)
+    {
+        const int64[] values = array (1000, i)
+        if (i % 2 == 1)
+        {
+            fail Odd (values[0])
+        }
+        return values[999]
+    }
+
+    static int64[] fromAFinally ()
+    {
+        int64[] values = [1, 2]
+        values.append (3)
+        try
+        {
+            return values
+        }
+        finally
+        {
+            print (values.length)
+        }
+    }
+
+    static const String kept (const int64 i)
+    {
+        String text = String.concat ("a", "b")
+        const String other = text
+        text = String.concat (text, "c")
+        if (i == 0)
+        {
+            return other
+        }
+        return text
+    }
+
+    static void texts ()
+    {
+        @context (limit: 1MB)
+        {
+            const String line = Releases.line (5000)
+            print (line.byteLength)
+            int64 total = 0
+            for (int64 i = 0; i < 5000; ++i)
+            {
+                // the text in the middle has no name
+                const String longer = String.concat (String.concat (line, "-"), line)
+                total += longer.byteLength
+                total += Releases.twice (longer).byteLength
+                if (String.concat (line, "x") == line)
+                {
+                    total = 0
+                }
+            }
+            print (total)
+        }
+    }
+
+    static void arrays ()
+    {
+        @context (limit: 1MB)
+        {
+            int64 total = 0
+            int64[] values = []
+            Bank bank = Bank (numbers: [], name: "North")
+            for (int64 i = 0; i < 5000; ++i)
+            {
+                values = array (1000, i)
+                total += values[0]
+                const int64[] fixed = array (1000, 1)
+                total += Releases.sum (fixed)
+                total += Releases.sum (array (1000, 1))
+                total += Releases.squares (100).length
+                bank.numbers = array (1000, i)
+                bank.renew (i)
+                bank = Bank (numbers: array (1000, 2), name: bank.name)
+                total += bank.first ()
+                Bank local = copy (bank)
+                local.numbers.append (1)
+                total += local.numbers.length
+            }
+            print (total, values.length)
+        }
+    }
+
+    static void errors ()
+    {
+        @context (limit: 1MB)
+        {
+            int64 total = 0
+            for (int64 i = 0; i < 5000; ++i)
+            {
+                try
+                {
+                    const int64[] values = array (1000, 1)
+                    total += try Releases.mayFail (i)
+                    total += values[0]
+                }
+                catch (const Odd odd)
+                {
+                    total -= odd.number
+                    continue
+                }
+            }
+            print (total)
+        }
+    }
+
+    static void outOfAContext ()
+    {
+        String longest = ""
+        int64[] most = []
+        @context (limit: 1MB)
+        {
+            for (int64 i = 0; i < 2000; ++i)
+            {
+                @context
+                {
+                    const String text = Releases.line (i % 100)
+                    if (text.byteLength >= longest.byteLength)
+                    {
+                        longest = promote (text)
+                        most = promote ([i, i, i])
+                    }
+                }
+            }
+        }
+        print (longest.byteLength, most[2])
+    }
+
+    static void main ()
+    {
+        Releases.texts ()
+        Releases.arrays ()
+        Releases.errors ()
+        Releases.outOfAContext ()
+        print (Releases.fromAFinally ()[2])
+        print (Releases.kept (0), Releases.kept (1))
+        const String one = Releases.oneOfThem (first: String.concat ("o", "ne"), second: "two")
+        print (one)
+        String name = String.concat ("A", "da")
+        const Bank bank = Bank (numbers: [4], name: name)
+        name = String.concat ("B", "ob")
+        const String[] names = [name, bank.name]
+        name = "Eve"
+        print (bank.name, names[0], name)
+    }
+}

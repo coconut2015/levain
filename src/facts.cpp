@@ -771,6 +771,10 @@ namespace levain
             const Facts& facts = function->facts;
             out << function->name << '\n';
             out << "    changes " << describe (function, facts.changes) << '\n';
+            if (facts.isResultNew)
+            {
+                out << "    result is new, so the caller frees it\n";
+            }
             if (!facts.handedOut.empty ())
             {
                 out << "    lets the caller change " << describe (function, facts.handedOut)

@@ -1,43 +1,56 @@
 Memory
 ======
 
-Levain has no garbage collector and nothing to free by hand. Memory belongs to a
-*context*, and everything in it is released at once, at the end of the context.
-This is `CookMem <https://github.com/coconut2015/cookmem>`__, built into the
-language.
+Levain has no garbage collector, and nothing to free by hand. The compiler frees
+what it knows nobody uses any more. Everything else belongs to a *context*, which
+releases all that is left in one step. This is
+`CookMem <https://github.com/coconut2015/cookmem>`__, built into the language.
+
+Freed on its own
+----------------
+
+.. literalinclude:: ../../tests/docs/memory.lev
+   :start-after: // [freed]
+   :end-before: // [freed end]
+   :dedent: 4
+
+Each round makes a label, which is freed at the end of the round. So the loop needs
+memory for one label at a time, however many names there are.
+
+- **An array that can change** has only one owner. It is freed when its variable or
+  field gets another one, and at the end of the block that its variable is in.
+- **A text or an array that is new**, and that no second name, object or array got,
+  is freed at the same moments. Without a name, as in the middle of
+  ``String.concat (String.concat (a, b), c)``, it is freed after the statement or at the
+  end of the block.
+- **A result** takes its memory along, and then belongs to the caller. ``levain facts``
+  says *result is new* for such a function.
+
+If the compiler cannot tell whether a second name is left, it keeps the memory until
+the end of the context. This never depends on a proof. These stay until then:
+
+- a text that is stored in an object or an array, or that has a second name
+- an array of an object that is itself an element of an array
+- what a function gives back if it can also be one of its arguments
 
 Contexts
 --------
 
-A program starts with one context. ``@context`` gives a block one of its own:
+A program starts with one context. ``@context`` gives a block one of its own, and
+``promote`` copies a value out of it, with everything that it points to:
 
 .. literalinclude:: ../../tests/docs/memory.lev
    :start-after: // [context]
    :end-before: // [context end]
    :dedent: 4
 
-Each round makes a label and forgets it again. So the loop needs memory for one
-label and not for all of them, however many names there are.
-
 - Everything that the block allocates, also in functions that it calls, is
-  released at its end.
+  released at its end at the latest.
 - ``limit`` is the most memory that it can take, in ``KB``, ``MB`` or ``GB``. Going
   over it is a fault. It also limits how long a text in the block can get, so
   leave it out if you do not know how much is needed.
 
-Keeping a result
-----------------
-
-``promote`` copies a value, with everything that it points to, to where it is
-going:
-
-.. literalinclude:: ../../tests/docs/memory.lev
-   :start-after: // [promote]
-   :end-before: // [promote end]
-   :dedent: 4
-
-The text in between is released, and only the result is copied. Without
-``promote``, the compiler finds the mistake:
+Without ``promote``, the compiler finds the mistake:
 
 .. code-block:: text
 
@@ -46,13 +59,10 @@ The text in between is released, and only the result is copied. Without
 When to use one
 ---------------
 
-A context pays off when much is temporary and little is kept: one request, one
-file, one round of a long loop. It costs more than it saves in two cases:
-
-- **Nothing is released before the end of the block.** A loop inside of one
-  context keeps each text that it replaces. Give each round its own context.
-- **Each** ``promote`` **is a copy.** Keep an index or a number while searching, as
-  the first example does, and promote only what was found.
+A context pays off when much is temporary and little is kept: one request or one
+file, with objects and texts that refer to each other. It also sets a limit. For a few
+texts in a loop it is not needed, since they are freed anyway, and each ``promote`` is
+a copy.
 
 Arrays that grow
 ----------------

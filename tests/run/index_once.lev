@@ -1,9 +1,9 @@
 class IndexOnce
 {
-    static const int64 idx (const int64 base)
+    static const int64 idx (const int64 base, const int64 size)
     {
         const int64 used = Memory.used ()
-        const int64[] tmp = array (10000, 0)
+        const int64[] tmp = array (size, 0)
         if (used == base)
         {
             return 0
@@ -23,15 +23,12 @@ class IndexOnce
     {
         int64[] arr = [100, 200]
         const int64 base = Memory.used ()
-        IndexOnce.addBoth (a: &arr[IndexOnce.idx (base)], b: &arr[1])
+        IndexOnce.addBoth (a: &arr[IndexOnce.idx (base, size: 10_000)], b: &arr[1])
         print (arr[0], arr[1])
 
-        // the index allocates its memory once
-        const int64 before = Memory.used ()
-        const int64 first = IndexOnce.idx (0)
-        const int64 once = Memory.used () - before
+        // the second time, the index would be another one, since there is more memory then
         const int64 middle = Memory.used ()
-        IndexOnce.addBoth (a: &arr[IndexOnce.idx (middle)], b: &arr[first])
-        print (Memory.used () - middle < once * 2)
+        IndexOnce.addBoth (a: &arr[IndexOnce.idx (base: middle, size: 900_000)], b: &arr[1])
+        print (arr[0], arr[1])
     }
 }
