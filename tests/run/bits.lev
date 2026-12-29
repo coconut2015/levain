@@ -45,6 +45,32 @@ class Bits
         print (hash)
     }
 
+    /// Each kind of step, and one where the count has another type.
+    static void loops ()
+    {
+        const uint8 two = 2
+        for (int64 i = 1; i < 100; i <<= two)
+        {
+            print (i)
+        }
+        for (uint8 i = 200; i > 0; i >>= 3)
+        {
+            print (i)
+        }
+        for (int32 i = 7; i != 0; i &= i - 1)
+        {
+            print (i)
+        }
+        for (int64 i = 1; i < 8; i |= i + 1)
+        {
+            print (i)
+        }
+        for (int64 i = 5; i > 3; i ^= 6)
+        {
+            print (i)
+        }
+    }
+
     static void saturate ()
     {
         const int8 high = 100
@@ -64,6 +90,7 @@ class Bits
         Bits.logic (a: 12, b: 10)
         Bits.logic (a: -12, b: 10)
         Bits.assign ()
+        Bits.loops ()
         Bits.saturate ()
     }
 }

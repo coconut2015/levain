@@ -658,14 +658,16 @@ namespace levain
                 const Type* type = start->symbol->type;
                 std::string variable = "v_" + start->symbol->name;
                 std::string_view op = step->lexeme.text;
-                std::string next = value (step->lastChild, type);
+                // how many bits to shift can have a type of its own
+                const Type* by = op == "<<=" || op == ">>=" ? step->lastChild->type : type;
+                std::string next = value (step->lastChild, by);
                 if (op != "=")
                 {
                     // the value first, since it can change the variable
                     std::string name = unique ("value");
-                    next = "[&] () { const " + typeOf (type) + " " + name + " = " + next +
+                    next = "[&] () { const " + typeOf (by) + " " + name + " = " + next +
                            "; return " +
-                           arithmetic (op.substr (0, 1), type, variable, name, step) + "; }()";
+                           arithmetic (getOperator (step), type, variable, name, step) + "; }()";
                 }
                 open ();
                 emitLet (start);
