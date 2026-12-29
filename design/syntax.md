@@ -69,7 +69,7 @@ try ada.transferTo (&bob, 30)
 | Classes, annotations, enums | `UpperCamelCase`, abbreviations as words | `Account`, `HttpServer` |
 | Functions, variables, fields, parameters, directories | `lowerCamelCase` | `checkAmount` |
 | Constants and the values of an enum | `UPPER_CASE`, two characters or more | `MAX_BALANCE` |
-| Types that are built in | lower case | `int64`, `string` |
+| Plain values that are built in | lower case | `int64`, `bool` |
 
 - **One space before and after each operator** with two sides: `a + b`, `total += 5`, `x == y`, `a ? b : c`,
   `(a, b) => a`. A new line can take the place of a space. There is none between an operator with one side
@@ -91,7 +91,7 @@ other name with a capital first is a type, as `T` and `Account`.
 |---|---|
 | `i8` to `i64`, `u8` to `u64` | `int8` to `int64`, `uint8` to `uint64` |
 | `f32`, `f64` | `float32`, `float64` |
-| `str` | `string` |
+| `str` | `String` |
 | `bool`, `T?`, `none` | the same |
 | `[T]` | `T[]` |
 
@@ -105,14 +105,29 @@ other name with a capital first is a type, as `T` and `Account`.
 
 ### Text
 
+**Decided:** `String` is a class, so it has a capital, as in Java. It is immutable, so it is shared without
+`copy`. `StringBuilder` is for text that is put together piece by piece:
+
+```
+StringBuilder builder = StringBuilder.create ()
+for (const String line in lines)
+{
+    builder.append (line)
+}
+const String text = builder.toString ()
+```
+
+With `String.concat` in the loop, each round would copy the whole text so far. The builder grows like an
+array, and `toString ()` copies its text once.
+
 **Proposed:**
 
-- A `string` is always valid UTF-8 and never changes.
+- A `String` is always valid UTF-8.
 - `text.byteLength` says what it counts. There is no `text.length` and no `text[0]`, which could be half
   a character.
-- `string.concat (a, b)` in place of `a + b`, since it allocates memory.
+- `String.concat (a, b)` in place of `a + b`, since it allocates memory.
 - `\n`, `\t`, `\"`, `\\` and `\u{e9}`. Any other escape is an error. (Today its backslash is lost.)
-- Bytes from outside are `uint8[]`. Making a `string` of them can fail with an error.
+- Bytes from outside are `uint8[]`. Making a `String` of them can fail with an error.
 
 ## 3. What can change
 
@@ -723,7 +738,7 @@ annotations when compiling.
 @target (function)
 public annotation Rule
 {
-    public const string pattern
+    public const String pattern
 }
 ```
 
@@ -752,7 +767,7 @@ import cookcc:Rule
 public class Calculator
 {
     @Lex ("[0-9]+")
-    static int64 number (const string text)
+    static int64 number (const String text)
     {
         ...
     }
@@ -775,7 +790,7 @@ public class Calculator
 ## 11. Built-in functions
 
 **Proposed:** a short list belongs to no class: `print`, `copy`, `promote`, `array`, `check`, `old` and
-`visited`. The others belong to a type, such as `string.concat`, `values.append` and
+`visited`. The others belong to a type, such as `String.concat`, `values.append` and
 `int64.wrappingAdd`. `memory_used ()` becomes `Memory.used ()`.
 
 Annotations of the language are lower case: `@context (limit: 64MB)`, `@test`, `@error`, `@noAlloc`,
