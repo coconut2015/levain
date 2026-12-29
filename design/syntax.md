@@ -990,10 +990,32 @@ is asked in the same way, which replaces `@when`.
 
 ### Annotations
 
-**Decided:** an annotation has a file of its own, and is exported if it is `public`. Programs can read
-annotations when compiling.
+**Decided:** an annotation has a file of its own, and is exported if it is `public`.
 
-**Proposed:**
+**Processing them waits.** Nothing else depends on it, so all of the rest of this section, with CookCC, is only
+a sketch. There are two ways, to be compared then:
+
+1. **The compiler calls a processor.** The module file names it, and the compiler loads it and calls it for each
+   class that has its annotations, as in Java:
+
+   ```toml
+   [dependencies]
+   cookcc = { path = "../cookcc" }
+
+   [processors]
+   cookcc = "cookcc:Processor"
+   ```
+
+2. **The program calls a function when compiling**, as in the sketch below: `CookCC.buildTables (Calculator)`.
+
+With the first, a class needs no line for it, and one processor can check a whole module. Then it has to be
+clear what a processor may add to a program, since nobody reviews that, and that it can reach no files and no
+network, since it is code from others that runs in each build.
+
+**The tokens have a file of their own**, since nothing is inside another class. So `Token` is an enum in
+`Token.lev`, and an annotation of the parser names it, as in `@Parser (tokens: Token)`.
+
+**The sketch:**
 
 ```
 @target (function)
@@ -1100,7 +1122,8 @@ has its own tables, so its parser has to show it again before any program is cha
    until then and after.
 5. **Inheritance**
 6. **Templates and lambdas**, then interfaces and iterators
-7. **Constants computed by the compiler, `if const`, and annotations**, with the calculator as the test
+7. **Constants computed by the compiler, and `if const`**
+8. **Processing annotations**, with a design of its own, and the calculator as the test
 
 ## Questions
 
