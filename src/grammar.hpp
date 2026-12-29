@@ -1132,6 +1132,10 @@ namespace levain
             {
                 return "; an assignment is a statement and has no value";
             }
+            if (token == yyTokenValue (Token::AMPERSAND))
+            {
+                return "; it only marks an argument that a call can change";
+            }
             for (int expected : yyGetExpectedTokens ())
             {
                 if (expected == yyTokenValue (Token::NEWLINE))
