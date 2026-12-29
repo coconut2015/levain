@@ -1,0 +1,2 @@
+old_null.lev:5:36: error: these have different types, int64 and int64?
+old_null.lev:11:37: error: these have different types, int64 and int64?

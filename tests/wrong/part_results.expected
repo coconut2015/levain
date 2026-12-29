@@ -1,0 +1,4 @@
+part_results.lev:27:36: error: the result of 'PartResults.wrap' can keep this part of an array, made with 'slice', which does not keep the array; use 'copy'
+part_results.lev:33:54: error: the result of 'PartResults.wrapAll' can keep this part of an array, made with 'slice', which does not keep the array; use 'copy'
+part_results.lev:37:39: error: the result of 'PartResults.wrapAll' can keep this part of an array, made with 'slice', which does not keep the array; use 'copy'
+part_results.lev:44:51: error: the result of 'PartResults.same' can keep this part of an array, made with 'slice', which does not keep the array; use 'copy'

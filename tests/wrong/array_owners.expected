@@ -1,0 +1,5 @@
+array_owners.lev:20:29: error: a variable that can change needs elements of its own; use 'copy'
+array_owners.lev:25:24: error: a variable that can change needs elements of its own; use 'copy'
+array_owners.lev:27:38: error: a variable that can change needs elements of its own; use 'copy'
+array_owners.lev:35:20: error: a variable that can change needs elements of its own; use 'copy'
+array_owners.lev:36:21: error: a variable that can change needs elements of its own; use 'copy'

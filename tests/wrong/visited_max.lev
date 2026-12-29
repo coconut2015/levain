@@ -1,0 +1,23 @@
+/// What a loop has visited is not a T[max], so it has no largest length.
+class VisitedMax
+{
+    static const int64 most (const int64[max] a)
+    {
+        return a.maxLength
+    }
+
+    static void main ()
+    {
+        const int64[max] a = [1]
+        for (const int64 x in a)
+            invariant visited (a).maxLength == 0
+        {
+            print (x)
+        }
+        for (const int64 x in a)
+            invariant VisitedMax.most (visited (a)) == 1
+        {
+            print (x)
+        }
+    }
+}

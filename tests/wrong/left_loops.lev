@@ -1,0 +1,60 @@
+/// A 'break' leaves only the innermost loop or 'switch', so another round comes after it.
+class Account
+{
+    const int64 balance
+}
+
+class Bank
+{
+    Account[] accounts
+
+    const Account& first () const
+        requires this.accounts.length > 0
+    {
+        return this.accounts[0]
+    }
+}
+
+class LeftLoops
+{
+    static void inSwitch (Bank bank, const int64 kind, const bool flag)
+        requires bank.accounts.length > 0
+    {
+        const Account first = bank.first ()
+        for (int64 i = 0; i < 10; ++i)
+        {
+            print (first.balance)
+            switch (kind)
+            {
+                case 1:
+                    bank.accounts.append (Account (balance: i))
+                    if (flag)
+                    {
+                        break
+                    }
+                    return
+                default:
+                    break
+            }
+        }
+    }
+
+    static void inLoop (Bank bank, const bool flag)
+        requires bank.accounts.length > 0
+    {
+        const Account first = bank.first ()
+        for (int64 i = 0; i < 10; ++i)
+        {
+            print (first.balance)
+            for (int64 j = 0; j < 2; ++j)
+            {
+                bank.accounts.append (Account (balance: i))
+                if (flag)
+                {
+                    break
+                }
+                return
+            }
+        }
+    }
+}

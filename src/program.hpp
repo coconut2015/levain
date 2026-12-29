@@ -298,6 +298,9 @@ namespace levain
     /** Whether a value is a part of an array, as in values.slice (from: 0, to: 2). */
     bool isSliceCall (const Node* node);
 
+    /** The call of 'slice' that a value or its name comes from, or nothing. */
+    const Node* findSlice (const Node* node);
+
     /** Whether it gives back the element that it takes out. */
     bool takesOut (const Node* call);
 
@@ -310,6 +313,9 @@ namespace levain
 
     /** Whether a 'switch' has a 'default', or a 'case' for each value of its enum. */
     bool coversAll (const Node* statement);
+
+    /** Whether a 'break' in a piece of code leaves what is around it, and not a loop inside. */
+    bool hasBreak (const Node* code);
 
     /** Whether the code after the last statement of a 'case' is never reached. */
     bool leavesCase (const Node* body);

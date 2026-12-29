@@ -365,8 +365,9 @@ are from C++ and Java.
   happen. The prover knows the new length after each of them, and the elements where that is simple.
 - `slice` gives a `const T[]&`, with the rules for a reference: the array cannot change while the slice is still used.
   So the pointers that are wrong after a `push_back` in C++ do not exist here.
-- A slice does not keep its array. So it cannot be returned, become a field, or be what a field with `&` refers to. It
-  can be a name, an argument, or what a loop goes through.
+- A slice does not keep its array. So it cannot be returned, become a field or an element, or be what a field with `&`
+  refers to. It can be a name, an argument, or what a loop goes through. If the result of a function can keep an
+  argument, that argument cannot be a slice.
 - `values[0]` and `values[values.length - 1]` are the first and the last element, without functions of their own.
 - What takes a function waits for lambdas. The rest does not.
 - `insert`, `removeRange` and `resize` need the names of their arguments. `swap (i, j)` does not, since the order does not

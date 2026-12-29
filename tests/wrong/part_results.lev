@@ -1,0 +1,51 @@
+/// The result of a function can keep an argument, but a part of an array does not keep the array.
+class Box
+{
+    const int64[] data
+}
+
+class PartResults
+{
+    static Box wrap (const int64[] data)
+    {
+        return Box (data: data)
+    }
+
+    static Box[] wrapAll (const int64[] data)
+    {
+        return [Box (data: data)]
+    }
+
+    static int64[] same (const int64[] data)
+    {
+        return data
+    }
+
+    static int64[] ofField ()
+    {
+        const int64[] a = [1]
+        return PartResults.wrap (a.slice (from: 0, to: 1)).data
+    }
+
+    static int64[] ofLoop ()
+    {
+        const int64[] a = [1]
+        for (const Box box in PartResults.wrapAll (a.slice (from: 0, to: 1)))
+        {
+            return box.data
+        }
+        return PartResults.wrapAll (a.slice (from: 0, to: 1))[0].data
+    }
+
+    static void main ()
+    {
+        int64[] a = [1, 2]
+        const int64[] s = a.slice (from: 0, to: 2)
+        for (const int64 x in PartResults.same (s.slice (from: 0, to: 2)))
+        {
+            a = [3]
+            print (x)
+        }
+        print (PartResults.ofField ()[0], PartResults.ofLoop ()[0])
+    }
+}

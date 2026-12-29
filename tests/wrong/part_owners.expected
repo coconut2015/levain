@@ -1,0 +1,6 @@
+part_owners.lev:12:19: error: 'a' has these elements, and nothing else can keep a part of it; use 'copy'
+part_owners.lev:19:36: error: 'a' has these elements, and nothing else can keep a part of it; use 'copy'
+part_owners.lev:26:24: error: 'a' has these elements, and nothing else can keep a part of it; use 'copy'
+part_owners.lev:27:22: error: 'a' has these elements, and nothing else can keep a part of it; use 'copy'
+part_owners.lev:28:43: error: 'a' has these elements, and nothing else can keep a part of it; use 'copy'
+part_owners.lev:29:34: error: 'a' has these elements, and nothing else can keep a part of it; use 'copy'
