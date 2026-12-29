@@ -242,8 +242,23 @@ finally
 }
 ```
 
-**Proposed:** conditions are always in parentheses, so a long one can be broken anywhere. Braces are
-always there, as today.
+**Decided: the parentheses are mandatory** for `if`, `while`, `for`, `switch` and `catch`. Without them it is
+an error, also when the condition fits on one line. Inside of them a line can be broken anywhere, with
+`and` and `or` at the start of the new line:
+
+```
+if (account.balance >= amount
+    and account.isActive ()
+    and not account.isLocked ())
+{
+    ...
+}
+```
+
+Braces are mandatory too, as today, also around a single statement. Contracts have no parentheses. A long
+one is split into several, or gets parentheses of its own.
+
+**Proposed:**
 
 - `a..b` is a range without `b`, as today. A `for` goes through a slice or a range. Classes that hold
   others come with templates.
