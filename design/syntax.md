@@ -107,8 +107,8 @@ C++ and Java.
 - **Decided:** each declaration has its type. There is no `auto`: AI writes the type, and a reviewer never
   has to look it up.
 - `void` is the result of a function that has none.
-- **`T[]` is called an array.** The documents of today say slice, but that is a view of another array in Go
-  and Rust, and a `T[]` owns its elements.
+- **Decided:** a `T[]` is called an array, not a slice as in the documents of today. A slice is a view of
+  another array in Go and Rust, and a `T[]` owns its elements.
 
 ### Text
 
