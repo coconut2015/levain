@@ -775,14 +775,32 @@ allocates nothing. Classes have no `==`.
 `0 <= x and x < 3`. In C++ the short form is accepted, but compares the result of `0 <= x` with 3, so it is
 always true. The same holds for `a == b == c`. The error says how to write it.
 
-**Proposed:** bit operations are new: `a & b`, `a | b`, `a ^ b`, `~a`, `a << n`, `a >> n`.
+**Decided: bit operations work on all integers**, signed and unsigned: `a & b`, `a | b`, `a ^ b`, `~a`, `a << n`,
+`a >> n`. Negative numbers are in two's complement.
 
-- They are for unsigned integers only. `<<` drops the bits that do not fit. Shifting by the width or
-  more is a fault.
-- Mixed with other operators they need parentheses: `(a & b) == c`. In C++, `a & b == c` means `a & (b
-  == c)`.
-- `&` in front of an argument is a mark, and between two values it is an operation. The parser can
-  always tell.
+**Proposed:** their limits. `x` is an `int64` if nothing else is said, and `MIN` is its lowest value.
+
+| Case | Result |
+|---|---|
+| Type of the result | always the type of `a`, also for small ones. C++ makes an `int` of them |
+| `a & b` with two types | an error, since there are no implicit conversions |
+| `n` is 0 | `a` |
+| `n` is negative, or the width of `a` or more, as in `x << 64` | a fault. In C++ it is undefined |
+| `a << n` | bits that do not fit are dropped, and it is no fault: `x << 63` is `MIN` for 1 and for 3 |
+| `uint8 (200) << 1` | 144, since it stays a `uint8`. In C++ it is 400 |
+| `~uint8 (0)` | 255. In C++ it is -1 |
+| `a >> n`, unsigned | filled with 0 |
+| `a >> n`, signed | filled with the sign, so it rounds down: `-7 >> 1` is -4, but `-7 / 2` is -3 |
+| `-1 >> 63` and `MIN >> 63` | -1 |
+| `x & 15` | from 0 to 15, also if `x` is negative. The prover knows this |
+
+- **Only the bit operations drop bits.** Arithmetic next to them is a fault if it overflows, as everywhere. So
+  `x & (-x)` is a fault for `MIN`, since `-MIN` does not fit. `x & int64.wrappingSub (0, x)` works for each
+  value.
+- Mixed with other operators they need parentheses: `(a & b) == c`. In C++, `a & b == c` means
+  `a & (b == c)`.
+- `&` in front of an argument is a mark, and between two values it is an operation. The parser can always tell.
+- The prover knows simple facts, as for `x & 15`. What it does not know is checked at run time.
 
 Functions that wrap around are `int64.wrappingAdd (a, b)` and so on, and `int8.truncate (x)` takes the
 lowest bits. `int64 (x)` converts and checks, as today.
