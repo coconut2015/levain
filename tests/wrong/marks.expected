@@ -1,9 +1,9 @@
-marks.lev:16:17: error: 'grow' can change this, so write 'mut' in front of it
-marks.lev:17:32: error: 'grow' does not change this, so leave out 'mut'
-marks.lev:18:21: error: 'fixed' cannot change; declare it with 'let mut'
-marks.lev:19:17: error: 'grow' can change this, so write 'mut' in front of it
-marks.lev:20:12: error: 'append' can change this, so write 'mut' in front of it
-marks.lev:21:28: error: 'append' does not change this, so leave out 'mut'
-marks.lev:22:15: error: 'print' does not change this, so leave out 'mut'
-marks.lev:23:24: error: 'f64' does not change this, so leave out 'mut'
-marks.lev:24:24: error: 'Box' does not change this, so leave out 'mut'
+marks.lev:16:17: error: 'grow' can change this, so write '&' in front of it
+marks.lev:17:26: error: 'grow' does not change this, so leave out '&'
+marks.lev:18:18: error: 'fixed' cannot change; declare it with 'let mut'
+marks.lev:19:17: error: 'grow' can change this, so write '&' in front of it
+marks.lev:20:12: error: 'append' can change this, so write '&' in front of it
+marks.lev:21:22: error: 'append' does not change this, so leave out '&'
+marks.lev:22:12: error: 'print' does not change this, so leave out '&'
+marks.lev:23:21: error: 'f64' does not change this, so leave out '&'
+marks.lev:24:21: error: 'Box' does not change this, so leave out '&'

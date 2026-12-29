@@ -52,6 +52,6 @@ fn find(values: [i64], wanted: i64) -> i64?
 fn main()
 {
     let mut values = [5, 3, 9, -2]
-    sort(mut values)
+    sort(&values)
     print(values[0])
 }

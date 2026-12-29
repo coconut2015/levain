@@ -42,7 +42,7 @@ namespace levain
         }
         if (node->isMarked)
         {
-            out << " (mut)";
+            out << " (&)";
         }
         out << '\n';
         for (const Node* child = node->firstChild; child != nullptr; child = child->next)

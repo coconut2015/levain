@@ -30,7 +30,7 @@ fn evens(limit: i64) -> [i64]
     {
         if n % 2 == 0
         {
-            append(mut found, n)
+            append(&found, n)
         }
     }
     return found

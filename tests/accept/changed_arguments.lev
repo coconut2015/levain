@@ -1,0 +1,6 @@
+fn main()
+{
+    transfer(from: &ada, to: &banks[0].accounts[i], amount: 30)
+    sort(&values)
+    let next = 1 + step(&counter, by: 2)
+}

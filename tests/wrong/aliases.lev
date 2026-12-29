@@ -8,8 +8,8 @@ fn f(values: [i64], mine: mut [i64]) -> [i64]
     let mut a = values
     let mut b = copy(values)
     let c = b
-    change(first: mut b, second: b)
-    change(first: mut values, second: b)
+    change(first: &b, second: b)
+    change(first: &values, second: b)
     return mine
 }
 
@@ -29,7 +29,7 @@ fn swap(left: mut i64, right: mut i64)
 fn g()
 {
     let mut n = 1
-    swap(left: mut n, right: mut n)
+    swap(left: &n, right: &n)
     for value in [1, 2]
     {
         print(value)

@@ -9,9 +9,9 @@ File
         Call
           Name transfer
           Argument from
-            Name ada (mut)
+            Name ada (&)
           Argument to
-            Index (mut)
+            Index (&)
               Member accounts
                 Index
                   Name banks
@@ -22,12 +22,12 @@ File
       CallStatement
         Call
           Name sort
-          Name values (mut)
+          Name values (&)
       Let next
         Binary +
           Number 1
           Call
             Name step
-            Name counter (mut)
+            Name counter (&)
             Argument by
               Number 2

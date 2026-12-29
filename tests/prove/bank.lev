@@ -22,6 +22,6 @@ fn main()
 {
     let mut ada = Account(id: 1, balance: 100)
     let mut bob = Account(id: 2, balance: 5)
-    transfer(from: mut ada, to: mut bob, amount: 30)
-    transfer(from: mut bob, to: mut ada, amount: 35)
+    transfer(from: &ada, to: &bob, amount: 30)
+    transfer(from: &bob, to: &ada, amount: 35)
 }

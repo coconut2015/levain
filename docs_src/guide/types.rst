@@ -61,7 +61,7 @@ Slices
 
    let mut values = [3, 1, 2]
    values[0] = 5
-   append(mut values, 4)
+   append(&values, 4)
 
 A slice that can change belongs to one variable. Another name for its elements is
 an error, and ``copy(values)`` makes a slice of its own. So no change ever

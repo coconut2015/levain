@@ -36,10 +36,10 @@ up:
 
 .. code-block:: levain
 
-   transfer(from: mut ada, to: mut bob, amount: 30)
+   transfer(from: &ada, to: &bob, amount: 30)
 
-``mut`` in the call shows which arguments it can change, so nobody has to look up
-the function. Leaving it out is an error, and so is writing it where nothing
+``&`` in the call shows which arguments it can change, so nobody has to look up
+the function. It is not a pointer. Leaving it out is an error, and so is writing it where nothing
 changes. A variable that already has the name of the parameter needs no name.
 
 Variables

@@ -14,9 +14,9 @@ fn f(n: i64) -> i64
     requires noisy() == 1
 {
     let mut counter = n
-    let a = next(mut counter) + counter
+    let a = next(&counter) + counter
     let b = noisy() + noisy()
-    let c = next(mut counter)
+    let c = next(&counter)
     return a + b + c
 }
 

@@ -1,6 +1,0 @@
-fn main()
-{
-    transfer(from: mut ada, to: mut banks[0].accounts[i], amount: 30)
-    sort(mut values)
-    let next = 1 + step(mut counter, by: 2)
-}

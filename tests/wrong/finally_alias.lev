@@ -43,7 +43,7 @@ fn appended() -> [i64]
     }
     finally
     {
-        append(mut values, 2)
+        append(&values, 2)
     }
 }
 
@@ -56,7 +56,7 @@ fn called() -> [i64]
     }
     finally
     {
-        change(mut values)
+        change(&values)
     }
 }
 

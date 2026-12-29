@@ -8,7 +8,7 @@ fn add_squares(numbers: mut [i64], count: i64)
 {
     for i in 0..count
     {
-        append(mut numbers, i * i)
+        append(&numbers, i * i)
     }
 }
 
@@ -20,7 +20,7 @@ fn primes(limit: i64) -> [i64]
     {
         if not exists p in found: candidate % p == 0
         {
-            append(mut found, candidate)
+            append(&found, candidate)
         }
     }
     return found
@@ -29,13 +29,13 @@ fn primes(limit: i64) -> [i64]
 fn main()
 {
     let mut numbers = [7]
-    add_squares(mut numbers, count: 1000)
+    add_squares(&numbers, count: 1000)
     print(numbers.length, numbers[0], numbers[1000])
 
     // an element of the slice itself, while the slice moves
     for i in 0..100
     {
-        append(mut numbers, numbers[0])
+        append(&numbers, numbers[0])
     }
     print(numbers[1100])
 
@@ -46,7 +46,7 @@ fn main()
     }
 
     let mut bag = Bag(items: [])
-    add_squares(mut bag.items, count: 20)
+    add_squares(&bag.items, count: 20)
     print(bag.items.length)
 
     let mut words: [str] = []
@@ -56,7 +56,7 @@ fn main()
         for i in 0..3
         {
             word = word + "b"
-            append(mut words, promote(word))
+            append(&words, promote(word))
         }
         print(memory_used() > 0)
     }

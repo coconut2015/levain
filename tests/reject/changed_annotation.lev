@@ -1,0 +1,6 @@
+fn main()
+{
+    @context(limit: &64MB)
+    {
+    }
+}

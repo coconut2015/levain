@@ -24,17 +24,17 @@ fn main()
 {
     let mut ada = Account(id: 1, owner: "Ada", balance: 100)
     let mut bob = Account(id: 2, owner: "Bob", balance: 5)
-    transfer(from: mut ada, to: mut bob, amount: 30)
+    transfer(from: &ada, to: &bob, amount: 30)
     print(ada.owner, ada.balance)
     print(bob.owner, bob.balance)
 
     let mut accounts = [ada, bob]
-    transfer(from: mut accounts[0], to: mut accounts[1], amount: 70)
+    transfer(from: &accounts[0], to: &accounts[1], amount: 70)
     for account in accounts
     {
         print(account.id, account.balance)
     }
     // a copy of a struct does not change with the original
     print(ada.balance)
-    transfer(from: mut accounts[1], to: mut accounts[1], amount: 1)
+    transfer(from: &accounts[1], to: &accounts[1], amount: 1)
 }

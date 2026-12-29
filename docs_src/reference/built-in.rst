@@ -20,7 +20,7 @@ Functions
      - ``a + b``, which wraps around. Also ``wrapping_sub`` and ``wrapping_mul``.
    * - ``array(count, value)``
      - A slice with ``count`` times the same value
-   * - ``append(mut slice, value)``
+   * - ``append(&slice, value)``
      - Makes a slice longer. The slice has to be a ``mut`` variable.
    * - ``copy(x)``
      - A copy of a value and everything that it points to

@@ -77,6 +77,7 @@ namespace levain
             AND [[cookcc::token_name ("'and'")]],
             OR [[cookcc::token_name ("'or'")]],
             NOT [[cookcc::token_name ("'not'")]],
+            AMPERSAND [[cookcc::token_name ("'&'")]],
             TRUE [[cookcc::token_name ("'true'")]],
             FALSE [[cookcc::token_name ("'false'")]],
             NONE [[cookcc::token_name ("'none'")]],
@@ -165,6 +166,7 @@ namespace levain
         [[cookcc::lex ("'/='", token = DIV_ASSIGN, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("'%='", token = MOD_ASSIGN, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("'='", token = ASSIGN, state = "INITIAL,NESTED")]]
+        [[cookcc::lex ("'&'", token = AMPERSAND, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("'..'", token = DOT_DOT, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("'+'", token = ADD, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("'-'", token = SUB, state = "INITIAL,NESTED")]]
@@ -993,8 +995,8 @@ namespace levain
             return node (NodeKind::Argument, name, {value});
         }
 
-        // only a call can change an argument, so arrays and annotations have no 'mut'
-        [[cookcc::rule (call_argument, "MUT expr", args = 2)]]
+        // only a call can change an argument, so arrays and annotations have no '&'
+        [[cookcc::rule (call_argument, "AMPERSAND postfix", args = 2)]]
         Node*
         changedArgument (Node* value)
         {
@@ -1002,7 +1004,7 @@ namespace levain
             return value;
         }
 
-        [[cookcc::rule (call_argument, "NAME ':' MUT expr", args = (1, 4))]]
+        [[cookcc::rule (call_argument, "NAME ':' AMPERSAND postfix", args = (1, 4))]]
         Node*
         changedArgument (Lexeme name, Node* value)
         {

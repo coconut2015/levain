@@ -1,5 +1,5 @@
 fn main()
 {
     let mut n = 1
-    let values = [n, mut n]
+    let values = [n, &n]
 }
