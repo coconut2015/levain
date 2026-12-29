@@ -221,7 +221,7 @@ become a fact that is written down. These are all of them:
 | Errors that it can raise | `fails only`, `try` |
 | Whether it allocates | `never allocates`, and which proved contracts stay |
 | Whether it prints | contracts, and the order of effects |
-| Whether it can change the length of each `mut` slice | the prover |
+| Whether it can change the length of each array that is not `const` | the prover |
 | Whether its result depends on more than its arguments, such as `memory_used()` | the prover |
 | Whether it may run forever (`while`, recursion) | which proved contracts stay |
 | Whether a check in it, or in what it calls, is not proved | `never faults` |
@@ -244,7 +244,7 @@ stays necessary. A written contract also keeps a change of the body from breakin
 the compiler can propose which facts of a public function to write down.
 
 For a class it is its public fields with their types and positions, its size and alignment, and whether
-it holds pointers or slices. The compiler of another module needs the numbers to store an object. For a
+it holds pointers or arrays. The compiler of another module needs the numbers to store an object. For a
 constant it is its value.
 
 The interface of a module is all of this for what is public. It has a **hash**, which covers all of the
@@ -504,7 +504,7 @@ What stays the same in both builds:
 - The library checks its own `requires`, since that is about the caller.
 - An error that the interface does not mention becomes a fault at the border.
 
-Some facts cannot be checked from the outside: whether a function keeps a slice that it was given,
+Some facts cannot be checked from the outside: whether a function keeps an array that it was given,
 whether it always returns, or whether the same arguments give the same result. There the user relies on
 the maker in any case. And **none of this is protection against a library that means harm**: it runs in
 the same process and can do anything. The hash in the module file only makes sure that it is the library
@@ -522,7 +522,7 @@ that was chosen.
 - **A better contract is a new hash**, even when old callers would be fine with it. Deciding that a
   contract is only weaker or stronger is a question for Z3, and can come later.
 - **One build for each platform.**
-- **The library also has functions that copy and promote** each public class with private slices or
+- **The library also has functions that copy and promote** each public class with private arrays or
   text. The user cannot see those fields, so only the library can do it. The compiler makes them.
 
 ## 8. Libraries in C

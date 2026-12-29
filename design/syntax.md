@@ -92,6 +92,8 @@ capital first is a type, as `T` and `Account`.
   accounts`.
 - Each declaration has its type. There is no `auto`, so a reviewer never has to work one out.
 - `void` is the result of a function that has none.
+- **`T[]` is called an array.** The documents of today say slice, but that is a view of another array in Go
+  and Rust, and a `T[]` owns its elements.
 
 ### Text
 
@@ -127,7 +129,7 @@ Nothing can be changed in two ways at once, so `ada.transferTo (&ada, 30)` is an
   may change it.
 - **Passing never copies.** A small value goes in a register, but that cannot be seen. So a number
   without `const` changes the variable of the caller, unlike in C++.
-- **`const` covers everything that an object owns**, also the elements of its slices. In C++, a `const`
+- **`const` covers everything that an object owns**, also the elements of its arrays. In C++, a `const`
   method can hand out a reference that changes what the object points to. Here that is an error.
 - **Storing makes an object of its own.** After `Account b = copy (a)`, a change of `b` never shows in
   `a`. For a class, `copy` has to be written if one of the two can change. Numbers, bools, enums and
@@ -286,7 +288,7 @@ work out which change comes first. The header of a `for` is the one place with t
 
 **Proposed:**
 
-- `for (... in ...)` goes through a slice. Classes that hold others come with templates.
+- `for (... in ...)` goes through an array. Classes that hold others come with templates.
 - `value in values` goes through all of `values`, so it is only for contracts. Code calls
   `values.contains (value)`.
 - `a > b ? a : b` is new. Both sides have the same type, and there is no `?:` inside of another one. It
@@ -551,7 +553,7 @@ template <T, const int64 SIZE>
 public static T sum (const T[SIZE] values)
 ```
 
-`T[SIZE]` is new: a slice whose length is a part of its type. So it needs no memory of a context, and
+`T[SIZE]` is new: an array whose length is a part of its type. So it needs no memory of a context, and
 `SIZE` follows from the argument. The length of a `T[]` is only known when the program runs.
 
 - Each type that is used gets its own code, as in C++.
