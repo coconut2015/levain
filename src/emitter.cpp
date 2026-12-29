@@ -545,9 +545,10 @@ namespace levain
                 const Symbol* symbol = node->symbol;
                 // an object is not copied, unless it is a part of something without a name
                 bool isPart = !symbol->isMutable && getRoot (node->lastChild) != nullptr;
-                line ((symbol->isMutable ? "" : "const ") + typeOf (symbol->type) +
-                      (isPart && isLarge (symbol->type) ? "&" : "") + " v_" + symbol->name + " = " +
-                      value (node->lastChild, symbol->type) + ";");
+                bool isReference = (isPart && isLarge (symbol->type)) || symbol->isBorrowed;
+                line ((symbol->isMutable || symbol->isHandedOver ? "" : "const ") +
+                      typeOf (symbol->type) + (isReference ? "&" : "") + " v_" + symbol->name +
+                      " = " + value (node->lastChild, symbol->type) + ";");
             }
 
             void
@@ -1035,7 +1036,8 @@ namespace levain
                     return nameOf (node->symbol) + " ()";
                 }
                 std::string name = "v_" + node->symbol->name;
-                return node->present ? "(*" + name + ")" : name;
+                name = node->present ? "(*" + name + ")" : name;
+                return node->isLastUse ? "std::move (" + name + ")" : name;
             }
 
             std::string
@@ -1047,10 +1049,17 @@ namespace levain
                     return "lv::Slice<" + element + "> (" + context (node->context) + ")";
                 }
                 std::string elements;
+                bool isLiteral = true;
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
+                    isLiteral = isLiteral && child->kind == NodeKind::String;
                     elements += (elements.empty () ? "" : ", ") +
                                 value (child, node->type->element);
+                }
+                if (holdsPointers (node->type->element) && !isLiteral)
+                {
+                    return "lv::Array<" + element + "> {" + context (node->context) + ", " +
+                           lineOf (node) + ", " + elements + "}.slice";
                 }
                 return "lv::array<" + element + "> (" + context (node->context) + ", {" + elements +
                        "}, " + lineOf (node) + ")";

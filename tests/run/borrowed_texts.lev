@@ -1,0 +1,164 @@
+/// A name for a text does not count it if somebody else keeps it, and hands it over when it is used
+/// for the last time. None of that may change what a program does.
+class Item
+{
+    String name
+    const String group
+
+    const Item& self () const
+    {
+        return this
+    }
+}
+
+class Queue
+{
+    Item[] items
+}
+
+class Editor
+{
+    Queue& queue
+
+    void rename ()
+        requires this.queue.items.length > 0
+    {
+        this.queue.items[0].name = "edited"
+    }
+}
+
+class BorrowedTexts
+{
+    static const String text (const String part)
+    {
+        return String.concat (part, "!")
+    }
+
+    static Item item (const String part)
+    {
+        const String name = BorrowedTexts.text (part)
+        const String group = BorrowedTexts.text (name)
+        return Item (name: name, group: group)
+    }
+
+    static void rename (Item item)
+    {
+        const String before = item.name
+        item.name = "renamed"
+        print (before, item.name)
+    }
+
+    static void renameAll (Item[] items)
+    {
+        for (Item& item in items)
+        {
+            const String before = item.name
+            item.name = "all"
+            print (before)
+        }
+    }
+
+    /// The name of the item is used longer than the name for the item.
+    static void throughANameForAPart ()
+    {
+        Item[] items = [BorrowedTexts.item ("part")]
+        const Item first = items[0].self ()
+        const String name = first.name
+        const String same = items[0].self ().name
+        items[0] = BorrowedTexts.item ("other")
+        print (name, same, items[0].name)
+    }
+
+    static void throughALoop ()
+    {
+        Item[] items = [BorrowedTexts.item ("loop")]
+        const String name = items[0].name
+        for (Item& each in items)
+        {
+            each.name = "changed"
+        }
+        print (name, items[0].name)
+        const String second = items[0].group
+        BorrowedTexts.renameAll (&items)
+        print (second)
+    }
+
+    static void throughAnEditor ()
+    {
+        Queue queue = Queue (items: [BorrowedTexts.item ("queue")])
+        const String name = queue.items[0].name
+        Editor editor = Editor (queue: &queue)
+        editor.rename ()
+        print (name, queue.items[0].name)
+    }
+
+    static void swap ()
+    {
+        String[] names = [BorrowedTexts.text ("a"), BorrowedTexts.text ("b")]
+        for (int64 i = 0; i < 3; ++i)
+        {
+            const String name = names[0]
+            names[0] = names[1]
+            names[1] = name
+        }
+        print (names[0], names[1])
+    }
+
+    static void lastUse ()
+    {
+        const String name = BorrowedTexts.text ("last")
+        print (name)
+        String[] names = []
+        names.append (name)
+        names[0] = "gone"
+        for (int64 i = 0; i < 2; ++i)
+        {
+            const String each = names[0]
+            names.append (each)
+            names[0] = BorrowedTexts.text (each)
+        }
+        print (names[0], names[1], names[2])
+        String kept = BorrowedTexts.text ("kept")
+        const String second = kept
+        const String third = second
+        kept = "new"
+        names = [second, third, kept]
+        print (names[0], names[1], names[2])
+        const String many = BorrowedTexts.text ("many")
+        for (int64 i = 0; i < 2; ++i)
+        {
+            names.append (many)
+        }
+        print (names[3], names[4])
+    }
+
+    static void inAFinally ()
+    {
+        String[] names = [BorrowedTexts.text ("finally")]
+        try
+        {
+            const String name = names[0]
+            print (name)
+            return
+        }
+        finally
+        {
+            const String name2 = names[0]
+            names[0] = "x"
+            print (name2)
+        }
+    }
+
+    static void main ()
+    {
+        Item item = BorrowedTexts.item ("item")
+        BorrowedTexts.rename (&item)
+        print (item.group)
+        BorrowedTexts.throughANameForAPart ()
+        BorrowedTexts.throughALoop ()
+        BorrowedTexts.throughAnEditor ()
+        BorrowedTexts.swap ()
+        BorrowedTexts.lastUse ()
+        BorrowedTexts.inAFinally ()
+    }
+}

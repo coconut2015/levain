@@ -370,6 +370,7 @@ namespace
             return 0;
         }
 
+        levain::findBorrows (program);
         std::string code = levain::emit (program, path, !options.isRelease);
         if (command == "emit")
         {

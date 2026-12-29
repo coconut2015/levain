@@ -311,6 +311,9 @@ the end of the block.
 - **Parameters and elements of a loop do not count.** They are C++ references, which is safe since nothing changes while
   another name for it is used. Only a text can be replaced while a function still reads it, through another argument.
   Then the call keeps it.
+- **A name that only looks at a text borrows it.** `const String name = item.name` does not count if nothing can change
+  `item` until the end of the block. Rust checks the same, but there people have to write it.
+- **The last use of a name hands its text over**, as in `names[j] = name`.
 - **At the end of a `@context` block**, what its variables have is not freed one by one.
 - It never depends on a proof.
 - There are no cycles, since an object cannot refer to one that can change and that is kept. What brings them
@@ -324,14 +327,13 @@ too early. With counters this is a property of two C++ classes. The measurements
 |---|---|---|
 | Report of 300,000 accounts | 0.07 s, 48 MB | 0.09 s, 31 MB |
 | Replacing the text of an object 20 million times | 0.06 s, 1223 MB | 0.08 s, 1 MB |
-| Reading 100 million objects with texts | 0.14 s | 0.16 s |
-| Swapping texts in an array 100 million times | 0.26 s | 0.3 to 0.9 s |
+| Reading 100 million objects with texts | 0.14 s | 0.14 s |
+| Swapping texts in an array 100 million times | 0.26 s | 0.28 s |
 | 2000 contexts with 5000 texts each | 0.02 s | 0.04 s |
 | Prime numbers, with arrays only | 0.04 s | 0.04 s |
 
-The times are the best of five runs, except for swapping, which varies a lot. **Next:** not to count where the compiler
-knows that it is not needed, as for a name that only reads a text which nothing replaces meanwhile, and for the last use
-of a name, which can hand the text over.
+Without borrowing and handing over, reading took 0.17 s and swapping up to 0.9 s. Most of what is left is the time to
+free memory, which did not happen before.
 
 ### What an array can do
 
