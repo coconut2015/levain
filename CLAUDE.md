@@ -1,0 +1,56 @@
+# Working on Levain
+
+Levain is a language for code that AI writes and people review. `README.md` says how to build and
+test it, and `docs_src/` describes the language as it is now. This file has what they do not: the
+rules for changes, and where the language is going.
+
+## Map
+
+| File | What it does |
+|---|---|
+| `src/grammar.hpp` | Lexer and parser, as a class for cookcc-cpp. `src/levain_parser.hpp` is generated. |
+| `src/type_checker.cpp` | Names, types, one owner for slices that change, and the escape check |
+| `src/effect_checker.cpp` | Which errors a function can raise, `fails only`, `never` |
+| `src/prover.cpp` | Turns checks into questions for Z3 |
+| `src/emitter.cpp` | Writes C++ |
+| `runtime/levain_runtime.hpp` | What the generated C++ needs, on CookMem |
+
+## Rules that must hold
+
+- **A program does the same with and without proofs**, and in debug and release builds. A proof only
+  removes a check that can never fail. Everything else is still checked at run time.
+- **When in doubt, the prover says "not proved"** and the checker says no. A program that is rejected
+  is an annoyance; a wrong proof is a bug that nobody sees.
+- **The prover treats slices as plain values.** That is right only because a slice that can change has
+  one name. A new feature that allows a second name breaks the proofs.
+- **Nothing outlives its `@context` block** without `promote`.
+- The parser uses `ecs` tables: the compressed ones of CookCC 1.0 make parsers from cookcc-cpp loop
+  forever.
+
+## Decisions about the language
+
+- One statement on each line, also in examples. Opening braces go on their own line.
+- The compiler infers facts, and people write limits. So errors are never declared, but `fails only`
+  enforces them.
+- Tedious to write is fine, since AI writes it. Tedious to read is not.
+- No implicit conversions, not even safe ones. No null. No preprocessor.
+- Errors are expected and can be caught. Faults are mistakes and end the task.
+- Lambdas are one expression. Longer ones are named local functions.
+
+## Tests
+
+Every change to the language needs programs in `tests/`: one that works in `run/`, and one for each new
+mistake in `wrong/`. A change to the prover also needs programs in `prove/` that it must *not* prove.
+Look at the difference after `LEVAIN_UPDATE_GOLDEN=1`; do not just accept it.
+
+## Next
+
+1. A review for soundness by another model, before the language grows
+2. Generics and proved specialization (`specialize sum<i32>` with `proves same_as sum`)
+3. Modules
+4. Going over a context limit as an error that can be caught
+5. Tasks that share nothing: each has its own context, and sending a value hands over its memory
+6. Platform settings (`@config`, `@when`) and `@asm`, which are parsed but not supported
+7. Code queries: the compiler answers questions such as who calls a function
+
+Not designed yet: changing cyclic data safely, freeing one object early, and interfaces.
