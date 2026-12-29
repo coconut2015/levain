@@ -782,7 +782,7 @@ Most of this table is so today. `a` and `b` are the two sides:
   `a * b + c` with one rounding, and never changes the order of a sum. Both can be asked for: a function such as
   `float32.multiplyAdd (a, b, c)`, and SIMD types.
 
-**Proposed**, since calculations for AI need it:
+**Decided**, since calculations for AI need it:
 
 - `int8.saturatingAdd (a, b)` and the like, which stop at the highest and lowest value: 127 for 100 + 100.
 - `float16` and `bfloat16`, with the same rules.
