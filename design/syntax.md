@@ -590,8 +590,7 @@ in it later from inside a `@context` block has to be promoted, as for any variab
 - The first call allocates, so none of them can be used where memory is not allowed.
 
 Threads can share one that is `const` without locks once it is made. **Open:** how they share one that changes. All of
-them use the same object, so each use needs a lock, and it has to be clear how long a thread holds it. The global context
-also needs one for each allocation, or a part of its own for each singleton.
+them use the same object, so each use needs a lock, and it has to be clear how long a thread holds it.
 
 ### Inheritance
 
@@ -1460,8 +1459,14 @@ has its own tables, so its parser has to show it again before any program is cha
   - Rounding is always written, as in `Decimal.divide (a, b, places: 2, rounding: HalfEven)`.
   - Formulas with money are the best reason to allow operators for number types of the standard library. That is
     still open, as for `int128`.
-- Threads, and with them singletons that change and are used by several threads. They allocate in the global context, also
-  when an array in one grows, so that context needs a lock.
+- Threads, and with them singletons that change and are used by several threads.
+- **Decided: the global context gets a synchronized pool**, since each thread can allocate in it, for a singleton and
+  for an array that grows in one. All other contexts belong to one thread and stay without locks. This is a new feature
+  of CookMem, as an option for a context, because CookMem has none that threads can share. It is only needed once there
+  are threads.
+
+  The lock of the pool does not protect the counters of texts and arrays in that context. They would have to be atomic
+  there, or threads get a copy of what they read. That is open.
 - Calling C
 - Building with measured branches, as GCC and Clang can do, in place of writing in the source how likely a branch
   is
