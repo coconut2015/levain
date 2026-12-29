@@ -112,7 +112,7 @@ C++ and Java.
 `copy`. `StringBuilder` is for text that is put together piece by piece:
 
 ```
-StringBuilder builder = StringBuilder.create ()
+StringBuilder builder = StringBuilder ()
 for (const String line in lines)
 {
     builder.append (line)
@@ -266,12 +266,43 @@ The `&` after a type is only for results. A parameter does not need it, since `c
 
 **Proposed:**
 
-- **An object is made with all of its fields**: `Account (id: 1, balance: 100)`. There are no
-  constructors. Where rules are needed, a static function has a name that says what it does, as
-  `Vault.open (1)`.
 - **There are no destructors.** Memory goes with its `@context`, and the rest is closed as described below.
 - `static const` makes a constant of a class, and it is written without the class inside of it. A
   `static` field without `const` would be a global variable, and is an error.
+
+### Making objects
+
+**Decided:** a class can have constructors, as in C++:
+
+```
+public class MyButton : Widget
+{
+    const String text
+
+    public MyButton (const String text) : Widget (width: 100, height: 20)
+    {
+        this.text = text
+    }
+}
+```
+
+```
+MyButton button = MyButton (text: "OK")
+```
+
+So the base class sets its own fields, also those that are private in another module.
+
+**Proposed:**
+
+- There is no `new`, since an object is a value and not a pointer.
+- **Each field is set exactly once before `this` is used for anything else.** Otherwise it is an error, so no
+  half-finished object is ever seen.
+- A constructor of a class with `virtual` functions cannot call them, since the class that inherits has not set
+  its own fields yet. In C++ this calls the function of the wrong class.
+- A constructor can have contracts and raise errors: `File file = try File ("data.txt")`.
+- **A class without a constructor** is made with all of its fields by name: `Account (id: 1, balance: 100)`. A
+  missing one is an error. Only code that can see all of the fields can do that.
+- A static function such as `File.open` can make objects too, where a name says more.
 
 ### Closing
 
@@ -996,8 +1027,7 @@ has its own tables, so its parser has to show it again before any program is cha
 ## Not designed yet
 
 - Arrays of objects that have to be closed
-- What a GUI needs beyond inheritance: how a class makes an object whose base class has private fields in
-  another module, how an override calls the function that it replaces, whether there is `protected`, and how
+- What a GUI needs beyond inheritance: how an override calls the function that it replaces, whether there is `protected`, and how
   a widget refers to its parent, which is a case for handles
 - How a template asks for an interface, such as a `T` that is `Comparable`
 - Handles, for graphs and objects that others also refer to
@@ -1020,7 +1050,7 @@ has its own tables, so its parser has to show it again before any program is cha
 
 ## Questions
 
-1. **Is everything that is marked as proposed right?** The largest one is that there are no constructors.
+1. **Is everything that is marked as proposed right?**
 2. **Can a loop change the elements?** `for (Account account in accounts)` could mean that, since there
    is no `const`. *Recommended: yes, with `&accounts` in the loop, as in a call, and nothing else can
    use `accounts` inside. Until then `const` is required.*
