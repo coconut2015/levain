@@ -18,6 +18,7 @@ is now. This file has what they do not: the rules for changes, and where the lan
 | `src/prover.cpp` | Turns checks into questions for Z3 |
 | `src/emitter.cpp` | Writes C++ |
 | `runtime/levain_runtime.hpp` | What the generated C++ needs, on CookMem |
+| `runtime/levain_float.hpp` | `float16` and `bfloat16`, also for the literals in the compiler |
 
 ## Rules that must hold
 
@@ -60,7 +61,8 @@ Look at the difference after `LEVAIN_UPDATE_GOLDEN=1`; do not just accept it.
 The steps at the end of `design/syntax.md`, and those of `design/modules.md` within them. The first
 five are done: the new form of what exists, facts in place of bodies, passing without copies, freeing
 single objects with counted references, and `?:`, bit operations, `enum`, `switch` and what arrays can do.
-Singletons are done too, but for closing them, which comes with `Closeable`. Next are `float16`, and then modules.
+Singletons are done too, but for closing them, which comes with `Closeable`, and so are `float16` and `bfloat16`.
+Next are modules.
 
 After them:
 

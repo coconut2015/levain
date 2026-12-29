@@ -205,7 +205,7 @@ namespace levain
                     case TypeKind::Enum:
                         return "Int";
                     case TypeKind::Float:
-                        return type->bits == 32 ? "F32" : "F64";
+                        return type->name == "bfloat16" ? "B16" : "F" + std::to_string (type->bits);
                     case TypeKind::Str:
                         return "Str";
                     case TypeKind::Class:
@@ -310,6 +310,8 @@ namespace levain
             declareTypes ()
             {
                 m_types = "(declare-sort Str 0)\n"
+                          "(declare-sort F16 0)\n"
+                          "(declare-sort B16 0)\n"
                           "(declare-sort F32 0)\n"
                           "(declare-sort F64 0)\n"
                           "(declare-fun length (Str) Int)\n"
@@ -1509,8 +1511,8 @@ namespace levain
                 }
                 if (node->type->is (TypeKind::Float))
                 {
-                    std::string name = "float_" + std::string (isNegative ? "minus_" : "") + digits +
-                                       "_" + std::to_string (node->type->bits);
+                    std::string name = "float_" + std::string (isNegative ? "minus_" : "") +
+                                       digits + "_" + sortOf (node->type);
                     return call (name, {}, sortOf (node->type), {});
                 }
                 bool isHex = digits.compare (0, 2, "0x") == 0;

@@ -34,6 +34,7 @@
 #include <cstring>
 #include <functional>
 #include <initializer_list>
+#include <levain_float.hpp>
 #include <limits>
 #include <mutex>
 #include <new>
@@ -1204,7 +1205,7 @@ namespace lv
     T
     copy (Context& context, const T& value)
     {
-        if constexpr (std::is_arithmetic<T>::value)
+        if constexpr (std::is_arithmetic<T>::value || IsFloat<T>::value)
         {
             (void)context;
             return value;
@@ -1430,17 +1431,21 @@ namespace lv
     To
     convert (From value, int line)
     {
-        if constexpr (std::is_floating_point<To>::value)
+        if constexpr (IsFloat<To>::value)
         {
             (void)line;
             return static_cast<To> (value);
+        }
+        else if constexpr (IsFloat<From>::value && !std::is_floating_point<From>::value)
+        {
+            return convert<To> (float (value), line);
         }
         else if constexpr (std::is_floating_point<From>::value)
         {
             // 2 to the power of the bits is exact, but the largest integer may not be
             From end = From (2) * From (std::numeric_limits<To>::max () / 2 + 1);
-            bool fits = std::is_signed<To>::value ? value >= -end && value < end
-                                                  : value > From (-1) && value < end;
+            value = std::trunc (value); // what is after the point does not count
+            bool fits = value >= (std::is_signed<To>::value ? -end : From (0)) && value < end;
             if (!fits)
             {
                 fault (line, "the number does not fit into the type");
@@ -1556,7 +1561,7 @@ namespace lv
         {
             std::fwrite (value.data (), 1, value.size (), stdout);
         }
-        else if constexpr (std::is_floating_point<T>::value)
+        else if constexpr (IsFloat<T>::value)
         {
             std::printf ("%g", double (value));
         }

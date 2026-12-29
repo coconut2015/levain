@@ -54,7 +54,7 @@ add_golden_test (run_proved_debug/order_in run order_in run --proof --debug)
 # whoever uses memory after it is freed is reported by AddressSanitizer, which needs malloc for that
 foreach (name borrowed_texts conditional_arguments conditional_texts finally_result order_in references releases releases_contracts releases_loops
          releases_objects releases_results releases_second_names releases_shared releases_texts switches array_functions array_owners array_parts array_self
-         singletons singleton_error)
+         singletons singleton_error small_floats)
     add_golden_test (freed/${name} run ${name} run --no-proof --debug)
     set_tests_properties (freed/${name} PROPERTIES ENVIRONMENT
         "CXX=${CMAKE_CXX_COMPILER} -fsanitize=address -DLEVAIN_CHECK_FREED;ASAN_OPTIONS=detect_leaks=0")
@@ -68,3 +68,9 @@ target_link_libraries (singleton_threads PRIVATE cookmem::cookmem Threads::Threa
 target_include_directories (singleton_threads PRIVATE "${PROJECT_SOURCE_DIR}/runtime")
 add_test (NAME runtime/singleton_threads COMMAND singleton_threads)
 set_tests_properties (runtime/singleton_threads PROPERTIES TIMEOUT 200)
+
+# float16 and bfloat16 against whole numbers of 128 bits, and against the processor where C++ can use it
+add_executable (small_floats runtime/small_floats.cpp)
+target_compile_options (small_floats PRIVATE -O2 -ffp-contract=off)
+target_include_directories (small_floats PRIVATE "${PROJECT_SOURCE_DIR}/runtime")
+add_test (NAME runtime/small_floats COMMAND small_floats)

@@ -1,0 +1,6 @@
+small_floats.lev:13:9: note: not proved: this 'ensures' holds
+small_floats.lev:21:9: note: not proved: this 'ensures' holds
+small_floats.lev:28:9: note: not proved: this 'ensures' holds
+small_floats.lev:38:9: note: not proved: this 'ensures' holds
+small_floats.lev:46:16: note: not proved: the number fits into int8
+small_floats.lev: proved 1 of 6 checks; the program makes the other 5 when it runs

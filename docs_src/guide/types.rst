@@ -11,7 +11,7 @@ Types and Values
      - Signed integers
    * - ``uint8`` ``uint16`` ``uint32`` ``uint64``
      - Unsigned integers
-   * - ``float32`` ``float64``
+   * - ``float16`` ``bfloat16`` ``float32`` ``float64``
      - Floating point numbers
    * - ``bool``
      - ``true`` and ``false``
@@ -42,6 +42,11 @@ lowest bits instead, and ``int8.wrappingAdd (a, b)``, ``wrappingSub`` and
 
 ``float32.multiplyAdd (a, b, c)`` is ``a * b + c``, rounded only once. The compiler
 never does that by itself.
+
+``float16`` and ``bfloat16`` both have 16 bits. A ``float16`` has about three digits, and
+goes up to 65504. A ``bfloat16`` has about two, and goes as far as a ``float32``. They calculate as the
+larger ones do: each result is rounded once, and is the same on every processor. They save
+memory, but are slower than ``float32``, so long calculations are better done in that.
 
 A literal takes the type that is needed. Without one it is an ``int64``, or a
 ``float64`` if it has a point.

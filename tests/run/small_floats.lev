@@ -1,0 +1,56 @@
+/// The two types of 16 bits: float16 has more digits, and bfloat16 has larger numbers.
+class Weights
+{
+    const float16 scale
+    bfloat16[] values
+}
+
+class SmallFloats
+{
+    static const float16 LIMIT = 0.5
+    static const bfloat16 PART = 0.125
+    static const bfloat16 STEP = -PART * 2
+
+    static const bfloat16 sum (const bfloat16[] values)
+    {
+        bfloat16 total = 0
+        for (const bfloat16 value in values)
+        {
+            total += value
+        }
+        return total
+    }
+
+    static void main ()
+    {
+        const float16 a = 0.1
+        const bfloat16 b = 0.1
+        print (a, b, a + a, b * b, -a, a / 3)
+        // rounded once: 2049 and 257 have one digit too many
+        print (float16 (int64 (2049)), float16 (int64 (2051)), bfloat16 (int64 (257)))
+        print (float16 (float64 (0.1)) == a, float16 (b), float32 (a), float64 (b))
+        // just above the middle of two numbers, by less than a float64 can tell
+        const float16 above = 1.00048828125000000000000000001
+        const float16 middle = 1.00048828125
+        const float32 wide = 1.000000059604644775390625000000001
+        print (above > 1.0, middle > 1.0, wide > 1.0)
+        // too large, or not a number
+        const float16 large = 65504
+        const float16 infinite = large + 32
+        const float16 strange = infinite - infinite
+        print (large, large + 15, infinite, strange == strange, bfloat16 (1.0) / 0)
+        print (int8 (float16 (-128.5)), uint8 (float32 (-0.5)), int8 (float64 (127.9)))
+        print (int8 (float16 (-3.75)), uint64 (bfloat16 (1000.0)), int64 (large))
+        print (float16.multiplyAdd (a, 10.0, -1.0), a * 10 - 1, bfloat16.multiplyAdd (3.0, b, 1.0))
+        print (a < LIMIT, a >= LIMIT, a != LIMIT, STEP)
+
+        Weights weights = Weights (scale: 1.5, values: [0.5, 1, 2.25])
+        weights.values.append (100)
+        weights.values[0] -= 0.25
+        const Weights copied = copy (weights)
+        print (SmallFloats.sum (copied.values), copied.values.indexOf (2.25) == null, weights.scale)
+        const float16[] zeros = array (3, 0)
+        const float16? maybe = zeros[1]
+        print (zeros.length, zeros.contains (-0.0), maybe != null ? maybe : 1.0)
+    }
+}

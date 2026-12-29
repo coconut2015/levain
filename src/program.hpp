@@ -18,8 +18,10 @@
 #include "node.hpp"
 #include "syntax_tree.hpp"
 
+#include <cstdint>
 #include <deque>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -300,6 +302,10 @@ namespace levain
 
     /** The call of 'slice' that a value or its name comes from, or nothing. */
     const Node* findSlice (const Node* node);
+
+    /** The bits of a number without a sign, as a float16 or bfloat16, or nothing if it is too
+     * large. */
+    std::optional<std::uint16_t> roundNumber (const std::string& digits, const Type* type);
 
     /** Whether it gives back the element that it takes out. */
     bool takesOut (const Node* call);

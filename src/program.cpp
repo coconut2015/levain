@@ -15,6 +15,11 @@
  */
 #include "program.hpp"
 
+#include "../runtime/levain_float.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <utility>
 
@@ -42,13 +47,22 @@ namespace levain
     Program::getBasicType (std::string_view name)
     {
         static const Type BASIC_TYPES[] = {
-            {TypeKind::Nothing, "nothing"},    {TypeKind::None, "null"},
-            {TypeKind::Bool, "bool"},          {TypeKind::Str, "String"},
-            {TypeKind::Int, "int8", 8, true},    {TypeKind::Int, "int16", 16, true},
-            {TypeKind::Int, "int32", 32, true},  {TypeKind::Int, "int64", 64, true},
-            {TypeKind::Int, "uint8", 8, false},   {TypeKind::Int, "uint16", 16, false},
-            {TypeKind::Int, "uint32", 32, false}, {TypeKind::Int, "uint64", 64, false},
-            {TypeKind::Float, "float32", 32},      {TypeKind::Float, "float64", 64},
+            {TypeKind::Nothing, "nothing"},
+            {TypeKind::None, "null"},
+            {TypeKind::Bool, "bool"},
+            {TypeKind::Str, "String"},
+            {TypeKind::Int, "int8", 8, true},
+            {TypeKind::Int, "int16", 16, true},
+            {TypeKind::Int, "int32", 32, true},
+            {TypeKind::Int, "int64", 64, true},
+            {TypeKind::Int, "uint8", 8, false},
+            {TypeKind::Int, "uint16", 16, false},
+            {TypeKind::Int, "uint32", 32, false},
+            {TypeKind::Int, "uint64", 64, false},
+            {TypeKind::Float, "float16", 16},
+            {TypeKind::Float, "bfloat16", 16},
+            {TypeKind::Float, "float32", 32},
+            {TypeKind::Float, "float64", 64},
         };
         for (const Type& type : BASIC_TYPES)
         {
@@ -159,6 +173,40 @@ namespace levain
             node = node->symbol->source;
         }
         return isSliceCall (node) ? node : nullptr;
+    }
+
+    template <class Small>
+    static std::optional<std::uint16_t>
+    roundTo (double value, double lost)
+    {
+        Small small (Small::makeOdd (value, lost));
+        return small.isInfinite () ? std::nullopt : std::optional<std::uint16_t> (small.getBits ());
+    }
+
+    std::optional<std::uint16_t>
+    roundNumber (const std::string& digits, const Type* type)
+    {
+        double value = std::strtod (digits.c_str (), nullptr);
+        if (!std::isfinite (value))
+        {
+            return std::nullopt;
+        }
+        // rounding twice could give another result, so compare it with all of its digits
+        std::vector<char> buffer (1500);
+        std::snprintf (buffer.data (), buffer.size (), "%.1100f", value);
+        std::string rounded (buffer.data ());
+        std::string exact = digits.find ('.') == std::string::npos ? digits + "." : digits;
+        exact.erase (0, std::min (exact.find_first_not_of ('0'), exact.size ()));
+        rounded.erase (0, std::min (rounded.find_first_not_of ('0'), rounded.size ()));
+        std::size_t before = exact.find ('.');
+        std::size_t beforeRounded = rounded.find ('.');
+        std::size_t length = std::max (exact.size (), rounded.size ()) + 1;
+        exact.resize (length, '0');
+        rounded.resize (length, '0');
+        int order =
+            before != beforeRounded ? (before < beforeRounded ? -1 : 1) : exact.compare (rounded);
+        return type->name == "bfloat16" ? roundTo<lv::BFloat16> (value, order)
+                                        : roundTo<lv::Float16> (value, order);
     }
 
     bool
