@@ -280,9 +280,6 @@ work out which change comes first. The header of a `for` is the one place with t
 
 **Proposed:**
 
-- If the body does not change `i`, the prover knows by itself that `i` is never below its start, and the
-  condition holds at the start of each round. So `values[i]` above needs no `invariant`. If the body
-  changes `i`, it is a variable like any other.
 - A `for` that counts is only known to end if it goes up by one with `<` or `<=`, or down by one with `>`
   or `>=`, and its body changes neither `i` nor the end. Otherwise it is treated like a `while`.
 - `x in 0..3` is `0 <= x < 3`, which works today.
@@ -292,6 +289,30 @@ work out which change comes first. The header of a `for` is the one place with t
 - `values.append (5)` replaces `append (&values, 5)`.
 - `a > b ? a : b` is new. Both sides have the same type, and there is no `?:` inside of another one. It
   is mostly for contracts, which are one expression.
+
+### What the prover knows about a loop
+
+**Proposed:** if a loop only ever adds to a variable, the prover knows that it is never below its value at
+the start. If the loop only subtracts, it is never above it. This holds for `while` and `for`:
+
+```
+int64 i = 0
+while (i < values.length)
+{
+    total += values[i]
+    ++i
+}
+```
+
+`i` starts at 0 and only goes up, and the condition was just tested. So `values[i]` is proved without an
+`invariant`. Today this loop needs `invariant 0 <= i`, since the prover forgets everything about a variable
+that the loop changes.
+
+- It is safe because an overflow is a fault: `i` cannot wrap around to a negative number.
+- It is for steps that are fixed numbers, such as `++i` and `i += 2`. If anything else in the loop can
+  change `i`, such as `i = j` or a call with `&i`, or if it goes both up and down, the prover assumes
+  nothing. Then `values[i]` is checked at run time, or an `invariant` helps.
+- An `invariant` is for what cannot be read off like this, such as that `best` is the largest value so far.
 
 ### switch
 
