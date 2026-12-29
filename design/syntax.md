@@ -233,7 +233,8 @@ bank.accountAt (3).deposit (5)
 try Payment.pay (from: &bank.accountAt (3), to: &bob, amount: 5)
 ```
 
-The `&` after a type is only for results. A parameter does not need it, since `const` says everything there.
+The `&` after a type is only for results, and for the elements in a `for`. A parameter does not need it, since
+`const` says everything there.
 
 **Proposed:**
 
@@ -545,6 +546,19 @@ It means the same as in C++: the condition is tested before each round, so a loo
 
 **Decided: `for (const int64 value in values)`** goes through the elements. It has `in` where C++ and Java have
 `:`, since that is clearer. A class needs the interface `Iterable` for it, which is in section 9.
+
+**Decided:** with `Account&`, the loop can change the elements, as in C++:
+
+```
+for (Account& account in accounts)
+{
+    account.deposit (5)
+}
+```
+
+`account` is the element itself and no copy, also with `const Account account`. Inside of the loop, nothing else
+can use `accounts` if the elements can change, since that would be a second name for them. It is an error to
+write `Account account` without `const` and without `&`.
 
 **Decided: `values.contains (value)`** tests whether a value is in an array, in code and in contracts. The
 test of today, `value in values`, is removed: it looks as cheap as `a < b`, but can go through the whole
@@ -1128,6 +1142,3 @@ has its own tables, so its parser has to show it again before any program is cha
 ## Questions
 
 1. **Is everything that is marked as proposed right?**
-2. **Can a loop change the elements?** `for (Account account in accounts)` could mean that, since there
-   is no `const`. *Recommended: yes, with `&accounts` in the loop, as in a call, and nothing else can
-   use `accounts` inside. Until then `const` is required.*
