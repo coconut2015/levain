@@ -321,20 +321,58 @@ called by itself at the end of the block that the object belongs to:
 `file` is closed at the last brace, also after an error, a `return` or a `break`. Several objects are closed
 in the reverse order, as in C++.
 
-**Decided:** `close ()` can also be called by hand, and more than once. A flag remembers that the object is
-closed, and then `close ()` does nothing.
+**Decided:** `close ()` can also be called by hand, and more than once. If the object is closed already, it does
+nothing. The class has its own flag for that, so an object can also be opened again.
 
-**Proposed:**
+**Proposed:** the interface asks for the flag:
 
-- The compiler makes the flag, so a class only writes what closing does. The flag is left out where nobody
-  needs it.
-- `file.isClosed ()` reads the flag. A function that needs an open file has `requires not this.isClosed ()`,
-  so using a closed one is a fault, or proved to be impossible.
-- **Each object has one owner.** It cannot be copied, since each copy would have its own flag, and its
+```
+public interface Closeable
+{
+    bool isClosed () const
+
+    void close ()
+        never fails
+        ensures this.isClosed ()
+}
+```
+
+```
+public class File : Closeable
+{
+    int32 handle = -1
+
+    public override bool isClosed () const
+    {
+        return this.handle < 0
+    }
+
+    public override void close ()
+    {
+        if (not this.isClosed ())
+        {
+            System.close (this.handle)
+            this.handle = -1
+        }
+    }
+
+    public void open (const String path)
+        requires this.isClosed ()
+    {
+        ...
+    }
+}
+```
+
+- **The end of the block always calls `close ()`**, whatever happened before. So a file that was closed and
+  opened again is closed too. The compiler has no flag of its own, which would miss that.
+- A function that needs an open file has `requires not this.isClosed ()`, so using a closed one is a fault, or
+  proved to be impossible.
+- **Each object has one owner.** It cannot be copied, since each copy would close the same file, and its
   variable cannot get another object. It can be passed to a function, and stays with its owner.
 - `return file` hands it over to the caller, who then closes it. That is how `File.open` works.
 - A class with a `Closeable` field has to be `Closeable` too. After its own `close ()`, the fields are closed.
-- `close ()` `never fails`, since nobody could catch the error. What can fail comes before, such as
+- `close ()` cannot fail, since nobody could catch the error. What can fail comes before, such as
   `try file.flush ()`.
 
 ### Inheritance
