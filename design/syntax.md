@@ -287,13 +287,20 @@ called by itself at the end of the block that the object belongs to:
 `file` is closed at the last brace, also after an error, a `return` or a `break`. Several objects are closed
 in the reverse order, as in C++.
 
+**Decided:** `close ()` can also be called by hand, and more than once. A flag remembers that the object is
+closed, and then `close ()` does nothing.
+
 **Proposed:**
 
-- **Each object has one owner**, so it is closed once. It cannot be copied, and its variable cannot get another
+- The compiler makes the flag, so a class only writes what closing does. The flag is left out where nobody
+  calls `close ()` by hand.
+- `file.isClosed ()` reads the flag. A function that needs an open file has `requires not this.isClosed ()`,
+  so using a closed one is a fault, or proved to be impossible.
+
+- **Each object has one owner.** It cannot be copied, since each copy would have its own flag, and its variable cannot get another
   object. It can be passed to a function, which does not close it.
 - `return file` hands it over to the caller, who then closes it. That is how `File.open` works.
 - A class with a `Closeable` field has to be `Closeable` too. After its own `close ()`, the fields are closed.
-- `close ()` is never called by hand. To close something earlier, it gets a block of its own, as above.
 - `close ()` `never fails`, since nobody could catch the error. What can fail comes before, such as
   `try file.flush ()`.
 
