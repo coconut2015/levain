@@ -681,41 +681,6 @@ switch (color)
 }
 ```
 
-### How likely a branch is
-
-**Proposed:**
-
-```
-if (Text.isLetter (c))
-@chance (0.80)
-{
-    ...
-}
-else if (Text.isDigit (c))
-@chance (0.15)
-{
-    ...
-}
-else
-{
-    ...
-}
-```
-
-It belongs to the block of a branch. In front of `else if` it could not be told from
-an annotation of the next statement. The numbers are shares of all cases, and together at most 1. They
-never change what the program does. GCC and Clang get them as the chance of each test, here 0.80 and
-0.15 / 0.20.
-
-The compiler may test a later condition first only if all of this is proved:
-
-1. The two are never true together.
-2. **Both** are safe to leave out and to add, as section 8 says. For the later one this has to hold
-   without the earlier test: `100 / n > 5` is not safe before `n == 0`. For the earlier one it matters
-   too: if it would fault, the program must not get past it.
-
-The first version only passes the numbers on and keeps the order.
-
 ## 6. Enums
 
 **Decided:** an enum has a file of its own, like a class. Its values can have numbers, with the type of the
@@ -887,7 +852,7 @@ once more if all of this is known about it, and about everything that it calls:
 - it allocates nothing, since that counts for the limit of a context
 - it ends
 
-This holds for contracts that are proved, for the order of conditions, and for the checks of a library.
+This holds for contracts that are proved, and for the checks of a library.
 If one of the four is not known, the expression stays where it is and runs once.
 
 ## 9. Templates
@@ -1187,7 +1152,7 @@ public class Calculator
 `int64.wrappingAdd`. `memory_used ()` becomes `Memory.used ()`.
 
 Annotations of the language are lower case: `@context (limit: 64MB)`, `@test`, `@error`, `@noAlloc`,
-`@unproven ("reason")`, `@chance (0.8)`.
+`@unproven ("reason")`.
 
 ## Can it be parsed?
 
@@ -1220,6 +1185,8 @@ has its own tables, so its parser has to show it again before any program is cha
   could be a context for the singleton alone, with one lock for both. It also has to be clear when it is
   made: not before `main`, where C++ has no order, and not hidden in the first access, as in Java.
 - Calling C
+- Building with measured branches, as GCC and Clang can do, in place of writing in the source how likely a branch
+  is
 
 ## Steps
 
@@ -1227,7 +1194,7 @@ has its own tables, so its parser has to show it again before any program is cha
    parentheses, text. One pull request, since each program is written again. A small tool does most of
    it, and the programs have to give the same output before and after.
 2. **Passing without copies**, and handing out a part of an object
-3. **`?:`, bit operations, `enum`, `switch` and `@chance`**
+3. **`?:`, bit operations, `enum` and `switch`**
 4. **Modules**, as in [modules.md](modules.md). A program in a single file can have several classes
    until then and after.
 5. **Inheritance**
