@@ -2990,10 +2990,9 @@ namespace levain
                     for (const Node* contract = getContracts (called)->firstChild;
                          contract != nullptr; contract = contract->next)
                     {
+                        // one that was never asked about cannot be reached
                         Required required (node, contract);
-                        if (contract->kind == NodeKind::Requires &&
-                            (m_unprovedRequired.count (required) != 0 ||
-                             m_required.count (required) == 0))
+                        if (m_unprovedRequired.count (required) != 0)
                         {
                             return "line " + std::to_string (node->lexeme.line) + ", " +
                                    describe (required);

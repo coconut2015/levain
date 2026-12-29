@@ -1121,6 +1121,8 @@ after the last element, so `i <= MAX` cannot overflow, unlike in a `for`.
 **Decided:** the compiler finds out by itself what it can, such as that a result is never `null`, and
 which fields a function changes.
 
+**Decided:** `main` has no `requires`, since nobody in the program calls it and could make sure of that.
+
 **Decided:** `changes only this.balance, other.balance` is a limit on that. It is never needed.
 
 An `ensures` is about a normal return. After an error that was caught, only what always holds is known,

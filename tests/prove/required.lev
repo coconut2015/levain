@@ -114,4 +114,19 @@ class Required
     {
         return box.first ().values.length
     }
+
+    /// The step of this loop, and what comes after 'return', can never be reached.
+    static const int64 unreachable (const int64 x)
+        never faults
+    {
+        for (int64 i = 0; i < 1; i = Required.half (i))
+        {
+            if (x > 0)
+            {
+                break
+            }
+            return 1
+        }
+        return 0
+    }
 }
