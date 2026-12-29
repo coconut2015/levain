@@ -274,6 +274,10 @@ It means the same as in C++: the condition is tested before each round, so a loo
 
 `for (const int64 value in values)` stays, for when the position does not matter.
 
+**Decided: `values.append (5)`** replaces `append (&values, 5)`. As with `queue.add (5)`, the object before the
+dot has no `&`. A `T[]` can grow, like `std::vector` in C++. A `const T[]` and a `T[SIZE]` cannot, so there it
+is an error.
+
 **Decided: a statement assigns once.** `=`, `+=`, `i++`, `++i` and the like are statements and have
 no value, so there is no `a = b = 0`, no `if (a = b)` and no `values[i++] = x`. A reader never has to
 work out which change comes first. The header of a `for` is the one place with two: its start and its step.
@@ -285,7 +289,6 @@ work out which change comes first. The header of a `for` is the one place with t
 - `for (... in ...)` goes through a slice. Classes that hold others come with templates.
 - `value in values` goes through all of `values`, so it is only for contracts. Code calls
   `values.contains (value)`.
-- `values.append (5)` replaces `append (&values, 5)`.
 - `a > b ? a : b` is new. Both sides have the same type, and there is no `?:` inside of another one. It
   is mostly for contracts, which are one expression.
 
