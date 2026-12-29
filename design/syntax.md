@@ -139,7 +139,8 @@ Nothing can be changed in two ways at once, so `ada.transferTo (&ada, 30)` is an
 
 ```
 public Account& accountAt (const int64 index)
-    requires 0 <= index < this.accounts.length
+    requires 0 <= index
+    requires index < this.accounts.length
 {
     return &this.accounts[index]
 }
@@ -218,7 +219,8 @@ else
 }
 
 while (low < high)
-    invariant 0 <= low <= high
+    invariant 0 <= low
+    invariant low <= high
 {
     ...
 }
@@ -282,8 +284,6 @@ work out which change comes first. The header of a `for` is the one place with t
 
 - A `for` that counts is only known to end if it goes up by one with `<` or `<=`, or down by one with `>`
   or `>=`, and its body changes neither `i` nor the end. Otherwise it is treated like a `while`.
-- `0 <= x < 3` tests that `x` is at least 0 and less than 3, as today. C++ accepts it too, but compares the
-  result of `0 <= x` with 3, which is always true.
 - `for (... in ...)` goes through a slice. Classes that hold others come with templates.
 - `value in values` goes through all of `values`, so it is only for contracts. Code calls
   `values.contains (value)`.
@@ -435,7 +435,11 @@ work.
 **Proposed: an operator is always cheap.** The exception is `==` for text, which looks at each byte but
 allocates nothing. Classes have no `==`.
 
-Bit operations are new: `a & b`, `a | b`, `a ^ b`, `~a`, `a << n`, `a >> n`.
+**Decided: one comparison compares two values.** `0 <= x < 3`, which works today, is an error. It is written
+`0 <= x and x < 3`. In C++ the short form is accepted, but compares the result of `0 <= x` with 3, so it is
+always true. The same holds for `a == b == c`. The error says how to write it.
+
+**Proposed:** bit operations are new: `a & b`, `a | b`, `a ^ b`, `~a`, `a << n`, `a >> n`.
 
 - They are for unsigned integers only. `<<` drops the bits that do not fit. Shifting by the width or
   more is a fault.
@@ -460,7 +464,7 @@ ensures forall (int64 i = 1; i < values.length; ++i) values[i - 1] <= values[i]
 ```
 
 When it counts, it is always from a start, with `<` or `<=`, and up by one. So the prover can
-read it as `1 <= i < values.length`, and it always ends when it is checked at run time.
+read it as `1 <= i and i < values.length`, and it always ends when it is checked at run time.
 
 **Decided:** the compiler finds out by itself what it can, such as that a result is never `none`, and
 which fields a function changes.
