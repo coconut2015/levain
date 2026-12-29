@@ -141,7 +141,7 @@ changed. A character can have several bytes.
 
 #### Characters
 
-**Proposed:** a `char` is a Unicode code point and has 4 bytes, as `char32_t` in C++. A single byte is a
+**Decided:** a `char` is a Unicode code point and has 32 bits, as `char32_t` in C++. A single byte is a
 `uint8`.
 
 ```
@@ -156,6 +156,8 @@ for (const char c in text.chars ())
   nothing, and since the text is valid, there is no error to handle.
 - `'A'` fits its place, as the number 5 does. Where a `char` is expected, it can be any character. Where a
   `uint8` is expected, it has to be ASCII: `text[0] == 'A'` is right, and `text[0] == 'é'` is an error.
+- `char (x)` for a number is a fault if there is no such character, as for the halves of a pair in UTF-16. So each
+  `char` can be put into a `String`. `uint32 (c)` gives the number.
 - UTF-8 and UTF-16 are built in. Other encodings come with a library, which can use `iconv`. It also has to
   handle input in pieces, where a character can be cut in half.
 
