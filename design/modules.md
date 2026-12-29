@@ -183,7 +183,8 @@ public class Vault
 - A public contract cannot name `coins`, so it speaks through functions such as `total`. Inside the
   module the prover knows the fact that `total ()` is `this.coins`, and needs it to prove `put`. Others
   only know that `total ()` has the same result as long as the vault does not change.
-- Something public in a class that is not public is an error, since nobody could reach it.
+- Something public in a class that is not public is an error, since nobody could reach it. The exception is a
+  class with `virtual` functions: a public class can inherit from it, and then has its public functions.
 - A public class without anything public in it can still be kept, passed and given back.
 
 ### Annotations
@@ -225,7 +226,7 @@ become a fact that is written down. These are all of them:
 | Whether its result depends on more than its arguments, such as `Memory.used ()` | the prover |
 | Whether it may run forever (`while`, recursion) | which proved contracts stay |
 | Whether a check in it, or in what it calls, is not proved | `never faults` |
-| What its result can point to: new memory, a literal, or a part of the object or of a parameter | the check that nothing outlives its context |
+| What its result refers to: nothing, a literal, a part of the object or of a parameter, or what one of these refers to | the check that nothing outlives its context |
 | What it can have changed when it raises an error | the prover, after a `catch` |
 
 These facts are inside a module too, so that a function is proved the same way whether it calls its own
@@ -243,10 +244,13 @@ private stays inside the module. They say what a function does, not what it shou
 stays necessary. A written contract also keeps a change of the body from breaking proofs elsewhere, and
 the compiler can propose which facts of a public function to write down.
 
-For a class it is its public fields with their types and positions, its size and alignment, and whether
-it holds pointers or arrays. The compiler of another module needs the numbers to store an object. Its base
-class and its interfaces are there if they are public. Otherwise only the public functions that it
-inherits are there, as its own. For a constant it is its value.
+Nothing else can refer to what a function was given, since only a result can do that (section 3 of
+[syntax.md](syntax.md)).
+
+For a class it is whether it can be copied, and its public fields with their types and positions, its size and
+alignment, and whether it holds pointers or arrays. The compiler of another module needs the numbers to store
+an object. Its base class and its interfaces are there if they are public. Otherwise only the public functions
+that it inherits are there, as its own. For a constant it is its value.
 
 The interface of a module is all of this for what is public. It has a **hash**, which covers all of the
 above and the hashes of the interfaces that it mentions. It leaves out comments, line numbers and names
@@ -449,6 +453,9 @@ interface, the layout of its types and the version of the runtime. With another 
 symbol, and the program does not start. When tried on macOS, it stopped before `main` with "Symbol not
 found". Linux needs the linker option `-z now` for the same.
 
+**Each public constant has such a symbol too**, with a hash of its value, since the program has the value built
+in. Each program that uses the constant refers to it.
+
 A library with a corrected body has the same hashes, so it can replace the old one without building the
 program again. Levain also compares the hashes when it builds, where it can say which function changed.
 
@@ -511,10 +518,12 @@ This protects the source, not the idea: machine code can still be studied, as wi
 The user cannot prove a library again. So the question is what happens when its interface is wrong, by
 mistake, or because of a bug in the compiler that built it.
 
-- **A debug build does not trust the library.** It checks each `ensures` after a call, with the values
-  of `old` from before it. It leaves out one that allocates or may not end, since that could stop a
-  program that is right. `levain query` lists those. The contract is public, so the caller can evaluate
-  it. A wrong promise is a fault at the call, which names the library.
+- **A debug build does not trust the library.** It checks each `ensures` after a call, with the values of
+  `old` from before it. It leaves out one that allocates or may not end, since that could stop a program that
+  is right. That includes keeping the value of `old`, which can be a whole array. It also checks the facts
+  that the compiler found by itself, such as a result that is never `null`, as far as they can be seen from
+  outside. `levain query` lists what is not checked. The contract is public, so the caller can evaluate it. A
+  wrong promise is a fault at the call, which names the library.
 - **A release build trusts it**, and has none of these checks. If a promise is wrong there, a check that
   was removed because of it is missing, and the program can go on with a wrong value or read wrong
   memory.
