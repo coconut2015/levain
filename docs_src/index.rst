@@ -23,8 +23,8 @@ none is larger, and no index is ever out of bounds.
    marked with ``?`` can be ``null``. One statement stands on each line.
 
 **Memory without a garbage collector.**
-   The compiler frees what nobody uses any more, and a context releases the rest
-   at once. A value that would outlive its memory is a compile error. `CookMem
+   A text or an array is freed as soon as nothing refers to it, and a context
+   releases everything in it at once. A value that would outlive its memory is a compile error. `CookMem
    <https://github.com/coconut2015/cookmem>`__ is built in.
 
 **Prove, or try quickly.**
@@ -64,6 +64,15 @@ Levain is licensed under the `Apache License 2.0
    guide/errors
    guide/memory
    guide/builds
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Library
+   :hidden:
+
+   library/string
+   library/arrays
+   library/memory
 
 .. toctree::
    :maxdepth: 2

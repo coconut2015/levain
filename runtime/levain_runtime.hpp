@@ -25,6 +25,7 @@
 
 #include <charconv>
 #include <cookmem.h>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -85,7 +86,14 @@ namespace lv
     // Memory
     ////////////////////////////////////////////////////////////////////////////
 
-    typedef cookmem::CachedMemContext<> Context;
+    class Context : public cookmem::CachedMemContext<>
+    {
+    public:
+        using cookmem::CachedMemContext<>::CachedMemContext;
+
+        /** Whether the next thing that happens to it is that all of its memory is released. */
+        bool isEnding = false;
+    };
 
     inline Context*&
     currentPointer ()
@@ -133,38 +141,80 @@ namespace lv
                                                        : "out of memory");
     }
 
+    /**
+     * Stands after a variable of an '@context' block. It is destroyed first, so what the variable
+     * has is not freed piece by piece just before the context releases everything.
+     */
+    class Ending
+    {
+    public:
+        explicit Ending (Context& context)
+            : m_context (context)
+        {
+        }
+
+        Ending (const Ending&) = delete;
+        Ending& operator= (const Ending&) = delete;
+
+        ~Ending ()
+        {
+            m_context.isEnding = true;
+        }
+
+    private:
+        Context& m_context;
+    };
+
+    /** What stands in front of each text and array in memory. */
+    struct Header
+    {
+        Context* context;
+        std::int64_t count; // how many texts or arrays refer to it, all in one thread
+    };
+
+    static_assert (sizeof (Header) == 16, "what follows has to be aligned");
+
+    /** Memory for a number of elements, which one text or array refers to. */
     template <class T>
     T*
     allocate (Context& context, std::int64_t count, int line)
     {
-        static_assert (std::is_trivially_destructible<T>::value,
-                       "a context releases memory without calling destructors");
-        if (count > std::numeric_limits<std::int64_t>::max () / std::int64_t (sizeof (T)))
+        static_assert (alignof (T) <= alignof (std::max_align_t), "the header keeps no other one");
+        std::int64_t most = std::numeric_limits<std::int64_t>::max () - sizeof (Header);
+        if (count > most / std::int64_t (sizeof (T)))
         {
             fault (line, "out of memory");
         }
+        std::size_t size = sizeof (Header) + std::size_t (count) * sizeof (T);
 #ifdef LEVAIN_CHECK_FREED
         // for AddressSanitizer, which cannot see who uses memory of CookMem after it is freed
-        void* memory = std::malloc (std::size_t (count) * sizeof (T));
+        void* memory = std::malloc (size);
 #else
-        void* memory = context.allocateAligned (std::size_t (count) * sizeof (T), alignof (T));
+        void* memory = context.allocateAligned (size, alignof (std::max_align_t));
 #endif
         if (memory == nullptr)
         {
             outOfMemory (context, line);
         }
-        return static_cast<T*> (memory);
+        return reinterpret_cast<T*> (new (memory) Header{&context, 1} + 1);
     }
 
-    /** Frees memory before its context ends. */
+    inline Header*
+    headerOf (const void* data)
+    {
+        return static_cast<Header*> (const_cast<void*> (data)) - 1;
+    }
+
     inline void
-    deallocate (Context& context, void* memory)
+    deallocate (Header* header)
     {
 #ifdef LEVAIN_CHECK_FREED
-        (void)context;
-        std::free (memory);
+        std::free (header);
 #else
-        context.deallocate (memory);
+        if (!header->context->isEnding)
+        {
+            header->context->deallocate (header);
+        }
 #endif
     }
 
@@ -172,13 +222,157 @@ namespace lv
     // Values
     ////////////////////////////////////////////////////////////////////////////
 
-    typedef std::string_view Str;
+    /**
+     * A text, which never changes. All copies refer to the same bytes, which are freed with the
+     * last of them. A literal is not counted.
+     */
+    class Str
+    {
+    public:
+        constexpr Str ()
+            : m_data (nullptr)
+            , m_size (0)
+            , m_isCounted (false)
+        {
+        }
+
+        /** A literal. */
+        constexpr Str (const char* data, std::size_t size)
+            : m_data (data)
+            , m_size (size)
+            , m_isCounted (false)
+        {
+        }
+
+        /** Takes over what allocate () returned. */
+        static Str
+        take (const char* data, std::size_t size)
+        {
+            Str text (data, size);
+            text.m_isCounted = true;
+            return text;
+        }
+
+        Str (const Str& other)
+            : m_data (other.m_data)
+            , m_size (other.m_size)
+            , m_isCounted (other.m_isCounted)
+        {
+            if (m_isCounted)
+            {
+                ++headerOf (m_data)->count;
+            }
+        }
+
+        Str (Str&& other) noexcept
+            : m_data (other.m_data)
+            , m_size (other.m_size)
+            , m_isCounted (other.m_isCounted)
+        {
+            other.m_isCounted = false;
+        }
+
+        Str&
+        operator= (Str other) noexcept
+        {
+            const char* data = m_data;
+            std::size_t size = m_size;
+            bool isCounted = m_isCounted;
+            m_data = other.m_data;
+            m_size = other.m_size;
+            m_isCounted = other.m_isCounted;
+            other.m_data = data;
+            other.m_size = size;
+            other.m_isCounted = isCounted;
+            return *this;
+        }
+
+        ~Str ()
+        {
+            if (m_isCounted && --headerOf (m_data)->count == 0)
+            {
+                deallocate (headerOf (m_data));
+            }
+        }
+
+        const char*
+        data () const
+        {
+            return m_data;
+        }
+
+        std::size_t
+        size () const
+        {
+            return m_size;
+        }
+
+        std::string_view
+        view () const
+        {
+            return std::string_view (m_data, m_size);
+        }
+
+        char
+        operator[] (std::size_t index) const
+        {
+            return m_data[index];
+        }
+
+        /** Whether it lives at least as long as a context, so that it can be shared there. */
+        bool
+        isIn (const Context& context) const
+        {
+            return !m_isCounted || headerOf (m_data)->context == &context;
+        }
+
+        friend bool
+        operator== (const Str& left, const Str& right)
+        {
+            return left.view () == right.view ();
+        }
+
+        friend bool
+        operator!= (const Str& left, const Str& right)
+        {
+            return left.view () != right.view ();
+        }
+
+        friend bool
+        operator< (const Str& left, const Str& right)
+        {
+            return left.view () < right.view ();
+        }
+
+        friend bool
+        operator<= (const Str& left, const Str& right)
+        {
+            return left.view () <= right.view ();
+        }
+
+        friend bool
+        operator> (const Str& left, const Str& right)
+        {
+            return left.view () > right.view ();
+        }
+
+        friend bool
+        operator>= (const Str& left, const Str& right)
+        {
+            return left.view () >= right.view ();
+        }
+
+    private:
+        const char* m_data;
+        std::size_t m_size : 63;
+        std::size_t m_isCounted : 1;
+    };
 
     /**
-     * Elements next to each other in memory.
+     * Elements next to each other in memory, which are freed with the last slice of them.
      *
      * Only one variable that can change points to its elements, which the checker makes sure of. So
-     * append () can move them and free the memory that they were in.
+     * append () can move them. Those that cannot change can be shared.
      */
     template <class T>
     class Slice
@@ -186,13 +380,68 @@ namespace lv
     public:
         Slice () = default;
 
-        /** A slice of all elements in a piece of memory, which grows in the same context. */
+        /** Without elements. It grows in the context. */
+        explicit Slice (Context& context)
+            : m_context (&context)
+        {
+        }
+
+        /** Takes over what allocate () returned, with all elements in it. */
         Slice (T* data, std::int64_t length, Context& context)
             : m_data (data)
             , m_length (length)
             , m_capacity (length)
             , m_context (&context)
         {
+        }
+
+        Slice (const Slice& other)
+            : m_data (other.m_data)
+            , m_length (other.m_length)
+            , m_capacity (other.m_capacity)
+            , m_context (other.m_context)
+        {
+            if (m_data != nullptr)
+            {
+                ++headerOf (m_data)->count;
+            }
+        }
+
+        Slice (Slice&& other) noexcept
+            : m_data (other.m_data)
+            , m_length (other.m_length)
+            , m_capacity (other.m_capacity)
+            , m_context (other.m_context)
+        {
+            other.m_data = nullptr;
+            other.m_length = 0;
+            other.m_capacity = 0;
+        }
+
+        Slice&
+        operator= (Slice other) noexcept
+        {
+            std::swap (m_data, other.m_data);
+            std::swap (m_length, other.m_length);
+            std::swap (m_capacity, other.m_capacity);
+            std::swap (m_context, other.m_context);
+            return *this;
+        }
+
+        ~Slice ()
+        {
+            if (m_data == nullptr || --headerOf (m_data)->count != 0)
+            {
+                return;
+            }
+            if constexpr (!std::is_trivially_destructible<T>::value)
+            {
+                for (std::int64_t i = 0; i < m_length; ++i)
+                {
+                    m_data[i].~T ();
+                }
+            }
+            deallocate (headerOf (m_data));
         }
 
         std::int64_t
@@ -229,7 +478,7 @@ namespace lv
             {
                 grow (line);
             }
-            new (m_data + m_length) T (value);
+            new (m_data + m_length) T (std::move (value));
             ++m_length;
         }
 
@@ -239,22 +488,13 @@ namespace lv
             return index >= m_length;
         }
 
-        /** Frees the elements, but not what they point to. */
-        void
-        release () const
-        {
-            if (m_data != nullptr)
-            {
-                deallocate (*m_context, m_data);
-            }
-        }
-
         const T&
         get (std::int64_t index) const
         {
             return m_data[index];
         }
 
+        /** The same elements up to one of them. It must not be the last slice of them. */
         Slice
         first (std::int64_t count) const
         {
@@ -276,6 +516,13 @@ namespace lv
             return false;
         }
 
+        /** Whether nothing else has these elements, and they are in the context. */
+        bool
+        isOnlyOneIn (const Context& context) const
+        {
+            return m_context == &context && (m_data == nullptr || headerOf (m_data)->count == 1);
+        }
+
     private:
         T* m_data = nullptr;
         std::int64_t m_length = 0;
@@ -285,7 +532,7 @@ namespace lv
         void
         grow (int line)
         {
-            static_assert (std::is_trivially_copyable<T>::value, "the elements are moved as bytes");
+            // no text, array or object knows where it is itself, so all can be moved as bytes
             std::int64_t capacity = m_capacity < 4 ? 8 : m_capacity * 2;
             if (m_data == nullptr)
             {
@@ -293,17 +540,18 @@ namespace lv
             }
             else
             {
+                std::size_t size = sizeof (Header) + std::size_t (capacity) * sizeof (T);
 #ifdef LEVAIN_CHECK_FREED
-                void* data = std::realloc (m_data, std::size_t (capacity) * sizeof (T));
+                void* memory = std::realloc (static_cast<void*> (headerOf (m_data)), size);
 #else
                 // CookMem grows it in place when the memory after it is free
-                void* data = m_context->reallocate (m_data, std::size_t (capacity) * sizeof (T));
+                void* memory = m_context->reallocate (static_cast<void*> (headerOf (m_data)), size);
 #endif
-                if (data == nullptr)
+                if (memory == nullptr)
                 {
                     outOfMemory (*m_context, line);
                 }
-                m_data = static_cast<T*> (data);
+                m_data = reinterpret_cast<T*> (static_cast<Header*> (memory) + 1);
             }
             m_capacity = capacity;
         }
@@ -343,14 +591,14 @@ namespace lv
     }
 
     inline std::int64_t
-    length (Str text)
+    length (const Str& text)
     {
         return std::int64_t (text.size ());
     }
 
     /** A byte of a text. */
     inline std::uint8_t
-    byteAt (Str text, std::int64_t index, int line)
+    byteAt (const Str& text, std::int64_t index, int line)
     {
         if (index < 0 || index >= length (text))
         {
@@ -386,7 +634,7 @@ namespace lv
         }
         if (count == 0)
         {
-            return Slice<T> (nullptr, 0, context);
+            return Slice<T> (context);
         }
         T* data = allocate<T> (context, count, line);
         for (std::int64_t i = 0; i < count; ++i)
@@ -397,7 +645,7 @@ namespace lv
     }
 
     inline Str
-    join (Context& context, Str left, Str right, int line)
+    join (Context& context, const Str& left, const Str& right, int line)
     {
         std::size_t size = left.size () + right.size ();
         if (size == 0)
@@ -405,164 +653,16 @@ namespace lv
             return Str ();
         }
         char* data = allocate<char> (context, std::int64_t (size), line);
-        if (!left.empty ())
+        if (left.size () != 0)
         {
             std::memcpy (data, left.data (), left.size ());
         }
-        if (!right.empty ())
+        if (right.size () != 0)
         {
             std::memcpy (data + left.size (), right.data (), right.size ());
         }
-        return Str (data, size);
+        return Str::take (data, size);
     }
-
-    ////////////////////////////////////////////////////////////////////////////
-    // Memory that is freed before its context ends
-    ////////////////////////////////////////////////////////////////////////////
-
-    template <class T>
-    void
-    release (const std::optional<T>& value)
-    {
-        if (value.has_value ())
-        {
-            value->release ();
-        }
-    }
-
-    /** Frees the arrays of an array or an object. */
-    template <class T>
-    void
-    release (const T& value)
-    {
-        value.release ();
-    }
-
-    /** Has a text that nobody else has, or nothing. */
-    class Text
-    {
-    public:
-        Text () = default;
-        Text (const Text&) = delete;
-        Text& operator= (const Text&) = delete;
-
-        ~Text ()
-        {
-            release ();
-        }
-
-        /** Takes a new text, and frees the one before it. */
-        Str
-        keep (Context& context, Str text)
-        {
-            release ();
-            m_context = &context;
-            // an empty text has no memory, but it can point to a literal
-            m_data = text.empty () ? nullptr : const_cast<char*> (text.data ());
-            return text;
-        }
-
-        std::optional<Str>
-        keep (Context& context, const std::optional<Str>& text)
-        {
-            keep (context, text.value_or (Str ()));
-            return text;
-        }
-
-        /** Frees the text, since a variable gets one that others can have too. */
-        template <class T>
-        T
-        replace (const T& text)
-        {
-            release ();
-            return text;
-        }
-
-        void
-        handOver ()
-        {
-            m_data = nullptr;
-        }
-
-        void
-        release ()
-        {
-            if (m_data != nullptr)
-            {
-                deallocate (*m_context, m_data);
-                m_data = nullptr;
-            }
-        }
-
-    private:
-        Context* m_context = nullptr;
-        char* m_data = nullptr;
-    };
-
-    /** Has a new array or object without a name, until the end of a statement. */
-    template <class T> class Temporary
-    {
-    public:
-        Temporary () = default;
-        Temporary (const Temporary&) = delete;
-        Temporary& operator= (const Temporary&) = delete;
-
-        ~Temporary ()
-        {
-            release ();
-        }
-
-        const T&
-        keep (const T& value)
-        {
-            release ();
-            m_value.emplace (value);
-            return *m_value;
-        }
-
-        void
-        release ()
-        {
-            if (m_value.has_value ())
-            {
-                lv::release (*m_value);
-                m_value.reset ();
-            }
-        }
-
-    private:
-        std::optional<T> m_value;
-    };
-
-    /** Frees the arrays of a variable at the end of its block, unless they are handed over. */
-    template <class T> class Owner
-    {
-    public:
-        explicit Owner (const T& variable)
-            : m_variable (&variable)
-        {
-        }
-
-        Owner (const Owner&) = delete;
-        Owner& operator= (const Owner&) = delete;
-
-        ~Owner ()
-        {
-            if (m_variable != nullptr)
-            {
-                lv::release (*m_variable);
-            }
-        }
-
-        void
-        handOver ()
-        {
-            m_variable = nullptr;
-        }
-
-    private:
-        const T* m_variable;
-    };
 
     /** A new object that a function can change, until the end of the statement. */
     template <class T>
@@ -579,13 +679,15 @@ namespace lv
     template <class T>
     Slice<T> copy (Context& context, const Slice<T>& slice);
 
+    template <class T> Slice<T> copy (Context& context, Slice<T>&& slice);
+
     template <class T>
     std::optional<T> copy (Context& context, const std::optional<T>& value);
 
     inline Str
-    copy (Context& context, Str text)
+    copy (Context& context, const Str& text)
     {
-        return join (context, text, Str (), 0);
+        return text.isIn (context) ? text : join (context, text, Str (), 0);
     }
 
     template <class T>
@@ -616,7 +718,7 @@ namespace lv
     {
         if (slice.length () == 0)
         {
-            return Slice<T> (nullptr, 0, context);
+            return Slice<T> (context);
         }
         T* data = allocate<T> (context, slice.length (), 0);
         for (std::int64_t i = 0; i < slice.length (); ++i)
@@ -624,6 +726,18 @@ namespace lv
             new (data + i) T (copy (context, slice.get (i)));
         }
         return Slice<T> (data, slice.length (), context);
+    }
+
+    /** An array without a name is only copied if something else has it too. */
+    template <class T>
+    Slice<T>
+    copy (Context& context, Slice<T>&& slice)
+    {
+        if (std::is_arithmetic<T>::value && slice.isOnlyOneIn (context))
+        {
+            return std::move (slice);
+        }
+        return copy (context, static_cast<const Slice<T>&> (slice));
     }
 
     ////////////////////////////////////////////////////////////////////////////

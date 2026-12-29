@@ -4,6 +4,9 @@ Built-in Functions and Annotations
 Functions
 ---------
 
+The functions of a type have pages of their own: :doc:`../library/string`,
+:doc:`../library/arrays` and :doc:`../library/memory`.
+
 .. list-table::
    :header-rows: 1
    :widths: 35 65
@@ -18,20 +21,10 @@ Functions
      - The lowest bits of an integer
    * - ``int64.wrappingAdd (a, b)``, ...
      - ``a + b``, which wraps around. Also ``wrappingSub`` and ``wrappingMul``.
-   * - ``String.concat (a, b)``
-     - A new text with both
-   * - ``array (count, value)``
-     - An array with ``count`` times the same value
-   * - ``values.append (value)``
-     - Makes an array longer, which must not be ``const``
-   * - ``values.contains (value)``
-     - Whether an array has an element with this value
    * - ``copy (x)``
      - A copy of a value and everything that it points to
    * - ``promote (x)``
      - A copy that outlives the ``@context`` block around it
-   * - ``Memory.used ()``
-     - The size of the current context in bytes
    * - ``old (x)``
      - In ``ensures``: the value at the call
    * - ``visited (values)``

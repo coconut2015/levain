@@ -348,7 +348,6 @@ namespace
         {
             return 1;
         }
-        levain::findReleases (program);
         if (options.hasProofs)
         {
             int status = prove (program, options);

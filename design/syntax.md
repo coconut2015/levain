@@ -301,20 +301,33 @@ the compiler knows for each name that is no copy which variables it refers to.
 
 ### Freeing before the context ends
 
-**Decided:** there is nothing to write. The compiler frees what nobody uses any more, and the `@context` releases the
-rest at its end. Without this, a loop that replaces a text would keep each old one until the end of the block.
+**Decided:** there is nothing to write. A text or an array is freed as soon as nothing refers to it any more, and the
+`@context` releases what is left at its end. Without this, a loop that replaces a text would keep each old one until
+the end of the block.
 
-- **An array that can change has one owner.** It is freed when it is replaced, and at the end of the block of its
-  variable unless it is returned. An object frees its arrays that can change in the same way. Its `const` arrays can be
-  shared, so they stay.
-- **A text is freed if it is new and nobody else can have it.** New are `String.concat`, `copy`, `promote`, and
-  the result of a function that only returns new ones, which is a fact about that function. As soon as a second name,
-  an object, an array or a result can have the text too, it stays until the end of the context.
-- **Values without a name** are freed too, such as the inner text of `String.concat (String.concat (a, b), c)`.
-- **It never depends on a proof**, so the same things are freed with and without proofs.
-- When in doubt, the memory stays. A mistake must only cost memory, and never free what is still used.
-- **References are not counted** for now. In a report of 1000 accounts with a text for each line, 96% of the memory
-  was freed early without it.
+- **References are counted**, in a header of 16 bytes in front of each text and array. The counter needs no lock, since
+  a context belongs to one thread. Literals have none.
+- **An array that can change has one owner**, so its counter stays at 1. An array with `const` and a text can be shared.
+- **Parameters and elements of a loop do not count.** They are C++ references, which is safe since nothing changes while
+  another name for it is used. Only a text can be replaced while a function still reads it, through another argument.
+  Then the call keeps it.
+- **At the end of a `@context` block**, what its variables have is not freed one by one.
+- It never depends on a proof.
+- There are no cycles, since an object cannot refer to one that can change and that is kept. What brings them
+  later, such as handles, has to be designed so that it stays that way.
+
+First, the compiler worked out alone what could be freed, without counters. That was as fast, but it kept each text in an
+object or with a second name, and the rules were so subtle that the reviews found two programs in which a text was freed
+too early. With counters this is a property of two C++ classes. The measurements, in seconds and MB:
+
+| Program | without counters | with counters |
+|---|---|---|
+| Report of 300,000 accounts | 0.07 s, 48 MB | 0.09 s, 31 MB |
+| Replacing the text of an object 20 million times | 0.06 s, 1223 MB | 0.08 s, 1 MB |
+| Reading 100 million objects with texts | 0.14 s | 0.17 s |
+| Swapping texts in an array 100 million times | 0.26 s | 0.33 s |
+| 2000 contexts with 5000 texts each | 0.02 s | 0.04 s |
+| Prime numbers, with arrays only | 0.04 s | 0.04 s |
 
 ### What an array can do
 
@@ -1377,8 +1390,6 @@ has its own tables, so its parser has to show it again before any program is cha
 
 - Giving a `T[max]` or a `T[SIZE]` to a function that only reads a `const T[]`. Each has a type of its own and nothing
   is converted silently, but a second function for each of them would be worse.
-- Counting references to what is really shared, if too much memory stays behind. It costs something at each
-  assignment, and can be added without changing a program.
 - Arrays of objects that have to be closed, and handing such an object over to a field
 - What a GUI needs beyond inheritance: how an override calls the function that it replaces, whether there is
   `protected`, and how a widget refers to its parent, which is a case for handles
@@ -1409,7 +1420,7 @@ has its own tables, so its parser has to show it again before any program is cha
 2. **Facts in place of bodies** (done), which is step 2 of [modules.md](modules.md): what a function changes, also before
    an error, and what its result refers to. The next step needs them, and modules only write them down.
 3. **Passing without copies** (done), handing out a part of an object, and referring to one
-4. **Freeing single objects** (done). It builds on the rules of step 3 about what refers to what.
+4. **Freeing single objects** (done), by counting references. It builds on the rules of step 3 about what refers to what.
 5. **`?:`, bit operations, arithmetic, `enum` and `switch`**, and what arrays can do, with `T[max]`. What takes a
    function comes with step 8.
 6. **Modules**, steps 3 to 8 of [modules.md](modules.md). A program in a single file can have several classes until

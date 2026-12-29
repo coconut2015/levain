@@ -1,0 +1,97 @@
+/// Texts that several names, objects and arrays share are freed with the last of them.
+class Person
+{
+    String name
+    const String city
+
+    void rename (const String name, const String old)
+    {
+        this.name = "new"
+        print (name, old, this.name)
+    }
+}
+
+class ReleasesShared
+{
+    static void replaceFirst (String[] names, const String first)
+        requires names.length > 0
+    {
+        names[0] = "other"
+        print (names[0], first)
+    }
+
+    static void replace (String text, const String same)
+    {
+        text = ""
+        print (text.byteLength, same)
+    }
+
+    static const String longer (const String text, const int64 length)
+    {
+        String result = text
+        while (result.byteLength < length)
+        {
+            result = String.concat (result, ".")
+        }
+        return result
+    }
+
+    static Person[] people (const String city)
+    {
+        return [Person (name: String.concat ("A", "da"), city: city)]
+    }
+
+    static const int64 bytes (const Person[] people)
+    {
+        int64 total = 0
+        for (const Person person in people)
+        {
+            const String name = person.name
+            total += name.byteLength + person.city.byteLength
+        }
+        return total
+    }
+
+    /// Each round shares its texts, so without counting all of them would stay.
+    static void rounds ()
+    {
+        @context (limit: 1MB)
+        {
+            int64 total = 0
+            Person person = Person (name: "", city: String.concat ("Lon", "don"))
+            String[] names = array (4, "")
+            for (int64 i = 0; i < 100_000; ++i)
+            {
+                person.name = ReleasesShared.longer (text: "Ada", length: 20)
+                names[i % 4] = person.name
+                const String second = names[(i + 1) % 4]
+                total += second.byteLength
+                total += ReleasesShared.bytes ([copy (person), Person (name: second, city: person.city)])
+            }
+            print (total)
+        }
+    }
+
+    static void main ()
+    {
+        ReleasesShared.rounds ()
+        String city = String.concat ("Pa", "ris")
+        Person person = Person (name: String.concat ("B", "ob"), city: city)
+        person.rename (name: person.name, old: person.name)
+        String[] names = [String.concat ("C", "arl"), person.name]
+        ReleasesShared.replaceFirst (&names, names[0])
+        ReleasesShared.replace (text: &city, same: city)
+        print (person.city, names[1])
+        const Person ada = copy (ReleasesShared.people (person.city)[0])
+        print (ada.name, ada.city)
+        const String[] outer = [String.concat ("in", "side"), "literal"]
+        String kept = ""
+        @context
+        {
+            String[] inner = copy (outer)
+            inner.append (String.concat ("some", "thing"))
+            kept = promote (inner[2])
+        }
+        print (outer[0], kept)
+    }
+}

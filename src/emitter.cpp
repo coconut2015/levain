@@ -95,6 +95,8 @@ namespace levain
             std::vector<Loop> m_loops;
             std::map<const Node*, std::string> m_old;
             int m_context = 0;
+            bool m_isReference = false; // whether the function gives back a part of an object
+            int m_finallyCount = 0;     // how many try statements with one enclose a statement
 
             ////////////////////////////////////////////////////////////////////
             // Text
@@ -103,22 +105,12 @@ namespace levain
             void
             line (const std::string& text)
             {
-                // what a statement needs only while it runs is declared before it
-                std::vector<std::string> temporaries;
-                temporaries.swap (m_temporaries);
-                for (const std::string& temporary : temporaries)
-                {
-                    line (temporary);
-                }
                 if (!text.empty ())
                 {
                     m_out << std::string (m_depth * 4, ' ');
                 }
                 m_out << text << '\n';
             }
-
-            std::vector<std::string> m_temporaries; // declarations for the next line
-            std::vector<std::string> m_unused;      // their names, in the current statement
 
             void
             markLine (const Node* node)
@@ -260,6 +252,14 @@ namespace levain
                 return "const " + typeOf (type) + (isLarge (type) ? "&" : "");
             }
 
+            /** The type of a parameter that does not change, which does not count a text or an array. */
+            static std::string
+            parameterTypeOf (const Type* type)
+            {
+                return "const " + typeOf (type) +
+                       (isLarge (type) || holdsPointers (type) ? "&" : "");
+            }
+
             /** The type of a field or a result, which can be a part of something else. */
             static std::string
             typeOf (const Symbol* symbol)
@@ -291,15 +291,9 @@ namespace levain
                 line ("struct S_" + symbol->name);
                 open ();
                 std::string copies;
-                std::vector<std::string> releases;
                 for (const Symbol* field : symbol->fields)
                 {
                     line (typeOf (field) + " f_" + field->name + ";");
-                    // only an array that can change has one owner
-                    if (!field->isReference && field->isMutable && ownsArrays (field->type))
-                    {
-                        releases.push_back ("lv::release (f_" + field->name + ");");
-                    }
                     std::string name = "f_" + field->name;
                     copies += (copies.empty () ? "" : ", ") +
                               (field->isReference ? name : "lv::copy (context, " + name + ")");
@@ -311,14 +305,6 @@ namespace levain
                 // an error only points to literals, and a copy in a context could not leave it
                 line (symbol->isError ? "return *this;"
                                       : "return S_" + symbol->name + "{" + copies + "};");
-                close ();
-                line ("");
-                line ("void release () const");
-                open ();
-                for (const std::string& release : releases)
-                {
-                    line (release);
-                }
                 close ();
                 close (";");
             }
@@ -340,9 +326,8 @@ namespace levain
                 for (const Symbol* parameter : function->parameters)
                 {
                     parameters += (parameters.empty () ? "" : ", ") +
-                                  (parameter->isMutable        ? typeOf (parameter->type) + "&"
-                                   : isLarge (parameter->type) ? constTypeOf (parameter->type)
-                                                               : typeOf (parameter->type)) +
+                                  (parameter->isMutable ? typeOf (parameter->type) + "&"
+                                                        : parameterTypeOf (parameter->type)) +
                                   " v_" + parameter->name;
                 }
                 return "static " + typeOf (function) + " " + nameOf (function) + " (" + parameters +
@@ -356,6 +341,7 @@ namespace levain
                 Node* body = contracts->next;
                 bool hasEnsures = false;
                 m_context = 0;
+                m_isReference = function->isReference;
                 m_old.clear ();
                 line ("");
                 line (getSignature (function));
@@ -418,10 +404,8 @@ namespace levain
                 {
                     return;
                 }
-                m_unused.clear ();
                 line ("lv::check (" + value (node->firstChild) + ", " + lineOf (node) + ", " +
                       quote (getSourceLine (node)) + ");");
-                releaseUnused ();
             }
 
             // old (x) is evaluated before the body
@@ -432,12 +416,7 @@ namespace levain
                     node->symbol->kind == SymbolKind::Builtin && node->symbol->name == "old")
                 {
                     std::string name = unique ("old");
-                    m_unused.clear ();
                     line ("const auto " + name + " = " + value (node->lastChild) + ";");
-                    if (!holdsPointers (node->type))
-                    {
-                        releaseUnused ();
-                    }
                     m_old[node] = name;
                     return;
                 }
@@ -479,11 +458,18 @@ namespace levain
             ////////////////////////////////////////////////////////////////////
 
             void
-            emitStatements (const Node* first)
+            emitStatements (const Node* first, bool isContext = false)
             {
                 for (const Node* node = first; node != nullptr; node = node->next)
                 {
                     emitStatement (node);
+                    if (isContext && node->kind == NodeKind::Let &&
+                        holdsPointers (node->symbol->type))
+                    {
+                        // when the variable ends, so does the context
+                        line ("lv::Ending " + unique ("ending") + " (" + context (m_context) +
+                              ");");
+                    }
                 }
             }
 
@@ -508,15 +494,18 @@ namespace levain
                         emitAssign (node);
                         break;
                     case NodeKind::CallStatement:
-                        m_unused.clear ();
                         line (value (node->firstChild) + ";");
-                        releaseUnused ();
                         break;
                     case NodeKind::Return:
                         line (node->firstChild == nullptr ? "return;"
                               : node->firstChild->isMarked
                                   ? "return " + place (node->firstChild) + ";"
-                                  : "return " + handOver (node->firstChild) + ";");
+                              : m_finallyCount > 0 && !m_isReference &&
+                                      !node->firstChild->type->is (TypeKind::None)
+                                  // C++ would let the finally block change the result
+                                  ? "return " + typeOf (node->firstChild->type) + " (" +
+                                        value (node->firstChild) + ");"
+                                  : "return " + value (node->firstChild) + ";");
                         break;
                     case NodeKind::Fail:
                         line ("throw " + value (node->firstChild) + ";");
@@ -554,75 +543,11 @@ namespace levain
             emitLet (const Node* node)
             {
                 const Symbol* symbol = node->symbol;
-                m_unused.clear ();
-                std::string text = value (node->lastChild, symbol->type);
-                bool isText = levain::isText (symbol->type);
-                if (symbol->isOwner && isText)
-                {
-                    line ("lv::Text " + ownerOf (symbol) + ";");
-                    text = owned (symbol, node->lastChild, text);
-                }
-                line ((symbol->isMutable ? typeOf (symbol->type) : constTypeOf (symbol->type)) +
-                      " v_" + symbol->name + " = " + text + ";");
-                if (symbol->isOwner && !isText)
-                {
-                    line ("lv::Owner<" + typeOf (symbol->type) + "> " + ownerOf (symbol) + " (v_" +
-                          symbol->name + ");");
-                }
-                // a large value is a reference in C++, maybe to a part of a temporary one
-                if (symbol->isMutable || !isLarge (symbol->type))
-                {
-                    releaseUnused ();
-                }
-            }
-
-            /** The name of what frees the memory of a variable. */
-            static std::string
-            ownerOf (const Symbol* symbol)
-            {
-                return "owner_" + symbol->name;
-            }
-
-            /** A text for a variable that owns its text, which frees the one before it. */
-            static std::string
-            owned (const Symbol* symbol, const Node* source, const std::string& text)
-            {
-                return ownerOf (symbol) +
-                       (isNewValue (source)
-                            ? ".keep (" + context (getContext (source)) + ", " + text + ")"
-                            : ".replace (" + text + ")");
-            }
-
-            /** The context that a new value is in. */
-            static int
-            getContext (const Node* node)
-            {
-                while (node->kind == NodeKind::Argument || node->kind == NodeKind::TryCall)
-                {
-                    node = node->firstChild;
-                }
-                return node->context;
-            }
-
-            /** A result, which a variable does not free any more. */
-            std::string
-            handOver (const Node* node)
-            {
-                bool isOwner = node->kind == NodeKind::Name &&
-                               node->symbol->kind == SymbolKind::Variable && node->symbol->isOwner;
-                return (isOwner ? ownerOf (node->symbol) + ".handOver (), " : "") + value (node);
-            }
-
-            /** Frees what only the last statement needed. */
-            void
-            releaseUnused ()
-            {
-                std::vector<std::string> unused;
-                unused.swap (m_unused);
-                for (const std::string& name : unused)
-                {
-                    line (name + ".release ();");
-                }
+                // an object is not copied, unless it is a part of something without a name
+                bool isPart = !symbol->isMutable && getRoot (node->lastChild) != nullptr;
+                line ((symbol->isMutable ? "" : "const ") + typeOf (symbol->type) +
+                      (isPart && isLarge (symbol->type) ? "&" : "") + " v_" + symbol->name + " = " +
+                      value (node->lastChild, symbol->type) + ";");
             }
 
             void
@@ -634,23 +559,13 @@ namespace levain
                 // the value first, and the place only once
                 open ();
                 std::string name = unique ("value");
-                line ("const " + typeOf (target->type) + " " + name + " = " +
+                bool isMoved = holdsPointers (target->type);
+                line ((isMoved ? "" : "const ") + typeOf (target->type) + " " + name + " = " +
                       value (source, target->type) + ";");
-                bool isOwner = target->kind == NodeKind::Name && target->symbol->isOwner;
-                if (op == "=" && isText (target->type) && isOwner)
+                if (op == "=")
                 {
-                    line (place (target) + " = " + owned (target->symbol, source, name) + ";");
-                }
-                else if (op == "=" && ownsArrays (target->type))
-                {
-                    // an array that can change has one owner, so nobody else has the old one
-                    line ("auto& target = " + place (target) + ";");
-                    line ("lv::release (target);");
-                    line ("target = " + name + ";");
-                }
-                else if (op == "=")
-                {
-                    line (place (target) + " = " + name + ";");
+                    line (place (target) + " = " + (isMoved ? "std::move (" + name + ")" : name) +
+                          ";");
                 }
                 else
                 {
@@ -665,16 +580,7 @@ namespace levain
             emitIf (const Node* node)
             {
                 const Node* body = node->firstChild->next;
-                m_unused.clear ();
-                std::string condition = value (node->firstChild);
-                if (!m_unused.empty ())
-                {
-                    std::string name = unique ("condition");
-                    line ("const bool " + name + " = " + condition + ";");
-                    releaseUnused ();
-                    condition = name;
-                }
-                line ("if (" + condition + ")");
+                line ("if (" + value (node->firstChild) + ")");
                 emitBlock (body->firstChild);
                 if (body->next == nullptr)
                 {
@@ -712,7 +618,7 @@ namespace levain
                 std::string cppIndex = unique ("index");
                 bool isMutable = node->symbol->isMutable;
                 std::string variable = (isMutable ? typeOf (node->symbol->type) + "&"
-                                                  : constTypeOf (node->symbol->type)) +
+                                                  : parameterTypeOf (node->symbol->type)) +
                                        " v_" + node->symbol->name;
                 open ();
                 line ("const auto " + cppValues + " = " + value (values) + ";");
@@ -755,39 +661,15 @@ namespace levain
                            "; return " +
                            arithmetic (op.substr (0, 1), type, variable, name, step) + "; }()";
                 }
-                else if (start->symbol->isOwner && isText (type))
-                {
-                    next = owned (start->symbol, step->lastChild, next);
-                }
-                else if (ownsArrays (type))
-                {
-                    std::string name = unique ("value");
-                    next = "[&] () { const " + typeOf (type) + " " + name + " = " + next +
-                           "; lv::release (" + variable + "); return " + name + "; }()";
-                }
-                if (!m_temporaries.empty ())
-                {
-                    // the step runs again and again, and needs them only for itself
-                    std::string declarations;
-                    for (const std::string& temporary : m_temporaries)
-                    {
-                        declarations += temporary + " ";
-                    }
-                    m_temporaries.clear ();
-                    next = "[&] () -> " + typeOf (type) + " { " + declarations + "return " + next +
-                           "; }()";
-                }
                 open ();
                 emitLet (start);
                 line ("for (;; " + variable + " = " + next + ")");
                 open ();
                 emitInvariants (step->next);
-                m_unused.clear ();
                 line ("if (!(" + value (condition) + "))");
                 open ();
                 line ("break;");
                 close ();
-                releaseUnused ();
                 emitBlock (node->lastChild->firstChild);
                 close ();
                 close ();
@@ -800,12 +682,10 @@ namespace levain
                 line ("for (;;)");
                 open ();
                 emitInvariants (condition->next);
-                m_unused.clear ();
                 line ("if (!(" + value (condition) + "))");
                 open ();
                 line ("break;");
                 close ();
-                releaseUnused ();
                 emitBlock (node->lastChild->firstChild);
                 close ();
             }
@@ -827,7 +707,9 @@ namespace levain
                 close (");");
                 line ("try");
                 open ();
+                ++m_finallyCount;
                 emitCatches (node);
+                --m_finallyCount;
                 close ();
                 // an error or a fault goes on after the finally block, unless that has a fault
                 line ("catch (...)");
@@ -889,7 +771,7 @@ namespace levain
                     line ("lv::Context& context" + number + " = scope" + number + ".context;");
                     line ("(void)context" + number + ";");
                 }
-                emitStatements (annotations->next);
+                emitStatements (annotations->next, context != nullptr);
                 m_context -= context != nullptr;
                 close ();
             }
@@ -1030,10 +912,12 @@ namespace levain
                         continue;
                     }
                     std::string name = unique ("operand");
-                    const char* type = operand.isNew                  ? "auto "
-                                       : operand.isPlace              ? "auto& "
-                                       : isLarge (operand.node->type) ? "const auto& "
-                                                                      : "const auto ";
+                    const char* type =
+                        operand.isNew     ? "auto "
+                        : operand.isPlace ? "auto& "
+                        : isLarge (operand.node->type) && getRoot (operand.node) != nullptr
+                            ? "const auto& "
+                            : "const auto ";
                     statements += type + name + " = " + operand.text + "; ";
                     texts.push_back (name);
                 }
@@ -1057,24 +941,6 @@ namespace levain
 
             std::string
             value (const Node* node)
-            {
-                std::string text = valueOf (node);
-                if (!node->isTemporary)
-                {
-                    return text;
-                }
-                bool isText = levain::isText (node->type);
-                std::string name = unique ("temporary");
-                m_temporaries.push_back (
-                    (isText ? "lv::Text " : "lv::Temporary<" + typeOf (node->type) + "> ") + name +
-                    ";");
-                m_unused.push_back (name);
-                return name + ".keep (" + (isText ? context (node->context) + ", " : "") + text +
-                       ")";
-            }
-
-            std::string
-            valueOf (const Node* node)
             {
                 switch (node->kind)
                 {
@@ -1175,7 +1041,7 @@ namespace levain
                 std::string element = typeOf (node->type->element);
                 if (node->firstChild == nullptr)
                 {
-                    return "lv::Slice<" + element + "> (nullptr, 0, " + context (node->context) + ")";
+                    return "lv::Slice<" + element + "> (" + context (node->context) + ")";
                 }
                 std::string elements;
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
@@ -1302,6 +1168,12 @@ namespace levain
                 const std::vector<Symbol*>& parameters =
                     symbol->kind == SymbolKind::Class ? symbol->fields : symbol->parameters;
                 std::vector<std::size_t> elements; // that the function changes
+                bool canChange = false;
+                for (const Symbol* parameter : parameters)
+                {
+                    canChange = canChange || parameter->isMutable ||
+                                holdsMutableReferences (parameter->type);
+                }
                 const Node* child = first;
                 for (const Symbol* parameter : parameters)
                 {
@@ -1312,6 +1184,12 @@ namespace levain
                     bool isPlace = parameter->isMutable && (isFunction || parameter->isReference);
                     std::string text =
                         isPlace && !isNew ? place (argument) : value (argument, parameter->type);
+                    if (isFunction && canChange && !parameter->isMutable && !isNew &&
+                        isPlain (parameter->type) && holdsPointers (parameter->type))
+                    {
+                        // the function can replace the text where this one comes from
+                        text = typeOf (parameter->type) + " (" + text + ")";
+                    }
                     if (isPlace && argument->kind == NodeKind::Index)
                     {
                         elements.push_back (operands.size ());
@@ -1402,10 +1280,6 @@ namespace levain
                                         return "lv::join (" + context (node->context) + ", " +
                                                join (texts) + ", " + lineOf (node) + ")";
                                     });
-                }
-                if (isNeedlessCopy (node))
-                {
-                    return value (first); // nobody else has it
                 }
                 if (name == "copy" || name == "promote")
                 {
