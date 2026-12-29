@@ -4,95 +4,95 @@ struct Bad
 }
 
 fn risky(n: mut i64)
-  ensures n == 8
+    ensures n == 8
 {
-  n = 7
-  if n > old_limit()
-  {
-    fail Bad()
-  }
-  n = 8
+    n = 7
+    if n > old_limit()
+    {
+        fail Bad()
+    }
+    n = 8
 }
 
 fn old_limit() -> i64
-  ensures result == 3
+    ensures result == 3
 {
-  return 3
+    return 3
 }
 
 fn catches() -> i64
-  ensures result == 8 or result == 0
+    ensures result == 8 or result == 0
 {
-  let mut n = 1
-  try
-  {
-    risky(n)
-  }
-  catch Bad
-  {
-    // n is not known here
-    n = 0
-  }
-  return n
+    let mut n = 1
+    try
+    {
+        risky(n)
+    }
+    catch Bad
+    {
+        // n is not known here
+        n = 0
+    }
+    return n
 }
 
 fn wrong_about_catch() -> i64
-  ensures result == 1
+    ensures result == 1
 {
-  let mut n = 1
-  try
-  {
-    risky(n)
-  }
-  catch Bad
-  {
-  }
-  return n
+    let mut n = 1
+    try
+    {
+        risky(n)
+    }
+    catch Bad
+    {
+    }
+    return n
 }
 
 fn wrong_about_finally(n: mut i64)
-  ensures n == 1
+    ensures n == 1
 {
-  try
-  {
-    n = 1
-    return
-  }
-  finally
-  {
-    n = 2
-  }
+    try
+    {
+        n = 1
+        return
+    }
+    finally
+    {
+        n = 2
+    }
 }
 
 fn breaks(limit: i64) -> i64
-  requires limit > 10
-  ensures  result == 4 or result == 9
+    requires limit > 10
+    ensures  result == 4 or result == 9
 {
-  let mut found = 9
-  for i in 0..limit
-    invariant found == 9
-    invariant i_is_fine()
-  {
-    if i == 7
+    let mut found = 9
+    for i in 0..limit
+        invariant found == 9
+        invariant i_is_fine()
     {
-      found = 4
-      break
+        if i == 7
+        {
+            found = 4
+            break
+        }
+        if i == 3
+        {
+            continue
+        }
     }
-    if i == 3
-    {
-      continue
-    }
-  }
-  return found
+    return found
 }
 
 fn i_is_fine() -> bool
-  ensures result
+    ensures result
 {
-  return true
+    return true
 }
 
 fn guards(values: [i64], user: i64?) -> bool
 {
-  return values.length > 0 and values[0] > 3 or user != none and user / 1 == 2
+    return values.length > 0 and values[0] > 3 or user != none and user / 1 == 2
 }

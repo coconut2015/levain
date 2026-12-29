@@ -1,27 +1,27 @@
 fn sort(values: mut [i64])
-  ensures forall i in 1..values.length: values[i - 1] <= values[i]
+    ensures forall i in 1..values.length: values[i - 1] <= values[i]
 {
-  for i in 1..values.length
-  {
-    let mut j = i
-    while j > 0 and values[j - 1] > values[j]
-      invariant 0 <= j <= i
+    for i in 1..values.length
     {
-      let moved = values[j]
-      values[j] = values[j - 1]
-      values[j - 1] = moved
-      j -= 1
+        let mut j = i
+        while j > 0 and values[j - 1] > values[j]
+            invariant 0 <= j <= i
+        {
+            let moved = values[j]
+            values[j] = values[j - 1]
+            values[j - 1] = moved
+            j -= 1
+        }
     }
-  }
 }
 
 fn main()
 {
-  let original = [5, 2, 9, 1]
-  let mut sorted = copy(original)
-  sort(sorted)
-  for i in 0..sorted.length
-  {
-    print(original[i], sorted[i])
-  }
+    let original = [5, 2, 9, 1]
+    let mut sorted = copy(original)
+    sort(sorted)
+    for i in 0..sorted.length
+    {
+        print(original[i], sorted[i])
+    }
 }

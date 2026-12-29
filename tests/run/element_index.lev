@@ -1,20 +1,20 @@
 fn move(at: mut i64, value: mut i64)
-  ensures at == 1
-  ensures value == 7
+    ensures at == 1
+    ensures value == 7
 {
-  at = 1
-  value = 7
+    at = 1
+    value = 7
 }
 
 fn main()
 {
-  let mut at = [0]
-  let mut values = [1, 1]
-  move(at: at[0], value: values[at[0]])
-  if values[0] == 7
-  {
-    let empty: [i64] = []
-    print(empty[0])
-  }
-  print(values[0], values[1])
+    let mut at = [0]
+    let mut values = [1, 1]
+    move(at: at[0], value: values[at[0]])
+    if values[0] == 7
+    {
+        let empty: [i64] = []
+        print(empty[0])
+    }
+    print(values[0], values[1])
 }

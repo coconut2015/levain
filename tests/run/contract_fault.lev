@@ -1,12 +1,12 @@
 fn half(value: i64) -> i64
-  requires value % 2 == 0
-  ensures  result * 2 == value
+    requires value % 2 == 0
+    ensures  result * 2 == value
 {
-  return value / 2
+    return value / 2
 }
 
 fn main()
 {
-  print(half(10))
-  print(half(7))
+    print(half(10))
+    print(half(7))
 }

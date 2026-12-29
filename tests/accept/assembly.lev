@@ -1,16 +1,16 @@
 fn count_bits(value: u64) -> u64
-  ensures result <= 64
+    ensures result <= 64
 {
-  let mut count: u64 = 0
+    let mut count: u64 = 0
 
-  @unproven("uses an x86 instruction")
-  @asm(arch: "x86_64", input: value, output: count, clobbers: "flags")
-  {
-    // braces stand for the operands
-    popcnt {count}, {value}
+    @unproven("uses an x86 instruction")
+    @asm(arch: "x86_64", input: value, output: count, clobbers: "flags")
+    {
+        // braces stand for the operands
+        popcnt {count}, {value}
 
-    vaddps zmm0 {k1}, zmm1, zmm2   ; not Levain
-  }
+        vaddps zmm0 {k1}, zmm1, zmm2   ; not Levain
+    }
 
-  return count
+    return count
 }

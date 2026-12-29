@@ -1,4 +1,4 @@
 fn f()
 {
-  let c = try a + b
+    let c = try a + b
 }

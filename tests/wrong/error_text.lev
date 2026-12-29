@@ -1,24 +1,24 @@
 struct Place
 {
-  name: str
+    name: str
 }
 
 @error
 struct Broken
 {
-  text: str
-  place: Place
+    text: str
+    place: Place
 }
 
 fn work(name: str)
 {
-  @context
-  {
-    let mut problem = Broken(text: "none", place: Place("nowhere"))
-    problem.text = "a literal"
-    problem.text = name + " is broken"
-    problem.place.name = name
-    problem.place = Place(name)
-    fail problem
-  }
+    @context
+    {
+        let mut problem = Broken(text: "none", place: Place("nowhere"))
+        problem.text = "a literal"
+        problem.text = name + " is broken"
+        problem.place.name = name
+        problem.place = Place(name)
+        fail problem
+    }
 }

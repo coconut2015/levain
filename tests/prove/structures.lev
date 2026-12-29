@@ -1,38 +1,38 @@
 struct Tree
 {
-  value: i64
-  children: [Tree]
+    value: i64
+    children: [Tree]
 }
 
 fn count(tree: Tree) -> i64
-  requires tree.children.length < 100
-  ensures  result == tree.children.length + 1
-  never faults
+    requires tree.children.length < 100
+    ensures  result == tree.children.length + 1
+    never faults
 {
-  return tree.children.length + 1
+    return tree.children.length + 1
 }
 
 fn squares(size: i64) -> [i64]
-  requires 0 <= size <= 1000
-  ensures  result.length == size
-  ensures  forall i in 0..size: result[i] == i * i
-  never faults
+    requires 0 <= size <= 1000
+    ensures  result.length == size
+    ensures  forall i in 0..size: result[i] == i * i
+    never faults
 {
-  let mut found: [i64] = []
-  for i in 0..size
-    invariant found.length == i
-    invariant forall k in 0..found.length: found[k] == k * k
-  {
-    append(found, i * i)
-  }
-  return found
+    let mut found: [i64] = []
+    for i in 0..size
+        invariant found.length == i
+        invariant forall k in 0..found.length: found[k] == k * k
+    {
+        append(found, i * i)
+    }
+    return found
 }
 
 fn main()
 {
-  let leaf = Tree(value: 1, children: [])
-  let root = Tree(value: 2, children: [leaf, leaf])
-  print(count(root))
-  let some = squares(10)
-  print(some[9], some.length)
+    let leaf = Tree(value: 1, children: [])
+    let root = Tree(value: 2, children: [leaf, leaf])
+    print(count(root))
+    let some = squares(10)
+    print(some[9], some.length)
 }

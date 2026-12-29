@@ -1,4 +1,4 @@
 fn f()
 {
-  let a = 12abc
+    let a = 12abc
 }

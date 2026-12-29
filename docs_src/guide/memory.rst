@@ -26,7 +26,7 @@ Without ``promote``, the compiler finds the mistake:
 
 .. code-block:: text
 
-   example.lev:12:13: error: this value is released at the end of its context, before 'outer'; use 'promote' to keep it
+   example.lev:12:17: error: this value is released at the end of its context, before 'outer'; use 'promote' to keep it
 
 So use a context for work with many temporary values: one request, one file, one
 round of a long loop.

@@ -1,8 +1,8 @@
 @error
 struct ParseError
 {
-  reason: str
-  position: i64
+    reason: str
+    position: i64
 }
 
 @error
@@ -12,56 +12,56 @@ struct Empty
 
 fn parse_digit(code: i64, position: i64) -> i64
 {
-  if not 48 <= code < 58
-  {
-    fail ParseError("not a digit", position: position)
-  }
-  return code - 48
+    if not 48 <= code < 58
+    {
+        fail ParseError("not a digit", position: position)
+    }
+    return code - 48
 }
 
 fn parse(codes: [i64]) -> i64
-  fails only ParseError, Empty
+    fails only ParseError, Empty
 {
-  if codes.length == 0
-  {
-    fail Empty()
-  }
-  let mut number = 0
-  for i in 0..codes.length
-  {
-    let digit = try parse_digit(code: codes[i], position: i)
-    number = number * 10 + digit
-  }
-  return number
+    if codes.length == 0
+    {
+        fail Empty()
+    }
+    let mut number = 0
+    for i in 0..codes.length
+    {
+        let digit = try parse_digit(code: codes[i], position: i)
+        number = number * 10 + digit
+    }
+    return number
 }
 
 fn parse_or_zero(codes: [i64]) -> i64
-  never fails
+    never fails
 {
-  try
-  {
-    return parse(codes)
-  }
-  catch error: ParseError
-  {
-    print(error.reason, "at", error.position)
-  }
-  catch Empty
-  {
-    print("empty")
-  }
-  finally
-  {
-    print("done")
-  }
-  return 0
+    try
+    {
+        return parse(codes)
+    }
+    catch error: ParseError
+    {
+        print(error.reason, "at", error.position)
+    }
+    catch Empty
+    {
+        print("empty")
+    }
+    finally
+    {
+        print("done")
+    }
+    return 0
 }
 
 fn main()
 {
-  print(parse_or_zero([52, 50]))
-  print(parse_or_zero([52, 65]))
-  print(parse_or_zero([]))
-  let number = try parse([1])
-  print("never", number)
+    print(parse_or_zero([52, 50]))
+    print(parse_or_zero([52, 65]))
+    print(parse_or_zero([]))
+    let number = try parse([1])
+    print("never", number)
 }

@@ -2,39 +2,39 @@
 
 struct Order
 {
-  @Bounded(1, 1000)
-  qty: i64
+    @Bounded(1, 1000)
+    qty: i64
 
-  /// The number that the customer sees.
-  @Json("order_id")
-  id: u64
-  note: str?
+    /// The number that the customer sees.
+    @Json("order_id")
+    id: u64
+    note: str?
 }
 
 @no_alloc
 fn process(@Sorted orders: [Order], n: i32) -> i64
 {
-  let mut total: i64 = 0
+    let mut total: i64 = 0
 
-  @context(limit: 64MB)
-  {
-    @parallel(reduce: +)
-    for order in orders
+    @context(limit: 64MB)
     {
-      total += order.qty
+        @parallel(reduce: +)
+        for order in orders
+        {
+            total += order.qty
+        }
+
+        @simd
+        for i in 0..n
+        {
+            out[i] = a[i] * b[i]
+        }
     }
 
-    @simd
-    for i in 0..n
+    @unproven("vendor C library")
     {
-      out[i] = a[i] * b[i]
+        legacy_call(buffer)
     }
-  }
 
-  @unproven("vendor C library")
-  {
-    legacy_call(buffer)
-  }
-
-  return total
+    return total
 }

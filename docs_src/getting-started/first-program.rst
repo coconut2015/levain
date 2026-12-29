@@ -27,7 +27,7 @@ Change ``if value > best`` to ``if value < best`` and check it again:
 .. code-block:: console
 
    $ levain check first.lev
-   first.lev:11:5: note: not proved: this 'invariant' holds
+   first.lev:11:9: note: not proved: this 'invariant' holds
        it could fail with best = 5, value = 9, values.length = 3
    first.lev: proved 5 of 6 checks; the program makes the other 1 when it runs
 

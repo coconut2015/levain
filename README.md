@@ -10,14 +10,14 @@ and checks the rest while the program runs.
 ```
 /// Moves money between two accounts.
 fn transfer(from: mut Account, to: mut Account, amount: u64)
-  requires from.id != to.id
-  requires amount <= from.balance
-  requires amount <= MAX_BALANCE - to.balance
-  ensures  from.balance == old(from.balance) - amount
-  ensures  to.balance   == old(to.balance) + amount
+    requires from.id != to.id
+    requires amount <= from.balance
+    requires amount <= MAX_BALANCE - to.balance
+    ensures  from.balance == old(from.balance) - amount
+    ensures  to.balance   == old(to.balance) + amount
 {
-  from.balance -= amount
-  to.balance += amount
+    from.balance -= amount
+    to.balance += amount
 }
 ```
 

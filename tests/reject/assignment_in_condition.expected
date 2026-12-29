@@ -1,1 +1,1 @@
-assignment_in_condition.lev:3:8: error: unexpected '=', expecting a new line; an assignment is a statement and has no value
+assignment_in_condition.lev:3:10: error: unexpected '=', expecting a new line; an assignment is a statement and has no value

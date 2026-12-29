@@ -1,6 +1,6 @@
 fn main()
 {
-  let big = 3_000_000_000
-  print(i64(u32(big)))
-  print(i32(big))
+    let big = 3_000_000_000
+    print(i64(u32(big)))
+    print(i32(big))
 }

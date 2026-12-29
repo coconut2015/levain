@@ -16,9 +16,9 @@ for the limit of a context, and such a function may never return.
 .. code-block:: console
 
    $ levain check average.lev
-   average.lev:6:9: note: not proved: the result of '+' fits into i64
+   average.lev:6:13: note: not proved: the result of '+' fits into i64
        it could fail with sum = 9223372036854775807, value = 1, values.length = 1
-   average.lev:8:14: note: not proved: '/' does not divide by zero or overflow
+   average.lev:8:16: note: not proved: '/' does not divide by zero or overflow
        it could fail with sum = 0, values.length = 0
    average.lev: proved 0 of 2 checks; the program makes the other 2 when it runs
 

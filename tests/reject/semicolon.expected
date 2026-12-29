@@ -1,1 +1,1 @@
-semicolon.lev:3:8: error: there is no ';'; a statement ends with its line
+semicolon.lev:3:10: error: there is no ';'; a statement ends with its line

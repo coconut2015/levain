@@ -29,7 +29,8 @@ rules for changes, and where the language is going.
 
 ## Decisions about the language
 
-- One statement on each line, also in examples. Opening braces go on their own line.
+- One statement on each line, also in examples. Opening braces go on their own line. Indent by 4
+  spaces, never with tabs.
 - The compiler infers facts, and people write limits. So errors are never declared, but `fails only`
   enforces them.
 - Tedious to write is fine, since AI writes it. Tedious to read is not.

@@ -1,4 +1,4 @@
 fn last_line()
 {
-  run()
+    run()
 }

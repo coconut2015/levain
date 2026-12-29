@@ -1,11 +1,11 @@
 fn f(n: i64, values: [i64])
 {
-  let a = 1
-  a = 2
-  n += 1
-  values[0] = 1
-  for i in 0..3
-  {
-    i = 4
-  }
+    let a = 1
+    a = 2
+    n += 1
+    values[0] = 1
+    for i in 0..3
+    {
+        i = 4
+    }
 }

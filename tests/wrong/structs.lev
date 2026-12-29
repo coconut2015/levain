@@ -1,12 +1,12 @@
 struct Node
 {
-  next: Node?
+    next: Node?
 }
 
 struct Twice
 {
-  a: i64
-  a: i64
+    a: i64
+    a: i64
 }
 
 struct Twice
@@ -16,5 +16,5 @@ struct Twice
 @error
 struct Bad
 {
-  values: [i64]
+    values: [i64]
 }

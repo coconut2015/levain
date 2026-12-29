@@ -2,42 +2,42 @@
 @error
 struct TooYoung
 {
-  missing_years: i64
+    missing_years: i64
 }
 
 fn admit(age: i64)
-  requires 0 <= age <= 200
+    requires 0 <= age <= 200
 {
-  if age < 18
-  {
-    fail TooYoung(18 - age)
-  }
-  print("welcome")
+    if age < 18
+    {
+        fail TooYoung(18 - age)
+    }
+    print("welcome")
 }
 // [declare end]
 
 // [handle]
 fn try_to_admit(age: i64)
-  requires 0 <= age <= 200
-  never fails
+    requires 0 <= age <= 200
+    never fails
 {
-  try
-  {
-    admit(age)
-  }
-  catch error: TooYoung
-  {
-    print("come back in", error.missing_years, "years")
-  }
-  finally
-  {
-    print("next, please")
-  }
+    try
+    {
+        admit(age)
+    }
+    catch error: TooYoung
+    {
+        print("come back in", error.missing_years, "years")
+    }
+    finally
+    {
+        print("next, please")
+    }
 }
 // [handle end]
 
 fn main()
 {
-  try_to_admit(30)
-  try_to_admit(16)
+    try_to_admit(30)
+    try_to_admit(16)
 }

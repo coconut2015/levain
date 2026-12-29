@@ -1,21 +1,21 @@
 fn twice(n: i64) -> i64
-  requires n < 100
-  ensures array(1000, n).length == 1000
+    requires n < 100
+    ensures array(1000, n).length == 1000
 {
-  return n
+    return n
 }
 
 fn main()
 {
-  @context(limit: 1MB)
-  {
-    let before = memory_used()
-    let mut i = 0
-    while i < 1000
-      invariant i <= 1000
+    @context(limit: 1MB)
     {
-      i += twice(1)
+        let before = memory_used()
+        let mut i = 0
+        while i < 1000
+            invariant i <= 1000
+        {
+            i += twice(1)
+        }
+        print(memory_used() == before)
     }
-    print(memory_used() == before)
-  }
 }

@@ -1,31 +1,31 @@
 fn view(values: [i64]) -> [i64]
 {
-  return values
+    return values
 }
 
 fn grow(values: mut [i64])
 {
-  append(values, 1)
+    append(values, 1)
 }
 
 fn f(fixed: [i64], texts: mut [str])
 {
-  append(fixed, 1)
-  let mut values = [1]
-  append(values, "a")
-  for value in values
-  {
-    append(values, value)
-  }
-  for value in view(values)
-  {
-    grow(values)
-  }
-  append(texts, "a" + "b")
-  let mut outer: [str] = []
-  @context
-  {
-    append(outer, "a" + "b")
-    append(outer, promote("a" + "b"))
-  }
+    append(fixed, 1)
+    let mut values = [1]
+    append(values, "a")
+    for value in values
+    {
+        append(values, value)
+    }
+    for value in view(values)
+    {
+        grow(values)
+    }
+    append(texts, "a" + "b")
+    let mut outer: [str] = []
+    @context
+    {
+        append(outer, "a" + "b")
+        append(outer, promote("a" + "b"))
+    }
 }

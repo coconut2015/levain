@@ -6,7 +6,7 @@ struct Broken
 @error
 struct Lost
 {
-  text: str
+    text: str
 }
 
 struct Plain
@@ -15,36 +15,36 @@ struct Plain
 
 fn inner()
 {
-  fail Broken()
+    fail Broken()
 }
 
 fn middle()
 {
-  try inner()
+    try inner()
 }
 
 fn outer()
-  never fails
+    never fails
 {
-  middle()
+    middle()
 }
 
 fn limited()
-  fails only Lost
+    fails only Lost
 {
-  try middle()
+    try middle()
 }
 
 fn unneeded()
 {
-  try quiet()
-  try
-  {
-    quiet()
-  }
-  catch Lost
-  {
-  }
+    try quiet()
+    try
+    {
+        quiet()
+    }
+    catch Lost
+    {
+    }
 }
 
 fn quiet()
@@ -53,22 +53,22 @@ fn quiet()
 
 fn cleanup()
 {
-  try
-  {
-    quiet()
-  }
-  finally
-  {
-    inner()
-  }
+    try
+    {
+        quiet()
+    }
+    finally
+    {
+        inner()
+    }
 }
 
 fn number() -> i64
 {
-  fail Broken()
+    fail Broken()
 }
 
 fn nested() -> i64
 {
-  return 1 + number()
+    return 1 + number()
 }

@@ -1,12 +1,12 @@
 fn main()
 {
-  try
-  {
-    let values = [1]
-    print(values[1])
-  }
-  finally
-  {
-    print("cleaned up")
-  }
+    try
+    {
+        let values = [1]
+        print(values[1])
+    }
+    finally
+    {
+        print("cleaned up")
+    }
 }

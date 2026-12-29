@@ -13,7 +13,7 @@ Its style rules are part of the grammar, so all code looks the same:
 
 .. code-block:: text
 
-   example.lev:3:8: error: unexpected '=', expecting a new line; an assignment is a statement and has no value
+   example.lev:3:10: error: unexpected '=', expecting a new line; an assignment is a statement and has no value
 
 Inside parentheses and brackets a line can be broken anywhere.
 
@@ -24,10 +24,10 @@ Functions
 
    /// Moves money between two accounts.
    fn transfer(from: mut Account, to: mut Account, amount: i64)
-     requires amount <= from.balance
+       requires amount <= from.balance
    {
-     from.balance -= amount
-     to.balance += amount
+       from.balance -= amount
+       to.balance += amount
    }
 
 A function changes only the parameters marked ``mut``. A call names the
@@ -59,8 +59,8 @@ Structs
 
    struct Account
    {
-     id: u64
-     balance: i64
+       id: u64
+       balance: i64
    }
 
    let ada = Account(id: 1, balance: 100)
@@ -74,16 +74,16 @@ Loops and conditions
 
    for i in 0..10
    {
-     if i % 2 == 0
-     {
-       continue
-     }
-     print(i)
+       if i % 2 == 0
+       {
+           continue
+       }
+       print(i)
    }
 
    while low < high
    {
-     low += 1
+       low += 1
    }
 
 ``0..10`` does not contain 10. ``for`` also goes through a slice. Comparisons can

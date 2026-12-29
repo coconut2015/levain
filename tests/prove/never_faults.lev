@@ -1,25 +1,25 @@
 fn count(b: bool, n: i64) -> i64
 {
-  return n
+    return n
 }
 
 fn f(values: [i64])
-  never faults
+    never faults
 {
-  for i in 0..count(b: forall k in 0..3: memory_used() >= 0, n: values[5])
-  {
-    print(i)
-  }
+    for i in 0..count(b: forall k in 0..3: memory_used() >= 0, n: values[5])
+    {
+        print(i)
+    }
 }
 
 fn zero(b: bool, n: i64) -> i64
 {
-  return 0
+    return 0
 }
 
 fn g(values: mut [i64])
-  requires values.length == 1
-  never faults
+    requires values.length == 1
+    never faults
 {
-  values[zero(b: forall k in 0..3: memory_used() >= 0, n: values[5])] = 1
+    values[zero(b: forall k in 0..3: memory_used() >= 0, n: values[5])] = 1
 }

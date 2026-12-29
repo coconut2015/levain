@@ -1,1 +1,1 @@
-assembly_without_operands.lev:3:7: error: unexpected end of the line, expecting '('
+assembly_without_operands.lev:3:9: error: unexpected end of the line, expecting '('

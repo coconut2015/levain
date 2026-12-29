@@ -1,22 +1,22 @@
 fn second(a: [i64], b: [i64]) -> [i64]
 {
-  return b
+    return b
 }
 
 fn mixed(mine: mut [i64]) -> [i64]
 {
-  let mut own = [1]
-  return second(a: own, b: mine)
+    let mut own = [1]
+    return second(a: own, b: mine)
 }
 
 fn main()
 {
-  let mut x = [1, 1]
-  let mut y = [1, 1]
-  for v in second(a: x, b: y)
-  {
-    x[1] = v
-    y[1] = 0
-    print(10 / v)
-  }
+    let mut x = [1, 1]
+    let mut y = [1, 1]
+    for v in second(a: x, b: y)
+    {
+        x[1] = v
+        y[1] = 0
+        print(10 / v)
+    }
 }

@@ -1,14 +1,14 @@
 fn f()
 {
-  @simd
-  for i in 0..3
-  {
-  }
-  let g = [1].map(x => x)
-  use file = open("a")
+    @simd
+    for i in 0..3
+    {
+    }
+    let g = [1].map(x => x)
+    use file = open("a")
 }
 
 fn g(n: i64)
-  never faults
+    never faults
 {
 }

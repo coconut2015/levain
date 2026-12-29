@@ -1,10 +1,10 @@
 fn main()
 {
-  let same = "a" == "\a"
-  if same
-  {
-    let none_left: [i64] = []
-    print(none_left[0])
-  }
-  print("end")
+    let same = "a" == "\a"
+    if same
+    {
+        let none_left: [i64] = []
+        print(none_left[0])
+    }
+    print("end")
 }

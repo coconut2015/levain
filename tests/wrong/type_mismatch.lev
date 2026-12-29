@@ -1,15 +1,15 @@
 fn f(n: i64)
 {
-  let a: i32 = 1
-  let b: i64 = a
-  let c = a + n
-  let d: bool = 1
-  let e: i8 = 128
-  let g: u8 = -1
-  let h = "a" - "b"
-  if a
-  {
-  }
-  let k = 1 == true
-  let m: f64 = b
+    let a: i32 = 1
+    let b: i64 = a
+    let c = a + n
+    let d: bool = 1
+    let e: i8 = 128
+    let g: u8 = -1
+    let h = "a" - "b"
+    if a
+    {
+    }
+    let k = 1 == true
+    let m: f64 = b
 }

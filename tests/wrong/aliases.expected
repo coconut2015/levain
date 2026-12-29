@@ -1,7 +1,7 @@
-aliases.lev:8:15: error: a variable that can change needs elements of its own; use 'copy'
-aliases.lev:10:11: error: 'b' can change, so another name for its elements is not allowed; use 'copy'
-aliases.lev:11:28: error: 'b' is also changed through 'first'
-aliases.lev:12:17: error: 'values' cannot change; declare it with the type 'mut [i64]'
-aliases.lev:13:10: error: 'mine' belongs to the caller, who can change it; use 'copy'
-aliases.lev:32:24: error: 'n' is also changed through 'left'
-aliases.lev:40:5: error: 'values' cannot change in a loop over it
+aliases.lev:8:17: error: a variable that can change needs elements of its own; use 'copy'
+aliases.lev:10:13: error: 'b' can change, so another name for its elements is not allowed; use 'copy'
+aliases.lev:11:30: error: 'b' is also changed through 'first'
+aliases.lev:12:19: error: 'values' cannot change; declare it with the type 'mut [i64]'
+aliases.lev:13:12: error: 'mine' belongs to the caller, who can change it; use 'copy'
+aliases.lev:32:26: error: 'n' is also changed through 'left'
+aliases.lev:40:9: error: 'values' cannot change in a loop over it

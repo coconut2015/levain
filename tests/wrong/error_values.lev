@@ -1,7 +1,7 @@
 @error
 struct Lost
 {
-  text: str
+    text: str
 }
 
 struct Plain
@@ -10,10 +10,10 @@ struct Plain
 
 fn plain(name: str)
 {
-  fail Plain()
+    fail Plain()
 }
 
 fn dynamic(name: str)
 {
-  fail Lost(name + "!")
+    fail Lost(name + "!")
 }

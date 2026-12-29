@@ -1,25 +1,25 @@
 fn divide(n: i64) -> i64
 {
-  try
-  {
-    print("body")
-    return 1
-  }
-  finally
-  {
-    print(1 / n)
-    print("never here")
-  }
+    try
+    {
+        print("body")
+        return 1
+    }
+    finally
+    {
+        print(1 / n)
+        print("never here")
+    }
 }
 
 fn main()
 {
-  try
-  {
-    print(divide(1 - 1))
-  }
-  finally
-  {
-    print("outer")
-  }
+    try
+    {
+        print(divide(1 - 1))
+    }
+    finally
+    {
+        print("outer")
+    }
 }

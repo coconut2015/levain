@@ -1,32 +1,32 @@
 fn average(values: [i64]) -> i64
 {
-  let mut sum = 0
-  for value in values
-  {
-    sum += value
-  }
-  return sum / values.length
+    let mut sum = 0
+    for value in values
+    {
+        sum += value
+    }
+    return sum / values.length
 }
 
 fn half(value: i64) -> i64
-  requires value % 2 == 0
-  ensures  result * 2 == value
+    requires value % 2 == 0
+    ensures  result * 2 == value
 {
-  return value / 2
+    return value / 2
 }
 
 fn off_by_one(values: [i64]) -> i64
 {
-  let mut sum = 0
-  for i in 0..values.length + 1
-  {
-    sum = wrapping_add(sum, values[i])
-  }
-  return sum
+    let mut sum = 0
+    for i in 0..values.length + 1
+    {
+        sum = wrapping_add(sum, values[i])
+    }
+    return sum
 }
 
 fn main()
 {
-  print(half(4))
-  print(half(7))
+    print(half(4))
+    print(half(7))
 }

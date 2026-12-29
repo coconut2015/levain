@@ -27,7 +27,7 @@ the message shows its way:
 
 .. code-block:: text
 
-   example.lev:27:9: error: 'outer' can fail with 'Broken', through 'middle', 'inner'
+   example.lev:27:11: error: 'outer' can fail with 'Broken', through 'middle', 'inner'
 
 ``finally`` runs in any case, also after a fault. It can neither return nor let
 an error escape, so only a fault of its own can take the place of an error. It

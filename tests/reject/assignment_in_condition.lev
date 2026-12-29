@@ -1,6 +1,6 @@
 fn f()
 {
-  if x = next()
-  {
-  }
+    if x = next()
+    {
+    }
 }

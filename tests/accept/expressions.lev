@@ -1,38 +1,38 @@
 fn expressions(user: User?, a: i32) -> bool
 {
-  // * binds tighter than +, and 'and' tighter than 'or'
-  let x = 1 + 2 * -a - 3
-  let y = not a == 1 and b or c
-  let z = (1 + 2) * 0xff % 1_000
-  let inside = low <= x < high
-  let adults = people.filter(p => p.age >= 18)
-  let total = i64(a) + 2.5
-  let name = "a \"quoted\" name // not a comment"
+    // * binds tighter than +, and 'and' tighter than 'or'
+    let x = 1 + 2 * -a - 3
+    let y = not a == 1 and b or c
+    let z = (1 + 2) * 0xff % 1_000
+    let inside = low <= x < high
+    let adults = people.filter(p => p.age >= 18)
+    let total = i64(a) + 2.5
+    let name = "a \"quoted\" name // not a comment"
 
-  resize(
-    width: 800,
-    height: 600)  // a call can take several lines
+    resize(
+        width: 800,
+        height: 600)  // a call can take several lines
 
-  if user == none
-  {
-    return false
-  }
-  else if x > 3
-  {
-    try save(user.name)
-  }
-  else
-  {
-    x = 1
-  }
-
-  while exists v in queue: v.ready
-  {
-    if done
+    if user == none
     {
-      break
+        return false
     }
-    continue
-  }
-  return inside
+    else if x > 3
+    {
+        try save(user.name)
+    }
+    else
+    {
+        x = 1
+    }
+
+    while exists v in queue: v.ready
+    {
+        if done
+        {
+            break
+        }
+        continue
+    }
+    return inside
 }

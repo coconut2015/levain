@@ -1,6 +1,6 @@
-effects.lev:14:20: error: a contract cannot print
-effects.lev:17:11: error: 'next' can change its arguments, so give its result a name on its own line first
-effects.lev:18:19: error: more than one call here prints or changes something; give each its own line
-effects.lev:26:10: error: 'h' allocates memory, which is not allowed here
-effects.lev:37:17: error: this allocates memory, which is not allowed here
-effects.lev:41:17: error: this allocates memory, which is not allowed here
+effects.lev:14:22: error: a contract cannot print
+effects.lev:17:13: error: 'next' can change its arguments, so give its result a name on its own line first
+effects.lev:18:21: error: more than one call here prints or changes something; give each its own line
+effects.lev:26:12: error: 'h' allocates memory, which is not allowed here
+effects.lev:37:19: error: this allocates memory, which is not allowed here
+effects.lev:41:21: error: this allocates memory, which is not allowed here

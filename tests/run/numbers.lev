@@ -1,27 +1,27 @@
 fn main()
 {
-  let low: i64 = -9_223_372_036_854_775_808
-  let high: u64 = 18446744073709551615
-  print(low, high)
-  let octal = 010
-  print(0xff, octal, 7 / 2, -7 / 2, -7 % 3)
-  let ratio = 1.5 + f64(3) / 2
-  print(ratio, i64(ratio), f32(0.25))
-  let mut total: u8 = 250
-  for i in 0..5
-  {
-    total += u8(i) / 2
-  }
-  print(total)
-  print(1 < 2 <= 2, 3 in 0..3, not true or 2 > 1 and true)
-  for i in 5..2
-  {
-    print("never", i)
-  }
-  print(divide(left: low, right: -1))
+    let low: i64 = -9_223_372_036_854_775_808
+    let high: u64 = 18446744073709551615
+    print(low, high)
+    let octal = 010
+    print(0xff, octal, 7 / 2, -7 / 2, -7 % 3)
+    let ratio = 1.5 + f64(3) / 2
+    print(ratio, i64(ratio), f32(0.25))
+    let mut total: u8 = 250
+    for i in 0..5
+    {
+        total += u8(i) / 2
+    }
+    print(total)
+    print(1 < 2 <= 2, 3 in 0..3, not true or 2 > 1 and true)
+    for i in 5..2
+    {
+        print("never", i)
+    }
+    print(divide(left: low, right: -1))
 }
 
 fn divide(left: i64, right: i64) -> i64
 {
-  return left / right
+    return left / right
 }
