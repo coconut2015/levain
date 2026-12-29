@@ -206,13 +206,21 @@ compiler asks for `const`:
 For a public function, the signature is a promise. If it got its `const` now and lost it later, each call in
 other modules would need another `&`. Passing something on with `&` counts as a change.
 
+**Decided: a copy is always written.** If one of the two can change, `Account b = a` is an error that says to
+write `copy`:
+
+```
+Account b = copy (a)
+```
+
+Then `b` is an object of its own, and a change of it never shows in `a`. The same holds for storing an object in
+a field or an array. A new object needs no `copy`, as in `Account a = Account (id: 1, balance: 100)`. Numbers,
+bools, enums and text do not need it either.
+
 **Proposed:**
 
 - **`const` covers everything that an object owns**, also the elements of its arrays. In C++, a `const`
   method can hand out a reference that changes what the object points to. Here that is an error.
-- **Storing makes an object of its own.** After `Account b = copy (a)`, a change of `b` never shows in
-  `a`. For a class, `copy` has to be written if one of the two can change. Numbers, bools, enums and
-  text need no `copy`.
 
 ### Handing out a part of an object
 
