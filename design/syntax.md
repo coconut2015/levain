@@ -324,10 +324,14 @@ too early. With counters this is a property of two C++ classes. The measurements
 |---|---|---|
 | Report of 300,000 accounts | 0.07 s, 48 MB | 0.09 s, 31 MB |
 | Replacing the text of an object 20 million times | 0.06 s, 1223 MB | 0.08 s, 1 MB |
-| Reading 100 million objects with texts | 0.14 s | 0.17 s |
-| Swapping texts in an array 100 million times | 0.26 s | 0.33 s |
+| Reading 100 million objects with texts | 0.14 s | 0.16 s |
+| Swapping texts in an array 100 million times | 0.26 s | 0.3 to 0.9 s |
 | 2000 contexts with 5000 texts each | 0.02 s | 0.04 s |
 | Prime numbers, with arrays only | 0.04 s | 0.04 s |
+
+The times are the best of five runs, except for swapping, which varies a lot. **Next:** not to count where the compiler
+knows that it is not needed, as for a name that only reads a text which nothing replaces meanwhile, and for the last use
+of a name, which can hand the text over.
 
 ### What an array can do
 
