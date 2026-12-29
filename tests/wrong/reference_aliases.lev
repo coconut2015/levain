@@ -1,0 +1,165 @@
+// Other ways to get a second name for something that can change.
+class Account
+{
+    int64 balance
+
+    void deposit (const int64 amount)
+    {
+        this.balance += amount
+    }
+
+    static Account open ()
+    {
+        return Account (balance: 0)
+    }
+}
+
+class Bank
+{
+    Account[] accounts
+    int64 count
+
+    Account& accountAt (const int64 index)
+    {
+        return &this.accounts[index]
+    }
+
+    const Account& viewAt (const int64 index) const
+    {
+        return this.accounts[index]
+    }
+
+    static Bank load ()
+    {
+        return Bank (accounts: [Account.open ()], count: 0)
+    }
+
+    void change ()
+    {
+        this.accounts[0].balance = 1
+        this.count += 1
+    }
+
+    static void pay (Account from, Account to)
+    {
+        from.balance -= 1
+        to.balance += 1
+    }
+}
+
+class View
+{
+    const Bank& bank
+    int64 position
+
+    void next ()
+    {
+        this.position += 1
+    }
+}
+
+class Editor
+{
+    Bank& bank
+
+    void edit ()
+    {
+        this.bank.count += 1
+    }
+}
+
+class Holder
+{
+    const Bank bank
+}
+
+class Aliases
+{
+    static void change (Bank bank, const Bank other)
+    {
+        bank.change ()
+        print (other.count)
+    }
+
+    static void withoutAName (Bank bank)
+    {
+        const Bank other = View (bank, position: 0).bank
+        Aliases.change (bank: &bank, other: View (bank, position: 0).bank)
+        print (other.count)
+    }
+
+    static void inAnotherObject (Bank bank)
+    {
+        const View view = View (bank, position: 0)
+        const Holder holder = Holder (view.bank)
+        const Bank name = view.bank
+        const Holder second = Holder (name)
+        bank.change ()
+        print (holder.bank.count, second.bank.count)
+    }
+
+    static Account[] inAResult (Bank bank)
+    {
+        const View view = View (bank, position: 0)
+        return view.bank.accounts
+    }
+
+    static int64[] inFinally ()
+    {
+        int64[] numbers = [1, 2]
+        try
+        {
+            return numbers
+        }
+        finally
+        {
+            for (int64& number in numbers)
+            {
+                number = 0
+            }
+        }
+    }
+}
+
+class Shelf
+{
+    Account[] accounts
+
+    const Account& afterALoop ()
+    {
+        try
+        {
+            return this.accounts[0]
+        }
+        finally
+        {
+            for (Account& account in this.accounts)
+            {
+                account.balance = 9
+            }
+        }
+    }
+
+    const Account& afterAChanger ()
+    {
+        try
+        {
+            return this.accounts[0]
+        }
+        finally
+        {
+            Changer changer = Changer (shelf: &this)
+            changer.change ()
+        }
+    }
+}
+
+class Changer
+{
+    Shelf& shelf
+
+    void change ()
+    {
+        this.shelf.accounts.append (Account (0))
+    }
+}

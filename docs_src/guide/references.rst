@@ -49,8 +49,9 @@ bank. Without it, the field can change the object, which is made with ``&`` then
 ``Editor (bank: &bank)``. While the editor is still used, nobody else can change the
 bank or even read it.
 
-An object with such a field is a local variable or a result. It cannot be a part of
-another object or an array, and nothing can be assigned to it later. So it is
+An object with such a field is a local variable, a parameter or a result. It cannot
+be a part of another object or an array, nor a value that can be ``null``, and nothing
+can be assigned to it later. So it is
 always clear what it refers to.
 
 What the compiler checks

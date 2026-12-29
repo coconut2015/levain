@@ -606,8 +606,12 @@ namespace levain
             void
             checkReturn (const Node* node)
             {
-                if (node->firstChild == nullptr || !holdsReferences (m_function->type) ||
-                    m_function->isReference)
+                if (m_function->isReference && node->firstChild != nullptr)
+                {
+                    m_returned.push_back (referTo (node->firstChild, m_function->isMutable));
+                    return;
+                }
+                if (node->firstChild == nullptr || !holdsReferences (m_function->type))
                 {
                     return;
                 }

@@ -29,3 +29,8 @@ class Holders
 {
     const View[] views
 }
+
+class Lists
+{
+    const View[]& views
+}

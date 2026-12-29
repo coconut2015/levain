@@ -250,6 +250,14 @@ class Names
         }
     }
 
+    static void changesWhatAFieldNamed (Bank bank)
+    {
+        const View view = View (bank, position: 0)
+        const Bank name = view.bank
+        bank.change ()
+        print (name.count)
+    }
+
     static View ofLocal ()
     {
         Bank bank = copy (Bank.load ())

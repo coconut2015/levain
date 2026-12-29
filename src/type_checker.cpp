@@ -387,6 +387,15 @@ namespace levain
                     {
                         orderClass (type->symbol);
                     }
+                    bool isInside =
+                        field->type != nullptr &&
+                        (field->type->is (TypeKind::Slice) || field->type->is (TypeKind::Optional));
+                    if (isInside && holdsReferences (field->type))
+                    {
+                        fail (field->node, "'" + field->type->element->name +
+                                               "' refers to other objects, so it cannot be a part "
+                                               "of anything");
+                    }
                     if (!field->isReference && field->type != nullptr &&
                         holdsReferences (field->type))
                     {
@@ -854,7 +863,9 @@ namespace levain
                 }
             }
 
-            /** Whether a value is a part that a function hands out for reading, or a part of that.
+            /**
+             * Whether a value is a part of somebody else's object: what a function hands out for
+             * reading, or what a field with '&' refers to.
              */
             static bool
             isReferencePlace (const Node* node)
@@ -866,10 +877,14 @@ namespace levain
                 while (node->kind == NodeKind::Member || node->kind == NodeKind::Index ||
                        node->kind == NodeKind::TryCall)
                 {
+                    if (node->kind == NodeKind::Member && getField (node) != nullptr &&
+                        getField (node)->isReference)
+                    {
+                        return true;
+                    }
                     node = node->firstChild;
                 }
-                if (node->kind == NodeKind::Name && node->symbol->source != nullptr &&
-                    node->symbol->node->kind == NodeKind::Let)
+                if (node->kind == NodeKind::Name && node->symbol->source != nullptr)
                 {
                     return isReferencePlace (node->symbol->source);
                 }
@@ -1084,9 +1099,9 @@ namespace levain
                 }
                 if (root->kind == NodeKind::Name)
                 {
-                    // another name for a part of something that can change once nobody uses the
-                    // name
-                    bool isPart = root->symbol->source != nullptr && isReferencePlace (root);
+                    //                    // the object that it is a part of can change once nobody
+                    //                    uses this name
+                    bool isPart = isReferencePlace (node);
                     return targetChanges || root->symbol->isMutable || isPart ? node : nullptr;
                 }
                 // a part of a new object has no other name, but the array that a function returns
@@ -1212,6 +1227,11 @@ namespace levain
                         {
                             fail (value, "'" + alias->name + "' belongs to the caller, who can "
                                          "change it; use 'copy'");
+                        }
+                        if (isReferencePlace (value))
+                        {
+                            fail (value, "this belongs to somebody else, who can change it; use "
+                                         "'copy'");
                         }
                         m_returned.emplace_back (value, alias);
                     }
@@ -1558,6 +1578,11 @@ namespace levain
                 {
                     return {};
                 }
+                const Node* root = getRoot (node);
+                if (root != nullptr && isReferencePlace (node))
+                {
+                    return {root->symbol};
+                }
                 std::vector<const Symbol*> symbols;
                 const Node* child = node->firstChild;
                 if (node->kind == NodeKind::Call)
@@ -1588,7 +1613,10 @@ namespace levain
             changes (const Node* node, const Symbol* symbol)
             {
                 const Node* first = node->firstChild;
-                if (node->kind == NodeKind::Assign && isRootOf (first, symbol))
+                bool isChangingLoop = node->kind == NodeKind::For &&
+                                      node->declaredType->kind == NodeKind::ReferenceType;
+                if ((node->kind == NodeKind::Assign && isRootOf (first, symbol)) ||
+                    (isChangingLoop && isRootOf (first->next, symbol)))
                 {
                     return true;
                 }
@@ -1600,15 +1628,19 @@ namespace levain
                     {
                         return true;
                     }
-                    if (node->symbol->kind == SymbolKind::Function)
+                    bool isFunction = node->symbol->kind == SymbolKind::Function;
+                    if (isFunction || node->symbol->kind == SymbolKind::Class)
                     {
-                        for (const Symbol* parameter : node->symbol->parameters)
+                        for (const Symbol* parameter :
+                             isFunction ? node->symbol->parameters : node->symbol->fields)
                         {
                             if (argument == nullptr)
                             {
                                 break; // a mistake, which is reported already
                             }
-                            if (parameter->isMutable && isRootOf (valueOf (argument), symbol))
+                            bool canChange =
+                                parameter->isMutable && (isFunction || parameter->isReference);
+                            if (canChange && isRootOf (valueOf (argument), symbol))
                             {
                                 return true;
                             }
@@ -2045,6 +2077,12 @@ namespace levain
                                         (type->symbol->members.count (name) != 0
                                              ? "; a function is called with '()'"
                                              : ""));
+                    }
+                    if (field->isReference && getRoot (object) == nullptr)
+                    {
+                        fail (object, "this object refers to another one, so give it a name before "
+                                      "using '." +
+                                          name + "'");
                     }
                     return field->type;
                 }
@@ -2626,7 +2664,12 @@ namespace levain
                 {
                     return;
                 }
-                if (value->kind != NodeKind::Call)
+                const Node* object = value;
+                while (object->kind == NodeKind::TryCall)
+                {
+                    object = object->firstChild;
+                }
+                if (object->kind != NodeKind::Call)
                 {
                     fail (value, "this cannot change");
                 }

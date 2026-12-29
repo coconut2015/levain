@@ -17,6 +17,7 @@ references.lev:224:27: error: a part of 'bank' that can change is used in this s
 references.lev:225:45: error: a part of 'bank' that can change is used in this statement, so nothing else in it can use 'bank'
 references.lev:233:47: error: a part that a function hands out so that it can change is only used in this statement, but the result of 'Holder.of' refers to it
 references.lev:244:22: error: 'bank.accounts' cannot change here, since 'first' refers to it and is still needed
-references.lev:257:16: error: this refers to 'bank', which is gone when the function returns
-references.lev:274:18: error: 'bank.accounts' cannot change here, since the result refers to it and is still needed
-references.lev:280:31: error: the result of 'Names.of' refers to this object, which is gone after this line; give it a name first
+references.lev:257:14: error: 'bank.accounts' cannot change here, since 'name' refers to it and is still needed
+references.lev:265:16: error: this refers to 'bank', which is gone when the function returns
+references.lev:282:18: error: 'bank.accounts' cannot change here, since the result refers to it and is still needed
+references.lev:288:31: error: the result of 'Names.of' refers to this object, which is gone after this line; give it a name first
