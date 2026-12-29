@@ -2845,7 +2845,13 @@ namespace levain
                             (isBuiltin (node, "append") || isBuiltin (node, "appendAll") ||
                              isBuiltin (node, "insert") || isBuiltin (node, "resize")))
                         {
-                            return "not proved: the array has room for this";
+                            // two checks for one place
+                            return isBuiltin (node, "insert")
+                                       ? "not proved: there is such an index, and room for this"
+                                   : isBuiltin (node, "resize")
+                                       ? "not proved: the length is not negative, and there is "
+                                         "room for it"
+                                       : "not proved: the array has room for this";
                         }
                         if (isBuiltin (node, "array") || isBuiltin (node, "resize") ||
                             isBuiltin (node, "reserve"))
