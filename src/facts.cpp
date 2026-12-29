@@ -88,6 +88,17 @@ namespace levain
         void
         addArguments (const Node* call, const Changes& inside, Changes& changes)
         {
+            for (const auto& [symbol, change] : inside)
+            {
+                if (symbol->maker != nullptr)
+                {
+                    changes[symbol].add (change);
+                }
+            }
+            if (call->kind == NodeKind::Name)
+            {
+                return; // a singleton, which is made without arguments
+            }
             const Node* argument = call->firstChild->next;
             for (const Symbol* parameter : call->symbol->parameters)
             {
@@ -125,10 +136,10 @@ namespace levain
             {
                 addPlace (getChangedArray (node), getExtent (node), changes);
             }
-            else if (isFunctionCall (node))
+            else if (const Symbol* called = getCalled (node))
             {
-                addArguments (node, node->symbol->facts.changes, changes);
-                addArguments (node, node->symbol->facts.handedOut, changes);
+                addArguments (node, called->facts.changes, changes);
+                addArguments (node, called->facts.handedOut, changes);
             }
             else if (node->kind == NodeKind::Call && node->symbol != nullptr &&
                      node->symbol->kind == SymbolKind::Class)
@@ -172,10 +183,11 @@ namespace levain
                 {
                     addError ();
                 }
-                if (isFunctionCall (node) && !node->symbol->errors.empty ())
+                const Symbol* called = getCalled (node);
+                if (called != nullptr && !called->errors.empty ())
                 {
                     addError ();
-                    addArguments (node, node->symbol->facts.changesBeforeError, atError);
+                    addArguments (node, called->facts.changesBeforeError, atError);
                 }
                 addOwnChanges (node, m_changes);
             }
@@ -236,6 +248,10 @@ namespace levain
                 for (const Symbol* parameter : function->parameters)
                 {
                     m_origins[parameter] = {parameter};
+                }
+                for (const Symbol* singleton : function->singletons)
+                {
+                    m_origins[singleton] = {singleton};
                 }
                 // a variable can get its value from one that is set further down
                 do
@@ -430,6 +446,13 @@ namespace levain
                 }
                 if (isFunctionCall (node))
                 {
+                    for (const Symbol* singleton : node->symbol->singletons)
+                    {
+                        if (node->symbol->facts.resultOrigins.count (singleton) != 0)
+                        {
+                            all.insert (singleton);
+                        }
+                    }
                     for (const Symbol* parameter : node->symbol->parameters)
                     {
                         if (node->symbol->facts.resultOrigins.count (parameter) != 0)
@@ -602,7 +625,7 @@ namespace levain
     {
         if (code->kind == NodeKind::While ||
             (code->kind == NodeKind::Count && findEnd (code) == nullptr) ||
-            (isFunctionCall (code) && code->symbol->facts.mayNotEnd))
+            (getCalled (code) != nullptr && getCalled (code)->facts.mayNotEnd))
         {
             return true;
         }
@@ -622,7 +645,8 @@ namespace levain
         // equal arrays can have different room for more elements
         bool isCapacity = code->kind == NodeKind::Member && code->lexeme.text == "capacity" &&
                           code->firstChild->type->is (TypeKind::Slice);
-        if (isCapacity || isBuiltinCall (code, "memoryUsed") ||
+        bool isSingleton = code->kind == NodeKind::Name && getCalled (code) != nullptr;
+        if (isCapacity || isSingleton || isBuiltinCall (code, "memoryUsed") ||
             (isFunctionCall (code) && code->symbol->facts.looksAround))
         {
             return true;
@@ -642,9 +666,9 @@ namespace levain
         void
         collectCalls (const Node* node, Symbols& functions)
         {
-            if (isFunctionCall (node))
+            if (const Symbol* called = getCalled (node))
             {
-                functions.insert (node->symbol);
+                functions.insert (called);
             }
             for (const Node* child = node->firstChild; child != nullptr; child = child->next)
             {
@@ -678,12 +702,23 @@ namespace levain
             }
         }
 
+        /** What a function gets from outside: its parameters, and the singletons that it uses. */
+        std::vector<const Symbol*>
+        getOuterVariables (const Symbol* function)
+        {
+            std::vector<const Symbol*> variables (function->parameters.begin (),
+                                                  function->parameters.end ());
+            variables.insert (variables.end (), function->singletons.begin (),
+                              function->singletons.end ());
+            return variables;
+        }
+
         /** Keeps what is about the parameters, since nobody else sees the variables of a function. */
         bool
         addParameters (const Symbol* function, const Changes& found, Changes& changes)
         {
             bool isNew = false;
-            for (const Symbol* parameter : function->parameters)
+            for (const Symbol* parameter : getOuterVariables (function))
             {
                 auto change = found.find (parameter);
                 if (change != found.end ())
@@ -764,7 +799,7 @@ namespace levain
             std::string text;
             auto add = [&] (const std::string& name)
             { text += (text.empty () ? "" : ", ") + name; };
-            for (const Symbol* parameter : function->parameters)
+            for (const Symbol* parameter : getOuterVariables (function))
             {
                 auto found = changes.find (parameter);
                 if (found == changes.end ())
@@ -837,6 +872,10 @@ namespace levain
             const Facts& facts = function->facts;
             out << function->name << '\n';
             out << "    changes " << describe (function, facts.changes) << '\n';
+            for (const Symbol* singleton : function->singletons)
+            {
+                out << "    uses the singleton " << singleton->name << '\n';
+            }
             if (!facts.handedOut.empty ())
             {
                 out << "    lets the caller change " << describe (function, facts.handedOut)
@@ -862,7 +901,7 @@ namespace levain
             {
                 out << "    result refers to ";
                 bool isFirst = true;
-                for (const Symbol* parameter : function->parameters)
+                for (const Symbol* parameter : getOuterVariables (function))
                 {
                     if (facts.resultOrigins.count (parameter) != 0)
                     {

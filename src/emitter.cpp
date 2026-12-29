@@ -69,6 +69,13 @@ namespace levain
                 {
                     line (getSignature (symbol) + ";");
                 }
+                for (const Symbol* symbol : m_program.functions)
+                {
+                    if (symbol->isSingleton)
+                    {
+                        emitSingleton (symbol);
+                    }
+                }
                 const Symbol* main = nullptr;
                 for (const Symbol* symbol : m_program.functions)
                 {
@@ -404,6 +411,27 @@ namespace levain
                 }
                 return "static " + typeOf (function) + " " + nameOf (function) + " (" + parameters +
                        ")";
+            }
+
+            void
+            emitSingleton (const Symbol* function)
+            {
+                std::string type = typeOf (function->type);
+                std::string name = nameOfSingleton (function);
+                line ("");
+                line ("static lv::Singleton<" + type + "> " + name + "_place;");
+                line ("");
+                line (std::string ("static ") + (function->singleton->isMutable ? "" : "const ") +
+                      type + "& " + name + " ()");
+                open ();
+                line ("return " + name + "_place.get (" + nameOf (function) + ");");
+                close ();
+            }
+
+            static std::string
+            nameOfSingleton (const Symbol* function)
+            {
+                return nameOf (function) + "_object";
             }
 
             void
@@ -875,7 +903,8 @@ namespace levain
             static std::string
             context (int depth)
             {
-                return "context" + std::to_string (depth);
+                return depth == STATIC_REGION ? "lv::global ()"
+                                              : "context" + std::to_string (depth);
             }
 
             /** A value of a type, which wraps one that is never missing in an optional. */
@@ -900,7 +929,8 @@ namespace levain
                     case NodeKind::TryCall:
                         return value (node); // what a function hands out
                     default:
-                        return "v_" + node->symbol->name;
+                        return node->symbol->maker != nullptr ? name (node)
+                                                              : "v_" + node->symbol->name;
                 }
             }
 
@@ -954,7 +984,8 @@ namespace levain
                     case NodeKind::None:
                         return true;
                     case NodeKind::Name:
-                        return node->symbol->kind == SymbolKind::Variable;
+                        return node->symbol->kind == SymbolKind::Variable &&
+                               node->symbol->maker == nullptr;
                     case NodeKind::Argument:
                     case NodeKind::Member:
                         return isSimple (node->firstChild);
@@ -1124,6 +1155,10 @@ namespace levain
                 if (node->symbol->kind == SymbolKind::Constant)
                 {
                     return nameOf (node->symbol) + " ()";
+                }
+                if (node->symbol->maker != nullptr)
+                {
+                    return nameOfSingleton (node->symbol->maker) + " ()";
                 }
                 std::string name = "v_" + node->symbol->name;
                 name = node->present ? "(*" + name + ")" : name;
@@ -1304,7 +1339,7 @@ namespace levain
                 const std::vector<Symbol*>& parameters =
                     symbol->kind == SymbolKind::Class ? symbol->fields : symbol->parameters;
                 std::vector<std::size_t> elements; // that the function changes
-                bool canChange = false;
+                bool canChange = symbol->changesSingletons;
                 for (const Symbol* parameter : parameters)
                 {
                     canChange = canChange ||

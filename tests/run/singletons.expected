@@ -1,0 +1,12 @@
+start
+made once
+10
+settings 10
+inner! 1 inner?
+10 11
+12 a line of text
+inner! new text
+6 settings 3
+new text new text! 22
+inner?
+exit code 0

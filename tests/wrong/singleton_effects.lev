@@ -1,0 +1,86 @@
+@error
+class Broken
+{
+}
+
+class A
+{
+    int64 value
+
+    @singleton
+    static A& getA ()
+    {
+        return A (value: B.getFine ().value)
+    }
+
+    @singleton
+    static A& getOther ()
+    {
+        if (B.getFine ().value > 0)
+        {
+            fail Broken ()
+        }
+        return A (value: 1)
+    }
+}
+
+class B
+{
+    int64 value
+
+    @singleton
+    static B& getFine ()
+    {
+        const int64[] values = [1, 2]
+        return B (value: values.length)
+    }
+
+    @singleton
+    static const B& getFailing ()
+    {
+        if (B.getFine ().value > 0)
+        {
+            fail Broken ()
+        }
+        return B (value: 1)
+    }
+}
+
+class Effects
+{
+    static const int64 next ()
+    {
+        B.getFine ().value += 1
+        return B.getFine ().value
+    }
+
+    static const int64 read ()
+    {
+        return B.getFine ().value
+    }
+
+    static const int64 limited (const int64 x)
+        requires x < B.getFine ().value
+        requires x < Effects.read ()
+        ensures result == x
+    {
+        return x
+    }
+
+    @noAlloc
+    static void quiet ()
+    {
+        B.getFine ().value = 2
+    }
+
+    static void main ()
+    {
+        print (Effects.next () + Effects.next ())
+        print (B.getFailing ().value)
+        const B failing = B.getFailing ()
+        print (failing.value, Effects.limited (1))
+        Effects.quiet ()
+        A.getA ().value += 1
+        A.getOther ().value += 1
+    }
+}

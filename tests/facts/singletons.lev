@@ -1,0 +1,32 @@
+/// Whoever calls a function can see which singletons it uses and changes.
+class Counter
+{
+    int64 count
+    int64[] values
+
+    @singleton
+    static Counter& getCounter ()
+    {
+        return Counter (count: 0, values: [])
+    }
+}
+
+class Singletons
+{
+    static void change ()
+    {
+        Counter.getCounter ().count += 1
+        Counter.getCounter ().values.append (1)
+    }
+
+    static const int64 read ()
+    {
+        return Counter.getCounter ().count
+    }
+
+    static const int64 throughOthers ()
+    {
+        Singletons.change ()
+        return Singletons.read ()
+    }
+}

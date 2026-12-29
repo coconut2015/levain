@@ -93,6 +93,12 @@ namespace levain
         bool add (const Change& other);
     };
 
+    /** Keeps symbols in the order of their names, which is the same each time. */
+    struct ByName
+    {
+        bool operator() (const Symbol* left, const Symbol* right) const;
+    };
+
     /** What a caller has to know about a function besides its contract. */
     struct Facts
     {
@@ -118,6 +124,8 @@ namespace levain
         bool isMutable = false; // also of a result with '&'
         bool isReference = false; // a field or a result that is a part of somebody else's object
         const Node* source = nullptr; // of a variable that is only another name for something
+        /** The function that makes the object, if this variable stands for a singleton. */
+        Symbol* maker = nullptr;
         bool isParameter = false;
         int depth = 0;  // how many context blocks enclose the declaration
         int region = 0; // the innermost context that its value can point into
@@ -130,6 +138,11 @@ namespace levain
         bool allocates = false;
         bool prints = false;
         bool isMain = false;
+        bool isSingleton = false;    // it makes the one object of the whole program
+        Symbol* singleton = nullptr; // the variable for that object
+        /** The singletons that it uses, also through other functions. */
+        std::set<const Symbol*, ByName> singletons;
+        bool changesSingletons = false;
         Facts facts;
 
         // classes
@@ -248,6 +261,12 @@ namespace levain
 
     /** Whether it can also change one of them. */
     bool holdsMutableReferences (const Type* type);
+
+    /**
+     * The function that may run when a node is evaluated: the one that it calls, or the one that
+     * makes the singleton that it stands for. Or nothing.
+     */
+    const Symbol* getCalled (const Node* node);
 
     /** The value of an argument, which can have a name. */
     const Node* valueOf (const Node* argument);

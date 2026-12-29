@@ -1,0 +1,85 @@
+/// A singleton is a variable that every function can use, so names for it follow the same rules.
+class Item
+{
+    int64 value
+}
+
+class Store
+{
+    int64[] numbers
+    Item[] items
+    String name
+
+    @singleton
+    static Store& getStore ()
+    {
+        return Store (numbers: [1], items: [Item (value: 1)], name: "store")
+    }
+
+    void addToBoth ()
+    {
+        this.numbers.append (1)
+        Store.getStore ().numbers.append (2)
+    }
+}
+
+class View
+{
+    const int64[]& numbers
+}
+
+class References
+{
+    static void grow ()
+    {
+        Store.getStore ().numbers.append (1)
+        Store.getStore ().items.append (Item (value: 2))
+        Store.getStore ().name = "other"
+    }
+
+    static const int64 count ()
+    {
+        return Store.getStore ().items.length
+    }
+
+    static const int64 firstAfter (const int64[] numbers)
+        requires numbers.length > 0
+    {
+        References.grow ()
+        return numbers[0]
+    }
+
+    static void change (Item item)
+    {
+        item.value = References.count ()
+    }
+
+    static View view ()
+    {
+        return View (numbers: Store.getStore ().numbers)
+    }
+
+    static void main ()
+    {
+        const View view = View (numbers: Store.getStore ().numbers)
+        References.grow ()
+        print (view.numbers.length)
+
+        for (const int64 number in Store.getStore ().numbers)
+        {
+            References.grow ()
+            print (number)
+        }
+        for (Item& item in Store.getStore ().items)
+        {
+            item.value = References.count ()
+        }
+
+        const int64 whole = References.firstAfter (Store.getStore ().numbers)
+        const int64[] part = Store.getStore ().numbers.slice (from: 0, to: 1)
+        const int64 after = References.firstAfter (part)
+        print (after, whole)
+        References.change (&Store.getStore ().items[0])
+        Store.getStore ().addToBoth ()
+    }
+}

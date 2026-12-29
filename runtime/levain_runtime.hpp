@@ -23,6 +23,7 @@
  * one in its place and releases it at the end, all at once.
  */
 
+#include <atomic>
 #include <charconv>
 #include <cmath>
 #include <cookmem.h>
@@ -33,6 +34,7 @@
 #include <cstring>
 #include <initializer_list>
 #include <limits>
+#include <mutex>
 #include <new>
 #include <optional>
 #include <string_view>
@@ -108,6 +110,90 @@ namespace lv
     {
         return *currentPointer ();
     }
+
+    /**
+     * The context of the singletons. It exists as long as the program, and no '@context' block
+     * takes its place.
+     */
+    inline Context*&
+    globalPointer ()
+    {
+        static Context* pointer = nullptr;
+        return pointer;
+    }
+
+    inline Context&
+    global ()
+    {
+        return *globalPointer ();
+    }
+
+    /** Makes the global context the current one, while a singleton is made. */
+    class GlobalScope
+    {
+    public:
+        GlobalScope ()
+            : m_outer (currentPointer ())
+        {
+            currentPointer () = globalPointer ();
+        }
+
+        GlobalScope (const GlobalScope&) = delete;
+        GlobalScope& operator= (const GlobalScope&) = delete;
+
+        ~GlobalScope ()
+        {
+            currentPointer () = m_outer;
+        }
+
+    private:
+        Context* m_outer;
+    };
+
+    /**
+     * The one object of a kind in the whole program, made at its first use. It is never destroyed:
+     * what it has is released with the global context.
+     *
+     * Another thread must not see the address of the object before what is in it. So the address is
+     * published last, with a release, and read with an acquire.
+     */
+    template <class T> class Singleton
+    {
+    public:
+        constexpr Singleton () = default;
+
+        Singleton (const Singleton&) = delete;
+        Singleton& operator= (const Singleton&) = delete;
+
+        /** If making it ends with an exception, the next one who comes here tries again. */
+        template <class Make>
+        T&
+        get (Make make)
+        {
+            T* object = m_object.load (std::memory_order_acquire);
+            return object != nullptr ? *object : makeOnce (make);
+        }
+
+    private:
+        std::atomic<T*> m_object{nullptr};
+        std::mutex m_mutex; // one thread makes it, and the others wait
+        alignas (T) unsigned char m_memory[sizeof (T)] = {};
+
+        template <class Make>
+        T&
+        makeOnce (Make make)
+        {
+            std::lock_guard<std::mutex> lock (m_mutex);
+            T* object = m_object.load (std::memory_order_relaxed);
+            if (object == nullptr)
+            {
+                GlobalScope scope;
+                object = new (m_memory) T (make ());
+                m_object.store (object, std::memory_order_release);
+            }
+            return *object;
+        }
+    };
 
     /** Makes a context the current one, for the length of a block. */
     class ContextScope
@@ -1494,6 +1580,8 @@ namespace lv
     int
     run (Main main)
     {
+        Context global; // it is released last
+        globalPointer () = &global;
         Context context;
         currentPointer () = &context;
         try

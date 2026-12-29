@@ -85,3 +85,37 @@ Array literals, ``array``, ``append``, ``copy``, ``promote`` and
 and arrays, and share a text that is in the right context already. ``never allocates`` on a function, or ``@noAlloc`` on a function, a block or a
 loop, makes any of these an error. ``Memory.used ()`` is the size of the current
 context in bytes.
+
+Singletons
+----------
+
+``@singleton`` marks a function that makes the one object of the whole program:
+
+.. literalinclude:: ../../tests/docs/singletons.lev
+   :start-after: // [class]
+   :end-before: // [class end]
+
+The first call runs the function. All others give the same object, without running it:
+
+.. literalinclude:: ../../tests/docs/singletons.lev
+   :start-after: // [use]
+   :end-before: // [use end]
+   :dedent: 4
+
+The object is in a global context, also if the first call is inside of an ``@context``
+block, and stays until the program ends. A text or an array that is stored in it later has to be
+copied there with ``promote``.
+
+- The function is ``static``, has no parameters, and has a ``&`` after the type of its result.
+  With ``const`` in front, nobody can change the object.
+- It works like a variable that every function can use, with the same rules. So nothing can
+  change it while another name for a part of it is still used. ``levain facts`` shows
+  which functions use it and what they change.
+- If making it fails, the caller gets the error, and the next call tries again. Such a
+  singleton has to be ``const``.
+- Singletons that need each other while they are made are an error.
+- A contract cannot use one, and the prover knows nothing about the values in it at the start of a
+  function.
+
+Several threads that make the first call at once will get the same finished object. Levain has
+no threads yet, and how they share one that changes is not decided.

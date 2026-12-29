@@ -1,0 +1,120 @@
+/// Every function can change a singleton, so little is known about its values.
+class Counter
+{
+    int64 count
+    int64 other
+    int64[] values
+
+    @singleton
+    static Counter& getCounter ()
+    {
+        return Counter (count: 0, other: 0, values: [1])
+    }
+
+    void add ()
+        requires this.count < 100
+        ensures this.count == old (this.count) + 1
+    {
+        this.count += 1
+    }
+}
+
+class Limits
+{
+    const int64 most
+
+    /// Making it changes another one.
+    @singleton
+    static const Limits& getLimits ()
+    {
+        Counter.getCounter ().count = 7
+        return Limits (most: 10)
+    }
+}
+
+class Singletons
+{
+    /// Nobody knows whether it was used before.
+    static const int64 start ()
+        ensures result == 0
+    {
+        return Counter.getCounter ().count
+    }
+
+    static const int64 twice ()
+        ensures result == 0
+    {
+        const int64 before = Counter.getCounter ().count
+        return Counter.getCounter ().count - before
+    }
+
+    static void touch ()
+    {
+        Counter.getCounter ().count = 5
+    }
+
+    static const int64 afterCall ()
+        ensures result == 1
+    {
+        Counter.getCounter ().count = 1
+        Singletons.touch ()
+        return Counter.getCounter ().count
+    }
+
+    static const int64 otherField ()
+        ensures result == 1
+    {
+        Counter.getCounter ().other = 1
+        Singletons.touch ()
+        return Counter.getCounter ().other
+    }
+
+    static const int64 afterMaking ()
+        ensures result == 1
+    {
+        Counter.getCounter ().count = 1
+        const int64 most = Limits.getLimits ().most
+        return Counter.getCounter ().count + most - most
+    }
+
+    static const int64 sameLimit ()
+        ensures result == 0
+    {
+        const int64 most = Limits.getLimits ().most
+        Singletons.touch ()
+        return Limits.getLimits ().most - most
+    }
+
+    static const int64 limit ()
+    {
+        return Limits.getLimits ().most
+    }
+
+    static void useContract ()
+    {
+        Counter.getCounter ().count = 99
+        Counter.getCounter ().add ()
+        Counter.getCounter ().add ()
+    }
+
+    static void grow ()
+    {
+        Counter.getCounter ().values.append (1)
+    }
+
+    static const int64 first ()
+    {
+        return Counter.getCounter ().values[0]
+    }
+
+    static void inLoop ()
+    {
+        Counter.getCounter ().count = 1
+        for (int64 i = 0; i < 3; ++i)
+            invariant i >= 0
+        {
+            Counter.getCounter ().count = Counter.getCounter ().count / Counter.getCounter ().count
+            Singletons.touch ()
+        }
+    }
+}

@@ -1,0 +1,58 @@
+class Log
+{
+    int64 count
+    int64[] sizes
+    String last
+
+    @singleton
+    static Log& getLog ()
+    {
+        return Log (count: 0, sizes: [], last: "")
+    }
+
+    @singleton
+    static const Log& getFixed ()
+    {
+        return Log (count: 0, sizes: [], last: "")
+    }
+
+    @singleton
+    static Log& getUnchanged ()
+    {
+        return Log (count: 0, sizes: [], last: "")
+    }
+
+    int64[]& part ()
+    {
+        return &this.sizes
+    }
+}
+
+class Singletons
+{
+    static void change (Log log)
+    {
+        log.count += 1
+        log.last = "x"
+    }
+
+    static void main ()
+    {
+        Log.getFixed ().count = 1
+        Log.getLog () = Log (count: 1, sizes: [], last: "")
+        Log.getLog ().last = String.concat ("a", "b")
+        Log.getLog ().sizes = [1]
+        const int64[] sizes = Log.getLog ().sizes
+        Singletons.change (Log.getLog ())
+        Singletons.change (&Log.getFixed ())
+        const Log copied = copy (Log.getLog ())
+        Log own = Log.getLog ()
+        own.count = 1
+        print (Log.getLog (1).count)
+        Log.getLog ().part ().append (sizes[0] + copied.count)
+        for (const int64 size in Log.getLog ().sizes)
+        {
+            Log.getLog ().sizes.append (size)
+        }
+    }
+}

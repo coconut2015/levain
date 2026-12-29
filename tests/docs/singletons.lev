@@ -1,0 +1,31 @@
+// [class]
+class Statistics
+{
+    int64 requests
+    String lastUser
+
+    @singleton
+    static Statistics& getStatistics ()
+    {
+        return Statistics (requests: 0, lastUser: "")
+    }
+}
+// [class end]
+
+class Singletons
+{
+    // [use]
+    static void countRequest (const String user)
+    {
+        Statistics.getStatistics ().requests += 1
+        Statistics.getStatistics ().lastUser = promote (user)
+    }
+    // [use end]
+
+    static void main ()
+    {
+        Singletons.countRequest ("Ann")
+        Singletons.countRequest ("Bob")
+        print (Statistics.getStatistics ().requests, Statistics.getStatistics ().lastUser)
+    }
+}

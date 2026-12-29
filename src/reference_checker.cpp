@@ -248,11 +248,13 @@ namespace levain
                 {
                     case NodeKind::Name:
                         use (node, nullptr);
+                        run (node);
                         break;
                     case NodeKind::Member:
                         if (node->firstChild->kind == NodeKind::Name)
                         {
                             use (node->firstChild, getFirstField (node));
+                            run (node->firstChild);
                             break;
                         }
                         visitChildren (node);
@@ -539,6 +541,25 @@ namespace levain
                     }
                 }
                 checkArguments (node);
+                if (symbol->kind == SymbolKind::Function)
+                {
+                    checkSingletons (node);
+                }
+                run (node);
+            }
+
+            /** Adds what a call does, or making a singleton at the first use of its name. */
+            void
+            run (const Node* node)
+            {
+                if (const Symbol* called = getCalled (node))
+                {
+                    for (const Symbol* singleton : called->singletons)
+                    {
+                        m_events.push_back (Event{
+                            node, {singleton, nullptr}, ++m_position, false, m_branches, m_left});
+                    }
+                }
                 Changes changes;
                 collectOwnChanges (node, changes);
                 for (const auto& [variable, change] : changes)
@@ -669,6 +690,39 @@ namespace levain
                 }
             }
 
+            /** Checks that a function gets no part of a singleton that it finds by itself too. */
+            void
+            checkSingletons (const Node* call)
+            {
+                const Symbol* function = call->symbol;
+                const Changes& changes = function->facts.changes;
+                const Node* child = call->firstChild->next;
+                for (const Symbol* parameter : function->parameters)
+                {
+                    const Node* value = valueOf (child);
+                    child = child->next;
+                    if (!parameter->isMutable && isPlain (value->type))
+                    {
+                        continue; // a copy
+                    }
+                    bool isPlace = getRoot (value) != nullptr;
+                    for (const Reference& reference :
+                         isPlace ? referTo (value, parameter->isMutable) : findReferences (value))
+                    {
+                        const Symbol* singleton = reference.path.variable;
+                        bool canChange = changes.count (singleton) != 0;
+                        if (function->singletons.count (singleton) != 0 &&
+                            (canChange || reference.canChange))
+                        {
+                            report (value, "this is a part of '" + singleton->name + "', which '" +
+                                               function->name + "' also " +
+                                               (canChange ? "changes" : "uses") + " by itself");
+                            return;
+                        }
+                    }
+                }
+            }
+
             /** Checks that a result does not refer to an argument that is gone after the call. */
             void
             requireName (const Node* call, const Node* value, const Symbol* parameter)
@@ -713,6 +767,13 @@ namespace levain
                 for (const Reference& reference : m_returned.back ())
                 {
                     const Symbol* variable = reference.path.variable;
+                    if (variable->maker != nullptr)
+                    {
+                        report (node->firstChild, "this refers to the singleton '" +
+                                                      variable->name +
+                                                      "', which the caller would not see");
+                        return;
+                    }
                     // what another name stands for is in the list too
                     if (!variable->isParameter && variable->source == nullptr)
                     {

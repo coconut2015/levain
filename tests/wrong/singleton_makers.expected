@@ -1,0 +1,6 @@
+singleton_makers.lev:6:18: error: a singleton is made by a 'static' function without parameters
+singleton_makers.lev:12:25: error: a singleton is made by a 'static' function without parameters
+singleton_makers.lev:18:12: error: everybody gets the same singleton, so write '&' after its type
+singleton_makers.lev:24:18: error: a singleton is an object that does not refer to others
+singleton_makers.lev:31:9: error: a condition for a singleton is not supported yet
+singleton_makers.lev:37:17: error: everybody gets the same singleton, so write '&' after its type

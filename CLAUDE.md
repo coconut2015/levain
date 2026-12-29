@@ -60,7 +60,7 @@ Look at the difference after `LEVAIN_UPDATE_GOLDEN=1`; do not just accept it.
 The steps at the end of `design/syntax.md`, and those of `design/modules.md` within them. The first
 five are done: the new form of what exists, facts in place of bodies, passing without copies, freeing
 single objects with counted references, and `?:`, bit operations, `enum`, `switch` and what arrays can do.
-Next are singletons, `float16`, and then modules.
+Singletons are done too, but for closing them, which comes with `Closeable`. Next are `float16`, and then modules.
 
 After them:
 

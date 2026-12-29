@@ -1,0 +1,8 @@
+singleton_references.lev:59:16: error: this refers to the singleton 'Store.getStore ()', which the caller would not see
+singleton_references.lev:78:70: error: this is a part of 'Store.getStore ()', which 'References.firstAfter' also changes by itself
+singleton_references.lev:80:52: error: this is a part of 'Store.getStore ()', which 'References.firstAfter' also changes by itself
+singleton_references.lev:82:47: error: this is a part of 'Store.getStore ()', which 'References.change' also uses by itself
+singleton_references.lev:83:15: error: this is a part of 'Store.getStore ()', which 'Store.addToBoth' also changes by itself
+singleton_references.lev:65:20: error: 'Store.getStore ().numbers' cannot change here, since 'view' refers to it and is still needed
+singleton_references.lev:70:24: error: 'Store.getStore ().numbers' cannot change here, since 'number' refers to it and is still needed
+singleton_references.lev:75:37: error: 'Store.getStore ()' cannot be used here, since 'item' can change it and is still needed

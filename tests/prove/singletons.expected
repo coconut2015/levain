@@ -1,0 +1,8 @@
+singletons.lev:15:9: note: not proved for every call: this 'requires' holds
+singletons.lev:39:9: note: not proved: this 'ensures' holds
+singletons.lev:57:9: note: not proved: this 'ensures' holds
+singletons.lev:73:9: note: not proved: this 'ensures' holds
+singletons.lev:77:44: note: not proved: the result of '+' fits into int64
+singletons.lev:107:38: note: not proved: there is such an element
+singletons.lev:116:71: note: not proved: '/' does not divide by zero or overflow
+singletons.lev: proved 11 of 18 checks; the program makes the other 7 when it runs

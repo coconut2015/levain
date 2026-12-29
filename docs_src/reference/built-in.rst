@@ -52,5 +52,7 @@ Annotations
      - A block that releases its memory at its end
    * - ``@noAlloc``
      - A function, a block or a loop that must not allocate memory
+   * - ``@singleton``
+     - A ``static`` function that makes the one object of the whole program
    * - ``@unproven ("reason")``
      - A block. It only documents the reason for now.

@@ -120,6 +120,16 @@ namespace levain
                     {
                         requireConstFields (symbol);
                     }
+                    for (const Symbol* function : m_program.functions)
+                    {
+                        const Symbol* singleton = function->singleton;
+                        if (singleton != nullptr && singleton->isMutable &&
+                            !function->node->isPublic && m_changed.count (singleton) == 0)
+                        {
+                            report (function->node, "nothing changes this singleton, so write "
+                                                    "'const' before its type");
+                        }
+                    }
                 }
             }
 
@@ -333,6 +343,10 @@ namespace levain
                     if (name == "error" && owner->kind == NodeKind::Class)
                     {
                         owner->symbol->isError = true;
+                    }
+                    else if (name == "singleton" && owner->kind == NodeKind::Function)
+                    {
+                        owner->symbol->isSingleton = true;
                     }
                     else if (name == "noAlloc" &&
                              (owner->kind == NodeKind::Function || isBlock || isLoop))
@@ -630,7 +644,11 @@ namespace levain
                     written == nullptr
                         ? m_nothing
                         : resolveType (function->isReference ? written->firstChild : written);
-                if (function->isReference)
+                if (function->isSingleton)
+                {
+                    addSingleton (function, written);
+                }
+                else if (function->isReference)
                 {
                     checkReferenceResult (function, written);
                 }
@@ -660,6 +678,46 @@ namespace levain
                     }
                     function->isMain = true;
                 }
+            }
+
+            /**
+             * Adds the variable that stands for a singleton. Each call becomes a use of it, so all
+             * rules for variables hold for it too. The function itself makes a new object.
+             */
+            void
+            addSingleton (Symbol* function, const Node* written)
+            {
+                const Node* node = function->node;
+                if (!node->isStatic || !function->parameters.empty ())
+                {
+                    fail (node, "a singleton is made by a 'static' function without parameters");
+                }
+                if (!function->isReference)
+                {
+                    fail (written == nullptr ? node : written,
+                          "everybody gets the same singleton, so write '&' after its type");
+                }
+                if (!function->type->is (TypeKind::Class) || holdsReferences (function->type))
+                {
+                    fail (written, "a singleton is an object that does not refer to others");
+                }
+                for (const Node* contract = node->firstChild->next->next->next->firstChild;
+                     contract != nullptr; contract = contract->next)
+                {
+                    if (contract->kind == NodeKind::Requires || contract->kind == NodeKind::Ensures)
+                    {
+                        unsupported (contract, "a condition for a singleton");
+                    }
+                }
+                Symbol* variable = m_program.addSymbol (SymbolKind::Variable,
+                                                        function->name + " ()", function->node);
+                variable->type = function->type;
+                variable->isMutable = function->isMutable;
+                variable->isParameter = true; // it was there before the function that uses it
+                variable->maker = function;
+                function->singleton = variable;
+                function->isReference = false;
+                function->isMutable = false;
             }
 
             void
@@ -1245,6 +1303,11 @@ namespace levain
             {
                 int region = regionOf (value);
                 const Symbol* owner = getOwner (place);
+                if (owner != nullptr && owner->maker != nullptr && region != STATIC_REGION)
+                {
+                    fail (value, "this value can be released before the singleton '" + owner->name +
+                                     "'; use 'promote' to keep it");
+                }
                 if ((owner == nullptr || owner->isParameter) && region != STATIC_REGION)
                 {
                     fail (value, "this value can be released before '" +
@@ -2265,6 +2328,10 @@ namespace levain
             const Type*
             inferName (Node* node)
             {
+                if (node->symbol != nullptr && node->symbol->maker != nullptr)
+                {
+                    return node->symbol->type; // a singleton, which has no name to look up
+                }
                 std::string_view name = node->lexeme.text;
                 if (node->symbol != nullptr)
                 {
@@ -2900,6 +2967,13 @@ namespace levain
                 }
                 setCallee (node, function);
                 checkArguments (node, function->parameters, true);
+                if (function->isSingleton)
+                {
+                    node->kind = NodeKind::Name;
+                    node->symbol = function->singleton;
+                    node->firstChild = nullptr;
+                    node->lastChild = nullptr;
+                }
                 return function->type;
             }
 
@@ -3314,15 +3388,20 @@ namespace levain
                     }
                     if (name == "promote")
                     {
-                        if (m_context == 0)
+                        bool isForSingleton =
+                            m_hasTarget && m_target != nullptr && m_target->maker != nullptr;
+                        if (m_context == 0 && !isForSingleton)
                         {
-                            fail (node, "'promote' only works inside an '@context' block");
+                            fail (node, "'promote' only works inside an '@context' block, or for "
+                                        "what a singleton keeps");
                         }
                         // to where the value goes, or else to the enclosing context
                         node->context = m_context - 1;
                         if (m_hasTarget)
                         {
-                            node->context = m_target == nullptr ? 0 : m_target->depth;
+                            node->context = isForSingleton        ? STATIC_REGION
+                                            : m_target == nullptr ? 0
+                                                                  : m_target->depth;
                         }
                     }
                     return type;

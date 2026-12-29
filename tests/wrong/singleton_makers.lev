@@ -1,0 +1,40 @@
+class Wrong
+{
+    const int64 value
+
+    @singleton
+    const Wrong& ofObject () const
+    {
+        return Wrong (value: 1)
+    }
+
+    @singleton
+    static const Wrong& withParameter (const int64 value)
+    {
+        return Wrong (value: value)
+    }
+
+    @singleton
+    static Wrong asCopy ()
+    {
+        return Wrong (value: 1)
+    }
+
+    @singleton
+    static const int64& number ()
+    {
+        return 1
+    }
+
+    @singleton
+    static const Wrong& promising ()
+        ensures result.value == 1
+    {
+        return Wrong (value: 1)
+    }
+
+    @singleton
+    static void nothing ()
+    {
+    }
+}
