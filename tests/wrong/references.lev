@@ -108,6 +108,16 @@ class Holder
     }
 }
 
+class Shop
+{
+    const Account account
+
+    Holder holder () const
+    {
+        return Holder (this.account)
+    }
+}
+
 class Names
 {
     static void changesTooEarly (Bank bank)
@@ -281,6 +291,12 @@ class Names
         {
             bank.change ()
         }
+    }
+
+    static void refersToANewObject ()
+    {
+        const Holder holder = Shop (Account (5)).holder ()
+        print (holder.account.balance)
     }
 
     static View ofNew ()

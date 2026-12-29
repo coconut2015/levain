@@ -1297,17 +1297,18 @@ namespace levain
                 }
                 requireElementType (node, type->element);
                 bool isMutable = node->declaredType->kind == NodeKind::ReferenceType;
+                if (isHandedOut (values))
+                {
+                    fail (values, "a part that can change is only handed out for one statement, and "
+                                  "a loop is longer; use a result with 'const' and '&' to read it, "
+                                  "or make the loop in a function of its class");
+                }
                 std::vector<const Symbol*> changes = findMutableSlices (values);
                 if (isMutable)
                 {
                     if (holdsSlices (type->element))
                     {
                         unsupported (values, "changing an array inside an array");
-                    }
-                    if (isHandedOut (values))
-                    {
-                        fail (values, "a part that a function hands out is only used in one "
-                                      "statement; make the loop in a function of its class");
                     }
                     changes = {requireMutable (values)};
                 }
@@ -2654,7 +2655,7 @@ namespace levain
             void
             checkNewObject (const Node* value, const Symbol* function)
             {
-                if (function->isReference || holdsReferences (function->type))
+                if (function->isReference)
                 {
                     fail (value, "the result of '" + function->name +
                                      "' refers to this object, "

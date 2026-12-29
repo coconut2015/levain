@@ -151,6 +151,16 @@ class Parser
     }
 }
 
+class Maker
+{
+    const int64 start
+
+    Walker walk (const Bank bank) const
+    {
+        return Walker (bank, position: this.start)
+    }
+}
+
 class References
 {
     static Walker walk (const Bank bank)
@@ -220,6 +230,8 @@ class References
         }
         print (sum)
         const Walker again = copy (walker)
+        const Walker made = Maker (2).walk (bank)
+        print (made.position)
         print (again.position)
 
         Teller teller = Teller (bank: &bank, count: 0)

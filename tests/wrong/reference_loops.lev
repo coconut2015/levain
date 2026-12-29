@@ -4,6 +4,28 @@ class Account
     int64 balance
 }
 
+class Bank
+{
+    Account[] accounts
+
+    Account[]& all ()
+    {
+        return &this.accounts
+    }
+
+    static void showAll (Bank bank)
+    {
+        for (const Account account in bank.all ())
+        {
+            print (account.balance, bank.accounts.length)
+        }
+        for (Account& account in bank.all ())
+        {
+            account.balance = 0
+        }
+    }
+}
+
 class Loops
 {
     static void run (const Account[] fixed, Account[] accounts, Account[][] groups)

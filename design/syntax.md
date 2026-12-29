@@ -299,6 +299,86 @@ the compiler knows for each name that is no copy which variables it refers to.
 - An element that can change, as in `for (Account& account in accounts)`, is gone at the end of each round.
   Nothing can refer to it after that.
 
+### What an array can do
+
+**Decided:** a `T[]` can do what `std::vector` and `Vec` of Rust can, so that nobody has to write it again. The names
+are from C++ and Java.
+
+| | Levain | C++ | Rust |
+|---|---|---|---|
+| Length | `values.length` | `size` | `len` |
+| Room before it has to grow | `values.capacity` | `capacity` | `capacity` |
+| Make room, or give it back | `reserve (count)`, `shrinkToFit ()` | the same | `reserve`, `shrink_to_fit` |
+| Add one, or all of another array | `append (value)`, `appendAll (others)` | `push_back`, `insert` | `push`, `extend` |
+| Add in the middle | `insert (index: 0, value: x)` | `insert` | `insert` |
+| Take off the last one | `removeLast ()` | `pop_back` | `pop` |
+| Take one out, and keep the order | `removeAt (index)` | `erase` | `remove` |
+| Take one out, and put the last one in its place | `removeSwap (index)` | none | `swap_remove` |
+| Take out several | `removeRange (from: 2, to: 5)` | `erase` | `drain` |
+| Make it shorter, or empty | `truncate (length)`, `clear ()` | `resize`, `clear` | `truncate`, `clear` |
+| Make it longer with one value | `resize (length: 10, value: 0)` | `resize` | `resize` |
+| Set all elements | `fill (value)` | `std::fill` | `fill` |
+| Exchange two, or turn it around | `swap (i, j)`, `reverse ()` | `std::swap`, `std::reverse` | `swap`, `reverse` |
+| Look for a value | `contains (value)`, `indexOf (value)` | `std::find` | `contains`, `position` |
+| Read a part without a copy | `slice (from: 2, to: 5)` | `std::span` | `&values[2..5]` |
+| With a function | `sort (less)`, `removeIf (test)`, `binarySearch (value, less)` | `std::sort`, `std::erase_if`, `std::lower_bound` | `sort_by`, `retain`, `binary_search_by` |
+
+- The three `remove` functions for one element give it back, and `indexOf` gives an `int64?`.
+- `from` is the first index, and `to` the one after the last, as in the header of a `for`.
+- An index that does not exist, or a `removeLast ()` on an empty array, is a fault unless it is proved that it cannot
+  happen. The prover knows the new length after each of them, and the elements where that is simple.
+- `slice` gives a `const T[]&`, with the rules for a reference: the array cannot change while the slice is still used.
+  So the pointers that are wrong after a `push_back` in C++ do not exist here.
+- `values[0]` and `values[values.length - 1]` are the first and the last element, without functions of their own.
+- What takes a function waits for lambdas. The rest does not.
+
+**Decided: `values.reserve (count)`** makes room for `count` elements in total, as in C++ and not in addition, as in
+Rust:
+
+```
+int64[] found = []
+found.reserve (limit / 2)
+```
+
+- It is only about speed. The length and the elements stay the same, and `append` may still go past `count`.
+- It does nothing if there is room already. A negative `count` is a fault.
+- It counts as allocating, for `never allocates` and `@noAlloc`. An `append` after it does too, since the
+  compiler does not keep track of the room.
+- Without it, a full array doubles its room, starting with 8 elements, or grows in place if it can.
+
+### Arrays with a cap
+
+**Decided:** a `T[max]` never gets longer than its cap, which can be any value, also one that is only known when the
+program runs:
+
+```
+int64[max] found = array (max: limit)
+
+if (found.length < found.maxLength)
+{
+    found.append (value)
+}
+```
+
+- **All of the room is made at once**, so `append` never allocates and never moves an element. It can be used where
+  memory is not allowed, unlike an `append` after `reserve`. The cost is that the memory is taken even if few
+  elements come, so a large cap that is only for safety is better checked with the length of a `T[]`.
+- **Going over the cap is a fault**, unless it is proved that it cannot happen, as with the `if` above. If a full array
+  is normal, the program tests for it.
+- **`found.setMaxLength (count)`** changes the cap later. A larger one allocates and can move the elements. One below
+  the length is a fault, since it would lose elements. An `int64[max] found = []` starts with a cap of 0.
+- The cap stays with the array, so a function that takes a `T[max]` can ask for `maxLength`. `levain facts` shows which
+  functions can change it.
+- **It is a type of its own.** If each `T[]` could have a cap, each `append` could be a fault. There is no silent
+  change from one to the other: `array (max: limit)` and `appendAll` copy the elements.
+- It can do all that a `T[]` can, except `reserve` and `shrinkToFit`, which `setMaxLength` replaces.
+
+| Type | Length | Room |
+|---|---|---|
+| `T[SIZE]` | fixed when compiled | in the variable itself |
+| `T[max]` | up to a cap that is set when the program runs | made at once |
+| `T[]` | any | grows |
+
 ## 4. Classes
 
 **Decided:**
@@ -1260,7 +1340,7 @@ public class Calculator
 ## 11. Built-in functions
 
 **Decided:** a short list belongs to no class: `print`, `copy`, `promote`, `array`, `check`, `old` and
-`visited`. The others belong to a type, such as `String.concat`, `values.append` and
+`visited`. The others belong to a type, such as `String.concat`, `values.append`, `values.reserve` and
 `int64.wrappingAdd`. `memory_used ()` becomes `Memory.used ()`.
 
 Annotations of the language are lower case: `@context (limit: 64MB)`, `@test`, `@error`, `@noAlloc`,
@@ -1278,6 +1358,8 @@ has its own tables, so its parser has to show it again before any program is cha
 
 ## Not designed yet
 
+- Giving a `T[max]` or a `T[SIZE]` to a function that only reads a `const T[]`. Each has a type of its own and nothing
+  is converted silently, but a second function for each of them would be worse.
 - **Freeing single objects before their context ends.** Decided: it is needed, since a loop that replaces a
   text or an array keeps each old one until the end of the block. How it works is open. The idea to start
   from: the compiler frees an array or a text as soon as it is proved that nobody uses it any more. An
@@ -1315,7 +1397,8 @@ has its own tables, so its parser has to show it again before any program is cha
 3. **Passing without copies** (done), handing out a part of an object, and referring to one
 4. **Freeing single objects**, with a design of its own. It builds on the rules of step 3 about what refers to
    what, and has to be decided before it is built.
-5. **`?:`, bit operations, arithmetic, `enum` and `switch`**
+5. **`?:`, bit operations, arithmetic, `enum` and `switch`**, and what arrays can do, with `T[max]`. What takes a
+   function comes with step 8.
 6. **Modules**, steps 3 to 8 of [modules.md](modules.md). A program in a single file can have several classes until
    then and after.
 7. **Inheritance**
