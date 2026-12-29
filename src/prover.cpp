@@ -2350,7 +2350,8 @@ namespace levain
                 }
                 if (node->kind == NodeKind::Call && node->symbol != nullptr &&
                     node->symbol->kind == SymbolKind::Function &&
-                    !node->symbol->facts.fault.empty ())
+                    !node->symbol->facts.fault.empty () &&
+                    !(m_skipsUnknown && node->symbol->facts.fault == UNKNOWN))
                 {
                     return node->symbol->facts.fault;
                 }
@@ -2374,23 +2375,54 @@ namespace levain
                 return "";
             }
 
-            // functions can call each other in circles, so go on until nothing is new
+            const std::string UNKNOWN = "?"; // a fault that is not described yet
+            bool m_skipsUnknown = false;
+
+            /** Finds the first fault of each function, in the order of its code. */
             void
             findFaults ()
             {
+                // functions can call each other in circles, so go on until nothing is new
                 bool isNew = true;
                 while (isNew)
                 {
                     isNew = false;
                     for (Symbol* function : m_program.functions)
                     {
-                        if (function->facts.fault.empty ())
+                        if (function->facts.fault.empty () &&
+                            !findFault (function->node).empty ())
                         {
-                            function->facts.fault = findFault (function->node);
-                            isNew = isNew || !function->facts.fault.empty ();
+                            function->facts.fault = UNKNOWN;
+                            isNew = true;
                         }
                     }
                 }
+                // in a circle none is described first, so there a call of the others does not count
+                while (describeFaults (false) || describeFaults (true))
+                {
+                }
+            }
+
+            /** Returns whether it could describe one. */
+            bool
+            describeFaults (bool skipsUnknown)
+            {
+                for (Symbol* function : m_program.functions)
+                {
+                    if (function->facts.fault != UNKNOWN)
+                    {
+                        continue;
+                    }
+                    m_skipsUnknown = skipsUnknown;
+                    std::string fault = findFault (function->node);
+                    m_skipsUnknown = false;
+                    if (!fault.empty () && fault != UNKNOWN)
+                    {
+                        function->facts.fault = fault;
+                        return true;
+                    }
+                }
+                return false;
             }
 
             void

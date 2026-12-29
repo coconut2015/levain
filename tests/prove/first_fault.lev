@@ -1,0 +1,40 @@
+// The first fault is the same one, whether a function stands above or below its caller.
+class FirstFault
+{
+    static const int64 outer (const int64 n)
+        never faults
+    {
+        const int64 x = FirstFault.inner (n)
+        return x + 1
+    }
+
+    static const int64 inner (const int64 n)
+    {
+        return 10 / n
+    }
+
+    static const int64 outerBelow (const int64 n)
+        never faults
+    {
+        const int64 x = FirstFault.inner (n)
+        return x + 1
+    }
+
+    // two that call each other
+    static const int64 ping (const int64 n)
+        never faults
+    {
+        const int64 x = FirstFault.pong (n)
+        return x + 1
+    }
+
+    static const int64 pong (const int64 n)
+        never faults
+    {
+        if (n <= 0)
+        {
+            return 0
+        }
+        return FirstFault.ping (n - 1)
+    }
+}
