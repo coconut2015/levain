@@ -1,0 +1,1318 @@
+# Syntax
+
+**Status: a proposal.** Nothing here is implemented, except that calls mark what they change with `&`.
+`docs_src/` describes the language as it is. Modules, libraries and the database are in
+[modules.md](modules.md).
+
+Each section says what is **decided** and what is only **proposed**. The questions are at the end.
+
+## The idea
+
+- **C and C++ are the model.** What this file does not mention is as in C++, and it says where Levain
+  differs. Names are as in Java.
+- **A line shows what it does and what it costs.** AI writes the code, so a longer line costs nothing,
+  and something hidden costs every reviewer.
+- **Nothing forces a cost that C++ does not have**: no boxing, no lookups by name, no hidden copies.
+- **The compiler infers facts, and people write limits.**
+
+A class, as a first look:
+
+```
+import bank:TooLittle
+
+public class Account
+{
+    public static const int64 MAX_BALANCE = 1000000000000
+
+    public const uint64 id
+    int64 balance
+
+    public const int64 getBalance () const
+    {
+        return this.balance
+    }
+
+    public void transferTo (Account other, const int64 amount)
+        requires amount > 0
+        requires other.getBalance () <= MAX_BALANCE - amount
+        ensures  this.getBalance () == old (this.getBalance ()) - amount
+        ensures  other.getBalance () == old (other.getBalance ()) + amount
+        fails only TooLittle
+    {
+        if (amount > this.balance)
+        {
+            fail TooLittle (missing: amount - this.balance)
+        }
+        this.balance -= amount
+        other.balance += amount
+    }
+}
+```
+
+```
+try ada.transferTo (&bob, 30)
+```
+
+`try` is there since the call can fail, as today.
+
+## 1. Style
+
+**Decided:**
+
+- Four spaces, no tabs. One statement on each line. An opening brace goes on its own line.
+- A space before `(` in declarations, calls and after `if`, `while`, `for`, `switch` and `catch`. None
+  inside of the parentheses, and none before `[`.
+- Names as in Java:
+
+| What | Style | Example |
+|---|---|---|
+| Classes, annotations, enums | `UpperCamelCase`, abbreviations as words | `Account`, `HttpServer` |
+| Functions, variables, fields, parameters, directories | `lowerCamelCase` | `checkAmount` |
+| Constants and the values of an enum | `UPPER_CASE`, two characters or more | `MAX_BALANCE` |
+| Plain values that are built in | lower case | `int64`, `bool`, `char` |
+
+- **One space before and after each operator** with two sides: `a + b`, `total += 5`, `x == y`, `a ? b : c`,
+  `(a, b) => a`. A new line can take the place of a space. There is none between an operator with one side
+  and its value: `-x`, `~a`, `++i`, `i++`, `&ada`.
+- No space before `,` and one after it. The same holds for the `:` of an argument, as in `from: &ada`.
+- No spaces around `.`, and none in types: `Queue<int64>`, `int64[]`, `Account?`.
+
+**Decided: the compiler enforces all of this.** Another style is an error that says how to write it.
+
+For names, the parser needs it too: the letters tell it whether a line such as `Account a = ...` is a
+declaration. A name of two characters or more without a small letter is a constant, as `MAX` and `V2`. Any
+other name with a capital first is a type, as `T` and `Account`.
+
+## 2. Types
+
+**All of this is decided**, except for what is marked under Text.
+
+| Today | New |
+|---|---|
+| `i8` to `i64`, `u8` to `u64` | `int8` to `int64`, `uint8` to `uint64` |
+| `f32`, `f64` | `float32`, `float64` |
+| `str` | `String` |
+| `none` | `null` |
+| `bool`, `T?` | the same |
+| `[T]` | `T[]` |
+
+`null` is only for a type with `?`, such as `int64?` or `Account?`. An `Account` is never `null`, and the
+compiler asks for a test before an `Account?` is used, as today. So `null` cannot crash a program, unlike in
+C++ and Java.
+
+- The type comes before the name, as in C++.
+- Each declaration has its type. There is no `auto`: AI writes the type, and a reviewer never
+  has to look it up.
+- A `T[]` is called an array, not a slice as in the documents of today. A slice is a view of
+  another array in Go and Rust, and a `T[]` owns its elements.
+
+### Text
+
+**Decided:** `String` is a class, so it has a capital, as in Java. It is immutable, so it is shared without
+`copy`. `StringBuilder` is for text that is put together piece by piece:
+
+```
+StringBuilder builder = StringBuilder ()
+for (const String line in lines)
+{
+    builder.append (line)
+}
+const String text = builder.toString ()
+```
+
+With `String.concat` in the loop, each round would copy the whole text so far. The builder grows like an
+array, and `toString ()` copies its text once.
+
+**Decided:** a `String` is always valid UTF-8. Anything else comes in as bytes and is converted. There are
+two lengths, `text.byteLength` and `text.charLength ()`, and none that is only called `length`.
+
+**Decided:** `text[i]` is a byte, a `uint8`, with `i` from 0 to `text.byteLength - 1`. It can be read but not
+changed. A character can have several bytes.
+
+**Proposed:**
+
+- `byteLength` is stored, so it is a field. `charLength ()` goes through the whole text, so it is a
+  function. It counts Unicode code points: 3 for `"né!"`, which has 4 bytes.
+- `String.concat (a, b)` in place of `a + b`, since it allocates memory.
+- `\n`, `\t`, `\"`, `\\` and `\u{e9}`. Any other escape is an error. (Today its backslash is lost.)
+- The conversions are functions with the encoding in their name, such as `try String.fromUtf8 (bytes)` and
+  `try String.fromUtf16LittleEndian (bytes)`, from a `uint8[]`. They raise an error if the bytes are not
+  valid, and never put another character in their place. `text.toUtf16LittleEndian ()` goes the other way.
+
+#### Characters
+
+**Decided:** a `char` is a Unicode character (a *scalar value*) and has 32 bits, as `char32_t` in C++. A single byte is a
+`uint8`.
+
+```
+for (const char c in text.chars ())
+{
+    ...
+}
+```
+
+- **`text.chars ()` does not convert the text to UTF-32.** It gives an iterator, which is only the text and a
+  position. `next ()` reads the 1 to 4 bytes of one character and moves on, like `iconv`. It allocates
+  nothing, and since the text is valid, there is no error to handle.
+- `'A'` fits its place, as the number 5 does. Where a `char` is expected, it can be any character. Where a
+  `uint8` is expected, it has to be ASCII: `text[0] == 'A'` is right, and `text[0] == 'é'` is an error.
+- `char (x)` for a number is a fault if there is no such character, as for the halves of a pair in UTF-16. So each
+  `char` can be put into a `String`. `uint32 (c)` gives the number.
+- UTF-8 and UTF-16 are built in. Other encodings come with a library, which can use `iconv`. It also has to
+  handle input in pieces, where a character can be cut in half.
+
+## 3. What can change
+
+**Decided: what is not `const` can change.** There are no pointers or references to choose from. Only
+`const` makes a difference.
+
+| | Can change | Cannot |
+|---|---|---|
+| Variable | `int64 fee = 0` | `const int64 before = 5` |
+| Parameter | `Account other` | `const Account other` |
+| Field | `int64 balance` | `const uint64 id` |
+| The object of a method | `void add (const int64 item)` | `const int64 size () const` |
+
+**Decided: a call writes `&` in front of each argument that the function can change**, and only there.
+The object before the dot has none: `queue.add (5)` changes `queue`, as every C++ programmer expects.
+Nothing can be changed in two ways at once, so `ada.transferTo (&ada, 30)` is an error, as today.
+
+**Decided: a parameter without `const` is changed for the caller too**, also if it is a number. In C++ this
+would be `int64&`:
+
+```
+public static void addFee (int64 amount)
+{
+    amount += 5
+}
+```
+
+```
+int64 total = 100
+Fees.addFee (&total)            // total is 105
+```
+
+A `const` number is passed in a register, as in C++.
+
+**Decided: a missing `const` is an error, except where it is public.** If something never changes, the
+compiler asks for `const`:
+
+| | Never changes, and has no `const` |
+|---|---|
+| Local variable | error |
+| Parameter, or the object of a method, if the function is not public | error |
+| The same in a public function | allowed, since a later version may change it |
+| Field that is not public | error |
+| Public field | allowed, since other modules may change it |
+
+For a public function, the signature is a promise. If it got its `const` now and lost it later, each call in
+other modules would need another `&`. Passing something on with `&` counts as a change, and so does the `close
+()` at the end of a block. A function that overrides another one, or belongs to an interface, has the
+signature that is asked for, so nothing is missing there.
+
+**Decided: a copy is always written.** If one of the two can change, `Account b = a` is an error that says to
+write `copy`:
+
+```
+Account b = copy (a)
+```
+
+Then `b` is an object of its own, and a change of it never shows in `a`. The same holds for storing an object in
+a field or an array. A new object needs no `copy`, as in `Account a = Account (id: 1, balance: 100)`. Numbers,
+bools, enums and text do not need it either.
+
+**Proposed:**
+
+- **`const` covers everything that an object owns**, also the elements of its arrays. In C++, a `const`
+  method can hand out a reference that changes what the object points to. Here that is an error.
+
+### Handing out a part of an object
+
+**Decided:** `Account&` is a result that is still a part of the object, as in C++. `Account` is a new one that
+belongs to the caller:
+
+```
+public Account& accountAt (const int64 index)
+    requires 0 <= index
+    requires index < this.accounts.length
+{
+    return &this.accounts[index]
+}
+```
+
+```
+bank.accountAt (3).deposit (5)
+try Payment.pay (from: &bank.accountAt (3), to: &bob, amount: 5)
+```
+
+The `&` after a type is for results, for the elements in a `for`, and for the fields described below. A parameter
+does not need it, since `const` says everything there.
+
+**Proposed:**
+
+- **`const Account&`** hands out a part for reading, without a copy. The method can be `const`, and its body
+  has `return this.accounts[index]`, without `&`, since nothing can be changed.
+- `Account account = bank.accountAt (3)` is an error that says to write `copy`, since it would be a second
+  name for a part of the bank. A part that can change is only used in the statement that calls the function.
+- **What an `Account&` hands out belongs to `this`, and to nothing else.** A parameter or a local variable is an
+  error, since the caller would not know what changes. What `this` refers to with a field such as
+  `Queue<T>& queue` counts as its own, since nobody else can use it in that time.
+- `const Account account = bank.accountAt (3)` is fine if the result is a `const Account&`. Then `account` refers
+  to the bank, with the rules below.
+- **A change that is lost is an error.** If `createAccount` returns a new `Account`, then
+  `bank.createAccount (3).deposit (5)` changes an account that nobody keeps.
+- **It holds the whole object until the statement ends.** Nothing else in the statement can use `bank`,
+  so `Payment.pay (from: &bank.accountAt (i), to: &bank.accountAt (j), amount: 5)` is an error: `i` and
+  `j` can be equal. The compiler goes by the variable, `bank`, so this also works for a library without
+  source.
+- A method with `Account&` is not `const`, since its caller can change the object. After the statement the
+  prover forgets what it knew about `bank`, except for what is proved to be another part.
+
+### Referring to something without a copy
+
+Two names for one object are safe only if neither can change it, and if both are gone before the object is. So
+the compiler knows for each name that is no copy which variables it refers to.
+
+**Decided:** a field that refers to an object of someone else has `&`, as in C++: `const Queue<T>& queue`. Without the
+`&`, the object has a queue of its own.
+
+**Proposed:**
+
+- There are four ways to get such a name: a `const Account&` as a result, an element in a `for`, a parameter, and
+  a field with `&`.
+- **A field without `const`, such as `Queue<T>& queue`, can change what it refers to.** It is the only name for it
+  then: as long as the object with the field is used, nothing else can change or even read the queue. Such an
+  object cannot be copied. It is made with `&`, as in `(queue: &this, position: 0)`. After that the prover forgets
+  what it knew about the queue.
+- **As long as anything that refers to a variable is still used, the variable cannot change** in any other way, and
+  cannot go away. This is passed on: if `first` comes from `iter`, and `iter` refers to `queue`, then `first` refers to
+  `queue`, also when `iter` is not used any more.
+- **An object with such a field is only made new**, and is a local variable or a result. It cannot be put into an
+  object, an array or an error that exists already. So a function can never keep what it was given, except by
+  `copy`, and its result says what it refers to.
+- Nothing can refer to an object that has no name, as in `const Account a = Bank.load ("db").accountAt (3)`. The
+  bank would be gone at the end of the line, so this is an error.
+- An element that can change, as in `for (Account& account in accounts)`, is gone at the end of each round.
+  Nothing can refer to it after that.
+
+## 4. Classes
+
+**Decided:**
+
+- A file is one class, and nothing is inside another class. Every function is in a class.
+- `public` is on each class, field and function. The rest can be used in the whole module.
+- A function without an object is `static` and called with its class: `Math.max (a, b)`.
+- Fields and functions of the same object are always written with `this.`, as in `this.balance` and
+  `this.getBalance ()`. A call with nothing in front of it is one of the few built-in functions.
+- **Each function of a class has its own name**, also if the parameters differ. So there is no overloading, and a class
+  has one constructor at most. A name always says which function runs, and it is also what `levain query` takes.
+  Other ways to make an object get names, such as `File.open`. An `override` has the name of what it replaces.
+- For now, a `static` field has to be `const`. One that can change would be a global variable, such as a
+  singleton or a counter of objects. It waits for the design of threads, as "Not designed yet" explains.
+  Until then, what a program has only once is made in `main` and passed on.
+- There is only `class`, and no `struct`. In C++ they differ in what is public by default, and here that is
+  always written.
+
+**Proposed:**
+
+- **There are no destructors.** Memory goes with its `@context`, and the rest is closed as described below.
+- `static const` makes a constant of a class, and it is written without the class inside of it.
+
+### Making objects
+
+**Decided:** a class can have a constructor, as in C++:
+
+```
+public class MyButton : Widget
+{
+    const String text
+
+    public MyButton (const String text) : Widget (width: 100, height: 20)
+    {
+        this.text = text
+    }
+}
+```
+
+```
+MyButton button = MyButton (text: "OK")
+```
+
+So the base class sets its own fields, also those that are private in another module.
+
+**Proposed:**
+
+- There is no `new`, since an object is a value and not a pointer.
+- **Each field is set exactly once before `this` is used for anything else.** Otherwise it is an error, so no
+  half-finished object is ever seen.
+- **In a constructor of a class with `virtual` functions, `this` is only used for its fields.** It cannot be passed
+  on, and none of its functions can be called, also not through others. The class that inherits has not set its
+  own fields yet. In C++ this calls the function of the wrong class.
+- If a constructor raises an error, the fields that are made already and have a `close ()` are closed.
+- A constructor can have contracts and raise errors: `File file = try File ("data.txt")`.
+- **A class without a constructor** is made with all of its fields by name: `Account (id: 1, balance: 100)`. A
+  missing one is an error. Only code that can see all of the fields can do that.
+- A static function such as `File.open` can make objects too, where a name says more.
+
+### Closing
+
+**Decided:** if a class has the interface `Closeable`, in either of the two ways of section 9, its `close ()` is
+called by itself at the end of the block that the object belongs to:
+
+```
+{
+    File file = try File.open ("data.txt")
+    ...
+}
+```
+
+`file` is closed at the last brace, also after an error, a `return` or a `break`. Several objects are closed
+in the reverse order, as in C++.
+
+**Decided:** `close ()` can also be called by hand, and more than once. If the object is closed already, it does
+nothing. The class has its own flag for that, so an object can also be opened again.
+
+**Proposed:** the interface asks for the flag:
+
+```
+public interface Closeable
+{
+    const bool isClosed () const
+        never fails
+
+    void close ()
+        never fails
+        ensures this.isClosed ()
+}
+```
+
+```
+public class File : Closeable
+{
+    int32 handle
+
+    public override const bool isClosed () const
+    {
+        return this.handle < 0
+    }
+
+    public override void close ()
+    {
+        if (not this.isClosed ())
+        {
+            System.close (this.handle)
+            this.handle = -1
+        }
+    }
+
+    public void reopen (const String path)
+        requires this.isClosed ()
+    {
+        ...
+    }
+}
+```
+
+- **The end of the block always calls `close ()`**, whatever happened before, unless the object was handed
+  over with `return`. So a file that was closed and opened again is closed too. The compiler has no flag of its
+  own, which would miss that.
+- A function that needs an open file has `requires not this.isClosed ()`, so using a closed one is a fault, or
+  proved to be impossible.
+- **Each object has one owner.** It cannot be copied, since each copy would close the same file, and its
+  variable cannot get another object. It can be passed to a function, and stays with its owner.
+- `return file` hands it over to the caller, who then closes it. That is how `File.open` works.
+- A class with a `Closeable` field has to be `Closeable` too. After its own `close ()`, the fields are closed.
+- **If a class is `Closeable`, its base class has to be too**, and each interface after the `:` as well. Otherwise a
+  `FileWidget` could be used as a `Widget`, which can be copied and is never closed. So a GUI has a `Widget` that
+  is `Closeable`. An interface can have others after a `:`, as in `interface Clickable : Closeable`.
+- `promote` of such an object is an error, like `copy`. The same holds for each class that has one as a field.
+- `close ()` cannot fail, since nobody could catch the error. What can fail comes before, such as
+  `try file.flush ()`.
+
+### Inheritance
+
+**Decided:** a class can inherit from another one, but this is strongly discouraged. A field, an interface, a
+template or an `enum` is nearly always clearer. It is right where the class of an object is only known when
+the program runs, and others can add classes. The main example is a GUI, where each program adds widgets to
+those of a library.
+
+**Decided:** a class has one base class at most, as in Java. It can have any number of interfaces, which are in
+section 9.
+
+**Decided:** what a class inherits and implements is known in other modules only if it is public too, as with
+annotations. If `Button` is public and `Widget` is not, others can use a `Button`, but do not know that it is a
+`Widget`. The same holds for interfaces.
+
+It also works the other way round. A program can have a `MyButton : Widget` that is not public, and pass it to
+the GUI library as a `Widget`. The library calls its `draw`, but never learns that there is a `MyButton`.
+
+**Proposed:** it is written as in C++:
+
+```
+public class Widget
+{
+    int64 width
+    int64 height
+
+    public const int64 getWidth () const
+    {
+        return this.width
+    }
+
+    public virtual void draw (Canvas canvas) const = 0
+        never fails
+}
+```
+
+```
+public class Label : Widget
+{
+    const String text
+
+    public override void draw (Canvas canvas) const
+    {
+        canvas.drawText (this.text)
+    }
+}
+```
+
+```
+for (const Widget widget in widgets)
+{
+    widget.draw (&canvas)
+}
+```
+
+- **Only a class with a `virtual` function can be inherited from.** All other classes stay as
+  fast as they are: each call has one target, and an array has the objects themselves.
+- If the base class is not public, its public functions still belong to `Button` for others, as if they were
+  written there. So `button.getWidth ()` works, and nothing shows where it comes from.
+- **`override` is mandatory**, and only a `virtual` function can be replaced.
+- **An override keeps the contract of the base class.** It cannot require more, promise less, raise other
+  errors or change more. Here `draw` of a `Label` is an error if `drawText` can fail.
+- **For a virtual call, only the written contract counts.** What the compiler finds out about one body does
+  not hold for the others, and other modules can add more. So without `never fails` or `fails only`, a virtual
+  function counts as one that can raise any error. The same holds for what it changes.
+- What `Button` inherits from a class that is not public has to be written with public names only, also in its
+  contracts.
+- A `Label` can be passed where a `Widget` is expected. This is no conversion: it stays the same object.
+- **An object is never cut off.** In C++, storing a `Label` in a `Widget` keeps only the part of the `Widget`.
+  Here a variable or an array of a class with `virtual` functions holds whole objects of any size, each in
+  its own piece of memory. `copy` copies the whole object.
+- There is no cast from a `Widget` to a `Label`. What differs belongs in a virtual function.
+
+`levain query` lists each class that inherits, so that a reviewer can ask whether it has to.
+
+### Names of arguments
+
+**Decided:** as today. `Payment.pay (from: &ada, to: &bob, amount: 30)` uses the names of the
+parameters, in their order, and nothing else can be there. They are needed when two parameters have the
+same type, unless a variable has the name of its parameter.
+
+**Proposed:** the functions of `String` and of the number types need no names, as in `String.concat (a, b)` and
+`int8.wrappingAdd (a, b)`. They are used like operators.
+
+### Results
+
+**Decided:** a result that is a plain value, such as a number, a `bool`, an enum or a `String`, is `const`, since
+nobody can change it: `const int64 getBalance () const`. The first `const` is for the result, and the second one
+for the object. Without the first one it is an error, also in a public function. The caller can still put the
+value into a variable that changes, as in `int64 rest = account.getBalance ()`.
+
+An `Account` that is new has no `const`, since it belongs to the caller, who can change it. A template writes `T`
+without `const` for a new value, and that is right for `int64` too.
+
+**Decided:** one way for each case.
+
+| Case | Levain |
+|---|---|
+| Only changes something | `void add (const T item)` |
+| There can be no answer, and that is normal | `const int64? find (...)` |
+| It could not do its work | raises an error, and the call has `try` |
+| Several values | a class with names |
+
+A result that is not used is an error, as today. `discard queue.removeFirst ()` says that this is meant.
+
+## 5. Statements
+
+```
+if (amount > limit)
+{
+    ...
+}
+else if (amount == limit)
+{
+    ...
+}
+else
+{
+    ...
+}
+
+while (low < high)
+    invariant 0 <= low
+    invariant low <= high
+{
+    ...
+}
+
+for (const int64 value in values)
+{
+    ...
+}
+
+try
+{
+    Door.admit (17)
+}
+catch (const TooYoung error)
+{
+    ...
+}
+finally
+{
+    ...
+}
+```
+
+**Decided: the parentheses are mandatory** for `if`, `while`, `for`, `switch` and `catch`. Without them it is
+an error, also when the condition fits on one line. Inside of them a line can be broken anywhere, with
+`and` and `or` at the start of the new line:
+
+```
+if (account.balance >= amount
+    and account.isActive ()
+    and not account.isLocked ())
+{
+    ...
+}
+```
+
+Braces are mandatory too, as today, also around a single statement. Contracts have no parentheses. A long
+one is split into several, or gets parentheses of its own.
+
+**Decided: a loop that counts is the one of C++.** The ranges of today, `a..b`, are removed everywhere.
+
+```
+for (int64 i = 0; i < values.length; ++i)
+{
+    ...
+}
+```
+
+It means the same as in C++: the condition is tested before each round, so a loop whose body appends to
+`values` gets longer. Today the end is worked out once. As everywhere, `i++` is a fault if it overflows.
+
+**Decided: `for (const int64 value in values)`** goes through the elements. It has `in` where C++ and Java have
+`:`, since that is clearer. A class needs the interface `Iterable` or `Iterator` for it, which is in section 9.
+
+**Decided:** with `Account&`, the loop can change the elements, as in C++:
+
+```
+for (Account& account in accounts)
+{
+    account.deposit (5)
+}
+```
+
+`account` is the element itself and no copy, also with `const Account account`. Inside of the loop, `accounts`
+cannot change in any other way. With `Account&` nothing else can even read it, since that would be a second name.
+It works for an array, and for a class with the interface `MutableIterable`, which is in section 9. It is an error
+to write `Account account` without `const` and without `&`.
+
+**Decided: `values.contains (value)`** tests whether a value is in an array, in code and in contracts. The
+test of today, `value in values`, is removed: it looks as cheap as `a < b`, but can go through the whole
+array. So `in` only means going through elements, in `for`, `forall` and `exists`. The prover knows what
+`contains` means, so nothing that is proved today is lost.
+
+**Decided: `values.append (5)`** replaces `append (&values, 5)`. As with `queue.add (5)`, the object before the
+dot has no `&`. A `T[]` can grow, like `std::vector` in C++. A `const T[]` and a `T[SIZE]` cannot, so there it
+is an error.
+
+**Decided: a statement assigns once.** `=`, `+=`, `i++`, `++i` and the like are statements and have
+no value, so there is no `a = b = 0`, no `if (a = b)` and no `values[i++] = x`. A reader never has to
+work out which change comes first. The header of a `for` is the one place with two: its start and its step.
+
+`++i` and `i++` are both fine and do exactly the same, since neither has a value. So are `--i` and `i--`.
+
+**Decided: a statement has one effect.** A call that changes something, prints or can fail is a statement of
+its own, or the whole right side of an assignment. This holds for methods too:
+
+```
+const int64 first = iter.next ()
+const int64 second = iter.next ()
+const int64 result = Math.max (a: first, b: second)
+```
+
+- `Math.max (a: iter.next (), b: iter.next ())` is an error. In C++ the compiler picks which one runs first.
+- So each end of a line is a sequence point, and there is never more than one effect between two of them.
+- The same call can stand after `return`.
+- `values[0] = values.removeFirst ()` is an error, since the right side changes what the left side is in.
+- Everything else in an expression is evaluated from left to right. That only shows if it faults, as in `a[0]
+  / b[0]`, or if memory runs out. Allocating is no effect, so `String.concat` can stand inside of others.
+  Names of arguments make no difference, since they are in the order of the parameters.
+- A method such as `accountAt`, which hands out an `Account&`, can be used inside of a statement, as long as
+  its own body changes nothing, prints nothing and cannot fail.
+
+**Proposed:**
+
+- `a > b ? a : b` is new. Both sides have the same type, and there is no `?:` inside of another one. It
+  is mostly for contracts, which are one expression.
+
+### What the prover knows about a loop
+
+**Proposed:** if a loop only ever adds to a variable, the prover knows that it is never below its value at
+the start. If the loop only subtracts, it is never above it. This holds for `while` and `for`:
+
+```
+int64 i = 0
+while (i < values.length)
+{
+    total += values[i]
+    ++i
+}
+```
+
+`i` starts at 0 and only goes up, and the condition was just tested. So `values[i]` is proved without an
+`invariant`. Today this loop needs `invariant 0 <= i`, since the prover forgets everything about a variable
+that the loop changes.
+
+- It is safe because an overflow is a fault: `i` cannot wrap around to a negative number.
+- It is for integers only. Adding 1 to a large `float64` can leave it as it was, and NaN is not above anything.
+- It is for steps that are fixed positive numbers, such as `++i` and `i += 2`. If anything else in the loop can
+  change `i`, such as `i = j` or a call with `&i`, or if it goes both up and down, the prover assumes
+  nothing. Then `values[i]` is checked at run time, or an `invariant` helps.
+- An `invariant` is for what cannot be read off like this, such as that `best` is the largest value so far.
+
+**Whether a loop ends** matters for contracts only, and never limits what can be written. A contract that is
+proved is left out of the program. If it calls a function that could run forever, the program would hang
+with the check and go on without it. So such a contract stays, as section 8 says.
+
+This loop surely ends, since `i` gets closer to the end in each round, and the end stays where it is:
+
+```
+for (int64 i = 0; i < values.length; ++i)
+{
+    total += values[i]
+}
+```
+
+These two may not:
+
+```
+for (int64 i = 0; i < values.length; ++i)
+{
+    values.append (0)
+}
+
+for (int64 i = 0; i < 10; ++i)
+{
+    --i
+}
+```
+
+**Proposed:** a `for` is known to end if all of this holds. Any other `for` is treated as every `while` is
+today: it may run forever.
+
+- `i` is an integer. It goes up by one with `<` or `<=`, or down by one with `>` or `>=`.
+- Its body does not change `i`, or anything that the end is made of. An end such as `Memory.used ()`, which
+  changes by itself, does not count.
+- Everything in its body ends too.
+
+It can still end with a fault, as `i <= MAX` does when `i` goes over the highest number. So "cannot fault" in
+section 8 is a question of its own.
+
+### switch
+
+**Decided:** `switch` is the one of C++, with no rules of its own:
+
+```
+switch (color)
+{
+    case Color.RED:
+        light.stop ()
+        break
+    case Color.GREEN:
+    case Color.BLUE:
+        light.go ()
+        break
+    default:
+        break
+}
+```
+
+## 6. Enums
+
+**Decided:** an enum has a file of its own, like a class. Its values can have numbers, with the type of the
+numbers as in the `enum class` of C++:
+
+```
+public enum HttpStatus : int32
+{
+    OK = 200
+    NOT_FOUND = 404
+}
+```
+
+```
+const int32 code = int32 (HttpStatus.NOT_FOUND)
+const HttpStatus? status = HttpStatus.fromNumber (code)
+```
+
+- The conversion is always written. `fromNumber` gives `null` if no value has the number.
+- **Two values with the same number are an error**, and so is a number that does not fit the type, which has to be
+  an integer. `fromNumber` takes exactly this type.
+- Either all values have a number, or none. So a new value in the middle never changes the others.
+
+Without numbers there is no conversion:
+
+```
+public enum Color
+{
+    RED
+    GREEN
+    BLUE
+}
+```
+
+**Proposed:** `Color.RED.index` is the position from 0, for the index of an array. It changes when a value is put
+in front, so it is not for files.
+
+For a fixed set of kinds, such as the nodes of a syntax tree, a class has an `enum` as a field. A contract
+says which fields belong to which kind:
+
+```
+public const int64 getValue () const
+    requires this.kind == NodeKind.NUMBER
+{
+    return this.value
+}
+```
+
+## 7. Operators
+
+**Decided:** operators cannot be defined for classes. With them, one short line could hide any amount of
+work.
+
+**Proposed: an operator is always cheap.** The exception is `==` for text, which looks at each byte but
+allocates nothing. Classes have no `==`.
+
+**Decided: one comparison compares two values.** `0 <= x < 3`, which works today, is an error. It is written
+`0 <= x and x < 3`. In C++ the short form is accepted, but compares the result of `0 <= x` with 3, so it is
+always true. The same holds for `a == b == c`. The error says how to write it.
+
+### Arithmetic
+
+**Decided: nothing is promoted.** Both sides of an operator have the same type, and the result has it too. In
+C++, everything smaller than an `int` becomes an `int`, and `x * 0.1` is a `double` for a `float x`, since `0.1`
+is one. Here a calculation is done in the type that is written, and another type is always visible:
+
+```
+int32 sum = 0
+for (int64 i = 0; i < a.length; ++i)
+{
+    sum += int32 (a[i]) * int32 (b[i])          // a and b are int8[]
+}
+```
+
+Most of this table is so today. `a` and `b` are the two sides:
+
+| Case | Levain | C++ |
+|---|---|---|
+| `int8`: 100 + 100, or 100 * 100 | fault | 200 and 10000, as `int` |
+| `int8.wrappingAdd (100, 100)` | -56 | a cast of the `int` |
+| `int32 (a) * int32 (b)` for two `int8` | 10000 | the same |
+| `uint8`: 0 - 1 | fault | -1, as `int` |
+| `int32` or `int64` that overflows | fault | undefined |
+| `uint32` or `uint64` that overflows | fault | wraps around |
+| `int8` + `int16`, or `int32` + `uint32` | error | converted. `-1 < 1u` is false |
+| Integer division by 0 | fault | undefined |
+| `-7 / 2` and `-7 % 3` | -3 and -1 | the same |
+| `int8`: -128 / -1 | fault | 128, as `int` |
+| `int8`: -128 % -1 | 0 | the same. For `int32` and `int64` it is undefined |
+| `float32` + `float32` | `float32`, rounded once | the same on most platforms |
+| `x * 0.1` for a `float32 x` | `float32`: the number fits its place | `double` |
+| `float32` + `float64` | error | `double` |
+| `1.0 / 0.0` and `0.0 / 0.0` | infinity and NaN | the same, if the platform follows IEEE 754 |
+| `float32 (x)` for a `float64 x` | rounded to the nearest | the same |
+| `float64 (x)` for an `int64 x` over 2^53 | rounded to the nearest | the same |
+| `int64 (x)` for a `float64 x` | drops what is after the point: 2.75 is 2 | the same |
+| `int8 (x)` for a `float64 x` of 300.0 | fault | undefined |
+
+- **Floating point gives the same result everywhere.** The compiler never does two steps in one, such as
+  `a * b + c` with one rounding, and never changes the order of a sum. Both can be asked for: a function such as
+  `float32.multiplyAdd (a, b, c)`, and SIMD types.
+
+**Decided**, since calculations for AI need it:
+
+- `int8.saturatingAdd (a, b)` and the like, which stop at the highest and lowest value: 127 for 100 + 100.
+- `float16` and `bfloat16`, with the same rules.
+
+### Bit operations
+
+**Decided: bit operations work on all integers**, signed and unsigned: `a & b`, `a | b`, `a ^ b`, `~a`, `a << n`,
+`a >> n`. Negative numbers are in two's complement.
+
+**Decided:** their limits. `x` is an `int64` if nothing else is said, and `MIN` is its lowest value.
+
+| Case | Result |
+|---|---|
+| Type of the result | always the type of `a`, also for small ones. C++ makes an `int` of them |
+| `a & b` with two types | an error, since there are no implicit conversions |
+| Type of `n` | any integer |
+| `n` is 0 | `a` |
+| `n` is negative, or the width of `a` or more, as in `x << 64` | a fault. In C++ it is undefined |
+| `a << n` | bits that do not fit are dropped, and it is no fault: `x << 63` is `MIN` for 1 and for 3 |
+| `uint8 (200) << 1` | 144, since it stays a `uint8`. In C++ it is 400 |
+| `~uint8 (0)` | 255. In C++ it is -1 |
+| `a >> n`, unsigned | filled with 0 |
+| `a >> n`, signed | filled with the sign, so it rounds down: `-7 >> 1` is -4, but `-7 / 2` is -3 |
+| `-1 >> 63` and `MIN >> 63` | -1 |
+| `x & 15` | from 0 to 15, also if `x` is negative. The prover knows this |
+
+- **Only the bit operations drop bits.** Arithmetic next to them is a fault if it overflows, as everywhere. So
+  `x & (-x)` is a fault for `MIN`, since `-MIN` does not fit. `x & int64.wrappingSub (0, x)` works for each
+  value.
+- Mixed with other operators they need parentheses: `(a & b) == c`. In C++, `a & b == c` means
+  `a & (b == c)`.
+- `&` in front of an argument is a mark, and between two values it is an operation. The parser can always tell.
+- The prover knows simple facts, as for `x & 15`. What it does not know is checked at run time.
+
+Functions that wrap around are `int64.wrappingAdd (a, b)` and so on, and `int8.truncate (x)` takes the
+lowest bits. `int64 (x)` converts and checks, as today.
+
+## 8. Contracts
+
+As today: `requires`, `ensures`, `invariant`, `fails only`, `never fails`, `never faults`, `forall` and
+`exists`.
+
+**Decided:** `forall` and `exists` have the same form as `for`:
+
+```
+ensures forall (const int64 value in values) value <= result
+ensures forall (int64 i = 1; i < values.length; ++i) values[i - 1] <= values[i]
+```
+
+When it counts, it is always from a start, with `<` or `<=`, and up by one. So the prover can
+read it as `1 <= i and i < values.length`, and it always ends when it is checked at run time. There is no step
+after the last element, so `i <= MAX` cannot overflow, unlike in a `for`.
+
+**Decided:** the compiler finds out by itself what it can, such as that a result is never `null`, and
+which fields a function changes.
+
+**Proposed:** `changes only this.balance, other.balance` is a limit on that. It is never needed.
+
+An `ensures` is about a normal return. After an error that was caught, only what always holds is known,
+and what the function can change has to be taken as changed.
+
+### When the compiler may leave out or repeat something
+
+A program does the same with and without proofs. So an expression is only left out or evaluated once
+more if all of this is known about it, and about everything that it calls:
+
+- it cannot fault or raise an error there
+- it changes nothing and prints nothing
+- it allocates nothing, since that counts for the limit of a context
+- it ends
+
+It is only evaluated once more if everything that it reads is still the same. `Memory.used ()` is different after
+each allocation.
+
+This holds for contracts that are proved, and for the checks of a library.
+If one of the four is not known, the expression stays where it is and runs once.
+
+## 9. Templates
+
+**Decided:** generics are needed, and C++ templates are the way, for speed.
+
+**Proposed:**
+
+```
+template <T>
+public class Queue
+{
+    T[] items
+
+    public void add (const T item)
+    {
+        this.items.append (copy (item))
+    }
+
+    public const int64 size () const
+    {
+        return this.items.length
+    }
+}
+```
+
+```
+template <T, const int64 SIZE>
+public static T sum (const T[SIZE] values)
+```
+
+`T[SIZE]` is new: an array whose length is a part of its type. So it needs no memory of a context, and
+`SIZE` follows from the argument. The length of a `T[]` is only known when the program runs.
+
+- Each type that is used gets its own code, as in C++.
+- A parameter that is a type has a capital letter or a name such as `Key`. One that is a value is a
+  constant, so it has two letters or more. `T1` would be a constant too, so two types are `First` and `Second`.
+  The error for `T1` says so.
+- Types are written for classes, as in `Queue<int64>`. For a function they follow from its arguments.
+- **Each type is proved by itself.** What holds for `int64` may not hold for `float64`, where a value
+  can be NaN, and overflow is not the same for `int8`.
+- If a type does not have what a template uses, the message is at the call: "'largest' needs '<', which
+  'Account' does not have".
+
+### Functions as arguments
+
+**Decided:**
+
+```
+template <T>
+public static T largest (const T[] values, const bool (const T, const T) less)
+```
+
+```
+const Account richest = Lists.largest (accounts,
+    less: (const Account a, const Account b) => a.getBalance () < b.getBalance ())
+```
+
+`const bool (const T, const T) less` is a function `less` with two parameters and a `const bool` as its
+result, as in `std::function<bool (T, T)>`.
+
+A lambda is one expression and shows its types. It can use what is around it, but not change it. It
+cannot be stored, so it is always known which function is called, and it can be inlined.
+
+### Interfaces
+
+**Decided:** a class has an interface in one of two ways:
+
+| | When the class is known | `Clickable item` as a variable, parameter or array | Cost |
+|---|---|---|---|
+| `@implements (Clickable)` | when compiling | no | none |
+| `class Button : Widget, Clickable` | when the program runs | yes | a call through the interface is a virtual call |
+
+**Proposed:** an interface is a file of its own, with functions that have no body:
+
+```
+template <T>
+public interface Iterator
+{
+    const bool hasNext () const
+        never fails
+
+    const T& next ()
+        never fails
+        requires this.hasNext ()
+}
+```
+
+```
+template <T>
+public interface Iterable
+{
+    Iterator<T> getReadIterator () const
+        never fails
+}
+```
+
+```
+@implements (Iterable<T>)
+template <T>
+public class Queue
+{
+    ...
+
+    public QueueIterator<T> getReadIterator () const
+    {
+        return QueueIterator<T> (queue: this, position: 0)
+    }
+}
+```
+
+- **It is a promise that the compiler checks**, and nothing else. Each call still has one target that is known
+  when compiling. So it costs nothing when the program runs, unlike inheritance.
+- Several are written as `@implements (Iterable<T>, Comparable<T>)`. If two of them have the same function, the
+  class keeps the contracts of both.
+- If a function is missing or different, the error is at the class, not inside of a template that uses it.
+- The contracts of the interface hold for each class that has it.
+- All functions of an interface are public, so they have no `public`.
+- In an interface, another interface as a result stands for any class that has it: `QueueIterator<T>` for
+  `Iterator<T>`.
+
+With the second way, objects of several classes can be treated alike:
+
+```
+public class Button : Widget, Clickable
+{
+    ...
+}
+```
+
+```
+for (const Clickable item in items)
+{
+    print (item.getTooltip ())
+}
+```
+
+- The base class comes first, if there is one, and then the interfaces.
+- It includes what `@implements` does, so such a class works in templates too, at no cost. A call on a `Button`
+  itself also stays direct.
+- For a call through the interface, the rules of virtual functions in section 4 hold: the prover uses only the
+  written contract, and an object is never cut off.
+- If a class only has `@implements` and is used as a `Clickable`, the error says to write it after the `:`.
+
+### Iterators
+
+**Decided:** they are used as in Java:
+
+```
+QueueIterator<int64> iter = queue.getReadIterator ()
+while (iter.hasNext ())
+{
+    const int64 value = iter.next ()
+    ...
+}
+```
+
+`for (const int64 value in queue)` does the same.
+
+**Decided:** a class can have two of them. `getReadIterator ()` is for reading, and `getMutableIterator ()` is for
+changing the elements.
+
+**Proposed:** an iterator refers to its container with a field:
+
+```
+@implements (Iterator<T>)
+template <T>
+public class QueueIterator
+{
+    const Queue<T>& queue
+    int64 position
+
+    public const bool hasNext () const
+    {
+        return this.position < this.queue.items.length
+    }
+
+    public const T& next ()
+    {
+        const int64 current = this.position
+        ++this.position
+        return this.queue.items[current]
+    }
+}
+```
+
+- **As long as `iter` or one of its elements is in use, `queue` cannot change**, by the rules in section 3. In C++
+  a change is a bug that nobody sees, and in Java a `ConcurrentModificationException`. Here `queue.add (5)` inside
+  of the loop above is an error of the compiler.
+- `next ()` hands out a part of the queue for reading, so a large element is not copied. It refers to the queue
+  and not to `iter`, which can move on.
+- **An iterator can also hand out elements that can change.** It has a field without `const`, and `next ()` gives a
+  `T&`:
+
+```
+@implements (MutableIterator<T>)
+template <T>
+public class MutableQueueIterator
+{
+    Queue<T>& queue
+    int64 position
+
+    public const bool hasNext () const
+    {
+        return this.position < this.queue.items.length
+    }
+
+    public T& next ()
+    {
+        const int64 current = this.position
+        ++this.position
+        return &this.queue.items[current]
+    }
+}
+```
+
+```
+for (Account& account in queue)
+{
+    account.deposit (5)
+}
+```
+
+- The queue has `getMutableIterator ()` for that, from the interface `MutableIterable`. It is not `const`, and it is what
+  a `for` with `&` calls. `getReadIterator ()` stays as it is, so a `const` queue can still be read.
+- Inside of this loop nothing else can use `queue`. Each element is gone at the end of its round, before the next one
+  is handed out. So there are never two names, even if an iterator gives the same element twice.
+- Such an iterator is used with `for`. By hand, `iter.next ().deposit (5)` would change two things in one statement,
+  which section 5 does not allow.
+- An array works in `for` directly, without an iterator. So it is proved as well as today.
+- A loop over an `Iterable` can run forever, as far as the compiler knows. So it counts as a `while`.
+
+### Special versions
+
+A version for one type, for example with SIMD, has to be proved to do the same as the general one, or it
+is an error. Adding `float64` in another order gives another result, so it cannot be proved. How this is
+written is a design of its own.
+
+## 10. Computed by the compiler
+
+**Proposed:**
+
+- **A `static const` is computed by the compiler**, and can call functions. If that is not possible, it
+  is an error. A function needs no mark for it.
+- The result is exactly that of the running program, also for `float64`. A fault is an error of the
+  compiler. There is a limit of steps, so that it ends.
+- A `const` inside a function is an ordinary value that does not change.
+
+`if const (SIZE <= 8)` decides when compiling, and only the branch that is taken is checked and proved.
+The compiler lists branches that nothing has taken, since a mistake in them is not found. The platform
+is asked in the same way, which replaces `@when`.
+
+### Annotations
+
+**Decided:** an annotation has a file of its own, and is exported if it is `public`.
+
+**Processing them waits.** Nothing else depends on it, so all of the rest of this section, with CookCC, is only
+a sketch. There are two ways, to be compared then:
+
+1. **The compiler calls a processor.** The module file names it, and the compiler loads it and calls it for each
+   class that has its annotations, as in Java:
+
+   ```toml
+   [dependencies]
+   cookcc = { path = "../cookcc" }
+
+   [processors]
+   cookcc = "cookcc:Processor"
+   ```
+
+2. **The program calls a function when compiling**, as in the sketch below: `CookCC.buildTables (Calculator)`.
+
+With the first, a class needs no line for it, and one processor can check a whole module. Then it has to be
+clear what a processor may add to a program, since nobody reviews that, and that it can reach no files and no
+network, since it is code from others that runs in each build.
+
+**The tokens have a file of their own**, since nothing is inside another class. So `Token` is an enum in
+`Token.lev`, and an annotation of the parser names it, as in `@Parser (tokens: Token)`.
+
+**The sketch:**
+
+```
+@target (function)
+public annotation Rule
+{
+    public const String pattern
+}
+```
+
+The compiler has a value of the class `Class` for each class, with its fields and functions, and their
+annotations. It exists only while compiling:
+
+```
+for const (const Function function in type.functions)
+{
+    ...
+}
+```
+
+`for const` writes its body once for each, so a call of `function` is a direct call.
+
+### The goal: CookCC in Levain
+
+This part is good enough when a parser generator like CookCC can be a module, and this works:
+
+```
+import cookcc:CookCC
+import cookcc:Lex
+import cookcc:ParseTables
+import cookcc:Rule
+
+public class Calculator
+{
+    @Lex ("[0-9]+")
+    static const int64 number (const String text)
+    {
+        ...
+    }
+
+    @Rule ("expr '+' term")
+    static const int64 add (const int64 left, const int64 right)
+    {
+        return left + right
+    }
+
+    static const ParseTables TABLES = CookCC.buildTables (Calculator)
+}
+```
+
+- The tables are constants, and the parser is a template. No source is written that nobody reviews.
+- `number` and `add` are private. CookCC sees them since `Calculator` itself hands over its class. A
+  class of another module shows only what is public.
+- A conflict in the grammar is an error at the `@Rule` that causes it.
+
+## 11. Built-in functions
+
+**Proposed:** a short list belongs to no class: `print`, `copy`, `promote`, `array`, `check`, `old` and
+`visited`. The others belong to a type, such as `String.concat`, `values.append` and
+`int64.wrappingAdd`. `memory_used ()` becomes `Memory.used ()`.
+
+Annotations of the language are lower case: `@context (limit: 64MB)`, `@test`, `@error`, `@noAlloc`,
+`@unproven ("reason")`.
+
+## Can it be parsed?
+
+A prototype of this grammar for Bison has no conflicts. It has types first, `T[]`, `T[SIZE]`, `T?`,
+`?:`, templates, `Queue<Queue<int64>>`, lambdas, both meanings of `&`, `switch`, `try`, classes as
+arguments, annotations, enums, inheritance, interfaces, `for const`, and the `for` of C++, also in
+`forall`. It works because the letters of a name tell types from values.
+
+It does not have contracts such as `fails only` and `invariant`, or where a line can be broken. CookCC
+has its own tables, so its parser has to show it again before any program is changed.
+
+## Not designed yet
+
+- Arrays of objects that have to be closed, and handing such an object over to a field
+- What a GUI needs beyond inheritance: how an override calls the function that it replaces, whether there is
+  `protected`, and how a widget refers to its parent, which is a case for handles
+- How a template asks for an interface, such as a `T` that is `Comparable`
+- Handles, for graphs and objects that others also refer to
+- Maps, sets, files and the rest of a standard library
+- Threads, and with them singletons and other `static` fields that can change. Allowing them later breaks no
+  program, and taking them back would. The open question is where their memory comes from:
+
+  | Allocate from | What goes wrong |
+  |---|---|
+  | the thread that makes the object | the memory is gone when that thread ends |
+  | a context for each thread | each thread has its own object, so it is no singleton |
+  | one context for all | each allocation needs a lock |
+
+  An array also grows in the context that it was made in, so the same holds for each later change. One way
+  could be a context for the singleton alone, with one lock for both. It also has to be clear when it is
+  made: not before `main`, where C++ has no order, and not hidden in the first access, as in Java.
+- Calling C
+- Building with measured branches, as GCC and Clang can do, in place of writing in the source how likely a branch
+  is
+
+## Steps
+
+1. **The new form of what exists**: types first, `const`, `class`, methods, `static`, names,
+   parentheses, text. One pull request, since each program is written again. A small tool does most of
+   it, and the programs have to give the same output before and after.
+2. **Facts in place of bodies**, which is step 2 of [modules.md](modules.md): what a function changes, also before
+   an error, and what its result refers to. The next step needs them, and modules only write them down.
+3. **Passing without copies**, handing out a part of an object, and referring to one
+4. **`?:`, bit operations, arithmetic, `enum` and `switch`**
+5. **Modules**, steps 3 to 8 of [modules.md](modules.md). A program in a single file can have several classes until
+   then and after.
+6. **Inheritance**
+7. **Templates and lambdas**, then interfaces, iterators with `text.chars ()`, and `Closeable`
+8. **Libraries**, steps 9 and 10 of [modules.md](modules.md), since they need the tables of virtual functions
+9. **Constants computed by the compiler, and `if const`**
+10. **Processing annotations**, with a design of its own, and the calculator as the test
+
+## Questions
+
+1. **Is everything that is marked as proposed right?**
