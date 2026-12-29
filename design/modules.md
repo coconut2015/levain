@@ -162,7 +162,7 @@ public class Vault
         return Vault (id: id, coins: 0)
     }
 
-    public int64 total () const
+    public const int64 total () const
     {
         return this.coins
     }

@@ -27,7 +27,7 @@ public class Account
     public const uint64 id
     int64 balance
 
-    public int64 getBalance () const
+    public const int64 getBalance () const
     {
         return this.balance
     }
@@ -169,7 +169,7 @@ for (const char c in text.chars ())
 | Variable | `int64 fee = 0` | `const int64 before = 5` |
 | Parameter | `Account other` | `const Account other` |
 | Field | `int64 balance` | `const uint64 id` |
-| The object of a method | `void add (const int64 item)` | `int64 size () const` |
+| The object of a method | `void add (const int64 item)` | `const int64 size () const` |
 
 **Decided: a call writes `&` in front of each argument that the function can change**, and only there.
 The object before the dot has none: `queue.add (5)` changes `queue`, as every C++ programmer expects.
@@ -329,7 +329,7 @@ nothing. The class has its own flag for that, so an object can also be opened ag
 ```
 public interface Closeable
 {
-    bool isClosed () const
+    const bool isClosed () const
 
     void close ()
         never fails
@@ -342,7 +342,7 @@ public class File : Closeable
 {
     int32 handle = -1
 
-    public override bool isClosed () const
+    public override const bool isClosed () const
     {
         return this.handle < 0
     }
@@ -401,7 +401,7 @@ public class Widget
     int64 width
     int64 height
 
-    public int64 getWidth () const
+    public const int64 getWidth () const
     {
         return this.width
     }
@@ -455,12 +455,19 @@ same type, unless a variable has the name of its parameter.
 
 ### Results
 
+**Decided:** a result that is a plain value, such as a number, a `bool`, an enum or a `String`, is `const`, since
+nobody can change it: `const int64 getBalance () const`. The first `const` is for the result, and the second one
+for the object. Without the first one it is an error, also in a public function. The caller can still put the
+value into a variable that changes, as in `int64 rest = account.getBalance ()`.
+
+An `Account` that is new has no `const`, since it belongs to the caller, who can change it.
+
 **Proposed:** one way for each case.
 
 | Case | Levain |
 |---|---|
 | Only changes something | `void add (const T item)` |
-| There can be no answer, and that is normal | `int64? find (...)` |
+| There can be no answer, and that is normal | `const int64? find (...)` |
 | It could not do its work | raises an error, and the call has `try` |
 | Several values | a class with names |
 
@@ -706,7 +713,7 @@ For a fixed set of kinds, such as the nodes of a syntax tree, a class has an `en
 says which fields belong to which kind:
 
 ```
-public int64 getValue () const
+public const int64 getValue () const
     requires this.kind == NodeKind.NUMBER
 {
     return this.value
@@ -790,7 +797,7 @@ public class Queue
         this.items.append (copy (item))
     }
 
-    public int64 size () const
+    public const int64 size () const
     {
         return this.items.length
     }
@@ -820,7 +827,7 @@ public static T sum (const T[SIZE] values)
 
 ```
 template <T>
-public static T largest (const T[] values, bool (const T, const T) less)
+public static T largest (const T[] values, const bool (const T, const T) less)
 ```
 
 ```
@@ -828,8 +835,8 @@ const Account richest = Lists.largest (accounts,
     less: (const Account a, const Account b) => a.getBalance () < b.getBalance ())
 ```
 
-`bool (const T, const T) less` is a function `less` with two parameters and a `bool` as its result, as
-in `std::function<bool (T, T)>`. It never changes, so it has no `const`.
+`const bool (const T, const T) less` is a function `less` with two parameters and a `const bool` as its
+result, as in `std::function<bool (T, T)>`.
 
 A lambda is one expression and shows its types. It can use what is around it, but not change it. It
 cannot be stored, so it is always known which function is called, and it can be inlined.
@@ -849,7 +856,7 @@ cannot be stored, so it is always known which function is called, and it can be 
 template <T>
 public interface Iterator
 {
-    bool hasNext () const
+    const bool hasNext () const
 
     const T& next ()
         requires this.hasNext ()
@@ -936,7 +943,7 @@ public class QueueIterator
     const Queue<T> queue
     int64 position
 
-    public bool hasNext () const
+    public const bool hasNext () const
     {
         return this.position < this.queue.items.length
     }
@@ -1021,13 +1028,13 @@ import cookcc:Rule
 public class Calculator
 {
     @Lex ("[0-9]+")
-    static int64 number (const String text)
+    static const int64 number (const String text)
     {
         ...
     }
 
     @Rule ("expr '+' term")
-    static int64 add (const int64 left, const int64 right)
+    static const int64 add (const int64 left, const int64 right)
     {
         return left + right
     }
