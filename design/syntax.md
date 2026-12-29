@@ -267,10 +267,35 @@ The `&` after a type is only for results. A parameter does not need it, since `c
 - **An object is made with all of its fields**: `Account (id: 1, balance: 100)`. There are no
   constructors. Where rules are needed, a static function has a name that says what it does, as
   `Vault.open (1)`.
-- **There are no destructors.** Memory goes with its `@context`, and `finally` is for the rest.
+- **There are no destructors.** Memory goes with its `@context`, and the rest is closed as described below.
 - **Fields are always written with `this.`**, so they cannot be taken for variables.
 - `static const` makes a constant of a class, and it is written without the class inside of it. A
   `static` field without `const` would be a global variable, and is an error.
+
+### Closing
+
+**Decided:** if a class has the interface `Closeable`, in either of the two ways of section 9, its `close ()` is
+called by itself at the end of the block that the object belongs to:
+
+```
+{
+    File file = try File.open ("data.txt")
+    ...
+}
+```
+
+`file` is closed at the last brace, also after an error, a `return` or a `break`. Several objects are closed
+in the reverse order, as in C++.
+
+**Proposed:**
+
+- **Each object has one owner**, so it is closed once. It cannot be copied, and its variable cannot get another
+  object. It can be passed to a function, which does not close it.
+- `return file` hands it over to the caller, who then closes it. That is how `File.open` works.
+- A class with a `Closeable` field has to be `Closeable` too. After its own `close ()`, the fields are closed.
+- `close ()` is never called by hand. To close something earlier, it gets a block of its own, as above.
+- `close ()` `never fails`, since nobody could catch the error. What can fail comes before, such as
+  `try file.flush ()`.
 
 ### Inheritance
 
@@ -963,6 +988,7 @@ has its own tables, so its parser has to show it again before any program is cha
 
 ## Not designed yet
 
+- Arrays of objects that have to be closed
 - What a GUI needs beyond inheritance: how a class makes an object whose base class has private fields in
   another module, how an override calls the function that it replaces, whether there is `protected`, and how
   a widget refers to its parent, which is a case for handles
