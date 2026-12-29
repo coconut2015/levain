@@ -258,7 +258,7 @@ if (account.balance >= amount
 Braces are mandatory too, as today, also around a single statement. Contracts have no parentheses. A long
 one is split into several, or gets parentheses of its own.
 
-**Decided: a loop that counts is the one of C++.** `a..b` is gone.
+**Decided: a loop that counts is the one of C++.** The ranges of today, `a..b`, are removed everywhere.
 
 ```
 for (int64 i = 0; i < values.length; ++i)
@@ -282,7 +282,8 @@ work out which change comes first. The header of a `for` is the one place with t
 
 - A `for` that counts is only known to end if it goes up by one with `<` or `<=`, or down by one with `>`
   or `>=`, and its body changes neither `i` nor the end. Otherwise it is treated like a `while`.
-- `x in 0..3` is `0 <= x < 3`, which works today.
+- `0 <= x < 3` tests that `x` is at least 0 and less than 3, as today. C++ accepts it too, but compares the
+  result of `0 <= x` with 3, which is always true.
 - `for (... in ...)` goes through a slice. Classes that hold others come with templates.
 - `value in values` goes through all of `values`, so it is only for contracts. Code calls
   `values.contains (value)`.
