@@ -42,8 +42,9 @@ They stand on classes and functions, and also on **blocks and loops**:
 
 - ``@context`` gives a block its own memory, and ``@noAlloc`` forbids a function, a
   block or a loop to allocate any.
-- *Planned:* ``@asm`` for a block of assembly inside a function, and annotations
-  that mark a block as a critical section.
+- *Planned:* ``@asm`` for a block of assembly inside a function.
+- *An idea so far:* an annotation that marks a block as a critical section. It comes
+  with the design of threads, which does not exist yet.
 - *Planned:* ``@implements (Clickable)`` checks that a class has all functions of an
   interface, without inheriting anything from it. The check is made when compiling,
   and costs nothing when the program runs.
