@@ -1005,7 +1005,7 @@ public interface Iterator
 template <T>
 public interface Iterable
 {
-    Iterator<T> iterator () const
+    Iterator<T> getReadIterator () const
         never fails
 }
 ```
@@ -1017,7 +1017,7 @@ public class Queue
 {
     ...
 
-    public QueueIterator<T> iterator () const
+    public QueueIterator<T> getReadIterator () const
     {
         return QueueIterator<T> (queue: this, position: 0)
     }
@@ -1062,7 +1062,7 @@ for (const Clickable item in items)
 **Decided:** they are used as in Java:
 
 ```
-QueueIterator<int64> iter = queue.iterator ()
+QueueIterator<int64> iter = queue.getReadIterator ()
 while (iter.hasNext ())
 {
     const int64 value = iter.next ()
@@ -1071,6 +1071,9 @@ while (iter.hasNext ())
 ```
 
 `for (const int64 value in queue)` does the same.
+
+**Decided:** a class can have two of them. `getReadIterator ()` is for reading, and `getMutableIterator ()` is for
+changing the elements.
 
 **Proposed:** an iterator refers to its container with a field:
 
@@ -1133,8 +1136,8 @@ for (Account& account in queue)
 }
 ```
 
-- The queue has `mutableIterator ()` for that, from the interface `MutableIterable`. It is not `const`, and it is what
-  a `for` with `&` calls. `iterator ()` stays as it is, so a `const` queue can still be read.
+- The queue has `getMutableIterator ()` for that, from the interface `MutableIterable`. It is not `const`, and it is what
+  a `for` with `&` calls. `getReadIterator ()` stays as it is, so a `const` queue can still be read.
 - Inside of this loop nothing else can use `queue`. Each element is gone at the end of its round, before the next one
   is handed out. So there are never two names, even if an iterator gives the same element twice.
 - Such an iterator is used with `for`. By hand, `iter.next ().deposit (5)` would change two things in one statement,
