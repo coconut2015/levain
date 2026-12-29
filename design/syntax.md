@@ -259,10 +259,11 @@ The `&` after a type is only for results. A parameter does not need it, since `c
 - A file is one class, and nothing is inside another class. Every function is in a class.
 - `public` is on each class, field and function. The rest can be used in the whole module.
 - A function without an object is `static` and called with its class: `Math.max (a, b)`.
+- There is only `class`, and no `struct`. In C++ they differ in what is public by default, and here that is
+  always written.
 
 **Proposed:**
 
-- `class` replaces `struct`. There is only one of the two.
 - **There is no inheritance and no overriding.** An object has its fields and nothing else, and each
   call has one target.
 - **An object is made with all of its fields**: `Account (id: 1, balance: 100)`. There are no
