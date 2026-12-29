@@ -38,7 +38,7 @@ class Arrays
     // [copy end]
 
     // [change]
-    static const int64[] rotated (const int64[] values)
+    static int64[] rotated (const int64[] values)
         requires values.length > 0
         ensures result.length == values.length
         ensures result[0] == values[values.length - 1]

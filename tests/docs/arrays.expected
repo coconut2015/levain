@@ -1,2 +1,4 @@
-arrays.lev:41:18: error: this result belongs to the caller, who can change it, so leave out 'const'
-exit code 1
+9
+9 true false
+4 5
+9
