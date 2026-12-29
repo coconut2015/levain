@@ -10,8 +10,8 @@ Each section says what is **decided** and what is only **proposed**. The questio
 
 - **C and C++ are the model.** What this file does not mention is as in C++, and it says where Levain
   differs. Names are as in Java.
-- **A line shows what it does and what it costs.** AI writes the code, so a longer line costs nothing, and
-  something hidden costs every reviewer.
+- **A line shows what it does and what it costs.** AI writes the code, so a longer line costs nothing,
+  and something hidden costs every reviewer.
 - **Nothing forces a cost that C++ does not have**: no boxing, no lookups by name, no hidden copies.
 - **The compiler infers facts, and people write limits.**
 
@@ -50,8 +50,10 @@ public class Account
 ```
 
 ```
-ada.transferTo (&bob, 30)
+try ada.transferTo (&bob, 30)
 ```
+
+`try` is there since the call can fail, as today.
 
 ## 1. Style
 
@@ -70,7 +72,9 @@ ada.transferTo (&bob, 30)
 | Types that are built in | lower case | `int64`, `string` |
 
 **Proposed:** the compiler checks all of this, as it does today with the brace. For names it has to: the
-first letter tells the parser whether a line such as `Account a = ...` is a declaration.
+first letters tell the parser whether a line such as `Account a = ...` is a declaration. A name of two
+characters or more without a small letter is a constant, as `MAX` and `V2`. Any other name with a
+capital first is a type, as `T` and `Account`.
 
 ## 2. Types
 
@@ -84,7 +88,8 @@ first letter tells the parser whether a line such as `Account a = ...` is a decl
 | `bool`, `T?`, `none` | the same |
 | `[T]` | `T[]` |
 
-- **The type comes first**, also for fields, parameters and results: `int64 total`, `Account[] accounts`.
+- **The type comes first**, also for fields, parameters and results: `int64 total`, `Account[]
+  accounts`.
 - Each declaration has its type. There is no `auto`, so a reviewer never has to work one out.
 - `void` is the result of a function that has none.
 
@@ -93,8 +98,8 @@ first letter tells the parser whether a line such as `Account a = ...` is a decl
 **Proposed:**
 
 - A `string` is always valid UTF-8 and never changes.
-- `text.byteLength` says what it counts. There is no `text.length` and no `text[0]`, which could be half a
-  character.
+- `text.byteLength` says what it counts. There is no `text.length` and no `text[0]`, which could be half
+  a character.
 - `string.concat (a, b)` in place of `a + b`, since it allocates memory.
 - `\n`, `\t`, `\"`, `\\` and `\u{e9}`. Any other escape is an error. (Today its backslash is lost.)
 - Bytes from outside are `uint8[]`. Making a `string` of them can fail with an error.
@@ -111,22 +116,22 @@ first letter tells the parser whether a line such as `Account a = ...` is a decl
 | Field | `int64 balance` | `const uint64 id` |
 | The object of a method | `void add (const int64 item)` | `int64 size () const` |
 
-**Decided: a call writes `&` in front of each argument that the function can change**, and only there. The
-object before the dot has none: `queue.add (5)` changes `queue`, as every C++ programmer expects.
+**Decided: a call writes `&` in front of each argument that the function can change**, and only there.
+The object before the dot has none: `queue.add (5)` changes `queue`, as every C++ programmer expects.
 Nothing can be changed in two ways at once, so `ada.transferTo (&ada, 30)` is an error, as today.
 
 **Proposed:**
 
-- **A `const` that is missing is an error.** If something never changes, the compiler asks for `const`. So
-  where there is none, something does change. A public field is left out of this, since other modules may
-  change it.
-- **Passing never copies.** A small value goes in a register, but that cannot be seen. So a number without
-  `const` changes the variable of the caller, unlike in C++.
+- **A `const` that is missing is an error.** If something never changes, the compiler asks for `const`.
+  So where there is none, something does change. A public field is left out of this, since other modules
+  may change it.
+- **Passing never copies.** A small value goes in a register, but that cannot be seen. So a number
+  without `const` changes the variable of the caller, unlike in C++.
 - **`const` covers everything that an object owns**, also the elements of its slices. In C++, a `const`
   method can hand out a reference that changes what the object points to. Here that is an error.
-- **Storing makes an object of its own.** After `Account b = copy (a)`, a change of `b` never shows in `a`.
-  For a class, `copy` has to be written if one of the two can change. Numbers, bools, enums and text need
-  no `copy`.
+- **Storing makes an object of its own.** After `Account b = copy (a)`, a change of `b` never shows in
+  `a`. For a class, `copy` has to be written if one of the two can change. Numbers, bools, enums and
+  text need no `copy`.
 
 ### Handing out a part of an object
 
@@ -142,14 +147,19 @@ public Account& accountAt (const int64 index)
 
 ```
 bank.accountAt (3).deposit (5)
-Payment.pay (from: &bank.accountAt (3), to: &bob, amount: 5)
+try Payment.pay (from: &bank.accountAt (3), to: &bob, amount: 5)
 ```
 
-- It is used in the statement that calls it, and never stored. So it cannot outlive the object or become a
-  second name for it.
-- It is a part of `this`, so the method is not `const`, and the prover knows which part changes.
-- This is the only place where `&` belongs to a declaration. Without it, a result that belongs to the caller
-  and one that is still a part of the bank would look the same.
+- It is used in the statement that calls it, and never stored. So it cannot outlive the object or become
+  a second name for it.
+- **It holds the whole object until the statement ends.** Nothing else in the statement can use `bank`,
+  so `Payment.pay (from: &bank.accountAt (i), to: &bank.accountAt (j), amount: 5)` is an error: `i` and
+  `j` can be equal. The compiler goes by the variable, `bank`, so this also works for a library without
+  source.
+- It is a part of `this`, so the method is not `const`. After the statement the prover forgets what it
+  knew about `bank`, except for what is proved to be another part.
+- This is the only place where `&` belongs to a declaration. Without it, a result that belongs to the
+  caller and one that is still a part of the bank would look the same.
 
 ## 4. Classes
 
@@ -162,20 +172,21 @@ Payment.pay (from: &bank.accountAt (3), to: &bob, amount: 5)
 **Proposed:**
 
 - `class` replaces `struct`. There is only one of the two.
-- **There is no inheritance and no overriding.** An object has its fields and nothing else, and each call
-  has one target.
-- **An object is made with all of its fields**: `Account (id: 1, balance: 100)`. There are no constructors.
-  Where rules are needed, a static function has a name that says what it does, as `Vault.open (1)`.
+- **There is no inheritance and no overriding.** An object has its fields and nothing else, and each
+  call has one target.
+- **An object is made with all of its fields**: `Account (id: 1, balance: 100)`. There are no
+  constructors. Where rules are needed, a static function has a name that says what it does, as
+  `Vault.open (1)`.
 - **There are no destructors.** Memory goes with its `@context`, and `finally` is for the rest.
 - **Fields are always written with `this.`**, so they cannot be taken for variables.
-- `static const` makes a constant of a class, and it is written without the class inside of it. A `static`
-  field without `const` would be a global variable, and is an error.
+- `static const` makes a constant of a class, and it is written without the class inside of it. A
+  `static` field without `const` would be a global variable, and is an error.
 
 ### Names of arguments
 
-**Decided:** as today. `transfer (from: &ada, to: &bob, amount: 30)` uses the names of the parameters, in
-their order, and nothing else can be there. They are needed when two parameters have the same type, unless
-a variable has the name of its parameter.
+**Decided:** as today. `Payment.pay (from: &ada, to: &bob, amount: 30)` uses the names of the
+parameters, in their order, and nothing else can be there. They are needed when two parameters have the
+same type, unless a variable has the name of its parameter.
 
 ### Results
 
@@ -219,9 +230,9 @@ for (const int64 value in values)
 
 try
 {
-    admit (17)
+    Door.admit (17)
 }
-catch (TooYoung error)
+catch (const TooYoung error)
 {
     ...
 }
@@ -231,16 +242,16 @@ finally
 }
 ```
 
-**Proposed:** conditions are always in parentheses, so a long one can be broken anywhere. Braces are always
-there, as today.
+**Proposed:** conditions are always in parentheses, so a long one can be broken anywhere. Braces are
+always there, as today.
 
 - `a..b` is a range without `b`, as today. A `for` goes through a slice or a range. Classes that hold
   others come with templates.
 - `value in values` goes through all of `values`, so it is only for contracts. Code calls
   `values.contains (value)`.
 - `values.append (5)` replaces `append (&values, 5)`.
-- `a > b ? a : b` is new. Both sides have the same type, and there is no `?:` inside of another one. It is
-  mostly for contracts, which are one expression.
+- `a > b ? a : b` is new. Both sides have the same type, and there is no `?:` inside of another one. It
+  is mostly for contracts, which are one expression.
 
 ### switch
 
@@ -260,23 +271,24 @@ switch (color)
 }
 ```
 
-- One case never goes on into the next. There is no `break` for it, and `break` in a loop still ends the
-  loop.
-- Every value has a case. For an enum there is no `default`, so a new value shows every place that has to
-  change. Numbers and text need a `default`.
+- One case never goes on into the next. A `break` that would leave the `switch` or a loop around it is
+  an error, since C++ readers expect one and could get the other. A loop inside of a case has its own
+  `break`.
+- Every value has a case. For an enum there is no `default`, so a new value shows every place that has
+  to change. Numbers and text need a `default`.
 
 ### How likely a branch is
 
 **Proposed:**
 
 ```
-@chance (0.80)
 if (Text.isLetter (c))
+@chance (0.80)
 {
     ...
 }
-@chance (0.15)
 else if (Text.isDigit (c))
+@chance (0.15)
 {
     ...
 }
@@ -286,17 +298,19 @@ else
 }
 ```
 
-The numbers are shares of all cases, and together at most 1. They never change what the program does. GCC
-and Clang get them as the chance of each test, here 0.80 and 0.15 / 0.20.
+It belongs to the block of a branch, also in a `switch`. In front of `else if` it could not be told from
+an annotation of the next statement. The numbers are shares of all cases, and together at most 1. They
+never change what the program does. GCC and Clang get them as the chance of each test, here 0.80 and
+0.15 / 0.20.
 
 The compiler may test a later condition first only if all of this is proved:
 
 1. The two are never true together.
-2. The later one cannot fault or raise an error without the earlier test, as `100 / n > 5` after `n == 0`
-   would.
-3. Both have no effects and always end.
+2. **Both** are safe to leave out and to add, as section 8 says. For the later one this has to hold
+   without the earlier test: `100 / n > 5` is not safe before `n == 0`. For the earlier one it matters
+   too: if it would fault, the program must not get past it.
 
-Otherwise the order stays.
+The first version only passes the numbers on and keeps the order.
 
 ## 6. Enums and variants
 
@@ -328,23 +342,26 @@ public variant Node
 ```
 switch (node)
 {
-    case Number number
+    case const Number number
     {
         return number.value
     }
-    case Call call
+    case const Call call
     {
         ...
     }
-    case Name name
+    case const Name name
     {
         ...
     }
 }
 ```
 
-A `Number` can stand where a `Node` is expected. This is the only conversion that is not written, since it
-loses nothing. To get the `Number` back there is only `switch`, so nobody can take a node for the wrong one.
+A node is made with `Node (number)`. That is written, as there are no implicit conversions. To get the
+`Number` back there is only `switch`, so nobody can take a node for the wrong one.
+
+The name in a case is no copy: it is the value inside of `node`, and it is always `const`. `node` cannot
+change inside of the `switch`, or the name would stand for something that is gone.
 
 A variant cannot contain itself directly, as with classes today: `Call` has a `Node[]`.
 
@@ -358,15 +375,15 @@ allocates nothing. Classes have no `==`.
 
 Bit operations are new: `a & b`, `a | b`, `a ^ b`, `~a`, `a << n`, `a >> n`.
 
-- They are for unsigned integers only. `<<` drops the bits that do not fit. Shifting by the width or more
-  is a fault.
-- Mixed with other operators they need parentheses: `(a & b) == c`. In C++, `a & b == c` means
-  `a & (b == c)`.
-- `&` in front of an argument is a mark, and between two values it is an operation. The parser can always
-  tell.
+- They are for unsigned integers only. `<<` drops the bits that do not fit. Shifting by the width or
+  more is a fault.
+- Mixed with other operators they need parentheses: `(a & b) == c`. In C++, `a & b == c` means `a & (b
+  == c)`.
+- `&` in front of an argument is a mark, and between two values it is an operation. The parser can
+  always tell.
 
-Functions that wrap around are `int64.wrappingAdd (a, b)` and so on, and `int8.truncate (x)` takes the lowest
-bits. `int64 (x)` converts and checks, as today.
+Functions that wrap around are `int64.wrappingAdd (a, b)` and so on, and `int8.truncate (x)` takes the
+lowest bits. `int64 (x)` converts and checks, as today.
 
 ## 8. Contracts
 
@@ -377,6 +394,22 @@ As today: `requires`, `ensures`, `invariant`, `fails only`, `never fails`, `neve
 which fields a function changes.
 
 **Proposed:** `changes only this.balance, other.balance` is a limit on that. It is never needed.
+
+An `ensures` is about a normal return. After an error that was caught, only what always holds is known,
+and what the function can change has to be taken as changed.
+
+### When the compiler may leave out, move or repeat something
+
+A program does the same with and without proofs. So an expression is only left out, moved or evaluated
+once more if all of this is known about it, and about everything that it calls:
+
+- it cannot fault or raise an error there
+- it changes nothing and prints nothing
+- it allocates nothing, since that counts for the limit of a context
+- it ends
+
+This holds for contracts that are proved, for the order of conditions, and for the checks of a library.
+If one of the four is not known, the expression stays where it is and runs once.
 
 ## 9. Templates
 
@@ -404,16 +437,18 @@ public class Queue
 
 ```
 template <T, const int64 SIZE>
-public static T sum (const T[] values)
-    requires values.length == SIZE
+public static T sum (const T[SIZE] values)
 ```
+
+`T[SIZE]` is new: a slice whose length is a part of its type. So it needs no memory of a context, and
+`SIZE` follows from the argument. The length of a `T[]` is only known when the program runs.
 
 - Each type that is used gets its own code, as in C++.
 - A parameter that is a type has a capital letter or a name such as `Key`. One that is a value is a
   constant, so it has two letters or more.
 - Types are written for classes, as in `Queue<int64>`. For a function they follow from its arguments.
-- **Each type is proved by itself.** What holds for `int64` may not hold for `float64`, where a value can be
-  NaN, and overflow is not the same for `int8`.
+- **Each type is proved by itself.** What holds for `int64` may not hold for `float64`, where a value
+  can be NaN, and overflow is not the same for `int8`.
 - If a type does not have what a template uses, the message is at the call: "'largest' needs '<', which
   'Account' does not have".
 
@@ -423,36 +458,39 @@ public static T sum (const T[] values)
 
 ```
 template <T>
-public static T largest (const T[] values, const bool (T, T) less)
+public static T largest (const T[] values, bool (const T, const T) less)
 ```
 
 ```
 const Account richest = Lists.largest (accounts,
-    less: (Account a, Account b) => a.getBalance () < b.getBalance ())
+    less: (const Account a, const Account b) => a.getBalance () < b.getBalance ())
 ```
 
-A lambda is one expression and shows its types. It can use what is around it, but not change it. It cannot
-be stored, so it is always known which function is called, and it can be inlined.
+`bool (const T, const T) less` is a function `less` with two parameters and a `bool` as its result, as
+in `std::function<bool (T, T)>`. It never changes, so it has no `const`.
+
+A lambda is one expression and shows its types. It can use what is around it, but not change it. It
+cannot be stored, so it is always known which function is called, and it can be inlined.
 
 ### Special versions
 
-A version for one type, for example with SIMD, has to be proved to do the same as the general one, or it is
-an error. Adding `float64` in another order gives another result, so it cannot be proved. How this is
+A version for one type, for example with SIMD, has to be proved to do the same as the general one, or it
+is an error. Adding `float64` in another order gives another result, so it cannot be proved. How this is
 written is a design of its own.
 
 ## 10. Computed by the compiler
 
 **Proposed:**
 
-- **A `static const` is computed by the compiler**, and can call functions. If that is not possible, it is an
-  error. A function needs no mark for it.
+- **A `static const` is computed by the compiler**, and can call functions. If that is not possible, it
+  is an error. A function needs no mark for it.
 - The result is exactly that of the running program, also for `float64`. A fault is an error of the
   compiler. There is a limit of steps, so that it ends.
 - A `const` inside a function is an ordinary value that does not change.
 
-`if const (SIZE <= 8)` decides when compiling, and only the branch that is taken is checked and proved. The
-compiler lists branches that nothing has taken, since a mistake in them is not found. The platform is asked
-in the same way, which replaces `@when`.
+`if const (SIZE <= 8)` decides when compiling, and only the branch that is taken is checked and proved.
+The compiler lists branches that nothing has taken, since a mistake in them is not found. The platform
+is asked in the same way, which replaces `@when`.
 
 ### Annotations
 
@@ -465,7 +503,7 @@ annotations when compiling.
 @target (function)
 public annotation Rule
 {
-    const string pattern
+    public const string pattern
 }
 ```
 
@@ -486,49 +524,52 @@ for const (const Function function in type.functions)
 This part is good enough when a parser generator like CookCC can be a module, and this works:
 
 ```
+import cookcc:CookCC
 import cookcc:Lex
+import cookcc:ParseTables
 import cookcc:Rule
 
 public class Calculator
 {
     @Lex ("[0-9]+")
-    int64 number (const string text)
+    static int64 number (const string text)
     {
         ...
     }
 
     @Rule ("expr '+' term")
-    int64 add (const int64 left, const int64 right)
+    static int64 add (const int64 left, const int64 right)
     {
         return left + right
     }
+
+    static const ParseTables TABLES = CookCC.buildTables (Calculator)
 }
 ```
 
-```
-static const ParseTables TABLES = CookCC.buildTables (Calculator)
-```
-
 - The tables are constants, and the parser is a template. No source is written that nobody reviews.
+- `number` and `add` are private. CookCC sees them since `Calculator` itself hands over its class. A
+  class of another module shows only what is public.
 - A conflict in the grammar is an error at the `@Rule` that causes it.
 
 ## 11. Built-in functions
 
 **Proposed:** a short list belongs to no class: `print`, `copy`, `promote`, `array`, `check`, `old` and
-`visited`. The others belong to a type, such as `string.concat`, `values.append` and `int64.wrappingAdd`.
-`memory_used ()` becomes `Memory.used ()`.
+`visited`. The others belong to a type, such as `string.concat`, `values.append` and
+`int64.wrappingAdd`. `memory_used ()` becomes `Memory.used ()`.
 
 Annotations of the language are lower case: `@context (limit: 64MB)`, `@test`, `@error`, `@noAlloc`,
 `@unproven ("reason")`, `@chance (0.8)`.
 
 ## Can it be parsed?
 
-A prototype of this grammar for Bison has no conflicts. It has declarations with the type first, `T[]`, `T?`,
-`?:`, templates, lambdas, both meanings of `&`, `switch`, `try`, and classes as arguments. That works because
-the first letter of a name tells types from values.
+A prototype of this grammar for Bison has no conflicts. It has types first, `T[]`, `T[SIZE]`, `T?`,
+`?:`, templates, `Queue<Queue<int64>>`, lambdas, both meanings of `&`, `switch`, `try`, classes as
+arguments, annotations, enums, variants and `for const`. It works because the letters of a name tell
+types from values.
 
-It does not cover annotations, `for const`, `variant`, `>>` at the end of `Queue<Queue<int64>>`, or where
-lines may be broken. The parser of CookCC has to show it again.
+It does not have contracts such as `fails only` and `invariant`, or where a line can be broken. CookCC
+has its own tables, so its parser has to show it again before any program is changed.
 
 ## Not designed yet
 
@@ -541,23 +582,27 @@ lines may be broken. The parser of CookCC has to show it again.
 
 ## Steps
 
-1. **The new form of what exists**: types first, `const`, `class`, methods, `static`, names, parentheses,
-   text. One pull request, since each program is written again. A small tool does most of it, and the
-   programs have to give the same output before and after.
+1. **The new form of what exists**: types first, `const`, `class`, methods, `static`, names,
+   parentheses, text. One pull request, since each program is written again. A small tool does most of
+   it, and the programs have to give the same output before and after.
 2. **Passing without copies**, and `Type&` as a result
 3. **`?:`, bit operations, `enum`, `switch` and `@chance`**
-4. **Modules**, as in [modules.md](modules.md). A program in a single file can have several classes until
-   then and after.
+4. **Modules**, as in [modules.md](modules.md). A program in a single file can have several classes
+   until then and after.
 5. **Variants**
 6. **Templates and lambdas**
 7. **Constants computed by the compiler, `if const`, and annotations**, with the calculator as the test
 
 ## Questions
 
-1. **Is everything that is marked as proposed right?** The large ones are types first, no constructors, and
-   a missing `const` as an error.
-2. **`Account&` as a result.** There were to be no references in the language. This is the one place where
-   something has to tell a part of an object from a new one. *Recommended: `&`, only here.*
-3. **Can a loop change the elements?** `for (Account account in accounts)` could mean that, since there is no
-   `const`. *Recommended: yes, with `&accounts` in the loop, as in a call. Until then `const` is required.*
-4. **`variant` or something else?** *Recommended: as above, since a `switch` over it is complete and safe.*
+1. **Is everything that is marked as proposed right?** The large ones are types first, no constructors,
+   and a missing `const` as an error.
+2. **`Account&` as a result.** There were to be no references in the language. This is the one place
+   where something has to tell a part of an object from a new one. *Recommended: `&`, only here.*
+3. **Can a loop change the elements?** `for (Account account in accounts)` could mean that, since there
+   is no `const`. *Recommended: yes, with `&accounts` in the loop, as in a call, and nothing else can
+   use `accounts` inside. Until then `const` is required.*
+4. **`variant` or something else?** *Recommended: as above, since a `switch` over it is complete and
+   safe.*
+5. **No `break` out of a `switch`, not even to end a loop around it?** *Recommended: yes. Otherwise it
+   needs a name for the loop.*
