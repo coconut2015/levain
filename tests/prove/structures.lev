@@ -23,7 +23,7 @@ fn squares(size: i64) -> [i64]
         invariant found.length == i
         invariant forall k in 0..found.length: found[k] == k * k
     {
-        append(found, i * i)
+        append(mut found, i * i)
     }
     return found
 }

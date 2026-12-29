@@ -10,7 +10,7 @@ fn main()
 {
     let mut at = [0]
     let mut values = [1, 1]
-    move(at: at[0], value: values[at[0]])
+    move(at: mut at[0], value: mut values[at[0]])
     if values[0] == 7
     {
         let empty: [i64] = []

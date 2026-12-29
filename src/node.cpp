@@ -40,6 +40,10 @@ namespace levain
         {
             out << ' ' << node->lexeme.text;
         }
+        if (node->isMarked)
+        {
+            out << " (mut)";
+        }
         out << '\n';
         for (const Node* child = node->firstChild; child != nullptr; child = child->next)
         {

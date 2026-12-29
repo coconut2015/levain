@@ -67,6 +67,8 @@ namespace levain
         Node* firstChild = nullptr;
         Node* lastChild = nullptr;
         Node* next = nullptr;
+        /** Whether 'mut' is in front of this argument, since the function can change it. */
+        bool isMarked = false;
 
         // set by the checker
 

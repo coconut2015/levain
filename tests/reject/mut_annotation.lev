@@ -1,0 +1,6 @@
+fn main()
+{
+    @context(limit: mut 64MB)
+    {
+    }
+}

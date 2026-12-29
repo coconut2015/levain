@@ -1,0 +1,33 @@
+File
+  Function main
+    Annotations
+    Parameters
+    Result
+    Contracts
+    Block
+      CallStatement
+        Call
+          Name transfer
+          Argument from
+            Name ada (mut)
+          Argument to
+            Index (mut)
+              Member accounts
+                Index
+                  Name banks
+                  Number 0
+              Name i
+          Argument amount
+            Number 30
+      CallStatement
+        Call
+          Name sort
+          Name values (mut)
+      Let next
+        Binary +
+          Number 1
+          Call
+            Name step
+            Name counter (mut)
+            Argument by
+              Number 2

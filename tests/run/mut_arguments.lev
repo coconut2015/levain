@@ -1,0 +1,33 @@
+struct Point
+{
+    x: i64
+    y: i64
+}
+
+fn step(value: mut i64, by: i64) -> i64
+{
+    value += by
+    return value
+}
+
+// the caller's variable goes on to another function
+fn twice(value: mut i64)
+{
+    let first = step(mut value, by: 1)
+    let second = step(value: mut value, by: first)
+    print(second)
+}
+
+fn main()
+{
+    let mut value = 1
+    twice(mut value)
+    print(value)
+    let mut point = Point(x: 1, y: 2)
+    twice(mut point.y)
+    print(point.y)
+    let mut points = [point]
+    twice(mut points[0].x)
+    print(points[0].x)
+    print(point.x)
+}
