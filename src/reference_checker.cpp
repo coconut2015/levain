@@ -72,6 +72,15 @@ namespace levain
             }
 
         private:
+            /** The branches around a piece of code: which 'if', and which side of it. */
+            typedef std::vector<std::pair<const Node*, bool>> Branches;
+
+            struct Use
+            {
+                int position;
+                Branches branches;
+            };
+
             /** A use or a change of a variable. */
             struct Event
             {
@@ -79,6 +88,7 @@ namespace levain
                 Path path;
                 int position;
                 bool isChange;
+                Branches branches;
             };
 
             struct Loop
@@ -104,7 +114,8 @@ namespace levain
             std::vector<Loop> m_loops;
             std::vector<Name> m_names;
             std::vector<References> m_returned;
-            std::map<const Symbol*, std::vector<int>> m_uses;
+            std::map<const Symbol*, std::vector<Use>> m_uses;
+            Branches m_branches;
 
             void
             report (const Node* node, const std::string& message)
@@ -256,6 +267,17 @@ namespace levain
                     case NodeKind::Call:
                         visitCall (node);
                         break;
+                    case NodeKind::Block:
+                        for (const Node* child = node->firstChild; child != nullptr;
+                             child = child->next)
+                        {
+                            checkStatement (child);
+                            visit (child);
+                        }
+                        break;
+                    case NodeKind::If:
+                        visitIf (node);
+                        break;
                     case NodeKind::Try:
                         visitTry (node);
                         break;
@@ -288,6 +310,25 @@ namespace levain
                     visit (node);
                 }
                 m_loops[number].end = ++m_position;
+            }
+
+            void
+            visitIf (const Node* node)
+            {
+                const Node* body = node->firstChild->next;
+                visit (node->firstChild);
+                m_branches.emplace_back (node, true);
+                visit (body);
+                m_branches.back ().second = false;
+                if (body->next != nullptr)
+                {
+                    if (body->next->kind == NodeKind::If)
+                    {
+                        checkStatement (body->next);
+                    }
+                    visit (body->next);
+                }
+                m_branches.pop_back ();
             }
 
             // a 'finally' block runs after the result is made and before the caller gets it
@@ -339,8 +380,9 @@ namespace levain
                     return;
                 }
                 ++m_position;
-                m_uses[name->symbol].push_back (m_position);
-                m_events.push_back (Event{name, {name->symbol, field}, m_position, false});
+                m_uses[name->symbol].push_back (Use{m_position, m_branches});
+                m_events.push_back (
+                    Event{name, {name->symbol, field}, m_position, false, m_branches});
             }
 
             void
@@ -356,7 +398,7 @@ namespace levain
             void
             change (const Node* place, Path path)
             {
-                m_events.push_back (Event{place, path, ++m_position, true});
+                m_events.push_back (Event{place, path, ++m_position, true, m_branches});
             }
 
             void
@@ -398,7 +440,7 @@ namespace levain
                     const Node* root = getRoot (valueOf (child));
                     if (root != nullptr && !isPlain (valueOf (child)->type))
                     {
-                        m_uses[root->symbol].push_back (++m_position);
+                        m_uses[root->symbol].push_back (Use{++m_position, m_branches});
                     }
                 }
                 checkArguments (node);
@@ -421,6 +463,56 @@ namespace levain
             ////////////////////////////////////////////////////////////////////
             // Checks
             ////////////////////////////////////////////////////////////////////
+
+            /** Finds the variables in a statement, and those of which it hands out a part. */
+            static void
+            findRoots (const Node* node, std::vector<const Node*>& names,
+                       std::set<const Node*>& handedOut)
+            {
+                if (node->kind == NodeKind::Name && node->symbol != nullptr)
+                {
+                    names.push_back (node);
+                }
+                const Node* root = isHandedOut (node) ? getRoot (node) : nullptr;
+                if (root != nullptr)
+                {
+                    handedOut.insert (root);
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    // these are statements of their own, or say something about the loop
+                    if (child->kind != NodeKind::Block && child->kind != NodeKind::If &&
+                        child->kind != NodeKind::Catch && child->kind != NodeKind::Finally &&
+                        child->kind != NodeKind::Invariants)
+                    {
+                        findRoots (child, names, handedOut);
+                    }
+                }
+            }
+
+            /** Checks that nothing else in a statement uses what it hands out a part of. */
+            void
+            checkStatement (const Node* node)
+            {
+                std::vector<const Node*> names;
+                std::set<const Node*> handedOut;
+                findRoots (node, names, handedOut);
+                for (const Node* name : names)
+                {
+                    for (const Node* root : handedOut)
+                    {
+                        if (name != root && name->symbol == root->symbol)
+                        {
+                            std::string variable = "'" + root->symbol->name + "'";
+                            report (name, "a part of " + variable +
+                                              " that can change is used in this statement, so "
+                                              "nothing else in it can use " +
+                                              variable);
+                            return;
+                        }
+                    }
+                }
+            }
 
             // what a function changes must not be reachable through another argument
             void
@@ -486,6 +578,14 @@ namespace levain
             void
             requireName (const Node* call, const Node* value, const Symbol* parameter)
             {
+                if (holdsReferences (call->symbol->type) && isHandedOut (value) &&
+                    call->symbol->facts.resultOrigins.count (parameter) != 0)
+                {
+                    report (value, "a part that a function hands out so that it can change is only "
+                                   "used in this statement, but the result of '" +
+                                       call->symbol->name + "' refers to it");
+                    return;
+                }
                 bool isReferring =
                     call->symbol->isReference || holdsReferences (call->symbol->type);
                 if (!isReferring || isPlain (parameter->type) ||
@@ -525,9 +625,23 @@ namespace levain
                 }
             }
 
+            /** Whether two pieces of code are on different sides of an 'if'. */
+            static bool
+            areApart (const Branches& left, const Branches& right)
+            {
+                for (std::size_t i = 0; i < left.size () && i < right.size (); ++i)
+                {
+                    if (left[i] != right[i])
+                    {
+                        return left[i].first == right[i].first;
+                    }
+                }
+                return false;
+            }
+
             /** Whether a name can still be used after a position. */
             bool
-            isNeeded (const Name& name, int position) const
+            isNeeded (const Name& name, int position, const Branches& branches) const
             {
                 if (name.end != 0)
                 {
@@ -538,9 +652,9 @@ namespace levain
                 {
                     return false;
                 }
-                for (int use : uses->second)
+                for (const auto& [use, itsBranches] : uses->second)
                 {
-                    if (use > position)
+                    if (use > position && !areApart (branches, itsBranches))
                     {
                         return true;
                     }
@@ -570,7 +684,7 @@ namespace levain
                     {
                         if (!(event.isChange || reference.canChange) ||
                             !reference.path.overlaps (event.path) ||
-                            !isNeeded (name, event.position))
+                            !isNeeded (name, event.position, event.branches))
                         {
                             continue;
                         }

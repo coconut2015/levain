@@ -226,10 +226,11 @@ namespace levain
             Symbols
             find (const Symbol* function)
             {
-                if (!isTracked (function->type))
+                if (!isTracked (function->type) && !function->isReference)
                 {
                     return {};
                 }
+                m_isReference = function->isReference;
                 for (const Symbol* parameter : function->parameters)
                 {
                     m_origins[parameter] = {parameter};
@@ -248,6 +249,7 @@ namespace levain
             std::map<const Symbol*, Symbols> m_origins;
             Symbols m_result;
             bool m_isNew = false;
+            bool m_isReference = false;
 
             /** Whether a value of the type can be a part of something else, or use its memory. */
             static bool
@@ -281,7 +283,8 @@ namespace levain
                     case NodeKind::Return:
                         if (node->firstChild != nullptr)
                         {
-                            add (m_result, originsOf (node->firstChild));
+                            add (m_result, m_isReference ? originsOfPlace (node->firstChild)
+                                                         : originsOf (node->firstChild));
                         }
                         break;
                     default:
@@ -333,6 +336,17 @@ namespace levain
                 }
             }
 
+            /**
+             * What a reference to a place refers to. Then a number matters too, which is a copy
+             * everywhere else.
+             */
+            Symbols
+            originsOfPlace (const Node* node)
+            {
+                const Node* root = getRoot (valueOf (node));
+                return root == nullptr ? originsOf (node) : m_origins[root->symbol];
+            }
+
             Symbols
             originsOfAll (const Node* first)
             {
@@ -351,19 +365,30 @@ namespace levain
                 const Node* argument = node->firstChild->next;
                 // a copy still refers to what the object referred to
                 bool isReferring = isBuiltinCall (node, "copy") && holdsReferences (node->type);
-                if (node->symbol->kind == SymbolKind::Class || isBuiltinCall (node, "array") ||
-                    isBuiltinCall (node, "visited") || isReferring)
+                Symbols all;
+                if (node->symbol->kind == SymbolKind::Class)
+                {
+                    for (const Symbol* field : node->symbol->fields)
+                    {
+                        Symbols more =
+                            field->isReference ? originsOfPlace (argument) : originsOf (argument);
+                        all.insert (more.begin (), more.end ());
+                        argument = argument->next;
+                    }
+                    return all;
+                }
+                if (isBuiltinCall (node, "array") || isBuiltinCall (node, "visited") || isReferring)
                 {
                     return originsOfAll (argument);
                 }
-                Symbols all;
                 if (isFunctionCall (node))
                 {
                     for (const Symbol* parameter : node->symbol->parameters)
                     {
                         if (node->symbol->facts.resultOrigins.count (parameter) != 0)
                         {
-                            Symbols more = originsOf (argument);
+                            Symbols more = parameter->isMutable ? originsOfPlace (argument)
+                                                                : originsOf (argument);
                             all.insert (more.begin (), more.end ());
                         }
                         argument = argument->next;

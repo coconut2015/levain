@@ -68,10 +68,44 @@ class Editor
     }
 }
 
+class Number
+{
+    int64& value
+
+    static Number of (int64 value)
+    {
+        return Number (&value)
+    }
+
+    static Number ofLocal ()
+    {
+        int64 value = 0
+        return Number.of (&value)
+    }
+
+    static void readsTooEarly (int64 value)
+    {
+        Number number = Number.of (&value)
+        print (value)
+        number.value = 2
+        print (value)
+    }
+}
+
 class Editors
 {
     Bank& first
     Bank& second
+}
+
+class Holder
+{
+    const Account& account
+
+    static Holder of (const Account account)
+    {
+        return Holder (account)
+    }
 }
 
 class Names
@@ -181,6 +215,38 @@ class Names
         while (first.balance < 5)
         {
             bank.change ()
+        }
+    }
+
+    static void usesAPartTwice (Bank bank)
+    {
+        print (bank.accountAt (0).balance, bank.count)
+        const int64 sum = bank.accountAt (0).balance + bank.accountAt (1).balance
+        while (bank.accountAt (0).balance < bank.count + sum)
+        {
+            bank.accountAt (0).balance += 1
+        }
+    }
+
+    static void keepsAPart (Bank bank)
+    {
+        const Holder holder = Holder.of (bank.accountAt (0))
+        print (holder.account.balance)
+    }
+
+    static void changesAfterABranch (Bank bank)
+    {
+        const Account first = bank.viewAt (0)
+        for (int64 i = 0; i < 2; ++i)
+        {
+            if (i == 0)
+            {
+                bank.change ()
+            }
+            else
+            {
+                print (first.balance)
+            }
         }
     }
 

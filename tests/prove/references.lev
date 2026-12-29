@@ -45,6 +45,11 @@ class Editor
     }
 }
 
+class Number
+{
+    int64& value
+}
+
 class References
 {
     static void keepsTheRest (Bank bank)
@@ -100,5 +105,19 @@ class References
     {
         Editor editor = References.edit (&bank)
         editor.clearCount ()
+    }
+
+    static Number numberOf (int64 value)
+        ensures value == 1 // not proved, since the result can change it
+    {
+        value = 1
+        return Number (&value)
+    }
+
+    static void changesANumber (int64 value)
+        ensures value == 1 // not proved
+    {
+        Number number = References.numberOf (&value)
+        number.value = 2
     }
 }

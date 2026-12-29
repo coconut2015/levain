@@ -168,6 +168,19 @@ class References
         return sum
     }
 
+    static void changeOrShow (Bank bank, const bool isChanged)
+    {
+        const Walker walker = Walker (bank, position: 0)
+        if (isChanged)
+        {
+            bank.visits = 0
+        }
+        else
+        {
+            print (walker.bank.visits)
+        }
+    }
+
     static void raise (int64 number)
     {
         number += 1
@@ -182,7 +195,7 @@ class References
         bank.accountAt (1).deposit (5)
         bank.accountAt (2).balance = 40
         bank.accountAt (2).balance += 2
-        print (bank.accounts[1].balance, bank.accountAt (2).balance)
+        print (bank.accounts[1].balance, bank.viewAt (2).balance)
 
         const Account rich = bank.richest ()
         print (rich.id, rich.balance)
@@ -197,6 +210,7 @@ class References
         References.raise (&bank.counter ())
         print (bank.visits)
 
+        References.changeOrShow (bank: &bank, isChanged: false)
         Walker walker = References.walk (bank)
         int64 sum = 0
         while (not walker.isAtEnd ())
@@ -217,6 +231,8 @@ class References
         City city = City (bank: copy (bank))
         city.first ().deposit (1)
         print (city.bank.accounts[0].balance, bank.accounts[0].balance)
+
+        References.changeOrShow (bank: &bank, isChanged: true)
 
         // a new object can change if the result is what matters
         const int64 parsed = Parser (position: 1).parse ()

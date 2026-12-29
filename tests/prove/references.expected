@@ -1,6 +1,8 @@
-references.lev:55:9: note: not proved: this 'ensures' holds
-references.lev:73:9: note: not proved: this 'ensures' holds
-references.lev:83:9: note: not proved: this 'ensures' holds
-references.lev:92:9: note: not proved: this 'ensures' holds
-references.lev:99:9: note: not proved: this 'ensures' holds
-references.lev: proved 25 of 30 checks; the program makes the other 5 when it runs
+references.lev:60:9: note: not proved: this 'ensures' holds
+references.lev:78:9: note: not proved: this 'ensures' holds
+references.lev:88:9: note: not proved: this 'ensures' holds
+references.lev:97:9: note: not proved: this 'ensures' holds
+references.lev:104:9: note: not proved: this 'ensures' holds
+references.lev:111:9: note: not proved: this 'ensures' holds
+references.lev:118:9: note: not proved: this 'ensures' holds
+references.lev: proved 25 of 32 checks; the program makes the other 7 when it runs
