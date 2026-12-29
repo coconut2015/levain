@@ -29,9 +29,9 @@ the message shows its way:
 
    example.lev:27:9: error: 'outer' can fail with 'Broken', through 'middle', 'inner'
 
-``finally`` runs in any case, also after a fault. It can neither return nor let an
-error escape, so it never hides the first problem. It cannot change a slice that
-the block returns either.
+``finally`` runs in any case, also after a fault. It can neither return nor let
+an error escape, so only a fault of its own can take the place of an error. It
+cannot change a slice that the block returns either.
 
 An error lives longer than the memory of the function that raised it. For now its
 text therefore has to be a literal, also when it is set later, and it cannot hold
@@ -41,7 +41,7 @@ Faults
 ------
 
 A fault writes where and why, runs the ``finally`` blocks and ends the program
-with the exit code 1:
+with the exit code 1. A fault in a ``finally`` block does the same:
 
 .. code-block:: text
 
