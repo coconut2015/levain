@@ -596,27 +596,22 @@ today: it may run forever.
 
 ### switch
 
-**Proposed:**
+**Decided:** `switch` is the one of C++, with no rules of its own:
 
 ```
 switch (color)
 {
-    case Color.RED
-    {
-        ...
-    }
-    case Color.GREEN, Color.BLUE
-    {
-        ...
-    }
+    case Color.RED:
+        light.stop ()
+        break
+    case Color.GREEN:
+    case Color.BLUE:
+        light.go ()
+        break
+    default:
+        break
 }
 ```
-
-- One case never goes on into the next. A `break` that would leave the `switch` or a loop around it is
-  an error, since C++ readers expect one and could get the other. A loop inside of a case has its own
-  `break`.
-- Every value has a case. For an enum there is no `default`, so a new value shows every place that has
-  to change. Numbers and text need a `default`.
 
 ### How likely a branch is
 
@@ -639,7 +634,7 @@ else
 }
 ```
 
-It belongs to the block of a branch, also in a `switch`. In front of `else if` it could not be told from
+It belongs to the block of a branch. In front of `else if` it could not be told from
 an annotation of the next statement. The numbers are shares of all cases, and together at most 1. They
 never change what the program does. GCC and Clang get them as the chance of each test, here 0.80 and
 0.15 / 0.20.
@@ -668,8 +663,8 @@ public enum Color
 
 It does not convert to a number by itself. `Color.RED.index` is its position.
 
-For a fixed set of kinds, such as the nodes of a syntax tree, a class has an `enum` as a field. A `switch`
-over it covers all of them, and a contract says which fields belong to which kind:
+For a fixed set of kinds, such as the nodes of a syntax tree, a class has an `enum` as a field. A contract
+says which fields belong to which kind:
 
 ```
 public int64 getValue () const
@@ -1067,5 +1062,3 @@ has its own tables, so its parser has to show it again before any program is cha
 2. **Can a loop change the elements?** `for (Account account in accounts)` could mean that, since there
    is no `const`. *Recommended: yes, with `&accounts` in the loop, as in a call, and nothing else can
    use `accounts` inside. Until then `const` is required.*
-3. **No `break` out of a `switch`, not even to end a loop around it?** *Recommended: yes. Otherwise it
-   needs a name for the loop.*
