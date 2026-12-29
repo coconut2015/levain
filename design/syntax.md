@@ -471,7 +471,7 @@ value into a variable that changes, as in `int64 rest = account.getBalance ()`.
 
 An `Account` that is new has no `const`, since it belongs to the caller, who can change it.
 
-**Proposed:** one way for each case.
+**Decided:** one way for each case.
 
 | Case | Levain |
 |---|---|
