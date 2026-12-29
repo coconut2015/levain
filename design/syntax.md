@@ -282,6 +282,10 @@ those of a library.
 **Decided:** a class has one base class at most, as in Java. It can have any number of interfaces, which are in
 section 9.
 
+**Decided:** what a class inherits and implements is known in other modules only if it is public too, as with
+annotations. If `Button` is public and `Widget` is not, others can use a `Button`, but do not know that it is a
+`Widget`. The same holds for interfaces.
+
 **Proposed:** it is written as in C++:
 
 ```
@@ -320,6 +324,8 @@ for (const Widget widget in widgets)
 ```
 
 - **Only a class with a `virtual` function can be inherited from.** All other classes stay as fast as they are: each call has one target, and an array has the objects themselves.
+- If the base class is not public, its public functions still belong to `Button` for others, as if they were
+  written there. So `button.getWidth ()` works, and nothing shows where it comes from.
 - **`override` is mandatory**, and only a `virtual` function can be replaced.
 - **An override keeps the contract of the base class.** It cannot require more, promise less, raise other
   errors or change more. Here `draw` of a `Label` is an error if `drawText` can fail.
@@ -733,7 +739,7 @@ cannot be stored, so it is always known which function is called, and it can be 
 | | When the class is known | `Clickable item` as a variable, parameter or array | Cost |
 |---|---|---|---|
 | `@implements (Clickable)` | when compiling | no | none |
-| `implements Clickable` | when the program runs | yes | a call through the interface is a virtual call |
+| `class Button : Widget, Clickable` | when the program runs | yes | a call through the interface is a virtual call |
 
 **Proposed:** an interface is a file of its own, with functions that have no body:
 
@@ -780,10 +786,10 @@ public class Queue
 - In an interface, another interface as a result stands for any class that has it: `QueueIterator<T>` for
   `Iterator<T>`.
 
-With `implements`, objects of several classes can be treated alike:
+With the second way, objects of several classes can be treated alike:
 
 ```
-public class Button : Widget implements Clickable
+public class Button : Widget, Clickable
 {
     ...
 }
@@ -796,11 +802,12 @@ for (const Clickable item in items)
 }
 ```
 
+- The base class comes first, if there is one, and then the interfaces.
 - It includes what `@implements` does, so such a class works in templates too, at no cost. A call on a `Button`
   itself also stays direct.
 - For a call through the interface, the rules of virtual functions in section 4 hold: the prover uses only the
   written contract, and an object is never cut off.
-- If a class only has `@implements` and is used as a `Clickable`, the error says to write `implements`.
+- If a class only has `@implements` and is used as a `Clickable`, the error says to write it after the `:`.
 
 ### Iterators
 

@@ -244,8 +244,9 @@ stays necessary. A written contract also keeps a change of the body from breakin
 the compiler can propose which facts of a public function to write down.
 
 For a class it is its public fields with their types and positions, its size and alignment, and whether
-it holds pointers or arrays. The compiler of another module needs the numbers to store an object. For a
-constant it is its value.
+it holds pointers or arrays. The compiler of another module needs the numbers to store an object. Its base
+class and its interfaces are there if they are public. Otherwise only the public functions that it
+inherits are there, as its own. For a constant it is its value.
 
 The interface of a module is all of this for what is public. It has a **hash**, which covers all of the
 above and the hashes of the interfaces that it mentions. It leaves out comments, line numbers and names
