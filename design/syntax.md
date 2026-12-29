@@ -254,8 +254,9 @@ does not need it, since `const` says everything there.
   has `return this.accounts[index]`, without `&`, since nothing can be changed.
 - `Account account = bank.accountAt (3)` is an error that says to write `copy`, since it would be a second
   name for a part of the bank. A part that can change is only used in the statement that calls the function.
-- **What an `Account&` hands out belongs to `this`, and to nothing else.** A parameter, a local variable or
-  something that `this` only refers to is an error. Otherwise the caller would not know what changes.
+- **What an `Account&` hands out belongs to `this`, and to nothing else.** A parameter or a local variable is an
+  error, since the caller would not know what changes. What `this` refers to with a field such as
+  `Queue<T>& queue` counts as its own, since nobody else can use it in that time.
 - `const Account account = bank.accountAt (3)` is fine if the result is a `const Account&`. Then `account` refers
   to the bank, with the rules below.
 - **A change that is lost is an error.** If `createAccount` returns a new `Account`, then
@@ -276,8 +277,12 @@ the compiler knows for each name that is no copy which variables it refers to.
 
 - There are four ways to get such a name: a `const Account&` as a result, an element in a `for`, a parameter, and
   a field with `&`, such as `const Queue<T>& queue`. The `&` shows that the object does not own it.
-- **As long as anything that refers to a variable is still used, the variable cannot change**, and cannot go
-  away. This is passed on: if `first` comes from `iter`, and `iter` refers to `queue`, then `first` refers to
+- **A field without `const`, such as `Queue<T>& queue`, can change what it refers to.** It is the only name for it
+  then: as long as the object with the field is used, nothing else can change or even read the queue. Such an
+  object cannot be copied. It is made with `&`, as in `(queue: &this, position: 0)`. After that the prover forgets
+  what it knew about the queue.
+- **As long as anything that refers to a variable is still used, the variable cannot change** in any other way, and
+  cannot go away. This is passed on: if `first` comes from `iter`, and `iter` refers to `queue`, then `first` refers to
   `queue`, also when `iter` is not used any more.
 - **An object with such a field is only made new**, and is a local variable or a result. It cannot be put into an
   object, an array or an error that exists already. So a function can never keep what it was given, except by
@@ -606,8 +611,8 @@ for (Account& account in accounts)
 
 `account` is the element itself and no copy, also with `const Account account`. Inside of the loop, `accounts`
 cannot change in any other way. With `Account&` nothing else can even read it, since that would be a second name.
-This form is for arrays only, since an iterator hands out its elements for reading. It is an error to
-write `Account account` without `const` and without `&`.
+It works for an array, and for a class with the interface `MutableIterable`, which is in section 9. It is an error
+to write `Account account` without `const` and without `&`.
 
 **Decided: `values.contains (value)`** tests whether a value is in an array, in code and in contracts. The
 test of today, `value in values`, is removed: it looks as cheap as `a < b`, but can go through the whole
@@ -1096,6 +1101,44 @@ public class QueueIterator
   of the loop above is an error of the compiler.
 - `next ()` hands out a part of the queue for reading, so a large element is not copied. It refers to the queue
   and not to `iter`, which can move on.
+- **An iterator can also hand out elements that can change.** It has a field without `const`, and `next ()` gives a
+  `T&`:
+
+```
+@implements (MutableIterator<T>)
+template <T>
+public class MutableQueueIterator
+{
+    Queue<T>& queue
+    int64 position
+
+    public const bool hasNext () const
+    {
+        return this.position < this.queue.items.length
+    }
+
+    public T& next ()
+    {
+        const int64 current = this.position
+        ++this.position
+        return &this.queue.items[current]
+    }
+}
+```
+
+```
+for (Account& account in queue)
+{
+    account.deposit (5)
+}
+```
+
+- The queue has `mutableIterator ()` for that, from the interface `MutableIterable`. It is not `const`, and it is what
+  a `for` with `&` calls. `iterator ()` stays as it is, so a `const` queue can still be read.
+- Inside of this loop nothing else can use `queue`. Each element is gone at the end of its round, before the next one
+  is handed out. So there are never two names, even if an iterator gives the same element twice.
+- Such an iterator is used with `for`. By hand, `iter.next ().deposit (5)` would change two things in one statement,
+  which section 5 does not allow.
 - An array works in `for` directly, without an iterator. So it is proved as well as today.
 - A loop over an `Iterable` can run forever, as far as the compiler knows. So it counts as a `while`.
 
