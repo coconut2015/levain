@@ -71,10 +71,17 @@ try ada.transferTo (&bob, 30)
 | Constants and the values of an enum | `UPPER_CASE`, two characters or more | `MAX_BALANCE` |
 | Types that are built in | lower case | `int64`, `string` |
 
-**Proposed:** the compiler checks all of this, as it does today with the brace. For names it has to: the
-first letters tell the parser whether a line such as `Account a = ...` is a declaration. A name of two
-characters or more without a small letter is a constant, as `MAX` and `V2`. Any other name with a
-capital first is a type, as `T` and `Account`.
+- **One space before and after each operator** with two sides: `a + b`, `total += 5`, `x == y`, `a ? b : c`,
+  `(a, b) => a`. A new line can take the place of a space. There is none between an operator with one side
+  and its value: `-x`, `~a`, `++i`, `i++`, `&ada`.
+- No space before `,` and one after it. The same holds for the `:` of an argument, as in `from: &ada`.
+- No spaces around `.`, and none in types: `Queue<int64>`, `int64[]`, `Account?`.
+
+**Decided: the compiler enforces all of this.** Another style is an error that says how to write it.
+
+For names, the parser needs it too: the letters tell it whether a line such as `Account a = ...` is a
+declaration. A name of two characters or more without a small letter is a constant, as `MAX` and `V2`. Any
+other name with a capital first is a type, as `T` and `Account`.
 
 ## 2. Types
 

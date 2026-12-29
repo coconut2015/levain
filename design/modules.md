@@ -141,8 +141,8 @@ class AccountTest
 ```
 
 `levain test` runs each function with `@test`. A test fails if it ends with a fault or an error, and the
-next one runs all the same. `check(c)` is a fault if `c` is false; the prover treats it as any other
-check, and tells when a test is proved and could never fail. `@test(faults: true)` is for a test that
+next one runs all the same. `check (c)` is a fault if `c` is false; the prover treats it as any other
+check, and tells when a test is proved and could never fail. `@test (faults: true)` is for a test that
 has to end with a fault, such as a call that breaks a `requires`.
 
 ### What is public
@@ -222,7 +222,7 @@ become a fact that is written down. These are all of them:
 | Whether it allocates | `never allocates`, and which proved contracts stay |
 | Whether it prints | contracts, and the order of effects |
 | Whether it can change the length of each array that is not `const` | the prover |
-| Whether its result depends on more than its arguments, such as `memory_used()` | the prover |
+| Whether its result depends on more than its arguments, such as `Memory.used ()` | the prover |
 | Whether it may run forever (`while`, recursion) | which proved contracts stay |
 | Whether a check in it, or in what it calls, is not proved | `never faults` |
 | What its result can point to: new memory, a parameter, or a literal | the check that nothing outlives its context |
