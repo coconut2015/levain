@@ -261,14 +261,16 @@ The `&` after a type is only for results. A parameter does not need it, since `c
 - A function without an object is `static` and called with its class: `Math.max (a, b)`.
 - Fields and functions of the same object are always written with `this.`, as in `this.balance` and
   `this.getBalance ()`. A call with nothing in front of it is one of the few built-in functions.
+- For now, a `static` field has to be `const`. One that can change would be a global variable, such as a
+  singleton or a counter of objects. It waits for the design of threads, as "Not designed yet" explains.
+  Until then, what a program has only once is made in `main` and passed on.
 - There is only `class`, and no `struct`. In C++ they differ in what is public by default, and here that is
   always written.
 
 **Proposed:**
 
 - **There are no destructors.** Memory goes with its `@context`, and the rest is closed as described below.
-- `static const` makes a constant of a class, and it is written without the class inside of it. A
-  `static` field without `const` would be a global variable, and is an error.
+- `static const` makes a constant of a class, and it is written without the class inside of it.
 
 ### Making objects
 
@@ -1032,7 +1034,18 @@ has its own tables, so its parser has to show it again before any program is cha
 - How a template asks for an interface, such as a `T` that is `Comparable`
 - Handles, for graphs and objects that others also refer to
 - Maps, sets, files and the rest of a standard library
-- Threads
+- Threads, and with them singletons and other `static` fields that can change. Allowing them later breaks no
+  program, and taking them back would. The open question is where their memory comes from:
+
+  | Allocate from | What goes wrong |
+  |---|---|
+  | the thread that makes the object | the memory is gone when that thread ends |
+  | a context for each thread | each thread has its own object, so it is no singleton |
+  | one context for all | each allocation needs a lock |
+
+  An array also grows in the context that it was made in, so the same holds for each later change. One way
+  could be a context for the singleton alone, with one lock for both. It also has to be clear when it is
+  made: not before `main`, where C++ has no order, and not hidden in the first access, as in Java.
 - Calling C
 
 ## Steps
