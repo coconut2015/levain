@@ -259,6 +259,7 @@ The `&` after a type is only for results. A parameter does not need it, since `c
 - A file is one class, and nothing is inside another class. Every function is in a class.
 - `public` is on each class, field and function. The rest can be used in the whole module.
 - A function without an object is `static` and called with its class: `Math.max (a, b)`.
+- Fields are always written with `this.`, as in `this.balance`, so they cannot be taken for variables.
 - There is only `class`, and no `struct`. In C++ they differ in what is public by default, and here that is
   always written.
 
@@ -268,7 +269,6 @@ The `&` after a type is only for results. A parameter does not need it, since `c
   constructors. Where rules are needed, a static function has a name that says what it does, as
   `Vault.open (1)`.
 - **There are no destructors.** Memory goes with its `@context`, and the rest is closed as described below.
-- **Fields are always written with `this.`**, so they cannot be taken for variables.
 - `static const` makes a constant of a class, and it is written without the class inside of it. A
   `static` field without `const` would be a global variable, and is an error.
 
