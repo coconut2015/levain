@@ -1,0 +1,563 @@
+# Syntax
+
+**Status: a proposal.** Nothing here is implemented, except that calls mark what they change with `&`.
+`docs_src/` describes the language as it is. Modules, libraries and the database are in
+[modules.md](modules.md).
+
+Each section says what is **decided** and what is only **proposed**. The questions are at the end.
+
+## The idea
+
+- **C and C++ are the model.** What this file does not mention is as in C++, and it says where Levain
+  differs. Names are as in Java.
+- **A line shows what it does and what it costs.** AI writes the code, so a longer line costs nothing, and
+  something hidden costs every reviewer.
+- **Nothing forces a cost that C++ does not have**: no boxing, no lookups by name, no hidden copies.
+- **The compiler infers facts, and people write limits.**
+
+A class, as a first look:
+
+```
+import bank:TooLittle
+
+public class Account
+{
+    public static const int64 MAX_BALANCE = 1000000000000
+
+    public const uint64 id
+    int64 balance
+
+    public int64 getBalance () const
+    {
+        return this.balance
+    }
+
+    public void transferTo (Account other, const int64 amount)
+        requires amount > 0
+        requires other.getBalance () <= MAX_BALANCE - amount
+        ensures  this.getBalance () == old (this.getBalance ()) - amount
+        ensures  other.getBalance () == old (other.getBalance ()) + amount
+        fails only TooLittle
+    {
+        if (amount > this.balance)
+        {
+            fail TooLittle (missing: amount - this.balance)
+        }
+        this.balance -= amount
+        other.balance += amount
+    }
+}
+```
+
+```
+ada.transferTo (&bob, 30)
+```
+
+## 1. Style
+
+**Decided:**
+
+- Four spaces, no tabs. One statement on each line. An opening brace goes on its own line.
+- A space before `(` in declarations, calls and after `if`, `while`, `for`, `switch` and `catch`. None
+  inside of the parentheses, and none before `[`.
+- Names as in Java:
+
+| What | Style | Example |
+|---|---|---|
+| Classes, annotations, enums | `UpperCamelCase`, abbreviations as words | `Account`, `HttpServer` |
+| Functions, variables, fields, parameters, directories | `lowerCamelCase` | `checkAmount` |
+| Constants and the values of an enum | `UPPER_CASE`, two characters or more | `MAX_BALANCE` |
+| Types that are built in | lower case | `int64`, `string` |
+
+**Proposed:** the compiler checks all of this, as it does today with the brace. For names it has to: the
+first letter tells the parser whether a line such as `Account a = ...` is a declaration.
+
+## 2. Types
+
+**Proposed:**
+
+| Today | New |
+|---|---|
+| `i8` to `i64`, `u8` to `u64` | `int8` to `int64`, `uint8` to `uint64` |
+| `f32`, `f64` | `float32`, `float64` |
+| `str` | `string` |
+| `bool`, `T?`, `none` | the same |
+| `[T]` | `T[]` |
+
+- **The type comes first**, also for fields, parameters and results: `int64 total`, `Account[] accounts`.
+- Each declaration has its type. There is no `auto`, so a reviewer never has to work one out.
+- `void` is the result of a function that has none.
+
+### Text
+
+**Proposed:**
+
+- A `string` is always valid UTF-8 and never changes.
+- `text.byteLength` says what it counts. There is no `text.length` and no `text[0]`, which could be half a
+  character.
+- `string.concat (a, b)` in place of `a + b`, since it allocates memory.
+- `\n`, `\t`, `\"`, `\\` and `\u{e9}`. Any other escape is an error. (Today its backslash is lost.)
+- Bytes from outside are `uint8[]`. Making a `string` of them can fail with an error.
+
+## 3. What can change
+
+**Decided: what is not `const` can change.** There are no pointers or references to choose from. Only
+`const` makes a difference.
+
+| | Can change | Cannot |
+|---|---|---|
+| Variable | `int64 fee = 0` | `const int64 before = 5` |
+| Parameter | `Account other` | `const Account other` |
+| Field | `int64 balance` | `const uint64 id` |
+| The object of a method | `void add (const int64 item)` | `int64 size () const` |
+
+**Decided: a call writes `&` in front of each argument that the function can change**, and only there. The
+object before the dot has none: `queue.add (5)` changes `queue`, as every C++ programmer expects.
+Nothing can be changed in two ways at once, so `ada.transferTo (&ada, 30)` is an error, as today.
+
+**Proposed:**
+
+- **A `const` that is missing is an error.** If something never changes, the compiler asks for `const`. So
+  where there is none, something does change. A public field is left out of this, since other modules may
+  change it.
+- **Passing never copies.** A small value goes in a register, but that cannot be seen. So a number without
+  `const` changes the variable of the caller, unlike in C++.
+- **`const` covers everything that an object owns**, also the elements of its slices. In C++, a `const`
+  method can hand out a reference that changes what the object points to. Here that is an error.
+- **Storing makes an object of its own.** After `Account b = copy (a)`, a change of `b` never shows in `a`.
+  For a class, `copy` has to be written if one of the two can change. Numbers, bools, enums and text need
+  no `copy`.
+
+### Handing out a part of an object
+
+**Proposed:** a method can let its caller change a part of the object in place:
+
+```
+public Account& accountAt (const int64 index)
+    requires 0 <= index < this.accounts.length
+{
+    return &this.accounts[index]
+}
+```
+
+```
+bank.accountAt (3).deposit (5)
+Payment.pay (from: &bank.accountAt (3), to: &bob, amount: 5)
+```
+
+- It is used in the statement that calls it, and never stored. So it cannot outlive the object or become a
+  second name for it.
+- It is a part of `this`, so the method is not `const`, and the prover knows which part changes.
+- This is the only place where `&` belongs to a declaration. Without it, a result that belongs to the caller
+  and one that is still a part of the bank would look the same.
+
+## 4. Classes
+
+**Decided:**
+
+- A file is one class, and nothing is inside another class. Every function is in a class.
+- `public` is on each class, field and function. The rest can be used in the whole module.
+- A function without an object is `static` and called with its class: `Math.max (a, b)`.
+
+**Proposed:**
+
+- `class` replaces `struct`. There is only one of the two.
+- **There is no inheritance and no overriding.** An object has its fields and nothing else, and each call
+  has one target.
+- **An object is made with all of its fields**: `Account (id: 1, balance: 100)`. There are no constructors.
+  Where rules are needed, a static function has a name that says what it does, as `Vault.open (1)`.
+- **There are no destructors.** Memory goes with its `@context`, and `finally` is for the rest.
+- **Fields are always written with `this.`**, so they cannot be taken for variables.
+- `static const` makes a constant of a class, and it is written without the class inside of it. A `static`
+  field without `const` would be a global variable, and is an error.
+
+### Names of arguments
+
+**Decided:** as today. `transfer (from: &ada, to: &bob, amount: 30)` uses the names of the parameters, in
+their order, and nothing else can be there. They are needed when two parameters have the same type, unless
+a variable has the name of its parameter.
+
+### Results
+
+**Proposed:** one way for each case.
+
+| Case | Levain |
+|---|---|
+| Only changes something | `void add (const T item)` |
+| There can be no answer, and that is normal | `int64? find (...)` |
+| It could not do its work | raises an error, and the call has `try` |
+| Several values | a class with names |
+
+A result that is not used is an error, as today. `discard queue.removeFirst ()` says that this is meant.
+
+## 5. Statements
+
+```
+if (amount > limit)
+{
+    ...
+}
+else if (amount == limit)
+{
+    ...
+}
+else
+{
+    ...
+}
+
+while (low < high)
+    invariant 0 <= low <= high
+{
+    ...
+}
+
+for (const int64 value in values)
+{
+    ...
+}
+
+try
+{
+    admit (17)
+}
+catch (TooYoung error)
+{
+    ...
+}
+finally
+{
+    ...
+}
+```
+
+**Proposed:** conditions are always in parentheses, so a long one can be broken anywhere. Braces are always
+there, as today.
+
+- `a..b` is a range without `b`, as today. A `for` goes through a slice or a range. Classes that hold
+  others come with templates.
+- `value in values` goes through all of `values`, so it is only for contracts. Code calls
+  `values.contains (value)`.
+- `values.append (5)` replaces `append (&values, 5)`.
+- `a > b ? a : b` is new. Both sides have the same type, and there is no `?:` inside of another one. It is
+  mostly for contracts, which are one expression.
+
+### switch
+
+**Proposed:**
+
+```
+switch (color)
+{
+    case Color.RED
+    {
+        ...
+    }
+    case Color.GREEN, Color.BLUE
+    {
+        ...
+    }
+}
+```
+
+- One case never goes on into the next. There is no `break` for it, and `break` in a loop still ends the
+  loop.
+- Every value has a case. For an enum there is no `default`, so a new value shows every place that has to
+  change. Numbers and text need a `default`.
+
+### How likely a branch is
+
+**Proposed:**
+
+```
+@chance (0.80)
+if (Text.isLetter (c))
+{
+    ...
+}
+@chance (0.15)
+else if (Text.isDigit (c))
+{
+    ...
+}
+else
+{
+    ...
+}
+```
+
+The numbers are shares of all cases, and together at most 1. They never change what the program does. GCC
+and Clang get them as the chance of each test, here 0.80 and 0.15 / 0.20.
+
+The compiler may test a later condition first only if all of this is proved:
+
+1. The two are never true together.
+2. The later one cannot fault or raise an error without the earlier test, as `100 / n > 5` after `n == 0`
+   would.
+3. Both have no effects and always end.
+
+Otherwise the order stays.
+
+## 6. Enums and variants
+
+**Proposed.** An enum has a file of its own, like a class:
+
+```
+public enum Color
+{
+    RED
+    GREEN
+    BLUE
+}
+```
+
+It does not convert to a number by itself. `Color.RED.index` is its position.
+
+A variant is a value of one of several classes, such as a node of a syntax tree. It is what C++ has as
+`std::variant`:
+
+```
+public variant Node
+{
+    Number
+    Call
+    Name
+}
+```
+
+```
+switch (node)
+{
+    case Number number
+    {
+        return number.value
+    }
+    case Call call
+    {
+        ...
+    }
+    case Name name
+    {
+        ...
+    }
+}
+```
+
+A `Number` can stand where a `Node` is expected. This is the only conversion that is not written, since it
+loses nothing. To get the `Number` back there is only `switch`, so nobody can take a node for the wrong one.
+
+A variant cannot contain itself directly, as with classes today: `Call` has a `Node[]`.
+
+## 7. Operators
+
+**Decided:** operators cannot be defined for classes. With them, one short line could hide any amount of
+work.
+
+**Proposed: an operator is always cheap.** The exception is `==` for text, which looks at each byte but
+allocates nothing. Classes have no `==`.
+
+Bit operations are new: `a & b`, `a | b`, `a ^ b`, `~a`, `a << n`, `a >> n`.
+
+- They are for unsigned integers only. `<<` drops the bits that do not fit. Shifting by the width or more
+  is a fault.
+- Mixed with other operators they need parentheses: `(a & b) == c`. In C++, `a & b == c` means
+  `a & (b == c)`.
+- `&` in front of an argument is a mark, and between two values it is an operation. The parser can always
+  tell.
+
+Functions that wrap around are `int64.wrappingAdd (a, b)` and so on, and `int8.truncate (x)` takes the lowest
+bits. `int64 (x)` converts and checks, as today.
+
+## 8. Contracts
+
+As today: `requires`, `ensures`, `invariant`, `fails only`, `never fails`, `never faults`, `forall` and
+`exists`. A variable in `forall` has its type: `forall int64 v in values: v <= result`.
+
+**Decided:** the compiler finds out by itself what it can, such as that a result is never `none`, and
+which fields a function changes.
+
+**Proposed:** `changes only this.balance, other.balance` is a limit on that. It is never needed.
+
+## 9. Templates
+
+**Decided:** generics are needed, and C++ templates are the way, for speed.
+
+**Proposed:**
+
+```
+template <T>
+public class Queue
+{
+    T[] items
+
+    public void add (const T item)
+    {
+        this.items.append (copy (item))
+    }
+
+    public int64 size () const
+    {
+        return this.items.length
+    }
+}
+```
+
+```
+template <T, const int64 SIZE>
+public static T sum (const T[] values)
+    requires values.length == SIZE
+```
+
+- Each type that is used gets its own code, as in C++.
+- A parameter that is a type has a capital letter or a name such as `Key`. One that is a value is a
+  constant, so it has two letters or more.
+- Types are written for classes, as in `Queue<int64>`. For a function they follow from its arguments.
+- **Each type is proved by itself.** What holds for `int64` may not hold for `float64`, where a value can be
+  NaN, and overflow is not the same for `int8`.
+- If a type does not have what a template uses, the message is at the call: "'largest' needs '<', which
+  'Account' does not have".
+
+### Functions as arguments
+
+**Proposed:**
+
+```
+template <T>
+public static T largest (const T[] values, const bool (T, T) less)
+```
+
+```
+const Account richest = Lists.largest (accounts,
+    less: (Account a, Account b) => a.getBalance () < b.getBalance ())
+```
+
+A lambda is one expression and shows its types. It can use what is around it, but not change it. It cannot
+be stored, so it is always known which function is called, and it can be inlined.
+
+### Special versions
+
+A version for one type, for example with SIMD, has to be proved to do the same as the general one, or it is
+an error. Adding `float64` in another order gives another result, so it cannot be proved. How this is
+written is a design of its own.
+
+## 10. Computed by the compiler
+
+**Proposed:**
+
+- **A `static const` is computed by the compiler**, and can call functions. If that is not possible, it is an
+  error. A function needs no mark for it.
+- The result is exactly that of the running program, also for `float64`. A fault is an error of the
+  compiler. There is a limit of steps, so that it ends.
+- A `const` inside a function is an ordinary value that does not change.
+
+`if const (SIZE <= 8)` decides when compiling, and only the branch that is taken is checked and proved. The
+compiler lists branches that nothing has taken, since a mistake in them is not found. The platform is asked
+in the same way, which replaces `@when`.
+
+### Annotations
+
+**Decided:** an annotation has a file of its own, and is exported if it is `public`. Programs can read
+annotations when compiling.
+
+**Proposed:**
+
+```
+@target (function)
+public annotation Rule
+{
+    const string pattern
+}
+```
+
+The compiler has a value of the class `Class` for each class, with its fields and functions, and their
+annotations. It exists only while compiling:
+
+```
+for const (const Function function in type.functions)
+{
+    ...
+}
+```
+
+`for const` writes its body once for each, so a call of `function` is a direct call.
+
+### The goal: CookCC in Levain
+
+This part is good enough when a parser generator like CookCC can be a module, and this works:
+
+```
+import cookcc:Lex
+import cookcc:Rule
+
+public class Calculator
+{
+    @Lex ("[0-9]+")
+    int64 number (const string text)
+    {
+        ...
+    }
+
+    @Rule ("expr '+' term")
+    int64 add (const int64 left, const int64 right)
+    {
+        return left + right
+    }
+}
+```
+
+```
+static const ParseTables TABLES = CookCC.buildTables (Calculator)
+```
+
+- The tables are constants, and the parser is a template. No source is written that nobody reviews.
+- A conflict in the grammar is an error at the `@Rule` that causes it.
+
+## 11. Built-in functions
+
+**Proposed:** a short list belongs to no class: `print`, `copy`, `promote`, `array`, `check`, `old` and
+`visited`. The others belong to a type, such as `string.concat`, `values.append` and `int64.wrappingAdd`.
+`memory_used ()` becomes `Memory.used ()`.
+
+Annotations of the language are lower case: `@context (limit: 64MB)`, `@test`, `@error`, `@noAlloc`,
+`@unproven ("reason")`, `@chance (0.8)`.
+
+## Can it be parsed?
+
+A prototype of this grammar for Bison has no conflicts. It has declarations with the type first, `T[]`, `T?`,
+`?:`, templates, lambdas, both meanings of `&`, `switch`, `try`, and classes as arguments. That works because
+the first letter of a name tells types from values.
+
+It does not cover annotations, `for const`, `variant`, `>>` at the end of `Queue<Queue<int64>>`, or where
+lines may be broken. The parser of CookCC has to show it again.
+
+## Not designed yet
+
+- What several classes have in common, without inheritance. Templates cover most of it.
+- Handles, for graphs and objects that others also refer to
+- Maps, sets, files and the rest of a standard library
+- Characters, and going through a text
+- Threads
+- Calling C
+
+## Steps
+
+1. **The new form of what exists**: types first, `const`, `class`, methods, `static`, names, parentheses,
+   text. One pull request, since each program is written again. A small tool does most of it, and the
+   programs have to give the same output before and after.
+2. **Passing without copies**, and `Type&` as a result
+3. **`?:`, bit operations, `enum`, `switch` and `@chance`**
+4. **Modules**, as in [modules.md](modules.md). A program in a single file can have several classes until
+   then and after.
+5. **Variants**
+6. **Templates and lambdas**
+7. **Constants computed by the compiler, `if const`, and annotations**, with the calculator as the test
+
+## Questions
+
+1. **Is everything that is marked as proposed right?** The large ones are types first, no constructors, and
+   a missing `const` as an error.
+2. **`Account&` as a result.** There were to be no references in the language. This is the one place where
+   something has to tell a part of an object from a new one. *Recommended: `&`, only here.*
+3. **Can a loop change the elements?** `for (Account account in accounts)` could mean that, since there is no
+   `const`. *Recommended: yes, with `&accounts` in the loop, as in a call. Until then `const` is required.*
+4. **`variant` or something else?** *Recommended: as above, since a `switch` over it is complete and safe.*

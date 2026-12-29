@@ -1,0 +1,564 @@
+# Modules, builds and libraries
+
+**Status: a proposal.** Nothing here is implemented. `docs_src/` describes the language as it is.
+The examples use the syntax of [syntax.md](syntax.md).
+
+It covers modules, the build tool with its database, dependencies, and compiled libraries, also from
+companies that do not show their source. The decisions are at the end.
+
+## The idea
+
+**A module depends on what another one promises, never on how it does it.** What it promises is its
+*interface*: the public types and functions, their contracts, and what the compiler found out about
+them. Everything else follows from that:
+
+- When a body changes but its interface does not, nothing outside of the module is built or proved
+  again.
+- A library without source is a module of which only the interface is there.
+- The database is the interfaces of all modules in a program and who uses what, in a form that can be
+  asked.
+
+One command does it all: `levain`. CMake only builds the compiler.
+
+## 1. Modules
+
+A module is what its **module file** says. The file stands at the top of the module and names the
+directories with its source and those with its tests. Everything below them belongs to the module.
+
+```
+bank/
+  module.toml
+  src/
+    Account.lev
+    Main.lev
+    transfer/
+      Limits.lev
+      TooLittle.lev
+  test/
+    AccountTest.lev
+```
+
+```toml
+name = "bank"
+version = "0.3.0"
+source = ["src"]
+test = ["test"]
+
+[dependencies]
+money = { path = "../money" }
+```
+
+`source` and `test` are lists, so a module can have several of each. Without them they are `src` and
+`test`.
+
+A module is the only unit there is. It is what gets built, has a version, is depended on and is shipped
+as a library. There is no package or project besides it.
+
+### Names
+
+**The directory is part of the name.** The full name of a file is its module, a colon, and its path
+below the source directory, without `.lev`:
+
+| File | Full name |
+|---|---|
+| `bank/src/Account.lev` | `bank:Account` |
+| `bank/src/transfer/Limits.lev` | `bank:transfer/Limits` |
+
+**A file is one class, with the same name.** There are no two classes in a file and none inside another one,
+also not for errors or for small classes that only one other needs. So a class is always found by its name,
+and a change of it is a change of one file. The same holds for annotations, enums and variants.
+
+**Every function is in a class.** One that works on an object is a method. One that does not is `static`,
+as in C++ and Java, and is called with the name of its class.
+
+An `import` has the full name. The code then uses the name of the class:
+
+```
+import bank:Account
+import bank:transfer/Limits
+
+class Payment
+{
+    static void pay (Account from, Account to, const int64 amount)
+        requires amount > 0
+    {
+        Limits.checkAmount (amount)
+        from.transferTo (&to, amount)
+    }
+}
+```
+
+The full name is only in the `import`, since in an expression `a: b/c` already is an argument with a
+name and a division. Messages and `levain query` write `bank:transfer/Limits.checkAmount`.
+
+| Rule | Why |
+|---|---|
+| The full name is written inside the module too | One way to write it, and a search finds every use |
+| A static function is always called with its class: `Limits.checkAmount (...)` | A reviewer sees where each name comes from. There is no `import *` and no import of a single function |
+| `import bank:transfer/Limits as TransferLimits` gives it another name | For two classes with the same name in different directories |
+| Imports are at the top, sorted, and each one is used | One way to write it |
+| Without `public`, a name can be used in all files of its module, and nowhere else | A promise to others is made on purpose |
+| Files of a module can import each other in a circle; modules cannot depend on each other in one | A module is checked as a whole, after those that it uses |
+| The name of a module is the one in `dependencies` | So two modules with the same name can be told apart |
+| What is public can only mention what is public: types, errors, and functions in a contract | A caller has to be able to read, catch and check it |
+| A class and its file have the same name, and directories are named like variables. Two names cannot differ only in upper and lower case | They become names in the language, and macOS does not tell such files apart |
+| Two files with the same full name, from two source directories or from source and test, are an error | A name means one thing |
+| A single file without a module file, as in `levain run first.lev`, can have several classes | It has no other files to put them into |
+| A module file below the source of another module is an error | A file belongs to one module |
+
+**Moving a file changes its name.** Inside a module that is a change of imports. If the file has something
+public, it is a change for all who use the module, as if a function got another name.
+
+`import`, `as` and `public` become keywords. Names with a dot are parsed today, but not supported.
+
+A module with a class that has `static void main ()` is a program, and it can
+have only one. A module without one is only used by others.
+
+### Tests
+
+What is below `test` is part of the module, but not of what others get:
+
+- **Tests can use everything in the module**, also what is private.
+- The source cannot use anything from the tests. Neither can another module.
+- Tests are not in the interface, in a program or in a library.
+- `test_dependencies` in the module file are modules that only the tests can use.
+
+```
+import bank:Account
+
+class AccountTest
+{
+    @test
+    static void withdrawLeavesTheRest ()
+    {
+        Account mine = Account (id: 1, balance: 100)
+        mine.withdraw (30)
+        check (mine.balance == 70)
+    }
+}
+```
+
+`levain test` runs each function with `@test`. A test fails if it ends with a fault or an error, and the
+next one runs all the same. `check(c)` is a fault if `c` is false; the prover treats it as any other
+check, and tells when a test is proved and could never fail. `@test(faults: true)` is for a test that has
+to end with a fault, such as a call that breaks a `requires`.
+
+### What is public
+
+**Each class, field and function says for itself whether it is `public`.** What does not say so can be used
+in all files of its module, and nowhere else. There is no other list of what a module exports.
+
+```
+public class Vault
+{
+    public const uint64 id
+    int64 coins
+
+    public static Vault open (const uint64 id)
+        ensures result.id == id and result.total () == 0
+    {
+        return Vault (id: id, coins: 0)
+    }
+
+    public int64 total () const
+    {
+        return this.coins
+    }
+
+    public void put (const int64 amount)
+        requires amount > 0
+        ensures  this.total () == old (this.total ()) + amount
+    {
+        this.coins += amount
+    }
+}
+```
+
+- Another module can keep, copy and pass a `Vault`, read `id`, and call the public functions.
+- It can change a public field, unless that is `const`.
+- It can only make a `Vault` with `Vault.open`, since `Vault (id: 1, coins: 0)` names a field that is not
+  public. A class of which all fields are public can be made anywhere.
+- A public contract cannot name `coins`, so it speaks through functions such as `total`. The prover already
+  treats a call as a function with the same result for the same arguments.
+- Something public in a class that is not public is an error, since nobody could reach it.
+- A public class without anything public in it can still be kept, passed and given back.
+
+### Annotations
+
+**An annotation has a file of its own**, like a class: `Json.lev` has `@Json`. It is found, imported and
+made `public` in the same way.
+
+An annotation is exported if it is public itself and stands on something that is exported. A private one on
+a public class is no mistake: it is left out, since others can use the class without it.
+
+- An exported annotation is a part of the interface, so a change of it checks the modules again that use
+  it. It is not a part of the hash in the symbol of a function, since it changes neither contract nor size.
+- **Annotations are read when compiling, never when the program runs.** Java has levels for this: kept in
+  the source, in the class file, or at run time. Here `public` already says who sees one, the database has
+  all of them, and there is no reflection. Code that needs one at run time gets a constant from it.
+- **An annotation says where it can stand**: on classes, fields, functions, parameters, loops or blocks.
+  Anywhere else it is an error.
+- Those of the language, such as `@test`, are not exported. What matters to a caller is a fact in the
+  interface.
+
+How a program declares and reads its own annotations is in [syntax.md](syntax.md).
+
+## 2. The interface
+
+### What is in it
+
+Today the compiler looks into the body of a function when another one calls it. Each such look has
+to become a fact that is written down. These are all of them:
+
+| Fact | Who uses it |
+|---|---|
+| Parameters, result, contracts | everyone |
+| Errors that it can raise | `fails only`, `try` |
+| Whether it allocates | `never allocates`, and which proved contracts stay |
+| Whether it prints | contracts, and the order of effects |
+| Whether it can change the length of each `mut` slice | the prover |
+| Whether its result depends on more than its arguments, such as `memory_used()` | the prover |
+| Whether it may run forever (`while`, recursion) | which proved contracts stay |
+| Whether a check in it, or in what it calls, is not proved | `never faults` |
+
+These facts are inside a module too, so that a function is proved the same way whether it calls its own
+module or another one.
+
+The compiler also works out facts that nobody wrote:
+
+| Fact | Example |
+|---|---|
+| About the result | never `none`, one of the parameters, greater than 0 |
+| About what changes | only `account.balance`, so `account.id` is the same after a call |
+
+They are proved like a written contract, and left out when that does not work. They say what a function
+does, not what it should do, so `ensures` stays necessary. A written contract also keeps a change of the
+body from breaking proofs elsewhere, and the compiler can propose which facts of a public function to
+write down.
+
+For a class it is its public fields with their types and positions, its size and alignment, and whether it
+holds pointers or slices. The compiler of another module needs the numbers to store an object.
+For a constant it is its value.
+
+The interface of a module is all of this for what is public. It has a **hash**, which covers all of the
+above and the hashes of the interfaces that it mentions. It leaves out comments, line
+numbers and names of private functions.
+
+### Proving `requires` for each call
+
+This has to change first, since it does not work with modules. Today a `requires` is removed when
+*every call in the program* is proved to keep it. A module cannot know every call.
+
+Instead each call decides for itself. A function with a `requires` has two entries in C++: one that
+checks and goes on to the other, and one that does not check. A call uses the second one only if all
+that is required is proved there.
+
+This is also better without modules. One call that is not proved no longer costs all others their
+proof, and the message can stand at the call that is the problem, where today it is at the
+`requires`.
+
+## 3. Dependencies
+
+A dependency is another module, from one of three places:
+
+```toml
+[dependencies]
+money = { path = "../money" }
+table = { git = "https://example.com/table", commit = "5a867fa7...", hash = "sha256:..." }
+
+# 2.4 changed how rates are rounded, so stay here until that is checked
+rates = { library = "vendor/rates", hash = "sha256:..." }
+```
+
+A repository with several modules has several module files, which name each other with `path`.
+
+The module file is TOML. It has comments, so a file can say why a version is the one it is, and text is
+always in quotes, so nothing is guessed. [toml++](https://github.com/marzer/tomlplusplus) reads it: C++17
+and only headers.
+
+- **Exact versions only.** A commit and a hash of the content, and no ranges. A build next year is the
+  build of today, and there is no solver to understand.
+- **One version of a module in a program.** If two modules want different ones of a third, that is an
+  error which names both. Two versions would mean two types with the same name.
+- **No scripts run during a build.** So adding a module cannot do anything to the machine that builds it.
+  Levain code can run in the compiler, for example to make the tables of a parser from annotations, as
+  CookCC does. But it only turns source into constants: it has no files, no network and no clock, and it
+  gives the same result each time. It writes no source, so a reviewer finds everything in the files. Its
+  results are kept in the database, by the hash of what they were made from.
+- **`levain add` and `levain update` change the file.** A build never does, and never uses the network
+  when everything is there.
+- Only what a module names itself can be used in it, not what its dependencies use. If a public function
+  of `bank` takes a type of `money`, whoever calls it has to depend on `money` too.
+
+There is no central place for modules. Git is enough until there are many.
+
+## 4. Building
+
+```
+levain check               # the module that this directory is in, and what it depends on
+levain build               # an executable, or a library with --library
+levain run
+levain test
+levain query ...           # section 5
+```
+
+A single file still works without a module file, as today: `levain run first.lev`.
+
+Modules are built after those that they depend on, and at the same time where neither needs the other.
+Inside a module:
+
+1. **Parse** each file.
+2. **Check** the module as a whole, against the interfaces of its dependencies. This finds the facts of
+   section 2, for which functions that call each other in circles are looked at together.
+3. **Prove** it, function by function, several at once.
+4. **Write its interface.**
+5. **Compile** the C++ of each file, several at once.
+
+| Step | Is done again when this changed |
+|---|---|
+| Parse | the file |
+| Check | a file of the module, the interface of a dependency, the compiler |
+| Prove one function | its questions to Z3, or the version of Z3 |
+| Compile one file | its C++, the runtime, the C++ compiler or its options |
+
+So a change in one file checks its module again, which is fast, but proves and compiles only what is
+different afterwards. If the interface is the same, no other module is touched at all.
+
+The time of a file is never used, only hashes. Git changes times without changing files.
+
+**Proofs are kept by the text of the question.** The key is a hash of exactly what Z3 is asked. If
+the rest of the build forgets a dependency by mistake, the question is another one, so an old proof
+cannot be used wrongly. For that, each function needs a question of its own whose text does not
+depend on other functions. Today one file has all questions, with names numbered through the whole
+program.
+
+**The limit for a proof becomes a number of steps.** Today it is 2 seconds, so a slow computer can
+prove less than a fast one. Z3 has `rlimit` for this, which stopped at the same step each time when
+tried.
+
+**`--release` stays one C++ file** for the whole program, as today, so that functions of different
+modules can still be inlined. `--debug` compiles each file alone.
+
+### How much this saves
+
+Little today: the largest proof in `tests/` takes 0.03 seconds and compiling its C++ 0.2 seconds. So
+the C++ comes first, and keeping proofs pays off only in larger programs. The steps at the end are
+in that order.
+
+## 5. The database
+
+`build/levain.db`, made by every check or build. It is only a cache: deleting it loses time and
+nothing else, and it is never committed.
+
+| Table | What it has |
+|---|---|
+| modules | name, version, module file, dependencies, hash of the interface |
+| files | module, path, whether it is source or test, hash |
+| symbols | name, kind, module, file, line, whether it is public, comment, contract, the facts of section 2 |
+| uses | who calls, reads or changes what, and on which line |
+| checks | each check, whether it is proved, and the example if it is not |
+| proofs | hash of a question, and that it is proved |
+| constants | hash of the code and values that a constant was computed from, and the result |
+
+### Keeping it up to date
+
+**When a file is compiled again, everything that came from it is removed and entered again**, in one
+transaction. So nobody sees half of a file, and nothing old is left behind. The entries of a file that no
+longer exists are removed too. If the file has a mistake, the old entries stay and are marked as old, so
+that `levain query` still answers, and says so.
+
+| Detail | Why |
+|---|---|
+| Entries name symbols of other files by their full name, not by a number | Removing a file does not break what others say about it |
+| `proofs` do not belong to a file and stay | They are found by the hash of the question, and moving a function back should not cost a proof |
+| After a file, the facts of its functions are compared with those before | If they are the same, no other file is touched. Otherwise the callers are checked again, and so on |
+| Facts of functions that call each other in a circle are found from nothing, never from the old entries | Otherwise two old facts could justify each other after the reason for both is gone |
+
+SQLite fits: one file, safe when two builds run at once, and it answers questions such as "who calls
+this, also through others" without code of our own. It would be the first dependency that is not
+header-only.
+
+`levain query` brings the database up to date and then answers. This is what an AI uses in place of
+documentation, and in place of reading files:
+
+```
+levain query show bank:Account.withdraw      # signature, contract, comment and facts, without the body
+levain query module bank                     # all of that for what is public
+levain query callers bank:Account.withdraw
+levain query errors bank:Main.main           # each error and the way it takes
+levain query unproved
+levain query impact bank:Account.withdraw    # what a change of its contract touches
+```
+
+The answer is text, or JSON with `--json`. So there is no documentation tool: comments and contracts
+are in the source, and `query` shows them.
+
+## 6. Libraries
+
+`levain build --library` makes a compiled library of a module:
+
+```
+rates/
+  rates.toml                  # name, version, platforms, compiler and runtime
+  rates.interface             # what is public, as text
+  macos-arm64/librates.dylib
+  linux-x86_64/librates.so
+```
+
+By default a dependency is built from source and linked into the program. Compiled libraries are for
+those who do not give their source away, and for those who share one library between programs.
+
+### A program and a library that do not fit
+
+A proof in the program relies on the contract that the library had when the program was built. If
+the library is replaced by one with another contract, the proof is wrong and nobody sees it.
+
+So **the hash of a function is part of its symbol**: `rates.Exchange.convert$8f31c2...`. It covers its
+interface, the layout of its types and the version of the runtime. With another hash there is no
+such symbol, and the program does not start. When tried on macOS, it stopped before `main` with
+"Symbol not found". Linux needs the linker option `-z now` for the same.
+
+A library with a corrected body has the same hashes, so it can replace the old one without building
+the program again. Levain also compares the hashes when it builds, where it can say which function
+changed.
+
+### The border of a library
+
+Inside a program, modules call each other as C++. A library is different, because it can come from
+another compiler. Three things went wrong or would:
+
+| Problem | What to do |
+|---|---|
+| The current context is a variable of the runtime. A library that hides its symbols had its own, which was empty | The context is passed as an argument |
+| C++ passes a struct in other registers than bytes of the same size, so one with hidden fields would arrive wrong | Structs are passed by their address |
+| Errors and faults are C++ exceptions, which need the same C++ library on both sides | The library catches them and returns which one it was; the caller raises it again |
+
+So the border is plain C, and small pieces of generated C++ on both sides hide it. A program built
+with GCC can then use a library built with Clang.
+
+- **A library always checks its `requires`.** It has only the first entry of section 2, since it cannot
+  know who calls.
+- **A library is never unloaded.** The checker lets text from literals live forever, and that text is in
+  the library.
+
+## 7. Libraries without source
+
+A company sells a library and does not show how it works. The user gets the directory of section 6.
+
+### What the user sees
+
+Everything that is needed to use it and to prove something with it, and nothing else:
+
+| In the interface | Not in the interface |
+|---|---|
+| Public functions, types and constants, with comments and full names | Bodies, and everything private |
+| Contracts | Classes that are not public, and names and types of fields that are not |
+| Facts of section 2, such as "allocates" | The way an error takes through private functions |
+| Size and alignment of public classes, and positions of public fields | Files with nothing public, lines, what is not proved |
+
+`levain query module rates` works as for any module. For the company,
+`levain build --library --show-interface` prints exactly what leaves the house.
+
+**The compiled code must not tell more either.** Today it does: a debug build contains the name of
+the file and the text of each `requires`, also of private functions, for the messages of faults. For
+a library, a fault inside names the public function that was called and a number:
+
+```
+rates: fault 4127 in rates:Exchange.convert; ask the maker of the library
+```
+
+The company keeps a file that says which line 4127 is. The symbols of private functions are removed.
+
+This protects the source, not the idea: machine code can still be studied, as with C++.
+
+### Whom to trust
+
+The user cannot prove a library again. So the question is what happens when its interface is wrong,
+by mistake, or because of a bug in the compiler that built it.
+
+- **A debug build does not trust the library.** It checks each `ensures` after a call. The contract is
+  public, so the caller can evaluate it. A wrong promise is a fault at the call, which names the library.
+- **A release build trusts it**, and has none of these checks. If a promise is wrong there, a check that
+  was removed because of it is missing, and the program can go on with a wrong value or read wrong memory.
+- It is the build of the program that counts, not that of the library. There is no setting for it.
+- Both builds accept the same programs and prove the same. `never faults` can rely on a library that
+  promises it; a fault in a debug build then means that the library broke its promise.
+
+This is an exception to the rule that a program does the same in debug and release builds. It is only for
+the promises of a library without source, and only shows when one is broken. `CLAUDE.md` has to say so
+when this is built.
+
+What stays the same in both builds:
+
+- The library checks its own `requires`, since that is about the caller.
+- An error that the interface does not mention becomes a fault at the border.
+
+Some facts cannot be checked from the outside: whether a function keeps a slice that it was given,
+whether it always returns, or whether the same arguments give the same result. There the user relies
+on the maker in any case. And **none of this is protection against a library that means harm**: it
+runs in the same process and can do anything. The hash in the module file only makes sure that it is
+the library that was chosen.
+
+### What a company has to know
+
+- **A new private field usually changes the size of a class**, and so its hash. Users have to build
+  again. A company that wants to avoid this keeps a number in the public type and the data elsewhere.
+- **Generics need their source**, because they are compiled for each type. When generics exist, a library
+  without source either lists the types that it was built for, or shows the source of that one function.
+  Anything else is an error when the library is built.
+- **Directories with something public are seen by customers**, and moving such a file breaks their
+  code. So what is public should stand in few files that stay where they are.
+- **A better contract is a new hash**, even when old callers would be fine with it. Deciding that a
+  contract is only weaker or stronger is a question for Z3, and can come later.
+- **One build for each platform.**
+
+## 8. Libraries in C
+
+Not designed here, but it has to fit. A function in C has no contract and no facts, so a person
+writes both, and the compiler believes them. That is `@unproven` with a reason, in a module of its
+own, so that a reviewer finds all of it in one place. The border of section 6 is already plain C.
+
+## What could go wrong
+
+| Risk | What guards against it |
+|---|---|
+| A fact is missing from the interface, and a proof is wrong after a change elsewhere | The prover gets facts and never the body of another function, so a missing one is noticed when the compiler is built. The tests change programs step by step, and compare each build with one from nothing |
+| An old result is used | Everything is found by the hash of what it depends on |
+| Inferred facts make interfaces unstable: a body that now allocates touches all callers | Right, since callers can depend on it. `query impact` shows it before, and `never allocates` keeps it from happening |
+| A large module is checked as a whole after each change | Checking is the fast part; proofs and C++ are kept for each function and file. If it is still slow, the module is too large |
+
+## Steps
+
+Each is a pull request with its tests, and useful alone.
+
+1. **`requires` for each call**, with two entries. It needs no modules, and the proofs get better.
+2. **Facts in place of bodies.** The prover asks the facts of a function. Nothing changes for programs.
+3. **Modules**: the module file, several source directories, `import` and `public`, dependencies with
+   `path`, names in C++, faults that name the right file.
+4. **Tests**: the test directories, `@test` and `levain test`.
+5. **Incremental builds**: hashes, and an object file for each source file.
+6. **The database and `levain query`.**
+7. **Kept proofs**: a question for each function, and steps in place of seconds.
+8. **Dependencies from Git.**
+9. **Libraries**: the border in C, and the hashes.
+10. **Libraries without source**: the checks at the border, faults with numbers.
+
+Generics come after step 3, or later. They need modules to be useful, and modules do not need them.
+`CLAUDE.md` has them the other way round.
+
+## Decisions
+
+Made:
+
+- **A module is what its module file says**, and not a file or a directory. The module file names the
+  directories with source and those with tests.
+- **Tests see everything in their module**, also what is private, since they are the tests of that module.
+- **The directory is part of the name**, as in `bank:transfer/Limits`.
+- **A file is one class, annotation, enum or variant**, and nothing is inside another one.
+- **Every function is in a class.**
+- **The database is SQLite.**
+- **The module file is TOML**, named `module.toml`.
+- **Debug builds check the promises of a library without source, release builds trust them.**
+- **Hiding is only for the public interface.** Inside a module every file sees everything, since AI writes
+  it all.
+- **Each class, field and function says for itself whether it is `public`.**
