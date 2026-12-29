@@ -92,8 +92,13 @@ other name with a capital first is a type, as `T` and `Account`.
 | `i8` to `i64`, `u8` to `u64` | `int8` to `int64`, `uint8` to `uint64` |
 | `f32`, `f64` | `float32`, `float64` |
 | `str` | `String` |
-| `bool`, `T?`, `none` | the same |
+| `none` | `null` |
+| `bool`, `T?` | the same |
 | `[T]` | `T[]` |
+
+`null` is only for a type with `?`, such as `int64?` or `Account?`. An `Account` is never `null`, and the
+compiler asks for a test before an `Account?` is used, as today. So `null` cannot crash a program, unlike in
+C++ and Java.
 
 **Proposed:**
 
@@ -531,7 +536,7 @@ ensures forall (int64 i = 1; i < values.length; ++i) values[i - 1] <= values[i]
 When it counts, it is always from a start, with `<` or `<=`, and up by one. So the prover can
 read it as `1 <= i and i < values.length`, and it always ends when it is checked at run time.
 
-**Decided:** the compiler finds out by itself what it can, such as that a result is never `none`, and
+**Decided:** the compiler finds out by itself what it can, such as that a result is never `null`, and
 which fields a function changes.
 
 **Proposed:** `changes only this.balance, other.balance` is a limit on that. It is never needed.

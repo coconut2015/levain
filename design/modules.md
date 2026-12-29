@@ -235,7 +235,7 @@ The compiler also works out facts that nobody wrote:
 
 | Fact | Example |
 |---|---|
-| About the result | never `none`, one of the parameters, greater than 0 |
+| About the result | never `null`, one of the parameters, greater than 0 |
 | About what changes | only `account.balance`, so `account.id` is the same after a call |
 
 They are proved like a written contract, and left out when that does not work. One that names something
