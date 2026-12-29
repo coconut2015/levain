@@ -1,0 +1,40 @@
+/// An array can grow as soon as its second names are not used any more.
+class Box
+{
+    int64[] items
+    String[] names
+
+    const int64[]& getItems () const
+    {
+        return this.items
+    }
+}
+
+class View
+{
+    const int64[]& items
+}
+
+class ReleasesSecondNames
+{
+    static void main ()
+    {
+        Box box = Box (items: [1, 2], names: [String.concat ("a", "b")])
+        const int64[] items = box.getItems ()
+        print (items[0])
+        box.items.append (3)
+        int64[] own = [1, 2]
+        const View view = View (items: own)
+        print (view.items[1])
+        own.append (3)
+        print (box.names[0])
+        box.names.append (String.concat ("c", "d"))
+        for (int64 i = 0; i < 20; ++i)
+        {
+            const int64[] now = box.getItems ()
+            const int64 last = now[now.length - 1]
+            box.items.append (last + 1)
+        }
+        print (box.items.length, box.items[22], own.length, box.names[1])
+    }
+}

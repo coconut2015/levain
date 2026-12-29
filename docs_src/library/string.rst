@@ -23,7 +23,7 @@ freed with the last name that has the text. See :doc:`../guide/memory`.
      - no
    * - ``String.concat (a, b)``
      - A new text with both
-     - yes
+     - yes, unless both are empty
    * - ``copy (text)``, ``promote (text)``
      - The same text in the current or the outer context
      - only if it is in another one

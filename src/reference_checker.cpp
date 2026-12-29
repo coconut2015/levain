@@ -658,7 +658,6 @@ namespace levain
                 bool isReferring =
                     call->symbol->isReference || holdsReferences (call->symbol->type);
                 if (!isReferring || isPlain (parameter->type) ||
-                    parameter->type->is (TypeKind::Slice) ||
                     call->symbol->facts.resultOrigins.count (parameter) == 0)
                 {
                     return;
@@ -668,7 +667,7 @@ namespace levain
                     report (value,
                             "the result of '" + call->symbol->name +
                                 "' refers to this "
-                                "object, which is gone after this line; give it a name first");
+                                "value, which is gone after this line; give it a name first");
                 }
             }
 

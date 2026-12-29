@@ -36,7 +36,7 @@ so a second name for it needs ``copy``. Arrays with ``const`` are shared without
      - no
    * - ``copy (values)``
      - A new array with copies of all elements
-     - yes, unless it is empty
+     - yes, unless it is empty or only this statement has the array
 
 A check for an index costs nothing when it is proved.
 

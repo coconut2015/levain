@@ -23,7 +23,7 @@ memory for one label at a time, however many names there are.
 - **An array that can change** has only one owner. It is freed when its variable or
   field gets another one, and when its owner is gone.
 - **Reading costs nothing.** A function that gets a text, and a loop that goes through an array, do
-  not count. A counter only changes when something keeps the text, such as a new name,
+  not count, unless the function could replace that very text. A counter only changes when something keeps the text, such as a new name,
   an object or an array. Literals are never counted.
 - **No locks.** A context belongs to one thread, so its counters do too.
 

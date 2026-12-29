@@ -241,7 +241,8 @@ namespace levain
             static bool
             isLarge (const Type* type)
             {
-                return type->is (TypeKind::Class) ||
+                // an array that grows must not be counted by a name that is not used any more
+                return type->is (TypeKind::Class) || type->is (TypeKind::Slice) ||
                        (type->is (TypeKind::Optional) && isLarge (type->element));
             }
 
@@ -268,7 +269,6 @@ namespace levain
                 {
                     return typeOf (symbol->type);
                 }
-                // the array itself is only a pointer to its elements
                 return symbol->isMutable        ? typeOf (symbol->type) + "&"
                        : isLarge (symbol->type) ? constTypeOf (symbol->type)
                                                 : typeOf (symbol->type);
@@ -621,7 +621,9 @@ namespace levain
                                                   : parameterTypeOf (node->symbol->type)) +
                                        " v_" + node->symbol->name;
                 open ();
-                line ("const auto " + cppValues + " = " + value (values) + ";");
+                bool isNamed = !values->type->is (TypeKind::Range) && getRoot (values) != nullptr;
+                line (std::string (isNamed ? "const auto& " : "const auto ") + cppValues + " = " +
+                      value (values) + ";");
                 line ("for (std::int64_t " + cppIndex + " = 0;; ++" + cppIndex + ")");
                 open ();
                 m_loops.push_back (
@@ -915,7 +917,8 @@ namespace levain
                     const char* type =
                         operand.isNew     ? "auto "
                         : operand.isPlace ? "auto& "
-                        : isLarge (operand.node->type) && getRoot (operand.node) != nullptr
+                        : (isLarge (operand.node->type) || holdsPointers (operand.node->type)) &&
+                                getRoot (operand.node) != nullptr
                             ? "const auto& "
                             : "const auto ";
                     statements += type + name + " = " + operand.text + "; ";
@@ -1151,7 +1154,7 @@ namespace levain
             {
                 std::string function = node->kind == NodeKind::ForAll ? "forAll" : "exists";
                 return "lv::" + function + " (" + value (node->firstChild) + ", [&] (" +
-                       constTypeOf (node->symbol->type) + " v_" + node->symbol->name +
+                       parameterTypeOf (node->symbol->type) + " v_" + node->symbol->name +
                        ") { return " + value (node->lastChild) + "; })";
             }
 
@@ -1171,7 +1174,8 @@ namespace levain
                 bool canChange = false;
                 for (const Symbol* parameter : parameters)
                 {
-                    canChange = canChange || parameter->isMutable ||
+                    canChange = canChange ||
+                                (parameter->isMutable && holdsPointers (parameter->type)) ||
                                 holdsMutableReferences (parameter->type);
                 }
                 const Node* child = first;
@@ -1185,7 +1189,8 @@ namespace levain
                     std::string text =
                         isPlace && !isNew ? place (argument) : value (argument, parameter->type);
                     if (isFunction && canChange && !parameter->isMutable && !isNew &&
-                        isPlain (parameter->type) && holdsPointers (parameter->type))
+                        isPlain (parameter->type) && holdsPointers (parameter->type) &&
+                        argument->type == parameter->type)
                     {
                         // the function can replace the text where this one comes from
                         text = typeOf (parameter->type) + " (" + text + ")";

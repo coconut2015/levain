@@ -319,7 +319,7 @@ namespace lv
             return m_data[index];
         }
 
-        /** Whether it lives at least as long as a context, so that it can be shared there. */
+        /** Whether it is a literal or in this context, so that it can be shared there. */
         bool
         isIn (const Context& context) const
         {
@@ -474,7 +474,7 @@ namespace lv
         void
         append (T value, int line)
         {
-            if (m_length == m_capacity)
+            if (m_length == m_capacity || headerOf (m_data)->count != 1)
             {
                 grow (line);
             }
@@ -532,14 +532,33 @@ namespace lv
         void
         grow (int line)
         {
-            // no text, array or object knows where it is itself, so all can be moved as bytes
+            if (m_capacity > std::numeric_limits<std::int64_t>::max () / 2)
+            {
+                fault (line, "out of memory");
+            }
             std::int64_t capacity = m_capacity < 4 ? 8 : m_capacity * 2;
             if (m_data == nullptr)
             {
                 m_data = allocate<T> (*m_context, capacity, line);
             }
+            else if (headerOf (m_data)->count != 1)
+            {
+                // something else still has the elements, although nobody looks at them any more
+                Slice more (allocate<T> (*m_context, capacity, line), 0, *m_context);
+                for (; more.m_length < m_length; ++more.m_length)
+                {
+                    new (more.m_data + more.m_length) T (m_data[more.m_length]);
+                }
+                *this = std::move (more);
+            }
             else
             {
+                std::int64_t most = std::numeric_limits<std::int64_t>::max () - sizeof (Header);
+                if (capacity > most / std::int64_t (sizeof (T)))
+                {
+                    fault (line, "out of memory");
+                }
+                // no text, array or object knows where it is itself, so all can be moved as bytes
                 std::size_t size = sizeof (Header) + std::size_t (capacity) * sizeof (T);
 #ifdef LEVAIN_CHECK_FREED
                 void* memory = std::realloc (static_cast<void*> (headerOf (m_data)), size);
@@ -733,7 +752,7 @@ namespace lv
     Slice<T>
     copy (Context& context, Slice<T>&& slice)
     {
-        if (std::is_arithmetic<T>::value && slice.isOnlyOneIn (context))
+        if (std::is_trivially_copyable<T>::value && slice.isOnlyOneIn (context))
         {
             return std::move (slice);
         }
