@@ -126,11 +126,13 @@ array, and `toString ()` copies its text once.
 **Decided:** a `String` is always valid UTF-8. Anything else comes in as bytes and is converted. There are
 two lengths, `text.byteLength` and `text.charLength ()`, and none that is only called `length`.
 
+**Decided:** `text[i]` is a byte, a `uint8`, with `i` from 0 to `text.byteLength - 1`. It can be read but not
+changed. A character can have several bytes.
+
 **Proposed:**
 
 - `byteLength` is stored, so it is a field. `charLength ()` goes through the whole text, so it is a
   function. It counts Unicode code points: 3 for `"né!"`, which has 4 bytes.
-- There is no `text[0]`, which could be half a character.
 - `String.concat (a, b)` in place of `a + b`, since it allocates memory.
 - `\n`, `\t`, `\"`, `\\` and `\u{e9}`. Any other escape is an error. (Today its backslash is lost.)
 - The conversions are functions with the encoding in their name, such as `try String.fromUtf8 (bytes)` and
@@ -820,7 +822,8 @@ has its own tables, so its parser has to show it again before any program is cha
 - How `next ()` can hand out a large element for reading, without the `copy`
 - Handles, for graphs and objects that others also refer to
 - Maps, sets, files and the rest of a standard library
-- Characters, and going through a text
+- Characters: a `char` type, going through the characters of a text, and how to write the byte of a letter,
+  as in `text[0] == 'A'`
 - Threads
 - Calling C
 
