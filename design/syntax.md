@@ -272,10 +272,13 @@ It means the same as in C++: the condition is tested before each round, so a loo
 
 `for (const int64 value in values)` stays, for when the position does not matter.
 
+**Decided: a statement assigns once.** `=`, `+=`, `i++` and the like are statements and have no value, so
+there is no `a = b = 0`, no `if (a = b)` and no `values[i++] = x`. A reader never has to work out which
+change comes first. The header of a `for` is the one place with two: its start and its step. There is no
+`++i`, since it would do the same as `i++`.
+
 **Proposed:**
 
-- `i++` and `i--` are statements, or the last part of a `for`. They are not values, so there is no
-  `values[i++]`, and no `++i` that would do the same.
 - If the body does not change `i`, the prover knows by itself that `i` is never below its start, and the
   condition holds at the start of each round. So `values[i]` above needs no `invariant`. If the body
   changes `i`, it is a variable like any other.
@@ -426,7 +429,7 @@ lowest bits. `int64 (x)` converts and checks, as today.
 As today: `requires`, `ensures`, `invariant`, `fails only`, `never fails`, `never faults`, `forall` and
 `exists`.
 
-**Proposed:** `forall` and `exists` have the same parentheses as `for`:
+**Decided:** `forall` and `exists` have the same form as `for`:
 
 ```
 ensures forall (const int64 value in values) value <= result
