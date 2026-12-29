@@ -1,0 +1,10 @@
+required.lev:36:40: note: not proved: 'Required.half' requires value % 2 == 0
+required.lev:43:38: note: not proved: 'Required.half' requires value % 2 == 0
+required.lev:53:17: note: not proved: 'Box.set' requires i < this.values.length
+required.lev:75:26: note: not proved: 'Required.half' requires value % 2 == 0
+required.lev:95:9: note: not proved: this 'ensures' holds
+required.lev:95:37: note: not proved: 'Required.half' requires value % 2 == 0
+required.lev:97:63: note: not proved: 'Required.half' requires value % 2 == 0
+required.lev:108:39: note: not proved: 'Required.half' requires value % 2 == 0
+required.lev:143:25: note: not proved: 'Required.several' requires (x > 0 and (y > 0 or y == -1))
+required.lev: proved 31 of 40 checks; the program makes the other 9 when it runs

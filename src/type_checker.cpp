@@ -677,6 +677,16 @@ namespace levain
                                                       "'");
                         }
                     }
+                    const Node* contracts = function->node->firstChild->next->next->next;
+                    for (const Node* node = contracts->firstChild; node != nullptr;
+                         node = node->next)
+                    {
+                        if (node->kind == NodeKind::Requires)
+                        {
+                            fail (node, "nobody in the program calls 'main', so nobody can make "
+                                        "sure of this");
+                        }
+                    }
                     function->isMain = true;
                 }
             }

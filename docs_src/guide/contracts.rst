@@ -11,7 +11,8 @@ and the body.
    * - Clause
      - Meaning
    * - ``requires c``
-     - ``c`` is true at every call. The caller has to make sure of it.
+     - ``c`` is true at every call. The caller has to make sure of it. Where that is proved, the
+       call does not check it.
    * - ``ensures c``
      - ``c`` is true when the function returns. ``result`` is what it returns.
    * - ``invariant c``
@@ -23,8 +24,8 @@ and the body.
    * - ``never allocates``
      - The function, and what it calls, allocates no memory.
    * - ``never faults``
-     - No check in the function, or in what it calls, can fail. This needs
-       :doc:`proofs <proofs>`. Running out of memory or stack is not covered.
+     - No check in the function, or in what it calls, can fail, if the caller keeps what it
+       requires. This needs :doc:`proofs <proofs>`. Running out of memory or stack is not covered.
 
 In conditions
 -------------

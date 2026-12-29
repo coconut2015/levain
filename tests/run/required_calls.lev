@@ -1,0 +1,69 @@
+/// Calls that are proved skip the check of what is required, and the others do not. Both give the same.
+class Names
+{
+    String[] names
+
+    void rename (const int64 i, const String name)
+        requires i >= 0 and i < this.names.length
+        ensures this.names.length == old (this.names.length)
+    {
+        this.names[i] = name.byteLength > 5 ? "long" : "short"
+    }
+
+    const String longest () const
+        requires this.names.length > 0
+    {
+        String best = this.names[0]
+        for (const String name in this.names)
+        {
+            if (name.byteLength > best.byteLength)
+            {
+                best = name
+            }
+        }
+        return best
+    }
+}
+
+class Shelf
+{
+    Names names
+    const bool isOpen
+
+    Names& open ()
+        requires this.isOpen
+    {
+        return &this.names
+    }
+}
+
+class RequiredCalls
+{
+    static const int64 orZero (const int64? value, const int64 limit)
+        requires limit > 0
+    {
+        return value != null ? value : limit - limit
+    }
+
+    static void changeAt (Names names, const int64 i)
+    {
+        names.rename (i: i, name: String.concat ("at ", "it"))
+        print (names.longest ())
+    }
+
+    static void main ()
+    {
+        Names names = Names (names: [String.concat ("a", "b"), "c", "d"])
+        names.rename (i: 1, name: names.longest ())
+        print (names.names[1], names.longest ())
+        print (RequiredCalls.orZero (value: null, limit: 1), RequiredCalls.orZero (value: 7, limit: 2))
+        Shelf shelf = Shelf (names: copy (names), isOpen: true)
+        shelf.open ().rename (i: 0, name: "in the shelf")
+        print (shelf.names.longest (), names.longest ())
+        for (int64 i = 0; i < 4; ++i)
+        {
+            RequiredCalls.changeAt (names: &names, i: i)
+        }
+        print ("never")
+    }
+}

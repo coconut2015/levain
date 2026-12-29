@@ -1,0 +1,41 @@
+/// A call that is not proved can stop its caller, and not the function that is called.
+class RequiredFaults
+{
+    static const int64 half (const int64 value)
+        requires value % 2 == 0
+        never faults
+    {
+        return value / 2
+    }
+
+    static const int64 good ()
+        never faults
+    {
+        return RequiredFaults.half (4)
+    }
+
+    static const int64 wrong (const int64 x)
+        never faults
+    {
+        return RequiredFaults.half (x)
+    }
+
+    static const int64 through (const int64 x)
+        never faults
+    {
+        return RequiredFaults.wrong (x)
+    }
+
+    /// To check what this requires can already stop it.
+    static const int64 first (const int64[] values)
+        requires values[0] > 0
+        never faults
+    {
+        return 1
+    }
+
+    static void main ()
+    {
+        print (RequiredFaults.good (), RequiredFaults.through (2), RequiredFaults.first ([1]))
+    }
+}

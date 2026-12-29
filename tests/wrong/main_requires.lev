@@ -1,0 +1,14 @@
+/// Nobody calls 'main', so nobody can make sure of what it requires.
+class MainRequires
+{
+    static const int64 zero ()
+    {
+        return 0
+    }
+
+    static void main ()
+        requires MainRequires.zero () == 0
+    {
+        print (1)
+    }
+}

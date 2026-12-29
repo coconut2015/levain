@@ -122,6 +122,12 @@ namespace levain
             std::vector<Question> m_questions;
             std::map<const Node*, std::vector<std::size_t>> m_checks; // the questions of each node
             std::set<const Node*> m_unclear; // nodes with a check that cannot even be asked
+
+            typedef std::pair<const Node*, const Node*> Required; // a call, and what it has to keep
+
+            std::map<Required, std::vector<std::size_t>> m_required; // the questions of each
+            std::set<Required> m_unclearRequired;
+            std::set<Required> m_unprovedRequired;
             std::map<std::string, std::string> m_literals;
             std::set<std::string> m_declared;
             int m_unique = 0;
@@ -1394,9 +1400,9 @@ namespace levain
                     for (const Node* contract = getContracts (node->symbol)->firstChild;
                          contract != nullptr; contract = contract->next)
                     {
-                        if (contract->kind == NodeKind::Requires)
+                        if (contract->kind == NodeKind::Requires && !m_isQuiet)
                         {
-                            giveUp (contract);
+                            m_unclearRequired.insert ({node, contract});
                         }
                     }
                 }
@@ -1992,7 +1998,7 @@ namespace levain
                 }
                 if (!m_isQuiet)
                 {
-                    checkRequires (function, inside);
+                    checkRequires (node, inside);
                 }
 
                 std::string result = "true"; // of a function that returns nothing
@@ -2090,10 +2096,10 @@ namespace levain
             }
 
             void
-            checkRequires (const Symbol* function, const Environment& inside)
+            checkRequires (const Node* call, const Environment& inside)
             {
                 std::vector<std::pair<std::string, std::string>> watched = getWatched ();
-                for (const Node* node = getContracts (function)->firstChild; node != nullptr;
+                for (const Node* node = getContracts (call->symbol)->firstChild; node != nullptr;
                      node = node->next)
                 {
                     if (node->kind != NodeKind::Requires)
@@ -2103,10 +2109,10 @@ namespace levain
                     std::string condition = evaluateInside (node->firstChild, inside, inside, "");
                     if (condition.empty ())
                     {
-                        m_unclear.insert (node);
+                        m_unclearRequired.insert ({call, node});
                         continue;
                     }
-                    m_checks[node].push_back (m_questions.size ());
+                    m_required[{call, node}].push_back (m_questions.size ());
                     m_questions.push_back (Question{node, m_state.facts, condition, watched});
                     addFact (condition);
                 }
@@ -2724,19 +2730,8 @@ namespace levain
             {
                 for (const auto& [node, questions] : m_checks)
                 {
-                    bool isProved = m_unclear.count (node) == 0;
                     std::string example;
-                    for (std::size_t question : questions)
-                    {
-                        if (!m_answers[question].isProved)
-                        {
-                            isProved = false;
-                            if (example.empty ())
-                            {
-                                example = m_answers[question].example;
-                            }
-                        }
-                    }
+                    bool isProved = areProved (questions, example) && m_unclear.count (node) == 0;
                     const_cast<Node*> (node)->isProved = isProved;
                     if (isProved)
                     {
@@ -2754,6 +2749,7 @@ namespace levain
                         addUnproved (node, "");
                     }
                 }
+                markRequired ();
                 std::sort (m_program.unproved.begin (), m_program.unproved.end (),
                            [] (const Diagnostic& a, const Diagnostic& b)
                            {
@@ -2762,10 +2758,69 @@ namespace levain
                            });
             }
 
+            /** Whether all of these are proved, and an example if one is not. */
+            bool
+            areProved (const std::vector<std::size_t>& questions, std::string& example) const
+            {
+                bool result = true;
+                for (std::size_t question : questions)
+                {
+                    if (!m_answers[question].isProved)
+                    {
+                        result = false;
+                        example = example.empty () ? m_answers[question].example : example;
+                    }
+                }
+                return result;
+            }
+
+            /** Each call decides for itself, so one that is not proved costs the others nothing. */
+            void
+            markRequired ()
+            {
+                for (const auto& [required, questions] : m_required)
+                {
+                    const_cast<Node*> (required.first)->keepsRequired = true;
+                }
+                for (const auto& [required, questions] : m_required)
+                {
+                    std::string example;
+                    if (areProved (questions, example) && m_unclearRequired.count (required) == 0)
+                    {
+                        ++m_program.provedCount;
+                        continue;
+                    }
+                    const_cast<Node*> (required.first)->keepsRequired = false;
+                    m_unprovedRequired.insert (required);
+                    addUnproved (required.first, example, describe (required));
+                }
+                for (const Required& required : m_unclearRequired)
+                {
+                    const_cast<Node*> (required.first)->keepsRequired = false;
+                    m_unprovedRequired.insert (required);
+                    if (m_required.count (required) == 0)
+                    {
+                        addUnproved (required.first, "", describe (required));
+                    }
+                }
+            }
+
+            std::string
+            describe (const Required& required) const
+            {
+                return "not proved: '" + required.first->symbol->name + "' " +
+                       m_program.getSourceLine (required.second);
+            }
+
             void
             addUnproved (const Node* node, const std::string& example)
             {
-                std::string message = describe (node);
+                addUnproved (node, example, describe (node));
+            }
+
+            void
+            addUnproved (const Node* node, const std::string& example, std::string message)
+            {
                 if (!example.empty ())
                 {
                     message += "\n    it could fail with " + example;
@@ -2819,7 +2874,6 @@ namespace levain
             {
                 switch (node->kind)
                 {
-                    case NodeKind::Requires:
                     case NodeKind::Ensures:
                     case NodeKind::Invariant:
                     case NodeKind::Index:
@@ -2848,8 +2902,6 @@ namespace levain
             {
                 switch (node->kind)
                 {
-                    case NodeKind::Requires:
-                        return "not proved for every call: this 'requires' holds";
                     case NodeKind::Ensures:
                         return "not proved: this 'ensures' holds";
                     case NodeKind::Invariant:
@@ -2933,6 +2985,20 @@ namespace levain
                     return "line " + std::to_string (node->lexeme.line) + ", " + describe (node);
                 }
                 const Symbol* called = getCalled (node);
+                if (called != nullptr && node->kind == NodeKind::Call && !node->keepsRequired)
+                {
+                    for (const Node* contract = getContracts (called)->firstChild;
+                         contract != nullptr; contract = contract->next)
+                    {
+                        // one that was never asked about cannot be reached
+                        Required required (node, contract);
+                        if (m_unprovedRequired.count (required) != 0)
+                        {
+                            return "line " + std::to_string (node->lexeme.line) + ", " +
+                                   describe (required);
+                        }
+                    }
+                }
                 if (called != nullptr && !called->facts.fault.empty () &&
                     !(m_skipsUnknown && called->facts.fault == UNKNOWN))
                 {
@@ -3055,9 +3121,11 @@ namespace levain
             void
             keepIfNoticed (const Node* node)
             {
-                if (node->isProved && (!findFault (node->firstChild).empty () ||
-                                       findAllocation (node->firstChild) != nullptr ||
-                                       mayNotEnd (node->firstChild)))
+                // what is required is proved for each call, and not here
+                bool isProved = node->isProved || node->kind == NodeKind::Requires;
+                if (isProved &&
+                    (!findFault (node->firstChild).empty () ||
+                     findAllocation (node->firstChild) != nullptr || mayNotEnd (node->firstChild)))
                 {
                     const_cast<Node*> (node)->mustRun = true;
                 }

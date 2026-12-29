@@ -1,0 +1,8 @@
+short short
+0 7
+short short
+short
+short
+short
+required_calls.lev:7: fault: this does not hold: requires i >= 0 and i < this.names.length
+exit code 1

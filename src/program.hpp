@@ -223,6 +223,12 @@ namespace levain
             return m_tree;
         }
 
+        /**
+         * The text of the line where something is, for messages. If a bracket is still open at its
+         * end, the next lines belong to it.
+         */
+        std::string getSourceLine (const Node* node) const;
+
         /** Constants in the order of the source. */
         std::vector<Symbol*> constants;
         /** Classes, each after those that it contains. */

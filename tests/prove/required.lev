@@ -1,0 +1,172 @@
+/// Each call shows for itself that it keeps what a function requires.
+class Box
+{
+    int64[] values
+    const Box[] others
+
+    const Box& first () const
+        requires this.others.length > 0
+    {
+        return this.others[0]
+    }
+
+    void set (const int64 i, const int64 value)
+        requires i >= 0
+        requires i < this.values.length
+        never faults
+    {
+        this.values[i] = value
+    }
+}
+
+class Required
+{
+    static const int64 half (const int64 value)
+        requires value % 2 == 0
+        ensures result * 2 == value
+        never faults
+    {
+        return value / 2
+    }
+
+    /// One call is proved and the other one is not. That does not change what 'half' promises.
+    static const int64 both (const int64 x)
+    {
+        const int64 good = Required.half (4)
+        const int64 unknown = Required.half (x)
+        return good - Required.half (4) + unknown % 2
+    }
+
+    /// After a call, what it requires is known.
+    static const int64 twice (const int64 x)
+    {
+        const int64 first = Required.half (x)
+        const int64 second = Required.half (x)
+        return first % 2 + second % 2
+    }
+
+    /// Only the second condition is not proved.
+    static void setAll (Box box, const int64 end)
+    {
+        for (int64 i = 0; i < end; ++i)
+        {
+            box.set (i: i, value: 1)
+        }
+    }
+
+    static void setRight (Box box)
+        never faults
+    {
+        const int64 end = box.values.length
+        for (int64 i = 0; i < end; ++i)
+            invariant end == box.values.length
+        {
+            box.set (i: i, value: 1)
+        }
+    }
+
+    /// The first round is right, and later ones are not.
+    static void halves (const int64 start)
+        requires start == 64
+    {
+        int64 x = start
+        for (int64 i = 0; i < 9; ++i)
+        {
+            x = Required.half (x)
+        }
+        print (x)
+    }
+
+    /// It calls itself with what it requires.
+    static const int64 down (const int64 n)
+        requires n >= 0
+        never faults
+    {
+        if (n == 0)
+        {
+            return 0
+        }
+        return Required.down (n - 1)
+    }
+
+    static const bool inside (const int64[] values)
+        requires values.length > 2
+        ensures Required.half (4) == 2
+        ensures result == (Required.half (values[0]) > 0)
+    {
+        return forall (const int64 value in values) (Required.half (value) > 0)
+    }
+
+    static const bool shortCut (const int64 x)
+        never faults
+    {
+        return x % 2 == 0 and Required.half (x) > 3
+    }
+
+    static const bool noShortCut (const int64 x)
+    {
+        return x % 2 == 0 or Required.half (x) > 3
+    }
+
+    static const int64 firstOf (const Box box)
+        requires box.others.length > 1
+        never faults
+    {
+        return box.first ().values.length
+    }
+
+    /// The step of this loop, and what comes after 'return', can never be reached.
+    static const int64 unreachable (const int64 x)
+        never faults
+    {
+        for (int64 i = 0; i < 1; i = Required.half (i))
+        {
+            if (x > 0)
+            {
+                break
+            }
+            return 1
+        }
+        return 0
+    }
+
+    static const int64 several (const int64 x, const int64 y)
+        requires (x > 0 // the note shows all lines
+            and (y > 0
+                or y == -1))
+    {
+        return x
+    }
+
+    static const int64 callsSeveral (const int64 y)
+    {
+        return Required.several (x: 1, y: y)
+    }
+}
+
+@error
+class Boom
+{
+}
+
+/// Nothing is asked about the 'ensures' of a function that never returns, also not by its callers.
+class NeverReturns
+{
+    static const int64 alwaysFails (const int64[] values)
+        ensures Required.half (4) == 2 and (forall (const int64 v in values) (values.capacity >= 0))
+    {
+        fail Boom ()
+    }
+
+    static void caller (const int64[] values)
+    {
+        try
+        {
+            const int64 x = try NeverReturns.alwaysFails (values)
+            print (x)
+        }
+        catch (const Boom error)
+        {
+        }
+    }
+}
