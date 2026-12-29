@@ -178,13 +178,16 @@ namespace levain
             void
             attempt (Action action)
             {
+                std::set<Symbol*> present = m_present;
                 try
                 {
                     action ();
                 }
                 catch (const Mistake&)
                 {
-                    // it is reported; go on with the next one
+                    // it is reported; go on with the next one, without what only a part of this one
+                    // knew
+                    m_present = std::move (present);
                 }
             }
 
@@ -2245,13 +2248,21 @@ namespace levain
                 }
                 else
                 {
-                    // a literal takes the type of the other side
-                    bool isSwapped = isLiteral (first) && !isLiteral (second);
+                    // a literal takes the type of the other side, and so does 'null'
+                    bool isSwapped = first->kind == NodeKind::None ||
+                                     (isLiteral (first) && !isLiteral (second) &&
+                                      second->kind != NodeKind::None);
                     addPresent (node->firstChild, !isSwapped);
                     type = infer (isSwapped ? second : first, hint);
                     m_present = present;
                     addPresent (node->firstChild, isSwapped);
-                    const Type* other = infer (isSwapped ? first : second, type);
+                    Node* last = isSwapped ? first : second;
+                    if (last->kind == NodeKind::None && isPlain (type) && type != m_none &&
+                        type != m_nothing && !type->is (TypeKind::Optional))
+                    {
+                        type = m_program.getOptional (type);
+                    }
+                    const Type* other = infer (last, type);
                     requireSame (isSwapped ? other : type, isSwapped ? type : other, node);
                 }
                 m_present = present;

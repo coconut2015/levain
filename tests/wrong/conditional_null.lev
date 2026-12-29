@@ -1,0 +1,12 @@
+/// A mistake in one side of `?:` does not make the check for `null` count after it.
+class ConditionalNull
+{
+    static void main ()
+    {
+        const int64? x = null
+        const int64 bad = x != null ? 1 + "a" : 0
+        const int64 y = x
+        const bool isBoth = (y > 0 ? null : null) == null
+        print (bad, y, isBoth)
+    }
+}
