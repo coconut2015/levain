@@ -16,7 +16,8 @@ The functions of a type have pages of their own: :doc:`../library/string`,
    * - ``print (a, b, ...)``
      - Writes numbers, text and bools with spaces between them, and a new line
    * - ``int64 (x)``, ``float32 (x)``, ``bfloat16 (x)``, ...
-     - Converts a number. It is a fault if it does not fit.
+     - Converts a number. It is a fault if an integer does not fit. What is after the point is
+       dropped. For a floating point type, the result is rounded, and infinite if it is too large.
    * - ``int8.truncate (x)``, ...
      - The lowest bits of an integer
    * - ``int64.wrappingAdd (a, b)``, ...

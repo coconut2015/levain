@@ -1,6 +1,7 @@
 // float16 and bfloat16 have to give the exact result, rounded once. This compares them with a
 // calculation in whole numbers, and with _Float16 where the C++ compiler has it.
 
+#include <algorithm>
 #include <cstdio>
 #include <levain_float.hpp>
 #include <random>
@@ -20,27 +21,37 @@ namespace
         }
     }
 
-    /** value * 2^exponent, rounded to the nearest number with so many digits. It is a normal one.
+    /**
+     * The bits of value * 2^exponent, rounded to the nearest number of a type. 'lowest' is the
+     * exponent of the first number that has all digits; below it, the steps do not get smaller.
      */
-    double
-    nearest (Whole value, int exponent, int digits, bool isMore = false)
+    unsigned
+    nearest (Whole value, int exponent, int fraction, int lowest, bool isNegative)
     {
-        bool isNegative = value < 0;
-        Whole size = isNegative ? -value : value;
-        int shift = 0;
-        while ((size >> shift) >> digits != 0)
+        Whole size = value < 0 ? -value : value;
+        int top = 0; // the place of the first digit
+        while (size >> top > 1)
         {
-            ++shift;
+            ++top;
         }
-        Whole kept = size >> shift;
-        Whole rest = size - (kept << shift);
-        Whole half = shift == 0 ? 0 : Whole (1) << (shift - 1);
-        if (shift != 0 && (rest > half || (rest == half && (isMore || (kept & 1) != 0))))
+        // the distance between two numbers of the type is 2 to the power of this
+        int step = std::max (top + exponent, lowest) - fraction;
+        int shift = step - exponent;
+        if (size == 0 || shift > top + 1)
         {
-            ++kept;
+            return isNegative ? 0x8000 : 0; // less than half of the smallest number
         }
-        double result = std::ldexp (double (kept), shift + exponent);
-        return isNegative ? -result : result;
+        Whole kept = shift > 0 ? size >> shift : size << -shift;
+        if (shift > 0)
+        {
+            Whole rest = size - (kept << shift);
+            Whole half = Whole (1) << (shift - 1);
+            kept += rest > half || (rest == half && (kept & 1) != 0) ? 1 : 0;
+        }
+        unsigned infinite = 0x7fffu >> fraction << fraction;
+        // the first digit is not stored, so it adds 1 to the exponent
+        unsigned bits = (unsigned (step - lowest + fraction) << fraction) + unsigned (kept);
+        return std::min (bits, infinite) | (isNegative ? 0x8000 : 0);
     }
 
     template <class Small>
@@ -80,50 +91,65 @@ namespace
         expect (double (Small (std::nextafter (end, 0.0))) == most, "the largest", end, 0, 0);
 
         std::mt19937_64 random (1);
-        auto pick = [&] (int range, Whole& whole)
+        int range = 12;
+        int scale = 0;
+        auto pick = [&] (Whole& whole, int exponent)
         {
-            int size = int (random () % (1u << digits));
-            int exponent = int (random () % unsigned (range));
-            whole = (random () & 1) != 0 ? -(Whole (size) << exponent) : Whole (size) << exponent;
-            return Small (std::ldexp (double (whole), -8));
+            whole = Whole (random () % (1u << (fraction + 1))) << (random () % unsigned (range));
+            whole = (random () & 1) != 0 ? -whole : whole;
+            return Small (std::ldexp (double (whole), exponent));
         };
-        auto isExact = [&] (const char* what, Small result, Whole value, int exponent, Small a,
-                            Small b, Small c)
+        auto isExact = [&] (const char* what, Small result, Whole value, int exponent,
+                            bool isNegative, Small a, Small b, Small c)
         {
-            double wanted = nearest (value, exponent, digits);
-            double most = std::ldexp (2.0, -lowest + 1) / 2;
-            bool isNormal =
-                std::fabs (wanted) >= std::ldexp (1.0, lowest) && std::fabs (wanted) < most;
-            if (isNormal)
-            {
-                expect (double (result) == wanted, what, double (a), double (b), double (c));
-            }
+            unsigned wanted = nearest (value, exponent, fraction, lowest, isNegative);
+            expect (result.getBits () == wanted, what, double (a), double (b), double (c));
         };
+        // from the smallest numbers, which have fewer digits, to those that are too large
+        const int scales[] = {lowest - fraction, (lowest - fraction) / 2, -8, -lowest - 10};
         for (int i = 0; i < 3000000; ++i)
         {
-            Whole wholeA, wholeB, wholeC;
-            Small a = pick (i % 2 == 0 ? 4 : 12, wholeA);
-            Small b = pick (i % 2 == 0 ? 4 : 12, wholeB);
-            Small c = pick (i % 2 == 0 ? 6 : 12, wholeC);
-            isExact ("+", a + b, wholeA + wholeB, -8, a, b, c);
-            isExact ("-", a - b, wholeA - wholeB, -8, a, b, c);
-            isExact ("*", a * b, wholeA * wholeB, -16, a, b, c);
-            isExact ("multiplyAdd", multiplyAdd (a, b, c), wholeA * wholeB + (wholeC << 8), -16, a,
-                     b, c);
-            if (wholeB != 0)
+            range = i % 2 == 0 ? 4 : 11;
+            scale = scales[i / 2 % 4];
+            Whole wholeA, wholeB, wholeC, wholeD;
+            Small a = pick (wholeA, scale);
+            Small b = pick (wholeB, scale);
+            Small c = pick (wholeC, scale);
+            int other = fraction == 7 && i % 3 == 0 ? -30 : -8;
+            Small d = pick (wholeD, other);
+            if (a.isInfinite () || b.isInfinite () || c.isInfinite ())
             {
-                // 40 more digits than needed, and one that tells if there is a rest
-                Whole left = wholeA << 60;
-                Whole result = left / wholeB * 2;
-                result += left % wholeB == 0 ? 0 : (wholeA < 0) == (wholeB < 0) ? 1 : -1;
-                isExact ("/", a / b, result, -61, a, b, c);
+                continue;
+            }
+            isExact ("+", a + b, wholeA + wholeB, scale, wholeA + wholeB < 0, a, b, c);
+            isExact ("-", a - b, wholeA - wholeB, scale, wholeA - wholeB < 0, a, b, c);
+            bool isNegative = std::signbit (double (a)) != std::signbit (double (b));
+            isExact ("*", a * b, wholeA * wholeB, 2 * scale, isNegative, a, b, c);
+            isExact ("*", a * d, wholeA * wholeD, scale + other,
+                     std::signbit (double (a)) != std::signbit (double (d)), a, d, c);
+            if (scale > -80 && scale < 80)
+            {
+                Whole sum = scale < 0 ? wholeA * wholeB + wholeC * (Whole (1) << -scale)
+                                      : wholeA * wholeB * (Whole (1) << scale) + wholeC;
+                isExact ("multiplyAdd", multiplyAdd (a, b, c), sum, scale < 0 ? 2 * scale : scale,
+                         sum < 0, a, b, c);
+            }
+            if (wholeD != 0)
+            {
+                // many more digits than needed, and one that tells if there is a rest
+                Whole left = wholeA * (Whole (1) << 60);
+                Whole result = left / wholeD * 2;
+                bool isOther = (wholeA < 0) != (wholeD < 0);
+                result += left % wholeD == 0 ? 0 : isOther ? -1 : 1;
+                isExact ("/", a / d, result, scale - other - 61,
+                         std::signbit (double (a)) != std::signbit (double (d)), a, d, c);
             }
             // a sum where the smaller part is far below what a 'double' keeps
-            if (fraction == 7)
+            if (fraction == 7 && scale == -8)
             {
                 Small tiny (std::ldexp (double (c), -90));
                 double product = double (a) * double (b);
-                double wanted = nearest (wholeA * wholeB, -16, digits);
+                double wanted = double (Small (product));
                 double rest = product - wanted;
                 double step = std::fabs (wanted) * std::ldexp (1.0, -digits);
                 Small sum = multiplyAdd (a, b, tiny);
@@ -146,10 +172,15 @@ namespace
                 }
             }
             std::int64_t large = std::int64_t (random ()) >> (random () % 63);
-            isExact ("int64", Small (large), Whole (large), 0, a, b, c);
+            isExact ("int64", Small (large), Whole (large), 0, large < 0, a, b, c);
             std::uint64_t positive = random () >> (random () % 63);
-            isExact ("uint64", Small (positive), Whole (positive), 0, a, b, c);
+            isExact ("uint64", Small (positive), Whole (positive), 0, false, a, b, c);
         }
+        Small zero (0.0);
+        expect (std::signbit (double (-zero + -zero)), "-0 + -0", 0, 0, 0);
+        expect (!std::signbit (double (zero - zero)), "0 - 0", 0, 0, 0);
+        expect (std::signbit (double (multiplyAdd (-zero, Small (1), -zero))), "-0 * 1 + -0", 0, 0,
+                0);
         // numbers that are the middle of two, but for the last bit
         for (int i = digits + 1; i < 64; ++i)
         {
@@ -157,7 +188,7 @@ namespace
             {
                 std::uint64_t value = ((std::uint64_t (1) << digits) + 1) << (i - digits - 1);
                 value += i > digits + 1 ? more : 0;
-                isExact ("the middle as uint64", Small (value), Whole (value), 0, Small (0),
+                isExact ("the middle as uint64", Small (value), Whole (value), 0, false, Small (0),
                          Small (0), Small (0));
             }
         }
@@ -170,7 +201,9 @@ namespace
         std::mt19937_64 random (2);
         auto isSame = [] (lv::Float16 result, _Float16 wanted)
         {
-            return double (result) == double (wanted) || (wanted != wanted && result != result);
+            return (double (result) == double (wanted) &&
+                    std::signbit (double (result)) == std::signbit (double (wanted))) ||
+                   (wanted != wanted && result != result);
         };
         for (int i = 0; i < 10000000; ++i)
         {

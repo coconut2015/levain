@@ -3,6 +3,7 @@
 true 0.100098 0.0999756 0.100098
 true false true
 65504 65504 inf false inf
+-128 0 127
 -3 1000 65504
 -0.000244141 0 1.29688
 true false true -0.25

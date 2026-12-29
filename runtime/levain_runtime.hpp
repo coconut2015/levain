@@ -1444,8 +1444,8 @@ namespace lv
         {
             // 2 to the power of the bits is exact, but the largest integer may not be
             From end = From (2) * From (std::numeric_limits<To>::max () / 2 + 1);
-            bool fits = std::is_signed<To>::value ? value >= -end && value < end
-                                                  : value > From (-1) && value < end;
+            value = std::trunc (value); // what is after the point does not count
+            bool fits = value >= (std::is_signed<To>::value ? -end : From (0)) && value < end;
             if (!fits)
             {
                 fault (line, "the number does not fit into the type");
