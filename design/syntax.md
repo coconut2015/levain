@@ -85,7 +85,7 @@ other name with a capital first is a type, as `T` and `Account`.
 
 ## 2. Types
 
-**Proposed:**
+**Decided:** names that say what they are, as in C++.
 
 | Today | New |
 |---|---|
@@ -94,6 +94,8 @@ other name with a capital first is a type, as `T` and `Account`.
 | `str` | `String` |
 | `bool`, `T?`, `none` | the same |
 | `[T]` | `T[]` |
+
+**Proposed:**
 
 - **The type comes first**, also for fields, parameters and results: `int64 total`, `Account[]
   accounts`.
