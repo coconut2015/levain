@@ -1443,6 +1443,23 @@ for const (const Function function in type.functions)
 
 `for const` writes its body once for each, so a call of `function` is a direct call.
 
+### No reflection when the program runs
+
+**Decided, at least for now.** Classes, fields and annotations can only be read when compiling.
+
+| What reflection would do | What it would break |
+|---|---|
+| Call a function by a name in a text | Which errors a call can raise, what it changes, and whether its `requires` holds would be unknown. The prover would have to give up at each such call, and `levain query callers` would miss it. |
+| Change a field by its name | `const`, one owner for arrays that change, and the proofs, which treat objects as plain values |
+| See what is private | `public`, and with it the promise that a private change checks no other module again |
+| Keep names and types in the executable | A cost for programs that never use it |
+
+`for const` covers what it is mostly used for: JSON, tables of a database, tests, and parsers. It cannot load
+classes that nobody knew when compiling.
+
+It can be looked at again when somebody needs such classes. A list that only names the public classes and
+fields of the program, without calling or changing anything, would break none of the rules above.
+
 ### The goal: CookCC in Levain
 
 This part is good enough when a parser generator like CookCC can be a module, and this works:
