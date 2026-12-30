@@ -292,8 +292,9 @@ error: there is no such element: index 7, length 2
 
 - **Each call is a line of its own, with function, file and line**, the innermost first, so that a tool can read it. The
   names are those of Levain, and `levain query` takes them as they are.
-- **It is collected where the check fails or the `throw` is**, before anything is left, since the calls are gone later. If
-  something throws the same exception again, it keeps the trace and the place that it has, or has none.
+- **It is collected where the check fails or the `throw` is**, before anything is left, since the calls are gone later.
+  If a `catch` throws the exception again that it caught, that one keeps its place and its trace, or has none. Each
+  other `throw` is a new one, also if a variable with the same exception was thrown before.
 - **For C++** it is where the exception of Levain is made there. One that Levain does not know, such as
   `std::bad_alloc`, is only seen at the border, so the border is its place, and the trace starts there.
 - It is a list of the last 32 calls. Names and lines are looked up when it is written. In a release build they are in a file
@@ -309,8 +310,9 @@ error: there is no such element: index 7, length 2
   first, at most eight, in a list of their own.
 - **A compiled library follows the setting of the program.** It gets it with the context. The trace goes over the border
   next to the error or exception, in both directions, and stays with it if it is thrown again. What a library must not
-  tell is taken out before: calls of its private functions are one line, with the public function that was called and a
-  number for its maker, as in [modules.md](modules.md).
+  tell is never written, also not by the library itself: calls of its private functions are one line, with the public
+  function that was called and a number for its maker, as in [modules.md](modules.md). That goes for the place of a
+  `throw`, for the start of a task, and for lines without names too.
 
 ### Writing it
 
@@ -339,11 +341,14 @@ static void handle (const Request request)
   known when the program is compiled, so it costs nothing.
 - **The runtime writes the trace, piece by piece**, to the error output or to the file of a log. No code in Levain ever
   gets it as a text, nor its length, nor whether it could be written. That goes for `system` too. A format or a
-  destination that a program has written gets all but the trace. Another library for logs calls `printTrace ()`.
+  destination that a program has written gets all but the trace. Another library for logs calls `printTrace ()`. **If a
+  log cannot be written, the program does not learn that from `Log`**, for any message. Otherwise a disk that a longer
+  trace has filled would change what the program does.
 - Both functions print. So they follow the rules for `print`, whatever the setting is: a function that only answers
   something cannot call them, and neither can a contract.
-- `printTrace ()` can stand in a `lock` block, as `print` can. `Log` can wait for a file or the network, so it cannot,
-  whatever its configuration says. The design of the library may find a way that never waits.
+- `printTrace ()` can stand in a `lock` block, as `print` can. It reads no file there: if the names are not in memory
+  yet, it writes the build and the position. `Log` can wait for a file or the network, so it cannot, whatever its
+  configuration says. The design of the library may find a way that never waits.
 - An error or exception that nobody catches prints its trace by itself, after the message.
 - The message stays as it is. The trace is written apart from it, and tests do not compare it.
 
