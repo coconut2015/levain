@@ -102,8 +102,13 @@ set_tests_properties (test/command PROPERTIES TIMEOUT 200)
 add_test (NAME module/query COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/query.sh" $<TARGET_FILE:levain>)
 set_tests_properties (module/query PROPERTIES TIMEOUT 200)
 
-# the colors of the documentation, for each word of the language
-add_test (NAME docs/highlighter COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/highlighter.sh" "${PROJECT_SOURCE_DIR}")
+# the colors of the documentation, for each word of the language; this needs Python with Pygments
+find_package (Python3 COMPONENTS Interpreter)
+if (Python3_Interpreter_FOUND)
+    add_test (NAME docs/highlighter COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/highlighter.py"
+              "${PROJECT_SOURCE_DIR}")
+    set_tests_properties (docs/highlighter PROPERTIES SKIP_RETURN_CODE 77)
+endif ()
 
 # modules from Git
 add_test (NAME module/git COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/git_dependencies.sh" $<TARGET_FILE:levain>)

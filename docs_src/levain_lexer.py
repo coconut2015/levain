@@ -1,6 +1,6 @@
-"""Colors for Levain. The test 'highlighter' compares the words with those of the compiler."""
+"""Colors for Levain. tests/highlighter.py checks that each word of the compiler has one."""
 
-from pygments.lexer import RegexLexer, bygroups, words
+from pygments.lexer import RegexLexer, bygroups, include, words
 from pygments.token import Comment, Keyword, Name, Number, Operator, Punctuation, String, Text
 
 CONTRACT_WORDS = (
@@ -33,7 +33,9 @@ class LevainLexer(RegexLexer):
             (r'\s+', Text),
             (r'///.*', String.Doc),
             (r'//.*', Comment.Single),
-            (r'@\w+', Name.Decorator),
+            (r'@[ \t]*asm\b', Name.Decorator, 'before-assembly'),
+            (r'@[ \t]*\w+', Name.Decorator),
+            (r'@', Punctuation),
             (r'"(\\.|[^"\\\n])*"', String),
             (r'(import)([ \t]+)([\w:/]+)', bygroups(Keyword, Text, Name.Namespace)),
             (words(CONTRACT_WORDS, prefix=r'\b', suffix=r'\b'), Keyword.Declaration),
@@ -42,12 +44,23 @@ class LevainLexer(RegexLexer):
             (words(TYPES, prefix=r'\b', suffix=r'\b'), Keyword.Type),
             (r'\d+(KB|MB|GB|ms|s)\b', Number),
             (r'0x[0-9a-fA-F_]+|\d[\d_]*(\.\d[\d_]*)?', Number),
-            # as in the compiler, the letters of a name tell what it is
+            # as in the compiler, the letters tell types and constants from other names
             (r'[A-Z][A-Z0-9_]+\b', Name.Constant),
             (r'[A-Z]\w*', Name.Class),
-            (r'[a-z]\w*(?= ?\()', Name.Function),
+            (r'[a-z]\w*(?=[ \t]*\()', Name.Function),
             (r'\w+', Name),
-            (r'[-+*/%=<>!&|^~]+', Operator),
+            # one at a time, so that '++//' ends with a comment
+            (r'<<=|>>=|=>|\+\+|--|<<|>>|[-+*/%=<>!&|^]=|[-+*/%=<>!&|^~]', Operator),
             (r'[\[\](){}:;,.?]', Punctuation),
+        ],
+        # from '@asm' to the brace on a line of its own
+        'before-assembly': [
+            (r'\{[ \t]*\n', Punctuation, ('#pop', 'assembly')),
+            include('root'),
+        ],
+        'assembly': [
+            (r'[ \t]*\}', Punctuation, '#pop'),
+            (r'.*\n', Text),
+            (r'.+', Text),
         ],
     }
