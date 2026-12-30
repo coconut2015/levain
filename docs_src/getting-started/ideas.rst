@@ -54,6 +54,27 @@ They stand on classes and functions, and also on **blocks and loops**:
 - *Planned:* inheritance is possible too, for the cases that need it, such as the
   widgets of a user interface.
 
+No reflection
+-------------
+
+A running program cannot look at its own classes, or call a function by a name that it has as a text. At
+least for now, since each reason below is one that Levain is built on:
+
+- **Every call has to be known.** The prover, the errors that a function can raise and ``levain query``
+  all depend on knowing who calls what. A call by name could be a call of anything.
+- **The rules have to hold everywhere.** With reflection, code could change what is ``const`` and reach
+  what is not ``public``.
+- **It costs something in each program.** The names and types of all classes would have to be in the
+  executable, and the C++ compiler could leave nothing out.
+- **AI does not need it.** Much of what reflection does in Java is to save writing code that is always
+  the same. AI writes that code, and everybody can read it.
+
+*Planned:* a library such as one for JSON can go through the fields of a class and their annotations
+**when compiling**. What comes out are normal calls, which are checked and proved like all others.
+
+What this gives up is loading classes that nobody knew when the program was compiled, and asking for
+their functions. Whoever needs plugins like that would have to agree on an interface first.
+
 Closing without destructors
 ---------------------------
 

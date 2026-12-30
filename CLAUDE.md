@@ -75,6 +75,7 @@ After them:
 1. Proved specialization (`specialize sum<int32>` with `proves same_as sum`)
 2. Going over a context limit as an error that can be caught
 3. Tasks that share nothing: each has its own context, and sending a value hands over its memory
-4. Platform settings (`@config`, `@when`) and `@asm`, which are parsed but not supported
+4. Configurations of a module (`design/modules.md`) in place of `@config` and `@when`, and `@asm`. All three are parsed
+   but not supported
 
 Not designed yet: changing cyclic data safely.

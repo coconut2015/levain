@@ -305,7 +305,7 @@ money = { path = "../money" }
 table = { git = "https://example.com/table", commit = "5a867fa7...", hash = "sha256:..." }
 
 # 2.4 changed how rates are rounded, so stay here until that is checked
-rates = { library = "vendor/rates", hash = "sha256:..." }
+rates = { library = "vendor/rates-docker.so", hash = "sha256:..." }
 ```
 
 A repository with several modules has several module files, which name each other with `path`.
@@ -400,6 +400,71 @@ check but without proofs:
 - The runtime is compiled once, as a precompiled header. Without it each group would take twice as long.
 - Objects are in `build/objects`, with a hash in their names. Two builds at once do not disturb each other.
 
+### Configurations
+
+A module can be built in several ways: for a container, for Windows, for a small device, for a cluster. Each way is a
+**configuration**, a section in the module file:
+
+```toml
+name = "bank"
+version = "0.3.0"
+source = ["src"]                     # in every build
+
+[config.docker]
+platform = "linux-x86_64"
+source = ["linux"]                   # added to the ones above
+
+[config.windows]
+platform = "windows-x86_64"
+source = ["windows"]
+
+[config.embedded]
+platform = "none-arm32"
+source = ["small"]
+settings = { pageSize = 256 }
+
+[config.mpp]
+platform = "linux-x86_64"
+source = ["linux", "cluster"]
+settings = { nodes = 64 }
+```
+
+`levain build --config docker` builds one of them.
+
+- **There is one module file.** Name, version and dependencies are written once, so they cannot drift apart.
+- **What differs a lot is in files of its own.** `linux/os/Files.lev` and `windows/os/Files.lev` are both
+  `bank:os/Files`, and each configuration has exactly one of them. Whoever imports it does not know which.
+- **What differs a little is a setting**, a constant with a type. `if const` of [syntax.md](syntax.md) asks for it, and
+  for the platform.
+- **What is public is the same in all configurations**, with its contracts. Otherwise a program that uses the module
+  could be right in one build and wrong in another. Facts and sizes can differ, so each configuration has an
+  interface with a hash of its own.
+- **Each configuration is checked and proved for itself.** `levain check --config all` does all of them, so a mistake in
+  the files for Windows is found on Linux.
+- **A dependency is built in its configuration with the same name**, or else in the one named `default`. If it has
+  configurations but neither of these, that is an error. A module without configurations is the same everywhere.
+- A program contains a module in one configuration only, as with versions.
+- Without `--config`, it is the one named `default`. If there are only others, the command needs the name of one.
+
+A configuration chooses what is built. That a program runs on Windows, or without exceptions and a heap, is the work
+of the runtime and comes separately.
+
+**Not decided: sharing configurations between module files.** TOML has no `include`, and one module does not need it:
+its sections are short, and what gets long is in the source directories. The need could arise if many modules have the
+same configurations, whose copies would drift apart, or if a setting belongs to one computer and not to the module.
+These are possible answers then, and not a plan:
+
+| Possible answer | For it | Against it |
+|---|---|---|
+| A file that only defines configurations, named by each module: `configurations = "../configurations.toml"` | Each module still says where its configurations come from | One more file to read |
+| A file for several modules together, which has what they share | Nothing to repeat in the modules | A module cannot be understood or built without the file above it |
+| A general `include = [...]`, which Levain would add to TOML | Works for everything | A reader has to find out which file wins. Other tools for TOML do not know it |
+| Settings on the command line, or in a file that is not committed | Right for what belongs to one computer | A build depends on something that the module does not show |
+| A tool, or AI, writes the sections into each module file | Nothing new in Levain | The copies are still there, and something has to check that they are the same |
+
+Whichever it is, a value that is set twice should be an error, so that nobody has to know which one wins. All of them
+can be added later without a change to the module files that exist by then.
+
 ### How much this saves
 
 Little today: the largest proof in `tests/` takes 0.03 seconds and compiling its C++ 0.2 seconds. So the
@@ -478,15 +543,35 @@ in the source, and `query` shows them.
 
 ## 6. Libraries
 
-`levain build --library` makes a compiled library of a module:
+`levain build --library` makes a compiled library of a module: a `.so`, a `.dylib` or a `.dll`, one for each
+configuration.
 
 ```
-rates/
-  rates.toml                  # name, version, platforms, compiler and runtime
-  rates.interface             # what is public, as text
-  macos-arm64/librates.dylib
-  linux-x86_64/librates.so
+rates-docker.so
+rates-windows.dll
 ```
+
+**A library describes itself.** All that others need to know is inside that one file, so nothing has to be shipped,
+found or kept up to date next to it, and nobody writes a module that only stands for the library:
+
+| Stored in it | For |
+|---|---|
+| Name and version of the module, and what it depends on | finding out what it is |
+| Its configuration: name, platform and settings | an error if it does not fit the program |
+| Versions of the compiler and the runtime | the same |
+| Its interface (section 2) as text: what is public, with contracts and facts | checking and proving a program that uses it |
+
+- **It is data in a section of its own**, `levain`, that is a part of what is loaded. Tools that remove symbols keep it.
+- **Levain reads the file and never runs it.** So a program for Windows can be checked on Linux, and looking into a
+  library does nothing.
+- **Exactly the public functions and constants are exported.** All other symbols are hidden.
+- `levain query module rates-docker.so` prints what is inside.
+- What the linker of Windows needs besides a `.dll` is made from it when the program is built.
+- On a small device each byte counts. `--separate-interface` writes the description to a file next to the library
+  instead. Both have the same hash, so they cannot be mixed up.
+
+When tried on macOS, the description was still there after `strip`, and only the public function was exported. ELF and
+the format of Windows have sections too, but were not tried.
 
 By default a dependency is built from source and linked into the program. Compiled libraries are for
 those who do not give their source away, and for those who share one library between programs.
@@ -533,7 +618,8 @@ GCC can then use a library built with Clang.
 
 ## 7. Libraries without source
 
-A company sells a library and does not show how it works. The user gets the directory of section 6.
+A company sells a library and does not show how it works. The user gets the library of section 6, with its interface
+inside.
 
 ### What the user sees
 
@@ -606,7 +692,8 @@ that was chosen.
   So what is public should stand in few files that stay where they are.
 - **A better contract is a new hash**, even when old callers would be fine with it. Deciding that a
   contract is only weaker or stronger is a question for Z3, and can come later.
-- **One build for each platform.**
+- **One library for each configuration**, and so for each platform. A program with several configurations names one for
+  each.
 - **The library also has functions that copy and promote** each public class with private arrays or
   text. The user cannot see those fields, so only the library can do it. The compiler makes them.
 
@@ -639,8 +726,11 @@ Each is a pull request with its tests, and useful alone.
 6. **The database and `levain query`.**
 7. **Kept proofs**: a question for each function, and steps in place of seconds.
 8. **Dependencies from Git.**
-9. **Libraries**: the border in C, and the hashes.
+9. **Libraries**: the border in C, the hashes, and the description inside.
 10. **Libraries without source**: the checks at the border, faults with numbers.
+
+**Configurations** come after step 3. Their settings need `if const`, which is a later step of
+[syntax.md](syntax.md).
 
 Generics come after step 3, or later. They need modules to be useful, and modules do not need them.
 `CLAUDE.md` has them the other way round.
@@ -662,3 +752,5 @@ Made:
 - **Hiding is only for the public interface.** Inside a module every file sees everything, since AI
   writes it all.
 - **Each class, field and function says for itself whether it is `public`.**
+- **A module has one module file, with a section for each configuration.** What is public is the same in all.
+- **A compiled library is one file that describes itself**, with its interface and its configuration.
