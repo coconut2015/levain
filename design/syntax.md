@@ -1602,7 +1602,7 @@ public class Calculator
 `int64.wrappingAdd`. `memory_used ()` becomes `Memory.used ()`.
 
 Annotations of the language are lower case: `@context (limit: 64MB)`, `@test`, `@exception`, `@noAlloc`,
-`@unproven ("reason")`.
+`@unsafe ("reason")`. `@unproven`, which exists now, goes away with it.
 
 ### The module `system`
 
@@ -1680,7 +1680,7 @@ has its own tables, so its parser has to show it again before any program is cha
   The mutex comes with threads. Until then nobody else can allocate there.
 
   The mutex does not protect the counters of texts and arrays in that context. A task writes `copy` for what it keeps.
-- Calling C
+- Calling C and C++, and assembly. It is decided, in [unsafe.md](unsafe.md), and not built.
 - Building with measured branches, as GCC and Clang can do, in place of writing in the source how likely a branch
   is
 
