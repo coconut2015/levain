@@ -1192,6 +1192,9 @@ An `invariant` for a function, for variables that belong together, can follow wh
 An `ensures` is about a normal return. After an exception that was caught, only what always holds is known,
 and what the function can have changed before the exception has to be taken as changed.
 
+**Proposed**, in [ways-out.md](ways-out.md): `ensures (throws X)` says what holds after an exception, and `never errors` counts
+objects that an earlier error has left in the middle of a change.
+
 ### When the compiler may leave out or repeat something
 
 A program does the same with and without proofs. So an expression is only left out or evaluated once

@@ -1,0 +1,277 @@
+# Every way out of a function
+
+**Status: proposed.** Nothing here is implemented. It builds on errors that can be caught, which are a pull request of
+their own, and comes before the steps of [threads.md](threads.md). The examples use the syntax of [syntax.md](syntax.md).
+
+## The rule
+
+**A proof has to hold on every way out of a function.** There are four:
+
+| Way out | What it is | What a proof can say about it |
+|---|---|---|
+| Return | the normal end | `ensures` |
+| Exception | something expected, by `throw` | `ensures (throws X)`, which is new |
+| Error | a mistake, from anywhere | that there is none: `never errors` |
+| Stopping | a task is asked to stop, as in [threads.md](threads.md) | nothing. It is only possible where a function waits |
+
+- The invariants of a class hold after a return and after an exception. After an error, or when a task is stopped, an
+  object whose invariant does not hold is **broken**, and each later call of its functions is an error.
+- A `finally` or `close ()` runs on all four, and can itself end with an error.
+- Whoever changes the prover, or leaves out a check because of a proof, has to look at all four.
+
+This is written down since it went wrong once. A function was proved to have no errors, so the compiler left out what
+marks its object as broken. But an object that an *earlier* error had broken could still stop it.
+
+What the prover knows already:
+
+| Way out | Today | Missing |
+|---|---|---|
+| Exception | invariants are proved or checked at each place where one can leave | a `catch` knows only what cannot have changed |
+| Error | a `catch` knows nothing about what the block can have changed | nothing. An error can come from anywhere |
+| `finally` | has to be right after any part of the block | what it did is forgotten afterwards |
+| Broken objects | `never errors` does not count them | the first part below |
+
+## 1. `never errors` counts broken objects
+
+```
+class Part
+{
+    int64 a
+    int64 b
+
+    invariant this.a <= this.b
+
+    void spoil (const int64 divisor)
+    {
+        this.a = 100
+        this.b = 200 / divisor          // an error here leaves the object broken
+    }
+
+    void touch ()
+    {
+        this.a = 1
+        this.b = 2
+    }
+
+    @singleton
+    static Part& getPart ()
+    {
+        return Part (a: 0, b: 0)
+    }
+}
+
+class Main
+{
+    static void refresh ()
+        never errors                    // accepted today, although it can stop with an error
+    {
+        Part.getPart ().touch ()
+    }
+}
+```
+
+If somebody caught the error of `spoil` before, `refresh` stops with an error. The guide says that this can happen. But a
+promise with a footnote is not worth much, and here the compiler can know better.
+
+**Proposed: a call on an object that can be broken is a possible error**, like a division that can be by zero.
+
+### When an object can be broken
+
+**A function that is called can expect whole objects**, as if each function had a `requires` for its object and its
+parameters, and for all that they contain. So `touch` still never errors. If it gets a broken object, that is the mistake
+of whoever calls it. As with any `requires`, this is checked at run time where it is not proved, so nothing is added there.
+
+Two facts decide about the caller:
+
+1. **Whether a class can be broken at all.** It can if it has an invariant, and one of its functions that change what the
+   invariant reads can have an error, allocates memory or waits. `close ()` does not count. A class for which this is never
+   so stays whole whatever happens, and many small classes are like that.
+2. **Whether the function can meet such an object.** An error that nobody has caught ends the function anyway. A block that
+   catches errors can change nothing outside of it but singletons. So a broken object can only come from a singleton that
+   the function uses, also through other functions.
+
+**So a call is a possible error if it needs an object of a class that can be broken to be whole, and a singleton that the
+function uses can contain an object of this class.** This looks only at types. Copies, names and results of other
+functions need no rule of their own, since a copy of a broken object is broken too, and has the same type. It says no too
+often in one case: for a new object of the class, in a function that also uses such a singleton. That is an annoyance, and
+no wrong proof.
+
+More details:
+
+- A class counts together with those that inherit from it, and an interface with all classes that have it. For a function
+  that others can replace, what is written counts, as everywhere.
+- Both facts depend on `never errors`, and `never errors` on them. The compiler starts with no errors and goes on until
+  nothing is new, as it does for errors today.
+- In `close ()` the object itself can be broken. So a call of another function of `this` there is a possible error, if the
+  class can be broken.
+- With threads there are two more sources: an object that was lent to a task which was stopped or had an error, and what is
+  in a `Locked`. They are added with the steps that bring them.
+
+### What to do about it
+
+The message names the class and the function that can break it:
+
+```
+error: 'Main.refresh' could stop with an error: an earlier error in 'Part.spoil' can have left a 'Part' broken
+```
+
+- **Make the function safe that breaks it.** With `requires divisor != 0`, or with the division before the first change,
+  nothing is left half changed. Only the first one removes the error, so only that one counts at first, since the compiler
+  does not look at the order.
+- **Catch it.** This never errors, today as well:
+
+```
+static const bool tryRefresh ()
+    never errors
+{
+    try
+    {
+        Part.getPart ().touch ()
+        return true
+    }
+    catch (const Error)
+    {
+    }
+    return false
+}
+```
+
+### What stays
+
+- **Memory that is used up is still not counted.** Nearly every function allocates, so nearly none could promise anything.
+  `never allocates` is the limit for that. But it counts as something that can break a class, since the error can be
+  caught and the program goes on.
+- **A stack that is too deep** ends the program, and cannot be caught.
+- **The compiler does not trust `never errors` more than now.** It leaves out what marks an object as broken only if the
+  function also needs no other object to be whole. Its caller can have made the mistake, and that is only found inside.
+- The program does the same as before. Only more programs are rejected, and only with `never errors`.
+
+## 2. What holds after an exception
+
+```
+@exception
+class NoMoney
+{
+    const int64 missing
+}
+
+class Account
+{
+    int64 balance
+
+    void take (const int64 amount)
+        requires amount > 0
+        throws only NoMoney
+        ensures this.balance == old (this.balance) - amount
+        ensures (throws NoMoney) this.balance == old (this.balance)
+    {
+        if (this.balance < amount)
+        {
+            throw NoMoney (missing: amount - this.balance)
+        }
+        this.balance -= amount
+    }
+}
+```
+
+An `ensures` is only about a normal return. Today, whoever catches `NoMoney` knows nothing about the balance, not even in
+this simple function, and a person who reads the contract does not know it either.
+
+**Proposed: `ensures (throws X) condition` holds when the exception `X` leaves the function.**
+
+| Written | Holds after |
+|---|---|
+| `ensures condition` | a normal return, as today |
+| `ensures (throws NoMoney) condition` | this exception |
+| `ensures (throws NoMoney, Closed) condition` | either of them |
+| `ensures (throws) condition` | every exception, also one that is added later |
+
+The last one is for the promise that matters most, that a function does all or nothing:
+
+```
+static void transfer (Account payer, Account receiver, const int64 amount)
+    requires amount > 0
+    throws only NoMoney, Closed
+    ensures (throws) payer.balance == old (payer.balance) and receiver.balance == old (receiver.balance)
+{
+    try payer.take (amount)
+    try receiver.put (amount)           // throws Closed: the payer has lost the money
+}
+```
+
+The compiler points at the second call. This is a mistake that people overlook easily, since each line is right by itself.
+
+### Rules
+
+- **It is about the moment when the exception leaves**, after each `finally` and `close ()`. So a `finally` can restore what
+  it promises.
+- **Every place counts where the exception can leave**: each `throw`, and each call that passes one on.
+- **What is not proved is checked at run time**, as for `ensures`. If it does not hold, that is an error, and the error
+  takes the place of the exception. So it is also a possible error for `never errors`.
+- `old (x)` works as in `ensures`. `result` cannot be used, since there is none.
+- The exception itself has no name there. That can follow if an example needs it.
+- **It is a mistake if the exception cannot leave the function**, as for a `catch` of something that nobody throws. That is
+  so where it is written, and not for an instance of a template or for a class that gets it from its interface.
+- **A function that replaces another one keeps it**, for the exceptions that it can throw, as it keeps `ensures`.
+- **It says nothing about errors.** After one, only a block that catches errors goes on, and it has changed nothing outside
+  but singletons.
+- It is a part of the contract, so other modules see it, and it cannot speak of what they cannot see.
+- With threads, it is also known when `get ()` throws the exception of a task.
+
+### What a `catch` knows
+
+Today the prover forgets all that the block can have changed before an exception. **Proposed:** it looks at each place in
+the block where the exception can come from. There it forgets only what this one call can have changed, and adds what the
+called function ensures for the exception. A `catch` then knows what holds for all of these places:
+
+```
+try
+{
+    mine.take (7)
+}
+catch (const NoMoney exception)
+{
+    check (mine.balance == 5)           // proved, if it was 5 before
+}
+```
+
+- What a `finally` on the way changes is forgotten, as today.
+- If the prover does not understand something in the block, it does all as today.
+- For a `catch` of errors nothing changes.
+
+## Left out
+
+- **Something that holds after an error.** `ensures (errors)` would have to hold at every place, between any two lines.
+  That is what `never errors`, invariants and the rule for blocks that catch errors are for.
+- **Changes that are taken back by themselves.** It would need a copy of all that a function changes. Whoever wants it
+  makes the copy, and `ensures (throws)` proves that it was right.
+- **Knowing what a `finally` did.** It would prove more, and is no hole. Until then, a promise that only a `finally` keeps
+  is checked at run time. It can follow when an example needs it.
+
+## Tests
+
+- `prove/`: programs where the promise is wrong on just one way out, which must not be proved: an exception from the second
+  of two calls, one from inside a loop, and one after a `finally` that changes something.
+- `wrong/`: `never errors` with a singleton that can be broken, directly, in a field, through another function, through an
+  interface and for a copy.
+- `run/`: the same checks with and without proofs, and an `ensures (throws)` that does not hold.
+- Random programs that throw, catch and break objects. Each `never errors` that the compiler accepts is watched while they
+  run.
+
+## Steps
+
+Each one is a pull request of its own:
+
+1. `never errors` counts broken objects
+2. `ensures (throws X)`, checked and proved where it is written
+3. What a `catch` knows
+
+Then the threads.
+
+## To decide
+
+1. **`never errors` counts broken objects, but not memory that is used up.** Recommended. The other way is to leave the
+   footnote in the guide.
+2. **The form `ensures (throws X)`.** Recommended, since it is close to `ensures` and reads aloud. The others were
+   `ensures condition if throws X`, where the important word comes last, and a new word such as `restores`.
+3. **`ensures (throws)` for all exceptions.** Recommended, since a list would miss an exception that is added later.
