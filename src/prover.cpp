@@ -2087,6 +2087,11 @@ namespace levain
                 {
                     return makeUnknown (function->name, function->type);
                 }
+                std::string value = getKnownValue (function, arguments);
+                if (!value.empty ())
+                {
+                    return value;
+                }
                 std::vector<std::string> sorts;
                 for (const Symbol* parameter : function->parameters)
                 {
@@ -2094,6 +2099,23 @@ namespace levain
                 }
                 return call ("fn_" + getId (function->name), sorts, sortOf (function->type),
                              arguments);
+            }
+
+            /** What a function returns, if that is one of its facts and this is its module. */
+            std::string
+            getKnownValue (const Symbol* function, const std::vector<std::string>& arguments)
+            {
+                if (function->facts.value == nullptr || m_function == nullptr ||
+                    function->node->tree->getModule () != m_function->node->tree->getModule ())
+                {
+                    return "";
+                }
+                Environment inside;
+                for (std::size_t i = 0; i < arguments.size (); ++i)
+                {
+                    inside[function->parameters[i]] = arguments[i];
+                }
+                return evaluateInside (function->facts.value, inside, inside, "");
             }
 
             void

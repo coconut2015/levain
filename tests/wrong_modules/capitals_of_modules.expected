@@ -1,0 +1,1 @@
+other/second/module.toml:1:1: error: there is another module named 'priceList' in other/first, and names cannot differ only in capitals

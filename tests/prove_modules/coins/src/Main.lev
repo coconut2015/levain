@@ -1,0 +1,24 @@
+import money:Coins
+
+/// Another module only knows the contracts.
+class Main
+{
+    static const bool promised (const Coins coins)
+        ensures result
+    {
+        return coins.first () == coins.second ()
+    }
+
+    static const bool sameTwice (const Coins coins)
+        ensures result
+    {
+        return coins.third () == coins.third ()
+    }
+
+    /// True, but nobody has promised it, so it is not proved.
+    static const bool notPromised (const Coins coins)
+        ensures result
+    {
+        return coins.first () == coins.third ()
+    }
+}

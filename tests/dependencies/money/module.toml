@@ -1,0 +1,5 @@
+name = "money"
+version = "2.0.0"
+
+[dependencies]
+logging = { path = "../logging" }

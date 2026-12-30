@@ -1,0 +1,27 @@
+/// Inside of this module it is known that both functions give the same.
+public class Coins
+{
+    const int64 count
+
+    public const int64 first () const
+    {
+        return this.count
+    }
+
+    public const int64 second () const
+        ensures result == this.first ()
+    {
+        return this.count
+    }
+
+    public const int64 third () const
+    {
+        return this.count
+    }
+
+    public static const bool areSame (const Coins coins)
+        ensures result
+    {
+        return coins.first () == coins.third ()
+    }
+}

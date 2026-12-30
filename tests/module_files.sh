@@ -59,3 +59,14 @@ fi
 ln -s src/old bank/copy
 printf 'source = ["src", "copy"]\n' >> bank/module.toml
 (cd bank && says "'copy' is a link" "$levain" check --no-proof)
+
+# '..' after a link starts where the link leads, and not where it is
+mkdir -p links/app/src links/app/money/src links/vendor/sub links/vendor/money/src
+printf 'class Main\n{\n}\n' > links/app/src/Main.lev
+printf 'name = "app"\nversion = "1.0.0"\n[dependencies]\nmoney = { path = "link/../money" }\n' \
+    > links/app/module.toml
+printf 'name = "wrong"\nversion = "1.0.0"\n' > links/app/money/module.toml
+printf 'name = "money"\nversion = "1.0.0"\n' > links/vendor/money/module.toml
+printf 'public class Coin\n{\n}\n' > links/vendor/money/src/Coin.lev
+ln -s ../vendor/sub links/app/link
+(cd links/app && "$levain" check --no-proof)

@@ -171,6 +171,7 @@ namespace levain
             const Type* m_none;
             /** The classes and enums of each file, by the names that it has for them. */
             std::map<const SyntaxTree*, Scope> m_classes;
+            std::map<std::string, const Symbol*> m_mains; // by module
             Scope m_fullNames; // all of them, as in bank:transfer/Limits
             std::set<std::pair<const SyntaxTree*, const Symbol*>> m_used; // by which file
             std::set<const Symbol*> m_constants; // those that are checked, or are about to be
@@ -317,11 +318,12 @@ namespace levain
                     fail (node, "imports are sorted, so this one goes before '" +
                                     std::string (last) + "'");
                 }
-                std::string module = node->tree->getName ();
-                module.resize (module.find (':'));
-                if (name.substr (0, name.find (':')) != module)
+                std::string module = node->tree->getModule ();
+                std::string other (name.substr (0, name.find (':')));
+                if (!m_program.canUse (module, other))
                 {
-                    fail (node, "importing from another module is not supported yet");
+                    fail (node, "'" + module + "' does not depend on '" + other +
+                                    "'; its module.toml says what it depends on");
                 }
                 auto found = m_fullNames.find (name);
                 if (found == m_fullNames.end ())
@@ -332,22 +334,26 @@ namespace levain
                 {
                     fail (node, "a file knows its own class without an import");
                 }
+                if (other != module && !found->second->node->isPublic)
+                {
+                    fail (node, "'" + std::string (name) + "' is not public");
+                }
                 std::string own = getSimpleName (name);
-                const Node* other = node->firstChild;
-                if (other != nullptr && other->lexeme.text == own)
+                const Node* alias = node->firstChild;
+                if (alias != nullptr && alias->lexeme.text == own)
                 {
-                    fail (other, "this is its name already");
+                    fail (alias, "this is its name already");
                 }
-                if (other != nullptr)
+                if (alias != nullptr)
                 {
-                    own = other->lexeme.text;
+                    own = alias->lexeme.text;
                 }
-                if (m_classes[node->tree].count (own) != 0 && other == nullptr)
+                if (m_classes[node->tree].count (own) != 0 && alias == nullptr)
                 {
                     fail (node, "there is already something named '" + own +
                                     "'; give this one another name with 'as'");
                 }
-                requireNewName (other == nullptr ? node : other, own);
+                requireNewName (alias == nullptr ? node : alias, own);
                 m_classes[node->tree][own] = found->second;
                 node->symbol = found->second;
             }
@@ -385,12 +391,15 @@ namespace levain
 
             /** What to import so that a file knows a name, for a message. */
             std::string
-            proposeImport (std::string_view name) const
+            proposeImport (const Node* node, std::string_view name) const
             {
                 std::string result;
                 for (const auto& [full, symbol] : m_fullNames)
                 {
-                    if (getSimpleName (full) == name)
+                    std::string own = node->tree->getModule ();
+                    std::string module = symbol->node->tree->getModule ();
+                    if (getSimpleName (full) == name && m_program.canUse (own, module) &&
+                        (own == module || symbol->node->isPublic))
                     {
                         result +=
                             (result.empty () ? "; write 'import " : " or 'import ") + full + "'";
@@ -759,7 +768,7 @@ namespace levain
                 if (found == nullptr)
                 {
                     fail (node, "there is no type named '" + std::string (name) + "'" +
-                                    proposeImport (name));
+                                    proposeImport (node, name));
                 }
                 return found->type;
             }
@@ -898,14 +907,14 @@ namespace levain
                     {
                         fail (function->node, "'main' takes no parameters and returns nothing");
                     }
-                    for (const Symbol* other : m_program.functions)
+                    // a module that others use can have one too, but it does not start anything
+                    const std::string module = function->node->tree->getModule ();
+                    const Symbol*& other = m_mains[module];
+                    if (other != nullptr)
                     {
-                        if (other->isMain)
-                        {
-                            fail (function->node, "there is already a program, '" + other->name +
-                                                      "'");
-                        }
+                        fail (function->node, "there is already a program, '" + other->name + "'");
                     }
+                    other = function;
                     const Node* contracts = function->node->firstChild->next->next->next;
                     for (const Node* node = contracts->firstChild; node != nullptr;
                          node = node->next)
@@ -916,7 +925,7 @@ namespace levain
                                         "sure of this");
                         }
                     }
-                    function->isMain = true;
+                    function->isMain = module == m_program.getModule ();
                 }
             }
 
@@ -2697,7 +2706,7 @@ namespace levain
                 if (owner == nullptr)
                 {
                     fail (object, "there is no class named '" + className + "'" +
-                                      proposeImport (className));
+                                      proposeImport (object, className));
                 }
                 auto member = owner->members.find (name);
                 if (member == owner->members.end () ||
@@ -3077,7 +3086,8 @@ namespace levain
                 Symbol* found = findClass (callee, name);
                 if (found == nullptr)
                 {
-                    fail (callee, "there is no class named '" + name + "'" + proposeImport (name));
+                    fail (callee,
+                          "there is no class named '" + name + "'" + proposeImport (callee, name));
                 }
                 if (found->kind == SymbolKind::Enum)
                 {
@@ -3174,8 +3184,8 @@ namespace levain
                 }
                 if (found == nullptr && basic == nullptr && owner != "Memory")
                 {
-                    fail (callee,
-                          "there is no class named '" + owner + "'" + proposeImport (owner));
+                    fail (callee, "there is no class named '" + owner + "'" +
+                                      proposeImport (callee, owner));
                 }
                 Symbol* function = found == nullptr ? nullptr : findFunction (found, name);
                 if (function == nullptr)

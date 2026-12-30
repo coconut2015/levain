@@ -69,6 +69,13 @@ namespace levain
             return m_name;
         }
 
+        /** The module that it is in, or nothing. */
+        std::string
+        getModule () const
+        {
+            return m_name.substr (0, m_name.find (':'));
+        }
+
         const Node*
         getRoot () const
         {

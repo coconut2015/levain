@@ -1,0 +1,9 @@
+import logging:Log
+import money:Kind
+import money:Nothing
+import other:Thing
+
+/// 'logging' is only used by 'money', so it cannot be used here.
+class Main
+{
+}

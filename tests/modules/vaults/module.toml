@@ -1,0 +1,6 @@
+name = "vaults"
+version = "0.1.0"
+
+[dependencies]
+money = { path = "../../dependencies/money" }
+logging = { path = "../../dependencies/logging" }

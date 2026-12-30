@@ -24,6 +24,14 @@
 
 namespace levain
 {
+    /** Another module that a module uses. */
+    struct Dependency
+    {
+        std::string name;
+        std::filesystem::path directory;
+        Diagnostic place; // where the module file says so, for messages
+    };
+
     /** What a module file says. */
     struct Module
     {
@@ -32,6 +40,7 @@ namespace levain
         std::filesystem::path directory; // where the module file is
         std::vector<std::string> source; // directories below that one
         std::vector<std::string> test;
+        std::vector<Dependency> dependencies;
     };
 
     /** A file of a module. */
@@ -46,6 +55,14 @@ namespace levain
 
     /** Reads a module file. What is wrong with it goes to the diagnostics. */
     Module readModule (const std::filesystem::path& file, std::vector<Diagnostic>& diagnostics);
+
+    /**
+     * Reads a module, and those that it depends on.
+     *
+     * @return  all of them, each after those that it depends on
+     */
+    std::vector<Module> readModules (const std::filesystem::path& file,
+                                     std::vector<Diagnostic>& diagnostics);
 
     /** The source files of a module, in the order of their names. */
     std::vector<SourceFile> findSources (const Module& module,

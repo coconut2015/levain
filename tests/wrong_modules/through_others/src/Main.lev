@@ -1,0 +1,17 @@
+import bank:Bank
+
+/// 'app' only depends on 'bank', and gets things of 'money' without naming them.
+class Main
+{
+    static void main ()
+    {
+        print (Bank.fine ())
+        print (Bank.make ().first)
+        print (Bank.read (null))
+    }
+
+    static const bool field (const Bank bank)
+    {
+        return bank.pair.first == 1
+    }
+}

@@ -31,6 +31,7 @@ add_executable (levain
     src/parser.cpp
     src/program.cpp
     src/prover.cpp
+    src/public_checker.cpp
     src/reference_checker.cpp
     src/borrow_finder.cpp
     src/style.cpp

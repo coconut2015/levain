@@ -1,0 +1,21 @@
+import money:Pair
+
+public class Bank
+{
+    public const Pair pair
+
+    public static Pair make ()
+    {
+        return Pair (first: 3, second: 4)
+    }
+
+    public static const int64 read (const Pair? pair)
+    {
+        return pair != null ? pair.first : 0
+    }
+
+    public static const int64 fine ()
+    {
+        return Bank.make ().first
+    }
+}

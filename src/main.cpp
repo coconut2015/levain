@@ -18,12 +18,14 @@
 #include "parser.hpp"
 #include "program.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdlib>
 #include <deque>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <set>
 #include <sstream>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -316,6 +318,8 @@ namespace
     {
         std::string name;   // for messages
         std::string output; // what the executable is called
+        std::string module; // or nothing for one file
+        levain::Program::Dependencies dependencies;
         std::vector<levain::SourceFile> files;
         std::vector<levain::Diagnostic> diagnostics;
     };
@@ -348,9 +352,9 @@ namespace
             }
             return result;
         }
-        levain::Module module = levain::readModule (*file, result.diagnostics);
         if (!isModule)
         {
+            levain::Module module = levain::readModule (*file, result.diagnostics);
             // what is wrong with the module does not matter for a file that only stands near it
             result.diagnostics.clear ();
             if (levain::belongsTo (options.path, module))
@@ -362,18 +366,35 @@ namespace
             }
             return result;
         }
+        std::vector<levain::Module> modules = levain::readModules (*file, result.diagnostics);
         if (!result.diagnostics.empty ())
         {
             return result;
         }
-        result.name = module.name;
-        result.output = module.name;
-        result.files = levain::findSources (module, result.diagnostics);
-        if (result.files.empty () && result.diagnostics.empty ())
+        for (const levain::Module& module : modules)
         {
-            result.diagnostics.push_back (
-                levain::Diagnostic{file->string (), 1, 1, "this module has no source files"});
+            std::set<std::string>& dependencies = result.dependencies[module.name];
+            for (const levain::Dependency& dependency : module.dependencies)
+            {
+                dependencies.insert (dependency.name);
+            }
+            std::size_t mistakes = result.diagnostics.size ();
+            std::vector<levain::SourceFile> files =
+                levain::findSources (module, result.diagnostics);
+            if (files.empty () && result.diagnostics.size () == mistakes)
+            {
+                result.diagnostics.push_back (
+                    levain::Diagnostic{(module.directory / file->filename ()).string (), 1, 1,
+                                       "this module has no source files"});
+            }
+            result.files.insert (result.files.end (), files.begin (), files.end ());
         }
+        std::sort (result.files.begin (), result.files.end (),
+                   [] (const levain::SourceFile& a, const levain::SourceFile& b)
+                   { return a.name < b.name; });
+        result.module = modules.back ().name;
+        result.name = result.module;
+        result.output = result.module;
         return result;
     }
 
@@ -416,11 +437,15 @@ namespace
             return 0;
         }
 
-        levain::Program program (pointers);
+        levain::Program program (pointers, sources.module, sources.dependencies);
         levain::checkTypes (program);
         if (program.diagnostics.empty ())
         {
             levain::checkEffects (program);
+        }
+        if (program.diagnostics.empty ())
+        {
+            levain::checkPublic (program);
         }
         if (report (program.diagnostics) != 0)
         {

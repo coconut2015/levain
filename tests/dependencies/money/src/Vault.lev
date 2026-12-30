@@ -1,0 +1,52 @@
+import logging:Log
+import money:Kind
+import money:TooLittle
+
+/// What is public, and what others never see.
+public class Vault
+{
+    static const int64 HALF = 500
+    public static const int64 LARGEST = Vault.HALF * 2
+
+    public const int64 id
+    public String label
+    int64 coins
+    const Kind kind
+
+    public static Vault open (const int64 id)
+        ensures result.id == id and result.total () == 0
+    {
+        return Vault (id: id, label: "", coins: 0, kind: Kind.PLAIN)
+    }
+
+    public const int64 total () const
+    {
+        return this.coins
+    }
+
+    public const bool isFull () const
+    {
+        return this.kind == Kind.PLAIN and this.coins == Vault.LARGEST
+    }
+
+    public void put (const int64 amount)
+        requires amount > 0
+        requires this.total () <= Vault.LARGEST - amount
+        ensures this.total () == old (this.total ()) + amount
+    {
+        this.coins += amount
+        Log.getLog ().add ()
+    }
+
+    public void take (const int64 amount)
+        requires amount > 0
+        fails only TooLittle
+    {
+        if (amount > this.coins)
+        {
+            fail TooLittle (missing: amount - this.coins)
+        }
+        this.coins -= amount
+        Log.getLog ().add ()
+    }
+}

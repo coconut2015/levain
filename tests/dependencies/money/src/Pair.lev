@@ -1,0 +1,6 @@
+/// All of its fields are public, so anybody can make one.
+public class Pair
+{
+    public const int64 first
+    public const int64 second
+}

@@ -7,5 +7,5 @@ src/Order.lev:4:8: error: this is imported already
 src/Order.lev:5:8: error: imports are sorted, so this one goes before 'bank:Rates'
 src/Order.lev:6:8: error: there is no 'bank:missing/Limits'
 src/Order.lev:8:8: error: imports are sorted, so this one goes before 'bank:old/Limits'
-src/Order.lev:9:8: error: importing from another module is not supported yet
+src/Order.lev:9:8: error: 'bank' does not depend on 'money'; its module.toml says what it depends on
 src/Same.lev:2:8: error: there is already something named 'Limits'; give this one another name with 'as'

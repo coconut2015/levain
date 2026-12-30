@@ -1,0 +1,11 @@
+import money:Hidden
+
+/// All fields need to be public to make an object.
+class Main
+{
+    static void main ()
+    {
+        const Hidden hidden = Hidden (shown: 1, secret: 2)
+        print (hidden.shown)
+    }
+}

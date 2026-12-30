@@ -46,5 +46,44 @@ Names and imports
   long as none needs itself.
 - Two names cannot differ only in capitals, since some computers do not tell such files apart.
 
+Using other modules
+-------------------
+
+The module file names the modules that a module uses, and where they are:
+
+.. literalinclude:: ../../tests/modules/vaults/module.toml
+   :language: toml
+
+- The name is the one that the other module has in its own file.
+- **A module can only import from those that it names itself**, not from those that they use.
+  If a function of ``bank`` takes or returns a class of ``money``, whoever calls it has to depend on
+  ``money`` too.
+- Modules cannot depend on each other in a circle, and two modules in a program cannot have the
+  same name.
+- ``levain check`` checks the other modules too. Only the ``main`` of the module that you are in
+  is the program.
+
+What is public
+--------------
+
+**Another module can only use what is** ``public``. That is written on each class, field, function
+and constant. Everything else can be used in the whole module, and nowhere else.
+
+.. literalinclude:: ../../tests/dependencies/money/src/Vault.lev
+   :start-after: /// What is public
+   :end-before: public void take
+
+- An object can only be made by others if all fields of its class are public. Here they need
+  ``Vault.open``.
+- The values of a public enum are public.
+- **What is public only speaks of what is public**: its types, the errors it can fail with, and
+  its contracts. So a contract says ``this.total ()`` and not ``this.coins``. This also holds in a
+  single file.
+- Something public in a class that is not public is an error, since nobody could reach it.
+
+Inside its module, the prover knows what a function returns if it does nothing else and that is
+simple, such as a field or a comparison. So it knows that ``total ()`` is ``this.coins`` when it
+proves ``put``. This is not so for a function with ``requires``. Other modules only know the contracts.
+
 Messages have the full name, as in ``shop:prices/Discount.apply``, and a fault says in which file
 it is.

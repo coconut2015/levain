@@ -21,6 +21,7 @@
 #include <string_view>
 #include <toml.hpp>
 #include <tuple>
+#include <utility>
 
 namespace levain
 {
@@ -117,6 +118,13 @@ namespace levain
             return fs::canonical (path.empty () ? fs::path (".") : path);
         }
 
+        /** A path from the current directory, for messages. */
+        fs::path
+        shorten (const fs::path& path)
+        {
+            return fs::proximate (path, resolve (""));
+        }
+
         /** Whether a file is in a directory, or below it. Both paths are normal. */
         bool
         isBelow (const fs::path& path, const fs::path& directory)
@@ -167,10 +175,14 @@ namespace levain
                 }
                 readDirectories (table, "source", "src", m_module.source);
                 readDirectories (table, "test", "test", m_module.test);
-                for (auto&& [key, value] : table)
+                for (auto&& [key, value] : std::as_const (table))
                 {
                     std::string name (key.str ());
-                    if (name == "dependencies" || name == "test_dependencies")
+                    if (name == "dependencies")
+                    {
+                        readDependencies (value);
+                    }
+                    else if (name == "test_dependencies")
                     {
                         report (key.source ().begin, "'" + name + "' is not supported yet");
                     }
@@ -222,6 +234,66 @@ namespace levain
                 {
                     report (node->source ().begin, std::string ("'") + key + "' is a text");
                 }
+            }
+
+            void
+            readDependencies (const toml::node& node)
+            {
+                const toml::table* table = node.as_table ();
+                if (table == nullptr)
+                {
+                    report (node.source ().begin, "'dependencies' is a section, as in "
+                                                  "[dependencies]");
+                    return;
+                }
+                for (auto&& [key, value] : *table)
+                {
+                    readDependency (std::string (key.str ()), key.source ().begin, value);
+                }
+            }
+
+            void
+            readDependency (const std::string& name, const toml::source_position& place,
+                            const toml::node& node)
+            {
+                const toml::table* table = node.as_table ();
+                const toml::node* path = table == nullptr ? nullptr : table->get ("path");
+                if (table != nullptr)
+                {
+                    for (auto&& [key, value] : *table)
+                    {
+                        std::string word (key.str ());
+                        if (word == "git" || word == "library")
+                        {
+                            report (key.source ().begin,
+                                    "a dependency with '" + word + "' is not supported yet");
+                            return;
+                        }
+                        if (word != "path")
+                        {
+                            report (key.source ().begin, "a dependency has no '" + word + "'");
+                            return;
+                        }
+                    }
+                }
+                if (path == nullptr || !path->is_string ())
+                {
+                    report (place, "write where '" + name + "' is, as in " + name +
+                                       " = { path = \"../" + name + "\" }");
+                    return;
+                }
+                fs::path directory (path->as_string ()->get ());
+                if (directory.empty () || directory.is_absolute ())
+                {
+                    report (path->source ().begin,
+                            "the path of a dependency starts at this file, as in \"../" + name +
+                                "\"");
+                    return;
+                }
+                Diagnostic message{m_file.string (), std::max (1, int (place.line)),
+                                   std::max (1, int (place.column)), ""};
+                m_module.dependencies.push_back (
+                    Dependency{name, m_module.directory / directory, message});
             }
 
             void
@@ -461,8 +533,7 @@ namespace levain
             fs::path file = place / MODULE_FILE;
             if (fs::is_regular_file (file))
             {
-                // short, for messages
-                return fs::proximate (file, resolve (""));
+                return shorten (file);
             }
             if (place == place.root_path ())
             {
@@ -476,6 +547,113 @@ namespace levain
     readModule (const fs::path& file, std::vector<Diagnostic>& diagnostics)
     {
         return ModuleReader (file, diagnostics).read ();
+    }
+
+    namespace
+    {
+        /** Reads modules, each before the one that depends on it. */
+        class DependencyReader
+        {
+        public:
+            explicit DependencyReader (std::vector<Diagnostic>& diagnostics)
+                : m_diagnostics (diagnostics)
+            {
+            }
+
+            /** Reads a module that is not read yet. Returns its name. */
+            std::string
+            read (const fs::path& file)
+            {
+                fs::path place = resolve (file.parent_path ());
+                std::vector<Diagnostic> mistakes;
+                Module module = readModule (file, mistakes);
+                m_diagnostics.insert (m_diagnostics.end (), mistakes.begin (), mistakes.end ());
+                m_names[place] = module.name;
+                m_way.push_back (place);
+                for (const Dependency& dependency : module.dependencies)
+                {
+                    readDependency (dependency);
+                }
+                m_way.pop_back ();
+                if (!module.name.empty ())
+                {
+                    auto [other, isNew] = m_places.emplace (toLower (module.name), place);
+                    if (!isNew)
+                    {
+                        const std::string& name = m_names[other->second];
+                        report (Diagnostic{file.string (), 1, 1, ""},
+                                "there is another module named '" + name + "' in " +
+                                    shorten (other->second).string () +
+                                    (name == module.name
+                                         ? ""
+                                         : ", and names cannot differ only in capitals"));
+                    }
+                }
+                m_modules.push_back (std::move (module));
+                return m_names[place];
+            }
+
+            std::vector<Module>
+            take ()
+            {
+                return std::move (m_modules);
+            }
+
+        private:
+            std::vector<Diagnostic>& m_diagnostics;
+            std::vector<Module> m_modules;
+            std::map<fs::path, std::string> m_names; // of the modules that are read, by their place
+            std::map<std::string, fs::path> m_places; // by their names in small letters
+            std::vector<fs::path> m_way; // from the first module to the one that is read now
+
+            void
+            report (Diagnostic place, const std::string& message)
+            {
+                place.message = message;
+                m_diagnostics.push_back (std::move (place));
+            }
+
+            void
+            readDependency (const Dependency& dependency)
+            {
+                // the path is used as it is written, since '..' after a link goes somewhere else
+                fs::path file = dependency.directory / MODULE_FILE;
+                if (!fs::is_regular_file (file))
+                {
+                    report (dependency.place, "there is no " + file.string ());
+                    return;
+                }
+                fs::path place = resolve (dependency.directory);
+                auto start = std::find (m_way.begin (), m_way.end (), place);
+                if (start != m_way.end ())
+                {
+                    std::string circle;
+                    for (; start != m_way.end (); ++start)
+                    {
+                        circle += "'" + m_names[*start] + "' needs ";
+                    }
+                    report (dependency.place, "modules cannot depend on each other in a circle: " +
+                                                  circle + "'" + m_names[place] + "'");
+                    return;
+                }
+                auto found = m_names.find (place);
+                std::string name =
+                    found != m_names.end () ? found->second : read (shorten (place) / MODULE_FILE);
+                if (!name.empty () && name != dependency.name)
+                {
+                    report (dependency.place, "this module is named '" + name + "', and not '" +
+                                                  dependency.name + "'");
+                }
+            }
+        };
+    }
+
+    std::vector<Module>
+    readModules (const fs::path& file, std::vector<Diagnostic>& diagnostics)
+    {
+        DependencyReader reader (diagnostics);
+        reader.read (file);
+        return reader.take ();
     }
 
     std::vector<SourceFile>

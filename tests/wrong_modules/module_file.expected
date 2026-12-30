@@ -7,4 +7,4 @@ module.toml:3:54: error: a directory is a text
 module.toml:3:57: error: './src' is not a directory below this file; write it as in "src" or "generated/src"
 module.toml:4:8: error: 'test' is a list of directories, as in ["test"]
 module.toml:5:1: error: a module file has no 'sources'
-module.toml:7:2: error: 'dependencies' is not supported yet
+module.toml:8:1: error: there is no ../money/module.toml
