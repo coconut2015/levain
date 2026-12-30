@@ -15,6 +15,7 @@
  */
 #pragma once
 
+#include "git.hpp"
 #include "program.hpp"
 
 #include <filesystem>
@@ -28,8 +29,9 @@ namespace levain
     struct Dependency
     {
         std::string name;
-        std::filesystem::path directory;
-        Diagnostic place; // where the module file says so, for messages
+        std::filesystem::path directory; // of the module, or below the repository
+        Diagnostic place;                // where the module file says so, for messages
+        std::optional<GitSource> git;    // the repository, if it is in one
     };
 
     /** What a module file says. */
@@ -72,6 +74,24 @@ namespace levain
     /** The source files of a module, and maybe its tests, in the order of their names. */
     std::vector<SourceFile> findSources (const Module& module, bool hasTests,
                                          std::vector<Diagnostic>& diagnostics);
+
+    /** Where a module keeps those that it gets from Git. */
+    std::filesystem::path getModulesDirectory (const std::filesystem::path& module);
+
+    /**
+     * Adds a dependency to a module file, and changes nothing else in it.
+     *
+     * @param   isForTests
+     *          whether only the tests can use it
+     * @throw   std::runtime_error
+     *          if it is there already, or cannot be written
+     */
+    void addDependency (const std::filesystem::path& file, const Dependency& dependency,
+                        bool isForTests);
+
+    /** Writes another commit and hash of a dependency into a module file. */
+    void updateDependency (const std::filesystem::path& file, const Dependency& before,
+                           const GitSource& after);
 
     /** Whether a file is below one of the directories of a module. */
     bool belongsTo (const std::filesystem::path& file, const Module& module);

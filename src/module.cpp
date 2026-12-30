@@ -17,7 +17,11 @@
 
 #include <algorithm>
 #include <cctype>
+#include <fstream>
 #include <map>
+#include <set>
+#include <sstream>
+#include <stdexcept>
 #include <string_view>
 #include <toml.hpp>
 #include <tuple>
@@ -271,43 +275,127 @@ namespace levain
             readDependency (const std::string& name, const toml::source_position& place,
                             const toml::node& node, std::vector<Dependency>& result)
             {
+                static const std::set<std::string> TEXTS{"path", "git", "commit", "hash"};
                 const toml::table* table = node.as_table ();
-                const toml::node* path = table == nullptr ? nullptr : table->get ("path");
+                std::map<std::string, std::string> texts;
+                std::map<std::string, toml::source_position> places;
                 if (table != nullptr)
                 {
                     for (auto&& [key, value] : *table)
                     {
                         std::string word (key.str ());
-                        if (word == "git" || word == "library")
+                        if (word == "library")
                         {
                             report (key.source ().begin,
-                                    "a dependency with '" + word + "' is not supported yet");
+                                    "a dependency with 'library' is not supported yet");
                             return;
                         }
-                        if (word != "path")
+                        if (TEXTS.count (word) == 0)
                         {
                             report (key.source ().begin, "a dependency has no '" + word + "'");
                             return;
                         }
+                        if (!value.is_string ())
+                        {
+                            report (value.source ().begin, "'" + word + "' is a text");
+                            return;
+                        }
+                        texts[word] = value.as_string ()->get ();
+                        places[word] = value.source ().begin;
                     }
                 }
-                if (path == nullptr || !path->is_string ())
+                bool isInGit = texts.count ("git") != 0;
+                bool hasPath = texts.count ("path") != 0;
+                if (!isInGit && !hasPath)
                 {
                     report (place, "write where '" + name + "' is, as in " + name +
                                        " = { path = \"../" + name + "\" }");
                     return;
                 }
-                fs::path directory (path->as_string ()->get ());
+                fs::path directory (hasPath ? texts["path"] : "");
+                Diagnostic message{m_file.string (), std::max (1, int (place.line)),
+                                   std::max (1, int (place.column)), ""};
+                if (isInGit)
+                {
+                    if (checkGit (name, place, texts, places))
+                    {
+                        result.push_back (
+                            Dependency{name, directory, message,
+                                       GitSource{texts["git"], texts["commit"], texts["hash"]}});
+                    }
+                    return;
+                }
+                for (const char* word : {"commit", "hash"})
+                {
+                    if (texts.count (word) != 0)
+                    {
+                        report (places[word],
+                                std::string ("only a dependency with 'git' has a '") + word + "'");
+                        return;
+                    }
+                }
                 if (directory.empty () || directory.is_absolute ())
                 {
-                    report (path->source ().begin,
+                    report (places["path"],
                             "the path of a dependency starts at this file, as in \"../" + name +
                                 "\"");
                     return;
                 }
-                Diagnostic message{m_file.string (), std::max (1, int (place.line)),
-                                   std::max (1, int (place.column)), ""};
-                result.push_back (Dependency{name, m_module.directory / directory, message});
+                result.push_back (
+                    Dependency{name, m_module.directory / directory, message, std::nullopt});
+            }
+
+            bool
+            checkGit (const std::string& name, const toml::source_position& place,
+                      const std::map<std::string, std::string>& texts,
+                      std::map<std::string, toml::source_position>& places)
+            {
+                if (!isGitUrl (texts.at ("git")))
+                {
+                    report (places["git"], "this is not an address for Git, such as "
+                                           "\"https://example.com/" +
+                                               name + "\"");
+                    return false;
+                }
+                for (const char* word : {"commit", "hash"})
+                {
+                    if (texts.count (word) == 0)
+                    {
+                        report (place, "'" + name + "' needs a '" + word +
+                                           "', so that it is the same next year; 'levain add' "
+                                           "writes it");
+                        return false;
+                    }
+                }
+                if (!isCommit (texts.at ("commit")))
+                {
+                    report (places["commit"], "write all 40 digits of the commit; a branch or a "
+                                              "tag can become another one");
+                    return false;
+                }
+                if (!isFilesHash (texts.at ("hash")))
+                {
+                    report (places["hash"],
+                            "a hash is \"sha256:\" and 64 digits; 'levain add' writes it");
+                    return false;
+                }
+                auto path = texts.find ("path");
+                if (path != texts.end () && !isInRepository (path->second))
+                {
+                    report (places["path"], "with 'git', this is a directory of the repository, "
+                                            "as in \"modules/" +
+                                                name + "\"");
+                    return false;
+                }
+                return true;
+            }
+
+            static bool
+            isInRepository (const fs::path& path)
+            {
+                return !path.empty () && path.is_relative () &&
+                       std::none_of (path.begin (), path.end (), [] (const fs::path& part)
+                                     { return part.empty () || part == "." || part == ".."; });
             }
 
             void
@@ -604,6 +692,10 @@ namespace levain
             read (const fs::path& file)
             {
                 fs::path place = resolve (file.parent_path ());
+                if (m_way.empty ())
+                {
+                    m_downloads = getModulesDirectory (file.parent_path ());
+                }
                 std::vector<Diagnostic> mistakes;
                 Module module = readModule (file, mistakes);
                 if (m_hasTests && m_way.empty ())
@@ -655,6 +747,7 @@ namespace levain
             bool m_hasTests;
             std::vector<Diagnostic>& m_diagnostics;
             std::vector<Module> m_modules;
+            fs::path m_downloads; // where modules from Git are, also those that others need
             std::map<fs::path, std::string> m_names; // of the modules that are read, by their place
             std::map<std::string, fs::path> m_places; // by their names in small letters
             std::vector<fs::path> m_way; // from the first module to the one that is read now
@@ -666,17 +759,52 @@ namespace levain
                 m_diagnostics.push_back (std::move (place));
             }
 
+            /** Whether the module that is read now is from Git, and a place is not next to it. */
+            bool
+            leavesRepository (const fs::path& place) const
+            {
+                std::error_code error;
+                fs::path downloads = fs::canonical (m_downloads, error);
+                if (error || !isBelow (m_way.back (), downloads))
+                {
+                    return false;
+                }
+                fs::path repository =
+                    downloads / *m_way.back ().lexically_relative (downloads).begin ();
+                return !isBelow (place, repository);
+            }
+
             void
             readDependency (const Dependency& dependency)
             {
                 // the path is used as it is written, since '..' after a link goes somewhere else
-                fs::path file = dependency.directory / MODULE_FILE;
+                fs::path directory = dependency.directory;
+                if (dependency.git)
+                {
+                    try
+                    {
+                        directory = getFiles (*dependency.git, m_downloads) / directory;
+                    }
+                    catch (const std::exception& error)
+                    {
+                        report (dependency.place, "cannot get '" + dependency.name + "' from " +
+                                                      dependency.git->url + ": " + error.what ());
+                        return;
+                    }
+                }
+                fs::path file = directory / MODULE_FILE;
                 if (!fs::is_regular_file (file))
                 {
                     report (dependency.place, "there is no " + file.string ());
                     return;
                 }
-                fs::path place = resolve (dependency.directory);
+                fs::path place = resolve (directory);
+                if (!dependency.git && leavesRepository (place))
+                {
+                    report (dependency.place, "a module from Git cannot use what is outside its "
+                                              "repository; others do not have that");
+                    return;
+                }
                 auto start = std::find (m_way.begin (), m_way.end (), place);
                 if (start != m_way.end ())
                 {
@@ -713,6 +841,177 @@ namespace levain
     findSources (const Module& module, bool hasTests, std::vector<Diagnostic>& diagnostics)
     {
         return SourceFinder (module, diagnostics).find (hasTests);
+    }
+
+    fs::path
+    getModulesDirectory (const fs::path& module)
+    {
+        return module / "build" / "modules";
+    }
+
+    namespace
+    {
+        std::string
+        readText (const fs::path& file)
+        {
+            std::ifstream in (file, std::ios::binary);
+            std::ostringstream text;
+            text << in.rdbuf ();
+            if (!in)
+            {
+                throw std::runtime_error (file.string () + ": cannot read this");
+            }
+            return text.str ();
+        }
+
+        /** Writes a module file at once, but only one that can be read. */
+        void
+        replaceText (const fs::path& file, const std::string& text)
+        {
+            try
+            {
+                (void)toml::parse (text);
+            }
+            catch (const toml::parse_error& error)
+            {
+                throw std::runtime_error (file.string () + ": cannot change this file; write the "
+                                                           "dependency yourself");
+            }
+            // a link stays a link
+            fs::path place = resolve (file);
+            fs::path temporary = place;
+            temporary += ".tmp";
+            {
+                std::ofstream out (temporary, std::ios::binary);
+                out << text;
+                if (!out.flush ())
+                {
+                    throw std::runtime_error (temporary.string () + ": cannot write this");
+                }
+            }
+            fs::permissions (temporary, fs::status (place).permissions ());
+            fs::rename (temporary, place);
+        }
+
+        /** A text of TOML. */
+        std::string
+        quoteText (const std::string& text)
+        {
+            std::ostringstream out;
+            out << toml::toml_formatter (toml::value<std::string> (text), toml::format_flags::none);
+            return out.str ();
+        }
+
+        std::string
+        write (const Dependency& dependency)
+        {
+            std::string result = dependency.name + " = { ";
+            if (dependency.git)
+            {
+                result += "git = " + quoteText (dependency.git->url) +
+                          ", commit = " + quoteText (dependency.git->commit) +
+                          ", hash = " + quoteText (dependency.git->hash);
+            }
+            if (!dependency.directory.empty ())
+            {
+                result += std::string (dependency.git ? ", " : "") +
+                          "path = " + quoteText (dependency.directory.generic_string ());
+            }
+            return result + " }";
+        }
+
+        std::vector<std::string>
+        splitLines (const std::string& text)
+        {
+            std::vector<std::string> lines;
+            std::istringstream in (text);
+            std::string line;
+            while (std::getline (in, line))
+            {
+                lines.push_back (line);
+            }
+            return lines;
+        }
+
+        std::string
+        joinLines (const std::vector<std::string>& lines)
+        {
+            std::string text;
+            for (const std::string& line : lines)
+            {
+                text += line + '\n';
+            }
+            return text;
+        }
+    }
+
+    void
+    addDependency (const fs::path& file, const Dependency& dependency, bool isForTests)
+    {
+        std::string text = readText (file);
+        std::vector<std::string> lines = splitLines (text);
+        bool isWindows = !lines.empty () && !lines[0].empty () && lines[0].back () == '\r';
+        std::string end = isWindows ? "\r" : "";
+        toml::table table = toml::parse (text);
+        std::string section = isForTests ? "test_dependencies" : "dependencies";
+        const toml::node* node = table.get (section);
+        if (node == nullptr)
+        {
+            lines.push_back (end);
+            lines.push_back ("[" + section + "]" + end);
+            lines.push_back (write (dependency) + end);
+        }
+        else
+        {
+            // after the last one that is there, or after the name of the section
+            std::size_t line = node->source ().begin.line;
+            for (auto&& [key, value] : *node->as_table ())
+            {
+                line = std::max (line, std::size_t (value.source ().end.line));
+            }
+            lines.insert (lines.begin () + std::ptrdiff_t (line), write (dependency) + end);
+        }
+        replaceText (file, joinLines (lines));
+    }
+
+    void
+    updateDependency (const fs::path& file, const Dependency& before, const GitSource& after)
+    {
+        std::string text = readText (file);
+        toml::table table = toml::parse (text);
+        for (const char* section : {"dependencies", "test_dependencies"})
+        {
+            const toml::node* entry = table[section][before.name].node ();
+            if (entry == nullptr)
+            {
+                continue;
+            }
+            // both are only digits, so they are written in one way only
+            std::vector<std::string> lines = splitLines (text);
+            for (std::size_t i = entry->source ().begin.line; i <= entry->source ().end.line; ++i)
+            {
+                for (const auto& [old, now] : {std::pair (before.git->commit, after.commit),
+                                               std::pair (before.git->hash, after.hash)})
+                {
+                    std::size_t place = lines[i - 1].find (old);
+                    if (place != std::string::npos)
+                    {
+                        lines[i - 1].replace (place, old.size (), now);
+                    }
+                }
+            }
+            text = joinLines (lines);
+            const toml::table changed = toml::parse (text);
+            auto written = changed[section][before.name];
+            if (written["commit"].value_or (std::string ()) != after.commit ||
+                written["hash"].value_or (std::string ()) != after.hash)
+            {
+                throw std::runtime_error (file.string () + ": cannot change '" + before.name +
+                                          "'; write commit = \"" + after.commit +
+                                          "\" and hash = \"" + after.hash + "\" yourself");
+            }
+            replaceText (file, text);
+        }
     }
 
     bool
