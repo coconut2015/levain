@@ -1,3 +1,5 @@
+import system:Exception
+
 // Nothing changes or goes away while another name refers to it.
 class Account
 {
@@ -108,8 +110,7 @@ class Holder
     }
 }
 
-@exception
-class Failed
+class FailedException : Exception
 {
     const int64 code
 }
@@ -325,7 +326,7 @@ class Names
                 try Names.mayThrow (i)
                 break
             }
-            catch (const Failed failed)
+            catch (const FailedException failed)
             {
                 print (failed.code)
             }
@@ -336,7 +337,7 @@ class Names
     {
         if (code == 7)
         {
-            throw Failed (code)
+            throw FailedException (message: "failed", code)
         }
     }
 

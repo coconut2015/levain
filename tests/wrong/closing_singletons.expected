@@ -1,6 +1,6 @@
 closing_singletons.lev:17:17: error: 'Own.close' uses 'Own.getInstance' again, which it closes when the program ends
 closing_singletons.lev:39:19: error: 'First.close' uses 'First.getInstance' again, which it closes when the program ends
 closing_singletons.lev:61:20: error: 'Second.close' uses 'Second.getInstance' again, which it closes when the program ends
-closing_singletons.lev:98:19: error: making this singleton can throw 'Failure', through 'Settings.getInstance', so it has to be 'const'
-closing_singletons.lev:99:15: error: 'Cache.getInstance' can throw 'Failure', through 'Settings.getInstance'
+closing_singletons.lev:98:19: error: making this singleton can throw 'FailureException', through 'Settings.getInstance', so it has to be 'const'
+closing_singletons.lev:99:15: error: 'Cache.getInstance' can throw 'FailureException', through 'Settings.getInstance'
 closing_singletons.lev:127:15: error: 'Cache.getInstance' can throw, so give its result a name on its own line first

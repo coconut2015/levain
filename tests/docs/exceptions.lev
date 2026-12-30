@@ -1,6 +1,7 @@
+import system:Exception
+
 // [declare]
-@exception
-class TooYoung
+class TooYoungException : Exception
 {
     const int64 missingYears
 }
@@ -13,7 +14,7 @@ class Exceptions
     {
         if (age < 18)
         {
-            throw TooYoung (18 - age)
+            throw TooYoungException (message: "too young", missingYears: 18 - age)
         }
         print ("welcome")
     }
@@ -29,7 +30,7 @@ class Exceptions
         {
             Exceptions.admit (age)
         }
-        catch (const TooYoung exception)
+        catch (const TooYoungException exception)
         {
             print ("come back in", exception.missingYears, "years")
         }

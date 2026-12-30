@@ -1,7 +1,8 @@
+import system:Exception
+
 // without a limit, a function that others can replace can throw any exception
 
-@exception
-class Broken
+class BrokenException : Exception
 {
     const int64 code
 }
@@ -20,7 +21,7 @@ class Hole : Shape
 {
     override void draw () const
     {
-        throw Broken (code: this.width)
+        throw BrokenException (message: "broken", code: this.width)
     }
 }
 

@@ -1,5 +1,5 @@
-closeable_classes.lev:13:7: error: 'FileWidget' is 'Closeable' and 'Widget' is not, so nobody would close it under that name; 'Widget' needs the interface too
-closeable_classes.lev:34:7: error: 'File' is 'Closeable' and 'Named' is not, so nobody would close it under that name; 'Named' needs the interface too
-closeable_classes.lev:73:16: error: this has to be closed, so 'House' needs the interface 'Closeable'
-closeable_classes.lev:93:16: error: this has to be closed, so 'LargeRoom' needs a 'close' of its own
+closeable_classes.lev:14:7: error: 'FileWidget' is 'Closeable' and 'Widget' is not, so nobody would close it under that name; 'Widget' needs the interface too
+closeable_classes.lev:35:7: error: 'File' is 'Closeable' and 'Named' is not, so nobody would close it under that name; 'Named' needs the interface too
+closeable_classes.lev:74:16: error: this has to be closed, so 'House' needs the interface 'Closeable'
+closeable_classes.lev:94:16: error: this has to be closed, so 'LargeRoom' needs a 'close' of its own
 closeable_classes.lev:104:7: error: nobody owns an exception, so it cannot be 'Closeable'

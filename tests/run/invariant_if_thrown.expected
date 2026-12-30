@@ -1,3 +1,3 @@
 5
-invariant_if_thrown.lev:12: error: this does not hold: invariant this.left == this.right
+invariant_if_thrown.lev:13: error: this does not hold: invariant this.left == this.right
 exit code 1

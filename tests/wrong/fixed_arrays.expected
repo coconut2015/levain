@@ -1,20 +1,20 @@
-fixed_arrays.lev:39:16: error: this copies an array, so write 'copy (...)'
-fixed_arrays.lev:45:18: error: this is only a part of an array, made with 'slice', which does not keep the array; use 'copy'
-fixed_arrays.lev:50:21: error: an exception outlives the memory of its function, so its text has to be a literal
-fixed_arrays.lev:59:22: error: this value is released at the end of its context, before 'out'; use 'promote' to keep it
-fixed_arrays.lev:60:19: error: this value is released at the end of its context, before 'out'; use 'promote' to keep it
-fixed_arrays.lev:61:20: error: this value is released at the end of its context, before the caller gets it; use 'promote' to keep it
-fixed_arrays.lev:73:28: error: this copies an array, so write 'copy (...)'
-fixed_arrays.lev:74:29: error: int64[3] has 3 elements, and these are 2; 'array (3, value)' makes all the same
-fixed_arrays.lev:75:35: error: int64[3] has 3 elements
-fixed_arrays.lev:76:27: error: expected int64[], but this is int64[3]; 'slice' gives a part of it for reading
-fixed_arrays.lev:77:11: error: the length of int64[3] never changes
+fixed_arrays.lev:40:16: error: this copies an array, so write 'copy (...)'
+fixed_arrays.lev:46:18: error: this is only a part of an array, made with 'slice', which does not keep the array; use 'copy'
+fixed_arrays.lev:51:46: error: an exception outlives the memory of its function, so its text has to be a literal
+fixed_arrays.lev:60:22: error: this value is released at the end of its context, before 'out'; use 'promote' to keep it
+fixed_arrays.lev:61:19: error: this value is released at the end of its context, before 'out'; use 'promote' to keep it
+fixed_arrays.lev:62:20: error: this value is released at the end of its context, before the caller gets it; use 'promote' to keep it
+fixed_arrays.lev:74:28: error: this copies an array, so write 'copy (...)'
+fixed_arrays.lev:75:29: error: int64[3] has 3 elements, and these are 2; 'array (3, value)' makes all the same
+fixed_arrays.lev:76:35: error: int64[3] has 3 elements
+fixed_arrays.lev:77:27: error: expected int64[], but this is int64[3]; 'slice' gives a part of it for reading
 fixed_arrays.lev:78:11: error: the length of int64[3] never changes
-fixed_arrays.lev:79:18: error: int64[3] has no 'capacity'
-fixed_arrays.lev:80:21: error: 'SMALL' of 'Main.count' is int32, and here it would be int64
-fixed_arrays.lev:81:31: error: expected int64[], but this is int64[3]; 'slice' gives a part of it for reading
-fixed_arrays.lev:82:28: error: 'a' is also changed through 'a'
-fixed_arrays.lev:85:13: error: 'a' cannot change in a loop over it
-fixed_arrays.lev:87:27: error: this copies an array, so write 'copy (...)'
-fixed_arrays.lev:92:15: error: 'Few<3>' does not work: expected int64, but this is int32; convert it with 'int64 (...)' (fixed_arrays.lev:18:36)
-fixed_arrays.lev:95:13: error: expected int64[3], but this is int64[]
+fixed_arrays.lev:79:11: error: the length of int64[3] never changes
+fixed_arrays.lev:80:18: error: int64[3] has no 'capacity'
+fixed_arrays.lev:81:21: error: 'SMALL' of 'Main.count' is int32, and here it would be int64
+fixed_arrays.lev:82:31: error: expected int64[], but this is int64[3]; 'slice' gives a part of it for reading
+fixed_arrays.lev:83:28: error: 'a' is also changed through 'a'
+fixed_arrays.lev:86:13: error: 'a' cannot change in a loop over it
+fixed_arrays.lev:88:27: error: this copies an array, so write 'copy (...)'
+fixed_arrays.lev:93:15: error: 'Few<3>' does not work: expected int64, but this is int32; convert it with 'int64 (...)' (fixed_arrays.lev:19:36)
+fixed_arrays.lev:96:13: error: expected int64[3], but this is int64[]

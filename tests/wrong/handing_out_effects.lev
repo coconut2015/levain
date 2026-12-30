@@ -1,6 +1,7 @@
+import system:Exception
+
 // A function that hands out a part that can change does nothing else.
-@exception
-class Missing
+class MissingException : Exception
 {
     const int64 index
 }
@@ -20,7 +21,7 @@ class Bank
     {
         if (this.uses == 0)
         {
-            throw Missing (0)
+            throw MissingException (message: "missing", 0)
         }
         return &this.counts
     }

@@ -1,0 +1,13 @@
+/// Exceptions were marked with an annotation before.
+@exception
+class Broken
+{
+}
+
+class Main
+{
+    static void main ()
+    {
+        throw Broken ()
+    }
+}

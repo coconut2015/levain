@@ -1,0 +1,3 @@
+exception_imports.lev:1:28: error: 'system:Closeable' has no name that ends in 'Exception', so the other name cannot either
+exception_imports.lev:2:24: error: the other name has to end in 'Error' too
+exception_imports.lev:3:28: error: the other name has to end in 'Exception' too

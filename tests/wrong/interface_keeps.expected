@@ -1,2 +1,2 @@
-interface_keeps.lev:22:14: error: 'Careless.grow' can throw 'TooLarge' (from 'Careful.grow', interface_keeps.lev:11:15)
-interface_keeps.lev:38:23: error: this allocates memory, which is not allowed here
+interface_keeps.lev:23:14: error: 'Careless.grow' can throw 'TooLargeException' (from 'Careful.grow', interface_keeps.lev:12:15)
+interface_keeps.lev:39:23: error: this allocates memory, which is not allowed here

@@ -1,0 +1,63 @@
+import system:Exception
+
+// What inherits from 'Exception', and what can have such a name.
+
+class Poor : Exception
+{
+}
+
+class NoMoneyException : Exception
+{
+    const int64 missing
+}
+
+class PlainException
+{
+}
+
+class Shape
+{
+    virtual void draw () const
+    {
+    }
+}
+
+class ShapeException : Shape
+{
+}
+
+interface SomeException
+{
+}
+
+enum KindException
+{
+    ONE
+}
+
+class ParseError
+{
+}
+
+template <T>
+class HolderException : Exception
+{
+    const T value
+}
+
+class FurtherException : NoMoneyException
+{
+}
+
+class TextException : Exception
+{
+    const String message
+}
+
+class Main
+{
+    static void main ()
+    {
+        print (1)
+    }
+}

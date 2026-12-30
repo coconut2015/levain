@@ -1,8 +1,8 @@
 import system:Closeable
 import system:Error
+import system:Exception
 
-@exception
-class Late
+class LateException : Exception
 {
     const int64 day
 }
@@ -104,7 +104,7 @@ class Main
         {
             if (n == 1)
             {
-                throw Late (day: 1)
+                throw LateException (message: "late", day: 1)
             }
             check (n != 2)
         }
@@ -186,7 +186,7 @@ class Main
                 print (day)
             }
         }
-        catch (const Late late)
+        catch (const LateException late)
         {
             print ("late", late.day)
         }

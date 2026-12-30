@@ -1,5 +1,5 @@
 /// An interface has no annotations.
-@exception
+@singleton
 interface Limited
 {
     const int64 getLimit () const

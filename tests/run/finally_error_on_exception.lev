@@ -1,16 +1,17 @@
-@exception
-class Broken
+import system:Exception
+
+class BrokenException : Exception
 {
     const int64 code
 }
 
-class FinallyErrorOnException
+class FinallyFailsOnThrow
 {
     static void work (const int64[] values)
     {
         try
         {
-            throw Broken (1)
+            throw BrokenException (message: "broken", 1)
         }
         finally
         {
@@ -23,9 +24,9 @@ class FinallyErrorOnException
     {
         try
         {
-            FinallyErrorOnException.work ([1, 2])
+            FinallyFailsOnThrow.work ([1, 2])
         }
-        catch (const Broken problem)
+        catch (const BrokenException problem)
         {
             print ("an error is not caught", problem.code)
         }

@@ -1,6 +1,7 @@
+import system:Exception
+
 /// An exception outlives the memory of its function, so no other name for a part of it can get a new text.
-@exception
-class Bad
+class BadException : Exception
 {
     String[2] words
     String name
@@ -22,7 +23,7 @@ class Main
     {
         @context
         {
-            Bad bad = Bad (words: ["", ""], name: "")
+            BadException bad = BadException (message: "bad", words: ["", ""], name: "")
             for (String& word in bad.words)
             {
                 word = String.concat ("a", "b")

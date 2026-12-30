@@ -1,3 +1,3 @@
-override_limits.lev:17:20: error: 'Base.getPart' hands out a part that can change, so it cannot throw; write 'never throws'
-override_limits.lev:25:26: error: 'Base.get' never throws 'Broken', and this replaces it
-override_limits.lev:31:21: error: 'Derived.getPart' hands out a part that can change, so it cannot print
+override_limits.lev:18:20: error: 'Base.getPart' hands out a part that can change, so it cannot throw; write 'never throws'
+override_limits.lev:26:26: error: 'Base.get' never throws 'BrokenException', and this replaces it
+override_limits.lev:32:21: error: 'Derived.getPart' hands out a part that can change, so it cannot print

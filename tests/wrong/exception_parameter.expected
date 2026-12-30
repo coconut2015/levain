@@ -1,0 +1,1 @@
+exception_parameter.lev:5:30: error: 'Exception' as a type, also in a 'catch', is not supported yet

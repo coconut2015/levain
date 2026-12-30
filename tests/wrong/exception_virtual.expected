@@ -1,1 +1,1 @@
-exception_virtual.lev:24:7: error: an exception has no 'virtual' functions
+exception_virtual.lev:25:7: error: an exception has no 'virtual' functions

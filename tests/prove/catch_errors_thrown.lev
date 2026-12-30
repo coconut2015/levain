@@ -1,7 +1,7 @@
 import system:Error
+import system:Exception
 
-@exception
-class Boom
+class BoomException : Exception
 {
 }
 
@@ -17,7 +17,7 @@ class C
         this.x = 0
         try
         {
-            throw Boom ()
+            throw BoomException (message: "boom")
         }
         catch (const Error)
         {
@@ -27,7 +27,7 @@ class C
 
     static void bang ()
     {
-        throw Boom ()
+        throw BoomException (message: "boom")
     }
 
     // this one is right, since the exception does not leave it
@@ -42,7 +42,7 @@ class C
         catch (const Error)
         {
         }
-        catch (const Boom)
+        catch (const BoomException)
         {
         }
         this.x = 1
@@ -69,7 +69,7 @@ class C
         {
             c.m ()
         }
-        catch (const Boom)
+        catch (const BoomException)
         {
         }
     }

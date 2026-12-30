@@ -1,7 +1,8 @@
+import system:Exception
+
 // what a function ensures is checked for each one that replaces it
 
-@exception
-class Broken
+class BrokenException : Exception
 {
     const int64 code
 }
@@ -23,7 +24,7 @@ class Hole : Shape
     {
         if (this.width == 0)
         {
-            throw Broken (code: 3)
+            throw BrokenException (message: "broken", code: 3)
         }
         return 0 - this.width
     }
@@ -38,7 +39,7 @@ class Main
             const int64 area = try shape.getArea ()
             print (area)
         }
-        catch (const Broken exception)
+        catch (const BrokenException exception)
         {
             print (exception.code)
         }

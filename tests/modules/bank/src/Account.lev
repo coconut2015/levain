@@ -1,7 +1,7 @@
 import bank:Kind
 import bank:Totals
 import bank:transfer/Limits
-import bank:transfer/TooLittle
+import bank:transfer/TooLittleException
 
 class Account
 {
@@ -17,11 +17,11 @@ class Account
 
     void transferTo (Account to, const int64 amount)
         requires amount > 0
-        throws only TooLittle
+        throws only TooLittleException
     {
         if (not Limits.isAllowed (amount) or amount > this.balance)
         {
-            throw TooLittle (missing: amount - this.balance)
+            throw TooLittleException (message: "too little", missing: amount - this.balance)
         }
         this.balance -= amount
         to.balance += amount

@@ -1,5 +1,5 @@
 /// Shifting by all bits of a number is an error, also after some that work.
-class ShiftError
+class ShiftFails
 {
     static void main ()
     {

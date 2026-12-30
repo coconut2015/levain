@@ -1,9 +1,9 @@
 import system:Closeable
+import system:Exception
 
 // What closing a singleton cannot use.
 
-@exception
-class Failure
+class FailureException : Exception
 {
     const int64 code
 }
@@ -83,7 +83,7 @@ class Settings
     {
         if (Own.getInstance ().count == 0)
         {
-            throw Failure (1)
+            throw FailureException (message: "failure", 1)
         }
         return Settings (1)
     }
@@ -113,7 +113,7 @@ class Cache
             const Settings settings = try Settings.getInstance ()
             this.count = settings.size
         }
-        catch (const Failure exception)
+        catch (const FailureException exception)
         {
             this.count = exception.code
         }

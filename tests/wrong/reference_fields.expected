@@ -1,5 +1,5 @@
-reference_fields.lev:9:11: error: int64 is always copied, so leave out '&'
-reference_fields.lev:15:11: error: an exception outlives its function, so it cannot refer to an object
-reference_fields.lev:25:16: error: a field of this type needs '&', since 'View' refers to other objects
-reference_fields.lev:30:18: error: 'View' refers to other objects, so it cannot be a part of anything
-reference_fields.lev:35:19: error: 'View' refers to other objects, so it cannot be a part of anything
+reference_fields.lev:11:11: error: int64 is always copied, so leave out '&'
+reference_fields.lev:16:11: error: an exception outlives its function, so it cannot refer to an object
+reference_fields.lev:26:16: error: a field of this type needs '&', since 'View' refers to other objects
+reference_fields.lev:31:18: error: 'View' refers to other objects, so it cannot be a part of anything
+reference_fields.lev:36:19: error: 'View' refers to other objects, so it cannot be a part of anything

@@ -1,5 +1,6 @@
-@exception
-class Broken
+import system:Exception
+
+class BrokenException : Exception
 {
     const int64 code
 }
@@ -23,7 +24,7 @@ class Base
 class Derived : Base
 {
     override const int64 get () const
-        throws only Broken
+        throws only BrokenException
     {
         return 2
     }

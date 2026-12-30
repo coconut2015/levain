@@ -1,6 +1,7 @@
+import system:Exception
+
 /// Objects with functions, and what belongs to a class.
-@exception
-public class TooLittle
+public class TooLittleException : Exception
 {
     const int64 missing
 }
@@ -35,11 +36,11 @@ public class Account
         requires other.getBalance () <= MAX_BALANCE - amount
         ensures  this.getBalance () == old (this.getBalance ()) - amount
         ensures  other.getBalance () == old (other.getBalance ()) + amount
-        throws only TooLittle
+        throws only TooLittleException
     {
         if (amount > this.balance)
         {
-            throw TooLittle (amount - this.balance)
+            throw TooLittleException (message: "too little", amount - this.balance)
         }
         this.balance -= amount
         other.deposit (amount)
@@ -84,7 +85,7 @@ class Classes
         {
             bob.transferTo (&ada, 50)
         }
-        catch (const TooLittle exception)
+        catch (const TooLittleException exception)
         {
             print ("missing", exception.missing)
         }

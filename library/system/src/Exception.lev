@@ -1,0 +1,14 @@
+/// Something that a program can expect to go wrong. Each exception of a program inherits from this class, and has a name
+/// that ends in 'Exception':
+///
+///     public class NoMoneyException : Exception
+///     {
+///         public const int64 missing
+///     }
+///
+/// Nobody can make an 'Exception' itself, since it would not say what happened.
+public class Exception
+{
+    /// What happened, for whoever does not know the class. It is a literal.
+    public const String message
+}

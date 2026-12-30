@@ -1,3 +1,5 @@
+import system:Exception
+
 /// What a class needs to be a singleton.
 @singleton
 class Without
@@ -16,15 +18,14 @@ class AsField
     const int64 getInstance
 }
 
-@exception
 @singleton
-class Thrown
+class ThrownException : Exception
 {
     const int64 value
 
-    static const Thrown& getInstance ()
+    static const ThrownException& getInstance ()
     {
-        return Thrown (value: 1)
+        return ThrownException (message: "thrown", value: 1)
     }
 }
 

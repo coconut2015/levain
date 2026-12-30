@@ -18,7 +18,7 @@ Everything here is **decided**. What still needs a design of its own is under "N
 A class, as a first look:
 
 ```
-import bank:TooLittle
+import bank:TooLittleException
 
 public class Account
 {
@@ -37,11 +37,11 @@ public class Account
         requires other.getBalance () <= MAX_BALANCE - amount
         ensures  this.getBalance () == old (this.getBalance ()) - amount
         ensures  other.getBalance () == old (other.getBalance ()) + amount
-        throws only TooLittle
+        throws only TooLittleException
     {
         if (amount > this.balance)
         {
-            throw TooLittle (missing: amount - this.balance)
+            throw TooLittleException (message: "too little", missing: amount - this.balance)
         }
         this.balance -= amount
         other.balance += amount
@@ -1632,7 +1632,7 @@ public class Calculator
 `visited`. The others belong to a type, such as `String.concat`, `values.append`, `values.reserve` and
 `int64.wrappingAdd`. `memory_used ()` becomes `Memory.used ()`.
 
-Annotations of the language are lower case: `@context (limit: 64MB)`, `@test`, `@exception`, `@noAlloc`,
+Annotations of the language are lower case: `@context (limit: 64MB)`, `@test`, `@singleton`, `@noAlloc`,
 `@unsafe ("reason")`. `@unproven`, which exists now, goes away with it.
 
 ### The module `system`

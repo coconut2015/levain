@@ -1,6 +1,6 @@
 import logging:Log
 import money:Kind
-import money:TooLittle
+import money:TooLittleException
 
 /// What is public, and what others never see.
 public class Vault
@@ -40,11 +40,11 @@ public class Vault
 
     public void take (const int64 amount)
         requires amount > 0
-        throws only TooLittle
+        throws only TooLittleException
     {
         if (amount > this.coins)
         {
-            throw TooLittle (missing: amount - this.coins)
+            throw TooLittleException (message: "too little", missing: amount - this.coins)
         }
         this.coins -= amount
         Log.getInstance ().add ()

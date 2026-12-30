@@ -1,11 +1,12 @@
+import system:Exception
+
 /// An array with a fixed length is a value as an object is: another place for it needs 'copy'.
 class Grid
 {
     int64[3] cells
 }
 
-@exception
-class Bad
+class BadException : Exception
 {
     const String[2] words
 }
@@ -47,7 +48,7 @@ class Main
 
     static void raise (const String text)
     {
-        throw Bad ([text, "x"])
+        throw BadException (message: "bad", [text, "x"])
     }
 
     static String[2] release ()

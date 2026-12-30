@@ -1,4 +1,4 @@
-class IndexError
+class IndexFails
 {
     static void main ()
     {

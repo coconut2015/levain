@@ -1,7 +1,7 @@
-@exception
-class Broken
+import system:Exception
+
+class BrokenException : Exception
 {
-    const String text
 }
 
 class ExceptionCopy
@@ -10,7 +10,7 @@ class ExceptionCopy
     {
         @context
         {
-            const Broken problem = Broken ("a literal that is long enough to be seen")
+            const BrokenException problem = BrokenException ("a literal that is long enough to be seen")
             throw copy (problem)
         }
     }
@@ -21,12 +21,12 @@ class ExceptionCopy
         {
             ExceptionCopy.work ()
         }
-        catch (const Broken problem)
+        catch (const BrokenException problem)
         {
             @context
             {
                 const int64[] other = array (200, 6148914691236517205)
-                print (problem.text, other.length)
+                print (problem.message, other.length)
             }
         }
     }

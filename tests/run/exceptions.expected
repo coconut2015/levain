@@ -6,5 +6,5 @@ done
 empty
 done
 0
-exceptions.lev: 'main' threw 'ParseException'
+exceptions.lev: 'main' threw 'ParseException': not a digit
 exit code 1

@@ -1,3 +1,5 @@
+import system:Exception
+
 // an object without a name can share its arrays with a name that is 'const'
 class Shape
 {
@@ -21,14 +23,13 @@ class Shape
     {
         if (marks.length == 0)
         {
-            throw Empty ()
+            throw EmptyException (message: "empty")
         }
         return Shape (marks: marks)
     }
 }
 
-@exception
-class Empty
+class EmptyException : Exception
 {
 }
 

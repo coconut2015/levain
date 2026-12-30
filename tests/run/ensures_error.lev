@@ -1,4 +1,4 @@
-class EnsuresError
+class EnsuresFails
 {
     static const int64 double (const int64 value)
         ensures result == value + value
@@ -8,7 +8,7 @@ class EnsuresError
 
     static void main ()
     {
-        print (EnsuresError.double (0))
-        print (EnsuresError.double (1))
+        print (EnsuresFails.double (0))
+        print (EnsuresFails.double (1))
     }
 }

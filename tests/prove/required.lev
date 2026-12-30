@@ -1,3 +1,5 @@
+import system:Exception
+
 /// Each call shows for itself that it keeps what a function requires.
 class Box
 {
@@ -144,8 +146,7 @@ class Required
     }
 }
 
-@exception
-class Boom
+class BoomException : Exception
 {
 }
 
@@ -155,7 +156,7 @@ class NeverReturns
     static const int64 alwaysThrows (const int64[] values)
         ensures Required.half (4) == 2 and (forall (const int64 v in values) (values.capacity >= 0))
     {
-        throw Boom ()
+        throw BoomException (message: "boom")
     }
 
     static void caller (const int64[] values)
@@ -165,7 +166,7 @@ class NeverReturns
             const int64 x = try NeverReturns.alwaysThrows (values)
             print (x)
         }
-        catch (const Boom exception)
+        catch (const BoomException exception)
         {
         }
     }

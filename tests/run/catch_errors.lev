@@ -1,7 +1,7 @@
 import system:Error
+import system:Exception
 
-@exception
-class Bad
+class BadException : Exception
 {
     const int64 code
 }
@@ -31,13 +31,13 @@ class Main
         {
             if (i == 7)
             {
-                throw Bad (code: 7)
+                throw BadException (message: "bad", code: 7)
             }
             const int64 v = Main.at (values, i)
             check (v == 20)
             return "fine"
         }
-        catch (const Bad bad)
+        catch (const BadException bad)
         {
             return "bad"
         }

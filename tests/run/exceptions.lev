@@ -1,12 +1,11 @@
-@exception
-class ParseException
+import system:Exception
+
+class ParseException : Exception
 {
-    const String reason
     const int64 position
 }
 
-@exception
-class Empty
+class EmptyException : Exception
 {
 }
 
@@ -22,11 +21,11 @@ class Exceptions
     }
 
     static const int64 parse (const int64[] codes)
-        throws only ParseException, Empty
+        throws only ParseException, EmptyException
     {
         if (codes.length == 0)
         {
-            throw Empty ()
+            throw EmptyException (message: "empty")
         }
         int64 number = 0
         for (int64 i = 0; i < codes.length; ++i)
@@ -46,9 +45,9 @@ class Exceptions
         }
         catch (const ParseException exception)
         {
-            print (exception.reason, "at", exception.position)
+            print (exception.message, "at", exception.position)
         }
-        catch (const Empty)
+        catch (const EmptyException)
         {
             print ("empty")
         }

@@ -61,7 +61,7 @@ itself, such as which fields the function changes, also before an exception.
 
    Account.transferTo
        changes this.balance, other.balance
-       can throw TooLittle, after changing nothing
+       can throw TooLittleException, after changing nothing
 
 So ``this.id`` is still the same after a call, and after a ``catch`` the balances are
 too. Everything else that a caller relies on belongs into ``ensures``.

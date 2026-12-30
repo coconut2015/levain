@@ -1,0 +1,14 @@
+import system:Exception
+
+class Main
+{
+    static void write (const Exception exception)
+    {
+        print (exception.message)
+    }
+
+    static void main ()
+    {
+        print (1)
+    }
+}

@@ -1,7 +1,7 @@
-facts.lev:86:9: note: not proved: this 'ensures' holds
-facts.lev:95:9: note: not proved: this 'ensures' holds
-facts.lev:123:9: note: not proved: this 'ensures' holds
-facts.lev:142:9: note: not proved: this 'ensures' holds
-facts.lev:161:9: note: not proved: this 'ensures' holds
-facts.lev:200:17: note: not proved: there is such an element
+facts.lev:87:9: note: not proved: this 'ensures' holds
+facts.lev:96:9: note: not proved: this 'ensures' holds
+facts.lev:124:9: note: not proved: this 'ensures' holds
+facts.lev:143:9: note: not proved: this 'ensures' holds
+facts.lev:162:9: note: not proved: this 'ensures' holds
+facts.lev:201:17: note: not proved: there is such an element
 facts.lev: proved 14 of 20 checks; the program makes the other 6 when it runs

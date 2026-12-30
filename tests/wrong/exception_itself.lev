@@ -1,0 +1,43 @@
+import system:Exception
+
+// Making an exception, and catching all of them.
+
+class NoMoneyException : Exception
+{
+    const int64 missing
+}
+
+class ExceptionItself
+{
+    static void withoutMessage ()
+    {
+        throw NoMoneyException (missing: 5)
+    }
+
+    static void itself ()
+    {
+        throw Exception (message: "it did not work")
+    }
+
+    static void fail ()
+    {
+        throw NoMoneyException (message: "it did not work", missing: 1)
+    }
+
+    static void any ()
+    {
+        try
+        {
+            ExceptionItself.fail ()
+        }
+        catch (const Exception exception)
+        {
+            print (exception.message)
+        }
+    }
+
+    static void main ()
+    {
+        ExceptionItself.any ()
+    }
+}

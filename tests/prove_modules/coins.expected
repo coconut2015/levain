@@ -1,5 +1,5 @@
 ../../dependencies/money/src/Vault.lev:38:28: note: not proved: 'logging:Log.add' requires this.getCount () < 1000
-../../dependencies/money/src/Vault.lev:47:46: note: not proved: the result of '-' fits into int64
+../../dependencies/money/src/Vault.lev:47:78: note: not proved: the result of '-' fits into int64
 ../../dependencies/money/src/Vault.lev:50:28: note: not proved: 'logging:Log.add' requires this.getCount () < 1000
 src/Main.lev:20:9: note: not proved: this 'ensures' holds
 coins: proved 12 of 16 checks; the program makes the other 4 when it runs

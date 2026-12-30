@@ -1,0 +1,3 @@
+exception_itself.lev:14:15: error: 'NoMoneyException' takes 2 arguments, not 1
+exception_itself.lev:19:15: error: nobody can make an 'Exception' itself, since it would not say what happened; make one of a class that inherits from it
+exception_itself.lev:33:22: error: 'Exception' as a type, also in a 'catch', is not supported yet

@@ -4,7 +4,7 @@ import bank:Totals
 import bank:history/Limits as OldLimits
 import bank:transfer/Limits
 import bank:transfer/Rates
-import bank:transfer/TooLittle
+import bank:transfer/TooLittleException
 
 /// The program: it uses classes, constants, enums, exceptions and singletons of other files.
 class Main
@@ -21,7 +21,7 @@ class Main
         {
             try mine.transferTo (to: &yours, amount: 71)
         }
-        catch (const TooLittle exception)
+        catch (const TooLittleException exception)
         {
             print ("missing", exception.missing)
         }

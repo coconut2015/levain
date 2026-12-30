@@ -1,6 +1,7 @@
+import system:Exception
+
 /// What an annotation of a test can say.
-@exception
-class Problem
+class ProblemException : Exception
 {
 }
 
@@ -51,9 +52,9 @@ class Tests
     {
     }
 
-    @test (errors: true, throws: Problem)
+    @test (errors: true, throws: ProblemException)
     static void both ()
     {
-        throw Problem ()
+        throw ProblemException (message: "problem")
     }
 }

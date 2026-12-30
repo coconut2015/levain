@@ -1,6 +1,7 @@
+import system:Exception
+
 /// An exception outlives the memory of its function, so no function can put a new text into it.
-@exception
-class Bad
+class BadException : Exception
 {
     String[2] words
     String name
@@ -25,7 +26,7 @@ class Main
 
     static void main ()
     {
-        Bad bad = Bad (words: ["", ""], name: "")
+        BadException bad = BadException (message: "bad", words: ["", ""], name: "")
         Main.fill (&bad.words)
         Main.rename (&bad.name)
         throw bad

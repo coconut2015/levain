@@ -1,5 +1,6 @@
-@exception
-class Lost
+import system:Exception
+
+class LostException : Exception
 {
     String text
 }
@@ -17,6 +18,6 @@ class ExceptionValues
 
     static void dynamic (const String name)
     {
-        throw Lost (String.concat (name, "!"))
+        throw LostException (message: String.concat ("lost ", name), text: String.concat (name, "!"))
     }
 }

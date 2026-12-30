@@ -1,6 +1,7 @@
+import system:Exception
+
 /// What tests reach, and each way to miss something.
-@exception
-class Problem
+class ProblemException : Exception
 {
 }
 
@@ -80,11 +81,11 @@ class Places
         {
             if (n > 0)
             {
-                throw Problem ()
+                throw ProblemException (message: "problem")
             }
             print ("no problem")
         }
-        catch (const Problem problem)
+        catch (const ProblemException problem)
         {
             print ("problem")
         }
@@ -165,7 +166,7 @@ class Places
         {
             Places.raises (n)
         }
-        catch (const Problem problem)
+        catch (const ProblemException problem)
         {
         }
     }
@@ -174,7 +175,7 @@ class Places
     {
         if (n > 0)
         {
-            throw Problem ()
+            throw ProblemException (message: "problem")
         }
     }
 

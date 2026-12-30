@@ -1,6 +1,7 @@
+import system:Exception
+
 /// The invariants of a class hold for each object, but not while one of its functions changes it.
-@exception
-class TooMuch
+class TooMuchException : Exception
 {
     const int64 price
 }
@@ -18,7 +19,7 @@ class Prices
     {
         if (price > 1000)
         {
-            throw TooMuch (price)
+            throw TooMuchException (message: "too much", price)
         }
         this.names.append (name)
         this.prices.append (price)
@@ -57,9 +58,9 @@ class Prices
             this.names.append (name)
             try
             {
-                throw TooMuch (2000)
+                throw TooMuchException (message: "too much", 2000)
             }
-            catch (const TooMuch exception)
+            catch (const TooMuchException exception)
             {
                 this.prices.append (exception.price)
             }
@@ -176,7 +177,7 @@ class Main
         {
             prices.add ("gold", price: 5000)
         }
-        catch (const TooMuch exception)
+        catch (const TooMuchException exception)
         {
             print ("too much:", exception.price)
         }

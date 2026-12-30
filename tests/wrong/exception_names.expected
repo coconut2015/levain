@@ -1,0 +1,9 @@
+exception_names.lev:14:7: error: only a class that inherits from 'Exception' has a name that ends in 'Exception'
+exception_names.lev:29:11: error: only a class that inherits from 'Exception' has a name that ends in 'Exception'
+exception_names.lev:33:6: error: only a class that inherits from 'Exception' has a name that ends in 'Exception'
+exception_names.lev:38:7: error: only errors have a name that ends in 'Error', and a program has none of its own
+exception_names.lev:42:1: error: a template for exceptions is not supported yet
+exception_names.lev:5:7: error: an exception has a name that ends in 'Exception', such as 'PoorException'
+exception_names.lev:25:7: error: only a class that inherits from 'Exception' has a name that ends in 'Exception'
+exception_names.lev:48:26: error: an exception that inherits from another one is not supported yet
+exception_names.lev:54:18: error: 'TextException' inherits 'message' from 'system:Exception', so this needs another name

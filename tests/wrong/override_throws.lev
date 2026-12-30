@@ -1,3 +1,5 @@
+import system:Exception
+
 class Shape
 {
     const int64 width
@@ -20,8 +22,7 @@ class Shape
     }
 }
 
-@exception
-class Bad
+class BadException : Exception
 {
     const int64 code
 }
@@ -30,7 +31,7 @@ class Square : Shape
 {
     override const int64 getArea () const
     {
-        throw Bad (code: 1)
+        throw BadException (message: "bad", code: 1)
     }
 }
 

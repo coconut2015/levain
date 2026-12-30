@@ -1,19 +1,19 @@
 tests.lev: proved 2 of 6 checks; the program makes the other 4 when it runs
 proved Tests.proved
-tests.lev:47: error: this does not hold: check (counter.count == 4 or counter.count > 5)
+tests.lev:48: error: this does not hold: check (counter.count == 4 or counter.count > 5)
 FAILED Tests.wrong: it ended with an error
-tests.lev: 'Tests.exception' threw 'Problem'
+tests.lev: 'Tests.exception' threw 'ProblemException': problem
 FAILED Tests.exception: it ended with an exception
 passed Tests.errors
 FAILED Tests.noError: it ended without an error
-tests.lev: 'Tests.exceptionAndNoError' threw 'Problem'
+tests.lev: 'Tests.exceptionAndNoError' threw 'ProblemException': problem
 FAILED Tests.exceptionAndNoError: it ended with an exception
 passed Tests.firstCount
 passed Tests.secondCount
 before the crash
 FAILED Tests.crash: it crashed
 before the error
-tests.lev:112: error: this does not hold: check (false)
+tests.lev:113: error: this does not hold: check (false)
 after the error
 FAILED Tests.cleansUp: it ended with an error
 proved Tests.last

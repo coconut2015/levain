@@ -1,4 +1,4 @@
-class InvariantError
+class InvariantFails
 {
     static void main ()
     {

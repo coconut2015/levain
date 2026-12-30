@@ -1,7 +1,7 @@
 log: in main
 5
 main ends with an exception
-closing_singletons.lev: 'main' threw 'Failure'
+closing_singletons.lev: 'main' threw 'FailureException': failure
 close the settings
 log: close the database
 queries 1

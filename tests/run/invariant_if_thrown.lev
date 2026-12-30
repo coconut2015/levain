@@ -1,6 +1,7 @@
+import system:Exception
+
 /// An exception cannot leave an object in the middle of a change.
-@exception
-class Bad
+class BadException : Exception
 {
 }
 
@@ -22,7 +23,7 @@ class Pair
     {
         if (value > 10)
         {
-            throw Bad ()
+            throw BadException (message: "bad")
         }
     }
 }
@@ -38,7 +39,7 @@ class Main
             print (pair.left)
             pair.set (50)
         }
-        catch (const Bad bad)
+        catch (const BadException bad)
         {
             print ("not here")
         }

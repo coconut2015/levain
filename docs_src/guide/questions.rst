@@ -24,10 +24,10 @@ end, the answer lists them.
    src/Account.lev:18: function bank:Account.transferTo
        void transferTo (Account to, const int64 amount)
            requires amount > 0
-           throws only TooLittle
+           throws only TooLittleException
          - changes this.balance, to.balance, bank:Totals.getInstance ().count
          - uses the singleton bank:Totals.getInstance ()
-         - can throw bank:transfer/TooLittle, after changing nothing
+         - can throw bank:transfer/TooLittleException, after changing nothing
          - depends on more than its arguments
          - can stop with an error: src/Account.lev:24, not proved: the result of '-' fits into int64
 

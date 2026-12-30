@@ -1,10 +1,11 @@
+import system:Exception
+
 class Place
 {
     String name
 }
 
-@exception
-class Broken
+class BrokenException : Exception
 {
     String text
     Place place
@@ -16,7 +17,7 @@ class ExceptionText
     {
         @context
         {
-            Broken problem = Broken (text: "none", place: Place ("nowhere"))
+            BrokenException problem = BrokenException (message: "broken", text: "none", place: Place ("nowhere"))
             problem.text = "a literal"
             problem.text = String.concat (name, " is broken")
             problem.place.name = name

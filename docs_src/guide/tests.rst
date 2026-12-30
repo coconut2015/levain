@@ -34,14 +34,14 @@ What a test can say
 
    * - ``@test (errors: true)``
      - It has to end with an error, such as a call that breaks a ``requires``. An exception does not count.
-   * - ``@test (throws: TooLittle)``
+   * - ``@test (throws: TooLittleException)``
      - It has to end with this exception. That the test can throw it at all is checked when compiling.
    * - ``@test (limit: 10s)``
      - It fails if it takes longer, also in ``ms``. Without it, the limit is 60 seconds.
    * - ``@test (skip: "the reason")``
      - It does not run, but it is still compiled. The result lists it with the reason.
 
-They can stand together, as in ``@test (throws: TooLittle, limit: 500ms)``.
+They can stand together, as in ``@test (throws: TooLittleException, limit: 500ms)``.
 
 .. literalinclude:: ../../tests/test_files/features.lev
    :lines: 26-30

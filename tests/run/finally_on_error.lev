@@ -1,4 +1,4 @@
-class FinallyOnError
+class FinallyOnMistake
 {
     static void main ()
     {

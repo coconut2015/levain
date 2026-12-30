@@ -1,5 +1,6 @@
-@exception
-class Broken
+import system:Exception
+
+class BrokenException : Exception
 {
 }
 
@@ -23,7 +24,7 @@ class Other
     {
         if (B.getInstance ().value > 0)
         {
-            throw Broken ()
+            throw BrokenException (message: "broken")
         }
         return Other (value: 1)
     }
@@ -50,7 +51,7 @@ class Failing
     {
         if (B.getInstance ().value > 0)
         {
-            throw Broken ()
+            throw BrokenException (message: "broken")
         }
         return Failing (value: 1)
     }

@@ -1,7 +1,8 @@
+import system:Exception
+
 // Each fact that a caller can ask for.
 
-@exception
-class Broken
+class BrokenException : Exception
 {
     const int64 code
 }
@@ -101,7 +102,7 @@ class Facts
         count = 1
         if (pair.left.length == 0)
         {
-            throw Broken (1)
+            throw BrokenException (message: "broken", 1)
         }
         pair.clear ()
     }

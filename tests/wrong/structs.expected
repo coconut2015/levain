@@ -1,4 +1,4 @@
-structs.lev:12:7: error: there is already something named 'Twice'
-structs.lev:9:11: error: there is already something named 'a' in 'Twice'
-structs.lev:1:7: error: 'Node' contains itself; use an array for the inner ones
-structs.lev:19:13: error: an exception outlives the memory of its function, so it cannot hold an array
+structs.lev:14:7: error: there is already something named 'Twice'
+structs.lev:11:11: error: there is already something named 'a' in 'Twice'
+structs.lev:3:7: error: 'Node' contains itself; use an array for the inner ones
+structs.lev:20:13: error: an exception outlives the memory of its function, so it cannot hold an array

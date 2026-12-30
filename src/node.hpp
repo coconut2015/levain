@@ -51,6 +51,12 @@ namespace levain
     /** The function that makes the object of a singleton. */
     inline constexpr std::string_view INSTANCE_NAME = "getInstance";
 
+    /** How the names of all exceptions end, and only those. It is their base class too. */
+    inline constexpr const char* EXCEPTION_NAME = "Exception";
+
+    /** How the names of all errors end, and only those. */
+    inline constexpr const char* ERROR_NAME = "Error";
+
     class SyntaxTree;
     struct Instance;
     struct Symbol;

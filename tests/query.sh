@@ -70,21 +70,21 @@ enum Color
     BLUE
 }
 E2
-cat > src/Empty.lev <<'E2'
-@exception
-class Empty
+cat > src/EmptyException.lev <<'E2'
+import system:Exception
+
+class EmptyException : Exception
 {
     const Color color
 }
 E2
 sed -i.old '1i\
 import paint:Color\
-
-' src/Empty.lev
-rm src/Empty.lev.old
+' src/EmptyException.lev
+rm src/EmptyException.lev.old
 cat > src/Can.lev <<'E2'
 import paint:Color
-import paint:Empty
+import paint:EmptyException
 
 /// Paint of one color.
 /// It can run out.
@@ -101,7 +101,7 @@ class Can
     {
         if (amount > this.level)
         {
-            throw Empty (color: this.color)
+            throw EmptyException (message: "empty", color: this.color)
         }
         this.level -= amount
         this.uses[0] = amount
@@ -130,7 +130,7 @@ cat > src/Main.lev <<'E2'
 import base:Names
 import paint:Can
 import paint:Color
-import paint:Empty
+import paint:EmptyException
 
 class Main
 {
@@ -162,7 +162,7 @@ class Main
         {
             try Can.use (&can)
         }
-        catch (const Empty exception)
+        catch (const EmptyException exception)
         {
             Main.warn (exception.color)
         }
@@ -173,11 +173,11 @@ E2
 cat > test/CanTest.lev <<'E2'
 import paint:Can
 import paint:Color
-import paint:Empty
+import paint:EmptyException
 
 class CanTest
 {
-    @test (throws: Empty)
+    @test (throws: EmptyException)
     static void runsOut ()
     {
         Can can = Can (color: Color.BLUE, level: 0, uses: [0])
@@ -193,14 +193,13 @@ src/Can.lev:13: function paint:Can.take
         requires amount > 0
         ensures this.level >= 0
       - changes this.level, this.uses[...]
-      - can throw paint:Empty, after changing nothing
+      - can throw paint:EmptyException, after changing nothing
       - can stop with an error: src/Can.lev:22, not proved: there is such an element
 E2
-expect show Empty <<'E2'
-src/Empty.lev:4: exception paint:Empty
-    @exception
-    class Empty
-src/Empty.lev:6: field paint:Empty.color
+expect show EmptyException <<'E2'
+src/EmptyException.lev:5: exception paint:EmptyException
+    class EmptyException : Exception
+src/EmptyException.lev:7: field paint:EmptyException.color
     const Color color
 E2
 expect show Color.RED <<'E2'
@@ -241,12 +240,12 @@ src/Can.lev:28: paint:Can.refill changes paint:Can.uses
 src/Main.lev:31: paint:Main.main sets paint:Can.uses
 test/CanTest.lev:10: paint:CanTest.runsOut sets paint:Can.uses
 E2
-expect callers Empty <<'E2'
-src/Can.lev:19: paint:Can.take throws paint:Empty
-src/Can.lev:19: paint:Can.take sets paint:Empty.color
-src/Main.lev:36: paint:Main.main catches paint:Empty
-src/Main.lev:38: paint:Main.main reads paint:Empty.color
-test/CanTest.lev:7: paint:CanTest.runsOut names paint:Empty
+expect callers EmptyException <<'E2'
+src/Can.lev:19: paint:Can.take throws paint:EmptyException
+src/Can.lev:19: paint:Can.take sets paint:EmptyException.color
+src/Main.lev:36: paint:Main.main catches paint:EmptyException
+src/Main.lev:38: paint:Main.main reads paint:EmptyException.color
+test/CanTest.lev:7: paint:CanTest.runsOut names paint:EmptyException
 E2
 expect callers Can.refill <<'E2'
 nothing uses it
@@ -257,7 +256,7 @@ src/Main.lev:29: function paint:Main.main uses it through 1 other
 test/CanTest.lev:8: test paint:CanTest.runsOut uses it through 1 other
 E2
 expect exceptions Can.use <<'E2'
-paint:Empty comes from 'paint:Can.take'
+paint:EmptyException comes from 'paint:Can.take'
 E2
 expect exceptions Main.main <<'E2'
 it throws no exceptions
@@ -279,7 +278,7 @@ grep -q "^src/Can.lev:22:[0-9]*: not proved: there is such an element" "$work/ou
 # JSON
 expect exceptions Can.use --json <<'E2'
 [
-  {"exception": "paint:Empty", "way": "'paint:Can.take'", "file": "src/Empty.lev", "line": 4}
+  {"exception": "paint:EmptyException", "way": "'paint:Can.take'", "file": "src/EmptyException.lev", "line": 5}
 ]
 E2
 expect exceptions Main.main --json <<'E2'
@@ -312,7 +311,7 @@ code=0
 
 # from another directory of the module, the paths begin there
 (cd src && "$levain" query exceptions Can.use --json) > "$work/output" 2>&1 || fail "it has an answer"
-grep -q '"file": "../src/Empty.lev"' "$work/output" || fail "the path should begin here"
+grep -q '"file": "../src/EmptyException.lev"' "$work/output" || fail "the path should begin here"
 
 # nothing is checked again as long as nothing changes, so no solver is needed
 "$levain" query show Can > "$work/output" 2>&1 || fail "it should have an answer"
@@ -349,12 +348,12 @@ cp src/Can.lev "$work/Can.lev"
 echo "oops" >> src/Can.lev
 refuse 1 "src/Can.lev:43:1: error" exceptions Can.use
 grep -q "this is the answer from before" "$work/output" || fail "it should say that it is old"
-grep -q "paint:Empty comes from 'paint:Can.take'" "$work/output" || fail "it should answer"
+grep -q "paint:EmptyException comes from 'paint:Can.take'" "$work/output" || fail "it should answer"
 refuse 1 "nothing was proved" unproved
 (cd src && "$levain" query show Can.take) > "$work/output" 2>&1 && fail "there is a mistake"
 grep -q "^Can.lev:13: function paint:Can.take" "$work/output" || fail "the path should begin here"
 chmod a-w build build/levain.db
-refuse 1 "paint:Empty comes from 'paint:Can.take'" exceptions Can.use
+refuse 1 "paint:EmptyException comes from 'paint:Can.take'" exceptions Can.use
 chmod u+w build build/levain.db
 # also if the module file is what is wrong
 cp module.toml "$work/module.toml"
@@ -390,7 +389,7 @@ do
 done
 for i in 1 2 3 4 5 6
 do
-    [ "$(cat "$work/output$i")" = "paint:Empty comes from 'paint:Can.take'" ] ||
+    [ "$(cat "$work/output$i")" = "paint:EmptyException comes from 'paint:Can.take'" ] ||
         { cat "$work/output$i"; exit 1; }
     [ "$(head -1 "$work/other$i")" = "src/Color.lev:3: value paint:Color.RED" ] ||
         { cat "$work/other$i"; exit 1; }
@@ -440,9 +439,10 @@ enum Kind : int32
     TWO = 2
 }
 E2
-cat > src/Oops.lev <<'E2'
-@exception
-class Oops
+cat > src/OopsException.lev <<'E2'
+import system:Exception
+
+class OopsException : Exception
 {
 }
 E2
@@ -499,14 +499,14 @@ import odd:Part\
 rm src/Box.lev.old
 cat > src/Main.lev <<'E2'
 import odd:Kind
-import odd:Oops
+import odd:OopsException
 
 class Main
 {
     static const Kind FIRST = Kind.ONE
 
-    static void again (const Oops exception)
-        throws only Oops
+    static void again (const OopsException exception)
+        throws only OopsException
     {
         throw exception
     }
@@ -540,10 +540,10 @@ E2
 expect callers Box.part --no-proof <<'E2'
 src/Box.lev:13: odd:Box.inner changes odd:Box.part
 E2
-expect callers Oops --no-proof <<'E2'
-src/Main.lev:8: odd:Main.again names odd:Oops
-src/Main.lev:9: odd:Main.again names odd:Oops
-src/Main.lev:11: odd:Main.again throws odd:Oops
+expect callers OopsException --no-proof <<'E2'
+src/Main.lev:8: odd:Main.again names odd:OopsException
+src/Main.lev:9: odd:Main.again names odd:OopsException
+src/Main.lev:11: odd:Main.again throws odd:OopsException
 E2
 expect callers Kind --no-proof <<'E2'
 src/Main.lev:6: odd:Main.FIRST names odd:Kind
@@ -564,7 +564,7 @@ cd "$work/paint"
 
 # what inherits, and what is replaced
 expect inherits --no-proof <<'E2'
-no class inherits from another one
+src/EmptyException.lev:5: paint:EmptyException inherits from system:Exception
 E2
 mkdir -p "$work/shapes/src"
 cd "$work/shapes"
@@ -579,7 +579,7 @@ class Shape
     const int64 width
 
     virtual const int64 getArea () const = 0
-        throws only Broken
+        throws only BrokenException
         ensures result >= 0
 
     virtual void draw () const
@@ -588,9 +588,10 @@ class Shape
     }
 }
 E2
-cat > src/Broken.lev <<'E2'
-@exception
-class Broken
+cat > src/BrokenException.lev <<'E2'
+import system:Exception
+
+class BrokenException : Exception
 {
     const int64 code
 }
@@ -624,11 +625,12 @@ class Main
 }
 E2
 sed '1i\
-import shapes:Broken\
+import shapes:BrokenException\
 
 ' src/Shape.lev > src/Shape.new
 mv src/Shape.new src/Shape.lev
 expect inherits --no-proof <<'E2'
+src/BrokenException.lev:3: shapes:BrokenException inherits from system:Exception
 src/Square.lev:3: shapes:Square inherits from shapes:Shape
 E2
 expect callers Shape.getArea --no-proof <<'E2'
@@ -637,17 +639,17 @@ E2
 expect show Shape.getArea --no-proof <<'E2'
 src/Shape.lev:7: function shapes:Shape.getArea
     virtual const int64 getArea () const = 0
-        throws only Broken
+        throws only BrokenException
         ensures result >= 0
       - has no body, so other classes have to write it
       - changes nothing
-      - can throw shapes:Broken, after changing nothing
+      - can throw shapes:BrokenException, after changing nothing
       - allocates memory
       - depends on more than its arguments
       - may run forever
 E2
 expect exceptions Main.show --no-proof <<'E2'
-shapes:Broken comes from 'shapes:Shape.draw'
+shapes:BrokenException comes from 'shapes:Shape.draw'
 E2
 refuse 2 "usage" inherits Shape
 
@@ -925,7 +927,7 @@ cd "$work/paint"
 rm -rf build
 chmod a-w .
 expect exceptions Can.use --no-proof <<'E2'
-paint:Empty comes from 'paint:Can.take'
+paint:EmptyException comes from 'paint:Can.take'
 E2
 "$levain" check --no-proof > "$work/output" 2>&1 || fail "the program has no mistake"
 chmod u+w .

@@ -1,3 +1,5 @@
+import system:Exception
+
 /// Parts of objects without copies: results, loops and fields with '&'.
 class Account
 {
@@ -223,11 +225,11 @@ class Visitors
         {
             try Visitors.load (isEmpty)
         }
-        catch (const Empty empty)
+        catch (const EmptyException empty)
         {
             visitors.count = 0
         }
-        catch (const Missing missing)
+        catch (const MissingException missing)
         {
             print (before.count)
         }
@@ -237,9 +239,9 @@ class Visitors
     {
         if (isEmpty)
         {
-            throw Empty (0)
+            throw EmptyException (message: "empty", 0)
         }
-        throw Missing (0)
+        throw MissingException (message: "missing", 0)
     }
 }
 
@@ -248,14 +250,12 @@ class Reader
     const Visitors& visitors
 }
 
-@exception
-class Empty
+class EmptyException : Exception
 {
     const int64 code
 }
 
-@exception
-class Missing
+class MissingException : Exception
 {
     const int64 code
 }

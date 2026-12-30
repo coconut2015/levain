@@ -1,3 +1,5 @@
+import system:Exception
+
 /// Each loop needs far more memory in all than its context has, so it only works if what is not used
 /// any more is freed.
 class Bank
@@ -17,8 +19,7 @@ class Bank
     }
 }
 
-@exception
-class Odd
+class OddException : Exception
 {
     const int64 number
 }
@@ -80,7 +81,7 @@ class Releases
         const int64[] values = array (1000, i)
         if (i % 2 == 1)
         {
-            throw Odd (values[0])
+            throw OddException (message: "odd", values[0])
         }
         return values[999]
     }
@@ -173,7 +174,7 @@ class Releases
                     total += try Releases.mayThrow (i)
                     total += values[0]
                 }
-                catch (const Odd odd)
+                catch (const OddException odd)
                 {
                     total -= odd.number
                     continue

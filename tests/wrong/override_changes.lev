@@ -1,3 +1,5 @@
+import system:Exception
+
 @singleton
 class Counter
 {
@@ -16,20 +18,18 @@ class Shape
     virtual const int64 getArea () const
         never allocates
         never errors
-        throws only TooLarge
+        throws only TooLargeException
     {
         return this.width
     }
 }
 
-@exception
-class TooLarge
+class TooLargeException : Exception
 {
     const int64 size
 }
 
-@exception
-class Other
+class OtherException : Exception
 {
     const int64 size
 }
@@ -46,11 +46,11 @@ class Square : Shape
 class Round : Shape
 {
     override const int64 getArea () const
-        throws only TooLarge, Other
+        throws only TooLargeException, OtherException
     {
         if (this.width > 3)
         {
-            throw Other (size: 1)
+            throw OtherException (message: "other", size: 1)
         }
         const String text = String.concat ("a", "b")
         return text.byteLength

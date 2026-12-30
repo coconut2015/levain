@@ -1,8 +1,8 @@
 import system:Closeable
 import system:Error
+import system:Exception
 
-@exception
-class Bad
+class BadException : Exception
 {
     const int64 id
 }
@@ -45,7 +45,7 @@ class Main
             print ("caught", 1, e1.line > 0)
             if (n == 2)
             {
-                throw Bad (id: 3)
+                throw BadException (message: "bad", id: 3)
             }
             try
             {
@@ -56,7 +56,7 @@ class Main
                 }
                 if (n == 2)
                 {
-                    throw Bad (id: 7)
+                    throw BadException (message: "bad", id: 7)
                 }
             }
             catch (const Error e4)
@@ -80,7 +80,7 @@ class Main
             const String result = Main.f0 (n, name: "ada")
             print (result)
         }
-        catch (const Bad bad)
+        catch (const BadException bad)
         {
             print ("bad out", bad.id)
         }
@@ -99,7 +99,7 @@ class Main
                 print (2, i2)
                 if (n == 1)
                 {
-                    throw Bad (id: 3)
+                    throw BadException (message: "bad", id: 3)
                 }
                 if (n == 0)
                 {
@@ -107,12 +107,12 @@ class Main
                 }
                 if (n == 2)
                 {
-                    throw Bad (id: 5)
+                    throw BadException (message: "bad", id: 5)
                 }
             }
             if (n == 1)
             {
-                throw Bad (id: 6)
+                throw BadException (message: "bad", id: 6)
             }
         }
         catch (const Error e1)
@@ -180,7 +180,7 @@ class Main
             const String result = Main.f1 (n, name: "ada")
             print (result)
         }
-        catch (const Bad bad)
+        catch (const BadException bad)
         {
             print ("bad out", bad.id)
         }
@@ -249,11 +249,11 @@ class Main
                         }
                         if (n == 1)
                         {
-                            throw Bad (id: 6)
+                            throw BadException (message: "bad", id: 6)
                         }
                         if (n == 0)
                         {
-                            throw Bad (id: 7)
+                            throw BadException (message: "bad", id: 7)
                         }
                     }
                     catch (const Error e4)
@@ -267,7 +267,7 @@ class Main
                         return promote (String.concat ("r10-", name))
                     }
                 }
-                catch (const Bad b3)
+                catch (const BadException b3)
                 {
                     print ("bad", 3, b3.id)
                     try
@@ -284,7 +284,7 @@ class Main
                     {
                         if (n == 3)
                         {
-                            throw Bad (id: 15)
+                            throw BadException (message: "bad", id: 15)
                         }
                         print (Main.divide (a: 16, n: n - 0))
                     }
@@ -341,7 +341,7 @@ class Main
             const String result = Main.f3 (n, name: "ada")
             print (result)
         }
-        catch (const Bad bad)
+        catch (const BadException bad)
         {
             print ("bad out", bad.id)
         }
@@ -418,14 +418,14 @@ class Main
             {
                 if (n == 3)
                 {
-                    throw Bad (id: 67)
+                    throw BadException (message: "bad", id: 67)
                 }
                 if (n == 0)
                 {
                     return String.concat ("r19-", name)
                 }
             }
-            catch (const Bad b18)
+            catch (const BadException b18)
             {
                 print ("bad", 18, b18.id)
                 if (n > 0)
@@ -446,7 +446,7 @@ class Main
                         }
                         if (n == 3)
                         {
-                            throw Bad (id: 25)
+                            throw BadException (message: "bad", id: 25)
                         }
                     }
                     if (n > 2)
@@ -471,7 +471,7 @@ class Main
                     }
                     if (n == 1)
                     {
-                        throw Bad (id: 32)
+                        throw BadException (message: "bad", id: 32)
                     }
                 }
                 else
@@ -485,14 +485,14 @@ class Main
                     {
                         if (n == 0)
                         {
-                            throw Bad (id: 65)
+                            throw BadException (message: "bad", id: 65)
                         }
                         if (n == 2)
                         {
                             return String.concat ("r37-", name)
                         }
                     }
-                    catch (const Bad b36)
+                    catch (const BadException b36)
                     {
                         print ("bad", 36, b36.id)
                         print (Main.divide (a: 38, n: n - 3))
@@ -505,7 +505,7 @@ class Main
                     {
                         if (n == 3)
                         {
-                            throw Bad (id: 66)
+                            throw BadException (message: "bad", id: 66)
                         }
                         if (n == 2)
                         {
@@ -517,7 +517,7 @@ class Main
                             return String.concat ("r42-", name)
                         }
                     }
-                    catch (const Bad b39)
+                    catch (const BadException b39)
                     {
                         print ("bad", 39, b39.id)
                         check (n != 1)
@@ -570,7 +570,7 @@ class Main
             const String result = Main.f4 (n, name: "ada")
             print (result)
         }
-        catch (const Bad bad)
+        catch (const BadException bad)
         {
             print ("bad out", bad.id)
         }
@@ -768,7 +768,7 @@ class Main
                         print (9)
                         if (n == 3)
                         {
-                            throw Bad (id: 10)
+                            throw BadException (message: "bad", id: 10)
                         }
                     }
                     finally
@@ -786,7 +786,7 @@ class Main
                         print (12, i12)
                         if (n == 1)
                         {
-                            throw Bad (id: 13)
+                            throw BadException (message: "bad", id: 13)
                         }
                         print (Main.divide (a: 14, n: n - 0))
                         check (n != 3)
@@ -836,7 +836,7 @@ class Main
                 {
                     if (n == 1)
                     {
-                        throw Bad (id: 33)
+                        throw BadException (message: "bad", id: 33)
                     }
                 }
                 finally
@@ -952,7 +952,7 @@ class Main
                     print (c66)
                     if (n == 3)
                     {
-                        throw Bad (id: 67)
+                        throw BadException (message: "bad", id: 67)
                     }
                 }
             }
@@ -982,7 +982,7 @@ class Main
                     {
                         if (n == 0)
                         {
-                            throw Bad (id: 75)
+                            throw BadException (message: "bad", id: 75)
                         }
                         if (n == 2)
                         {
@@ -990,7 +990,7 @@ class Main
                         }
                         check (n != 3)
                     }
-                    catch (const Bad b74)
+                    catch (const BadException b74)
                     {
                         print ("bad", 74, b74.id)
                         print (Main.divide (a: 78, n: n - 2))
@@ -999,7 +999,7 @@ class Main
                     {
                         if (n == 2)
                         {
-                            throw Bad (id: 80)
+                            throw BadException (message: "bad", id: 80)
                         }
                         print (81)
                     }
@@ -1047,7 +1047,7 @@ class Main
             const String result = Main.f8 (n, name: "ada")
             print (result)
         }
-        catch (const Bad bad)
+        catch (const BadException bad)
         {
             print ("bad out", bad.id)
         }
@@ -1067,11 +1067,11 @@ class Main
                 {
                     if (n == 1)
                     {
-                        throw Bad (id: 40)
+                        throw BadException (message: "bad", id: 40)
                     }
                     print (Main.divide (a: 4, n: n - 1))
                 }
-                catch (const Bad b3)
+                catch (const BadException b3)
                 {
                     print ("bad", 3, b3.id)
                     print (5)
@@ -1090,7 +1090,7 @@ class Main
                     }
                     if (n == 3)
                     {
-                        throw Bad (id: 10)
+                        throw BadException (message: "bad", id: 10)
                     }
                 }
             }
@@ -1181,7 +1181,7 @@ class Main
             const String result = Main.f9 (n, name: "ada")
             print (result)
         }
-        catch (const Bad bad)
+        catch (const BadException bad)
         {
             print ("bad out", bad.id)
         }
@@ -1206,7 +1206,7 @@ class Main
                     print (4, i4)
                     if (n == 1)
                     {
-                        throw Bad (id: 5)
+                        throw BadException (message: "bad", id: 5)
                     }
                     if (n == 0)
                     {
@@ -1243,7 +1243,7 @@ class Main
                         print (Main.divide (a: 16, n: n - 0))
                         if (n == 1)
                         {
-                            throw Bad (id: 17)
+                            throw BadException (message: "bad", id: 17)
                         }
                     }
                 }
@@ -1255,7 +1255,7 @@ class Main
                     {
                         if (n == 3)
                         {
-                            throw Bad (id: 20)
+                            throw BadException (message: "bad", id: 20)
                         }
                         if (n == 0)
                         {
@@ -1280,7 +1280,7 @@ class Main
             print ("open", d25.id)
             if (n == 2)
             {
-                throw Bad (id: 26)
+                throw BadException (message: "bad", id: 26)
             }
             if (n == 0)
             {
@@ -1297,7 +1297,7 @@ class Main
             const String result = Main.f10 (n, name: "ada")
             print (result)
         }
-        catch (const Bad bad)
+        catch (const BadException bad)
         {
             print ("bad out", bad.id)
         }
@@ -1323,11 +1323,11 @@ class Main
                     {
                         if (n == 3)
                         {
-                            throw Bad (id: 41)
+                            throw BadException (message: "bad", id: 41)
                         }
                         print (Main.divide (a: 6, n: n - 0))
                     }
-                    catch (const Bad b5)
+                    catch (const BadException b5)
                     {
                         print ("bad", 5, b5.id)
                         check (n != 0)
@@ -1379,7 +1379,7 @@ class Main
                     }
                     if (n == 2)
                     {
-                        throw Bad (id: 23)
+                        throw BadException (message: "bad", id: 23)
                     }
                     if (n == 1)
                     {
@@ -1421,7 +1421,7 @@ class Main
             const String result = Main.f11 (n, name: "ada")
             print (result)
         }
-        catch (const Bad bad)
+        catch (const BadException bad)
         {
             print ("bad out", bad.id)
         }
