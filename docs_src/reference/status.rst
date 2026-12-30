@@ -7,8 +7,8 @@ What works is described in the guide. This is what does not work yet.
 ``@when``, ``@config`` and annotations of libraries. The compiler says so when it finds
 one.
 
-**Not there yet:** constructors, ``@implements``, ``Closeable``,
-critical sections, ``char`` and ``StringBuilder``, interfaces, tasks, files and a standard library.
+**Not there yet:** constructors, ``Closeable``,
+critical sections, ``char`` and ``StringBuilder``, tasks, files and a standard library.
 
 **Limits of what is there:**
 
@@ -21,6 +21,7 @@ critical sections, ``char`` and ``StringBuilder``, interfaces, tasks, files and 
   has ``virtual`` functions.
 - A lambda cannot be in a contract, and there is no ``<`` for texts, so sorting them by their letters needs a function that
   compares their bytes.
+- An interface cannot be the type of a variable, a parameter or an element yet.
 - A ``T[SIZE]`` cannot have objects of classes with ``virtual`` functions.
 - A ``T[]`` that a function returns has to be copied before it can change, or be kept for the caller.
 - An override cannot call the function that it replaces, and a class with ``virtual`` functions cannot have

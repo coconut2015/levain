@@ -1,0 +1,6 @@
+/// An interface has others after a colon.
+@implements (Sized)
+interface Limited
+{
+    const int64 getLimit () const
+}

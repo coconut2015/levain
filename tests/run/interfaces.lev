@@ -1,0 +1,173 @@
+/// Classes that keep the promises of interfaces, which are known when compiling.
+template <T>
+interface Iterator
+{
+    const bool hasNext () const
+        never fails
+
+    /// The next element. There has to be one.
+    const T& next ()
+        requires this.hasNext ()
+        never fails
+}
+
+template <T>
+interface Iterable
+{
+    Iterator<T> getReadIterator () const
+        never fails
+}
+
+interface Sized
+{
+    const int64 getSize () const
+        ensures result >= 0
+        never fails
+        never allocates
+}
+
+interface Limited : Sized
+{
+    const bool isFull () const
+        ensures result == (this.getSize () == this.getLimit ())
+
+    const int64 getLimit () const
+        never fails
+}
+
+@implements (Iterator<T>)
+template <T>
+class QueueIterator
+{
+    const Queue<T>& queue
+    int64 position
+
+    const bool hasNext () const
+    {
+        return this.position < this.queue.items.length
+    }
+
+    const T& next ()
+    {
+        const int64 current = this.position
+        ++this.position
+        return this.queue.items[current]
+    }
+}
+
+/// The same in one class for two interfaces, one of them with others.
+@implements (Iterable<T>, Limited)
+template <T>
+class Queue
+{
+    T[] items
+    const int64 limit
+
+    QueueIterator<T> getReadIterator () const
+    {
+        return QueueIterator<T> (queue: this, position: 0)
+    }
+
+    void add (const T item)
+        requires not this.isFull ()
+    {
+        this.items.append (item)
+    }
+
+    const int64 getSize () const
+    {
+        return this.items.length
+    }
+
+    const bool isFull () const
+    {
+        return this.items.length == this.limit
+    }
+
+    const int64 getLimit () const
+    {
+        return this.limit
+    }
+}
+
+/// A class that is no template can have one with its types.
+@implements (Iterator<int64>)
+class Countdown
+{
+    int64 rest
+
+    const bool hasNext () const
+    {
+        return this.rest > 0
+    }
+
+    const int64 next ()
+    {
+        --this.rest
+        return this.rest
+    }
+}
+
+/// A base class can keep the promise for those that inherit from it.
+@implements (Sized)
+class Shape
+{
+    const int64 width
+
+    virtual const int64 getSize () const
+    {
+        return this.width > 0 ? this.width : 0
+    }
+}
+
+class Square : Shape
+{
+    override const int64 getSize () const
+    {
+        return this.width > 0 and this.width < 1000 ? this.width * this.width : 0
+    }
+}
+
+class Main
+{
+    /// A template can use whatever has the functions.
+    template <T>
+    static const int64 addUp (T iterator)
+    {
+        int64 result = 0
+        while (iterator.hasNext ())
+        {
+            result += iterator.next ()
+        }
+        return result
+    }
+
+    static void main ()
+    {
+        Queue<String> queue = Queue<String> ([], limit: 3)
+        queue.add ("a")
+        queue.add ("b")
+        QueueIterator<String> iterator = queue.getReadIterator ()
+        while (iterator.hasNext ())
+        {
+            const String text = iterator.next ()
+            print (text)
+        }
+        print (queue.getSize (), queue.isFull (), queue.getLimit ())
+        const Queue<int64> numbers = Queue<int64> ([4, 5], limit: 2)
+        QueueIterator<int64> again = numbers.getReadIterator ()
+        const int64 total = Main.addUp (&again)
+        print (total, numbers.isFull ())
+        Countdown countdown = Countdown (3)
+        const int64 rests = Main.addUp (&countdown)
+        print (rests)
+        const Shape[] shapes = [Shape (4), Square (5)]
+        for (const Shape shape in shapes)
+        {
+            print (shape.getSize ())
+        }
+        // what the interface requires is checked here
+        const int64 tooMany = countdown.next ()
+        print (tooMany)
+    }
+}

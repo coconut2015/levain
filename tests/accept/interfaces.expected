@@ -1,0 +1,35 @@
+File
+  Class Iterator public interface
+    Annotations
+      Template template
+        TypeName T
+      Annotation implements
+        TypeName Sized
+        TypeName Closeable
+          TypeName T
+    Function next public virtual = 0
+      Annotations
+      Parameters
+        Parameter this
+          Annotations
+          TypeName Iterator
+      Result const
+        ReferenceType
+          TypeName T
+      Contracts
+        Requires
+          Call
+            Member hasNext
+              Name this
+      Block
+  Class Countdown
+    Annotations
+      Annotation implements
+        TypeName Iterator
+          TypeName int64
+        TypeName Comparable
+          TypeName Queue
+            TypeName int64
+    Field rest
+      Annotations
+      TypeName int64

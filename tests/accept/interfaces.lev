@@ -1,0 +1,12 @@
+template <T>
+public interface Iterator : Sized, Closeable<T>
+{
+    const T& next ()
+        requires this.hasNext ()
+}
+
+@implements (Iterator<int64>, Comparable<Queue<int64>>)
+class Countdown
+{
+    int64 rest
+}

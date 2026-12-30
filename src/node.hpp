@@ -109,7 +109,7 @@ namespace levain
         bool keepsRequired = false;
         bool isVirtual = false;  // of a function, also with 'override'
         bool isOverride = false;
-        bool isAbstract = false; // a function without a body
+        bool isAbstract = false; // a function without a body, or an interface
         /** Whether a proved contract still has to be evaluated, since that could stop the program. */
         bool mustRun = false;
     };

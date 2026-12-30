@@ -1,0 +1,2 @@
+interface_keeps.lev:22:14: error: 'Careless.grow' can fail with 'TooLarge' (from 'Careful.grow', interface_keeps.lev:11:15)
+interface_keeps.lev:38:23: error: this allocates memory, which is not allowed here

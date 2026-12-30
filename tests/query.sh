@@ -746,6 +746,39 @@ src/Main.lev:5: function lists:Main.main uses it
 E2
 cd "$work/paint"
 
+# who has an interface, and what it asks for
+cat > src/Sized.lev <<'E2'
+/// Takes some space.
+interface Sized
+{
+    const int64 getSize () const
+        never fails
+}
+E2
+cat > src/Box.lev <<'E2'
+import paint:Sized
+
+@implements (Sized)
+class Box
+{
+    const int64 size
+
+    const int64 getSize () const
+    {
+        return this.size
+    }
+}
+E2
+expect callers Sized <<'E2'
+src/Box.lev:4: paint:Box implements paint:Sized
+E2
+expect show Sized.getSize <<'E2'
+src/Sized.lev:4: function paint:Sized.getSize
+    const int64 getSize () const
+        never fails
+      - has no body, so each class with this interface has to write it
+E2
+
 # it works without a place for the database
 rm -rf build
 chmod a-w .

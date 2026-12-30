@@ -1,0 +1,66 @@
+/// Interfaces in the wrong places.
+interface Sized
+{
+    const int64 getSize () const
+}
+
+interface Counted
+{
+    const int64 getSize () const
+}
+
+interface Both : Sized, Counted
+{
+}
+
+interface Again : Sized
+{
+    const int64 getSize () const
+}
+
+interface Circle : Round
+{
+}
+
+interface Round : Circle
+{
+}
+
+interface OfClass : Box
+{
+}
+
+@implements
+class Nothing
+{
+}
+
+@implements (Missing)
+class Unknown
+{
+}
+
+@implements (Box)
+class NoInterface
+{
+}
+
+@implements (5)
+class Number
+{
+}
+
+@implements (Sized, Sized)
+class Box
+{
+    const int64 size
+
+    const int64 getSize () const
+    {
+        return this.size
+    }
+}
+
+class Heir : Sized
+{
+}

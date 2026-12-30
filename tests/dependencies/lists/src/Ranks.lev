@@ -1,0 +1,30 @@
+import lists:Ranked
+
+/// Works with everything that is ranked.
+@implements (Ranked)
+public class Ranks
+{
+    int64 rank
+
+    public static Ranks start ()
+    {
+        return Ranks (0)
+    }
+
+    public const int64 getRank () const
+    {
+        return this.rank
+    }
+
+    public void moveTo (const int64 rank)
+    {
+        this.rank = rank
+    }
+
+    template <T>
+    public static const int64 first (const T a, const T b)
+        requires a.getRank () >= 0
+    {
+        return a.getRank () < b.getRank () ? a.getRank () : b.getRank ()
+    }
+}

@@ -1,0 +1,1 @@
+interface_body.lev:4:17: error: a function of an interface has no body, since each class that has the interface writes its own

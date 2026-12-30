@@ -48,7 +48,10 @@ namespace levain
             << (node->isOverride  ? " override"
                 : node->isVirtual ? " virtual"
                                   : "")
-            << (node->isConst ? " const" : "") << (node->isAbstract ? " = 0" : "") << '\n';
+            << (node->isConst ? " const" : "") << (!node->isAbstract                 ? ""
+                                                : node->kind == NodeKind::Class ? " interface"
+                                                                                : " = 0")
+            << '\n';
         if (node->declaredType != nullptr)
         {
             print (out, node->declaredType, depth + 1);

@@ -1,0 +1,18 @@
+/// A function that can stop with a fault, although its interface says that it never does.
+interface Readable
+{
+    const int64 read () const
+        never faults
+        never fails
+}
+
+@implements (Readable)
+class Careless
+{
+    const int64 size
+
+    const int64 read () const
+    {
+        return 100 / this.size
+    }
+}

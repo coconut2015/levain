@@ -1,0 +1,2 @@
+src/Main.lev:1:8: error: 'lists:Hidden' is not public
+src/Main.lev:4:14: error: there is no type named 'Hidden'

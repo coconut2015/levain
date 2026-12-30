@@ -1,0 +1,9 @@
+a
+b
+2 false 3
+9 true
+3
+4
+25
+interfaces.lev:10: fault: this does not hold: requires this.hasNext ()
+exit code 1

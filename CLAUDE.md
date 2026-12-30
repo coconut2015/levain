@@ -51,6 +51,8 @@ is now. This file has what they do not: the rules for changes, and where the lan
 - **A lambda is a function of its own** (`Symbol::enclosing`), and what it uses are parameters that cannot change
   (`Symbol::isCaptured`). A function that takes lambdas is an instance for each of them, so nothing after the type
   checker knows lambdas.
+- **Only the type checker knows `@implements`.** Each function of the class gets copies of the contracts that its interface
+  has (`checkInterfaces`), and they are its own from then on. The functions of the interface itself are never in the C++.
 - **New memory only goes into an object of the current context.** `Symbol::keepsMemory` says which parameters can get
   some, and the type checker looks at each call.
 - The parser uses `ecs` tables: the compressed ones of CookCC 1.0 make parsers from cookcc-cpp loop
@@ -85,8 +87,8 @@ Singletons are done too, but for closing them, which comes with `Closeable`, and
 So are modules with `import`, `public` and dependencies with `path`,
 tests with `@test`, `check` and `levain test`, also with coverage, debug builds that compile only what changed,
 the database with `levain query`, kept proofs, dependencies from Git, inheritance, templates with types and
-constants, `T[SIZE]`, lambdas, and what arrays can do with them. Next are
-the other parts of step 8 of `design/syntax.md`: interfaces, iterators
+constants, `T[SIZE]`, lambdas, what arrays can do with them, and interfaces with `@implements`. Next are
+the other parts of step 8 of `design/syntax.md`: interfaces after the `:` of a class, iterators
 and `Closeable`.
 
 After them:

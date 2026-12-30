@@ -1,0 +1,56 @@
+// [interface]
+/// Whatever takes some space on a shelf.
+interface Sized
+{
+    const int64 getSize () const
+        ensures result > 0
+        never fails
+}
+
+/// It has 'getSize' too.
+interface Stackable : Sized
+{
+    void add (const int64 count)
+        requires count > 0
+        ensures this.getSize () >= old (this.getSize ())
+}
+// [interface end]
+
+// [class]
+@implements (Stackable)
+class Books
+{
+    int64 pages
+
+    const int64 getSize () const
+    {
+        return this.pages > 0 ? this.pages : 1
+    }
+
+    void add (const int64 count)
+    {
+        if (this.pages < 1_000_000 and count < 1_000_000)
+        {
+            this.pages += count
+        }
+    }
+}
+// [class end]
+
+class Main
+{
+    // [template]
+    template <T>
+    static const bool fits (const T thing, const int64 space)
+    {
+        return thing.getSize () <= space
+    }
+    // [template end]
+
+    static void main ()
+    {
+        Books books = Books (300)
+        books.add (120)
+        print (books.getSize (), Main.fits (thing: books, space: 400))
+    }
+}

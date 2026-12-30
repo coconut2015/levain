@@ -101,6 +101,16 @@ namespace levain
     {
         if (node->instance != nullptr)
         {
+            const Symbol* source = node->instance->source;
+            if (source->owner != nullptr && source->owner->isInterface)
+            {
+                // a class that breaks what its interface says
+                return diagnose (node->instance->use, message + " (from '" + source->name + "', " +
+                                                          node->tree->getPath () + ":" +
+                                                          std::to_string (node->lexeme.line) + ":" +
+                                                          std::to_string (node->lexeme.column) +
+                                                          ")");
+            }
             // the template can be right, and only does not work with these types
             return diagnose (node->instance->use, "'" + node->instance->symbol->name +
                                                       "' does not work: " + message + " (" +
@@ -974,6 +984,26 @@ namespace levain
     {
         std::set<const Symbol*> seen;
         return holdsOpen (type, seen);
+    }
+
+    bool
+    hasInterface (const Symbol* symbol, const Symbol* interface)
+    {
+        for (; symbol != nullptr; symbol = symbol->base)
+        {
+            if (symbol == interface)
+            {
+                return true;
+            }
+            for (const Symbol* own : symbol->interfaces)
+            {
+                if (hasInterface (own, interface))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     std::vector<Node*>

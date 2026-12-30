@@ -485,6 +485,7 @@ namespace levain
                         {
                             attempt ([&] { resolveBase (symbol); });
                         }
+                        resolveInterfaces (symbol);
                         break;
                     case MEMBERS:
                         resolveMembers (symbol);
@@ -504,6 +505,7 @@ namespace levain
                                 attempt ([&] { checkOverride (function); });
                             }
                         }
+                        checkInterfaces (symbol);
                 }
                 m_stage = before;
                 m_classesAreKnown = wereKnown;
@@ -843,6 +845,7 @@ namespace levain
                 instance->symbol = symbol;
                 symbol->instance = instance;
                 symbol->owner = source->owner;
+                symbol->isInterface = source->isInterface;
                 node->symbol = symbol;
                 std::size_t mistakes = m_program.diagnostics.size ();
                 attempt ([&] { checkAnnotations (node, node->firstChild); });
@@ -2141,6 +2144,7 @@ namespace levain
                     names[name] = m_program.addSymbol (kind, name, node);
                 }
                 Symbol* symbol = names[name];
+                symbol->isInterface = !isEnum && node->isAbstract;
                 node->symbol = symbol;
                 if (!isEnum && getTemplate (node) != nullptr)
                 {
@@ -2270,6 +2274,10 @@ namespace levain
                     if (name == "error" && owner->kind == NodeKind::Class)
                     {
                         owner->symbol->isError = true;
+                    }
+                    else if (name == "implements" && owner->kind == NodeKind::Class)
+                    {
+                        checkImplements (node);
                     }
                     else if (name == "singleton" && owner->kind == NodeKind::Function)
                     {
@@ -2452,6 +2460,11 @@ namespace levain
                 {
                     fail (node, "'" + base->name + "' is an enum, and nothing inherits from one");
                 }
+                if (base->isInterface)
+                {
+                    unsupported (node, "an interface after the ':', instead of '@implements (" +
+                                           base->name + ")',");
+                }
                 if (base->isError || symbol->isError)
                 {
                     fail (node, "an error cannot inherit from a class, nor a class from an error");
@@ -2529,19 +2542,272 @@ namespace levain
                 }
             }
 
+            ////////////////////////////////////////////////////////////////////
+            // Interfaces
+            ////////////////////////////////////////////////////////////////////
+
+            /** What the functions of interfaces promise, before anything is known about it. */
+            std::map<const Symbol*, const Node*> m_promises;
+            bool m_allowsInterface = false; // whether the type can be an interface here
+
+            /** Finds the '@implements' of a class, or what is after the ':' of an interface. */
+            static std::vector<Node*>
+            getImplements (const Symbol* symbol)
+            {
+                std::vector<Node*> names;
+                for (const Node* mark = symbol->node->firstChild->firstChild; mark != nullptr;
+                     mark = mark->next)
+                {
+                    if (mark->kind == NodeKind::Annotation && mark->lexeme.text == "implements")
+                    {
+                        for (Node* name = mark->firstChild; name != nullptr; name = name->next)
+                        {
+                            names.push_back (name);
+                        }
+                    }
+                }
+                return names;
+            }
+
+            void
+            checkImplements (const Node* annotation)
+            {
+                if (annotation->firstChild == nullptr)
+                {
+                    fail (annotation, "'@implements' needs an interface, as in "
+                                      "'@implements (Clickable)'");
+                }
+                for (const Node* name = annotation->firstChild; name != nullptr; name = name->next)
+                {
+                    if (name->kind != NodeKind::TypeName)
+                    {
+                        fail (name, "'@implements' takes the names of interfaces");
+                    }
+                }
+            }
+
+            void
+            resolveInterfaces (Symbol* symbol)
+            {
+                for (Node* node : getImplements (symbol))
+                {
+                    attempt (
+                        [&]
+                        {
+                            if (node->kind != NodeKind::TypeName)
+                            {
+                                return; // that is reported
+                            }
+                            const Type* type = findType (node);
+                            if (type == nullptr)
+                            {
+                                failUnknown (node);
+                            }
+                            Symbol* interface = getClass (type);
+                            if (interface == nullptr || !interface->isInterface)
+                            {
+                                fail (node, "'" + type->name + "' is no interface");
+                            }
+                            if (hasInterface (interface, symbol))
+                            {
+                                fail (node, "'" + symbol->name +
+                                                "' cannot have itself as an "
+                                                "interface");
+                            }
+                            for (const Symbol* other : symbol->interfaces)
+                            {
+                                if (other == interface)
+                                {
+                                    fail (node, "'" + type->name + "' is there twice");
+                                }
+                            }
+                            symbol->interfaces.push_back (interface);
+                        });
+                }
+            }
+
+            /** Where an interface has a function from, if that is another interface. */
+            std::map<const Node*, const Node*> m_origins;
+
+            const Node*
+            getOrigin (const Node* promise) const
+            {
+                auto found = m_origins.find (promise);
+                return found == m_origins.end () ? promise : found->second;
+            }
+
+            /** Gives an interface its own functions for those of the interfaces after its ':'. */
+            void
+            addFunctionsOfOthers (Symbol* symbol)
+            {
+                std::map<std::string_view, const Node*> own;
+                for (const Node* node = symbol->node->firstChild->next; node != nullptr;
+                     node = node->next)
+                {
+                    own[node->lexeme.text] = node;
+                }
+                std::vector<Node*> names = getImplements (symbol);
+                std::map<std::string_view, const Node*> known;
+                for (std::size_t i = 0; i < names.size () && i < symbol->interfaces.size (); ++i)
+                {
+                    Symbol* other = symbol->interfaces[i];
+                    resolveMembers (other);
+                    for (const Node* node = other->node->firstChild->next; node != nullptr;
+                         node = node->next)
+                    {
+                        std::string name (node->lexeme.text);
+                        const Node* origin = getOrigin (node);
+                        auto [found, isNew] = known.emplace (node->lexeme.text, origin);
+                        if (own.count (name) != 0)
+                        {
+                            report (own.at (name), "'" + symbol->name + "' has '" + name +
+                                                       "' already, from '" + other->name +
+                                                       "', so leave this out");
+                        }
+                        else if (!isNew && found->second != origin)
+                        {
+                            report (names[i], "two of these interfaces have a function '" + name +
+                                                  "', so none can have both");
+                        }
+                        else if (isNew)
+                        {
+                            addFunctionOfOther (symbol, node, names[i]);
+                        }
+                    }
+                }
+            }
+
+            void
+            addFunctionOfOther (Symbol* symbol, const Node* node, const Node* use)
+            {
+                // resolveMembers () gives it the symbol
+                Instance* instance = m_program.addInstance (
+                    Instance{node->symbol, {symbol->type}, nullptr, use, {use}});
+                Node* own = clone (node, instance, {});
+                own->firstChild->next->firstChild->firstChild->next->bound = symbol->type;
+                own->isPublic = symbol->node->isPublic;
+                own->symbol = nullptr;
+                symbol->node->lastChild->next = own; // there is always one for the annotations
+                symbol->node->lastChild = own;
+                m_origins[own] = getOrigin (node);
+            }
+
+            /**
+             * Checks that a class has the functions of its interfaces. Each gets the contracts of
+             * the interface as its own, so nothing after this has to know that there are any.
+             */
+            void
+            checkInterfaces (Symbol* symbol)
+            {
+                if (symbol->isInterface)
+                {
+                    return; // its functions have no body, so there is nothing to compare
+                }
+                std::vector<Node*> names = getImplements (symbol);
+                std::vector<std::pair<Symbol*, Node*>> promises;
+                std::set<const Node*> seen;
+                for (std::size_t i = 0; i < names.size () && i < symbol->interfaces.size (); ++i)
+                {
+                    checkInterface (symbol, symbol->interfaces[i], names[i], seen, promises);
+                }
+                for (const auto& [function, contract] : promises)
+                {
+                    Node* contracts = function->node->firstChild->next->next->next;
+                    contract->next = contracts->firstChild;
+                    contracts->firstChild = contract;
+                    if (contracts->lastChild == nullptr)
+                    {
+                        contracts->lastChild = contract;
+                    }
+                }
+            }
+
+            void
+            checkInterface (Symbol* symbol, const Symbol* interface, Node* use,
+                            std::set<const Node*>& seen,
+                            std::vector<std::pair<Symbol*, Node*>>& promises)
+            {
+                for (const Node* node = interface->node->firstChild->next; node != nullptr;
+                     node = node->next)
+                {
+                    if (seen.insert (getOrigin (node)).second)
+                    {
+                        attempt ([&] { checkPromise (symbol, node->symbol, use, promises); });
+                    }
+                }
+            }
+
+            void
+            checkPromise (Symbol* symbol, const Symbol* promise, Node* use,
+                          std::vector<std::pair<Symbol*, Node*>>& promises)
+            {
+                std::string name (promise->node->lexeme.text);
+                Symbol* function = findInherited (symbol, name);
+                if (function == nullptr)
+                {
+                    fail (use, "'" + symbol->name + "' has no function '" +
+                                   Program::getSourceLine (promise->node) + "', as in '" +
+                                   promise->owner->name + "'");
+                }
+                if (function->isTemplate)
+                {
+                    fail (function->node,
+                          "'" + promise->name + "' is no template, so this cannot be one");
+                }
+                if (promise->node->isPublic && symbol->node->isPublic && !function->node->isPublic)
+                {
+                    fail (function->node,
+                          "'" + promise->name + "' is public, so write 'public' here too");
+                }
+                compareSignatures (function, promise,
+                                   ", and '" + symbol->name + "' has this interface");
+                const Node* written = m_promises.at (promise)->firstChild;
+                if (function->owner != symbol && written != nullptr)
+                {
+                    fail (use, "'" + promise->name + "' has a contract, and '" + function->name +
+                                   "' knows nothing about it, so '" + symbol->name +
+                                   "' has to replace it, or '" + function->owner->name +
+                                   "' has to have the interface");
+                }
+                if (function->owner == symbol)
+                {
+                    function->isPromised = true;
+                }
+                // to whom it belongs, for messages and for what this module can use
+                Instance* instance =
+                    m_program.addInstance (Instance{promise, {symbol->type}, function, use, {use}});
+                std::vector<std::pair<Symbol*, Node*>> own;
+                for (; written != nullptr; written = written->next)
+                {
+                    if (written->kind == NodeKind::Requires && function->overridden != nullptr)
+                    {
+                        fail (function->node, "'" + promise->name + "' requires something, and '" +
+                                                  function->overridden->name +
+                                                  "', which this replaces, does not");
+                    }
+                    own.emplace (own.begin (), function, clone (written, instance, {}));
+                }
+                promises.insert (promises.begin (), own.begin (), own.end ());
+            }
+
             /** An override has the parameters and the result of what it replaces. */
             void
             checkOverride (const Symbol* function)
             {
-                const Symbol* other = function->overridden;
+                compareSignatures (function, function->overridden, ", and this replaces it");
+            }
+
+            /** Compares a function with the one that says how it has to look. */
+            void
+            compareSignatures (const Symbol* function, const Symbol* other, const std::string& end)
+            {
                 const std::string what = "'" + other->name + "'";
                 const std::vector<Symbol*>& parameters = function->parameters;
                 if (parameters.size () != other->parameters.size ())
                 {
                     std::size_t count = other->parameters.size () - 1;
                     fail (function->node, what + " has " + std::to_string (count) +
-                                              (count == 1 ? " parameter" : " parameters") +
-                                              ", and this replaces it");
+                                              (count == 1 ? " parameter" : " parameters") + end);
                 }
                 if (parameters[0]->isMutable != other->parameters[0]->isMutable)
                 {
@@ -2562,7 +2828,16 @@ namespace levain
                                   theirs->type->name + " " + theirs->name + "', as in " + what);
                     }
                 }
-                if (function->type != other->type || function->isReference != other->isReference ||
+                const Symbol* interface = getClass (other->type);
+                bool isAny = interface != nullptr && interface->isInterface;
+                if (isAny && !hasInterface (getClass (function->type), interface))
+                {
+                    fail (function->node, what +
+                                              " returns an object of a class with the interface '" +
+                                              interface->name + "'" + end);
+                }
+                if ((function->type != other->type && !isAny) ||
+                    function->isReference != other->isReference ||
                     function->isMutable != other->isMutable)
                 {
                     bool isConst =
@@ -2571,7 +2846,7 @@ namespace levain
                     fail (function->node,
                           what + " returns '" + (isConst ? "const " : "") +
                               (other->type == m_nothing ? "void" : other->type->name) +
-                              (other->isReference ? "&" : "") + "', and this replaces it");
+                              (other->isReference ? "&" : "") + "'" + end);
                 }
                 const Node* contracts = function->node->firstChild->next->next->next;
                 for (const Node* node = contracts->firstChild; node != nullptr; node = node->next)
@@ -2646,6 +2921,10 @@ namespace levain
                     resolveMembers (symbol->base);
                     symbol->fields = symbol->base->fields;
                 }
+                if (symbol->isInterface)
+                {
+                    addFunctionsOfOthers (symbol);
+                }
                 for (Node* node = symbol->node->firstChild->next; node != nullptr;
                      node = node->next)
                 {
@@ -2673,6 +2952,10 @@ namespace levain
                                 return;
                             }
                             Symbol* member = addMember (symbol, node);
+                            if (node->instance != nullptr && node->instance->symbol == nullptr)
+                            {
+                                const_cast<Instance*> (node->instance)->symbol = member;
+                            }
                             const Node* line = getTemplate (node);
                             line = line == nullptr ? getFunctionParameter (node) : line;
                             member->isTemplate = line != nullptr;
@@ -2857,6 +3140,7 @@ namespace levain
             const Type*
             resolveType (Node* node)
             {
+                bool allowsInterface = std::exchange (m_allowsInterface, false);
                 if (node->kind == NodeKind::SliceType)
                 {
                     const Type* element = resolveType (node->firstChild);
@@ -2881,6 +3165,10 @@ namespace levain
                 if (type == nullptr)
                 {
                     failUnknown (node);
+                }
+                if (type->is (TypeKind::Class) && type->symbol->isInterface && !allowsInterface)
+                {
+                    unsupported (node, "an interface as the type of a value");
                 }
                 return type;
             }
@@ -3107,6 +3395,7 @@ namespace levain
                     symbol->isParameter = true;
                     node->symbol = symbol;
                     symbol->isMutable = !node->isConst;
+                    m_allowsInterface = name == "this";
                     symbol->type = resolveType (node->firstChild->next);
                     function->parameters.push_back (symbol);
                 }
@@ -3115,10 +3404,15 @@ namespace levain
                 function->isReference =
                     written != nullptr && written->kind == NodeKind::ReferenceType;
                 function->isMutable = function->isReference && !result->isConst;
-                function->type =
-                    written == nullptr
-                        ? m_nothing
-                        : resolveType (function->isReference ? written->firstChild : written);
+                Node* type = function->isReference ? written->firstChild : written;
+                m_allowsInterface = function->owner->isInterface && type != nullptr &&
+                                    type->kind == NodeKind::TypeName;
+                function->type = written == nullptr ? m_nothing : resolveType (type);
+                if (function->owner->isInterface)
+                {
+                    m_promises[function] =
+                        clone (parameters->next->next, function->node->instance, {});
+                }
                 if (function->isReference && !function->isMutable && isPlain (function->type) &&
                     dependsOnTypes (written))
                 {
@@ -3293,8 +3587,8 @@ namespace levain
             {
                 for (const Symbol* parameter : function->parameters)
                 {
-                    if (function->node->isPublic || function->isVirtual || !parameter->isMutable ||
-                        m_changed.count (parameter) != 0)
+                    if (function->node->isPublic || function->isVirtual || function->isPromised ||
+                        !parameter->isMutable || m_changed.count (parameter) != 0)
                     {
                         continue;
                     }
@@ -5670,6 +5964,12 @@ namespace levain
                                       std::string (found->type->element != nullptr
                                                        ? "; use '" + name + ".fromNumber (...)'"
                                                        : ""));
+                }
+                if (found->isInterface)
+                {
+                    fail (callee, "'" + found->name +
+                                      "' is an interface; make an object of a class "
+                                      "that has it");
                 }
                 if (const Symbol* missing = findMissing (found))
                 {

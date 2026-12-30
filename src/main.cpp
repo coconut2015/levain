@@ -374,13 +374,16 @@ namespace
     void
     warnAboutPromises (const levain::Program& program)
     {
+        std::set<std::tuple<std::string, int, int>> known; // several can come from one line
         for (const levain::Symbol* function : program.functions)
         {
             const levain::Node* contracts = function->node->firstChild->next->next->next;
             for (const levain::Node* node = contracts->firstChild; node != nullptr;
                  node = node->next)
             {
-                if (node->kind == levain::NodeKind::Never && node->lexeme.text == "faults")
+                if (node->kind == levain::NodeKind::Never && node->lexeme.text == "faults" &&
+                    known.emplace (node->tree->getPath (), node->lexeme.line, node->lexeme.column)
+                        .second)
                 {
                     std::cerr << node->tree->getPath () << ":" << node->lexeme.line << ":"
                               << node->lexeme.column

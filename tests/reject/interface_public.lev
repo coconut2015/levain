@@ -1,0 +1,5 @@
+/// All functions of an interface are as public as the interface itself.
+public interface Sized
+{
+    public const int64 getSize () const
+}

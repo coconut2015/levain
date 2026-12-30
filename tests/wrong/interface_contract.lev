@@ -1,0 +1,15 @@
+/// The contract of an interface only knows the functions of the interface.
+interface Curious
+{
+    const bool isOpen () const
+        ensures result == this.isWide ()
+}
+
+class Main
+{
+    static void main ()
+    {
+        print (Curious ().isOpen ())
+        print (1)
+    }
+}
