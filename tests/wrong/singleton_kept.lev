@@ -1,0 +1,23 @@
+/// What holds a singleton itself would hold a second one.
+@singleton
+class Log
+{
+    int64 x
+
+    static const Log& getInstance ()
+    {
+        return Log (x: 1)
+    }
+}
+
+class View
+{
+    const Log own
+    const Log& log
+    const Log[] many
+
+    const Log& show () const
+    {
+        return this.log
+    }
+}

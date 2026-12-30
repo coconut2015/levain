@@ -1,10 +1,10 @@
 /// An invariant can only be about the object itself.
+@singleton
 class Limits
 {
     int64 most
 
-    @singleton
-    static Limits& get ()
+    static Limits& getInstance ()
     {
         return Limits (1)
     }

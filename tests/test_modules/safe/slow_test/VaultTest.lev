@@ -14,7 +14,7 @@ class VaultTest
         Safe safe = Safe.open ()
         safe.put (vault.total ())
         check (safe.total () == vault.total ())
-        check (Log.getLog ().getCount () == 2)
+        check (Log.getInstance ().getCount () == 2)
     }
 
     @test

@@ -1,12 +1,12 @@
 import bank:Main
 
 /// The singleton of the program, which the file of 'main' uses while this one uses that file.
+@singleton
 class Totals
 {
     int64 count
 
-    @singleton
-    static Totals& getTotals ()
+    static Totals& getInstance ()
     {
         return Totals (count: Main.TWICE - Main.TWICE)
     }

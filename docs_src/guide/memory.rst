@@ -112,13 +112,13 @@ context in bytes.
 Singletons
 ----------
 
-``@singleton`` marks a function that makes the one object of the whole program:
+``@singleton`` marks a class that has one object in the whole program. Everybody gets it from ``getInstance``:
 
 .. literalinclude:: ../../tests/docs/singletons.lev
    :start-after: // [class]
    :end-before: // [class end]
 
-The first call runs the function. All others give the same object, without running it:
+The first call runs ``getInstance``. All others give the same object, without running it:
 
 .. literalinclude:: ../../tests/docs/singletons.lev
    :start-after: // [use]
@@ -129,8 +129,14 @@ The object is in a global context, also if the first call is inside of an ``@con
 block, and stays until the program ends. A text or an array that is stored in it later has to be
 copied there with ``promote``.
 
-- The function is ``static``, has no parameters, and has a ``&`` after the type of its result.
-  With ``const`` in front, nobody can change the object.
+- ``getInstance`` is ``static``, has no parameters, and has a ``&`` after the type of its result,
+  which is the class itself. With ``const`` in front, nobody can change the object.
+- There is no other object of the class. Only the ``return`` of ``getInstance`` makes one, it cannot
+  be copied, and no class can inherit from it. It cannot be in an array, a ``?`` or a field either, but
+  a field can refer to it, as in ``Statistics& statistics``.
+- It can have interfaces with ``@implements``. A base class, or an interface after the ``:``, has to be
+  ``Closeable``, since the object could be copied under any other name.
+- To share an object of another class, a singleton has it as a field.
 - It works like a variable that every function can use, with the same rules. So nothing can
   change it while another name for a part of it is still used. ``levain facts`` shows
   which functions use it and what they change.

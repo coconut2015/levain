@@ -1,20 +1,20 @@
-closeable.lev:24:16: error: this is closed by somebody else, and has one owner, so nobody else can keep it; a function can get it as an argument
-closeable.lev:33:17: error: 'old' cannot keep an object that is closed; use single values
-closeable.lev:61:14: error: nobody would close the object that is here now, so it cannot be replaced
-closeable.lev:68:48: error: give this a name first, so that it is closed if something fails
-closeable.lev:74:43: error: 'front' is handed over to another object above, so it is gone
-closeable.lev:80:30: error: this is closed by somebody else, and has one owner, so nobody else can keep it; a function can get it as an argument
-closeable.lev:94:29: error: this is closed by somebody else, and has one owner, so nobody else can keep it; a function can get it as an argument
-closeable.lev:95:9: error: nobody would close the object that is here now, so it cannot be replaced
-closeable.lev:96:29: error: 'Door' is closed by its owner, and each copy would close the same thing
-closeable.lev:98:21: error: nobody closes this object; give it a name first
-closeable.lev:99:21: error: nobody closes this object; give it a name first
-closeable.lev:100:14: error: the result of this call, of type Door, is not used
-closeable.lev:101:29: error: '?:' is for numbers, bool, enums and text, and this is Door; use 'if'
-closeable.lev:102:15: error: an array or a '?' with objects that are closed is not supported yet
-closeable.lev:103:15: error: an array or a '?' with objects that are closed is not supported yet
-closeable.lev:113:47: error: 'front' can only be handed over in the block that it is declared in
-closeable.lev:117:35: error: 'front' is handed over to another object above, so it is gone
-closeable.lev:118:9: error: 'back' is handed over to another object above, so it is gone
-closeable.lev:119:34: error: 'front' is handed over to another object above, so it is gone
-closeable.lev:124:34: error: this is closed by somebody else, and has one owner, so nobody else can keep it; a function can get it as an argument
+closeable.lev:18:16: error: this is closed by somebody else, and has one owner, so nobody else can keep it; a function can get it as an argument
+closeable.lev:27:17: error: 'old' cannot keep an object that is closed; use single values
+closeable.lev:82:14: error: nobody would close the object that is here now, so it cannot be replaced
+closeable.lev:89:48: error: give this a name first, so that it is closed if something fails
+closeable.lev:95:43: error: 'front' is handed over to another object above, so it is gone
+closeable.lev:101:30: error: this is closed by somebody else, and has one owner, so nobody else can keep it; a function can get it as an argument
+closeable.lev:115:29: error: this is closed by somebody else, and has one owner, so nobody else can keep it; a function can get it as an argument
+closeable.lev:116:9: error: nobody would close the object that is here now, so it cannot be replaced
+closeable.lev:117:29: error: 'Door' is closed by its owner, and each copy would close the same thing
+closeable.lev:119:21: error: nobody closes this object; give it a name first
+closeable.lev:120:21: error: nobody closes this object; give it a name first
+closeable.lev:121:14: error: the result of this call, of type Door, is not used
+closeable.lev:122:29: error: '?:' is for numbers, bool, enums and text, and this is Door; use 'if'
+closeable.lev:123:15: error: an array or a '?' with objects that are closed is not supported yet
+closeable.lev:124:15: error: an array or a '?' with objects that are closed is not supported yet
+closeable.lev:134:47: error: 'front' can only be handed over in the block that it is declared in
+closeable.lev:138:35: error: 'front' is handed over to another object above, so it is gone
+closeable.lev:139:9: error: 'back' is handed over to another object above, so it is gone
+closeable.lev:140:34: error: 'front' is handed over to another object above, so it is gone
+closeable.lev:145:34: error: this is closed by somebody else, and has one owner, so nobody else can keep it; a function can get it as an argument

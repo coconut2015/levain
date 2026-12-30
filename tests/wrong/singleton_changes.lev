@@ -1,12 +1,12 @@
 /// The first use of a singleton makes it, and can be in the middle of an expression. So making
 /// it cannot change another one, also not through a function or an object that refers to it.
+@singleton
 class A
 {
     int64 count
     int64[] numbers
 
-    @singleton
-    static A& getA ()
+    static A& getInstance ()
     {
         return A (count: 5, numbers: [1])
     }
@@ -24,47 +24,70 @@ class View
 
 class B
 {
-    const int64 x
-
     static void clear ()
     {
-        A.getA ().numbers.clear ()
+        A.getInstance ().numbers.clear ()
     }
+}
 
-    @singleton
-    static const B& direct ()
+@singleton
+class Direct
+{
+    const int64 x
+
+    static const Direct& getInstance ()
     {
-        A.getA ().count = 0
-        return B (x: 1)
+        A.getInstance ().count = 0
+        return Direct (x: 1)
     }
+}
 
-    @singleton
-    static const B& throughCall ()
+@singleton
+class ThroughCall
+{
+    const int64 x
+
+    static const ThroughCall& getInstance ()
     {
         B.clear ()
-        return B (x: 1)
+        return ThroughCall (x: 1)
     }
+}
 
-    @singleton
-    static const B& asArgument ()
+@singleton
+class AsArgument
+{
+    const int64 x
+
+    static const AsArgument& getInstance ()
     {
-        A.bump (&A.getA ())
-        return B (x: 1)
+        A.bump (&A.getInstance ())
+        return AsArgument (x: 1)
     }
+}
 
-    @singleton
-    static const B& throughField ()
+@singleton
+class ThroughField
+{
+    const int64 x
+
+    static const ThroughField& getInstance ()
     {
-        View view = View (a: &A.getA ())
+        View view = View (a: &A.getInstance ())
         view.a.count = 0
-        return B (x: 1)
+        return ThroughField (x: 1)
     }
+}
 
-    /// Only looking at another one works.
-    @singleton
-    static const B& looking ()
+/// Only looking at another one works.
+@singleton
+class Looking
+{
+    const int64 x
+
+    static const Looking& getInstance ()
     {
-        return B (x: A.getA ().count)
+        return Looking (x: A.getInstance ().count)
     }
 }
 
@@ -72,12 +95,12 @@ class SingletonChanges
 {
     static void main ()
     {
-        const int64[] part = A.getA ().numbers.slice (from: 0, to: 1)
-        print (part[0], B.throughCall ().x)
-        print (A.getA ().numbers[B.throughCall ().x - 1])
-        print (B.direct ().x)
-        print (B.asArgument ().x)
-        print (B.throughField ().x)
-        print (B.looking ().x)
+        const int64[] part = A.getInstance ().numbers.slice (from: 0, to: 1)
+        print (part[0], ThroughCall.getInstance ().x)
+        print (A.getInstance ().numbers[ThroughCall.getInstance ().x - 1])
+        print (Direct.getInstance ().x)
+        print (AsArgument.getInstance ().x)
+        print (ThroughField.getInstance ().x)
+        print (Looking.getInstance ().x)
     }
 }

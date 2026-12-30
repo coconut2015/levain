@@ -1,19 +1,19 @@
-Counter.getCounter
+Counter.getInstance
     changes nothing
     result refers to nothing else
 Singletons.change
-    changes Counter.getCounter ().count, Counter.getCounter ().values
-    uses the singleton Counter.getCounter ()
+    changes Counter.getInstance ().count, Counter.getInstance ().values
+    uses the singleton Counter.getInstance ()
     allocates memory
     depends on more than its arguments
     can stop with an error: line 18, not proved: the result of '+' fits into int64
 Singletons.read
     changes nothing
-    uses the singleton Counter.getCounter ()
+    uses the singleton Counter.getInstance ()
     depends on more than its arguments
 Singletons.throughOthers
-    changes Counter.getCounter ().count, Counter.getCounter ().values
-    uses the singleton Counter.getCounter ()
+    changes Counter.getInstance ().count, Counter.getInstance ().values
+    uses the singleton Counter.getInstance ()
     allocates memory
     depends on more than its arguments
     can stop with an error: line 18, not proved: the result of '+' fits into int64
