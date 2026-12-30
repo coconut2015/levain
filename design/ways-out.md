@@ -1,7 +1,8 @@
 # Every way out of a function
 
-**Status: proposed.** Nothing here is implemented. It builds on errors that can be caught, which are a pull request of
-their own, and comes before the steps of [threads.md](threads.md). The examples use the syntax of [syntax.md](syntax.md).
+**Status: proposed.** Nothing here is implemented. It builds on errors that can be caught and on the classes of
+[exceptions.md](exceptions.md), and comes before the steps of [threads.md](threads.md). The examples use the syntax of
+[syntax.md](syntax.md).
 
 ## The rule
 
@@ -19,8 +20,13 @@ their own, and comes before the steps of [threads.md](threads.md). The examples 
 - A `finally` or `close ()` runs on all four, and can itself end with an error.
 - Whoever changes the prover, or leaves out a check because of a proof, has to look at all four.
 
-This is written down since it went wrong once. A function was proved to have no errors, so the compiler left out what
-marks its object as broken. But an object that an *earlier* error had broken could still stop it.
+This is written down since it went wrong three times while errors became something to catch:
+
+- A function was proved to have no errors, so the compiler left out what marks its object as broken. But an object that an
+  *earlier* error had broken could still stop it.
+- The same happened again through `close ()`, which also runs on a broken object.
+- `never errors` was accepted for a function that catches errors, although an exception went past that `catch` and left the
+  object with an invariant that did not hold.
 
 What the prover knows already:
 
@@ -34,6 +40,7 @@ What the prover knows already:
 ## 1. `never errors` counts broken objects
 
 ```
+@singleton
 class Part
 {
     int64 a
@@ -53,8 +60,7 @@ class Part
         this.b = 2
     }
 
-    @singleton
-    static Part& getPart ()
+    static Part& getInstance ()
     {
         return Part (a: 0, b: 0)
     }
@@ -65,7 +71,7 @@ class Main
     static void refresh ()
         never errors                    // accepted today, although it can stop with an error
     {
-        Part.getPart ().touch ()
+        Part.getInstance ().touch ()
     }
 }
 ```
@@ -96,10 +102,13 @@ Two facts decide about the caller:
    the function uses, also through other functions.
 
 **So a call is a possible error if it needs an object of a class that can be broken to be whole, and a singleton that the
-function uses can contain an object of this class.** This looks only at types. Copies, names and results of other
-functions need no rule of their own, since a copy of a broken object is broken too, and has the same type. It says no too
-often in one case: for a new object of the class, in a function that also uses such a singleton. That is an annoyance, and
-no wrong proof.
+function uses is of this class or can contain an object of it.** This looks only at types:
+
+- **The singleton itself** is easy. Nobody has a copy of it, no field or array has one, and nothing inherits from its
+  class. So each call on it goes to this one object.
+- **What it contains** can be copied, or handed to a function as an argument. A copy of a broken object is broken too,
+  and has the same type, so it needs no rule of its own. This says no too often in one case: for a new object of such a
+  class, in a function that also uses the singleton. That is an annoyance, and no wrong proof.
 
 More details:
 
@@ -132,7 +141,7 @@ static const bool tryRefresh ()
 {
     try
     {
-        Part.getPart ().touch ()
+        Part.getInstance ().touch ()
         return true
     }
     catch (const Error)
@@ -158,8 +167,7 @@ static const bool tryRefresh ()
 ## 2. What holds after an exception
 
 ```
-@exception
-class NoMoney
+class NoMoneyException : Exception
 {
     const int64 missing
 }
@@ -170,41 +178,45 @@ class Account
 
     void take (const int64 amount)
         requires amount > 0
-        throws only NoMoney
+        throws only NoMoneyException
         ensures this.balance == old (this.balance) - amount
-        ensures (throws NoMoney) this.balance == old (this.balance)
+        ensures (throws NoMoneyException) this.balance == old (this.balance)
     {
         if (this.balance < amount)
         {
-            throw NoMoney (missing: amount - this.balance)
+            throw NoMoneyException (message: "not enough money", missing: amount - this.balance)
         }
         this.balance -= amount
     }
 }
 ```
 
-An `ensures` is only about a normal return. Today, whoever catches `NoMoney` knows nothing about the balance, not even in
-this simple function, and a person who reads the contract does not know it either.
+An `ensures` is only about a normal return. Today, whoever catches `NoMoneyException` knows nothing about the balance,
+not even in this simple function, and a person who reads the contract does not know it either.
 
 **Proposed: `ensures (throws X) condition` holds when the exception `X` leaves the function.**
 
 | Written | Holds after |
 |---|---|
 | `ensures condition` | a normal return, as today |
-| `ensures (throws NoMoney) condition` | this exception |
-| `ensures (throws NoMoney, Closed) condition` | either of them |
+| `ensures (throws NoMoneyException) condition` | this exception |
+| `ensures (throws NoMoneyException, ClosedException) condition` | either of them |
 | `ensures (throws) condition` | every exception, also one that is added later |
+
+**A class stands for all that inherit from it**, as in a `catch` and in `throws only`. So `ensures (throws
+BankException)` holds for a `NoMoneyException` too, and `ensures (throws)` is the same as `ensures (throws Exception)`.
+If several fit, all of them hold.
 
 The last one is for the promise that matters most, that a function does all or nothing:
 
 ```
 static void transfer (Account payer, Account receiver, const int64 amount)
     requires amount > 0
-    throws only NoMoney, Closed
+    throws only NoMoneyException, ClosedException
     ensures (throws) payer.balance == old (payer.balance) and receiver.balance == old (receiver.balance)
 {
     try payer.take (amount)
-    try receiver.put (amount)           // throws Closed: the payer has lost the money
+    try receiver.put (amount)           // throws ClosedException: the payer has lost the money
 }
 ```
 
@@ -219,10 +231,10 @@ The compiler points at the second call. This is a mistake that people overlook e
   takes the place of the exception. So it is also a possible error for `never errors`.
 - `old (x)` works as in `ensures`. `result` cannot be used, since there is none.
 - The exception itself has no name there. That can follow if an example needs it.
-- **It is a mistake if an exception with a name cannot leave the function**, as for a `catch` of something that nobody
-  throws. That is so where it is written, and only for a function with a body. It is no mistake for an instance of a
-  template, or for a class that gets it from its interface. A function without a body, or one that others can replace, can
-  name what its `throws only` allows, or any exception if it has none.
+- **It is a mistake if neither an exception with a name nor one that inherits from it can leave the function**, as for a
+  `catch` of something that nobody throws. That is so where it is written, and only for a function with a body. It is no
+  mistake for an instance of a template, or for a class that gets it from its interface. A function without a body, or
+  one that others can replace, can name what its `throws only` allows, or any exception if it has none.
 - **`ensures (throws)` is never a mistake**, also if nothing is thrown now. It is a promise for later, and most useful in an
   interface.
 - **A function that replaces another one keeps it**, for the exceptions that it can throw, as it keeps `ensures`.
@@ -234,16 +246,18 @@ The compiler points at the second call. This is a mistake that people overlook e
 
 ### What a `catch` knows
 
-Today the prover forgets all that the block can have changed before an exception. **Proposed:** it looks at each place in
-the block where the exception can come from. There it forgets only what this one call can have changed, and adds what the
-called function ensures for the exception. A `catch` then knows what holds for all of these places:
+Today the prover forgets all that the block can have changed before an exception. **Proposed:** it looks at each place
+in the block where the exception can come from. There it forgets only what this one call can have changed, and adds what
+the called function ensures for the exception. If the call can throw several that fit, only what is ensured for each of
+them counts. For one that the function can throw without a name in its contract, that is what `ensures (throws)` says. A
+`catch` then knows what holds for all of these places:
 
 ```
 try
 {
     mine.take (7)
 }
-catch (const NoMoney exception)
+catch (const NoMoneyException exception)
 {
     check (mine.balance == 5)           // proved, if it was 5 before
 }
