@@ -20,6 +20,7 @@ is now. This file has what they do not: the rules for changes, and where the lan
 | `src/prover.cpp` | Turns checks into questions for Z3 |
 | `src/emitter.cpp` | Writes C++, as one file or as one for each few files of a module |
 | `src/builder.cpp` | Runs the C++ compiler, and keeps the objects of modules by their hashes |
+| `src/test_runner.cpp` | Runs the tests, several at once, and writes what comes out |
 | `runtime/levain_runtime.hpp` | What the generated C++ needs, on CookMem |
 | `runtime/levain_float.hpp` | `float16` and `bfloat16`, also for the literals in the compiler |
 

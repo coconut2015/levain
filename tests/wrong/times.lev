@@ -1,0 +1,12 @@
+/// A time is only for the limit of a test.
+class Main
+{
+    static void main ()
+    {
+        print (10s)
+        @unproven ("reason", 10s)
+        {
+            check (true)
+        }
+    }
+}

@@ -3,6 +3,8 @@ passed safe:SafeTest.putAdds
 passed safe:SafeTest.putNeedsCoins
 full 1000
 test/SafeTest.lev:28: fault: this does not hold: check (safe.total () < 1000)
+    left:  1000
+    right: 1000
 FAILED safe:SafeTest.isWrong: it ended with a fault
 passed safe:VaultTest.sameAsVault
 slow_test/VaultTest.lev: 'safe:VaultTest.takesTooMuch' failed with 'money:TooLittle'

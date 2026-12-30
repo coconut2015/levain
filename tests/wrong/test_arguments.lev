@@ -1,0 +1,59 @@
+/// What an annotation of a test can say.
+@error
+class Problem
+{
+}
+
+class Tests
+{
+    @test (faults: false)
+    static void noFault ()
+    {
+    }
+
+    @test (retries: 3)
+    static void unknown ()
+    {
+    }
+
+    @test (true)
+    static void unnamed ()
+    {
+    }
+
+    @test (limit: 0s)
+    static void none1 ()
+    {
+    }
+
+    @test (limit: 3601s)
+    static void tooLong ()
+    {
+    }
+
+    @test (limit: 99999999999999999999ms)
+    static void tooLarge ()
+    {
+    }
+
+    @test (limit: 10)
+    static void noUnit ()
+    {
+    }
+
+    @test (skip: "")
+    static void noReason ()
+    {
+    }
+
+    @test (limit: 1s, limit: 2s)
+    static void twice ()
+    {
+    }
+
+    @test (faults: true, fails: Problem)
+    static void both ()
+    {
+        fail Problem ()
+    }
+}

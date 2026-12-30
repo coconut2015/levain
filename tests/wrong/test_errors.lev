@@ -1,0 +1,17 @@
+/// What a test fails with has to be an error.
+class Plain
+{
+}
+
+class Tests
+{
+    @test (fails: Plain)
+    static void noError ()
+    {
+    }
+
+    @test (fails: Missing)
+    static void missing ()
+    {
+    }
+}

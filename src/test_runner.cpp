@@ -1,0 +1,536 @@
+/*
+ * Copyright (c) 2026, Heng Yuan
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#include "test_runner.hpp"
+
+#include <algorithm>
+#include <cerrno>
+#include <chrono>
+#include <csignal>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <fcntl.h>
+#include <fstream>
+#include <iostream>
+#include <map>
+#include <sstream>
+#include <stdexcept>
+#include <sys/wait.h>
+#include <thread>
+#include <unistd.h>
+
+namespace fs = std::filesystem;
+
+namespace levain
+{
+    namespace
+    {
+        using Clock = std::chrono::steady_clock;
+
+        /** The signal that stops the tests, such as that of Ctrl-C. */
+        volatile std::sig_atomic_t stoppedBy = 0;
+
+        void
+        stop (int signal)
+        {
+            stoppedBy = signal;
+        }
+
+        /** Remembers a signal while the tests run, so that none of them is left behind. */
+        class SignalCatcher
+        {
+        public:
+            explicit SignalCatcher (int signal)
+                : m_signal (signal)
+            {
+                struct sigaction action = {};
+                action.sa_handler = stop;
+                sigemptyset (&action.sa_mask);
+                sigaction (signal, nullptr, &m_before);
+                if (m_before.sa_handler != SIG_IGN)
+                {
+                    sigaction (signal, &action, nullptr);
+                }
+            }
+
+            SignalCatcher (const SignalCatcher&) = delete;
+            SignalCatcher& operator= (const SignalCatcher&) = delete;
+
+            ~SignalCatcher ()
+            {
+                sigaction (m_signal, &m_before, nullptr);
+            }
+
+        private:
+            int m_signal;
+            struct sigaction m_before = {};
+        };
+
+        std::string
+        describe (int milliseconds)
+        {
+            return milliseconds % 1000 == 0 ? std::to_string (milliseconds / 1000) + "s"
+                                            : std::to_string (milliseconds) + "ms";
+        }
+
+        /** What is wrong with how a test ended, or nothing. The runtime chooses the numbers. */
+        std::string
+        findFailure (const Symbol* test, int status)
+        {
+            int code = WIFEXITED (status) ? WEXITSTATUS (status) : -1;
+            std::string found = code == 0   ? "without a fault"
+                                : code == 1 ? "with a fault"
+                                : code == 3 ? "with an error"
+                                            : "";
+            if (code == 4)
+            {
+                return ""; // only a test that expects this error ends so
+            }
+            if (found.empty ())
+            {
+                return "it crashed";
+            }
+            if (test->expectedError != nullptr)
+            {
+                const std::string& error = test->expectedError->symbol->name;
+                return "it ended " + (code == 0   ? "without '" + error + "'"
+                                      : code == 3 ? "with another error than '" + error + "'"
+                                                  : found + " and not with '" + error + "'");
+            }
+            return code == (test->expectsFault ? 1 : 0) ? "" : "it ended " + found;
+        }
+
+        class Runner
+        {
+        public:
+            Runner (std::vector<Test>& tests, const fs::path& executable, const fs::path& directory)
+                : m_tests (tests)
+                , m_executable (executable.string ())
+                , m_directory (directory)
+                , m_isDone (tests.size ())
+            {
+            }
+
+            ~Runner ()
+            {
+                for (const auto& [process, run] : m_running)
+                {
+                    kill (process, SIGKILL);
+                }
+                for (const auto& [process, run] : m_running)
+                {
+                    while (waitpid (process, nullptr, 0) < 0 && errno == EINTR)
+                    {
+                    }
+                }
+            }
+
+            /** Returns whether nobody stopped it. */
+            bool
+            run ()
+            {
+                std::size_t limit = std::max (1u, std::thread::hardware_concurrency ());
+                std::size_t next = 0;
+                std::size_t shown = 0;
+                while (shown < m_tests.size ())
+                {
+                    if (stoppedBy != 0)
+                    {
+                        return false;
+                    }
+                    bool hasNews = false;
+                    if (next < m_tests.size () && m_running.size () < limit)
+                    {
+                        start (next);
+                        ++next;
+                        hasNews = true;
+                    }
+                    hasNews = finishSome () || hasNews;
+                    for (; shown < m_tests.size () && m_isDone[shown]; ++shown)
+                    {
+                        show (m_tests[shown]);
+                    }
+                    if (!hasNews)
+                    {
+                        std::this_thread::sleep_for (std::chrono::milliseconds (1));
+                    }
+                }
+                return true;
+            }
+
+        private:
+            struct Run
+            {
+                std::size_t test;
+                Clock::time_point start;
+                bool isLate = false;
+            };
+
+            std::vector<Test>& m_tests;
+            std::string m_executable;
+            fs::path m_directory;
+            std::vector<bool> m_isDone;
+            std::map<pid_t, Run> m_running;
+
+            fs::path
+            getOutput (std::size_t test) const
+            {
+                return m_directory / ("output" + std::to_string (test));
+            }
+
+            void
+            start (std::size_t index)
+            {
+                const Test& test = m_tests[index];
+                if (!test.function->skipReason.empty ())
+                {
+                    m_isDone[index] = true;
+                    return;
+                }
+                std::string position = std::to_string (test.position);
+                std::string output = getOutput (index).string ();
+                char* arguments[] = {m_executable.data (), position.data (), nullptr};
+                pid_t process = fork ();
+                if (process < 0)
+                {
+                    throw std::runtime_error ("cannot start a test");
+                }
+                if (process == 0)
+                {
+                    int input = open ("/dev/null", O_RDONLY);
+                    int file = open (output.c_str (), O_WRONLY | O_CREAT | O_TRUNC, 0600);
+                    if (input >= 0 && file >= 0 && dup2 (input, 0) >= 0 && dup2 (file, 1) >= 0 &&
+                        dup2 (file, 2) >= 0)
+                    {
+                        for (int opened : {input, file})
+                        {
+                            if (opened > 2)
+                            {
+                                close (opened);
+                            }
+                        }
+                        execv (m_executable.c_str (), arguments);
+                    }
+                    _exit (127);
+                }
+                m_running[process] = Run{index, Clock::now ()};
+            }
+
+            /** Returns whether a test ended. */
+            bool
+            finishSome ()
+            {
+                bool hasNews = false;
+                for (auto entry = m_running.begin (); entry != m_running.end ();)
+                {
+                    auto& [process, run] = *entry;
+                    Test& test = m_tests[run.test];
+                    std::chrono::duration<double> time = Clock::now () - run.start;
+                    int status = 0;
+                    pid_t ended = waitpid (process, &status, WNOHANG);
+                    if (ended == 0 || (ended < 0 && errno == EINTR))
+                    {
+                        if (!run.isLate && time.count () * 1000 > test.function->timeLimit)
+                        {
+                            run.isLate = true;
+                            kill (process, SIGKILL);
+                        }
+                        ++entry;
+                        continue;
+                    }
+                    if (ended < 0)
+                    {
+                        throw std::runtime_error ("cannot find out how a test ended");
+                    }
+                    test.seconds = time.count ();
+                    test.failure =
+                        run.isLate && WIFSIGNALED (status) && WTERMSIG (status) == SIGKILL
+                            ? "it took longer than " + describe (test.function->timeLimit)
+                            : findFailure (test.function, status);
+                    if (!test.failure.empty ())
+                    {
+                        // nobody reads what the others write
+                        std::ostringstream text;
+                        text << std::ifstream (getOutput (run.test), std::ios::binary).rdbuf ();
+                        test.output = text.str ();
+                    }
+                    std::error_code error;
+                    fs::remove (getOutput (run.test), error);
+                    m_isDone[run.test] = true;
+                    entry = m_running.erase (entry);
+                    hasNews = true;
+                }
+                return hasNews;
+            }
+
+            static void
+            show (const Test& test)
+            {
+                const std::string& name = test.function->name;
+                if (!test.function->skipReason.empty ())
+                {
+                    std::cout << "skipped " << name << ": " << test.function->skipReason
+                              << std::endl;
+                    return;
+                }
+                if (test.failure.empty ())
+                {
+                    // nobody needs to read what it wrote, or about a fault that has to be there
+                    std::cout << (test.isProved ? "proved " : "passed ") << name << std::endl;
+                    return;
+                }
+                std::cout << test.output;
+                if (!test.output.empty () && test.output.back () != '\n')
+                {
+                    std::cout << '\n';
+                }
+                std::cout << "FAILED " << name << ": " << test.failure << std::endl;
+            }
+        };
+
+        /** Whether a name such as 'SafeTest' or 'SafeTest.putAdds' means a test. */
+        bool
+        fits (const std::string& test, const std::string& name)
+        {
+            for (std::size_t start = test.find (name); start != std::string::npos;
+                 start = test.find (name, start + 1))
+            {
+                std::size_t end = start + name.size ();
+                if ((start == 0 || std::strchr (":/.", test[start - 1]) != nullptr) &&
+                    (end == test.size () || std::strchr (":/.", test[end]) != nullptr))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /** How many bytes a character of UTF-8 has, or 0 if it is none that XML can have. */
+        std::size_t
+        getLength (const std::string& text, std::size_t start)
+        {
+            unsigned char first = (unsigned char)text[start];
+            std::size_t length = first < 0x80                    ? 1
+                                 : first >= 0xC2 && first < 0xE0 ? 2
+                                 : first >= 0xE0 && first < 0xF0 ? 3
+                                 : first >= 0xF0 && first < 0xF5 ? 4
+                                                                 : 0;
+            if (length < 2 || start + length > text.size ())
+            {
+                return length == 1 ? 1 : 0;
+            }
+            std::uint32_t code = first & (0x7F >> length);
+            for (std::size_t i = 1; i < length; ++i)
+            {
+                unsigned char next = (unsigned char)text[start + i];
+                if ((next & 0xC0) != 0x80)
+                {
+                    return 0;
+                }
+                code = code << 6 | (next & 0x3F);
+            }
+            bool isTooLong = (length == 3 && code < 0x800) || (length == 4 && code < 0x10000);
+            bool isNone = (code >= 0xD800 && code < 0xE000) || code > 0x10FFFF || code == 0xFFFE ||
+                          code == 0xFFFF;
+            return isTooLong || isNone ? 0 : length;
+        }
+
+        /** The same for each way to write a path that begins at a directory. */
+        fs::path
+        resolve (const fs::path& directory, const fs::path& path)
+        {
+            std::error_code error;
+            fs::path result = fs::weakly_canonical (fs::absolute (directory / path), error);
+            return result.has_filename () ? result : result.parent_path ();
+        }
+
+        /**
+         * Whether a test is in a directory or a file such as 'test/fast', from the current
+         * directory or from the one of the module.
+         */
+        bool
+        isBelow (const Symbol* test, const std::string& name, const fs::path& module)
+        {
+            if (name.empty ())
+            {
+                return false;
+            }
+            fs::path file = resolve (".", test->node->tree->getPath ());
+            for (const fs::path& directory : {fs::path ("."), module})
+            {
+                fs::path path = resolve (directory, name);
+                auto [end, place] =
+                    std::mismatch (path.begin (), path.end (), file.begin (), file.end ());
+                if (end == path.end ())
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /** Text for XML, which has no way to write most control characters. */
+        std::string
+        escape (const std::string& text)
+        {
+            std::string result;
+            for (std::size_t i = 0; i < text.size ();)
+            {
+                std::size_t length = getLength (text, i);
+                unsigned char c = (unsigned char)text[i];
+                if (length == 0 || (c < 32 && c != '\n' && c != '\t'))
+                {
+                    result += '?';
+                    ++i;
+                    continue;
+                }
+                result += c == '&'    ? "&amp;"
+                          : c == '<'  ? "&lt;"
+                          : c == '>'  ? "&gt;"
+                          : c == '"'  ? "&quot;"
+                          : c == '\n' ? "&#10;"
+                          : c == '\t' ? "&#9;"
+                                      : text.substr (i, length);
+                i += length;
+            }
+            return result;
+        }
+    }
+
+    std::vector<Test>
+    findTests (const Program& program, const std::vector<std::string>& only, const fs::path& module,
+               bool hasProofs, std::vector<std::string>& unknown)
+    {
+        std::vector<Test> tests;
+        std::vector<bool> isKnown (only.size ());
+        std::size_t position = 0;
+        for (const Symbol* function : program.functions)
+        {
+            if (!function->isTest)
+            {
+                continue;
+            }
+            bool isChosen = only.empty ();
+            for (std::size_t i = 0; i < only.size (); ++i)
+            {
+                if (fits (function->name, only[i]) || isBelow (function, only[i], module))
+                {
+                    isChosen = true;
+                    isKnown[i] = true;
+                }
+            }
+            if (isChosen)
+            {
+                bool isProved = hasProofs && !function->expectsFault && function->errors.empty () &&
+                                function->facts.fault.empty () && !function->facts.mayNotEnd;
+                tests.push_back (Test{function, position, isProved, "", "", 0});
+            }
+            ++position;
+        }
+        for (std::size_t i = 0; i < only.size (); ++i)
+        {
+            if (!isKnown[i])
+            {
+                unknown.push_back (only[i]);
+            }
+        }
+        return tests;
+    }
+
+    int
+    runTests (std::vector<Test>& tests, const fs::path& executable, const fs::path& directory,
+              const std::string& name)
+    {
+        stoppedBy = 0;
+        SignalCatcher interrupt (SIGINT);
+        SignalCatcher quit (SIGQUIT);
+        SignalCatcher terminate (SIGTERM);
+        SignalCatcher hangUp (SIGHUP);
+        SignalCatcher closedPipe (SIGPIPE); // as after 'levain test | head'
+        if (!Runner (tests, executable, directory).run ())
+        {
+            std::cout << name << ": stopped before all tests were done" << std::endl;
+            return 128 + stoppedBy;
+        }
+        std::size_t failed = 0;
+        std::size_t skipped = 0;
+        for (const Test& test : tests)
+        {
+            failed += !test.failure.empty ();
+            skipped += !test.function->skipReason.empty ();
+        }
+        std::size_t count = tests.size () - skipped;
+        std::cout << name << ": " << count - failed << " of " << count << " tests passed";
+        if (skipped != 0)
+        {
+            std::cout << ", " << skipped << " skipped";
+        }
+        std::cout << std::endl;
+        if (stoppedBy != 0)
+        {
+            return 128 + stoppedBy; // while the last lines were written
+        }
+        return failed == 0 ? 0 : 1;
+    }
+
+    void
+    writeReport (const std::vector<Test>& tests, const fs::path& path, const std::string& name)
+    {
+        std::ostringstream cases;
+        cases << std::fixed;
+        cases.precision (3);
+        std::size_t failed = 0;
+        std::size_t skipped = 0;
+        double seconds = 0;
+        for (const Test& test : tests)
+        {
+            const Symbol* function = test.function;
+            std::size_t dot = function->name.rfind ('.');
+            cases << "    <testcase classname=\"" << escape (function->name.substr (0, dot))
+                  << "\" name=\"" << escape (function->name.substr (dot + 1)) << "\" file=\""
+                  << escape (function->node->tree->getPath ()) << "\" line=\""
+                  << function->node->lexeme.line << "\" time=\"" << test.seconds << "\"";
+            seconds += test.seconds;
+            if (!function->skipReason.empty ())
+            {
+                ++skipped;
+                cases << ">\n      <skipped message=\"" << escape (function->skipReason)
+                      << "\"/>\n    </testcase>\n";
+            }
+            else if (!test.failure.empty ())
+            {
+                ++failed;
+                cases << ">\n      <failure message=\"" << escape (test.failure) << "\">"
+                      << escape (test.output) << "</failure>\n    </testcase>\n";
+            }
+            else
+            {
+                cases << "/>\n";
+            }
+        }
+        std::ofstream file (path, std::ios::binary);
+        file << std::fixed;
+        file.precision (3);
+        file << "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuites>\n  <testsuite name=\""
+             << escape (name) << "\" tests=\"" << tests.size () << "\" failures=\"" << failed
+             << "\" errors=\"0\" skipped=\"" << skipped << "\" time=\"" << seconds << "\">\n"
+             << cases.str () << "  </testsuite>\n</testsuites>\n";
+        if (!file.flush ())
+        {
+            throw std::runtime_error (path.string () + ": cannot write the report");
+        }
+    }
+}

@@ -53,7 +53,7 @@ Annotations
      - A class that can be raised with ``fail``
    * - ``@context``, ``@context (limit: 64MB)``
      - A block that releases its memory at its end
-   * - ``@test``, ``@test (faults: true)``
+   * - ``@test``, ``@test (fails: TooLittle, limit: 10s)``
      - A ``static`` function that ``levain test`` runs
    * - ``@noAlloc``
      - A function, a block or a loop that must not allocate memory

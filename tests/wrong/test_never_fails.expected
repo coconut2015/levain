@@ -1,0 +1,3 @@
+test_never_fails.lev:14:19: error: 'Tests.nothing' can never fail with 'Problem'
+test_never_fails.lev:19:19: error: 'Tests.another' can never fail with 'Problem'
+test_never_fails.lev:25:19: error: 'Tests.caught' can never fail with 'Problem'

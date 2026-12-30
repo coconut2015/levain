@@ -1,5 +1,5 @@
 tests.lev:2:2: error: a test is a 'static' function
 tests.lev:9:6: error: a test is a 'static' function
-tests.lev:14:6: error: write a test that has to end with a fault as @test (faults: true)
-tests.lev:19:6: error: write a test that has to end with a fault as @test (faults: true)
+tests.lev:14:12: error: a test can have 'faults: true', 'fails: SomeError', 'limit: 10s' and 'skip: "the reason"'
+tests.lev:19:12: error: a test can have 'faults: true', 'fails: SomeError', 'limit: 10s' and 'skip: "the reason"'
 tests.lev:25:6: error: this is a test already

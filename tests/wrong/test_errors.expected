@@ -1,0 +1,2 @@
+test_errors.lev:8:19: error: 'Plain' is not an error; mark the class '@error'
+test_errors.lev:13:19: error: there is no type named 'Missing'

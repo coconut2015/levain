@@ -545,6 +545,11 @@ namespace levain
                     bool isBlock = owner->kind == NodeKind::Block;
                     bool isLoop = owner->kind == NodeKind::For || owner->kind == NodeKind::Count ||
                                   owner->kind == NodeKind::While;
+                    if (node->firstChild != nullptr &&
+                        (name == "error" || name == "singleton" || name == "noAlloc"))
+                    {
+                        fail (node, "'@" + std::string (name) + "' has no arguments");
+                    }
                     if (name == "error" && owner->kind == NodeKind::Class)
                     {
                         owner->symbol->isError = true;
@@ -565,7 +570,8 @@ namespace levain
                     else if (name == "unproven" && isBlock)
                     {
                         if (node->firstChild == nullptr ||
-                            node->firstChild->kind != NodeKind::String)
+                            node->firstChild->kind != NodeKind::String ||
+                            node->firstChild->next != nullptr)
                         {
                             fail (node, "'@unproven' needs a reason, such as "
                                         "@unproven (\"vendor library\")");
@@ -594,21 +600,72 @@ namespace levain
                     fail (annotation, "a test of a module is below a test directory, so that it "
                                       "is not a part of the program");
                 }
-                const Node* argument = annotation->firstChild;
-                if (argument != nullptr &&
-                    (argument->next != nullptr || argument->kind != NodeKind::Argument ||
-                     argument->lexeme.text != "faults" ||
-                     argument->firstChild->kind != NodeKind::True))
-                {
-                    fail (annotation, "write a test that has to end with a fault as "
-                                      "@test (faults: true)");
-                }
                 if (owner->symbol->isTest)
                 {
                     fail (annotation, "this is a test already");
                 }
                 owner->symbol->isTest = true;
-                owner->symbol->expectsFault = argument != nullptr;
+                std::set<std::string_view> names;
+                for (const Node* argument = annotation->firstChild; argument != nullptr;
+                     argument = argument->next)
+                {
+                    checkTestArgument (owner->symbol, argument);
+                    if (!names.insert (argument->lexeme.text).second)
+                    {
+                        fail (argument,
+                              "'" + std::string (argument->lexeme.text) + "' is there twice");
+                    }
+                }
+                if (owner->symbol->expectsFault && owner->symbol->expectedError != nullptr)
+                {
+                    fail (annotation, "a test ends with a fault or with an error, not with both");
+                }
+            }
+
+            void
+            checkTestArgument (Symbol* test, const Node* argument)
+            {
+                bool isNamed = argument->kind == NodeKind::Argument;
+                std::string_view name = isNamed ? argument->lexeme.text : "";
+                const Node* value = isNamed ? argument->firstChild : nullptr;
+                if (name == "faults" && value->kind == NodeKind::True)
+                {
+                    test->expectsFault = true;
+                }
+                else if (name == "fails")
+                {
+                    test->expectedError = value; // it gets its class when all of them are known
+                }
+                else if (name == "skip" && value->kind == NodeKind::String &&
+                         value->lexeme.text.size () > 2)
+                {
+                    test->skipReason = getBytes (value);
+                }
+                else if (name == "limit" && value->kind == NodeKind::Duration)
+                {
+                    test->timeLimit = getMilliseconds (value);
+                }
+                else
+                {
+                    fail (argument, "a test can have 'faults: true', 'fails: SomeError', "
+                                    "'limit: 10s' and 'skip: \"the reason\"'");
+                }
+            }
+
+            int
+            getMilliseconds (const Node* node)
+            {
+                std::string_view text = node->lexeme.text;
+                bool isShort = text.substr (text.size () - 2) == "ms";
+                std::size_t length = text.size () - (isShort ? 2 : 1);
+                std::int64_t number = 0;
+                std::from_chars_result result =
+                    std::from_chars (text.data (), text.data () + length, number);
+                if (result.ec != std::errc () || number == 0 || number > (isShort ? 3600000 : 3600))
+                {
+                    fail (node, "the limit of a test is from 1ms to 3600s");
+                }
+                return int (isShort ? number : number * 1000);
             }
 
             void
@@ -967,6 +1024,11 @@ namespace levain
                         fail (function->node, "a test takes no parameters and returns nothing");
                     }
                     requireNoRequires (function->node, "'levain test' calls this");
+                    if (function->expectedError != nullptr)
+                    {
+                        Node* error = const_cast<Node*> (function->expectedError);
+                        error->symbol = resolveError (error);
+                    }
                 }
                 if (isNamedMain)
                 {
@@ -2532,6 +2594,8 @@ namespace levain
                         unsupported (node, "a lambda");
                     case NodeKind::Size:
                         fail (node, "a size can only be the limit of a context");
+                    case NodeKind::Duration:
+                        fail (node, "a time can only be the limit of a test");
                     default:
                         fail (node, "this is not a value");
                 }

@@ -18,6 +18,7 @@
 #include "module.hpp"
 #include "parser.hpp"
 #include "program.hpp"
+#include "test_runner.hpp"
 
 #include <algorithm>
 #include <csignal>
@@ -57,13 +58,19 @@ namespace
         "  --debug     compile fast, for a debugger (default)\n"
         "  --release   make the program fast\n"
         "\n"
-        "  -o <file>   where build puts the executable\n";
+        "  -o <file>   where build puts the executable\n"
+        "\n"
+        "tests:\n"
+        "  --only <name>    run only a test, or those of a class or directory; can be repeated\n"
+        "  --report <file>  write the results as JUnit XML\n";
 
     struct Options
     {
         std::string command;
         std::string path;
         std::string output;
+        std::string report;
+        std::vector<std::string> only;
         bool hasProofs = true;
         bool isStrict = false;
         bool isRelease = false;
@@ -81,6 +88,20 @@ namespace
             {
                 ++i;
                 options.output = argv[i];
+            }
+            else if (word == "--only" && i + 1 < argc)
+            {
+                ++i;
+                options.only.push_back (argv[i]);
+            }
+            else if (word == "--report" && i + 1 < argc)
+            {
+                ++i;
+                options.report = argv[i];
+                if (options.report.empty ())
+                {
+                    return false;
+                }
             }
             else if (word == "--proof" || word == "--no-proof")
             {
@@ -117,7 +138,9 @@ namespace
         {
             if (options.command == command)
             {
-                return options.output.empty () || options.command == "build";
+                bool isTest = options.command == "test";
+                return (options.output.empty () || options.command == "build") &&
+                       ((options.report.empty () && options.only.empty ()) || isTest);
             }
         }
         return false;
@@ -380,41 +403,23 @@ namespace
                                 options.isRelease);
     }
 
-    /** What is wrong with how a test ended, or nothing. The runtime chooses the numbers. */
-    std::string
-    findFailure (const levain::Symbol* test, int status)
-    {
-        if (status == 0)
-        {
-            return test->expectsFault ? "it ended without a fault" : "";
-        }
-        if (status == 1)
-        {
-            return test->expectsFault ? "" : "it ended with a fault";
-        }
-        return status == 3 ? "it ended with an error" : "it crashed";
-    }
-
-    /**
-     * Runs each test in a process of its own, so that none can disturb the others.
-     *
-     * @return  0 if none failed
-     */
+    /** Compiles and runs the tests. Returns 0 if none failed. */
     int
-    runTests (levain::Program& program, const Sources& sources, const Options& options)
+    test (levain::Program& program, const Sources& sources, const Options& options)
     {
-        const std::string& name = sources.name;
-        std::vector<const levain::Symbol*> tests;
-        for (const levain::Symbol* function : program.functions)
+        std::vector<std::string> unknown;
+        std::vector<levain::Test> tests = levain::findTests (
+            program, options.only, sources.directory, options.hasProofs, unknown);
+        for (const std::string& name : unknown)
         {
-            if (function->isTest)
-            {
-                tests.push_back (function);
-            }
+            std::cerr << sources.name << ": error: no test has the name '" << name << "'\n";
         }
-        if (tests.empty ())
+        if (tests.empty () && unknown.empty ())
         {
-            std::cerr << name << ": error: there is no function with '@test'\n";
+            std::cerr << sources.name << ": error: there is no function with '@test'\n";
+        }
+        if (tests.empty () || !unknown.empty ())
+        {
             return 1;
         }
         TemporaryDirectory directory;
@@ -424,36 +429,12 @@ namespace
         {
             return status;
         }
-        std::filesystem::path output = directory.path / "output";
-        std::size_t failed = 0;
-        for (std::size_t i = 0; i < tests.size (); ++i)
+        status = levain::runTests (tests, executable, directory.path, sources.name);
+        if (!options.report.empty () && status < 128)
         {
-            const levain::Symbol* test = tests[i];
-            status = levain::runCommand ("exec " + levain::quote (executable.string ()) + " " +
-                                         std::to_string (i) + " >" +
-                                         levain::quote (output.string ()) + " 2>&1");
-            bool isStopped = status == 128 + SIGINT || status == 128 + SIGQUIT;
-            std::string failure = findFailure (test, status);
-            // nobody needs to read what the others write, or about a fault that has to be there
-            if (!failure.empty ())
-            {
-                ++failed;
-                std::cout << std::ifstream (output).rdbuf ();
-                std::cout.clear (); // nothing to write counts as a mistake
-            }
-            if (isStopped)
-            {
-                std::cout << "stopped in " << test->name << std::endl;
-                return status;
-            }
-            bool isProved = options.hasProofs && !test->expectsFault && test->errors.empty () &&
-                            test->facts.fault.empty () && !test->facts.mayNotEnd;
-            std::cout << (failure.empty () ? isProved ? "proved " : "passed " : "FAILED ")
-                      << test->name << (failure.empty () ? "" : ": " + failure) << std::endl;
+            levain::writeReport (tests, options.report, sources.name);
         }
-        std::cout << name << ": " << tests.size () - failed << " of " << tests.size ()
-                  << " tests passed" << std::endl;
-        return failed == 0 ? 0 : 1;
+        return status;
     }
 
     /** Whether a path is where a module keeps its objects, also if nothing is there yet. */
@@ -579,7 +560,7 @@ namespace
         }
         if (command == "test")
         {
-            return runTests (program, sources, options);
+            return test (program, sources, options);
         }
         bool hasMain = false;
         for (const levain::Symbol* function : program.functions)

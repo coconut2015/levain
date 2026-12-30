@@ -309,6 +309,12 @@ namespace levain
                 {
                     checkSingleton (function);
                 }
+                const Node* expected = function->expectedError;
+                if (expected != nullptr && function->errors.count (expected->symbol) == 0)
+                {
+                    report (expected, "'" + function->name + "' can never fail with '" +
+                                          expected->symbol->name + "'");
+                }
                 for (Node* node = getContracts (function)->firstChild; node != nullptr;
                      node = node->next)
                 {

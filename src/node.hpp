@@ -41,7 +41,7 @@ namespace levain
     X (Lambda) X (ForAll) X (Exists) X (Binary) X (Unary) X (Compare) X (Conditional)              \
     X (Range) X (TryCall) X (Assembly) X (Operands) X (Instruction)                                \
     X (Call) X (Argument) X (Operator) X (Index) X (Member) X (Array)                              \
-    X (Name) X (Number) X (Size) X (String) X (True) X (False) X (None)
+    X (Name) X (Number) X (Size) X (Duration) X (String) X (True) X (False) X (None)
     // clang-format on
 
     class SyntaxTree;
