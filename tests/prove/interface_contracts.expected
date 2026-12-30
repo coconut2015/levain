@@ -1,0 +1,7 @@
+interface_contracts.lev:6:21: note: not proved: '/' does not divide by zero or overflow
+    (in 'Careful.getPart')
+interface_contracts.lev:6:21: note: not proved: '/' does not divide by zero or overflow
+    (in 'Careless.getPart')
+interface_contracts.lev:7:9: note: not proved: this 'ensures' holds
+    (in 'Careless.getPart')
+interface_contracts.lev: proved 2 of 5 checks; the program makes the other 3 when it runs

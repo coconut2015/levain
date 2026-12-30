@@ -1,0 +1,5 @@
+/// This comes with virtual calls through interfaces.
+class Button : Widget, Clickable
+{
+    const int64 size
+}

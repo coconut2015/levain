@@ -101,6 +101,16 @@ namespace levain
     {
         if (node->instance != nullptr)
         {
+            const Symbol* source = node->instance->source;
+            if (source->owner != nullptr && source->owner->isInterface)
+            {
+                // a class that breaks what its interface says
+                return diagnose (node->instance->use, message + " (from '" + source->name + "', " +
+                                                          node->tree->getPath () + ":" +
+                                                          std::to_string (node->lexeme.line) + ":" +
+                                                          std::to_string (node->lexeme.column) +
+                                                          ")");
+            }
             // the template can be right, and only does not work with these types
             return diagnose (node->instance->use, "'" + node->instance->symbol->name +
                                                       "' does not work: " + message + " (" +
@@ -974,6 +984,53 @@ namespace levain
     {
         std::set<const Symbol*> seen;
         return holdsOpen (type, seen);
+    }
+
+    namespace
+    {
+        bool
+        hasInterface (const Symbol* symbol, const Symbol* interface, std::set<const Symbol*>& seen)
+        {
+            for (; symbol != nullptr && seen.insert (symbol).second; symbol = symbol->base)
+            {
+                if (symbol == interface)
+                {
+                    return true;
+                }
+                for (const Symbol* own : symbol->interfaces)
+                {
+                    if (hasInterface (own, interface, seen))
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        bool
+        isPromise (const Instance* instance)
+        {
+            const Symbol* owner = instance == nullptr ? nullptr : instance->source->owner;
+            return owner != nullptr && owner->isInterface;
+        }
+    }
+
+    bool
+    hasInterface (const Symbol* symbol, const Symbol* interface)
+    {
+        std::set<const Symbol*> seen; // many ways can lead to the same one
+        return hasInterface (symbol, interface, seen);
+    }
+
+    const Node*
+    getWriter (const Node* node)
+    {
+        while (isPromise (node->instance))
+        {
+            node = node->instance->use;
+        }
+        return node;
     }
 
     std::vector<Node*>

@@ -339,7 +339,9 @@ namespace levain
             for (const Node* child = annotations == nullptr ? nullptr : annotations->firstChild;
                  child != nullptr; child = child->next)
             {
-                if (child->kind == NodeKind::Annotation || child->kind == NodeKind::Template)
+                // what is after the ':' of an interface is in its own line
+                if ((child->kind == NodeKind::Annotation || child->kind == NodeKind::Template) &&
+                    child->lexeme.line != symbol->node->lexeme.line)
                 {
                     result += Program::getSourceLine (child) + "\n";
                 }
@@ -361,9 +363,11 @@ namespace levain
                            : symbol->enclosing != nullptr ? "lambda"
                                                           : "function";
                 case SymbolKind::Class:
-                    return symbol->isTemplate ? "template class"
-                           : symbol->isError  ? "error"
-                                              : "class";
+                    return symbol->isTemplate
+                               ? (symbol->isInterface ? "template interface" : "template class")
+                           : symbol->isInterface ? "interface"
+                           : symbol->isError     ? "error"
+                                                 : "class";
                 case SymbolKind::Enum:
                     return "enum";
                 case SymbolKind::EnumValue:
@@ -452,6 +456,10 @@ namespace levain
                     if (symbol->base != nullptr)
                     {
                         addUse (symbol->base, "inherits from", symbol->node);
+                    }
+                    for (const Symbol* interface : symbol->interfaces)
+                    {
+                        addUse (interface, "implements", symbol->node);
                     }
                     for (const Node* node = symbol->node->firstChild; node != nullptr;
                          node = node->next)
@@ -646,6 +654,7 @@ namespace levain
             void
             addUse (const Symbol* target, const char* kind, const Node* node)
             {
+                node = getWriter (node); // the line is one of the file that the user is in
                 auto found = m_symbols.find (target);
                 if (found != m_symbols.end ())
                 {
@@ -889,6 +898,10 @@ namespace levain
                     auto after = lines.upper_bound (check.line);
                     const Symbol* function =
                         after == lines.begin () ? nullptr : std::prev (after)->second;
+                    if (function == nullptr && check.instance != nullptr)
+                    {
+                        function = check.instance->symbol; // it keeps the contract of an interface
+                    }
                     std::optional<std::int64_t> number;
                     if (function != nullptr)
                     {

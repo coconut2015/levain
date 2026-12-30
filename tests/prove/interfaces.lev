@@ -1,0 +1,71 @@
+/// What is proved with the contract of an interface. It holds for each class that has it.
+interface Counter
+{
+    /// At least one more than before.
+    void increase ()
+        requires this.getCount () < 1000
+        ensures this.getCount () > old (this.getCount ())
+
+    const int64 getCount () const
+        never faults
+        never fails
+}
+
+@implements (Counter)
+class Clicks
+{
+    int64 count
+
+    void increase ()
+    {
+        ++this.count
+    }
+
+    const int64 getCount () const
+    {
+        return this.count
+    }
+}
+
+/// Not proved: it can stay the same.
+@implements (Counter)
+class Lazy
+{
+    int64 count
+
+    void increase ()
+    {
+        if (this.count == 7)
+        {
+            this.count = 7
+        }
+    }
+
+    const int64 getCount () const
+    {
+        return this.count
+    }
+}
+
+class Main
+{
+    /// The caller knows what the interface says, also in a template.
+    template <T>
+    static const int64 twice (T counter)
+        requires counter.getCount () < 500
+        ensures result > old (counter.getCount ())
+    {
+        counter.increase ()
+        return counter.getCount ()
+    }
+
+    static void main ()
+    {
+        Clicks clicks = Clicks (0)
+        const int64 count = Main.twice (&clicks)
+        print (count)
+        // Not proved: it can be too large by now.
+        clicks.increase ()
+        print (clicks.getCount ())
+    }
+}

@@ -1,0 +1,134 @@
+/// Classes that do not have what their interfaces ask for.
+interface Clickable
+{
+    void click (const int64 x, const int64 y)
+        never fails
+
+    const String getTooltip () const
+        never fails
+}
+
+interface Ordered
+{
+    const int64 getRank (const int64 base) const
+        requires base >= 0
+}
+
+interface Maker
+{
+    Ordered make () const
+}
+
+@implements (Clickable)
+class Missing
+{
+    static const int64 getTooltip ()
+    {
+        return 1
+    }
+}
+
+@implements (Clickable)
+class Different
+{
+    int64 count
+
+    void click (const int64 x, const int64 z)
+    {
+        this.count = x + z
+    }
+
+    const String getTooltip ()
+    {
+        ++this.count
+        return "a"
+    }
+}
+
+@implements (Clickable)
+class Results
+{
+    int64 count
+
+    void click (const int64 x)
+    {
+        this.count = x
+    }
+
+    const int64 getTooltip () const
+    {
+        return this.count
+    }
+}
+
+/// What the interface requires is all there is.
+@implements (Ordered)
+class Demanding
+{
+    const int64 rank
+
+    const int64 getRank (const int64 base) const
+        requires base > 5
+    {
+        return this.rank
+    }
+}
+
+@implements (Maker)
+class NoOrder
+{
+    const int64 size
+
+    Missing make () const
+    {
+        return Missing ()
+    }
+}
+
+@implements (Ordered)
+class Template
+{
+    const int64 rank
+
+    template <T>
+    const int64 getRank (const T base) const
+    {
+        return this.rank
+    }
+}
+
+/// What it inherits knows nothing about the contract.
+class Base
+{
+    virtual const int64 getRank (const int64 base) const
+    {
+        return base
+    }
+}
+
+@implements (Ordered)
+class Heir : Base
+{
+    const int64 rank
+}
+
+@implements (Ordered)
+class Override : Base
+{
+    override const int64 getRank (const int64 base) const
+    {
+        return 1
+    }
+}
+
+interface Positive
+{
+    const int64 getRank (const int64 base) const
+        ensures result > 0
+}
+
+/// Nor about what it ensures.
+@implements (Positive)
+class Unknowing : Base
+{
+}

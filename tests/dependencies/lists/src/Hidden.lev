@@ -1,0 +1,5 @@
+/// Only this module can have this.
+interface Hidden
+{
+    const int64 getSecret () const
+}

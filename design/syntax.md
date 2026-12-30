@@ -1041,6 +1041,10 @@ work.
 **Decided: an operator is always cheap.** The exception is `==` for text, which looks at each byte but
 allocates nothing. Classes have no `==`.
 
+**Decided: `<`, `<=`, `>` and `>=` are only for numbers.** Texts do not have them, not even byte by byte as in C++. Which
+of two texts comes first depends on upper and lower case, the locale and more, so an operator would hide that choice.
+A function with a name shows it.
+
 **Decided: one comparison compares two values.** `0 <= x < 3`, which works today, is an error. It is written
 `0 <= x and x < 3`. In C++ the short form is accepted, but compares the result of `0 <= x` with 3, so it is
 always true. The same holds for `a == b == c`. The error says how to write it.
@@ -1306,13 +1310,19 @@ public class Queue
 }
 ```
 
-- **It is a promise that the compiler checks**, and nothing else. Each call still has one target that is known
-  when compiling. So it costs nothing when the program runs, unlike inheritance.
+- **It is a promise that the compiler checks**, and nothing else. It changes nothing about how a function is called.
+  So it costs nothing when the program runs, unlike inheritance, but for contracts that are not proved.
 - Several are written as `@implements (Iterable<T>, Comparable<T>)`. If two of them have the same function, the
-  class keeps the contracts of both.
+  class keeps the contracts of both. If one of them requires something, that is an error, since whoever only knows the
+  other one does not know about it.
 - If a function is missing or different, the error is at the class, not inside of a template that uses it.
-- The contracts of the interface hold for each class that has it.
-- All functions of an interface are public, so they have no `public`.
+- The contracts of the interface hold for each class that has it. The compiler copies them to the functions of the class,
+  so callers know them, and they are proved or checked there.
+- As for an override, the class can promise more, but not require anything itself.
+- An inherited function does not have the contract, since its own class knows nothing about it. So there the class has to
+  replace it, or the base class has to have the interface. If the interface only names it, it counts.
+- If two interfaces after a `:` have a function with the same name, that is an error, unless both have it from the same one.
+- All functions of an interface are as public as the interface, so they have no `public`.
 - In an interface, another interface as a result stands for any class that has it: `QueueIterator<T>` for
   `Iterator<T>`.
 
@@ -1632,7 +1642,7 @@ has its own tables, so its parser has to show it again before any program is cha
 6. **Modules**, steps 3 to 8 of [modules.md](modules.md). A program in a single file can have several classes until
    then and after.
 7. **Inheritance** (done)
-8. **Templates** (done for types and constants), `T[SIZE]` (done), lambdas (done), `sort` and the like (done), then interfaces, iterators with `text.chars ()`, and `Closeable`
+8. **Templates** (done for types and constants), `T[SIZE]` (done), lambdas (done), `sort` and the like (done), interfaces with `@implements` (done), then those after a `:`, iterators with `text.chars ()`, and `Closeable`
 9. **Libraries**, steps 9 and 10 of [modules.md](modules.md), since they need the tables of virtual functions
 10. **Constants computed by the compiler, and `if const`**
 11. **Processing annotations**, with a design of its own, and the calculator as the test

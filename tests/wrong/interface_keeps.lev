@@ -1,0 +1,45 @@
+/// Functions that break what an interface promises about them.
+@error
+class TooLarge
+{
+    const int64 size
+}
+
+interface Careful
+{
+    const int64 grow (const int64 size) const
+        never fails
+
+    const String describe () const
+        never allocates
+        never fails
+
+    const int64 read () const
+        never faults
+        never fails
+}
+
+@implements (Careful)
+class Careless
+{
+    const int64 size
+
+    const int64 grow (const int64 size) const
+    {
+        if (size > 5)
+        {
+            fail TooLarge (size)
+        }
+        return size
+    }
+
+    const String describe () const
+    {
+        return String.concat ("a", "b")
+    }
+
+    const int64 read () const
+    {
+        return 100 / this.size
+    }
+}

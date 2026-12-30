@@ -1,0 +1,7 @@
+import reader:Main
+
+/// A public interface only speaks of what is public.
+public interface Leaks
+{
+    Main make () const
+}

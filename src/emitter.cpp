@@ -59,7 +59,10 @@ namespace levain
                 }
                 for (const Symbol* symbol : m_program.functions)
                 {
-                    code += capture ([&] { emitFunction (symbol); });
+                    if (!symbol->owner->isInterface)
+                    {
+                        code += capture ([&] { emitFunction (symbol); });
+                    }
                 }
                 return code + capture ([&] { emitStarts (); });
             }
@@ -288,12 +291,19 @@ namespace levain
                 }
                 for (const Symbol* symbol : m_program.classes)
                 {
+                    if (symbol->isInterface)
+                    {
+                        continue; // only the compiler needs it
+                    }
                     std::string name = "S_" + getId (symbol->name);
                     declare ({name}, [&] { line ("struct " + name + ";"); });
                 }
                 for (const Symbol* symbol : m_program.classes)
                 {
-                    declare ({"S_" + getId (symbol->name)}, [&] { emitClass (symbol); });
+                    if (!symbol->isInterface)
+                    {
+                        declare ({"S_" + getId (symbol->name)}, [&] { emitClass (symbol); });
+                    }
                 }
                 for (const Symbol* symbol : m_program.constants)
                 {
@@ -301,6 +311,10 @@ namespace levain
                 }
                 for (const Symbol* symbol : m_program.functions)
                 {
+                    if (symbol->owner->isInterface)
+                    {
+                        continue;
+                    }
                     m_functions[symbol->node->tree].push_back (symbol);
                     declare ({nameOf (symbol), nameOf (symbol) + KNOWN},
                              [&]

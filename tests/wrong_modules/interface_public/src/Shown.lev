@@ -1,0 +1,18 @@
+import lists:Ranked
+
+/// What a public interface asks for is public in a public class.
+@implements (Ranked)
+public class Shown
+{
+    int64 rank
+
+    const int64 getRank () const
+    {
+        return this.rank
+    }
+
+    public void moveTo (const int64 rank)
+    {
+        this.rank = rank
+    }
+}

@@ -422,7 +422,7 @@ namespace levain
                 {
                     m_beforeSwitch = true;
                 }
-                else if (word == "enum" || word == "class")
+                else if (word == "enum" || word == "class" || word == "interface")
                 {
                     m_inHeader = true;
                 }

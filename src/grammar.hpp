@@ -56,6 +56,7 @@ namespace levain
             AS [[cookcc::token_name ("'as'")]],
             FULL_NAME [[cookcc::token_name ("a full name such as bank:transfer/Limits")]],
             CLASS [[cookcc::token_name ("'class'")]],
+            INTERFACE [[cookcc::token_name ("'interface'")]],
             PUBLIC [[cookcc::token_name ("'public'")]],
             STATIC [[cookcc::token_name ("'static'")]],
             VIRTUAL [[cookcc::token_name ("'virtual'")]],
@@ -192,7 +193,7 @@ namespace levain
             fail (take (), "'as' is a word of the language, and only for an import");
         }
 
-        [[cookcc::lex (R"("interface"|"discard")", state = "INITIAL,NESTED")]]
+        [[cookcc::lex ("discard", state = "INITIAL,NESTED")]]
         void
         laterWord ()
         {
@@ -207,6 +208,7 @@ namespace levain
         [[cookcc::lex (R"("@asm"/[^a-zA-Z0-9_])", token = ASM)]]
         [[cookcc::lex (R"("///"[^\n]*)", token = DOC)]]
         [[cookcc::lex ("class", token = CLASS, state = "INITIAL,NESTED")]]
+        [[cookcc::lex ("interface", token = INTERFACE, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("public", token = PUBLIC, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("static", token = STATIC, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("virtual", token = VIRTUAL, state = "INITIAL,NESTED")]]
@@ -489,6 +491,7 @@ namespace levain
 
         [[cookcc::rule (declarations, "declarations declaration")]]
         [[cookcc::rule (members, "members member")]]
+        [[cookcc::rule (interface_members, "interface_members interface_member")]]
         [[cookcc::rule (enum_values, "enum_values enum_value")]]
         [[cookcc::rule (prefix, "prefix annotation NEWLINE")]]
         [[cookcc::rule (marks, "marks annotation NEWLINE")]]
@@ -583,6 +586,14 @@ namespace levain
         annotation (Lexeme name, Node* arguments)
         {
             return adopt (node (NodeKind::Annotation, name), arguments);
+        }
+
+        // the interface of a class
+        [[cookcc::rule (annotation_argument, "type_name")]]
+        Node*
+        typeArgument (Node* name)
+        {
+            return name;
         }
 
         [[cookcc::rule (annotation_argument, "ADD")]]
@@ -689,6 +700,16 @@ namespace levain
             return name;
         }
 
+        [[cookcc::rule (base_class, "':' type_name ',' type_names", args = 4)]]
+        Node*
+        baseClasses (Node* names)
+        {
+            fail (names->firstChild->lexeme,
+                  "a class has one base class at most, and interfaces after it are not supported "
+                  "yet; write them as '@implements (" +
+                      std::string (names->firstChild->lexeme.text) + ")' above the class");
+        }
+
         [[cookcc::rule (declaration, "prefix modifiers CLASS TYPE base_class NEWLINE "
                                      "'{' NEWLINE members '}' NEWLINE",
                         args = (1, 2, 4, 5, 9))]]
@@ -711,6 +732,114 @@ namespace levain
             result->declaredType = base;
             result->isPublic = modifiers->isPublic;
             return result;
+        }
+
+        [[cookcc::rule (other_interfaces, "")]]
+        Node*
+        noOtherInterfaces ()
+        {
+            return nullptr;
+        }
+
+        [[cookcc::rule (other_interfaces, "':' type_names", args = 2)]]
+        Node*
+        otherInterfaces (Node* names)
+        {
+            return names;
+        }
+
+        // a class without fields, whose functions have no body
+        [[cookcc::rule (declaration, "prefix modifiers INTERFACE TYPE other_interfaces NEWLINE "
+                                     "'{' NEWLINE interface_members '}' NEWLINE",
+                        args = (1, 2, 4, 5, 9))]]
+        Node*
+        interfaceDeclaration (Node* prefix, Node* modifiers, Lexeme name, Node* others,
+                              Node* members)
+        {
+            for (const Node* mark = prefix->firstChild; mark != nullptr; mark = mark->next)
+            {
+                if (mark->kind == NodeKind::Annotation)
+                {
+                    fail (mark->lexeme, mark->lexeme.text == "implements"
+                                            ? "an interface has the functions of others with a ':', "
+                                              "as in 'interface Clickable : Closeable'"
+                                            : "an interface has no annotations");
+                }
+            }
+            if (others != nullptr)
+            {
+                Lexeme word = at (others->firstChild->lexeme);
+                word.text = "implements";
+                add (prefix, adopt (node (NodeKind::Annotation, word), others));
+            }
+            Node* result = classDeclaration (prefix, modifiers, name, nullptr, members);
+            result->isAbstract = true;
+            for (Node* member = members->firstChild; member != nullptr; member = member->next)
+            {
+                member->isPublic = result->isPublic;
+            }
+            return result;
+        }
+
+        [[cookcc::rule (interface_members, "")]]
+        Node*
+        noInterfaceMembers ()
+        {
+            return node (NodeKind::Block);
+        }
+
+        [[cookcc::rule (interface_member, "prefix modifiers VOID signature NEWLINE contracts",
+                        args = (1, 2, 4, 6))]]
+        Node*
+        interfaceProcedure (Node* prefix, Node* modifiers, Node* signature, Node* contracts)
+        {
+            return makePromise (prefix, modifiers, node (NodeKind::Result), signature, contracts);
+        }
+
+        [[cookcc::rule (interface_member, "prefix modifiers type signature NEWLINE contracts",
+                        args = (1, 2, 3, 4, 6))]]
+        [[cookcc::rule (interface_member, "prefix modifiers reference signature NEWLINE contracts",
+                        args = (1, 2, 3, 4, 6))]]
+        Node*
+        interfaceFunction (Node* prefix, Node* modifiers, Node* type, Node* signature,
+                           Node* contracts)
+        {
+            return makePromise (prefix, modifiers, node (NodeKind::Result, {}, {type}), signature,
+                                contracts);
+        }
+
+        [[cookcc::rule (interface_member,
+                        "prefix modifiers CONST type signature NEWLINE contracts",
+                        args = (1, 2, 4, 5, 7))]]
+        [[cookcc::rule (interface_member,
+                        "prefix modifiers CONST reference signature NEWLINE contracts",
+                        args = (1, 2, 4, 5, 7))]]
+        Node*
+        constInterfaceFunction (Node* prefix, Node* modifiers, Node* type, Node* signature,
+                                Node* contracts)
+        {
+            Node* result = node (NodeKind::Result, {}, {type});
+            result->isConst = true;
+            return makePromise (prefix, modifiers, result, signature, contracts);
+        }
+
+        [[cookcc::rule (interface_member, "interface_member block NEWLINE", args = 1)]]
+        Node*
+        functionWithBody (Node* function)
+        {
+            fail (function->lexeme, "a function of an interface has no body, since each class "
+                                    "that has the interface writes its own");
+        }
+
+        [[cookcc::rule (interface_member, "prefix modifiers type NAME NEWLINE", args = 4)]]
+        [[cookcc::rule (interface_member, "prefix modifiers reference NAME NEWLINE", args = 4)]]
+        [[cookcc::rule (interface_member, "prefix modifiers CONST type NAME NEWLINE", args = 5)]]
+        [[cookcc::rule (interface_member, "prefix modifiers CONST reference NAME NEWLINE",
+                        args = 5)]]
+        Node*
+        fieldOfInterface (Lexeme name)
+        {
+            fail (name, "an interface has only functions, and no fields");
         }
 
         [[cookcc::rule (declaration, "prefix modifiers ENUM TYPE number_type NEWLINE "
@@ -2083,6 +2212,34 @@ namespace levain
             function->isVirtual = modifiers->isVirtual;
             function->isOverride = modifiers->isOverride;
             function->isAbstract = signature->isAbstract;
+            return function;
+        }
+
+        /** A function of an interface, which each class with this interface has to have. */
+        Node*
+        makePromise (Node* prefix, Node* modifiers, Node* result, Node* signature,
+                     Node* contracts)
+        {
+            if (modifiers->isPublic || modifiers->isStatic || modifiers->isVirtual)
+            {
+                fail (signature->lexeme, "a function of an interface belongs to an object, and all "
+                                         "of them are as public as the interface, so nothing "
+                                         "stands before its result");
+            }
+            for (const Node* mark = prefix->firstChild; mark != nullptr; mark = mark->next)
+            {
+                if (mark->kind == NodeKind::Annotation)
+                {
+                    fail (mark->lexeme, mark->lexeme.text == "noAlloc"
+                                            ? "in an interface, write 'never allocates' below the "
+                                              "function in place of '@noAlloc'"
+                                            : "a function of an interface has no annotations");
+                }
+            }
+            Node* function = makeFunction (prefix, modifiers, result, signature, contracts,
+                                           node (NodeKind::Block));
+            function->isVirtual = true;
+            function->isAbstract = true;
             return function;
         }
 

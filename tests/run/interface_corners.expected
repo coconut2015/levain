@@ -1,0 +1,5 @@
+3
+5 6 true
+true
+interface_corners.lev:14: fault: this does not hold: ensures result == (this.isReady () and limit > 5)
+exit code 1

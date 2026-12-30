@@ -1,0 +1,7 @@
+class Main
+{
+    static void main ()
+    {
+        print (1)
+    }
+}

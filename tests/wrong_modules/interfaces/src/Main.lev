@@ -1,0 +1,16 @@
+import lists:Hidden
+
+/// An interface that is not public is only for its own module.
+@implements (Hidden)
+class Main
+{
+    const int64 getSecret () const
+    {
+        return 1
+    }
+
+    static void main ()
+    {
+        print (1)
+    }
+}

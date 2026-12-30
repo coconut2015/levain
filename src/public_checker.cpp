@@ -256,10 +256,10 @@ namespace levain
 
             /** Why others cannot use what a node uses, or nothing if they can. */
             std::string
-            findSecret (const Node* node) const
+            findSecret (const Node* node, const Node* writer) const
             {
                 const Symbol* used = getUsed (node);
-                if (used == nullptr || findStranger (node, used) == nullptr)
+                if (used == nullptr || findStranger (writer, used) == nullptr)
                 {
                     return "";
                 }
@@ -345,7 +345,7 @@ namespace levain
                 else if (used != nullptr &&
                          used->node->tree->getModule () != node->tree->getModule ())
                 {
-                    std::string secret = findSecret (node);
+                    std::string secret = findSecret (node, node);
                     if (!secret.empty ())
                     {
                         const Node* stranger = findStranger (node, used);
@@ -517,7 +517,8 @@ namespace levain
                 {
                     return; // nobody wrote this
                 }
-                std::string secret = findSecret (node);
+                // a class shows what it has from an interface as if it was written there
+                std::string secret = findSecret (node, getWriter (node));
                 if (!secret.empty ())
                 {
                     report (node, secret + ", and this contract is");

@@ -1,0 +1,19 @@
+import lists:Ranked
+
+/// This class is not public, and the interface of the other module does not mind.
+@implements (Ranked)
+class Task
+{
+    const String name
+    int64 rank
+
+    const int64 getRank () const
+    {
+        return this.rank > 0 ? this.rank : 0
+    }
+
+    void moveTo (const int64 rank)
+    {
+        this.rank = rank
+    }
+}

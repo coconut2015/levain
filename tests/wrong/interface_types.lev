@@ -1,0 +1,41 @@
+/// An interface is no type for values yet, but for a result in another interface.
+interface Sized
+{
+    const int64 getSize () const
+}
+
+template <T>
+class Box
+{
+    const T value
+}
+
+interface Maker
+{
+    Sized make (const Sized other) const
+
+    Sized? find () const
+}
+
+class Holder
+{
+    static const int64 use (const Sized value, const int64 count)
+    {
+        return count
+    }
+
+    static const int64 useAll (const Sized[] values)
+    {
+        return values.length
+    }
+
+    static Sized make ()
+    {
+        return Sized ()
+    }
+
+    static const int64 open (const Box<Sized> box)
+    {
+        return 1
+    }
+}

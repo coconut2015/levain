@@ -1,0 +1,4 @@
+interfaces.lev:7:9: note: not proved: this 'ensures' holds
+    (in 'Lazy.increase')
+interfaces.lev:68:16: note: not proved: 'Clicks.increase' requires this.getCount () < 1000
+interfaces.lev: proved 5 of 7 checks; the program makes the other 2 when it runs

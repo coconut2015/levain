@@ -201,6 +201,7 @@ namespace levain
         bool isVirtual = false;              // other classes can replace it
         bool isAbstract = false;             // and have to, since it has no body
         Symbol* overridden = nullptr;        // the function of the base class that it replaces
+        bool isPromised = false;             // an interface asks for it
         bool isSingleton = false;    // it makes the one object of the whole program
         Symbol* singleton = nullptr; // the variable for that object
         /** The singletons that it uses, also through other functions. */
@@ -214,6 +215,10 @@ namespace levain
         std::map<std::string, Symbol*, std::less<>> members;
         bool isError = false;
         Symbol* base = nullptr; // the class that it inherits from, whose fields come first
+        /** Whether it is an interface, so only a promise about other classes. */
+        bool isInterface = false;
+        /** The interfaces that it has itself, without those of its base class and of these. */
+        std::vector<Symbol*> interfaces;
         /** Whether others can inherit from it. Then its objects have a piece of memory each. */
         bool isOpen = false;
 
@@ -453,6 +458,15 @@ namespace levain
 
     /** Whether a type is a class that inherits from another one, or that class itself. */
     bool isA (const Type* type, const Type* base);
+
+    /**
+     * The place that a node belongs to. That is the node itself, or the '@implements' of a class
+     * if the node is from the contract of an interface.
+     */
+    const Node* getWriter (const Node* node);
+
+    /** Whether a class has an interface, also through its base class or another interface. */
+    bool hasInterface (const Symbol* symbol, const Symbol* interface);
 
     /** The fields of a class without those that it inherits. */
     std::vector<Symbol*> getOwnFields (const Symbol* symbol);

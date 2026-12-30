@@ -1,0 +1,14 @@
+/// Each message is about the right one of several interfaces.
+interface Item
+{
+    const int64 getSize () const
+}
+
+interface Names : Missing, Item, Other
+{
+}
+
+interface Other
+{
+    const int64 getSize () const
+}

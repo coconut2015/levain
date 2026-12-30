@@ -1,0 +1,6 @@
+interface_types.lev:15:23: error: an interface as the type of a value is not supported yet
+interface_types.lev:17:5: error: an interface as the type of a value is not supported yet
+interface_types.lev:22:35: error: an interface as the type of a value is not supported yet
+interface_types.lev:27:38: error: an interface as the type of a value is not supported yet
+interface_types.lev:32:12: error: an interface as the type of a value is not supported yet
+interface_types.lev:37:40: error: an interface as the type of a value is not supported yet

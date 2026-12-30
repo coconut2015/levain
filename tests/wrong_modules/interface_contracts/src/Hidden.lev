@@ -1,0 +1,7 @@
+class Hidden
+{
+    static const bool isOk ()
+    {
+        return true
+    }
+}

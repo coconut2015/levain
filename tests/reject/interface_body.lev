@@ -1,0 +1,8 @@
+/// A function of an interface has no body.
+interface Sized
+{
+    const int64 getSize () const
+    {
+        return 1
+    }
+}

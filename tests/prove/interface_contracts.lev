@@ -1,0 +1,40 @@
+/// The contract of an interface is proved for each class, and not for the interface itself.
+interface Ratio
+{
+    /// Not proved in 'Careless'.
+    const int64 getPart (const int64 x) const
+        requires 10 / x > 0
+        ensures result >= x
+}
+
+interface Unused
+{
+    const int64 getPart (const int64 x) const
+        requires 10 / x > 0
+}
+
+@implements (Ratio)
+class Careful
+{
+    const int64 getPart (const int64 x) const
+    {
+        return 100
+    }
+}
+
+@implements (Ratio)
+class Careless
+{
+    const int64 getPart (const int64 x) const
+    {
+        return 5
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        print (Careful ().getPart (3))
+    }
+}
