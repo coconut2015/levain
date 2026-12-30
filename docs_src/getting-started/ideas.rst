@@ -150,6 +150,6 @@ All of this is in a database next to the program, which nobody has to maintain:
 ``levain query`` brings it up to date before it answers, or says that it cannot because of
 a mistake in the source. AI gets the exact place:
 
-.. code-block:: text
+.. code-block:: sh
 
    levain query callers bank:Account.withdraw

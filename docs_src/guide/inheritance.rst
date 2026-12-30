@@ -7,7 +7,6 @@ and others can add classes. The main example is a user interface, where each pro
 a library.
 
 .. literalinclude:: ../../tests/docs/inheritance.lev
-   :language: text
 
 - A class has one base class at most. It has all of its fields, which come first when an object is made, and all
   of its functions. No name can be used twice.
@@ -43,7 +42,7 @@ Who has an object
 Each object of such a class has its own piece of memory, and an array of them holds references to these.
 Two names that can change never share one, so writing ``copy`` is needed more often than for plain classes:
 
-.. code-block:: text
+.. code-block:: levain
 
    shapes.append (copy (square))    // the whole square, not only the part that is a Shape
 

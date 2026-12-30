@@ -49,7 +49,7 @@ They can stand together, as in ``@test (fails: TooLittle, limit: 500ms)``.
 Running some of them
 --------------------
 
-.. code-block:: text
+.. code-block:: sh
 
    levain test --only SafeTest.putAdds
    levain test --only SafeTest --only VaultTest
@@ -87,7 +87,7 @@ the file and the line, it is made for AI that writes the missing tests:
 After a change, only some of the tests matter. ``--covers`` lists those that come by at a function, a class
 or a line:
 
-.. code-block:: text
+.. code-block:: sh
 
    levain test --covers Safe.put --covers src/Safe.lev:20
 
