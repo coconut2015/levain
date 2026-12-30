@@ -137,7 +137,8 @@ More details:
 - **A contract that is proved still runs if it calls a function of an object that can be broken.** The prover knows what the
   function answers, and not that it stops. It is built already, since a program would do something else with proofs.
 - In `close ()` and `isClosed ()` the object itself can be broken. So neither ever says that it needs its own object
-  whole, and a call of another function of `this` there is a possible error, if the class can be broken.
+  whole, and a call there that needs `this` whole, also through other functions, is a possible error, if the class can
+  be broken. A call of `isClosed ()` in `close ()` is none.
 - With threads there are more sources: an object that was lent to a task which was stopped or had an error, what is in a
   `Locked`, and what comes out of a queue or a task. Also, a `finally` can then run since the task was stopped in the
   middle of a change, which is no error. So there each object counts that the block can have changed, if it can wait.
@@ -202,7 +203,8 @@ static const bool tryRefresh ()
   there in the middle of a change. All three are needed, next to the proof. Its caller can have made the mistake, and
   that is only found inside.
 - Counting broken objects changes nothing in what a program does. Only more programs are rejected, and only with `never
-  errors`. What is proposed for `isClosed ()` is a change: the first error arrives where the second one did.
+  errors`. What is proposed for `isClosed ()` is a change: that call has no error of its own any more, so the first one
+  arrives, unless something else goes wrong while closing.
 
 ## 2. What holds after an exception
 
