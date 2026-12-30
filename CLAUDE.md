@@ -103,7 +103,7 @@ After them:
 
 1. Proved specialization (`specialize sum<int32>` with `proves same_as sum`)
 2. Going over a context limit as an exception that can be caught
-3. Tasks: each has its own context, and what they share is only read, locked or handed over (`design/threads.md`, proposed)
+3. Tasks: each has its own context, and what they share is only read, locked or handed over (`design/threads.md`)
 4. Configurations of a module (`design/modules.md`) in place of `@config` and `@when`, and `@asm`. All three are parsed
    but not supported
 

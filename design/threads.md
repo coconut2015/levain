@@ -1,6 +1,6 @@
 # Threads
 
-**Status: proposed.** Nothing here is implemented, and the syntax is a sketch. The questions for review are at the
+**Status: decided.** Nothing here is implemented, and details of the syntax can still change. The decisions are at the
 end. The examples use the syntax of [syntax.md](syntax.md).
 
 It covers tasks, data that several of them share, waiting, and the known patterns: async, producer and consumer, one
@@ -363,14 +363,16 @@ the standard library.
 6. Tests with chosen orders
 7. Cheap tasks with `epoll` and `kqueue`, together with files and the network
 
-## Questions for review
+## Decisions
 
-1. **No `async` and `await`:** is it right that waiting is only a fact, which `never waits` limits?
+1. **No `async` and `await`.** That a function can wait is only a fact, which `never waits` limits.
 2. **No waiting with a lock, not even for another lock.** It is strict, and rules out deadlocks between locks. Two objects
    need one `lock` for both.
-3. **A task writes `copy` for a text that it keeps**, so that counters stay fast. The other ways are atomic counters, or a
-   check of the owner.
+3. **A task writes `copy` for a text that it keeps**, so that counters stay fast. Atomic counters and a check of the owner
+   are measured before this is built, in case one of them costs nothing that can be noticed.
 4. **One statement for three types.** With `Published`, a writer changes a copy that the block makes. Elsewhere a copy is
    always written, so this is an exception from the rule.
 5. **Stopping cannot be caught.** A task that has to clean up uses `finally` or `close ()`.
 6. **The names:** `tasks`, `start`, `lock`, `when`, `wait`, `within`, `Locked`, `ReadWriteLocked`, `Published`, `MessageQueue`.
+
+Still open: the limit that says that a function which others can replace does not keep what it is given.
