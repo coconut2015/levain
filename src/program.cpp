@@ -726,8 +726,45 @@ namespace levain
             return second != nullptr && second->kind != NodeKind::If && leavesCase (first) &&
                    leavesCase (second);
         }
+        if (last->kind == NodeKind::Try && last->isAdded)
+        {
+            return leavesCase (last->firstChild); // it only closes something after the rest
+        }
         return last->kind == NodeKind::Break || last->kind == NodeKind::Return ||
                last->kind == NodeKind::Continue || last->kind == NodeKind::Fail;
+    }
+
+    std::vector<const Node*>
+    getHandedOver (const Node* statement)
+    {
+        std::vector<const Node*> names;
+        bool isReturn = statement->kind == NodeKind::Return;
+        if ((!isReturn && statement->kind != NodeKind::Let) || statement->firstChild == nullptr)
+        {
+            return names;
+        }
+        const Node* value = valueOf (isReturn ? statement->firstChild : statement->lastChild);
+        auto isOwner = [] (const Node* node)
+        {
+            return node->kind == NodeKind::Name && node->symbol != nullptr && node->symbol->isOwner;
+        };
+        if (isReturn && !value->isMarked && isOwner (value))
+        {
+            names.push_back (value);
+        }
+        if (value->kind == NodeKind::Call && value->symbol->kind == SymbolKind::Class)
+        {
+            const Node* child = value->firstChild->next;
+            for (const Symbol* field : value->symbol->fields)
+            {
+                if (!field->isReference && isOwner (valueOf (child)))
+                {
+                    names.push_back (valueOf (child));
+                }
+                child = child->next;
+            }
+        }
+        return names;
     }
 
     bool

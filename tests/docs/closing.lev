@@ -1,0 +1,103 @@
+import system:Closeable
+
+// [class]
+@implements (Closeable)
+class Connection
+{
+    const String host
+    bool isOpen
+
+    static Connection open (const String host)
+    {
+        print ("open", host)
+        return Connection (host: host, isOpen: true)
+    }
+
+    const bool isClosed () const
+    {
+        return not this.isOpen
+    }
+
+    void close ()
+    {
+        if (this.isOpen)
+        {
+            print ("close", this.host)
+            this.isOpen = false
+        }
+    }
+}
+// [class end]
+
+// [field]
+@implements (Closeable)
+class Copier
+{
+    const Connection source
+    const Connection target
+
+    static Copier open ()
+    {
+        const Connection source = Connection.open ("source")
+        const Connection target = Connection.open ("target")
+        return Copier (source: source, target: target)
+    }
+
+    const bool isClosed () const
+    {
+        return this.source.isClosed () and this.target.isClosed ()
+    }
+
+    void close ()
+    {
+        print ("close the copier")
+    }
+}
+// [field end]
+
+// [singleton]
+@implements (Closeable)
+class Log
+{
+    int64 lines
+
+    @singleton
+    static Log& getLog ()
+    {
+        return Log (lines: 0)
+    }
+
+    void add (const String line)
+    {
+        this.lines += 1
+        print ("log:", line)
+    }
+
+    const bool isClosed () const
+    {
+        return true
+    }
+
+    void close ()
+    {
+        print ("lines in the log:", this.lines)
+    }
+}
+// [singleton end]
+
+class Main
+{
+    static void main ()
+    {
+        // [use]
+        {
+            const Connection first = Connection.open ("first")
+            const Connection second = Connection.open ("second")
+            print ("use", first.host, second.host)
+        }
+        // [use end]
+        const Copier copier = Copier.open ()
+        print (copier.isClosed ())
+        Log.getLog ().add ("done")
+    }
+}

@@ -181,6 +181,34 @@ namespace lv
         Context* m_outer;
     };
 
+    /** A singleton that is closed when the program ends. */
+    struct Closer
+    {
+        void (*close) (void*) = nullptr;
+        void* singleton = nullptr;
+        Closer* next = nullptr; // the one that was finished before it
+    };
+
+    /** The singletons to close, with the last one first. */
+    class Closers
+    {
+    public:
+        static void
+        add (Closer& closer)
+        {
+            std::lock_guard<std::mutex> lock (s_mutex);
+            closer.next = s_first;
+            s_first = &closer;
+        }
+
+        /** Whether all of them were closed without a fault. */
+        static bool closeAll ();
+
+    private:
+        static inline std::mutex s_mutex;
+        static inline Closer* s_first = nullptr;
+    };
+
     /**
      * The one object of a kind in the whole program, made at its first use. It is never destroyed:
      * what it has is released with the global context.
@@ -205,14 +233,25 @@ namespace lv
             return object != nullptr ? *object : makeOnce (make);
         }
 
+        /** The same for one that is closed when the program ends. */
+        template <class Make>
+        T&
+        get (Make make, void (*close) (T&))
+        {
+            T* object = m_object.load (std::memory_order_acquire);
+            return object != nullptr ? *object : makeOnce (make, close);
+        }
+
     private:
         std::atomic<T*> m_object{nullptr};
+        void (*m_close) (T&) = nullptr;
+        Closer m_closer;
         std::mutex m_mutex; // one thread makes it, and the others wait
         alignas (T) unsigned char m_memory[sizeof (T)] = {};
 
         template <class Make>
         T&
-        makeOnce (Make make)
+        makeOnce (Make make, void (*close) (T&) = nullptr)
         {
             std::lock_guard<std::mutex> lock (m_mutex);
             T* object = m_object.load (std::memory_order_relaxed);
@@ -220,6 +259,17 @@ namespace lv
             {
                 GlobalScope scope;
                 object = new (m_memory) T (make ());
+                if (close != nullptr)
+                {
+                    m_close = close;
+                    m_closer.singleton = this;
+                    m_closer.close = [] (void* singleton)
+                    {
+                        Singleton* self = static_cast<Singleton*> (singleton);
+                        self->m_close (*self->m_object.load (std::memory_order_acquire));
+                    };
+                    Closers::add (m_closer);
+                }
                 m_object.store (object, std::memory_order_release);
             }
             return *object;
@@ -1968,8 +2018,18 @@ namespace lv
         void
         run ()
         {
+            if (!m_hasRun)
+            {
+                m_hasRun = true;
+                m_action ();
+            }
+        }
+
+        /** The object that it closes has another owner now. */
+        void
+        dismiss ()
+        {
             m_hasRun = true;
-            m_action ();
         }
 
     private:
@@ -2127,6 +2187,51 @@ namespace lv
         }
     }
 
+    inline bool
+    Closers::closeAll ()
+    {
+        GlobalScope scope;
+        bool isClosed = true;
+        while (s_first != nullptr) // no other thread is left
+        {
+            Closer* closer = s_first;
+            s_first = closer->next;
+            try
+            {
+                closer->close (closer->singleton);
+            }
+            catch (const Unwind&)
+            {
+                isClosed = false; // the others are closed all the same
+            }
+        }
+        return isClosed;
+    }
+
+    /** Runs 'main', and gives the exit code of the program. */
+    template <class Main>
+    int
+    runMain (Main main, bool isTest)
+    {
+        try
+        {
+            main ();
+        }
+        catch (const ExpectedError&)
+        {
+            return 4;
+        }
+        catch (const UncaughtError&)
+        {
+            return isTest ? 3 : 1;
+        }
+        catch (const Unwind&)
+        {
+            return 1;
+        }
+        return 0;
+    }
+
     /** Writes values with spaces between them, and a new line. */
     template <class... T>
     void
@@ -2152,22 +2257,8 @@ namespace lv
         globalPointer () = &global;
         Context context;
         currentPointer () = &context;
-        try
-        {
-            main ();
-        }
-        catch (const ExpectedError&)
-        {
-            return 4;
-        }
-        catch (const UncaughtError&)
-        {
-            return isTest ? 3 : 1;
-        }
-        catch (const Unwind&)
-        {
-            return 1;
-        }
-        return 0;
+        int code = runMain (main, isTest);
+        bool isClosed = Closers::closeAll ();
+        return code == 0 && !isClosed ? 1 : code;
     }
 }

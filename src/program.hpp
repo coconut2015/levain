@@ -175,6 +175,8 @@ namespace levain
         int region = 0; // the innermost context that its value can point into
         bool isBorrowed = false;   // a text that somebody else keeps as long as it is needed
         bool isHandedOver = false; // a text that its last use takes
+        /** Whether its object is closed at the end of the block, unless it is handed over. */
+        bool isOwner = false;
 
         // functions
         std::vector<Symbol*> parameters;
@@ -230,6 +232,8 @@ namespace levain
         std::vector<Symbol*> open;
         /** Whether values can have this interface as their type, so that it is in the C++ too. */
         bool isUsed = false;
+        /** What closes an object of this class, if somebody has to. */
+        Symbol* close = nullptr;
         /** For each function of these interfaces, also of theirs, the one of this class. */
         std::vector<std::pair<Symbol*, Symbol*>> entries;
         /** Whether others can inherit from it. Then its objects have a piece of memory each. */
@@ -596,6 +600,12 @@ namespace levain
 
     /** Whether the code after the last statement of a 'case' is never reached. */
     bool leavesCase (const Node* body);
+
+    /**
+     * The names in a 'return', or in what a new variable gets, whose objects are handed over. Their
+     * variables do not close them any more.
+     */
+    std::vector<const Node*> getHandedOver (const Node* statement);
 
     /** The bytes that a string literal stands for. */
     std::string getBytes (const Node* string);

@@ -79,13 +79,17 @@ namespace levain
                         {
                             errors = collectErrors (getBody (function));
                         }
-                        bool allocates = findAllocation (function->node) != nullptr;
-                        bool prints = doesPrint (function->node);
-                        isNew = isNew || errors.size () != function->errors.size () ||
-                                allocates != function->allocates || prints != function->prints;
+                        // making a singleton can do more than its own code
+                        bool allocates =
+                            function->allocates || findAllocation (function->node) != nullptr;
+                        bool prints = function->prints || doesPrint (function->node);
+                        std::size_t known = function->errors.size ();
                         function->errors.insert (errors.begin (), errors.end ());
+                        isNew = isNew || known != function->errors.size () ||
+                                allocates != function->allocates || prints != function->prints;
                         function->allocates = allocates;
                         function->prints = prints;
+                        isNew = addUsedByClose (function) || isNew;
                     }
                 }
                 for (Symbol* function : m_program.functions)
@@ -213,6 +217,52 @@ namespace levain
                     allowed = std::move (errors);
                 }
                 return allowed;
+            }
+
+            /**
+             * What the 'close' of a singleton uses is made before it, so none is made while the
+             * program ends. Then making this one does all that making those does.
+             */
+            static bool
+            addUsedByClose (Symbol* function)
+            {
+                const Symbol* close = getClose (function);
+                if (close == nullptr)
+                {
+                    return false;
+                }
+                std::size_t count = function->singletons.size ();
+                function->singletons.insert (close->singletons.begin (), close->singletons.end ());
+                bool isNew = count != function->singletons.size ();
+                for (const Symbol* singleton : close->singletons)
+                {
+                    const Symbol* maker = singleton->maker;
+                    for (const auto& [error, way] : maker->errors)
+                    {
+                        isNew = function->errors
+                                    .emplace (error, "'" + maker->name + "'" +
+                                                         (way.empty () ? "" : ", " + way))
+                                    .second ||
+                                isNew;
+                    }
+                    isNew = isNew || (maker->allocates && !function->allocates) ||
+                            (maker->prints && !function->prints) ||
+                            (maker->changesSingletons && !function->changesSingletons);
+                    function->changesSingletons =
+                        function->changesSingletons || maker->changesSingletons;
+                    function->allocates = function->allocates || maker->allocates;
+                    function->prints = function->prints || maker->prints;
+                }
+                return isNew;
+            }
+
+            /** What closes a singleton when the program ends, or nothing. */
+            static const Symbol*
+            getClose (const Symbol* maker)
+            {
+                return maker->isSingleton && maker->type->is (TypeKind::Class)
+                           ? maker->type->symbol->close
+                           : nullptr;
             }
 
             /** Whoever calls a function that is replaced, or one of an interface, comes here too.
@@ -451,7 +501,13 @@ namespace levain
             void
             checkSingleton (const Symbol* function)
             {
-                if (function->singletons.count (function->singleton) != 0)
+                const Symbol* close = getClose (function);
+                if (close != nullptr && close->singletons.count (function->singleton) != 0)
+                {
+                    report (function->node, "'" + close->name + "' uses '" + function->name +
+                                                "' again, which it closes when the program ends");
+                }
+                else if (function->singletons.count (function->singleton) != 0)
                 {
                     report (function->node,
                             "'" + function->name + "' needs its own result while it makes it");

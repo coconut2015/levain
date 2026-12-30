@@ -318,6 +318,7 @@ namespace levain
                         break;
                     case NodeKind::Let:
                         visit (node->lastChild);
+                        handOver (node);
                         addName (node);
                         break;
                     case NodeKind::Assign:
@@ -327,6 +328,7 @@ namespace levain
                         break;
                     case NodeKind::Return:
                         visitChildren (node);
+                        handOver (node);
                         checkReturn (node);
                         break;
                     case NodeKind::Call:
@@ -471,6 +473,16 @@ namespace levain
                     number += leavesCase (part->lastChild);
                 }
                 m_openSwitches.pop_back ();
+            }
+
+            /** What refers to an object that goes to another owner refers to the old place. */
+            void
+            handOver (const Node* node)
+            {
+                for (const Node* name : getHandedOver (node))
+                {
+                    change (name);
+                }
             }
 
             // a 'finally' block runs after the result is made and before the caller gets it

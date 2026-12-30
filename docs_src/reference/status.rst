@@ -7,8 +7,7 @@ What works is described in the guide. This is what does not work yet.
 ``@when``, ``@config`` and annotations of libraries. The compiler says so when it finds
 one.
 
-**Not there yet:** constructors, ``Closeable``,
-critical sections, ``StringBuilder``, tasks, files and a standard library.
+**Not there yet:** constructors, critical sections, ``StringBuilder``, tasks, files and a standard library.
 
 **Limits of what is there:**
 
@@ -20,6 +19,7 @@ critical sections, ``StringBuilder``, tasks, files and a standard library.
   as in ``values[i].name = x`` and ``this.values[i] = x``, and not when it holds arrays itself, unless its class
   has ``virtual`` functions.
 - A lambda cannot be in a contract.
+- An object with the interface ``Closeable`` cannot be in an array, and cannot be ``null``. See :doc:`../guide/closing`.
 - There is no function yet that says which of two texts comes first. ``<`` is only for numbers, since the order of texts
   depends on upper and lower case, the locale and more.
 - A ``T[SIZE]`` cannot have objects of classes with ``virtual`` functions.

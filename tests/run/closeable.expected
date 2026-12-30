@@ -1,0 +1,60 @@
+open first
+open second
+in between false false
+close second
+close first
+open outer
+open inner
+close inner
+open inner
+close inner
+open inner
+close inner
+close outer
+1
+open outer
+open inner
+close inner
+close outer
+1
+open outer
+open inner
+close inner
+close outer
+10
+open by hand
+close by hand
+closed true
+closed again at the end
+close by hand
+open good
+got good
+open bad
+close bad
+close good
+broken 7
+open front
+open back
+open one
+close one
+after the switch
+open two
+close two
+open other
+close other
+after the switch
+open front
+open back
+close front
+2 1
+close back
+open front
+open back
+false
+close the room some 0
+close back
+close front
+close the room large 1
+close back
+close front
+exit code 0

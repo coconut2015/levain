@@ -136,6 +136,7 @@ copied there with ``promote``.
   which functions use it and what they change.
 - If making it fails, the caller gets the error, and the next call tries again. Such a
   singleton has to be ``const``.
+- One that is ``Closeable`` is closed when the program ends. See :doc:`closing`.
 - Singletons that need each other while they are made are an error. Making one can look at
   another one, but cannot change it.
 - A contract cannot use one, and the prover knows nothing about the values in it at the start of a

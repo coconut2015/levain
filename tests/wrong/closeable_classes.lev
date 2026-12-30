@@ -1,0 +1,126 @@
+import system:Closeable
+
+// Classes whose objects would not be closed.
+
+class Widget
+{
+    virtual const int64 getSize () const
+    {
+        return 1
+    }
+}
+
+class FileWidget : Widget, Closeable
+{
+    bool isOpen
+
+    const bool isClosed () const
+    {
+        return not this.isOpen
+    }
+
+    void close ()
+    {
+        this.isOpen = false
+    }
+}
+
+interface Named
+{
+    const String getName () const
+        never fails
+}
+
+class File : Closeable, Named
+{
+    bool isOpen
+
+    const String getName () const
+    {
+        return "file"
+    }
+
+    const bool isClosed () const
+    {
+        return not this.isOpen
+    }
+
+    void close ()
+    {
+        this.isOpen = false
+    }
+}
+
+@implements (Closeable)
+class Door
+{
+    bool isOpen
+
+    const bool isClosed () const
+    {
+        return not this.isOpen
+    }
+
+    void close ()
+    {
+        this.isOpen = false
+    }
+}
+
+class House
+{
+    const int64 number
+    const Door door
+}
+
+class Room : Closeable
+{
+    bool isOpen
+
+    virtual const bool isClosed () const
+    {
+        return not this.isOpen
+    }
+
+    void close ()
+    {
+        this.isOpen = false
+    }
+}
+
+class LargeRoom : Room
+{
+    const Door second
+}
+
+template <T>
+class Holder
+{
+    const T value
+}
+
+@error
+@implements (Closeable)
+class Bad
+{
+    const int64 code
+
+    const bool isClosed () const
+    {
+        return true
+    }
+
+    void close ()
+    {
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        const Door door = Door (true)
+        const Holder<Door> holder = Holder<Door> (door)
+        print (holder.value.isClosed ())
+    }
+}

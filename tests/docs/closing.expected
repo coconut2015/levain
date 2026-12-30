@@ -1,0 +1,14 @@
+open first
+open second
+use first second
+close second
+close first
+open source
+open target
+false
+log: done
+close the copier
+close target
+close source
+lines in the log: 1
+exit code 0
