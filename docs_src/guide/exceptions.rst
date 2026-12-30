@@ -70,8 +70,7 @@ an exception escape, so only an error of its own can take the place of an
 exception. It cannot change an array that the block returns either.
 
 An exception lives longer than the memory of the function that threw it. For now its
-text therefore has to be a literal, also when it is set later, and it cannot hold
-an array.
+text therefore has to be a literal, and it cannot hold an array.
 
 Errors
 ------

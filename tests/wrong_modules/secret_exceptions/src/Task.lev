@@ -1,0 +1,9 @@
+import bank:SecretException
+
+class Task
+{
+    void run () const
+    {
+        throw SecretException ("")
+    }
+}

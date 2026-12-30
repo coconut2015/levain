@@ -295,32 +295,59 @@ namespace levain
                 function->allocates =
                     !isLimited (function, "allocates") && !hasMark (function, "noAlloc");
                 function->prints = !isQuestion (function) && !function->handsOut ();
-                // what a function says itself can be less than what it replaces
+                // each limit counts, also those of what it replaces and of its interfaces
+                std::optional<std::set<Symbol*>> allowed;
                 for (const Symbol* writer = function; writer != nullptr;
                      writer = writer->overridden)
                 {
-                    if (std::optional<std::set<Symbol*>> allowed = getAllowed (writer))
-                    {
-                        for (Symbol* exception : *allowed)
-                        {
-                            function->exceptions.emplace (Thrown{exception, true, {}}, "");
-                        }
-                        return;
-                    }
+                    addLimit (allowed, getAllowed (writer, true));
                 }
-                function->exceptions.emplace (Thrown{m_program.anyException, true, {}}, "");
+                for (Symbol* exception :
+                     allowed ? *allowed : std::set<Symbol*>{m_program.anyException})
+                {
+                    function->exceptions.emplace (Thrown{exception, true, {}}, "");
+                }
             }
 
-            /** The exceptions that all limits of a function allow, or nothing if it has none. */
+            /** Leaves only what another limit allows too. */
+            static void
+            addLimit (std::optional<std::set<Symbol*>>& allowed,
+                      const std::optional<std::set<Symbol*>>& limit)
+            {
+                if (!allowed || !limit)
+                {
+                    allowed = allowed ? allowed : limit;
+                    return;
+                }
+                std::set<Symbol*> both;
+                for (Symbol* left : *allowed)
+                {
+                    for (Symbol* right : *limit)
+                    {
+                        // what both allow is the one that inherits from the other
+                        if (isA (left, right) || isA (right, left))
+                        {
+                            both.insert (isA (left, right) ? left : right);
+                        }
+                    }
+                }
+                allowed = std::move (both);
+            }
+
+            /**
+             * The exceptions that all limits of a function allow, or nothing if it has none. Those
+             * that it got from its interfaces are copies, and not always asked for.
+             */
             static std::optional<std::set<Symbol*>>
-            getAllowed (const Symbol* function)
+            getAllowed (const Symbol* function, bool withInterfaces)
             {
                 std::optional<std::set<Symbol*>> allowed;
                 for (const Node* node = function->node->firstChild->next->next->next->firstChild;
                      node != nullptr; node = node->next)
                 {
                     bool isNever = node->kind == NodeKind::Never && node->lexeme.text == "throws";
-                    if (!isNever && node->kind != NodeKind::ThrowsOnly)
+                    if ((!isNever && node->kind != NodeKind::ThrowsOnly) ||
+                        (!withInterfaces && node->instance != function->node->instance))
                     {
                         continue;
                     }
@@ -328,25 +355,9 @@ namespace levain
                     for (const Node* exception = isNever ? nullptr : node->firstChild;
                          exception != nullptr; exception = exception->next)
                     {
-                        if (!allowed)
-                        {
-                            exceptions.insert (exception->symbol);
-                            continue;
-                        }
-                        for (Symbol* other : *allowed)
-                        {
-                            // what both allow is the one that inherits from the other
-                            if (isA (exception->symbol, other))
-                            {
-                                exceptions.insert (exception->symbol);
-                            }
-                            else if (isA (other, exception->symbol))
-                            {
-                                exceptions.insert (other);
-                            }
-                        }
+                        exceptions.insert (exception->symbol);
                     }
-                    allowed = std::move (exceptions);
+                    addLimit (allowed, exceptions);
                 }
                 return allowed;
             }
@@ -814,8 +825,10 @@ namespace levain
                 {
                     allowed.insert (exception.first.symbol);
                 }
-                for (const auto& exception : function->exceptions)
+                std::optional<std::set<Symbol*>> own = getAllowed (function, false);
+                for (Symbol* symbol : own ? *own : std::set<Symbol*> ())
                 {
+                    const std::pair<const Thrown, std::string> exception{{symbol, true, {}}, ""};
                     if (!isAllowed (exception.first, allowed))
                     {
                         report (function->node, "'" + other->name + "' never throws " +

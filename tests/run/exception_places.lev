@@ -49,6 +49,22 @@ class Hole : Shape
     }
 }
 
+interface Drawn
+{
+    void draw () const
+        throws only AException
+}
+
+/// Both limits count, so it only throws what the narrower one allows.
+@implements (Drawn)
+class DeepHole : Hole
+{
+    override void draw () const
+    {
+        throw BException (message: "deep hole", number: 2)
+    }
+}
+
 class Runner
 {
     // for a calm one, nobody needs the 'catch'
@@ -106,5 +122,13 @@ class Main
         print (Runner.go (Task (way: 0)), Runner.go (Task (way: 1)), Runner.go (Calm ()))
         try Runner.draw (Shape ())
         try Runner.draw (Hole ())
+        try
+        {
+            DeepHole ().draw ()
+        }
+        catch (const BException exception)
+        {
+            print (exception.message)
+        }
     }
 }
