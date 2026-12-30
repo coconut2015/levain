@@ -255,8 +255,11 @@ For a container, what a function promises decides, and one class can have severa
 
 ## Backtraces and logs
 
-**Proposed.** The file and the line say where something went wrong, and not how the program got there. Whoever runs a
-service finds its problems in the logs, so that is where the way has to be.
+**Proposed.** The file and the line say where something went wrong, and not how the program got there. Two things make
+the way more important here than elsewhere:
+
+- **AI writes the code and looks for the mistakes in it**, and there is no debugger. So the trace is most of what it has.
+- **A service has its mistakes far away from whoever repairs them.** What they get are the logs.
 
 **A setting decides who gets a trace, in each build.** Nothing has to be compiled again:
 
@@ -273,8 +276,19 @@ service finds its problems in the logs, so that is where the way has to be.
   does not name it, a `throw` costs one look at the setting more than today.
 - A trace is a list of the last 32 addresses, of a fixed size, in the error or exception itself. So it works when memory is
   used up too. Names and lines are only looked up when it is written.
-- **A debug build shows more:** all functions, with file and line. A release build leaves out calls that it has built into
-  others, and has lines only if it was built with them.
+- **Each call is a line of its own, with function, file and line**, the innermost first, so that a tool can read it. The
+  names are those of Levain, as in `bank:Account.take`, and `levain query` takes them as they are:
+
+```
+error: there is no such element: index 7, length 2
+    at bank:Statement.getLine (src/Statement.lev:31)
+    at bank:Report.write (src/Report.lev:58)
+    at app:Main.main (src/Main.lev:12)
+```
+
+- **A release build has the same names and lines.** They are in a file next to the program, since they are large and nobody
+  needs them while it runs. If that file is not there, the trace has the addresses, and `levain trace` turns them into names
+  later, with the file of the same build. Calls that the C++ compiler has built into others can be missing.
 
 **The program can write a trace, and not read it:**
 
