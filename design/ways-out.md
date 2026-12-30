@@ -17,8 +17,11 @@ https://github.com/coconut2015/levain/pull/52.
 | Stopping | a task is asked to stop, as in [threads.md](threads.md) | nothing. It is only possible where a function waits |
 
 - The invariants of a class hold after a return and after an exception. After an error, or when a task is stopped, an
-  object whose invariant does not hold is **broken**, and each later call of its functions is an error.
-- A `finally` or `close ()` runs on all four, and can itself end with an error.
+  object whose invariant does not hold is **broken**, and each later call of its functions is an error. Only `close ()`
+  can still be called. It then neither expects the invariant nor promises it, so the object is as broken as before and
+  nobody learns anything from its return.
+- A `finally` or `close ()` runs on all four, and can itself end with an error. That error takes the place of whatever
+  was on its way, also when a task is stopped: the task then ends with an error, as in [threads.md](threads.md).
 - Whoever changes the prover, or leaves out a check because of a proof, has to look at all four.
 
 This is written down since it went wrong three times while errors became something to catch:
@@ -101,9 +104,9 @@ Two facts decide about the caller:
    whole that can be broken: with a broken argument it stops in the middle of its change, although it has no error by
    itself. That includes `close ()`: it can be called on a broken object, but it can also break one. A class for which
    this is never so stays whole whatever happens, and many small classes are like that.
-2. **Whether the function can meet such an object.** An error that nobody has caught ends the function anyway. A block that
-   catches errors can change nothing outside of it but singletons. So a broken object can only come from a singleton that
-   the function uses, also through other functions.
+2. **Whether the function can meet such an object.** An error that nobody has caught ends the function anyway. A block
+   that catches errors can change nothing outside of it but singletons. So a broken object can only come from a
+   singleton that the function uses, also through other functions, or from whoever called it.
 
 **So a call is a possible error if it needs an object of a class that can be broken to be whole, and a singleton that the
 function uses is of this class or can contain an object of it.** This looks only at types:
@@ -113,6 +116,11 @@ function uses is of this class or can contain an object of it.** This looks only
 - **What it contains** can be copied, or handed to a function as an argument. A copy of a broken object is broken too,
   and has the same type, so it needs no rule of its own. This says no too often in one case: for a new object of such a
   class, in a function that also uses the singleton. That is an annoyance, and no wrong proof.
+- **It can also be handed on**: a function that copies a part of the singleton into its result, into an argument that it
+  changes, or into a field gives a broken object to its caller, who may use no singleton. But the caller calls that
+  function, and so it uses the singleton through it. The rule therefore counts for each caller, up to whoever got the
+  object as an argument, and there it is the mistake of the caller. The fact which singletons a function uses goes to
+  other modules with the rest.
 
 More details:
 
@@ -170,8 +178,9 @@ static const bool tryRefresh ()
   promise is: *a call of this function has no error, unless memory is used up during the call.*
 - **A stack that is too deep** ends the program, and cannot be caught.
 - **The compiler does not trust `never errors` more than now.** It leaves out what marks an object as broken only if the
-  function also needs no other object to be whole. It also has to be a function that does not wait, since a task can be
-  stopped there in the middle of a change. Its caller can have made the mistake, and that is only found inside.
+  function also allocates nothing, needs no other object to be whole, and does not wait, since a task can be stopped
+  there in the middle of a change. All three are needed, next to the proof. Its caller can have made the mistake, and
+  that is only found inside.
 - The program does the same as before. Only more programs are rejected, and only with `never errors`.
 
 ## 2. What holds after an exception
@@ -232,7 +241,9 @@ static void transfer (Account payer, Account receiver, const int64 amount)
 }
 ```
 
-The compiler points at the second call. This is a mistake that people overlook easily, since each line is right by itself.
+The compiler says that this is not proved, and points at the second call. So it is checked at run time, and with `never
+errors` the program is rejected. A failed check is an error, and does not bring the money back. This is a mistake that
+people overlook easily, since each line is right by itself.
 
 ### Rules
 
@@ -241,7 +252,14 @@ The compiler points at the second call. This is a mistake that people overlook e
 - **Every place counts where the exception can leave**: each `throw`, and each call that passes one on.
 - **What is not proved is checked at run time**, as for `ensures`. If it does not hold, that is an error, and the error
   takes the place of the exception. So it is also a possible error for `never errors`.
-- `old (x)` works as in `ensures`. `result` cannot be used, since there is none.
+- **It is checked where the function ends**, outside of all its `try` blocks and after its invariants. So no `catch` in the
+  function can take this error, and one around the call can.
+- **For each exception that leaves, all promises count whose class can fit.** If a call can throw any `BankException`,
+  and only a `NoMoneyException` has a promise, that promise is still proved or checked there. At run time, the class
+  that the exception really has decides which of them are checked. Those that a `catch` before has taken do not count.
+- `old (x)` works as in `ensures`. It is computed when the function starts, whatever happens later. So an error in it,
+  as in `old (1 / x)`, is a possible error of each call, also if no exception comes. `result` cannot be used, since
+  there is none.
 - The exception itself has no name there. That can follow if an example needs it.
 - **It is a mistake if neither an exception with a name nor one that inherits from it can leave the function**, as for a
   `catch` of something that nobody throws. That is so where it is written, and only for a function with a body. It is no
