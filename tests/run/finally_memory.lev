@@ -1,0 +1,77 @@
+class FinallyMemory
+{
+    static void useMuch ()
+        never throws
+    {
+        const int64[] other = array (100_000, 2)
+        print ("cleaned up with", other.length, Memory.used () < 1_500_000)
+    }
+
+    // what the block has made is gone before 'finally' runs
+    static const int64 getLength ()
+    {
+        try
+        {
+            const int64[] big = array (100_000, 1)
+            return big.length
+        }
+        finally
+        {
+            FinallyMemory.useMuch ()
+        }
+    }
+
+    // also with several of them, and out of a loop
+    static const String getText (const int64 last)
+    {
+        try
+        {
+            for (int64 i = 0; i < 10; i++)
+            {
+                const int64[] big = array (100_000, i)
+                try
+                {
+                    const int64[] more = array (10_000, i)
+                    if (i == last)
+                    {
+                        return String.concat ("round ", more.length == 10_000 ? "one" : "other")
+                    }
+                }
+                finally
+                {
+                    print ("round", i, big[7])
+                }
+            }
+        }
+        finally
+        {
+            FinallyMemory.useMuch ()
+        }
+        return "never"
+    }
+
+    // the elements that go to the caller stay
+    static int64[] getPart ()
+    {
+        try
+        {
+            const int64[] big = array (100_000, 3)
+            return [big[0], big[1]]
+        }
+        finally
+        {
+            FinallyMemory.useMuch ()
+        }
+    }
+
+    static void main ()
+    {
+        @context (limit: 1500KB)
+        {
+            print (FinallyMemory.getLength ())
+            print (FinallyMemory.getText (1))
+            const int64[] part = FinallyMemory.getPart ()
+            print (part.length, part[1])
+        }
+    }
+}

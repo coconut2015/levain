@@ -134,13 +134,8 @@ namespace levain
             const Type* m_result = nullptr; // of the function
 
             /** What a 'return' has to leave, from the outside to the inside. */
-            struct Level
-            {
-                std::string cleanup; // that runs on the way out, or nothing
-                /** Where the result waits until a block has ended that cleaning up cannot be in. */
-                std::string slot;
-            };
-            std::vector<Level> m_levels;
+            // where the results of the blocks around wait until these have ended, see 'emitEnding'
+            std::vector<std::string> m_slots;
             const Symbol* m_covered = nullptr; // the function that says where it comes by
             int m_nextPoint = 0;
             const Node* m_statement = nullptr; // the last one that was begun
@@ -1015,7 +1010,7 @@ namespace levain
                 m_context = 0;
                 m_isReference = function->isReference;
                 m_result = function->type;
-                m_levels.clear ();
+                m_slots.clear ();
                 m_old.clear ();
                 line ("");
                 markLine (function->node);
@@ -1732,9 +1727,7 @@ namespace levain
             bool
             keepsResult () const
             {
-                return !m_isReference && !m_result->is (TypeKind::Nothing) &&
-                       std::any_of (m_levels.begin (), m_levels.end (),
-                                    [] (const Level& level) { return !level.cleanup.empty (); });
+                return !m_isReference && !m_result->is (TypeKind::Nothing) && !m_slots.empty ();
             }
 
             static bool
@@ -1782,59 +1775,33 @@ namespace levain
                 close ();
             }
 
-            /** Runs what is to clean up around a return, up to a block that has to end first. */
+            /**
+             * Gives a result to the block around, or to the caller. Leaving a block frees its
+             * variables, so only then what is around it is cleaned up.
+             */
             void
             emitLeaving (const std::string& result)
             {
-                std::vector<std::string> cleanups;
-                std::string slot;
-                for (auto level = m_levels.rbegin (); level != m_levels.rend () && slot.empty ();
-                     ++level)
-                {
-                    slot = level->slot;
-                    if (!level->cleanup.empty ())
-                    {
-                        cleanups.push_back (level->cleanup);
-                    }
-                }
-                std::string closing = closeOf (m_result, result);
-                bool canLose = !closing.empty () && !cleanups.empty ();
-                if (canLose)
-                {
-                    line ("try");
-                    open ();
-                }
-                for (const std::string& cleanup : cleanups)
-                {
-                    line (cleanup + ".run ();");
-                }
-                if (canLose)
-                {
-                    close ();
-                    line ("catch (...)");
-                    open ();
-                    line (closing);
-                    line ("throw;");
-                    close ();
-                }
-                if (slot.empty ())
+                if (m_slots.empty ())
                 {
                     line ("return std::move (" + result + ");");
                     return;
                 }
-                line (slot + ".emplace (std::move (" + result + "));");
-                line ("goto leave_" + slot + ";");
+                line (m_slots.back () + ".emplace (std::move (" + result + "));");
+                line ("goto leave_" + m_slots.back () + ";");
             }
 
             /**
-             * Writes a block that ends before anything around it is cleaned up: one with a context
-             * of its own, or one that catches errors, since it must not catch those of cleaning up.
+             * Writes a block that ends before anything around it is cleaned up. Its result waits
+             * in a variable outside of it, a slot, until the cleanup of this block has run too.
              */
             template <class Write>
             void
-            emitEnding (const Node* body, Write write)
+            emitEnding (const Node* body, const std::string& cleanup, Write write)
             {
-                if (!keepsResult () || !hasReturn (body))
+                bool hasResult =
+                    !m_isReference && !m_result->is (TypeKind::Nothing) && hasReturn (body);
+                if (!hasResult || (cleanup.empty () && m_slots.empty ()))
                 {
                     write ();
                     return;
@@ -1842,14 +1809,39 @@ namespace levain
                 std::string slot = unique ("slot");
                 open ();
                 line ("std::optional<" + typeOf (m_result) + "> " + slot + ";");
-                m_levels.push_back (Level{"", slot});
+                m_slots.push_back (slot);
                 write ();
-                m_levels.pop_back ();
+                m_slots.pop_back ();
                 line ("leave_" + slot + ":");
                 line ("if (" + slot + ".has_value ())");
                 open ();
-                emitLeaving ("(*" + slot + ")");
+                std::string result = "(*" + slot + ")";
+                if (!cleanup.empty ())
+                {
+                    emitCleanup (cleanup, closeOf (m_result, result));
+                }
+                emitLeaving (result);
                 close ();
+                close ();
+            }
+
+            /** Cleans up while there is a result, which is closed if the caller cannot get it. */
+            void
+            emitCleanup (const std::string& cleanup, const std::string& closing)
+            {
+                if (closing.empty ())
+                {
+                    line (cleanup + ".run ();");
+                    return;
+                }
+                line ("try");
+                open ();
+                line (cleanup + ".run ();");
+                close ();
+                line ("catch (...)");
+                open ();
+                line (closing);
+                line ("throw;");
                 close ();
             }
 
@@ -1872,11 +1864,17 @@ namespace levain
                 open ();
                 emitStatements (last->firstChild->firstChild);
                 close (");");
+                emitEnding (node, cleanup, [&] { emitCleanedUp (node, cleanup); });
+                close ();
+            }
+
+            /** The blocks before the finally block. */
+            void
+            emitCleanedUp (const Node* node, const std::string& cleanup)
+            {
                 line ("try");
                 open ();
-                m_levels.push_back (Level{cleanup, ""});
                 emitCatches (node);
-                m_levels.pop_back ();
                 close ();
                 // an exception or an error goes on after the finally block, unless that has an
                 // error
@@ -1884,7 +1882,6 @@ namespace levain
                 open ();
                 line (cleanup + ".run ();");
                 line ("throw;");
-                close ();
                 close ();
             }
 
@@ -1901,10 +1898,27 @@ namespace levain
                 }
                 if (keepsErrors (node))
                 {
-                    emitEnding (node->firstChild, [&] { emitTryBlock (node); });
+                    emitEnding (node->firstChild, "", [&] { emitTryBlock (node); });
                     return;
                 }
                 emitTryBlock (node);
+            }
+
+            /** Whether a 'catch' for errors has a name for the error, and so can read its message.
+             */
+            static bool
+            readsError (const Node* node)
+            {
+                for (const Node* handler = node->firstChild->next;
+                     handler != nullptr && handler->kind == NodeKind::Catch;
+                     handler = handler->next)
+                {
+                    if (catchesErrors (handler) && handler->symbol != nullptr)
+                    {
+                        return true;
+                    }
+                }
+                return false;
             }
 
             void
@@ -1915,17 +1929,17 @@ namespace levain
                 open ();
                 if (keepsErrors (node))
                 {
-                    line ("lv::QuietScope " + unique ("quiet") + ";");
+                    line ("lv::QuietScope " + unique ("quiet") +
+                          " (lv::Report::" + (readsError (node) ? "Keep" : "Nobody") + ");");
                 }
                 emitStatements (node->firstChild->firstChild);
                 close ();
                 // a 'return' in a 'catch' is not in the block any more
-                std::string slot = m_levels.empty () ? "" : m_levels.back ().slot;
-                bool isOwn = keepsErrors (node) && !slot.empty () && hasReturn (node->firstChild) &&
-                             keepsResult ();
+                bool isOwn = keepsErrors (node) && keepsResult () && hasReturn (node->firstChild);
+                std::string slot = isOwn ? m_slots.back () : "";
                 if (isOwn)
                 {
-                    m_levels.pop_back ();
+                    m_slots.pop_back ();
                 }
                 for (; handler != nullptr && handler->kind == NodeKind::Catch;
                      handler = handler->next)
@@ -1947,7 +1961,7 @@ namespace levain
                 }
                 if (isOwn)
                 {
-                    m_levels.push_back (Level{"", slot});
+                    m_slots.push_back (slot);
                 }
             }
 
@@ -1986,7 +2000,7 @@ namespace levain
                 }
                 if (context != nullptr)
                 {
-                    emitEnding (node, [&] { emitContextBlock (node, context); });
+                    emitEnding (node, "", [&] { emitContextBlock (node, context); });
                     return;
                 }
                 emitContextBlock (node, nullptr);

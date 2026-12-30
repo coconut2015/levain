@@ -81,22 +81,29 @@ namespace lv
         int line = 0;
     };
 
-    /** Whether somebody catches the errors, so that they are only an answer or get a message. */
-    inline bool&
-    isQuiet ()
+    /** Who gets to know what an error says. */
+    enum class Report
     {
-        thread_local bool quiet = false;
-        return quiet;
+        Print,  // the one who runs the program
+        Keep,   // the one who catches it
+        Nobody, // that there was one is enough
+    };
+
+    inline Report&
+    report ()
+    {
+        thread_local Report current = Report::Print;
+        return current;
     }
 
     /** Lets the errors of a block write nothing, since somebody catches them. */
     class QuietScope
     {
     public:
-        QuietScope ()
-            : m_before (isQuiet ())
+        explicit QuietScope (Report current)
+            : m_before (report ())
         {
-            isQuiet () = true;
+            report () = current;
         }
 
         QuietScope (const QuietScope&) = delete;
@@ -104,11 +111,11 @@ namespace lv
 
         ~QuietScope ()
         {
-            isQuiet () = m_before;
+            report () = m_before;
         }
 
     private:
-        bool m_before;
+        Report m_before;
     };
 
     /** Where the copy is that is made just now, since what it calls does not know that. */
@@ -119,11 +126,28 @@ namespace lv
         return place;
     }
 
-    [[noreturn]] inline void
-    unwind (Place line, const char* message, std::string detail)
+    /**
+     * Unwinds the task. The detail is only made if somebody reads it. If there is no memory for it,
+     * the error goes on without.
+     */
+    template <class Detail>
+    [[noreturn]] void
+    unwind (Place line, const char* message, Detail getDetail)
     {
         line = line.line == 0 ? placeOfCopy () : line;
-        if (!isQuiet ())
+        std::string detail;
+        if (report () != Report::Nobody)
+        {
+            try
+            {
+                detail = getDetail ();
+            }
+            catch (const std::bad_alloc&)
+            {
+                detail.clear ();
+            }
+        }
+        if (report () == Report::Print)
         {
             std::fflush (stdout);
             std::fprintf (stderr, "%s:%d: error: %s", line.getFile (), line.line, message);
@@ -140,7 +164,7 @@ namespace lv
     [[noreturn]] inline void
     error (Place line, const char* message, const char* detail = nullptr)
     {
-        unwind (line, message, detail == nullptr ? std::string () : std::string (detail));
+        unwind (line, message, [&] { return std::string (detail == nullptr ? "" : detail); });
     }
 
     inline void
@@ -2142,7 +2166,7 @@ namespace lv
     bool
     holds (Check check)
     {
-        QuietScope quiet;
+        QuietScope quiet (Report::Nobody);
         try
         {
             check ();
@@ -2376,8 +2400,11 @@ namespace lv
         if (!condition)
         {
             unwind (line, "this does not hold",
-                    std::string (contract) + "\n    left:  " + describe (left) +
-                        "\n    right: " + describe (right));
+                    [&]
+                    {
+                        return std::string (contract) + "\n    left:  " + describe (left) +
+                               "\n    right: " + describe (right);
+                    });
         }
     }
 
@@ -2393,13 +2420,17 @@ namespace lv
         {
             return message;
         }
-        QuietScope quiet;
+        QuietScope quiet (Report::Nobody);
         try
         {
             std::string detail = ": " + error.detail;
             return join (context, message, Str (detail.data (), detail.size ()), 0);
         }
         catch (const Unwind&)
+        {
+            return message;
+        }
+        catch (const std::bad_alloc&)
         {
             return message;
         }
