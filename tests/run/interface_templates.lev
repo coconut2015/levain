@@ -1,0 +1,92 @@
+/// Interfaces with types, some of which are interfaces, and values that keep others.
+interface Named
+{
+    const String getName () const
+        never fails
+}
+
+template <T>
+interface Source
+{
+    const T& get () const
+        never fails
+
+    void set (const T value)
+        never fails
+}
+
+@implements (Source<int64>)
+class Person : Named
+{
+    const String name
+    int64 value
+
+    const String getName () const
+    {
+        return this.name
+    }
+
+    const int64 get () const
+    {
+        return this.value
+    }
+
+    void set (const int64 value)
+    {
+        this.value = value
+    }
+}
+
+class Cell : Source<Named>
+{
+    Named value
+
+    const Named& get () const
+    {
+        return this.value
+    }
+
+    void set (const Named value)
+    {
+        this.value = copy (value)
+    }
+}
+
+template <T>
+class Wrap : Source<T>
+{
+    T value
+    const Source<T>? next
+
+    const T& get () const
+    {
+        return this.value
+    }
+
+    void set (const T value)
+    {
+        this.value = copy (value)
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        Source<Named> cell = Cell (Person (name: "ann", value: 1))
+        print (cell.get ().getName ())
+        const Person bob = Person (name: "bob", value: 2)
+        cell.set (bob)
+        print (cell.get ().getName ())
+        Source<int64[]> wrap = Wrap<int64[]> (value: [1, 2], next: null)
+        wrap.set ([1, 2, 3])
+        print (wrap.get ().length)
+        const Source<int64[]> outer = Wrap<int64[]> (value: [], next: copy (wrap))
+        print (outer.get ().length)
+        Named[] all = [copy (bob), Person (name: "eve", value: 2), Person (name: "al", value: 1)]
+        all.removeIf ((const Named named) => named.getName ().byteLength < 3)
+        print (all.length)
+        const int64? found = null
+        print (found == null)
+    }
+}

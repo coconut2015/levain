@@ -1,0 +1,209 @@
+/// Many ways lead to the same interface, and none to this one.
+interface Goal
+{
+}
+
+interface Left0
+{
+}
+
+interface Right0
+{
+}
+
+interface Left1 : Left0, Right0
+{
+}
+
+interface Right1 : Left0, Right0
+{
+}
+
+interface Left2 : Left1, Right1
+{
+}
+
+interface Right2 : Left1, Right1
+{
+}
+
+interface Left3 : Left2, Right2
+{
+}
+
+interface Right3 : Left2, Right2
+{
+}
+
+interface Left4 : Left3, Right3
+{
+}
+
+interface Right4 : Left3, Right3
+{
+}
+
+interface Left5 : Left4, Right4
+{
+}
+
+interface Right5 : Left4, Right4
+{
+}
+
+interface Left6 : Left5, Right5
+{
+}
+
+interface Right6 : Left5, Right5
+{
+}
+
+interface Left7 : Left6, Right6
+{
+}
+
+interface Right7 : Left6, Right6
+{
+}
+
+interface Left8 : Left7, Right7
+{
+}
+
+interface Right8 : Left7, Right7
+{
+}
+
+interface Left9 : Left8, Right8
+{
+}
+
+interface Right9 : Left8, Right8
+{
+}
+
+interface Left10 : Left9, Right9
+{
+}
+
+interface Right10 : Left9, Right9
+{
+}
+
+interface Left11 : Left10, Right10
+{
+}
+
+interface Right11 : Left10, Right10
+{
+}
+
+interface Left12 : Left11, Right11
+{
+}
+
+interface Right12 : Left11, Right11
+{
+}
+
+interface Left13 : Left12, Right12
+{
+}
+
+interface Right13 : Left12, Right12
+{
+}
+
+interface Left14 : Left13, Right13
+{
+}
+
+interface Right14 : Left13, Right13
+{
+}
+
+interface Left15 : Left14, Right14
+{
+}
+
+interface Right15 : Left14, Right14
+{
+}
+
+interface Left16 : Left15, Right15
+{
+}
+
+interface Right16 : Left15, Right15
+{
+}
+
+interface Left17 : Left16, Right16
+{
+}
+
+interface Right17 : Left16, Right16
+{
+}
+
+interface Left18 : Left17, Right17
+{
+}
+
+interface Right18 : Left17, Right17
+{
+}
+
+interface Left19 : Left18, Right18
+{
+}
+
+interface Right19 : Left18, Right18
+{
+}
+
+interface Left20 : Left19, Right19
+{
+}
+
+interface Right20 : Left19, Right19
+{
+}
+
+interface Left21 : Left20, Right20
+{
+}
+
+interface Right21 : Left20, Right20
+{
+}
+
+interface Left22 : Left21, Right21
+{
+}
+
+interface Right22 : Left21, Right21
+{
+}
+
+interface Left23 : Left22, Right22
+{
+}
+
+interface Right23 : Left22, Right22
+{
+}
+
+class Box : Left23
+{
+    const int64 size
+}
+
+class Main
+{
+    static void main ()
+    {
+        const Goal goal = Box (1)
+    }
+}

@@ -922,6 +922,29 @@ namespace levain
         return isOpen (type->is (TypeKind::Optional) ? type->element : type);
     }
 
+    namespace
+    {
+        bool
+        isA (const Symbol* symbol, const Symbol* base, std::set<const Symbol*>& seen)
+        {
+            for (; symbol != nullptr && seen.insert (symbol).second; symbol = symbol->base)
+            {
+                if (symbol == base)
+                {
+                    return true;
+                }
+                for (const Symbol* interface : symbol->open)
+                {
+                    if (base->isInterface && isA (interface, base, seen))
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+    }
+
     bool
     isA (const Type* type, const Type* base)
     {
@@ -929,25 +952,9 @@ namespace levain
         {
             return true;
         }
-        if (!type->is (TypeKind::Class) || !base->is (TypeKind::Class))
-        {
-            return false;
-        }
-        for (const Symbol* symbol = type->symbol; symbol != nullptr; symbol = symbol->base)
-        {
-            if (symbol == base->symbol)
-            {
-                return true;
-            }
-            for (const Symbol* interface : symbol->open)
-            {
-                if (base->symbol->isInterface && isA (interface->type, base))
-                {
-                    return true;
-                }
-            }
-        }
-        return false;
+        std::set<const Symbol*> seen; // many ways can lead to the same interface
+        return type->is (TypeKind::Class) && base->is (TypeKind::Class) &&
+               isA (type->symbol, base->symbol, seen);
     }
 
     std::vector<Symbol*>
