@@ -1,0 +1,7 @@
+import bank:BankException
+
+public interface Door
+{
+    void enter () const
+        throws only BankException
+}

@@ -1,0 +1,137 @@
+import system:Exception
+
+/// Which exceptions are left after a 'catch', and what a limit allows.
+class BankException : Exception
+{
+}
+
+class NoMoneyException : BankException
+{
+}
+
+class FrozenException : BankException
+{
+}
+
+class Shape
+{
+    virtual void any () const
+    {
+    }
+
+    virtual void bank () const
+        throws only BankException
+    {
+    }
+
+    virtual void money () const
+        throws only NoMoneyException
+    {
+    }
+}
+
+class Wider : Shape
+{
+    override void money () const
+        throws only BankException
+    {
+    }
+
+    override void bank () const
+        throws only NoMoneyException
+    {
+        throw FrozenException ("")
+    }
+}
+
+class Limits
+{
+    // each that is thrown has a 'catch' already
+    static void nothingLeft ()
+    {
+        try
+        {
+            throw NoMoneyException ("")
+        }
+        catch (const NoMoneyException)
+        {
+        }
+        catch (const Exception)
+        {
+        }
+    }
+
+    // nothing here throws one of the bank
+    static void neverFits ()
+        throws only NoMoneyException
+    {
+        try
+        {
+            throw NoMoneyException ("")
+        }
+        catch (const FrozenException)
+        {
+        }
+    }
+
+    // others can inherit from it, so two narrower ones are never all
+    static void rest (const Shape shape)
+        never throws
+    {
+        try
+        {
+            shape.bank ()
+        }
+        catch (const NoMoneyException)
+        {
+        }
+        catch (const FrozenException)
+        {
+        }
+    }
+
+    static void restOfAny (const Shape shape)
+        throws only NoMoneyException
+    {
+        try
+        {
+            shape.any ()
+        }
+        catch (const BankException exception)
+        {
+            throw exception
+        }
+    }
+
+    static void fits (const Shape shape)
+        throws only BankException
+    {
+        try shape.money ()
+        try shape.bank ()
+    }
+
+    // the same object, so it can be each one that the 'catch' gets
+    static void again (const Shape shape)
+        throws only FrozenException
+    {
+        try
+        {
+            shape.any ()
+        }
+        catch (const NoMoneyException)
+        {
+        }
+        catch (const BankException exception)
+        {
+            throw exception
+        }
+        catch (const Exception)
+        {
+        }
+    }
+
+    static void main ()
+    {
+        print (1)
+    }
+}

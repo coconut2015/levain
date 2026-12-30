@@ -1,0 +1,177 @@
+import system:Exception
+
+/// Exceptions that inherit from others: a 'catch' gets those of its class and of all below it.
+class BankException : Exception
+{
+    const int64 account
+
+    invariant this.account >= 0
+
+    const int64 getAccount () const
+    {
+        return this.account
+    }
+}
+
+class NoMoneyException : BankException
+{
+    const int64 missing
+
+    invariant this.missing > 0
+}
+
+class FrozenException : BankException
+{
+}
+
+class LongFrozenException : FrozenException
+{
+    const String since
+}
+
+class OtherException : Exception
+{
+}
+
+class Bank
+{
+    // each number has its own exception
+    static void fail (const int64 way)
+    {
+        switch (way)
+        {
+            case 0:
+                throw NoMoneyException (message: "not enough money", account: 7, missing: 5)
+            case 1:
+                throw FrozenException (message: "frozen", account: 8)
+            case 2:
+                throw LongFrozenException (message: "frozen for long", account: 9, since: "May")
+            case 3:
+                throw BankException (message: "closed", account: 10)
+            case 4:
+                throw OtherException ("something else")
+            default:
+                print ("fine")
+        }
+    }
+
+    static void write (const Exception exception)
+    {
+        print ("  as any:", exception.message)
+    }
+
+    static void writeBank (const BankException exception)
+    {
+        print ("  as one of the bank:", exception.message, exception.getAccount ())
+        Bank.write (exception)
+    }
+}
+
+class ExceptionLevels
+{
+    static void order (const int64 way)
+        never throws
+    {
+        try
+        {
+            Bank.fail (way)
+        }
+        catch (const LongFrozenException exception)
+        {
+            print (way, "long", exception.message, exception.account, exception.since)
+            Bank.writeBank (exception)
+        }
+        catch (const NoMoneyException exception)
+        {
+            print (way, "money", exception.message, exception.account, exception.missing)
+            Bank.writeBank (exception)
+        }
+        catch (const BankException exception)
+        {
+            print (way, "bank", exception.message, exception.getAccount ())
+            Bank.writeBank (exception)
+        }
+        catch (const Exception exception)
+        {
+            print (way, "any", exception.message)
+            Bank.write (exception)
+        }
+    }
+
+    // the object is still the same one
+    static void again (const int64 way)
+    {
+        try
+        {
+            try
+            {
+                Bank.fail (way)
+            }
+            catch (const BankException exception)
+            {
+                print (way, "again", exception.message)
+                try
+                {
+                    print ("  before")
+                    throw exception
+                }
+                finally
+                {
+                    print ("  finally")
+                }
+            }
+        }
+        catch (const LongFrozenException exception)
+        {
+            print ("  long", exception.since)
+        }
+        catch (const NoMoneyException exception)
+        {
+            print ("  money", exception.missing)
+        }
+    }
+
+    static void afterInner ()
+        throws only BankException
+    {
+        try
+        {
+            Bank.fail (2)
+        }
+        catch (const FrozenException exception)
+        {
+            try
+            {
+                Bank.fail (4)
+            }
+            catch (const Exception inner)
+            {
+                print ("inner", inner.message)
+            }
+            throw exception
+        }
+        catch (const OtherException)
+        {
+        }
+    }
+
+    static void main ()
+    {
+        for (int64 way = 0; way < 6; ++way)
+        {
+            ExceptionLevels.order (way)
+        }
+        for (int64 way = 0; way < 6; ++way)
+        {
+            try
+            {
+                ExceptionLevels.again (way)
+            }
+            catch (const Exception exception)
+            {
+                print ("  out", exception.message)
+            }
+        }
+        try ExceptionLevels.afterInner ()
+    }
+}

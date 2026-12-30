@@ -22,9 +22,6 @@ into fields of its own. ``Exception`` itself cannot be made, since it would not 
 name. Names that end in ``Error`` are only for errors, and a program has none of its own. So
 everybody sees at a ``throw`` or a ``catch`` which of the two it is.
 
-For now, an exception cannot inherit from another one, and ``catch (const Exception exception)``
-does not work yet.
-
 The compiler finds out which exceptions a function can throw, so nobody has to
 write them down. A call that can throw is marked with ``try``, which passes the
 exception on, or stands in a ``try`` block:
@@ -47,6 +44,26 @@ message:
 .. code-block:: text
 
    example.lev: 'main' threw 'TooYoungException': too young
+
+An exception can inherit from another one. A ``catch`` gets those of its class and of all that inherit
+from it, and the first one that fits gets it:
+
+.. literalinclude:: ../../tests/docs/exception_levels.lev
+   :start-after: // [levels]
+   :end-before: // [levels end]
+   :dedent: 4
+
+- The narrower class comes first. One that can never get anything is a mistake.
+- ``catch (const Exception exception)`` gets all exceptions, and no errors.
+- ``throws only BankException`` allows all that inherit from it. A ``throws only Exception`` would
+  say nothing, so it is a mistake.
+- In a ``catch``, ``throw exception`` throws the same object again. It has to be the one of the
+  innermost ``catch``.
+- An exception has one name and one place. It can be an argument for a ``const`` parameter, but no
+  variable, field, array or result can have another one, and ``copy`` does not work. So nobody can
+  lose the part that a wider class does not show.
+- An exception that is not public cannot leave its module, also if the class that it inherits
+  from is public.
 
 ``finally`` runs in any case, also after an error. It can neither return nor let
 an exception escape, so only an error of its own can take the place of an

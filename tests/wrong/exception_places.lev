@@ -1,0 +1,39 @@
+import system:Exception
+
+/// An exception has one name and one place, so nobody can lose a part of it.
+class BankException : Exception
+{
+    const int64 account
+}
+
+class NoMoneyException : BankException
+{
+}
+
+class Places
+{
+    static const BankException[] all ()
+    {
+        return []
+    }
+
+    static BankException make ()
+    {
+        return BankException (message: "", account: 1)
+    }
+
+    static void change (BankException exception)
+    {
+        print (exception.account)
+    }
+
+    static void missing (const BankException? exception)
+    {
+        print (exception == null)
+    }
+
+    static void main ()
+    {
+        print (1)
+    }
+}

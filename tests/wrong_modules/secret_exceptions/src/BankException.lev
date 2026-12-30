@@ -1,0 +1,5 @@
+import system:Exception
+
+public class BankException : Exception
+{
+}

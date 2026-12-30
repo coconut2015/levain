@@ -866,7 +866,8 @@ namespace levain
             bool
             canLeave (const Node* code) const
             {
-                if (code->kind == NodeKind::Throw && !isCaught (code->firstChild->type->symbol))
+                if (code->kind == NodeKind::Throw &&
+                    !isCaught (Thrown{code->firstChild->type->symbol, code->isRethrown, {}}))
                 {
                     return true;
                 }
@@ -892,16 +893,17 @@ namespace levain
             }
 
             bool
-            isCaught (const Symbol* exception) const
+            isCaught (const Thrown& exception) const
             {
+                std::optional<Thrown> rest = exception;
                 for (const std::set<const Symbol*>& caught : m_caught)
                 {
-                    if (caught.count (exception) != 0)
+                    for (const Symbol* handler : caught)
                     {
-                        return true;
+                        rest = rest ? getUncaught (*rest, handler) : rest;
                     }
                 }
-                return false;
+                return !rest.has_value ();
             }
 
             /**

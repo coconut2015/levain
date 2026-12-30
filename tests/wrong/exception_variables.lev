@@ -1,0 +1,91 @@
+import system:Exception
+
+/// What can be thrown, and which variables can have an exception.
+class BankException : Exception
+{
+    const int64 account
+}
+
+class NoMoneyException : BankException
+{
+}
+
+class Variables
+{
+    static void wider ()
+    {
+        const BankException problem = NoMoneyException (message: "", account: 1)
+        throw problem
+    }
+
+    static void changes ()
+    {
+        BankException problem = BankException (message: "", account: 1)
+        throw problem
+    }
+
+    static void twoNames ()
+    {
+        const BankException problem = BankException (message: "", account: 1)
+        const BankException other = problem
+        throw other
+    }
+
+    static void copies ()
+    {
+        const BankException problem = BankException (message: "", account: 1)
+        throw copy (problem)
+    }
+
+    static void array ()
+    {
+        const BankException problem = BankException (message: "", account: 1)
+        print ([problem].length)
+    }
+
+    static void parameter (const BankException exception)
+    {
+        throw exception
+    }
+
+    static void outer ()
+    {
+        try
+        {
+            Variables.copies ()
+        }
+        catch (const BankException exception)
+        {
+            try
+            {
+                Variables.copies ()
+            }
+            catch (const BankException inner)
+            {
+                throw exception
+            }
+            finally
+            {
+                throw exception
+            }
+        }
+    }
+
+    static void otherName ()
+    {
+        try
+        {
+            Variables.copies ()
+        }
+        catch (const BankException exception)
+        {
+            const BankException same = exception
+            throw same
+        }
+    }
+
+    static void main ()
+    {
+        print (1)
+    }
+}

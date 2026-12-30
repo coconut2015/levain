@@ -1,0 +1,5 @@
+exception_levels.lev:40:18: note: not proved: invariant this.left == this.right, if this throws
+exception_levels.lev:58:13: note: not proved: invariant this.left == this.right, if this throws
+exception_levels.lev:88:9: note: not proved: this 'ensures' holds
+exception_levels.lev:108:9: note: not proved: this 'ensures' holds
+exception_levels.lev: proved 5 of 9 checks; the program makes the other 4 when it runs

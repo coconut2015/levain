@@ -1,0 +1,132 @@
+import system:Exception
+
+/// What is known after a 'catch' for exceptions that others inherit from.
+class BankException : Exception
+{
+    const int64 account
+}
+
+class NoMoneyException : BankException
+{
+    const int64 missing
+}
+
+class Pair
+{
+    int64 left
+    int64 right
+
+    invariant this.left == this.right
+
+    static void fail (const int64 way)
+        throws only BankException
+    {
+        if (way == 0)
+        {
+            throw NoMoneyException (message: "", account: 1, missing: 2)
+        }
+        if (way == 1)
+        {
+            throw BankException (message: "", account: 1)
+        }
+    }
+
+    // the narrower 'catch' does not get the other one, and this.right is not changed yet
+    void narrow (const int64 way)
+    {
+        this.left = way
+        try
+        {
+            Pair.fail (way)
+        }
+        catch (const NoMoneyException)
+        {
+        }
+        this.right = way
+    }
+
+    // it goes on with the object half changed
+    void again (const int64 way)
+    {
+        this.left = way
+        try
+        {
+            Pair.fail (way)
+        }
+        catch (const BankException exception)
+        {
+            throw exception
+        }
+        this.right = way
+    }
+
+    // both are caught, so the object is whole at the end
+    void wide (const int64 way)
+    {
+        this.left = way
+        try
+        {
+            Pair.fail (way)
+        }
+        catch (const BankException)
+        {
+        }
+        this.right = way
+    }
+}
+
+class Levels
+{
+    static const int64 getAccount (const BankException exception)
+        ensures result == exception.account
+    {
+        return exception.account
+    }
+
+    // the fields can be anything
+    static const int64 unknown (const int64 way)
+        ensures result == 1
+    {
+        try
+        {
+            Pair.fail (way)
+        }
+        catch (const BankException exception)
+        {
+            return exception.account
+        }
+        return 1
+    }
+
+    static void known ()
+    {
+        const NoMoneyException problem = NoMoneyException (message: "", account: 7, missing: 2)
+        check (Levels.getAccount (problem) == 7)
+    }
+
+    static const int64 changed (const int64 way)
+        ensures result == 0
+    {
+        int64 count = 0
+        try
+        {
+            count = 1
+            Pair.fail (way)
+            count = 0
+        }
+        catch (const NoMoneyException)
+        {
+            return 0
+        }
+        catch (const BankException)
+        {
+        }
+        return count
+    }
+
+    static void main ()
+    {
+        Levels.known ()
+        print (Levels.unknown (1))
+    }
+}

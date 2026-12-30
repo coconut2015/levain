@@ -1,0 +1,36 @@
+0 money not enough money 7 5
+  as one of the bank: not enough money 7
+  as any: not enough money
+1 bank frozen 8
+  as one of the bank: frozen 8
+  as any: frozen
+2 long frozen for long 9 May
+  as one of the bank: frozen for long 9
+  as any: frozen for long
+3 bank closed 10
+  as one of the bank: closed 10
+  as any: closed
+4 any something else
+  as any: something else
+fine
+0 again not enough money
+  before
+  finally
+  money 5
+1 again frozen
+  before
+  finally
+  out frozen
+2 again frozen for long
+  before
+  finally
+  long May
+3 again closed
+  before
+  finally
+  out closed
+  out something else
+fine
+inner something else
+exception_levels.lev: 'main' threw 'LongFrozenException': frozen for long
+exit code 1

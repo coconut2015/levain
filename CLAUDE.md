@@ -71,6 +71,10 @@ is now. This file has what they do not: the rules for changes, and where the lan
   result of such a function depends on more than its arguments.
 - **A `return` cleans up before C++ returns** (`emitResult`), so an error in a `finally` or a `close ()` still finds the
   result, which is then freed, and closed if somebody has to. C++ would lose it.
+- **An exception has one name, and only its exact class is ever copied.** `throw` takes a new object, or the one of the
+  innermost `catch` (`Node::isRethrown`, a `throw;` in C++), so nothing cuts off a part. What a function can throw is a
+  set of `Thrown`: exact ones, and open ones that stand for all that inherit from a class, also later.
+  `exceptionsNow` is what the program can throw as it is, and only for finding exceptions that are not public.
 - **New memory only goes into an object of the current context.** `Symbol::keepsMemory` says which parameters can get
   some, and the type checker looks at each call.
 - The parser uses `ecs` tables: the compressed ones of CookCC 1.0 make parsers from cookcc-cpp loop

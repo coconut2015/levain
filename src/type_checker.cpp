@@ -2238,21 +2238,9 @@ namespace levain
                 }
             }
 
-            /** Whether a class is the one that all exceptions inherit from. */
-            static bool
-            isAnyException (const Symbol* symbol)
-            {
-                return symbol->name == std::string (SYSTEM_MODULE) + ":" + EXCEPTION_NAME;
-            }
-
             void
             resolveException (Symbol* symbol, Symbol* base)
             {
-                if (!isAnyException (base))
-                {
-                    unsupported (symbol->node->declaredType,
-                                 "an exception that inherits from another one");
-                }
                 if (getTemplate (symbol->node) != nullptr)
                 {
                     unsupported (getTemplate (symbol->node), "a template for exceptions");
@@ -2290,6 +2278,7 @@ namespace levain
                 }
                 Symbol* symbol = names[name];
                 symbol->isInterface = !isEnum && node->isAbstract;
+                symbol->isException = isAnyException (symbol);
                 node->symbol = symbol;
                 if (!isEnum && getTemplate (node) != nullptr)
                 {
@@ -2616,7 +2605,7 @@ namespace levain
                 {
                     takeStage (base, BASE); // it can come later, and be an exception
                 }
-                if (base->isException || isAnyException (base))
+                if (base->isException)
                 {
                     resolveException (symbol, base);
                     return;
@@ -3405,6 +3394,7 @@ namespace levain
                 Node* type = node->firstChild->next;
                 field->isReference = type->kind == NodeKind::ReferenceType;
                 field->type = resolveType (field->isReference ? type->firstChild : type);
+                requireNoException (type, field->type);
                 if (field->isReference && !field->isMutable && isPlain (field->type) &&
                     dependsOnTypes (type))
                 {
@@ -3465,6 +3455,10 @@ namespace levain
             requireNoReferences (const Node* node, const Type* type)
             {
                 bool isInside = type->is (TypeKind::Slice) || type->is (TypeKind::Optional);
+                if (isInside)
+                {
+                    requireNoException (node, type->element);
+                }
                 if (m_classesAreKnown)
                 {
                     requireNoCloseable (node, type);
@@ -3474,6 +3468,28 @@ namespace levain
                     fail (node, "'" + type->element->name +
                                     "' refers to other objects, so it "
                                     "cannot be a part of anything");
+                }
+            }
+
+            static bool
+            isExceptionType (const Type* type)
+            {
+                return type->is (TypeKind::Class) && type->symbol->isException;
+            }
+
+            /**
+             * An exception only has one name, and nobody copies it: another place could only have
+             * the part of it that a wider class shows.
+             */
+            void
+            requireNoException (const Node* node, const Type* type)
+            {
+                if (isExceptionType (type))
+                {
+                    fail (node, "'" + type->name +
+                                    "' is an exception, which is only thrown, caught and given to "
+                                    "functions as a 'const' argument, so nothing else can keep or "
+                                    "return one");
                 }
             }
 
@@ -3603,10 +3619,6 @@ namespace levain
                 if (type->is (TypeKind::Class) && type->symbol->isInterface && !allowsInterface)
                 {
                     type->symbol->isUsed = true;
-                }
-                if (type->is (TypeKind::Class) && isAnyException (type->symbol))
-                {
-                    unsupported (node, "'Exception' as a type, also in a 'catch',");
                 }
                 return type;
             }
@@ -3835,6 +3847,10 @@ namespace levain
                     symbol->isMutable = !node->isConst;
                     m_allowsInterface = name == "this";
                     symbol->type = resolveType (node->firstChild->next);
+                    if (symbol->isMutable && name != "this")
+                    {
+                        requireNoException (node->firstChild->next, symbol->type);
+                    }
                     function->parameters.push_back (symbol);
                 }
                 Node* result = parameters->next;
@@ -3848,6 +3864,10 @@ namespace levain
                 m_allowsInterface = function->owner->isInterface && type != nullptr &&
                                     type->kind == NodeKind::TypeName;
                 function->type = written == nullptr ? m_nothing : resolveType (type);
+                if (written != nullptr)
+                {
+                    requireNoException (type, function->type);
+                }
                 if (function->isReference && !function->isMutable && isPlain (function->type) &&
                     dependsOnTypes (written))
                 {
@@ -4292,6 +4312,10 @@ namespace levain
                     for (Node* type = node->firstChild; type != nullptr; type = type->next)
                     {
                         type->symbol = resolveException (type);
+                        if (isAnyException (type->symbol))
+                        {
+                            fail (type, "this allows every exception, so leave it out");
+                        }
                     }
                 }
                 else
@@ -4433,13 +4457,7 @@ namespace levain
                         {
                             fail (node, "a 'finally' block cannot let an exception escape");
                         }
-                        const Type* type = infer (node->firstChild, nullptr);
-                        if (!type->is (TypeKind::Class) || !type->symbol->isException)
-                        {
-                            fail (node, "'" + type->name +
-                                            "' is not an exception, since it does not inherit from "
-                                            "'Exception'");
-                        }
+                        checkThrow (node);
                         return true;
                     }
                     case NodeKind::Break:
@@ -4834,6 +4852,61 @@ namespace levain
 
             const Node* m_step = nullptr; // the only call of 'next' that can change its result
 
+            /** The variables with exceptions that are new, so that their exact class is known. */
+            std::set<const Symbol*> m_newExceptions;
+
+            /** What each 'catch' around this place has caught, or nothing if it has no name. */
+            std::vector<const Symbol*> m_caught;
+
+            static bool
+            isNewObject (const Node* node)
+            {
+                return node->kind == NodeKind::Call && node->symbol != nullptr &&
+                       node->symbol->kind == SymbolKind::Class;
+            }
+
+            void
+            requireNewException (const Node* node, const Type* type, const Node* value)
+            {
+                if (!isNewObject (value) || value->type != type)
+                {
+                    fail (value, "an exception has only one name, so this has to be a new '" +
+                                     type->name + "'");
+                }
+                if (!node->isConst)
+                {
+                    fail (node, "nobody can change an exception, so write 'const'");
+                }
+            }
+
+            /** Only for a new object, or the one that is caught here, everybody knows what it is.
+             */
+            void
+            checkThrow (Node* node)
+            {
+                Node* value = node->firstChild;
+                const Type* type = infer (value, nullptr);
+                if (!isExceptionType (type))
+                {
+                    fail (node, "'" + type->name +
+                                    "' is not an exception, since it does not inherit from "
+                                    "'Exception'");
+                }
+                if (isNewObject (value) ||
+                    (value->kind == NodeKind::Name && m_newExceptions.count (value->symbol) != 0))
+                {
+                    return;
+                }
+                if (value->kind == NodeKind::Name && !m_caught.empty () &&
+                    m_caught.back () == value->symbol)
+                {
+                    node->isRethrown = true;
+                    return;
+                }
+                fail (value, "only a new exception can be thrown, or the one that the innermost "
+                             "'catch' around this has caught");
+            }
+
             void
             checkLet (Node* node)
             {
@@ -4851,6 +4924,10 @@ namespace levain
                 {
                     type = resolveType (node->firstChild);
                     expectKept (child, type, false);
+                    if (isExceptionType (type))
+                    {
+                        requireNewException (node, type, child);
+                    }
                     isOwner = isCloseable (type) && (isMutable || !isConstSingleton (child));
                     if (isOwner)
                     {
@@ -4878,6 +4955,10 @@ namespace levain
                     throw;
                 }
                 m_locals.push_back (addVariable (node, type, isMutable, regionOf (child)));
+                if (isExceptionType (type))
+                {
+                    m_newExceptions.insert (m_locals.back ());
+                }
                 if (!isMutable && !isPlain (type) && child->type == type &&
                     getRoot (child) != nullptr)
                 {
@@ -5953,25 +6034,34 @@ namespace levain
                     {
                         throw Mistake (); // that is reported above
                     }
-                    if (!caught.insert (exception->symbol).second)
+                    for (const Symbol* other : caught)
                     {
-                        fail (exception,
-                              "'" + exception->symbol->name + "' is already caught above");
+                        if (isA (exception->symbol, other))
+                        {
+                            fail (exception,
+                                  "'" + exception->symbol->name + "' is already caught above" +
+                                      (exception->symbol == other
+                                           ? ""
+                                           : ", since it inherits from '" + other->name + "'"));
+                        }
                     }
+                    caught.insert (exception->symbol);
                     m_scopes.emplace_back ();
+                    m_caught.push_back (nullptr);
                     if (!child->lexeme.text.empty ())
                     {
                         attempt (
                             [&]
                             {
                                 // the text of an error is made here
-                                addVariable (child, exception->symbol->type, false,
-                                             exception->symbol->isException ? STATIC_REGION
-                                                                            : m_context);
+                                m_caught.back () = addVariable (
+                                    child, exception->symbol->type, false,
+                                    exception->symbol->isException ? STATIC_REGION : m_context);
                             });
                     }
                     Node* handler = exception->next;
                     ends = checkBlock (handler, handler->firstChild) && ends;
+                    m_caught.pop_back ();
                     m_scopes.pop_back ();
                 }
                 return ends;
@@ -8005,6 +8095,7 @@ namespace levain
                 {
                     Node* argument = requireOneArgument (node);
                     const Type* type = infer (argument, hint);
+                    requireNoException (node, type);
                     bool isObject =
                         isInPlace (type->is (TypeKind::Optional) ? type->element : type);
                     if (!holdsPointers (type) && !isObject && node->instance != nullptr &&

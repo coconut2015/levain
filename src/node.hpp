@@ -114,6 +114,8 @@ namespace levain
         bool isLastUse = false;
         /** Whether an optional value is known to be present here. */
         bool present = false;
+        /** Of a 'throw': whether it throws what the 'catch' around it has caught. */
+        bool isRethrown = false;
 
         // set by the prover
 
