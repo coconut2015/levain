@@ -1,0 +1,24 @@
+places.lev: proved 6 of 11 checks; the program makes the other 5 when it runs
+passed Places.some
+proved Places.others
+passed Places.fault
+FAILED Places.late: it took longer than 300ms
+FAILED Places.crash: it crashed
+skipped Places.skipped: it does not count
+places.lev: 3 of 5 tests passed, 1 skipped
+places.lev:20: no test comes by here (proved: it never faults)
+places.lev:28: no test comes by here (proved: it never faults)
+places.lev:34: no test where the condition of this '?:' is true (proved: it never faults)
+places.lev:39: no test where the condition of this 'if' is false (proved: it never faults)
+places.lev:48: no test where the condition of this 'if' is true (proved: it never faults)
+places.lev:61-63: no test comes by here (proved: it never faults)
+places.lev:72-73: no test comes by here
+places.lev:81: no test where the condition of this 'if' is false (proved: it never faults)
+places.lev:85: no test comes by here (proved: it never faults)
+places.lev:93: no test where the condition of this '?:' is true (proved: it never faults)
+places.lev:97: no test calls Places.neverCalled (proved: it never faults, and keeps its 'ensures')
+places.lev:106: no test calls Places.canFault
+places.lev:119: no test comes by here
+places.lev:129: no test comes by here
+places.lev:135: no test comes by here
+the tests reach 23 of 36 statements, 8 of 17 branches and 11 of 13 functions

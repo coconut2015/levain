@@ -29,6 +29,7 @@ FetchContent_MakeAvailable (cookmem)
 add_executable (levain
     src/builder.cpp
     src/test_runner.cpp
+    src/coverage.cpp
     src/effect_checker.cpp
     src/emitter.cpp
     src/facts.cpp
@@ -62,6 +63,7 @@ add_custom_command (TARGET levain POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E copy_directory "${cookmem_SOURCE_DIR}/include"
             "$<TARGET_FILE_DIR:levain>/include/levain")
 set_property (TARGET levain APPEND PROPERTY LINK_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/runtime/levain_coverage.hpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/runtime/levain_float.hpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/runtime/levain_runtime.hpp")
 install (TARGETS levain DESTINATION bin)

@@ -156,6 +156,11 @@ tests at once, has `--only` and writes `--report` for other tools. A failed `che
 values, so there is no list of functions such as `assertEquals`. Setup is a call of a function, and there is no
 mocking: a class with the same interface does that, once there are interfaces.
 
+**Decided:** `--coverage` lists the exact places that no test reaches, since AI has to know what is not tested, and
+marks what is proved. `--covers` tells which tests reach a place. The program writes down each place when it comes
+there for the first time, so a crash loses nothing. Only such builds do that. Once there is a database, `levain
+query` can answer the same without running anything again.
+
 - Each test runs in a process of its own, so a crash does not stop the others, and singletons start anew.
 - A `check` runs even if it is proved, since what it calls can print. It is there for all code.
 - What a test prints is only shown if it fails. Nothing else can call a test.

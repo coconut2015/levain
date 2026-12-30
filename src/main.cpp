@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "builder.hpp"
+#include "coverage.hpp"
 #include "facts.hpp"
 #include "module.hpp"
 #include "parser.hpp"
@@ -62,7 +63,11 @@ namespace
         "\n"
         "tests:\n"
         "  --only <name>    run only a test, or those of a class or directory; can be repeated\n"
-        "  --report <file>  write the results as JUnit XML\n";
+        "  --report <file>  write the results as JUnit XML\n"
+        "  --coverage       list what no test reaches\n"
+        "  --coverage-file <file>  write what the tests reach in the format of LCOV\n"
+        "  --covers <place>        list the tests that reach a function, or a line such as\n"
+        "                          src/Safe.lev:20; can be repeated\n";
 
     struct Options
     {
@@ -71,6 +76,9 @@ namespace
         std::string output;
         std::string report;
         std::vector<std::string> only;
+        bool hasCoverage = false;
+        std::string coverageFile;
+        std::vector<std::string> covers;
         bool hasProofs = true;
         bool isStrict = false;
         bool isRelease = false;
@@ -93,6 +101,24 @@ namespace
             {
                 ++i;
                 options.only.push_back (argv[i]);
+            }
+            else if (word == "--coverage")
+            {
+                options.hasCoverage = true;
+            }
+            else if (word == "--coverage-file" && i + 1 < argc)
+            {
+                ++i;
+                options.coverageFile = argv[i];
+                if (options.coverageFile.empty ())
+                {
+                    return false;
+                }
+            }
+            else if (word == "--covers" && i + 1 < argc)
+            {
+                ++i;
+                options.covers.push_back (argv[i]);
             }
             else if (word == "--report" && i + 1 < argc)
             {
@@ -140,7 +166,9 @@ namespace
             {
                 bool isTest = options.command == "test";
                 return (options.output.empty () || options.command == "build") &&
-                       ((options.report.empty () && options.only.empty ()) || isTest);
+                       ((options.report.empty () && options.only.empty () && !options.hasCoverage &&
+                         options.coverageFile.empty () && options.covers.empty ()) ||
+                        isTest);
             }
         }
         return false;
@@ -422,9 +450,25 @@ namespace
         {
             return 1;
         }
+        program.hasCoverage =
+            options.hasCoverage || !options.coverageFile.empty () || !options.covers.empty ();
         TemporaryDirectory directory;
         std::filesystem::path executable = directory.path / "tests";
         int status = compileProgram (program, sources, options, executable);
+        if (status != 0)
+        {
+            return status;
+        }
+        levain::Coverage coverage (program);
+        for (const std::string& place : options.covers)
+        {
+            if (!coverage.isKnown (place))
+            {
+                std::cerr << sources.name << ": error: there is no function or statement at '"
+                          << place << "'\n";
+                status = 1;
+            }
+        }
         if (status != 0)
         {
             return status;
@@ -433,6 +477,22 @@ namespace
         if (!options.report.empty () && status < 128)
         {
             levain::writeReport (tests, options.report, sources.name);
+        }
+        if (program.hasCoverage && status < 128)
+        {
+            coverage.add (tests);
+            for (const std::string& place : options.covers)
+            {
+                coverage.printTests (std::cout, place);
+            }
+            if (options.hasCoverage)
+            {
+                coverage.print (std::cout, options.hasProofs);
+            }
+            if (!options.coverageFile.empty ())
+            {
+                coverage.write (options.coverageFile);
+            }
         }
         return status;
     }
