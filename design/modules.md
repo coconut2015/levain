@@ -487,13 +487,19 @@ else, and it is never committed.
 | modules, dependencies | name, version, module file, and what they use |
 | files | module, path, whether it is a test |
 | symbols | name, kind, file, line, whether it is public, comment, declaration with its contract, and the facts of section 2 |
-| uses | who calls, reads, changes, makes, catches or names what, and on which line |
+| uses | who calls, reads, changes, sets, makes, raises, catches or names what, and on which line |
 | errors | which errors a function can raise, and the way they take |
 | switches, cases | each `switch` over an enum: which enum, on which line, its cases, and its `default` |
 | unproved | each check that is not proved, with the example |
 
 Later steps add the proofs, by the hash of the question, and the constants, by the hash of the code and values
 that they were computed from. These do not belong to a file, and stay when everything else is replaced.
+
+**Decided: it has whatever is useful to an AI, as long as that is no burden**: it does not make a check slow, and
+nobody has to keep it up to date by hand. Most useful is what a search in the text cannot find: who uses what, also
+through others, facts, and what is proved. Comments and contracts are in it too, so that one answer is enough. The
+next candidates are which tests reach each function, whether each call is proved to keep what is required, and what
+each function reads and changes.
 
 ### Keeping it up to date
 

@@ -44,6 +44,9 @@ namespace levain
     /** Whether a name such as 'Safe' or 'Safe.put' means a function, maybe among others. */
     bool fits (const std::string& function, const std::string& name);
 
+    /** How many bytes a character of UTF-8 has, or 0 if it is none that XML can have. */
+    std::size_t getLength (const std::string& text, std::size_t start);
+
     /**
      * Finds the tests of a program.
      *

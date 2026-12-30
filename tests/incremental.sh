@@ -234,7 +234,7 @@ do
         then
             fail "the executable is where the objects should be"
         fi
-        grep -q "$place: error: levain keeps its objects there" output || fail "$(cat output)"
+        grep -q "$place: error: levain keeps its own files there" output || fail "$(cat output)"
     done
 done
 mkdir vaults

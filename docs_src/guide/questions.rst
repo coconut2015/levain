@@ -7,7 +7,7 @@ all of its files. It is made for AI, which has to know what a change touches, an
 .. code-block:: text
 
    levain query show Account.transferTo      its declaration, comment and facts, without the body
-   levain query module bank                  all of that for what is public in a module
+   levain query module bank                  all of that for what is public in a module, or in this one
    levain query callers Account.balance      what calls, reads or changes it
    levain query impact Limits.half           what uses it, also through others
    levain query errors Main.main             each error, and where it comes from
@@ -31,12 +31,14 @@ end, the answer lists them.
          - can stop with a fault: src/Account.lev:24, not proved: the result of '-' fits into int64
 
 - ``--json`` writes an array of objects instead, one for each part of the answer.
-- ``callers`` tells for each line whether it ``calls``, ``reads``, ``changes``, ``makes``, ``catches`` or
-  only ``names`` something. For a class or an enum, its parts count too.
+- ``callers`` tells for each line whether it ``calls``, ``reads``, ``changes``, ``makes``, ``raises``,
+  ``catches`` or only ``names`` something, or ``sets`` a field of a new object. For a class or an enum,
+  its parts count too.
 - ``impact`` starts with what uses it directly. Tests are in the list, so it also tells which of them to run.
-- Tests of the module and the modules that it depends on are included. The facts of a function of
-  another module leave out what only that module knows.
-- The exit code is ``1`` if there is no such name.
+- Tests of the module and the modules that it depends on are included. ``module``
+  lists what others can use, and ``show`` everything in the source, also what is private.
+- The exit code is ``1`` if there is no such name, if it can mean several things, or if the question does
+  not fit it, such as ``errors`` for a class.
 
 If the source has mistakes, they are listed, and then comes the answer from before them. The exit code is
 ``1`` then.
@@ -57,7 +59,11 @@ Where the answers come from
 ---------------------------
 
 ``levain check`` and ``levain query`` keep what they find out in ``build/levain.db``, a database of SQLite. As
-long as no file changes, a question only reads that. Otherwise everything is checked again first, which also
-proves it. ``--no-proof`` is faster, but then the facts do not say what can stop with a fault.
+long as no file changes, a question only compares the files and asks that. Otherwise everything is checked
+again first, which also proves it. ``--no-proof`` is faster, but then the facts do not say what can stop with a
+fault, unless that was proved before and nothing changed since.
 
-The file can be removed at any time and does not belong into version control.
+Another version of the solver is no change of a file, so run ``levain check`` after installing one.
+
+The file can be removed at any time and does not belong into version control. Levain writes a ``.gitignore``
+next to it, unless there is one.

@@ -17,9 +17,13 @@
 
 #include "program.hpp"
 
+#include <cstdint>
 #include <filesystem>
 #include <iosfwd>
+#include <map>
 #include <memory>
+#include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -36,7 +40,10 @@ namespace levain
         std::vector<std::string> dependencies;
     };
 
-    /** A question of 'levain query', and the name that it is about, if any. */
+    /**
+     * A question of 'levain query', and the name that it is about, if any. 'module' without one is
+     * about the module itself.
+     */
     struct Question
     {
         std::string kind;
@@ -58,7 +65,7 @@ namespace levain
          * @throw   std::runtime_error
          *          if the file is something else, or cannot be used
          */
-        explicit Database (const std::filesystem::path& path);
+        explicit Database (const std::filesystem::path& path, bool isReadOnly = false);
 
         /**
          * Whether it was made from the same sources by the same compiler.
@@ -70,26 +77,37 @@ namespace levain
          */
         bool isCurrent (const std::string& stamp, bool hasProofs) const;
 
-        /** Whether anything was entered yet. */
+        /** Whether it has no entries that this levain can read. */
         bool isEmpty () const;
 
         /**
-         * Replaces all entries at once, so nobody sees half of them.
+         * Replaces all entries at once, so nobody sees half of them. Without proofs, entries that
+         * are current stay as they are.
          *
          * @return  for each enum that got new values, what each 'switch' over it does with them
          */
         std::string update (const Program& program, const std::vector<ModuleEntry>& modules,
                             const std::string& stamp, bool hasProofs);
 
+        struct Answer
+        {
+            bool isCurrent = false; // otherwise there is no answer
+            bool isFound = false;   // whether what the question asks about exists
+            std::string text;
+            std::string errors;
+        };
+
         /**
          * Answers a question.
          *
          * @param   isJson
          *          whether to write an array of objects instead of text for people
-         * @return  whether what it asks about exists. If not, the errors say so.
+         * @param   stamp
+         *          what the entries have to be made from, as for isCurrent (), or nothing if old
+         *          ones are right too
          */
-        bool answer (std::ostream& out, std::ostream& errors, const Question& question,
-                     bool isJson) const;
+        Answer answer (const Question& question, bool isJson,
+                       const std::optional<std::string>& stamp, bool hasProofs) const;
 
         /** Whether there is such a question, with a name or without one. */
         static bool isQuestion (const Question& question);
@@ -101,5 +119,12 @@ namespace levain
         };
 
         std::unique_ptr<sqlite3, Closer> m_database;
+
+        std::int64_t getPragma (const std::string& name) const;
+        bool find (std::ostream& out, std::ostream& errors, const Question& question,
+                   bool isJson) const;
+        std::string
+        describeNewValues (const Program& program,
+                           const std::map<std::string, std::set<std::string>>& before) const;
     };
 }

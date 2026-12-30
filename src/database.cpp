@@ -16,6 +16,7 @@
 #include "database.hpp"
 
 #include "facts.hpp"
+#include "test_runner.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -34,6 +35,8 @@ namespace levain
     {
         // says that a file is one of these databases, and no other one of SQLite
         constexpr int APPLICATION = 0x4C65764E;
+        // another number for each change of the tables
+        constexpr int FORMAT = 1;
 
         /** 'user' uses 'target' at a line of its own file. */
         constexpr const char* TABLES = R"(
@@ -60,10 +63,6 @@ namespace levain
             CREATE INDEX symbolOwners ON symbols (owner);
             CREATE INDEX switchEnums ON switches (enum);
         )";
-
-        constexpr const char* TABLE_NAMES[] = {
-            "facts_of_all", "modules", "dependencies", "files", "symbols",
-            "uses",         "errors",  "switches",     "cases", "unproved"};
 
         [[noreturn]] void
         fail (sqlite3* database)
@@ -240,11 +239,7 @@ namespace levain
         getDeclaration (const Node* node)
         {
             std::string_view source = node->tree->getSource ();
-            std::size_t begin = 0;
-            for (int i = 1; i < node->lexeme.line; ++i)
-            {
-                begin = source.find ('\n', begin) + 1;
-            }
+            std::size_t begin = node->tree->getLineStart (node->lexeme.line);
             std::size_t indentation = source.find_first_not_of (" \t", begin) - begin;
             std::string result;
             while (begin < source.size ())
@@ -252,7 +247,7 @@ namespace levain
                 std::size_t end = source.find ('\n', begin);
                 std::string_view text = source.substr (begin, end - begin);
                 std::string_view trimmed = trim (text);
-                if (trimmed == "{")
+                if (trimmed.substr (0, 1) == "{") // a comment can follow it
                 {
                     break;
                 }
@@ -412,6 +407,7 @@ namespace levain
             std::int64_t m_switchCount = 0;
             std::int64_t m_user = 0;         // whose code is entered
             std::set<const Node*> m_changed; // the names of what this code changes
+            std::set<const Node*> m_entered; // what was entered with the node above it
 
             void
             addFiles (const std::vector<ModuleEntry>& modules)
@@ -529,15 +525,15 @@ namespace levain
                 }
             }
 
-            /** Remembers which field a changed place ends with, as 'b' in 'a.b[0] = 1'. */
+            /** Remembers what a change of a place changes: 'a.b' and 'a.b.c' in 'a.b[0].c = 1'. */
             void
             markChanged (const Node* place)
             {
-                while (place->kind == NodeKind::Index)
+                while (place->kind == NodeKind::Index || place->kind == NodeKind::Member)
                 {
+                    m_changed.insert (place);
                     place = place->firstChild;
                 }
-                m_changed.insert (place);
             }
 
             void
@@ -546,6 +542,19 @@ namespace levain
                 if (const Node* array = getChangedArray (call))
                 {
                     markChanged (array);
+                }
+                if (call->symbol != nullptr && call->symbol->kind == SymbolKind::Class)
+                {
+                    const Node* argument = call->firstChild->next;
+                    for (const Symbol* field : call->symbol->fields)
+                    {
+                        addUse (field, "sets", argument);
+                        if (field->isReference && field->isMutable)
+                        {
+                            markChanged (valueOf (argument)); // through the new object
+                        }
+                        argument = argument->next;
+                    }
                 }
                 if (getCalled (call) == nullptr || call->kind != NodeKind::Call)
                 {
@@ -588,17 +597,40 @@ namespace levain
                 {
                     addSwitch (node);
                 }
-                if (const Symbol* called = getCalled (node))
+                else if (node->kind == NodeKind::For &&
+                         node->declaredType->kind == NodeKind::ReferenceType)
+                {
+                    markChanged (node->firstChild->next);
+                }
+                if (m_entered.count (node) != 0)
+                {
+                    // the node above it says more
+                }
+                else if (const Symbol* called = getCalled (node))
                 {
                     addUse (called, "calls", node);
                 }
                 else if (node->symbol != nullptr && node->kind == NodeKind::Call)
                 {
+                    if (node->symbol->name == "fromNumber")
+                    {
+                        addType (node->type, node); // it can give back each value of the enum
+                    }
                     addUse (node->symbol, "makes", node);
+                }
+                else if (node->kind == NodeKind::Fail)
+                {
+                    addUse (node->firstChild->type->symbol, "raises", node);
+                    m_entered.insert (node->firstChild);
+                }
+                else if (node->kind == NodeKind::TypeName && node->symbol != nullptr)
+                {
+                    addUse (node->symbol, "names", node); // an error, as in 'fails only'
                 }
                 else if (node->kind == NodeKind::Catch)
                 {
                     addUse (node->firstChild->symbol, "catches", node);
+                    m_entered.insert (node->firstChild);
                 }
                 else if (node->kind == NodeKind::Let && node->symbol != nullptr)
                 {
@@ -641,12 +673,17 @@ namespace levain
                         {
                             defaultLine = label->lexeme.line;
                         }
-                        else if (label->symbol != nullptr)
+                        for (const Symbol* value : type->symbol->values)
                         {
-                            m_addCase
-                                .with (number, m_symbols.at (label->symbol),
-                                       std::int64_t (label->lexeme.line))
-                                .run ();
+                            // a constant can stand for it
+                            std::string stored;
+                            if (findNumber (label, stored) && stored == value->number)
+                            {
+                                m_addCase
+                                    .with (number, m_symbols.at (value),
+                                           std::int64_t (label->lexeme.line))
+                                    .run ();
+                            }
                         }
                     }
                 }
@@ -660,19 +697,19 @@ namespace levain
             addUnproved ()
             {
                 Statement add (m_database, "INSERT INTO unproved VALUES (?,?,?,?,?)");
+                std::map<std::string, std::map<int, const Symbol*>> functions; // by their lines
+                for (const Symbol* function : m_program.functions)
+                {
+                    const Node* node = function->node;
+                    functions[node->tree->getPath ()][node->lexeme.line] = function;
+                }
                 for (const Diagnostic& check : m_program.unproved)
                 {
                     // the last function that starts before it
-                    const Symbol* function = nullptr;
-                    for (const Symbol* other : m_program.functions)
-                    {
-                        int line = other->node->lexeme.line;
-                        if (other->node->tree->getPath () == check.path && line <= check.line &&
-                            (function == nullptr || line > function->node->lexeme.line))
-                        {
-                            function = other;
-                        }
-                    }
+                    const std::map<int, const Symbol*>& lines = functions[check.path];
+                    auto after = lines.upper_bound (check.line);
+                    const Symbol* function =
+                        after == lines.begin () ? nullptr : std::prev (after)->second;
                     std::optional<std::int64_t> number;
                     if (function != nullptr)
                     {
@@ -705,8 +742,10 @@ namespace levain
         quoteJson (const std::string& text)
         {
             std::string result = "\"";
-            for (char c : text)
+            for (std::size_t i = 0; i < text.size ();)
             {
+                char c = text[i];
+                std::size_t length = getLength (text, i);
                 if (c == '"' || c == '\\')
                 {
                     result += std::string ("\\") + c;
@@ -715,6 +754,10 @@ namespace levain
                 {
                     result += "\\n";
                 }
+                else if (length == 0)
+                {
+                    result += "\\ufffd"; // no character of UTF-8
+                }
                 else if ((unsigned char)c < 32)
                 {
                     const char* digits = "0123456789abcdef";
@@ -722,8 +765,9 @@ namespace levain
                 }
                 else
                 {
-                    result += c;
+                    result += text.substr (i, length);
                 }
+                i += std::max (length, std::size_t (1));
             }
             return result + "\"";
         }
@@ -793,6 +837,14 @@ namespace levain
             explicit Reader (sqlite3* database)
                 : m_database (database)
             {
+                m_current = std::filesystem::current_path ();
+                m_directory = m_current;
+                Statement directory (database,
+                                     "SELECT value FROM facts_of_all WHERE name = 'directory'");
+                if (directory.next ())
+                {
+                    m_directory = directory.getText (0);
+                }
             }
 
             /** The symbols that a name can mean: its full name, or the end of it. */
@@ -846,7 +898,7 @@ namespace levain
                 entry.values = {{"name", name},
                                 {"kind", "module"},
                                 {"version", module.getText (1)},
-                                {"file", module.getText (2)},
+                                {"file", getPath (module.getText (2))},
                                 {"dependencies", dependencies}};
                 entry.text =
                     module.getText (2) + ": module " + name + " " + module.getText (1) + "\n";
@@ -880,9 +932,9 @@ namespace levain
                 {
                     Entry entry;
                     entry.values = {
-                        {"file", uses.getText (0)},   {"line", uses.getNumber (1)},
-                        {"user", uses.getText (2)},   {"does", uses.getText (3)},
-                        {"target", uses.getText (4)}, {"isTest", uses.getNumber (5) != 0}};
+                        {"file", getPath (uses.getText (0))}, {"line", uses.getNumber (1)},
+                        {"user", uses.getText (2)},           {"does", uses.getText (3)},
+                        {"target", uses.getText (4)},         {"isTest", uses.getNumber (5) != 0}};
                     entry.text = getPlace (uses) + uses.getText (2) + " " + uses.getText (3) + " " +
                                  uses.getText (4) + "\n";
                     result.push_back (entry);
@@ -904,7 +956,7 @@ namespace levain
                     std::string way = errors.getText (3);
                     entry.values = {{"error", errors.getText (2)},
                                     {"way", way},
-                                    {"file", errors.getText (0)},
+                                    {"file", getPath (errors.getText (0))},
                                     {"line", errors.getNumber (1)}};
                     entry.text = errors.getText (2) +
                                  (way.empty () ? " is raised here" : " comes from " + way) + "\n";
@@ -924,12 +976,12 @@ namespace levain
                 while (checks.next ())
                 {
                     Entry entry;
-                    entry.values = {{"file", checks.getText (0)},
+                    entry.values = {{"file", getPath (checks.getText (0))},
                                     {"line", checks.getNumber (1)},
                                     {"column", checks.getNumber (3)},
                                     {"function", checks.isNull (2) ? Value () : checks.getText (2)},
                                     {"message", checks.getText (4)}};
-                    entry.text = checks.getText (0) + ":" + checks.getText (1) + ":" +
+                    entry.text = getPath (checks.getText (0)) + ":" + checks.getText (1) + ":" +
                                  checks.getText (3) + ": " + checks.getText (4) + "\n";
                     result.push_back (entry);
                 }
@@ -968,7 +1020,7 @@ namespace levain
                         line = rows.getNumber (hasCase ? 4 : 5);
                     }
                     Entry entry;
-                    entry.values = {{"file", rows.getText (0)},
+                    entry.values = {{"file", getPath (rows.getText (0))},
                                     {"line", rows.getNumber (1)},
                                     {"function", rows.getText (2)},
                                     {"value", value},
@@ -994,12 +1046,13 @@ namespace levain
             std::vector<Entry>
             findImpact (std::int64_t id) const
             {
-                std::set<std::int64_t> known;
+                std::set<std::int64_t> known{id};
+                std::set<std::int64_t> starts;
                 std::vector<std::int64_t> current;
                 Statement parts (m_database, "SELECT id FROM symbols WHERE id = ?1 OR owner = ?1");
                 for (parts.with (id); parts.next ();)
                 {
-                    known.insert (parts.getNumber (0));
+                    starts.insert (parts.getNumber (0));
                     current.push_back (parts.getNumber (0));
                 }
                 std::vector<Entry> result;
@@ -1020,10 +1073,13 @@ namespace levain
                             {
                                 continue;
                             }
-                            next.push_back (user);
+                            if (starts.count (user) == 0)
+                            {
+                                next.push_back (user);
+                            }
                             describe.with (user).next ();
                             Entry& entry = entries[{describe.getText (0), describe.getNumber (1)}];
-                            entry.values = {{"file", describe.getText (0)},
+                            entry.values = {{"file", getPath (describe.getText (0))},
                                             {"line", describe.getNumber (1)},
                                             {"name", describe.getText (2)},
                                             {"kind", describe.getText (3)},
@@ -1050,13 +1106,25 @@ namespace levain
 
         private:
             sqlite3* m_database;
+            std::filesystem::path m_current;
+            std::filesystem::path m_directory; // where the paths in the database begin
 
-            /** The beginning of a line about a place. The path and the line are the first columns.
-             */
-            static std::string
-            getPlace (const Statement& row)
+            /** A path from the current directory. An old answer can be from another one. */
+            std::string
+            getPath (const std::string& path) const
             {
-                return row.getText (0) + ":" + row.getText (1) + ": ";
+                return m_directory == m_current ? path
+                                                : (m_directory / path)
+                                                      .lexically_normal ()
+                                                      .lexically_proximate (m_current)
+                                                      .string ();
+            }
+
+            /** The beginning of a line about a place, from the first two columns. */
+            std::string
+            getPlace (const Statement& row) const
+            {
+                return getPath (row.getText (0)) + ":" + row.getText (1) + ": ";
             }
 
             /** Symbols with all that is known about them. */
@@ -1074,7 +1142,7 @@ namespace levain
                     Entry entry;
                     entry.values = {{"name", rows.getText (2)},
                                     {"kind", rows.getText (3)},
-                                    {"file", rows.getText (0)},
+                                    {"file", getPath (rows.getText (0))},
                                     {"line", rows.getNumber (1)},
                                     {"isPublic", rows.getNumber (4) != 0},
                                     {"comment", rows.getText (5)},
@@ -1129,12 +1197,21 @@ namespace levain
         sqlite3_close (database);
     }
 
-    Database::Database (const std::filesystem::path& path)
+    Database::Database (const std::filesystem::path& path, bool isReadOnly)
     {
-        sqlite3* database = nullptr;
         std::string name = path.empty () ? ":memory:" : path.string ();
-        int result = sqlite3_open_v2 (name.c_str (), &database,
-                                      SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nullptr);
+        std::error_code error;
+        std::string journal = name + "-journal";
+        if (!path.empty () && !std::filesystem::exists (path, error) &&
+            std::filesystem::exists (journal, error))
+        {
+            // SQLite would remove it
+            throw std::runtime_error (journal + ": this belongs to no database; if nobody needs "
+                                                "it, remove it");
+        }
+        sqlite3* database = nullptr;
+        int flags = isReadOnly ? SQLITE_OPEN_READONLY : SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE;
+        int result = sqlite3_open_v2 (name.c_str (), &database, flags, nullptr);
         m_database.reset (database);
         if (result != SQLITE_OK)
         {
@@ -1143,32 +1220,37 @@ namespace levain
         sqlite3_busy_timeout (database, 10000); // another command may be writing
         try
         {
-            std::int64_t application = 0;
-            std::int64_t count = 0;
-            {
-                Statement query (database, "PRAGMA application_id");
-                application = query.next () ? query.getNumber (0) : 0;
-                Statement tables (database, "SELECT count (*) FROM sqlite_schema");
-                count = tables.next () ? tables.getNumber (0) : 0;
-            }
-            if (count != 0 && application != APPLICATION)
+            std::int64_t application = getPragma ("application_id");
+            Statement tables (database, "SELECT count (*) FROM sqlite_schema");
+            if (application != APPLICATION &&
+                (application != 0 || (tables.next () && tables.getNumber (0) != 0)))
             {
                 throw std::runtime_error ("it belongs to another program");
             }
         }
-        catch (const std::exception& error)
+        catch (const std::exception& mistake)
         {
-            throw std::runtime_error (name + ": this is not a database of levain (" +
-                                      error.what () + "); if nobody needs it, remove it");
+            int code = sqlite3_errcode (database);
+            bool isOther = code == SQLITE_OK || code == SQLITE_DONE || code == SQLITE_ROW ||
+                           code == SQLITE_NOTADB || code == SQLITE_CORRUPT;
+            throw std::runtime_error (isOther
+                                          ? name + ": this is not a database of levain (" +
+                                                mistake.what () + "); if nobody needs it, remove it"
+                                          : name + ": " + mistake.what ());
         }
+    }
+
+    std::int64_t
+    Database::getPragma (const std::string& name) const
+    {
+        Statement query (m_database.get (), ("PRAGMA " + name).c_str ());
+        return query.next () ? query.getNumber (0) : 0;
     }
 
     bool
     Database::isEmpty () const
     {
-        Statement tables (m_database.get (),
-                          "SELECT count (*) FROM sqlite_schema WHERE name = 'facts_of_all'");
-        return !tables.next () || tables.getNumber (0) == 0;
+        return getPragma ("user_version") != FORMAT; // or an older levain made it
     }
 
     bool
@@ -1189,41 +1271,54 @@ namespace levain
                       const std::string& stamp, bool hasProofs)
     {
         sqlite3* database = m_database.get ();
-        Transaction transaction (database, true);
-        if (isCurrent (stamp, hasProofs))
+        if (!hasProofs && isCurrent (stamp, false))
         {
-            return ""; // another command was faster, or nothing changed
+            return ""; // nothing changed, and what is there may even be proved
         }
+        Transaction transaction (database, true);
         std::map<std::string, std::set<std::string>> before; // the values of each enum
         if (!isEmpty ())
         {
-            // an older compiler can have made it, with other tables
-            Statement table (database, "SELECT count (*) FROM pragma_table_info ('symbols') "
-                                       "WHERE name IN ('id', 'name', 'kind', 'owner')");
-            if (table.next () && table.getNumber (0) == 4)
+            Statement values (database, "SELECT e.name, v.name FROM symbols v "
+                                        "JOIN symbols e ON e.id = v.owner WHERE v.kind = 'value'");
+            while (values.next ())
             {
-                Statement values (database, "SELECT e.name, v.name FROM symbols v "
-                                            "JOIN symbols e ON e.id = v.owner "
-                                            "WHERE v.kind = 'value'");
-                while (values.next ())
-                {
-                    before[values.getText (0)].insert (values.getText (1));
-                }
+                before[values.getText (0)].insert (values.getText (1));
             }
         }
-        for (const char* name : TABLE_NAMES)
+        std::vector<std::string> tables;
         {
-            execute (database, ("DROP TABLE IF EXISTS " + std::string (name)).c_str ());
+            Statement names (database, "SELECT name FROM sqlite_schema WHERE type = 'table' "
+                                       "AND name NOT LIKE 'sqlite!_%' ESCAPE '!'");
+            while (names.next ())
+            {
+                tables.push_back (names.getText (0));
+            }
+        }
+        for (const std::string& name : tables)
+        {
+            execute (database, ("DROP TABLE \"" + name + "\"").c_str ());
         }
         execute (database, TABLES);
         execute (database, ("PRAGMA application_id = " + std::to_string (APPLICATION)).c_str ());
-        Writer (database, program, hasProofs).write (modules);
+        execute (database, ("PRAGMA user_version = " + std::to_string (FORMAT)).c_str ());
         Statement add (database, "INSERT INTO facts_of_all VALUES (?,?)");
         add.with (std::string ("stamp"), stamp).run ();
         add.with (std::string ("hasProofs"), std::string (hasProofs ? "1" : "0")).run ();
+        add.with (std::string ("module"), program.getModule ()).run ();
+        add.with (std::string ("directory"), std::filesystem::current_path ().string ()).run ();
+        Writer (database, program, hasProofs).write (modules);
+        std::string notes = describeNewValues (program, before);
+        transaction.commit ();
+        return notes;
+    }
 
+    std::string
+    Database::describeNewValues (const Program& program,
+                                 const std::map<std::string, std::set<std::string>>& before) const
+    {
         std::string notes;
-        Reader reader (database);
+        Reader reader (m_database.get ());
         for (const Symbol* symbol : program.enums)
         {
             auto old = before.find (symbol->name);
@@ -1253,7 +1348,6 @@ namespace levain
                          ". Look at each 'switch' over it:\n" + switches;
             }
         }
-        transaction.commit ();
         return notes;
     }
 
@@ -1274,23 +1368,54 @@ namespace levain
         return question.kind == "module";
     }
 
-    bool
-    Database::answer (std::ostream& out, std::ostream& errors, const Question& question,
-                      bool isJson) const
+    Database::Answer
+    Database::answer (const Question& question, bool isJson,
+                      const std::optional<std::string>& stamp, bool hasProofs) const
     {
-        Transaction transaction (m_database.get (), false);
+        Answer result;
+        std::ostringstream out;
+        std::ostringstream errors;
+        {
+            // others can replace everything between two questions, but not within this block
+            Transaction transaction (m_database.get (), false);
+            result.isCurrent = !isEmpty () && (!stamp || isCurrent (*stamp, hasProofs));
+            result.isFound = result.isCurrent && find (out, errors, question, isJson);
+        }
+        result.text = out.str ();
+        result.errors = errors.str ();
+        return result;
+    }
+
+    bool
+    Database::find (std::ostream& out, std::ostream& errors, const Question& question,
+                    bool isJson) const
+    {
         Reader reader (m_database.get ());
         if (question.kind == "unproved")
         {
+            Statement proofs (m_database.get (),
+                              "SELECT value FROM facts_of_all WHERE name = 'hasProofs'");
+            if (!proofs.next () || proofs.getText (0) != "1")
+            {
+                errors << "levain: nothing was proved, so nobody knows\n";
+                return false;
+            }
             write (out, reader.findUnproved (), isJson, "everything is proved");
             return true;
         }
         if (question.kind == "module")
         {
-            std::optional<std::vector<Entry>> entries = reader.showModule (question.name);
+            std::string name = question.name;
+            Statement own (m_database.get (),
+                           "SELECT value FROM facts_of_all WHERE name = 'module'");
+            if (name.empty () && own.next ())
+            {
+                name = own.getText (0);
+            }
+            std::optional<std::vector<Entry>> entries = reader.showModule (name);
             if (!entries)
             {
-                errors << "levain: there is no module '" << question.name << "' in this program\n";
+                errors << "levain: there is no module '" << name << "' in this program\n";
                 return false;
             }
             write (out, *entries, isJson, "");

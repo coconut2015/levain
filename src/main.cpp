@@ -97,6 +97,7 @@ namespace
         bool isRelease = false;
         levain::Question question; // of 'query'
         bool isJson = false;
+        bool hasBuildOptions = false;
     };
 
     /** Whether there is an option that only 'levain test' has. */
@@ -117,6 +118,7 @@ namespace
             std::string word = argv[i];
             if (word == "-o" && i + 1 < argc)
             {
+                options.hasBuildOptions = true;
                 ++i;
                 options.output = argv[i];
             }
@@ -167,6 +169,7 @@ namespace
             else if (word == "--debug" || word == "--release")
             {
                 options.isRelease = word == "--release";
+                options.hasBuildOptions = true;
             }
             else if (word[0] == '-')
             {
@@ -185,7 +188,7 @@ namespace
             return words.size () <= 3 && levain::Database::isQuestion (options.question) &&
                    !(options.question.kind == "unproved" && !options.hasProofs) &&
                    !(words.size () == 3 && words[2].empty ()) && !options.isStrict &&
-                   options.output.empty () && !hasTestOptions (options);
+                   !options.hasBuildOptions && !hasTestOptions (options);
         }
         if (options.isJson || words.empty () || words.size () > 2 ||
             (options.isStrict && !options.hasProofs))
@@ -561,8 +564,10 @@ namespace
         std::filesystem::path build =
             std::filesystem::weakly_canonical (std::filesystem::absolute (module / "build"), error);
         std::filesystem::path inside = place.lexically_relative (build);
-        return inside == "." || (!inside.empty () && (*inside.begin () == "objects" ||
-                                                      *inside.begin () == "levain.db"));
+        // SQLite keeps files next to the database, such as levain.db-journal
+        return inside == "." ||
+               (!inside.empty () && (*inside.begin () == "objects" ||
+                                     inside.begin ()->string ().compare (0, 9, "levain.db") == 0));
     }
 
     /** The text of a file, or nothing if any part of it cannot be read. A stream would not tell. */
@@ -590,12 +595,8 @@ namespace
     getStamp (const Sources& sources, const std::deque<levain::SyntaxTree>& trees)
     {
         namespace fs = std::filesystem;
-        fs::path levain = levain::getExecutable ();
-        std::string text = std::string (LEVAIN_VERSION) + '\n' +
-                           std::to_string (fs::file_size (levain)) + '\n' +
-                           std::to_string (static_cast<long long> (
-                               fs::last_write_time (levain).time_since_epoch ().count ())) +
-                           '\n';
+        std::string text =
+            levain::getHash (readFile (levain::getExecutable ().string ()).value ()) + '\n';
         for (const levain::ModuleEntry& module : sources.modules)
         {
             text += module.name + '\n' + module.version + '\n' + module.path + '\n';
@@ -618,36 +619,52 @@ namespace
         return levain::getHash (text);
     }
 
-    /**
-     * Where a module keeps its database, 'build/levain.db' next to its file, or nothing if that
-     * does not work, as in a directory that cannot change.
-     */
-    std::filesystem::path
-    getDatabasePath (const std::filesystem::path& module)
+    /** Where a module keeps its database, and whether it can change there. */
+    struct DatabasePlace
+    {
+        std::filesystem::path path;
+        bool isWritable;
+    };
+
+    /** That is 'build/levain.db' next to its file. The directory is made if that works. */
+    DatabasePlace
+    getDatabasePlace (const std::filesystem::path& module)
     {
         std::error_code error;
         std::filesystem::path build = module / "build";
         std::filesystem::create_directory (build, error);
         std::filesystem::path path = build / "levain.db";
         bool isThere = std::filesystem::exists (path, error);
-        bool isUsable = access (build.c_str (), R_OK | W_OK | X_OK) == 0 &&
-                        (!isThere || access (path.c_str (), R_OK | W_OK) == 0);
-        return isUsable ? path : std::filesystem::path ();
+        return DatabasePlace{path, std::filesystem::is_directory (build, error) &&
+                                       access (build.c_str (), R_OK | W_OK | X_OK) == 0 &&
+                                       (!isThere || access (path.c_str (), R_OK | W_OK) == 0)};
     }
 
-    /** Whether the sources were right, so that the answer is what it is. */
-    bool isAnswered = false;
+    /** Opens the database of a module. Nothing if it is not there and cannot be made. */
+    std::optional<levain::Database>
+    openDatabase (const std::filesystem::path& module)
+    {
+        DatabasePlace place = getDatabasePlace (module);
+        std::error_code error;
+        std::optional<levain::Database> result;
+        if (place.isWritable || std::filesystem::exists (place.path, error))
+        {
+            result.emplace (place.path, !place.isWritable);
+            std::filesystem::path ignored = place.path.parent_path () / ".gitignore";
+            if (place.isWritable && !std::filesystem::exists (ignored, error))
+            {
+                std::ofstream (ignored) << "# levain can make this again\n/levain.db*\n";
+            }
+        }
+        return result;
+    }
 
     int
-    answer (const levain::Database& database, const Sources& sources, const Options& options)
+    write (const levain::Database::Answer& answer)
     {
-        isAnswered = true;
-        levain::Question question = options.question;
-        if (question.name.empty () && question.kind == "module")
-        {
-            question.name = sources.module;
-        }
-        return database.answer (std::cout, std::cerr, question, options.isJson) ? 0 : 1;
+        std::cout << answer.text;
+        std::cerr << answer.errors;
+        return answer.isFound ? 0 : 1;
     }
 
     /** Answers as well as possible if the sources have mistakes: with what was right before. */
@@ -655,46 +672,49 @@ namespace
     answerOld (const Options& options)
     {
         std::optional<std::filesystem::path> file = levain::findModuleFile (".");
-        std::filesystem::path path =
-            file ? getDatabasePath (file->parent_path ()) : std::filesystem::path ();
-        std::error_code error;
-        if (path.empty () || !std::filesystem::exists (path, error))
-        {
-            return;
-        }
-        levain::Database database (path);
-        if (!database.isEmpty ())
-        {
-            Sources sources;
-            sources.module = levain::readModule (*file, sources.diagnostics).name;
-            std::cerr
-                << "levain: because of these mistakes, this is the answer from before them:\n";
-            answer (database, sources, options);
-        }
-    }
-
-    /** Keeps what a check found out. That it cannot be kept is no mistake of the program. */
-    void
-    enter (const levain::Program& program, const Sources& sources,
-           const std::deque<levain::SyntaxTree>& trees, const Options& options)
-    {
-        std::filesystem::path path = sources.module.empty () ? std::filesystem::path ()
-                                                             : getDatabasePath (sources.directory);
-        if (path.empty ())
+        if (!file)
         {
             return;
         }
         try
         {
-            levain::Database database (path);
-            std::cerr << database.update (program, sources.modules, getStamp (sources, trees),
-                                          options.hasProofs);
+            std::optional<levain::Database> database = openDatabase (file->parent_path ());
+            if (!database)
+            {
+                return;
+            }
+            levain::Database::Answer answer =
+                database->answer (options.question, options.isJson, std::nullopt, false);
+            if (answer.isCurrent)
+            {
+                std::cerr << "levain: because of these mistakes, this is the answer from before "
+                             "them:\n";
+                write (answer);
+            }
         }
         catch (const std::exception& error)
         {
             std::cerr << "levain: note: " << error.what () << '\n';
         }
     }
+
+    /** Keeps what a check found out. That it cannot be kept is no mistake of the program. */
+    void
+    keep (levain::Database& database, const levain::Program& program, const Sources& sources,
+          const std::string& stamp, const Options& options)
+    {
+        try
+        {
+            std::cerr << database.update (program, sources.modules, stamp, options.hasProofs);
+        }
+        catch (const std::exception& error)
+        {
+            std::cerr << "levain: note: " << error.what () << '\n';
+        }
+    }
+
+    /** Whether the sources were right, so that the answer is what it is. */
+    bool isAnswered = false;
 
     int
     process (const Options& options)
@@ -737,11 +757,17 @@ namespace
         std::string stamp;
         if (command == "query")
         {
-            database.emplace (getDatabasePath (sources.directory));
+            database = openDatabase (sources.directory);
             stamp = getStamp (sources, trees);
-            if (database->isCurrent (stamp, options.hasProofs))
+            if (database)
             {
-                return answer (*database, sources, options);
+                levain::Database::Answer answer =
+                    database->answer (options.question, options.isJson, stamp, options.hasProofs);
+                if (answer.isCurrent)
+                {
+                    isAnswered = true;
+                    return write (answer);
+                }
             }
         }
 
@@ -785,12 +811,36 @@ namespace
         }
         if (command == "query")
         {
-            std::cerr << database->update (program, sources.modules, stamp, options.hasProofs);
-            return answer (*database, sources, options);
+            isAnswered = true;
+            if (database && getDatabasePlace (sources.directory).isWritable)
+            {
+                keep (*database, program, sources, stamp, options);
+                levain::Database::Answer answer =
+                    database->answer (options.question, options.isJson, stamp, options.hasProofs);
+                if (answer.isCurrent)
+                {
+                    return write (answer);
+                }
+            }
+            // it cannot be kept, or another command has replaced it already
+            levain::Database own ("");
+            own.update (program, sources.modules, stamp, options.hasProofs);
+            return write (own.answer (options.question, options.isJson, stamp, options.hasProofs));
         }
         if (command == "check")
         {
-            enter (program, sources, trees, options);
+            if (!sources.module.empty () && getDatabasePlace (sources.directory).isWritable)
+            {
+                try
+                {
+                    database = openDatabase (sources.directory);
+                    keep (*database, program, sources, getStamp (sources, trees), options);
+                }
+                catch (const std::exception& error)
+                {
+                    std::cerr << "levain: note: " << error.what () << '\n';
+                }
+            }
             return 0;
         }
 
@@ -827,7 +877,7 @@ namespace
             if (isForObjects || std::filesystem::is_directory (output, error))
             {
                 std::cerr << output << ": error: "
-                          << (isForObjects ? "levain keeps its objects there"
+                          << (isForObjects ? "levain keeps its own files there"
                                            : "this is a directory")
                           << "; write where to put the "
                           << "executable with -o\n";

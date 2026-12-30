@@ -232,15 +232,21 @@ src/Can.lev:27: paint:Can.refill changes paint:Can.level
 src/Can.lev:27: paint:Can.refill reads paint:Can.level
 src/Can.lev:34: paint:Can.drain changes paint:Can.level
 src/Can.lev:35: paint:Can.drain changes paint:Can.level
+src/Main.lev:31: paint:Main.main sets paint:Can.level
+test/CanTest.lev:10: paint:CanTest.runsOut sets paint:Can.level
 E2
 expect callers Can.uses <<'E2'
 src/Can.lev:22: paint:Can.take changes paint:Can.uses
 src/Can.lev:28: paint:Can.refill changes paint:Can.uses
+src/Main.lev:31: paint:Main.main sets paint:Can.uses
+test/CanTest.lev:10: paint:CanTest.runsOut sets paint:Can.uses
 E2
 expect callers Empty <<'E2'
-src/Can.lev:19: paint:Can.take makes paint:Empty
+src/Can.lev:19: paint:Can.take raises paint:Empty
+src/Can.lev:19: paint:Can.take sets paint:Empty.color
 src/Main.lev:36: paint:Main.main catches paint:Empty
 src/Main.lev:38: paint:Main.main reads paint:Empty.color
+test/CanTest.lev:7: paint:CanTest.runsOut names paint:Empty
 E2
 expect callers Can.refill <<'E2'
 nothing uses it
@@ -298,7 +304,11 @@ refuse 2 "usage" everything Can
 refuse 2 "usage" show ""
 refuse 2 "usage" show Can --only Can
 refuse 2 "usage" show Can --strict
-"$levain" check --json > "$work/output" 2>&1 && fail "'check' has no JSON"
+refuse 2 "usage" show Can --release
+refuse 2 "usage" show Can -o ""
+code=0
+"$levain" check --json > "$work/output" 2>&1 || code=$?
+[ "$code" -eq 2 ] && grep -q "usage" "$work/output" || fail "'check' has no JSON"
 
 # from another directory of the module, the paths begin there
 (cd src && "$levain" query errors Can.use --json) > "$work/output" 2>&1 || fail "it has an answer"
@@ -306,7 +316,7 @@ grep -q '"file": "../src/Empty.lev"' "$work/output" || fail "the path should beg
 
 # nothing is checked again as long as nothing changes, so no solver is needed
 "$levain" query show Can > "$work/output" 2>&1 || fail "it should have an answer"
-export LEVAIN_Z3=missing
+export LEVAIN_Z3="$work/missing"
 expect errors Main.main <<'E2'
 it raises no errors
 E2
@@ -340,21 +350,50 @@ echo "oops" >> src/Can.lev
 refuse 1 "src/Can.lev:43:1: error" errors Can.use
 grep -q "this is the answer from before" "$work/output" || fail "it should say that it is old"
 grep -q "paint:Empty comes from 'paint:Can.take'" "$work/output" || fail "it should answer"
+refuse 1 "nothing was proved" unproved
+(cd src && "$levain" query show Can.take) > "$work/output" 2>&1 && fail "there is a mistake"
+grep -q "^Can.lev:13: function paint:Can.take" "$work/output" || fail "the path should begin here"
+chmod a-w build build/levain.db
+refuse 1 "paint:Empty comes from 'paint:Can.take'" errors Can.use
+chmod u+w build build/levain.db
+# also if the module file is what is wrong
+cp module.toml "$work/module.toml"
+echo "bad = [" >> module.toml
+refuse 1 "^module.toml: module paint 1.0.0" module
+cp "$work/module.toml" module.toml
+echo "mine" > "$work/mine"
+cp build/levain.db "$work/levain.db"
+cp "$work/mine" build/levain.db
+refuse 1 "note: .*this is not a database of levain" errors Can.use
+cp "$work/levain.db" build/levain.db
+git -C "$work" init -q
+git -C "$work" status --short --untracked-files=all paint > "$work/output"
+grep -q "module.toml" "$work/output" && ! grep -q "levain.db" "$work/output" ||
+    fail "the database does not belong into version control"
 rm build/levain.db
 refuse 1 "src/Can.lev:43:1: error" errors Can.use
 grep -q "from before" "$work/output" && fail "there is no old answer"
 cp "$work/Can.lev" src/Can.lev
 
-# many at once
-for i in 1 2 3 4 5 6 7 8
+# many at once, which replace the database of each other
+processes=""
+for i in 1 2 3 4 5 6
 do
-    "$levain" query errors Can.use --no-proof > "$work/output$i" 2>&1 &
+    (cd src && "$levain" query errors Can.use --no-proof) > "$work/output$i" 2>&1 &
+    processes="$processes $!"
+    "$levain" query show Color.RED --no-proof > "$work/other$i" 2>&1 &
+    processes="$processes $!"
 done
-wait
-for i in 1 2 3 4 5 6 7 8
+for process in $processes
+do
+    wait "$process" || fail "each should have an answer"
+done
+for i in 1 2 3 4 5 6
 do
     [ "$(cat "$work/output$i")" = "paint:Empty comes from 'paint:Can.take'" ] ||
         { cat "$work/output$i"; exit 1; }
+    [ "$(head -1 "$work/other$i")" = "src/Color.lev:3: value paint:Color.RED" ] ||
+        { cat "$work/other$i"; exit 1; }
 done
 
 # the file of somebody else stays as it is
@@ -364,8 +403,164 @@ refuse 2 "this is not a database of levain" show Can
 grep -q "note: .*this is not a database of levain" "$work/output" || fail "it should say so"
 [ "$(cat build/levain.db)" = "mine" ] || fail "it should not change"
 rm build/levain.db
-"$levain" build --no-proof -o build/levain.db > "$work/output" 2>&1 && fail "the database is there"
-grep -q "write where to put" "$work/output" || fail "it should say so"
+echo "mine" > build/levain.db-journal
+"$levain" check --no-proof > "$work/output" 2>&1 || fail "the program has no mistake"
+grep -q "levain.db-journal: this belongs to no database" "$work/output" || fail "it should say so"
+[ "$(cat build/levain.db-journal)" = "mine" ] || fail "it should not change"
+rm build/levain.db-journal
+for name in levain.db levain.db-journal
+do
+    "$levain" build --no-proof -o "build/$name" > "$work/output" 2>&1 && fail "this is of the database"
+    grep -q "write where to put" "$work/output" || fail "it should say so"
+done
+if command -v sqlite3 > "$work/output"
+then
+    sqlite3 build/levain.db "PRAGMA application_id = 12345"
+    "$levain" check --no-proof > "$work/output" 2>&1 || fail "the program has no mistake"
+    grep -q "it belongs to another program" "$work/output" || fail "it should say so"
+    rm build/levain.db
+    # one of another version of levain is made again
+    sqlite3 build/levain.db "PRAGMA application_id = 0x4C65764E; CREATE TABLE facts_of_all (key TEXT)"
+    expect errors Main.main --no-proof <<'E2'
+it raises no errors
+E2
+fi
+
+# what is not written as one would expect
+mkdir -p "$work/odd/src"
+cd "$work/odd"
+cat > module.toml <<'E2'
+name = "odd"
+version = "1.0.0"
+E2
+cat > src/Kind.lev <<'E2'
+enum Kind : int32
+{
+    ONE = 1
+    TWO = 2
+}
+E2
+cat > src/Oops.lev <<'E2'
+@error
+class Oops
+{
+}
+E2
+cat > src/Holder.lev <<'E2'
+class Holder
+{
+    int64& value
+
+    void add ()
+    {
+        this.value += 1
+    }
+}
+E2
+cat > src/Part.lev <<'E2'
+class Part
+{
+    int64[] sizes
+}
+E2
+printf '/// \377 is no text.\n' > src/Box.lev
+cat >> src/Box.lev <<'E2'
+class Box
+{
+    int64[] items
+    int64 count
+    Part part
+
+    void inner ()
+    {
+        this.part.sizes[0] = 1
+    }
+
+    void addToAll ()
+    { // each of them
+        for (int64& item in this.items)
+        {
+            item += 1
+        }
+    }
+
+    void hold ()
+    {
+        Holder holder = Holder (value: &this.count)
+        holder.add ()
+    }
+}
+E2
+sed -i.old '1i\
+import odd:Holder\
+import odd:Part\
+
+' src/Box.lev
+rm src/Box.lev.old
+cat > src/Main.lev <<'E2'
+import odd:Kind
+import odd:Oops
+
+class Main
+{
+    static const Kind FIRST = Kind.ONE
+
+    static void again (const Oops error)
+        fails only Oops
+    {
+        fail error
+    }
+
+    static void look (const Kind kind)
+    {
+        switch (kind)
+        {
+            case Main.FIRST:
+                print (1)
+        }
+    }
+
+    static void main ()
+    {
+        print (Kind.fromNumber (1) == null)
+    }
+}
+E2
+expect switches Kind --no-proof <<'E2'
+src/Main.lev:16: odd:Main.look
+    ONE goes to line 18
+    TWO has no case, so nothing happens
+E2
+expect callers Box.items --no-proof <<'E2'
+src/Box.lev:18: odd:Box.addToAll changes odd:Box.items
+E2
+expect callers Box.count --no-proof <<'E2'
+src/Box.lev:26: odd:Box.hold changes odd:Box.count
+E2
+expect callers Box.part --no-proof <<'E2'
+src/Box.lev:13: odd:Box.inner changes odd:Box.part
+E2
+expect callers Oops --no-proof <<'E2'
+src/Main.lev:8: odd:Main.again names odd:Oops
+src/Main.lev:9: odd:Main.again names odd:Oops
+src/Main.lev:11: odd:Main.again raises odd:Oops
+E2
+expect callers Kind --no-proof <<'E2'
+src/Main.lev:6: odd:Main.FIRST names odd:Kind
+src/Main.lev:6: odd:Main.FIRST reads odd:Kind.ONE
+src/Main.lev:14: odd:Main.look names odd:Kind
+src/Main.lev:25: odd:Main.main names odd:Kind
+E2
+expect impact Box --no-proof <<'E2'
+src/Box.lev:11: function odd:Box.inner uses it
+src/Box.lev:16: function odd:Box.addToAll uses it
+src/Box.lev:24: function odd:Box.hold uses it
+E2
+"$levain" query show Box.addToAll --no-proof > "$work/output" 2>&1 || fail "it should have an answer"
+grep -q "for" "$work/output" && fail "this is the body"
+"$levain" query show Box --json --no-proof > "$work/output" 2>&1 || fail "it should have an answer"
+grep -q '"comment": "\\ufffd is no text."' "$work/output" || fail "this would be no JSON"
+cd "$work/paint"
 
 # it works without a place for the database
 rm -rf build
@@ -375,5 +570,5 @@ paint:Empty comes from 'paint:Can.take'
 E2
 "$levain" check --no-proof > "$work/output" 2>&1 || fail "the program has no mistake"
 chmod u+w .
-[ -e build ] && fail "nothing should be there"
+[ "$(id -u)" -ne 0 ] && [ -e build ] && fail "nothing should be there"
 exit 0
