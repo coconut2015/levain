@@ -162,7 +162,7 @@ namespace levain
                     requireUsedImports ();
                 }
                 findUsedInterfaces ();
-                m_program.removeUnused (SYSTEM_MODULE); // 'sort' can be another function
+                m_program.keepOnly (findUsedTrees ()); // 'sort' can be another function
             }
 
         private:
@@ -2047,6 +2047,10 @@ namespace levain
                     }
                     return result; // it fits, since its type is checked
                 }
+                if (node->kind == NodeKind::Character)
+                {
+                    return *getCharacter (op);
+                }
                 if (node->kind == NodeKind::Unary && op == "-")
                 {
                     result = -compute (node->firstChild);
@@ -2115,6 +2119,46 @@ namespace levain
                 }
                 m_used.emplace (node->tree, found->second);
                 return found->second;
+            }
+
+            /** All files but those of the module 'system' that nothing needs after all. */
+            std::set<const SyntaxTree*>
+            findUsedTrees () const
+            {
+                std::set<const SyntaxTree*> used;
+                std::vector<const SyntaxTree*> open;
+                for (const SyntaxTree* tree : m_program.getTrees ())
+                {
+                    bool isCalled = std::any_of (
+                        m_program.functions.begin (), m_program.functions.end (),
+                        [&] (const Symbol* function) { return function->node->tree == tree; });
+                    bool isCharacters =
+                        tree->getName () == std::string (SYSTEM_MODULE) + ":Characters";
+                    bool isArrays = tree->getName () == std::string (SYSTEM_MODULE) + ":Arrays";
+                    if (tree->getModule () != SYSTEM_MODULE || (isArrays && isCalled) ||
+                        (isCharacters && m_usesCharacters))
+                    {
+                        open.push_back (tree);
+                    }
+                }
+                while (!open.empty ())
+                {
+                    const SyntaxTree* tree = open.back ();
+                    open.pop_back ();
+                    if (!used.insert (tree).second)
+                    {
+                        continue;
+                    }
+                    for (const Node* node = tree->getRoot ()->firstChild;
+                         node != nullptr && node->kind == NodeKind::Import; node = node->next)
+                    {
+                        if (node->symbol != nullptr)
+                        {
+                            open.push_back (node->symbol->node->tree);
+                        }
+                    }
+                }
+                return used;
             }
 
             /** What to import so that a file knows a name, for a message. */
@@ -6573,7 +6617,7 @@ namespace levain
                     return isSearch ? inferSearch (node) : inferArrayChange (node, name);
                 }
                 if (type == m_str && name == "characterAt" &&
-                    node->tree->getModule () == SYSTEM_MODULE)
+                    node->tree->getName () == std::string (SYSTEM_MODULE) + ":Characters")
                 {
                     setCallee (node, m_builtins[name], object);
                     requireNoMarks (node);
@@ -6613,6 +6657,8 @@ namespace levain
             }
 
             /** Calls a function of system:Arrays for an array, as in 'values.sort (less)'. */
+            bool m_usesCharacters = false;
+
             /** Calls a function of the module 'system' for a text, as in text.chars (). */
             const Type*
             inferTextCall (Node* node, const std::string& name)
@@ -6622,6 +6668,7 @@ namespace levain
                 Symbol* function =
                     m_fullNames.at (std::string (SYSTEM_MODULE) + ":Characters")->members.at (name);
                 requireCount (node, name, countChildren (node) - 1, 0);
+                m_usesCharacters = true;
                 text->next = nullptr;
                 callee->next = text;
                 node->lastChild = text;

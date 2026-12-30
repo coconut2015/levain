@@ -1,0 +1,32 @@
+// An object of a class that others can inherit from is in memory of its own.
+
+interface Shape
+{
+    const int64 size () const
+        never fails
+}
+
+class Square : Shape
+{
+    const int64 side
+
+    const int64 size () const
+    {
+        return this.side
+    }
+}
+
+class Main
+{
+    @noAlloc
+    static const int64 getSide ()
+    {
+        const Square square = Square (2)
+        return square.side
+    }
+
+    static void main ()
+    {
+        print (Main.getSide ())
+    }
+}

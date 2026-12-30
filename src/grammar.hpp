@@ -424,6 +424,10 @@ namespace levain
         badCharacter ()
         {
             Lexeme lexeme = take ();
+            if (lexeme.text == "'")
+            {
+                fail (lexeme, "this character does not end on its line");
+            }
             fail (lexeme, "unexpected character '" + std::string (lexeme.text) + "'");
         }
 
@@ -2045,12 +2049,19 @@ namespace levain
         }
 
         [[cookcc::rule (primary, "CHARACTER")]]
+        [[cookcc::rule (type_argument, "CHARACTER")]]
         Node*
         character (Lexeme text)
         {
             if (!getCharacter (text.text).has_value ())
             {
-                fail (text, "this is not one character; a text is written with \"");
+                std::string_view inside = text.text.substr (1, text.text.size () - 2);
+                fail (text, inside.substr (0, 3) == "\\u{"
+                                ? "there is no character with this number"
+                            : inside.substr (0, 1) == "\\"
+                                ? "a character after a '\\' is n, t, \\, ' or \", or u{...} with its number"
+                            : inside.size () == 1 && (inside[0] < 0x20 || inside[0] == 0x7f) && inside[0] >= 0 ? "write '\\t', or '\\u{...}' with the number of this character"
+                                                  : "this is not one character; a text is written with \"");
             }
             return node (NodeKind::Character, text);
         }

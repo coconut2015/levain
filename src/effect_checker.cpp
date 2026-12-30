@@ -888,6 +888,10 @@ namespace levain
                         (!isCapped && (name == "append" || name == "appendAll" ||
                                        name == "insert" || name == "resize"));
         }
+        if (isCallOf (node, SymbolKind::Class))
+        {
+            allocates = node->symbol->isOpen; // it is in an lv::Box
+        }
         if (getCalled (node) != nullptr)
         {
             allocates = getCalled (node)->allocates;

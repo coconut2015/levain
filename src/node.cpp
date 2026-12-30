@@ -106,6 +106,10 @@ namespace levain
         {
             return std::nullopt;
         }
+        if (byteAt (0) < 0x20 || byteAt (0) == 0x7f)
+        {
+            return std::nullopt; // nobody can see it
+        }
         std::uint32_t number = size == 1 ? byteAt (0) : byteAt (0) & (0x7f >> size);
         for (std::size_t i = 1; i < size; ++i)
         {

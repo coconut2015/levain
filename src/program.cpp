@@ -163,24 +163,18 @@ namespace levain
     }
 
     void
-    Program::removeUnused (const std::string& module)
+    Program::keepOnly (const std::set<const SyntaxTree*>& used)
     {
-        auto isOf = [&] (const Symbol* symbol)
+        for (std::vector<Symbol*>* symbols : {&classes, &functions, &templates})
         {
-            return symbol->node->tree->getModule () == module;
-        };
-        if (std::any_of (functions.begin (), functions.end (), isOf))
-        {
-            return;
-        }
-        for (std::vector<Symbol*>* symbols : {&classes, &templates})
-        {
-            symbols->erase (std::remove_if (symbols->begin (), symbols->end (), isOf),
+            symbols->erase (std::remove_if (symbols->begin (), symbols->end (),
+                                            [&] (const Symbol* symbol)
+                                            { return used.count (symbol->node->tree) == 0; }),
                             symbols->end ());
         }
         m_trees.erase (std::remove_if (m_trees.begin (), m_trees.end (),
                                        [&] (const SyntaxTree* tree)
-                                       { return tree->getModule () == module; }),
+                                       { return used.count (tree) == 0; }),
                        m_trees.end ());
     }
 
@@ -288,17 +282,32 @@ namespace levain
         std::size_t arrow = getOffset (lambda->node);
         // there is nothing but types and names in front of the arrow
         std::size_t begin = arrow;
-        int depth = 0;
-        do
+        std::vector<std::size_t> open;
+        std::size_t position = getOffset (lambda->enclosing->node);
+        while (position < arrow) // forwards, since a comment only shows where it starts
         {
-            --begin;
-            depth += source[begin] == ')' ? 1 : source[begin] == '(' ? -1 : 0;
-        } while (begin > 0 && (depth > 0 || source[begin] != '('));
+            std::size_t next = skipText (source, position);
+            if (next != position)
+            {
+                position = next;
+                continue;
+            }
+            if (source[position] == '(')
+            {
+                open.push_back (position);
+            }
+            else if (source[position] == ')' && !open.empty ())
+            {
+                begin = open.back ();
+                open.pop_back ();
+            }
+            ++position;
+        }
+        int depth = 0;
         // it is an argument, so it ends with a ',' or the ')' of the call; those of types come
         // before
         std::size_t last = getLastOffset (lambda->node->lastChild);
         std::size_t end = arrow;
-        depth = 0;
         while (end < source.size ())
         {
             std::size_t next = skipText (source, end);

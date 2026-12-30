@@ -402,8 +402,8 @@ namespace levain
         /** The text of a lambda in one line. */
         static std::string getLambdaText (const Symbol* lambda);
 
-        /** Leaves out a file, if nothing that the program does comes from it. */
-        void removeUnused (const std::string& module);
+        /** Leaves out all other files, and what is in them. */
+        void keepOnly (const std::set<const SyntaxTree*>& used);
 
         /** Constants in the order of the source. */
         std::vector<Symbol*> constants;

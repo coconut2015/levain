@@ -1,0 +1,1 @@
+box_allocation.lev:24:31: error: this allocates memory, which is not allowed here

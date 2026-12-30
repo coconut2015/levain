@@ -1,0 +1,8 @@
+// This is not how a character is written.
+class Main
+{
+    static void main ()
+    {
+        print ('	')
+    }
+}

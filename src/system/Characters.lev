@@ -4,7 +4,8 @@ import system:Iterator
 ///
 /// Only this file knows 'text.characterAt (position)', which reads the 1 to 4 bytes of one character. A text is always
 /// UTF-8, so there is one wherever another one ends.
-public class Characters : Iterator<char>
+@implements (Iterator<char>)
+public class Characters
 {
     const String text
     int64 position
