@@ -1348,6 +1348,8 @@ for (const Clickable item in items)
 - For a call through the interface, the rules of virtual functions in section 4 hold: the prover uses only the
   written contract, and an object is never cut off.
 - If a class only has `@implements` and is used as a `Clickable`, the error says to write it after the `:`.
+- An error class cannot have one after the `:`, since an error is only caught by its own class.
+- If a function of an interface returns another interface, the result in such a class needs that one after its `:` too.
 
 ### Iterators
 
@@ -1642,7 +1644,7 @@ has its own tables, so its parser has to show it again before any program is cha
 6. **Modules**, steps 3 to 8 of [modules.md](modules.md). A program in a single file can have several classes until
    then and after.
 7. **Inheritance** (done)
-8. **Templates** (done for types and constants), `T[SIZE]` (done), lambdas (done), `sort` and the like (done), interfaces with `@implements` (done), then those after a `:`, iterators with `text.chars ()`, and `Closeable`
+8. **Templates** (done for types and constants), `T[SIZE]` (done), lambdas (done), `sort` and the like (done), interfaces with `@implements` and after a `:` (done), then iterators with `text.chars ()`, and `Closeable`
 9. **Libraries**, steps 9 and 10 of [modules.md](modules.md), since they need the tables of virtual functions
 10. **Constants computed by the compiler, and `if const`**
 11. **Processing annotations**, with a design of its own, and the calculator as the test

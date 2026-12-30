@@ -1355,6 +1355,34 @@ namespace lv
         virtual Object* copyTo (Context& context) const = 0;
     };
 
+    /** What each interface starts with. It has no data, and is a part of an object. */
+    class Interface
+    {
+    public:
+        Interface () = default;
+        Interface (const Interface&) = delete;
+        Interface& operator= (const Interface&) = delete;
+        virtual ~Interface () = default;
+
+        /** The whole object that has this interface. */
+        virtual const Object& getObject () const = 0;
+    };
+
+    /** The object that something is, or that it is only a part of. */
+    template <class T>
+    const Object&
+    wholeOf (const T& value)
+    {
+        if constexpr (std::is_base_of<Object, T>::value)
+        {
+            return value;
+        }
+        else
+        {
+            return value.getObject ();
+        }
+    }
+
     /**
      * Keeps an object that can be one of any class which inherits from T. Names for the same object
      * share it, which only happens where nobody can change it.
@@ -1458,7 +1486,7 @@ namespace lv
         const void*
         getStart () const
         {
-            return static_cast<const Object*> (m_object); // where every object begins
+            return &wholeOf (*m_object); // where every object begins
         }
     };
 
@@ -1518,12 +1546,20 @@ namespace lv
     // Copies of a value and everything that it points to
     ////////////////////////////////////////////////////////////////////////////
 
+    /** Whether objects of a class are only made in memory of their own. */
+    template <class T>
+    constexpr bool IS_WHOLE =
+        std::is_base_of<Object, T>::value || std::is_base_of<Interface, T>::value;
+
     template <class T>
     Slice<T> copy (Context& context, const Slice<T>& slice);
 
     template <class T> Slice<T> copy (Context& context, Slice<T>&& slice);
 
     template <class T> Box<T> copy (Context& context, const Box<T>& value);
+
+    template <class T>
+    std::enable_if_t<IS_WHOLE<T>, Box<T>> copy (Context& context, const T& value);
 
     template <class T> Capped<T> copy (Context& context, const Capped<T>& values);
 
@@ -1541,18 +1577,26 @@ namespace lv
     copy (Context& context, const Box<T>& value)
     {
         const T& object = *value;
-        return Box<T>::take (static_cast<T*> (object.copyTo (context)));
+        return copy (context, object);
     }
 
     template <class T>
-    std::enable_if_t<std::is_base_of<Object, T>::value, Box<T>>
+    std::enable_if_t<IS_WHOLE<T>, Box<T>>
     copy (Context& context, const T& value)
     {
-        return Box<T>::take (static_cast<T*> (value.copyTo (context)));
+        Object* object = wholeOf (value).copyTo (context);
+        if constexpr (std::is_base_of<Object, T>::value)
+        {
+            return Box<T>::take (static_cast<T*> (object));
+        }
+        else
+        {
+            return Box<T>::take (dynamic_cast<T*> (object)); // only that finds an interface
+        }
     }
 
     template <class T>
-    std::enable_if_t<!std::is_base_of<Object, T>::value, T>
+    std::enable_if_t<!IS_WHOLE<T>, T>
     copy (Context& context, const T& value)
     {
         if constexpr (std::is_arithmetic<T>::value || IsFloat<T>::value)

@@ -1,0 +1,48 @@
+/// The function behind an interface changes the same singleton.
+class Global
+{
+    int64 count
+    int64[] names
+
+    @singleton
+    static Global& get ()
+        never fails
+    {
+        return Global (count: 0, names: [1])
+    }
+}
+
+interface Task
+{
+    void run ()
+        never fails
+}
+
+class Counting : Task
+{
+    void run ()
+    {
+        Global.get ().count = 5
+        Global.get ().names.append (2)
+    }
+}
+
+class Main
+{
+    static const int64 look (const Global one, Task task)
+        never fails
+    {
+        task.run ()
+        return one.count
+    }
+
+    static void main ()
+    {
+        Task task = Counting ()
+        const int64[] values = [1]
+        const int64 before = Global.get ().count
+        task.run ()
+        const int64 seen = Main.look (one: Global.get (), &task)
+        print (seen, values.length, before, Global.get ().count)
+    }
+}

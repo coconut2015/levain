@@ -22,7 +22,6 @@ critical sections, ``char`` and ``StringBuilder``, tasks, files and a standard l
 - A lambda cannot be in a contract.
 - There is no function yet that says which of two texts comes first. ``<`` is only for numbers, since the order of texts
   depends on upper and lower case, the locale and more.
-- An interface cannot be the type of a variable, a parameter or an element yet.
 - A ``T[SIZE]`` cannot have objects of classes with ``virtual`` functions.
 - A ``T[]`` that a function returns has to be copied before it can change, or be kept for the caller.
 - An override cannot call the function that it replaces, and a class with ``virtual`` functions cannot have

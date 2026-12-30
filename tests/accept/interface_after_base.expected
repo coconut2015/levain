@@ -1,0 +1,15 @@
+File
+  Class Button
+    TypeName Widget
+    Annotations
+      Doc /// What is after the ':' of a class.
+      Annotation implements virtual
+        TypeName Clickable
+        TypeName Items
+          TypeName int64
+    Field size const
+      Annotations
+      TypeName int64
+  Class Plain
+    TypeName Clickable
+    Annotations

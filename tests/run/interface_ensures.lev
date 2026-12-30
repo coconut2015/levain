@@ -1,0 +1,73 @@
+/// An abstract class has the interface, and one of its heirs breaks what that ensures.
+interface Shape
+{
+    const int64 getArea (const int64 scale) const
+        requires scale > 0
+        ensures result >= scale
+        never fails
+
+    void grow (const int64 by)
+        requires by > 0
+        ensures this.getArea (1) >= 1
+        never fails
+}
+
+interface Extra
+{
+    const int64 getArea (const int64 scale) const
+}
+
+class Base : Shape
+{
+    int64 size
+
+    virtual const int64 getArea (const int64 scale) const = 0
+        never fails
+
+    virtual void grow (const int64 by)
+    {
+        this.size = by
+    }
+}
+
+class Good : Base
+{
+    override const int64 getArea (const int64 scale) const
+    {
+        return scale
+    }
+}
+
+class Bad : Base
+{
+    override const int64 getArea (const int64 scale) const
+    {
+        return 0
+    }
+}
+
+class Main
+{
+    static const int64 measure (const Shape shape, const int64 scale)
+    {
+        return shape.getArea (scale)
+    }
+
+    static const int64 safe (const Shape shape)
+        ensures result >= 5
+    {
+        return shape.getArea (5)
+    }
+
+    static void main ()
+    {
+        Shape good = Good (1)
+        good.grow (2)
+        print (Main.safe (good), Main.measure (shape: good, scale: 3))
+        const Shape? nobody = null
+        const Shape?[] some = [Good (3), null]
+        print (nobody == null, some.length)
+        const Shape other = Bad (1)
+        print (Main.measure (shape: other, scale: 3))
+    }
+}

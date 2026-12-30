@@ -1,0 +1,3 @@
+interface_memory.lev:26:22: error: this value is released at the end of its context, before 'all'; use 'promote' to keep it
+interface_memory.lev:28:20: error: this copies an object, so write 'copy (...)'
+interface_memory.lev:31:31: error: this copies an object, so write 'copy (...)'

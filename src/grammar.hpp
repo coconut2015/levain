@@ -700,14 +700,13 @@ namespace levain
             return name;
         }
 
-        [[cookcc::rule (base_class, "':' type_name ',' type_names", args = 4)]]
+        // the base class and interfaces, or only interfaces
+        [[cookcc::rule (base_class, "':' type_name ',' type_names", args = (2, 4))]]
         Node*
-        baseClasses (Node* names)
+        baseClasses (Node* first, Node* others)
         {
-            fail (names->firstChild->lexeme,
-                  "a class has one base class at most, and interfaces after it are not supported "
-                  "yet; write them as '@implements (" +
-                      std::string (names->firstChild->lexeme.text) + ")' above the class");
+            first->next = others->firstChild; // classDeclaration () takes them apart
+            return first;
         }
 
         [[cookcc::rule (declaration, "prefix modifiers CLASS TYPE base_class NEWLINE "
@@ -727,6 +726,21 @@ namespace levain
                 {
                     addThis (member, name);
                 }
+            }
+            if (base != nullptr && base->next != nullptr)
+            {
+                Node* first = std::exchange (base->next, nullptr);
+                Lexeme word = at (first->lexeme);
+                word.text = "implements";
+                Node* others = node (NodeKind::Annotation, word);
+                others->isVirtual = true;
+                while (first != nullptr)
+                {
+                    Node* next = std::exchange (first->next, nullptr);
+                    add (others, first);
+                    first = next;
+                }
+                add (prefix, others);
             }
             Node* result = adopt (node (NodeKind::Class, name, {prefix}), members);
             result->declaredType = base;

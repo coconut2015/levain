@@ -1,0 +1,37 @@
+/// A call through an interface can keep whatever it gets.
+interface Labeled
+{
+    void setLabel (const String label)
+        never fails
+}
+
+class Box : Labeled
+{
+    String label
+
+    void setLabel (const String label)
+    {
+        this.label = label
+    }
+}
+
+/// This one keeps nothing, but nobody knows that.
+class Deaf : Labeled
+{
+    void setLabel (const String label)
+    {
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        Labeled box = Deaf ()
+        @context
+        {
+            box.setLabel (String.concat ("b", "c"))
+        }
+        box.setLabel ("x")
+    }
+}

@@ -1,0 +1,5 @@
+interface Inner
+{
+    const int64 getSize () const
+        never fails
+}

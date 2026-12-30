@@ -1,0 +1,1 @@
+interface_keeps_memory.lev:33:13: error: 'Labeled.setLabel' can keep memory of this context in 'box', which is there for longer; call it after the '@context' block

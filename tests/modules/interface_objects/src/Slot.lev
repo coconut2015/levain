@@ -1,0 +1,24 @@
+import interfaceObjects:Holder
+import lists:Ranked
+
+template <T>
+class Slot : Ranked, Holder<T>
+{
+    const T value
+    int64 rank
+
+    const T& getValue () const
+    {
+        return this.value
+    }
+
+    const int64 getRank () const
+    {
+        return this.rank > 0 ? this.rank : 0
+    }
+
+    void moveTo (const int64 rank)
+    {
+        this.rank = rank
+    }
+}

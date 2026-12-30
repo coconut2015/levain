@@ -1,0 +1,4 @@
+interface_calls.lev:19:17: error: 'Box.getWeight' returns a value and changes no argument, so its callers count on it to do nothing else, and it cannot print
+interface_calls.lev:29:15: error: 'Main.measure' can fail with any error, through 'Sized.getSize'
+interface_calls.lev:31:22: error: 'Sized.getSize' can fail with any error; write 'try' before it, or catch the error
+interface_calls.lev:36:21: error: 'Main.measure' can fail, so give its result a name on its own line first

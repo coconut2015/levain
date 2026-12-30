@@ -1,0 +1,35 @@
+/// Objects of which only an interface is known, in the wrong context or with two names.
+interface Labeled
+{
+    void setLabel (const String label)
+        never fails
+}
+
+class Box : Labeled
+{
+    String label
+
+    void setLabel (const String label)
+    {
+        this.label = label
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        Labeled[] all = [Box ("a")]
+        Labeled? last = null
+        @context
+        {
+            all[0] = Box ("d")
+            const Labeled inner = Box (String.concat ("e", "f"))
+            last = inner
+        }
+        print (all.length, last != null)
+        const Labeled first = all[0]
+        all[0].setLabel ("g")
+        print (first == first)
+    }
+}

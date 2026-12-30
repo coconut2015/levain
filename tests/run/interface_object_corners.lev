@@ -1,0 +1,182 @@
+/// Interfaces with types, for heirs, and in the results of other interfaces.
+interface Named
+{
+    const String getName () const
+        never fails
+}
+
+template <T>
+interface Items : Named
+{
+    const int64 getCount () const
+        ensures result >= 0
+        never fails
+
+    const T& getItem (const int64 index) const
+        requires index >= 0 and index < this.getCount ()
+        never fails
+
+    void addItem (const T item)
+        ensures this.getCount () >= 0
+        never fails
+}
+
+interface Printed : Named
+{
+    void show () const
+        never fails
+}
+
+interface Source
+{
+    Items<int64> getItems () const
+        never fails
+
+    String& getTitle ()
+        never fails
+}
+
+template <T>
+class Bag : Items<T>, Printed
+{
+    T[max] items
+
+    const String getName () const
+    {
+        return "bag"
+    }
+
+    const int64 getCount () const
+    {
+        return this.items.length
+    }
+
+    const T& getItem (const int64 index) const
+    {
+        return this.items[index]
+    }
+
+    void addItem (const T item)
+    {
+        this.items.append (item)
+    }
+
+    void show () const
+    {
+        print (this.getName (), this.items.length)
+    }
+}
+
+class Base : Printed
+{
+    int64 uses
+
+    virtual const String getName () const
+        never fails
+    {
+        return "base"
+    }
+
+    void show () const
+    {
+        print ("shows", this.getName ())
+    }
+
+    void use ()
+        requires this.uses < 100
+    {
+        ++this.uses
+    }
+}
+
+class Heir : Base, Source, Named
+{
+    String title
+
+    override const String getName () const
+    {
+        return String.concat ("heir ", this.title)
+    }
+
+    Bag<int64> getItems () const
+    {
+        int64[max] items = array (max: 4)
+        items.append (this.uses)
+        return Bag<int64> (copy (items))
+    }
+
+    String& getTitle ()
+    {
+        return &this.title
+    }
+}
+
+class Last : Heir
+{
+    override const String getName () const
+    {
+        return "last"
+    }
+}
+
+class Group : Printed
+{
+    const Printed[] parts
+
+    const String getName () const
+    {
+        return "group"
+    }
+
+    void show () const
+    {
+        for (const Printed part in this.parts)
+        {
+            part.show ()
+        }
+    }
+}
+
+class Main
+{
+    static void fill (Items<int64> items)
+    {
+        for (int64 i = 0; i < 3; ++i)
+        {
+            items.addItem (i * i)
+        }
+    }
+
+    static void rename (Source source)
+    {
+        source.getTitle () = "new"
+    }
+
+    static const String nameOf (const Named named)
+    {
+        return named.getName ()
+    }
+
+    static void main ()
+    {
+        Items<int64> items = Bag<int64> (array (max: 10))
+        Main.fill (&items)
+        print (items.getCount (), items.getItem (2), Main.nameOf (items))
+        Source source = Heir (uses: 5, title: "old")
+        Main.rename (&source)
+        print (source.getItems ().getItem (0), source.getItems ().getName ())
+        const Base[] bases = [Base (1), Heir (uses: 2, title: "x"), Last (uses: 3, title: "y")]
+        for (const Base base in bases)
+        {
+            print (Main.nameOf (base))
+        }
+        const Printed group = Group ([Last (uses: 3, title: "y"), Group ([Bag<String> (array (max: 1))])])
+        group.show ()
+        Named[] names = [Base (1), Last (uses: 3, title: "y"), Bag<int64> (array (max: 1))]
+        names.sort ((const Named a, const Named b) => a.getName ().byteLength < b.getName ().byteLength)
+        for (const Named named in names)
+        {
+            print (named.getName ())
+        }
+    }
+}

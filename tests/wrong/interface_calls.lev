@@ -1,0 +1,38 @@
+/// What a call through an interface can do counts, and not what its classes do.
+interface Sized
+{
+    const int64 getSize () const
+
+    const int64 getWeight () const
+        never fails
+}
+
+class Box : Sized
+{
+    const int64 size
+
+    const int64 getSize () const
+    {
+        return this.size
+    }
+
+    const int64 getWeight () const
+    {
+        print ("weighed")
+        return 1
+    }
+}
+
+class Main
+{
+    static const int64 measure (const Sized sized)
+        never fails
+    {
+        return sized.getSize ()
+    }
+
+    static void main ()
+    {
+        print (Main.measure (Box (1)))
+    }
+}

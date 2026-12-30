@@ -1,0 +1,9 @@
+/// What is after the ':' of a class.
+class Button : Widget, Clickable, Items<int64>
+{
+    const int64 size
+}
+
+class Plain : Clickable
+{
+}

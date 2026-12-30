@@ -1,0 +1,7 @@
+interface_after_base.lev:25:23: error: 'Base' is no interface; a class has one base class at most, and it comes first
+interface_after_base.lev:29:24: error: 'Closed' is no interface; a class has one base class at most, and it comes first
+interface_after_base.lev:33:22: error: 'Sized' is there twice
+interface_after_base.lev:43:14: error: 'Other' is there twice
+interface_after_base.lev:49:16: error: an error is only known by its own class, so write '@implements (Other)'
+interface_after_base.lev:53:18: error: 'Closed' has no 'virtual' function, so nothing inherits from it; use a field of this type
+interface_after_base.lev:57:23: error: there is no type named 'Missing'

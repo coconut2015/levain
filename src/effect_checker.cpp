@@ -62,9 +62,16 @@ namespace levain
                         isNew = isNew || count != function->singletons.size () ||
                                 changes != function->changesSingletons;
                         function->changesSingletons = changes;
+                        if (function->overridden != nullptr)
+                        {
+                            isNew = addTo (function->overridden, function) || isNew;
+                        }
+                        for (Symbol* other : function->callers)
+                        {
+                            isNew = addTo (other, function) || isNew;
+                        }
                         if (function->isVirtual)
                         {
-                            isNew = addToReplaced (function) || isNew;
                             continue;
                         }
                         Errors errors;
@@ -208,15 +215,11 @@ namespace levain
                 return allowed;
             }
 
-            /** Whoever calls the function that is replaced can come here too. */
+            /** Whoever calls a function that is replaced, or one of an interface, comes here too.
+             */
             static bool
-            addToReplaced (const Symbol* function)
+            addTo (Symbol* other, const Symbol* function)
             {
-                Symbol* other = function->overridden;
-                if (other == nullptr)
-                {
-                    return false;
-                }
                 std::size_t count = other->singletons.size ();
                 other->singletons.insert (function->singletons.begin (),
                                           function->singletons.end ());

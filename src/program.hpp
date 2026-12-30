@@ -202,6 +202,8 @@ namespace levain
         bool isAbstract = false;             // and have to, since it has no body
         Symbol* overridden = nullptr;        // the function of the base class that it replaces
         bool isPromised = false;             // an interface asks for it
+        /** The functions of interfaces that call this one, if only the interface is known. */
+        std::vector<Symbol*> callers;
         bool isSingleton = false;    // it makes the one object of the whole program
         Symbol* singleton = nullptr; // the variable for that object
         /** The singletons that it uses, also through other functions. */
@@ -219,6 +221,12 @@ namespace levain
         bool isInterface = false;
         /** The interfaces that it has itself, without those of its base class and of these. */
         std::vector<Symbol*> interfaces;
+        /** Those of them whose name can stand for an object of this class. */
+        std::vector<Symbol*> open;
+        /** Whether values can have this interface as their type, so that it is in the C++ too. */
+        bool isUsed = false;
+        /** For each function of these interfaces, also of theirs, the one of this class. */
+        std::vector<std::pair<Symbol*, Symbol*>> entries;
         /** Whether others can inherit from it. Then its objects have a piece of memory each. */
         bool isOpen = false;
 
@@ -456,7 +464,10 @@ namespace levain
     /** The same for an object that may be missing. */
     bool canBeOpen (const Type* type);
 
-    /** Whether a type is a class that inherits from another one, or that class itself. */
+    /**
+     * Whether an object of a type can have another one as its type too: that of a base class, or of
+     * an interface after the ':'.
+     */
     bool isA (const Type* type, const Type* base);
 
     /**

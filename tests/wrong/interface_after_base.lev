@@ -1,0 +1,59 @@
+/// What cannot be after the ':' of a class.
+interface Sized
+{
+    const int64 getSize () const
+}
+
+interface Other
+{
+}
+
+class Base
+{
+    const int64 size
+
+    virtual const int64 getSize () const
+    {
+        return this.size
+    }
+}
+
+class Closed : Other
+{
+}
+
+class Second : Sized, Base
+{
+}
+
+class TwoBases : Base, Closed
+{
+}
+
+class Twice : Sized, Sized
+{
+    const int64 size
+
+    const int64 getSize () const
+    {
+        return this.size
+    }
+}
+
+@implements (Other)
+class Both : Other
+{
+}
+
+@error
+class Broken : Other
+{
+}
+
+class OfClosed : Closed
+{
+}
+
+class Unknown : Base, Missing
+{
+}

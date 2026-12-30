@@ -1,0 +1,1 @@
+interface_object_faults.lev:36:15: error: 'Main.guess' could stop with a fault: 'Sized.getSize' can be replaced, and does not say 'never faults'
