@@ -134,7 +134,10 @@ namespace levain
     /** The exceptions that a piece of code can throw, and the way that each takes. */
     typedef std::map<Thrown, std::string> Exceptions;
 
-    /** Adds some, unless they are there already. */
+    /**
+     * Adds some, unless they are there already. There is only one open entry for each class, so
+     * there are never many.
+     */
     bool addThrown (Exceptions& exceptions, const Thrown& thrown, const std::string& way);
 
     /** What a 'catch' for a class gets of some exceptions, and what gets past it. */

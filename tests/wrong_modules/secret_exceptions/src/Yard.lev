@@ -63,6 +63,20 @@ public class Yard
         }
     }
 
+    /// Another module cannot throw the secret one, so the 'catch' never runs.
+    public static void isFineToo (const Gate gate)
+        throws only BankException
+    {
+        try
+        {
+            gate.open ()
+        }
+        catch (const SecretException exception)
+        {
+            throw exception
+        }
+    }
+
     /// It could throw each BankException anyway, and the secret one still counts.
     public static void both (const Gate gate, const bool isSecret)
         throws only BankException

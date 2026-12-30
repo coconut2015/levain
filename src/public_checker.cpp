@@ -481,7 +481,7 @@ namespace levain
             {
                 for (const auto& [exception, way] : function->exceptionsNow)
                 {
-                    if (!isAnyException (exception.symbol) && !isPublic (exception.symbol))
+                    if (!exception.isOpen && !isPublic (exception.symbol))
                     {
                         report (function->node, what + exception.symbol->name +
                                                     "', which is not public" +
@@ -540,7 +540,10 @@ namespace levain
                                 std::none_of (function->exceptionsNow.begin (),
                                               function->exceptionsNow.end (),
                                               [&] (const auto& entry)
-                                              { return entry.first.symbol == exception->symbol; }))
+                                              {
+                                                  return !entry.first.isOpen &&
+                                                         entry.first.symbol == exception->symbol;
+                                              }))
                             {
                                 report (exception, "'" + exception->symbol->name +
                                                        "' is not public, and this function is");

@@ -1107,6 +1107,28 @@ namespace levain
                 return false;
             }
         }
+        for (auto other = exceptions.begin (); thrown.isOpen && other != exceptions.end (); ++other)
+        {
+            if (other->first.isOpen && other->first.symbol == thrown.symbol)
+            {
+                // two for the same class are one, without what both are without
+                Thrown both{thrown.symbol, true, {}};
+                for (const Symbol* left : thrown.without)
+                {
+                    for (const Symbol* right : other->first.without)
+                    {
+                        if (isA (left, right) || isA (right, left))
+                        {
+                            both.without.insert (isA (left, right) ? left : right);
+                        }
+                    }
+                }
+                std::string first = other->second;
+                exceptions.erase (other);
+                exceptions.emplace (both, first);
+                return true;
+            }
+        }
         exceptions.emplace (thrown, way);
         return true;
     }

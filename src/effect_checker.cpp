@@ -186,8 +186,8 @@ namespace levain
             bool
             add (Exceptions& exceptions, const Thrown& thrown, const std::string& way) const
             {
-                return m_isNow ? exceptions.emplace (thrown, way).second
-                               : addThrown (exceptions, thrown, way);
+                return m_isNow && !thrown.isOpen ? exceptions.emplace (thrown, way).second
+                                                 : addThrown (exceptions, thrown, way);
             }
 
             bool
@@ -201,20 +201,27 @@ namespace levain
                 return isNew;
             }
 
-            /** Whether another module can replace a function, also in a public class that inherits
-             * it. */
+            /** Whether another module can use a class, or a class that inherits from it. */
+            bool
+            isKnownOutside (const Symbol* base) const
+            {
+                return std::any_of (m_program.classes.begin (), m_program.classes.end (),
+                                    [&] (const Symbol* symbol)
+                                    { return symbol->node->isPublic && isA (symbol, base); });
+            }
+
+            /** Whether another module can replace a function, also in a class that inherits it. */
             bool
             isReplaceableOutside (const Symbol* function) const
             {
-                const Symbol* owner = function->owner;
-                return function->isVirtual && (function->node->isPublic || owner->isInterface) &&
-                       std::any_of (m_program.classes.begin (), m_program.classes.end (),
-                                    [&] (const Symbol* symbol)
-                                    { return symbol->node->isPublic && isA (symbol, owner); });
+                return function->isVirtual &&
+                       (function->node->isPublic || function->owner->isInterface) &&
+                       isKnownOutside (function->owner);
             }
 
             /**
-             * Finds what each function can throw in the program as it is. That is only for secrets:
+             * Finds what each function can throw in the program as it is. An open entry is for what
+             * another module can throw, which is never a secret. That is only for secrets:
              * what others know about a function that somebody can replace is what is written.
              */
             void
@@ -504,7 +511,8 @@ namespace levain
                 Exceptions rest;
                 for (const auto& [thrown, way] : exceptions)
                 {
-                    if (std::optional<Thrown> own = getCaught (thrown, handler))
+                    std::optional<Thrown> own = getCaught (thrown, handler);
+                    if (own && !(m_isNow && own->isOpen && !isKnownOutside (own->symbol)))
                     {
                         add (caught, *own, way);
                     }
