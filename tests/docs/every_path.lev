@@ -9,6 +9,11 @@ class AccountClosed
 {
 }
 
+@exception
+class AccountFull
+{
+}
+
 // [result]
 enum Payment
 {
@@ -22,24 +27,21 @@ class Account
     int64 balance
     const bool isClosed
 
-    invariant this.balance >= 0
+    invariant this.balance >= 0 and this.balance <= 1_000_000_000
 
     void take (const int64 amount)
         requires amount > 0
         throws only NoMoney
     {
-        if (this.balance < amount)
-        {
-            throw NoMoney (amount - this.balance)
-        }
+        try this.requireMoney (amount)
         this.balance -= amount
     }
 
     void put (const int64 amount)
         requires amount > 0
-        throws only AccountClosed
+        throws only AccountClosed, AccountFull
     {
-        try this.requireOpen ()
+        try this.requireRoom (amount)
         this.balance += amount
     }
 
@@ -58,27 +60,51 @@ class Account
     }
     // [returned end]
 
-    // [open]
-    void requireOpen () const
-        throws only AccountClosed
+    // [room]
+    void requireRoom (const int64 amount) const
+        requires amount > 0
+        throws only AccountClosed, AccountFull
         ensures not this.isClosed
+        ensures amount <= 1_000_000_000 - this.balance
     {
         if (this.isClosed)
         {
             throw AccountClosed ()
         }
+        if (amount > 1_000_000_000 - this.balance)
+        {
+            throw AccountFull ()
+        }
     }
-    // [open end]
 
-    // [known]
-    void putInOpen (const int64 amount)
+    void add (const int64 amount)
         requires amount > 0
         requires not this.isClosed
+        requires amount <= 1_000_000_000 - this.balance
         never throws
     {
         this.balance += amount
     }
-    // [known end]
+    // [room end]
+
+    void requireMoney (const int64 amount) const
+        requires amount > 0
+        throws only NoMoney
+        ensures amount <= this.balance
+    {
+        if (this.balance < amount)
+        {
+            throw NoMoney (amount - this.balance)
+        }
+    }
+
+    void remove (const int64 amount)
+        requires amount > 0
+        requires amount <= this.balance
+        never throws
+    {
+        this.balance -= amount
+    }
 }
 
 class Bank
@@ -86,7 +112,7 @@ class Bank
     // [wrong]
     static void transfer (Account payer, Account receiver, const int64 amount)
         requires amount > 0
-        throws only NoMoney, AccountClosed
+        throws only NoMoney, AccountClosed, AccountFull
     {
         try payer.take (amount)
         try receiver.put (amount)
@@ -94,50 +120,68 @@ class Bank
     // [wrong end]
 
     // [right]
-    static void transferSafely (Account payer, Account receiver, const int64 amount)
+    static void transferChecked (Account payer, Account receiver, const int64 amount)
         requires amount > 0
-        throws only NoMoney, AccountClosed
+        throws only NoMoney, AccountClosed, AccountFull
     {
-        try receiver.requireOpen ()
-        try payer.take (amount)
-        receiver.putInOpen (amount)
+        try payer.requireMoney (amount)
+        try receiver.requireRoom (amount)
+        payer.remove (amount)
+        receiver.add (amount)
     }
     // [right end]
 }
 
 class EveryPath
 {
-    static void show (const bool isSafe)
+    static void show (const bool isChecked, const int64 money, const int64 other, const bool isClosed)
+        requires money >= 0 and money <= 1_000_000_000
+        requires other >= 0 and other <= 1_000_000_000
     {
-        Account ada = Account (balance: 5, isClosed: false)
-        Account bob = Account (balance: 0, isClosed: true)
+        Account ada = Account (balance: money, isClosed: false)
+        Account bob = Account (balance: other, isClosed: isClosed)
         try
         {
-            if (isSafe)
+            if (isChecked)
             {
-                Bank.transferSafely (payer: &ada, receiver: &bob, amount: 3)
+                Bank.transferChecked (payer: &ada, receiver: &bob, amount: 3)
             }
             else
             {
                 Bank.transfer (payer: &ada, receiver: &bob, amount: 3)
             }
+            print ("done", ada.balance, bob.balance)
         }
         catch (const NoMoney exception)
         {
-            print ("missing", exception.missing)
+            print ("missing", exception.missing, "left", ada.balance, bob.balance)
         }
         catch (const AccountClosed)
         {
             print ("closed", ada.balance, bob.balance)
         }
+        catch (const AccountFull)
+        {
+            print ("full", ada.balance, bob.balance)
+        }
     }
 
     static void main ()
     {
-        EveryPath.show (false)
-        EveryPath.show (true)
+        for (int64 round = 0; round < 2; round++)
+        {
+            const bool isChecked = round == 1
+            EveryPath.show (isChecked: isChecked, money: 5, other: 0, isClosed: false)
+            EveryPath.show (isChecked: isChecked, money: 5, other: 0, isClosed: true)
+            EveryPath.show (isChecked: isChecked, money: 0, other: 0, isClosed: true)
+            EveryPath.show (isChecked: isChecked, money: 5, other: 999_999_999, isClosed: false)
+        }
         Account eve = Account (balance: 5, isClosed: false)
         const Payment payment = eve.tryToTake (7)
-        print (payment == Payment.NO_MONEY, eve.balance)
+        if (payment == Payment.NO_MONEY)
+        {
+            check (eve.balance == 5)
+            print ("not taken", eve.balance)
+        }
     }
 }

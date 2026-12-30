@@ -4,8 +4,8 @@ Every Path Counts
 A call can end in three ways: with its result, with an **exception**, or with an **error**. :doc:`exceptions` shows how to
 write them. This page is about what they mean for the code around them, and lists the errors.
 
-An exception is a result code that nobody can forget
-----------------------------------------------------
+An exception has the same paths as a result code
+------------------------------------------------
 
 In C, a function that can fail returns a code, and each caller has to look at it:
 
@@ -34,32 +34,34 @@ place where the function can end. So each one needs the same thought as an ``if 
 second call throws, and the payer has already lost the money. In C, the question would be at the second ``return``. Here it is
 at the second ``try``.
 
-This is the same function with that path in mind. What can fail comes first, and what changes something comes last:
+This is the function with that path in mind. All that can fail comes first, in the same order as before, and what changes
+something comes last:
 
 .. literalinclude:: ../../tests/docs/every_path.lev
    :start-after: // [right]
    :end-before: // [right end]
    :dedent: 4
 
-The last call has no ``try``, since it cannot throw. It relies on what ``requireOpen`` ensures:
+The last two calls have no ``try``, since they cannot throw. They rely on what the first two ensure:
 
 .. literalinclude:: ../../tests/docs/every_path.lev
-   :start-after: // [open]
-   :end-before: // [known end]
+   :start-after: // [room]
+   :end-before: // [room end]
    :dedent: 4
+
+The order is a decision too. If ``requireRoom`` came first, somebody without money would learn that the other account is
+closed.
 
 An error is a path too
 ----------------------
 
 An error can end a function at each place that has a check, and most of these places show nothing: ``a + b`` can be too large,
-and ``values[i]`` may not be there. ``levain check`` lists those that it cannot prove. For the function above, it says:
+and ``values[i]`` may not be there. Without ``requireRoom``, the money could be taken before the sum turns out to be too large.
+``levain check`` lists the checks that it cannot prove. Here there are none left. With ``never errors`` in the contract, the
+compiler makes sure that it stays so.
 
-.. code-block:: text
-
-   every_path.lev:79:22: note: not proved: the result of '+' fits into int64
-
-So one path is left: the money is taken, and then the sum is too large. A limit for the balance, checked before the first
-change, would close it.
+``never errors`` is about the checks in the code. Memory that is used up can still end the function, also between the two
+changes. It is also only shown with proofs: ``--no-proof`` says that it did not look.
 
 An error usually ends the program, and then nobody sees what is half done. But the ``finally`` blocks and each ``close ()``
 still run, and what is outside of the program stays as it is: a file that is half written, or a message that is sent.
@@ -77,16 +79,19 @@ These questions are the same for a result code, an exception and an error:
      - What helps
    * - Is something half changed?
      - Do first what can fail, and change things afterwards. An :ref:`invariant <class-invariants>` has to hold when an
-       exception leaves the object. If it does not hold after an error, nobody can use the object any more.
+       exception leaves the object. If an error has left it in the middle of a change, its functions cannot be called any
+       more. Its fields can still be read, and ``close ()`` still runs, so it has to cope with such an object.
    * - Is everything closed?
      - The compiler calls ``close ()`` on each path. See :doc:`closing`.
    * - Does something have to be undone?
-     - ``finally`` runs on each path.
+     - ``finally`` runs on each path, also when all went well or nothing had changed yet. So it has to know what was done,
+       and undoing can fail too. Doing first what can fail is easier.
    * - What does the caller know now?
      - ``ensures`` is only about a normal return. After an exception, the caller knows only what the function cannot have
-       changed.
+       changed before it threw.
    * - Can the path be left out?
-     - ``never throws`` and ``never errors`` make the compiler show that there is none.
+     - ``never throws`` makes the compiler show that no exception gets out, and ``never errors`` that no check can fail.
+       Neither says anything about memory.
 
 **The compiler finds the paths, and people decide what is right on them.** It lists the exceptions of a function and where
 they come from, and it proves or checks each contract on the way. That a payer should keep the money if something fails is
@@ -98,7 +103,8 @@ The errors, and what makes them
 -------------------------------
 
 **Nobody throws an error. A check that fails makes it.** Some checks are written by somebody, and the compiler adds the
-others where an operation can fail. If a check is proved, it is left out, and that path is gone.
+others where an operation can fail. If a check is proved, it cannot fail, and that path is gone. The compiler then leaves it
+out where that changes nothing else.
 
 .. list-table::
    :header-rows: 1
@@ -114,19 +120,34 @@ others where an operation can fail. If a check is proved, it is left out, and th
      - A ``requires``, ``ensures`` or ``invariant`` that does not hold
      - ``this does not hold: requires n < 10``
    * - Index
-     - ``values[i]`` or a character of a text that is not there
+     - ``values[i]`` that is not there
      - ``there is no such element: index 7, length 2``
    * -
-     - ``values.slice (...)`` that goes too far
+     - ``text[i]`` that is not there
+     - ``there is no such byte``, with the index and the length
+   * -
+     - A range that goes too far, as in ``values.slice (...)`` or ``values.removeRange (...)``
      - ``there are no such elements: from 1 to 7, length 2``
    * -
      - A ``T[max]`` that is full
      - ``the array has no room for this: length 1, largest length 1``
+   * -
+     - ``removeLast ()`` of an array without elements
+     - ``the array is empty``
+   * -
+     - A negative length, as in ``array (...)`` or ``reserve (...)``
+     - ``an array cannot have a negative length``
+   * -
+     - ``truncate (...)`` to more than there is, or to a negative length
+     - ``'truncate' cannot make an array longer or negative``
+   * -
+     - ``setMaxLength (...)`` with less than the length
+     - ``'setMaxLength' cannot make an array shorter``
    * - Arithmetic
-     - A result that is too large or too small
+     - ``+``, ``-`` or ``*`` of integers with a result that is too large or too small
      - ``the result of '+' does not fit``
    * -
-     - ``/`` or ``%`` with 0
+     - ``/`` or ``%`` of integers with 0
      - ``division by zero``
    * -
      - A conversion such as ``int8 (300)``
@@ -134,6 +155,12 @@ others where an operation can fail. If a check is proved, it is left out, and th
    * -
      - ``<<`` or ``>>`` with a number of bits that is negative or too large
      - ``there are not so many bits to shift``
+   * -
+     - ``char (n)`` with a number that no character has
+     - ``there is no character with this number``
+   * - Same element
+     - One element for two parameters that change
+     - ``the same element is changed through two parameters``
    * - Broken object
      - A call on an object that an earlier error has left in the middle of a change
      - ``an error has left this object in the middle of a change: Box``
@@ -144,7 +171,9 @@ others where an operation can fail. If a check is proved, it is left out, and th
      - A computer that has no memory left
      - ``out of memory``
 
-The last two kinds are found by the runtime alone, and no condition in the program shows them.
+The last two kinds are found by the runtime alone, and no condition in the program shows them. Calculations with floating
+point numbers make no errors: ``1.0 / 0.0`` is infinite. The runtime also has a check for texts that are not UTF-8, which
+no program should ever see.
 
 A result or an exception?
 -------------------------
@@ -166,21 +195,23 @@ What a program expects can also be a result, and both are fine. Whoever writes t
    * - Good if
      - the caller nearly always deals with it right there
      - it often has to go further up, or the function has another result
-   * - Forgotten?
-     - No. A result that is not used does not compile, and neither does a ``T?`` that nobody has compared with ``null``.
-     - No. A call without ``try`` does not compile.
+   * - Can it be overlooked?
+     - The result has to go somewhere, and a ``T?`` has to be compared with ``null`` before its value is used. But nobody has to
+       look at it. ``const Payment payment = account.tryToTake (7)`` compiles, and so does ignoring ``payment``.
+     - A call that can throw needs a ``try`` in front of it or around it, and without a ``catch`` it ends the function.
    * - What is known afterwards
      - What ``ensures`` says about each result
-     - Only what the function cannot have changed
+     - What the function cannot have changed before it threw
 
-A result says more to the prover for now: here the caller knows that nothing was taken. Both have the same paths, and a
-reviewer asks the same questions about them. An error is not a part of this choice, since only a check makes one.
+So a result is easier to ignore, and going on after a payment that failed is the mistake to look for. Both have the same
+paths, and a reviewer asks the same questions about them. An error is not a part of this choice, since only a check makes
+one.
 
 Exception or error?
 -------------------
 
 **Can a program that has no mistakes get there?** Then it is an exception, and the caller has to say what happens. Otherwise
-it is an error.
+it is an error. Memory that is used up is the one error that needs no mistake.
 
 .. list-table::
    :header-rows: 1
