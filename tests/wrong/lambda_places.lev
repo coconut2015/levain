@@ -1,0 +1,17 @@
+/// No other class and no test runner could hand over a function.
+class Base
+{
+    virtual const int64 use (const int64 (const int64) change) const
+    {
+        return change (1)
+    }
+}
+
+class Main
+{
+    @test
+    static void check (const int64 (const int64) change)
+    {
+        print (change (1))
+    }
+}

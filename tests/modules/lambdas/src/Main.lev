@@ -1,0 +1,21 @@
+import lambdas:Secret
+import lists:Pick
+
+/// Lambdas for functions of another module, with classes that only this module knows.
+class Main
+{
+    static const int64 limit ()
+    {
+        return 4
+    }
+
+    static void main ()
+    {
+        const Secret[] secrets = [Secret (1), Secret (5), Secret (9)]
+        const Secret border = Secret (Main.limit ())
+        print (Pick.count (secrets, (const Secret secret) => secret.isOver (border)))
+        print (Pick.countOthers (secrets, test: (const Secret secret) => secret.value > border.value))
+        const int64 chosen = Pick.apply (7, isRight: (const int64 value) => value > 5)
+        print (chosen)
+    }
+}

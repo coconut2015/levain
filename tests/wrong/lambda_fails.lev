@@ -1,0 +1,28 @@
+/// Nobody writes 'try' for a lambda, so it cannot fail.
+@error
+class Bad
+{
+    const int64 code
+}
+
+class Main
+{
+    static const int64 risky (const int64 value)
+    {
+        if (value > 3)
+        {
+            fail Bad (value)
+        }
+        return value
+    }
+
+    static const int64 apply (const int64 (const int64) change)
+    {
+        return change (1)
+    }
+
+    static void main ()
+    {
+        print (Main.apply ((const int64 a) => Main.risky (a)))
+    }
+}

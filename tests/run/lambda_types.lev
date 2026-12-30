@@ -1,0 +1,40 @@
+/// What the types of a template are if they follow from lambdas.
+class Main
+{
+    template <T>
+    static const T add (const T () make, const T other)
+    {
+        return make () + other
+    }
+
+    template <T>
+    static const T choose (const T? () first, const T () second)
+    {
+        const T? found = first ()
+        return found != null ? found : second ()
+    }
+
+    template <T, const int64 SIZE>
+    static const int64 countAll (T[SIZE] () make)
+    {
+        return make ().length + SIZE
+    }
+
+    template <T>
+    static const T getSecond (T[2] () make)
+    {
+        const T[2] values = make ()
+        return values[1]
+    }
+
+    static void main ()
+    {
+        const int32 small = 2_000_000_000
+        print (Main.add (() => small, 5))
+        print (Main.add (() => 1, 2.5))
+        print (Main.choose (first: () => null, second: () => 3))
+        print (Main.choose (first: () => "a", second: () => "b"))
+        print (Main.countAll (() => [1, 2, 3]))
+        print (Main.getSecond (() => ["x", "y"]))
+    }
+}

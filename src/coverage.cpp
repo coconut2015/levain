@@ -123,6 +123,11 @@ namespace levain
         getName (const Symbol* function)
         {
             std::string name (function->node->lexeme.text);
+            if (function->enclosing != nullptr)
+            {
+                return getName (function->enclosing) +
+                       function->name.substr (function->name.rfind ('.'));
+            }
             const Symbol* owner = function->owner;
             if (function->node->instance == nullptr)
             {

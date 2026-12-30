@@ -1,0 +1,38 @@
+/// Functions that take lambdas from other modules.
+public class Pick
+{
+    template <T>
+    public static const int64 count (const T[] values, const bool (const T) test)
+        ensures result >= 0
+    {
+        int64 found = 0
+        for (int64 i = 0; i < values.length; ++i)
+            invariant found >= 0 and found <= i
+        {
+            if (test (values[i]))
+            {
+                ++found
+            }
+        }
+        return found
+    }
+
+    /// The only one that the lambda chooses, or the first one.
+    public static const int64 apply (const int64 value, const bool (const int64) isRight)
+        ensures isRight (value) ? result == value : result == 0
+    {
+        return isRight (value) ? value : 0
+    }
+
+    /// With a lambda of its own, that uses what only this module knows.
+    template <T>
+    public static const int64 countOthers (const T[] values, const bool (const T) test)
+    {
+        return Pick.count (values, (const T value) => Pick.isOther (test (value)))
+    }
+
+    static const bool isOther (const bool value)
+    {
+        return not value
+    }
+}

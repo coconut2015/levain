@@ -1,0 +1,71 @@
+class Account
+{
+    const String owner
+    const int64 balance
+}
+
+class Lists
+{
+    // [function]
+    template <T>
+    static const int64 findLargest (const T[] values, const bool (const T, const T) less)
+        requires values.length > 0
+        ensures result >= 0 and result < values.length
+    {
+        int64 largest = 0
+        for (int64 i = 1; i < values.length; ++i)
+            invariant largest >= 0 and largest < values.length
+        {
+            if (less (values[largest], values[i]))
+            {
+                largest = i
+            }
+        }
+        return largest
+    }
+    // [function end]
+
+    // [change]
+    template <T, U>
+    static U[] change (const T[] values, U (const T) convert)
+    {
+        U[] results = []
+        for (const T value in values)
+        {
+            results.append (convert (value))
+        }
+        return results
+    }
+    // [change end]
+
+    // [hand on]
+    template <T>
+    static const int64 findSmallest (const T[] values, const bool (const T, const T) less)
+        requires values.length > 0
+        ensures result >= 0 and result < values.length
+    {
+        return Lists.findLargest (values, (const T a, const T b) => less (b, a))
+    }
+    // [hand on end]
+}
+
+class Main
+{
+    static void main ()
+    {
+        const Account[] accounts = [Account ("Ann", 40), Account ("Bob", 70)]
+        // [use]
+        const int64 richest = Lists.findLargest (accounts,
+            less: (const Account a, const Account b) => a.balance < b.balance)
+        print (accounts[richest].owner)
+        // [use end]
+        // [around]
+        const String ending = "!"
+        const String[] names = Lists.change (accounts,
+            (const Account account) => String.concat (account.owner, ending))
+        // [around end]
+        print (names[1])
+        print (Lists.findSmallest (accounts,
+            less: (const Account a, const Account b) => a.balance < b.balance))
+    }
+}

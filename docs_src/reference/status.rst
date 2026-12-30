@@ -3,7 +3,7 @@ Status
 
 What works is described in the guide. This is what does not work yet.
 
-**Parsed, but not supported:** lambdas, ``@asm``, ``@parallel``, ``@simd``,
+**Parsed, but not supported:** ``@asm``, ``@parallel``, ``@simd``,
 ``@when``, ``@config`` and annotations of libraries. The compiler says so when it finds
 one.
 
@@ -19,6 +19,7 @@ critical sections, ``char`` and ``StringBuilder``, interfaces, tasks, files and 
 - An element of an array can only change through a variable or a field,
   as in ``values[i].name = x`` and ``this.values[i] = x``, and not when it holds arrays itself, unless its class
   has ``virtual`` functions.
+- A lambda cannot be in a contract, and arrays have no ``sort`` yet.
 - A ``T[SIZE]`` cannot have objects of classes with ``virtual`` functions.
 - A ``T[]`` that a function returns has to be copied before it can change, or be kept for the caller.
 - An override cannot call the function that it replaces, and a class with ``virtual`` functions cannot have

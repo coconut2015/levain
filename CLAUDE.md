@@ -47,6 +47,9 @@ is now. This file has what they do not: the rules for changes, and where the lan
   parameters allow, and each body is compared with what the replaced ones say.
 - **A template is only checked with its types.** `Program::templates` has the ones without, whose nodes mean nothing
   yet. Each instance has nodes of its own, and is in `classes` or `functions` like all others.
+- **A lambda is a function of its own** (`Symbol::enclosing`), and what it uses are parameters that cannot change
+  (`Symbol::isCaptured`). A function that takes lambdas is an instance for each of them, so nothing after the type
+  checker knows lambdas.
 - **New memory only goes into an object of the current context.** `Symbol::keepsMemory` says which parameters can get
   some, and the type checker looks at each call.
 - The parser uses `ecs` tables: the compressed ones of CookCC 1.0 make parsers from cookcc-cpp loop
@@ -81,8 +84,8 @@ Singletons are done too, but for closing them, which comes with `Closeable`, and
 So are modules with `import`, `public` and dependencies with `path`,
 tests with `@test`, `check` and `levain test`, also with coverage, debug builds that compile only what changed,
 the database with `levain query`, kept proofs, dependencies from Git, inheritance, templates with types and
-constants, and `T[SIZE]`. Next are
-the other parts of step 8 of `design/syntax.md`: lambdas, interfaces, iterators
+constants, `T[SIZE]`, and lambdas. Next are
+the other parts of step 8 of `design/syntax.md`: array functions that take lambdas, interfaces, iterators
 and `Closeable`.
 
 After them:

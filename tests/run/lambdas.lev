@@ -1,0 +1,159 @@
+/// Functions that take lambdas.
+class Account
+{
+    const String owner
+    const int64 balance
+}
+
+class Lists
+{
+    template <T>
+    static const int64 count (const T[] values, const bool (const T) test)
+        ensures result <= values.length
+    {
+        int64 found = 0
+        for (int64 i = 0; i < values.length; ++i)
+            invariant found <= i
+        {
+            if (test (values[i]))
+            {
+                ++found
+            }
+        }
+        return found
+    }
+
+    template <T, U>
+    static U[] change (const T[] values, const U (const T) convert)
+    {
+        U[] results = []
+        for (const T value in values)
+        {
+            results.append (convert (value))
+        }
+        return results
+    }
+
+    template <T>
+    static const int64 findLargest (const T[] values, const bool (const T, const T) less)
+        requires values.length > 0
+    {
+        int64 best = 0
+        for (int64 i = 1; i < values.length; ++i)
+            invariant best >= 0 and best < values.length
+        {
+            if (less (values[best], values[i]))
+            {
+                best = i
+            }
+        }
+        return best
+    }
+
+    /// Hands its function on, and makes a new one of it.
+    template <T>
+    static const int64 findSmallest (const T[] values, const bool (const T, const T) less)
+        requires values.length > 0
+    {
+        return Lists.findLargest (values, less: (const T a, const T b) => less (b, a))
+    }
+
+    template <T>
+    static const int64 findAgain (const T[] values, const bool (const T, const T) less)
+        requires values.length > 0
+    {
+        return Lists.findLargest (values, less)
+    }
+
+    /// No template, but it takes functions.
+    static const int64 twice (const int64 value, const int64 (const int64) first,
+                              const int64 (const int64) second)
+    {
+        return second (first (value))
+    }
+
+    static const String describe (const int64 count, const String (const int64) name)
+    {
+        String text = ""
+        for (int64 i = 0; i < count; ++i)
+        {
+            text = String.concat (text, name (i))
+        }
+        return text
+    }
+
+    static const int64 make (const int64 () value)
+    {
+        return value ()
+    }
+}
+
+class Limits
+{
+    const int64 least
+    const int64[] seen
+
+    const int64 countAll (const int64[] values) const
+    {
+        return Lists.count (values, test: (const int64 value) => value >= this.least)
+    }
+
+    const int64 countSeen () const
+    {
+        return Lists.count (this.seen, (const int64 value) => value >= this.least and value < 100)
+    }
+}
+
+class Main
+{
+    static const bool isEven (const int64 value)
+    {
+        return value % 2 == 0
+    }
+
+    static const int64 countOver (const int64[] values, const int64? limit)
+    {
+        if (limit == null)
+        {
+            return -1
+        }
+        return Lists.count (values, (const int64 value) => value > limit)
+    }
+
+    static void main ()
+    {
+        const int64[] values = [3, 8, 5, 12, 7]
+        int64 limit = 5
+        print (Lists.count (values, test: (const int64 value) => value > limit))
+        limit = 7
+        print (Lists.count (values, test: (const int64 value) => value > limit))
+        print (Lists.count (values, (const int64 value) => Main.isEven (value)))
+        print (Main.countOver (values, limit: 11), Main.countOver (values, limit: null))
+
+        const Account[] accounts = [Account ("Ann", 40), Account ("Bob", 70), Account ("Cid", 10)]
+        const int64 richest = Lists.findLargest (accounts, less: (const Account a, const Account b)
+                                                                  => a.balance < b.balance)
+        print (accounts[richest].owner)
+        const int64 poorest = Lists.findSmallest (accounts, (const Account a, const Account b)
+                                                             => a.balance < b.balance)
+        print (accounts[poorest].owner)
+        print (Lists.findAgain (values, (const int64 a, const int64 b) => a % 5 < b % 5))
+
+        const String ending = String.concat ("!", "?")
+        const String[] names = Lists.change (accounts,
+            (const Account account) => String.concat (account.owner, ending))
+        for (const String name in names)
+        {
+            print (name)
+        }
+        const float64[] halves = Lists.change (values, (const int64 value) => float64 (value) / 2.0)
+        print (halves[0])
+
+        print (Lists.twice (3, first: (const int64 a) => a + limit, second: (const int64 b) => b * 2))
+        print (Lists.describe (3, (const int64 i) => i == 1 ? ending : "-"))
+        print (Lists.make (() => limit * 6))
+        const Limits limits = Limits (least: 6, seen: [1, 6, 200, 50])
+        print (limits.countAll (values), limits.countSeen ())
+        print (Lists.count (values, (const int64 a) => Lists.count (values, (const int64 b) => b < a) >= 3))
+    }
+}

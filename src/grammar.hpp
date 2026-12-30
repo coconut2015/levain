@@ -949,6 +949,55 @@ namespace levain
             return result;
         }
 
+        // a function: 'const bool (const T, const T) less' has two parameters and a result
+        [[cookcc::rule (parameter, "inline_marks type '(' function_parameters ')' NAME",
+                        args = (1, 2, 4, 6))]]
+        Node*
+        functionParameter (Node* annotations, Node* result, Node* parameters, Lexeme name)
+        {
+            Node* type = node (NodeKind::FunctionType, {},
+                               {node (NodeKind::Result, {}, {result}), parameters});
+            return node (NodeKind::Parameter, name, {annotations, type});
+        }
+
+        [[cookcc::rule (parameter, "inline_marks CONST type '(' function_parameters ')' NAME",
+                        args = (1, 3, 5, 7))]]
+        Node*
+        constFunctionParameter (Node* annotations, Node* result, Node* parameters, Lexeme name)
+        {
+            Node* parameter = functionParameter (annotations, result, parameters, name);
+            parameter->lastChild->firstChild->isConst = true;
+            return parameter;
+        }
+
+        [[cookcc::rule (function_parameters, "")]]
+        Node*
+        noFunctionParameters ()
+        {
+            return node (NodeKind::Parameters);
+        }
+
+        [[cookcc::rule (function_parameters, "function_types")]]
+        Node*
+        functionParameters (Node* types)
+        {
+            return types;
+        }
+
+        [[cookcc::rule (function_types, "CONST type", args = 2)]]
+        Node*
+        firstFunctionType (Node* type)
+        {
+            return node (NodeKind::Parameters, {}, {type});
+        }
+
+        [[cookcc::rule (function_types, "function_types ',' CONST type", args = (1, 4))]]
+        Node*
+        nextFunctionType (Node* types, Node* type)
+        {
+            return add (types, type);
+        }
+
         ////////////////////////////////////////////////////////////////////////
         // Contracts
         ////////////////////////////////////////////////////////////////////////
@@ -1557,11 +1606,19 @@ namespace levain
             return node (NodeKind::TryCall, at (word), {call});
         }
 
-        [[cookcc::rule (expr, "'(' lambda_parameters ')' FAT_ARROW expr", args = (2, 5))]]
+        [[cookcc::rule (expr, "'(' lambda_parameters ')' FAT_ARROW expr", args = (2, 4, 5))]]
         Node*
-        lambda (Node* parameters, Node* body)
+        lambda (Node* parameters, Lexeme arrow, Node* body)
         {
-            return node (NodeKind::Lambda, {}, {parameters, body});
+            parameters->kind = NodeKind::Parameters;
+            return node (NodeKind::Lambda, arrow, {parameters, body});
+        }
+
+        [[cookcc::rule (expr, "'(' ')' FAT_ARROW expr", args = (3, 4))]]
+        Node*
+        lambda (Lexeme arrow, Node* body)
+        {
+            return node (NodeKind::Lambda, arrow, {node (NodeKind::Parameters), body});
         }
 
         [[cookcc::rule (quantifier, "FORALL '(' CONST type NAME IN expr ')' expr",

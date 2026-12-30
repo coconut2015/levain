@@ -42,6 +42,10 @@ namespace levain
         bool
         hasClass (const Type* type, const Symbol* symbol)
         {
+            if (type->is (TypeKind::Function))
+            {
+                return false; // what a lambda uses says nothing about what others see
+            }
             while (type->is (TypeKind::Slice) || type->is (TypeKind::Optional))
             {
                 type = type->element;
@@ -196,6 +200,109 @@ namespace levain
         return result;
     }
 
+    namespace
+    {
+        std::size_t
+        getOffset (const Node* node)
+        {
+            return node->tree->getLineStart (node->lexeme.line) +
+                   std::size_t (node->lexeme.column) - 1;
+        }
+
+        /** Where the last part of an expression starts. */
+        std::size_t
+        getLastOffset (const Node* node)
+        {
+            std::size_t last = node->lexeme.line == 0 ? 0 : getOffset (node);
+            for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+            {
+                last = std::max (last, getLastOffset (child));
+            }
+            return last;
+        }
+
+        /** The position after a text or a comment that starts here, or the same position. */
+        std::size_t
+        skipText (std::string_view source, std::size_t position)
+        {
+            if (source.substr (position, 2) == "//")
+            {
+                return std::min (source.find ('\n', position), source.size ());
+            }
+            if (source[position] != '"')
+            {
+                return position;
+            }
+            for (++position; position < source.size () && source[position] != '"'; ++position)
+            {
+                position += source[position] == '\\' ? 1 : 0;
+            }
+            return std::min (position + 1, source.size ());
+        }
+    }
+
+    std::pair<std::size_t, std::size_t>
+    Program::findLambda (const Symbol* lambda)
+    {
+        std::string_view source = lambda->node->tree->getSource ();
+        std::size_t arrow = getOffset (lambda->node);
+        // there is nothing but types and names in front of the arrow
+        std::size_t begin = arrow;
+        int depth = 0;
+        do
+        {
+            --begin;
+            depth += source[begin] == ')' ? 1 : source[begin] == '(' ? -1 : 0;
+        } while (begin > 0 && (depth > 0 || source[begin] != '('));
+        // it is an argument, so it ends with a ',' or the ')' of the call; those of types come
+        // before
+        std::size_t last = getLastOffset (lambda->node->lastChild);
+        std::size_t end = arrow;
+        depth = 0;
+        while (end < source.size ())
+        {
+            std::size_t next = skipText (source, end);
+            if (next != end)
+            {
+                end = next;
+                continue;
+            }
+            char c = source[end];
+            depth += c == '(' || c == '[' ? 1 : c == ')' || c == ']' ? -1 : 0;
+            if (depth < 0 || (depth == 0 && c == ',' && end > last))
+            {
+                break;
+            }
+            ++end;
+        }
+        return {begin, end};
+    }
+
+    std::string
+    Program::getLambdaText (const Symbol* lambda)
+    {
+        std::string_view source = lambda->node->tree->getSource ();
+        auto [begin, end] = findLambda (lambda);
+        std::string text;
+        while (begin < end)
+        {
+            std::size_t next = skipText (source, begin);
+            if (next == begin)
+            {
+                bool isSpace = std::isspace ((unsigned char)source[begin]) != 0;
+                if (!isSpace || (!text.empty () && text.back () != ' '))
+                {
+                    text += isSpace ? ' ' : source[begin];
+                }
+                ++begin;
+                continue;
+            }
+            text += source[begin] == '"' ? source.substr (begin, next - begin) : "";
+            begin = next;
+        }
+        return text.substr (0, text.find_last_not_of (' ') + 1);
+    }
+
     const Type*
     Program::getType (Type type)
     {
@@ -309,6 +416,21 @@ namespace levain
             constant.symbol->type = type;
         }
         return &constant;
+    }
+
+    const Type*
+    Program::getFunction (Symbol* lambda)
+    {
+        Type type{TypeKind::Function, lambda->name};
+        type.symbol = lambda;
+        return getType (type);
+    }
+
+    std::string_view
+    Program::keepName (std::string name)
+    {
+        m_names.push_back (std::move (name));
+        return m_names.back ();
     }
 
     const Type*

@@ -330,6 +330,10 @@ namespace levain
         std::string
         getSource (const Symbol* symbol)
         {
+            if (symbol->enclosing != nullptr)
+            {
+                return Program::getLambdaText (symbol);
+            }
             std::string result;
             const Node* annotations = getAnnotations (symbol->node);
             for (const Node* child = annotations == nullptr ? nullptr : annotations->firstChild;
@@ -352,9 +356,10 @@ namespace levain
             switch (symbol->kind)
             {
                 case SymbolKind::Function:
-                    return symbol->isTemplate ? "template function"
-                           : symbol->isTest   ? "test"
-                                              : "function";
+                    return symbol->isTemplate             ? "template function"
+                           : symbol->isTest               ? "test"
+                           : symbol->enclosing != nullptr ? "lambda"
+                                                          : "function";
                 case SymbolKind::Class:
                     return symbol->isTemplate ? "template class"
                            : symbol->isError  ? "error"
@@ -834,6 +839,31 @@ namespace levain
                     .run ();
             }
 
+            /** The innermost lambda of a function that a check is in, or the function itself. */
+            const Symbol*
+            findLambda (const Diagnostic& check, const Symbol* function) const
+            {
+                const SyntaxTree* tree = function->node->tree;
+                std::size_t position =
+                    tree->getLineStart (check.line) + std::size_t (check.column) - 1;
+                std::size_t start = 0;
+                const Symbol* result = function;
+                for (const Symbol* lambda : m_program.functions)
+                {
+                    if (lambda->enclosing != nullptr && lambda->node->tree == tree &&
+                        lambda->node->instance == check.instance)
+                    {
+                        auto [begin, end] = Program::findLambda (lambda);
+                        if (begin <= position && position < end && begin >= start)
+                        {
+                            start = begin;
+                            result = lambda;
+                        }
+                    }
+                }
+                return result;
+            }
+
             void
             addUnproved ()
             {
@@ -844,6 +874,10 @@ namespace levain
                 for (const Symbol* function : m_program.functions)
                 {
                     const Node* node = function->node;
+                    if (function->enclosing != nullptr)
+                    {
+                        continue; // it is a part of a line of another one
+                    }
                     functions[{node->tree->getPath (), node->instance}][node->lexeme.line] =
                         function;
                 }
@@ -858,7 +892,7 @@ namespace levain
                     std::optional<std::int64_t> number;
                     if (function != nullptr)
                     {
-                        number = m_symbols.at (function);
+                        number = m_symbols.at (findLambda (check, function));
                     }
                     add.with (check.path, std::int64_t (check.line), std::int64_t (check.column),
                               number, check.message)

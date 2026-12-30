@@ -66,7 +66,11 @@ namespace levain
                             isNew = addToReplaced (function) || isNew;
                             continue;
                         }
-                        Errors errors = collectErrors (getBody (function));
+                        Errors errors;
+                        if (function->enclosing == nullptr) // a lambda cannot have any
+                        {
+                            errors = collectErrors (getBody (function));
+                        }
                         bool allocates = findAllocation (function->node) != nullptr;
                         bool prints = doesPrint (function->node);
                         isNew = isNew || errors.size () != function->errors.size () ||
@@ -79,6 +83,17 @@ namespace levain
                 for (Symbol* function : m_program.functions)
                 {
                     checkLimits (function);
+                    if (function->enclosing != nullptr)
+                    {
+                        Errors errors = collectErrors (getBody (function));
+                        if (!errors.empty ())
+                        {
+                            report (function->node, "a lambda cannot fail, and this one can "
+                                                    "fail with " +
+                                                        describe (*errors.begin ()));
+                            continue;
+                        }
+                    }
                     Node* body = getBody (function);
                     for (Node* node = body->firstChild; node != nullptr; node = node->next)
                     {

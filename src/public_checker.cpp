@@ -52,7 +52,7 @@ namespace levain
                 }
                 for (const Symbol* function : m_program.functions)
                 {
-                    if (function->instance != nullptr)
+                    if (function->instance != nullptr || function->enclosing != nullptr)
                     {
                         checkUses (function->node);
                         if (isPublic (function))
@@ -446,11 +446,24 @@ namespace levain
                 requirePublicType (function->node, function->type);
                 for (const Symbol* parameter : function->parameters)
                 {
-                    if (parameter->name == "this") // others know a class that inherits
+                    // others know a class that inherits, and nobody sees what a lambda uses
+                    if (parameter->name == "this" || parameter->isCaptured)
                     {
                         continue;
                     }
                     requirePublicType (parameter->node, parameter->type);
+                }
+                for (const Symbol* parameter : function->functions)
+                {
+                    const Symbol* lambda = parameter->type->symbol;
+                    requirePublicType (parameter->node, lambda->type);
+                    for (const Symbol* own : lambda->parameters)
+                    {
+                        if (!own->isCaptured)
+                        {
+                            requirePublicType (parameter->node, own->type);
+                        }
+                    }
                 }
                 for (const auto& [error, way] : function->errors)
                 {
@@ -499,6 +512,11 @@ namespace levain
             void
             checkContract (const Node* node)
             {
+                if (node->kind == NodeKind::Name && node->symbol != nullptr &&
+                    node->symbol->isCaptured)
+                {
+                    return; // nobody wrote this
+                }
                 std::string secret = findSecret (node);
                 if (!secret.empty ())
                 {

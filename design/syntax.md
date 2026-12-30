@@ -1243,6 +1243,18 @@ result, as in `std::function<bool (T, T)>`.
 A lambda is one expression and shows its types. It can use what is around it, but not change it. It
 cannot be stored, so it is always known which function is called, and it can be inlined.
 
+This is done, except in contracts. What follows from it:
+
+- **A lambda is a function of its own**, and what it uses of the code around it are `const` parameters. So all rules for
+  functions hold for it, and the proofs need none of their own. A function that takes one is a template: it has code for
+  each lambda, and is checked and proved for each.
+- What a lambda uses cannot be changed by the same call, also if it is only a number. Otherwise it would not be clear
+  whether the lambda sees the old or the new value.
+- Its body knows nothing about the values around it, since it is proved like a function.
+- It cannot fail with an error. The function that calls it would have to write `try` for some lambdas, and not for others.
+- `less (a, b)` has no names for its arguments, since the type has none.
+- A `virtual` function takes no functions, since nobody knows which ones it would get.
+
 ### Interfaces
 
 **Decided:** a class has an interface in one of two ways:
@@ -1616,7 +1628,7 @@ has its own tables, so its parser has to show it again before any program is cha
 6. **Modules**, steps 3 to 8 of [modules.md](modules.md). A program in a single file can have several classes until
    then and after.
 7. **Inheritance** (done)
-8. **Templates** (done for types and constants), `T[SIZE]` (done), then lambdas, interfaces, iterators with `text.chars ()`, and `Closeable`
+8. **Templates** (done for types and constants), `T[SIZE]` (done), lambdas (done), then `sort` and the like, interfaces, iterators with `text.chars ()`, and `Closeable`
 9. **Libraries**, steps 9 and 10 of [modules.md](modules.md), since they need the tables of virtual functions
 10. **Constants computed by the compiler, and `if const`**
 11. **Processing annotations**, with a design of its own, and the calculator as the test

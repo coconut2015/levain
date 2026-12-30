@@ -2389,7 +2389,8 @@ namespace levain
             getKnownValue (const Symbol* function, const std::vector<std::string>& arguments)
             {
                 if (function->facts.value == nullptr || m_function == nullptr ||
-                    function->node->tree->getModule () != m_function->node->tree->getModule ())
+                    (function->enclosing == nullptr && // who gets a lambda gets all of it
+                     function->node->tree->getModule () != m_function->node->tree->getModule ()))
                 {
                     return "";
                 }

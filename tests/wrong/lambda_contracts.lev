@@ -1,0 +1,23 @@
+/// Contracts have no lambdas, but 'forall' and 'exists'.
+class Main
+{
+    static const int64 apply (const int64 (const int64) change)
+    {
+        return change (1)
+    }
+
+    static const int64 promise ()
+        ensures Main.apply ((const int64 a) => a) == 1
+    {
+        return 1
+    }
+
+    static void main ()
+    {
+        for (int64 i = 0; i < 3; ++i)
+            invariant Main.apply ((const int64 a) => a) == 1
+        {
+            print (Main.promise ())
+        }
+    }
+}
