@@ -1,0 +1,2 @@
+catch_errors_thrown.lev:15:15: error: 'C.m' could stop with an error: line 20, not proved: invariant this.x > 0, if this throws
+catch_errors_thrown.lev:52:15: error: 'C.pass' could stop with an error: line 57, not proved: invariant this.x > 0, if this throws

@@ -1,0 +1,93 @@
+import system:Closeable
+import system:Error
+
+class A : Closeable
+{
+    int64 x
+    bool closed
+
+    invariant this.x > 0
+
+    virtual void v () const
+    {
+    }
+
+    const bool isClosed () const
+    {
+        return this.closed
+    }
+
+    void helper () const
+    {
+    }
+
+    void close ()
+    {
+        this.closed = true
+        this.x = 1
+        this.helper ()
+    }
+}
+
+class Sub : A
+{
+    int64 z
+
+    invariant this.z > 0
+
+    @singleton
+    static Sub& get ()
+    {
+        return Sub (x: 1, closed: false, z: 1)
+    }
+
+    void breakMe ()
+    {
+        this.z = 0
+        check (false)
+    }
+}
+
+class B
+{
+    int64 y
+
+    invariant this.y > 0
+
+    @singleton
+    static B& get ()
+    {
+        return B (y: 1)
+    }
+
+    void ruin (A a)
+    {
+        this.y = 0
+        a.close ()
+        this.y = 1
+    }
+
+    const int64 div () const
+    {
+        return 10 / this.y
+    }
+
+    static void main ()
+    {
+        try
+        {
+            Sub.get ().breakMe ()
+        }
+        catch (const Error)
+        {
+        }
+        try
+        {
+            B.get ().ruin (&Sub.get ())
+        }
+        catch (const Error)
+        {
+        }
+        print (B.get ().div ())
+    }
+}

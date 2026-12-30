@@ -3970,6 +3970,22 @@ namespace levain
             findError (const Symbol* function)
             {
                 std::string found = findError (function->node);
+                // a 'catch' for errors does not keep an exception, and what is checked when that
+                // leaves the function comes after it
+                auto thrown = m_thrown.find (function);
+                if (found.empty () && thrown != m_thrown.end ())
+                {
+                    for (const Node* place : thrown->second)
+                    {
+                        auto unproved =
+                            m_unprovedInvariants.lower_bound (Required (place, nullptr));
+                        if (unproved != m_unprovedInvariants.end () && unproved->first == place)
+                        {
+                            return m_program.getPlace (place) + ", " +
+                                   describeInvariant (*unproved);
+                        }
+                    }
+                }
                 for (const Node* contract : getContracts (function))
                 {
                     if (!found.empty ())
