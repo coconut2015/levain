@@ -1,0 +1,36 @@
+/// A result belongs to the caller, so it would be a second one.
+@singleton
+class Log
+{
+    const int64 x
+
+    static const Log& getInstance ()
+    {
+        return Log (x: 1)
+    }
+
+    static Log another ()
+    {
+        return Log (x: 2)
+    }
+}
+
+class View
+{
+    const Log& log
+
+    const Log& show () const
+    {
+        return this.log
+    }
+
+    Log give () const
+    {
+        return this.log
+    }
+
+    static const int64 count (const Log[] logs)
+    {
+        return logs.length
+    }
+}

@@ -131,8 +131,11 @@ copied there with ``promote``.
 
 - ``getInstance`` is ``static``, has no parameters, and has a ``&`` after the type of its result,
   which is the class itself. With ``const`` in front, nobody can change the object.
-- There is no other object of the class. Only ``getInstance`` can make one, it cannot be copied,
-  and no class can inherit from it.
+- There is no other object of the class. Only the ``return`` of ``getInstance`` makes one, it cannot
+  be copied, and no class can inherit from it. It cannot be in an array, a ``?`` or a field either, but
+  a field can refer to it, as in ``Statistics& statistics``.
+- It can have interfaces with ``@implements``. A base class, or an interface after the ``:``, has to be
+  ``Closeable``, since the object could be copied under any other name.
 - To share an object of another class, a singleton has it as a field.
 - It works like a variable that every function can use, with the same rules. So nothing can
   change it while another name for a part of it is still used. ``levain facts`` shows

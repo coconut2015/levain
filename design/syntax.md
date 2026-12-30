@@ -610,9 +610,14 @@ The body runs once. Each later call gives the same object without running it.
 
 - The mark belongs to the class and not to a function. The function always has the name `getInstance`, so whoever reads a
   call knows what it is.
-- Only `getInstance` can write `Global (...)`, and `copy` of the object is an error. Its fields can be copied.
+- Only the `return` of `getInstance` can write `Global (...)`, and `copy` of the object is an error. Its fields can be
+  copied.
+- No array, `?`, field or result has the class as its type, since that would hold a second one. A field can refer to it, as
+  in `Global& global`, and a parameter is the object itself. A variable can only name one that nobody can change.
 - Nothing inherits from the class, since an object of the other class would be a second one. So what an object of the class
-  can do is always known. The class itself can inherit, and can have interfaces.
+  can do is always known.
+- **It has no other type under which it could be copied.** So it can have interfaces with `@implements`. A base class, or an
+  interface after the `:`, has to be `Closeable`, since what is closed is never copied.
 - To share an object of another class, such as one from a library, a singleton has it as a field.
 
 **Decided: it is global.** There is one object for the whole program, and not one for each thread, task or `@context`. If

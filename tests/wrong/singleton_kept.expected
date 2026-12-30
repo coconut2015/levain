@@ -1,0 +1,2 @@
+singleton_kept.lev:15:11: error: 'Log' is a singleton, and this field would hold a second one; write '&' after its type to refer to it
+singleton_kept.lev:17:17: error: 'Log' is a singleton, and this would hold a second one; use 'Log.getInstance ()' where you need it

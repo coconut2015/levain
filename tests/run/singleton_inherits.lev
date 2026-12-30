@@ -1,4 +1,6 @@
-/// A singleton can inherit from another class and have interfaces. Its own fields are shared by all.
+import system:Closeable
+
+/// A singleton can have interfaces, and refer to another one. What others inherit from is a field of it.
 interface Named
 {
     const String getName () const
@@ -21,47 +23,78 @@ class Base
     }
 }
 
-class Part
+class Times : Base
 {
-    int64 value
-}
-
-@singleton
-class Log : Base, Named
-{
-    Part part
-
-    static Log& getInstance ()
-    {
-        return Log (changes: 5, part: Part (value: 1))
-    }
-
     override const int64 count () const
         never throws
     {
         return this.changes * 10
+    }
+}
+
+@implements (Named)
+@singleton
+class Log : Closeable
+{
+    Base base
+    bool isOpen
+
+    static Log& getInstance ()
+    {
+        if (Main.isEarly ())
+        {
+            return Log (base: Times (changes: 5), isOpen: true)
+        }
+        return Log (base: Times (changes: 50), isOpen: true)
     }
 
     const String getName () const
     {
         return "log"
     }
+
+    const bool isClosed () const
+    {
+        return not this.isOpen
+    }
+
+    void close ()
+    {
+        this.isOpen = false
+        print ("closed", this.base.count ())
+    }
+}
+
+class View
+{
+    Log& log
+
+    void change ()
+    {
+        this.log.base.change ()
+    }
 }
 
 class Main
 {
-    static const String nameOf (const Named named)
+    static const bool isEarly ()
     {
-        return named.getName ()
+        return true
+    }
+
+    static const String nameOf (const Log log)
+    {
+        return log.getName ()
     }
 
     static void main ()
     {
-        Log.getInstance ().change ()
-        Log.getInstance ().part.value += 1
-        print (Log.getInstance ().count (), Main.nameOf (Log.getInstance ()))
-        Part mine = copy (Log.getInstance ().part)
-        mine.value += 5
-        print (Log.getInstance ().part.value, mine.value)
+        Log.getInstance ().base.change ()
+        View view = View (log: &Log.getInstance ())
+        view.change ()
+        print (Log.getInstance ().base.count (), Main.nameOf (Log.getInstance ()))
+        Base mine = copy (Log.getInstance ().base)
+        mine.change ()
+        print (Log.getInstance ().base.count (), mine.count ())
     }
 }

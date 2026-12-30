@@ -1,0 +1,16 @@
+/// Nothing inherits from a singleton.
+@singleton
+class Log
+{
+    const int64 lines
+
+    static const Log& getInstance ()
+    {
+        return Log (lines: 0)
+    }
+}
+
+class FileLog : Log
+{
+    const String name
+}

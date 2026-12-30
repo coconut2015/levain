@@ -193,7 +193,7 @@ says which one it is, so a program can change it later in one place, if the clas
 wait for each other's lock. `print` is allowed, although it writes to a file.
 
 **A call that gives a singleton can wait**, since another task may be making it at that moment. So it comes before the
-block: `const Settings& settings = Settings.getInstance ()`. In `lock (Statistics all in Shared.getInstance ().statistics)` it runs
+block: `const Settings settings = Settings.getInstance ()`. In `lock (Statistics all in Shared.getInstance ().statistics)` it runs
 before the lock is taken, so that is fine.
 
 Who needs two objects takes both at once:

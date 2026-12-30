@@ -515,6 +515,7 @@ namespace levain
                         }
                         checkInterfaces (symbol);
                         attempt ([&] { checkCloseable (symbol); });
+                        attempt ([&] { checkNamesOfSingleton (symbol); });
                 }
                 m_stage = before;
                 m_classesAreKnown = wereKnown;
@@ -3327,6 +3328,12 @@ namespace levain
                 {
                     field->isReference = false; // it is only another object for other types
                 }
+                if (!field->isReference && isSingletonType (field->type))
+                {
+                    fail (type, "'" + field->type->name +
+                                    "' is a singleton, and this field would hold a second one; "
+                                    "write '&' after its type to refer to it");
+                }
                 if (field->isReference && !field->isMutable && isPlain (field->type))
                 {
                     fail (type, field->type->name + " is always copied, so leave out '&'");
@@ -3342,6 +3349,15 @@ namespace levain
                 }
             }
 
+            static bool
+            isSingletonType (const Type* type)
+            {
+                return type->is (TypeKind::Class) && type->symbol->isSingleton;
+            }
+
+            /** What a 'getInstance' returns, which is the only place that makes its object. */
+            const Node* m_instance = nullptr;
+
             // what refers to others stays where it was made, so that nobody loses sight of it
             void
             requireNoCloseable (const Node* node, const Type* type)
@@ -3349,6 +3365,13 @@ namespace levain
                 while (type->element != nullptr)
                 {
                     type = type->element;
+                    if (isSingletonType (type))
+                    {
+                        fail (node,
+                              "'" + type->name +
+                                  "' is a singleton, and this would hold a second one; use '" +
+                                  type->name + ".getInstance ()' where you need it");
+                    }
                     if (isCloseable (type))
                     {
                         unsupported (node, "an array or a '?' with objects that are closed");
@@ -3752,6 +3775,12 @@ namespace levain
                 else if (function->isReference)
                 {
                     checkReferenceResult (function, written);
+                }
+                else if (isSingletonType (function->type))
+                {
+                    fail (written, "'" + function->type->name +
+                                       "' is a singleton, so nobody can return a new one; use '" +
+                                       function->type->name + ".getInstance ()'");
                 }
                 else if (isPlain (function->type) && !result->isConst && !canBeOther)
                 {
@@ -4492,6 +4521,38 @@ namespace levain
                 return calls;
             }
 
+            /**
+             * Checks that a singleton is not used as an object of a type that can be copied, since
+             * nobody sees there what is copied. What is closed can never be copied.
+             */
+            void
+            checkNamesOfSingleton (const Symbol* symbol)
+            {
+                if (!symbol->isSingleton)
+                {
+                    return;
+                }
+                if (symbol->base != nullptr && !isCloseable (symbol->base->type))
+                {
+                    fail (symbol->node, "'" + symbol->name +
+                                            "' is a singleton, and could be copied "
+                                            "as a '" +
+                                            symbol->base->name +
+                                            "', so it cannot inherit from it; use a field of this "
+                                            "type");
+                }
+                for (const Symbol* interface : symbol->open)
+                {
+                    if (!isCloseable (interface->type))
+                    {
+                        fail (symbol->node,
+                              "'" + symbol->name + "' is a singleton, and could be copied as a '" +
+                                  interface->name + "', so write '@implements (" + interface->name +
+                                  ")', or use a field of this type");
+                    }
+                }
+            }
+
             /** Checks that no object of a class can lose its 'close'. */
             void
             checkCloseable (Symbol* symbol)
@@ -4970,6 +5031,13 @@ namespace levain
                 {
                     const Type* type = object->type;
                     type = type->is (TypeKind::Optional) ? type->element : type;
+                    if (isSingletonType (type))
+                    {
+                        fail (object, "'" + type->name +
+                                          "' is a singleton that can change, so it has no other "
+                                          "name; use '" +
+                                          type->name + ".getInstance ()' where you need it");
+                    }
                     fail (object, std::string ("this copies an ") +
                                       (isFixed (type) ? "array" : "object") +
                                       ", so write 'copy (...)'");
@@ -5272,6 +5340,7 @@ namespace levain
                     fail (value, "only a result with '&' after its type is a part that can change, "
                                  "so leave out '&'");
                 }
+                m_instance = m_function->isSingleton ? value : nullptr;
                 m_target = nullptr;
                 m_hasTarget = true;
                 std::set<const Symbol*> gone = m_gone; // other ways through the function go on
@@ -7096,11 +7165,10 @@ namespace levain
                                       "' has no body; make one of a class that "
                                       "inherits from it");
                 }
-                if (found->isSingleton && !(m_function != nullptr && m_function->isSingleton &&
-                                            m_function->owner == found))
+                if (found->isSingleton && node != m_instance)
                 {
                     fail (callee, "'" + found->name +
-                                      "' is a singleton, so only its 'getInstance' "
+                                      "' is a singleton, so only the 'return' of its 'getInstance' "
                                       "makes one; use '" +
                                       found->name + ".getInstance ()'");
                 }
@@ -7792,11 +7860,10 @@ namespace levain
                         fail (node, type->name + " is always copied, so '" + name +
                                         "' does nothing");
                     }
-                    const Type* object = type->is (TypeKind::Optional) ? type->element : type;
-                    if (object->is (TypeKind::Class) && object->symbol->isSingleton)
+                    if (isSingletonType (type))
                     {
                         fail (node,
-                              "'" + object->name +
+                              "'" + type->name +
                                   "' is a singleton, so there is no second one; copy what you "
                                   "need of it");
                     }
