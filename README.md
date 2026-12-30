@@ -68,8 +68,9 @@ This needs CMake 3.20+, a C++17 compiler, Java 8+ and:
   its repository
 
 [toml++](https://github.com/marzer/tomlplusplus) 3.4.0 reads module files. It has the MIT license and is in
-`third_party/`. CMake downloads CookMem. `-DCOOKMEM_DIR=<checkout>` uses a local copy instead. `levain` keeps the
-headers that its programs need next to itself, in `include/levain`.
+`third_party/`, next to [SQLite](https://sqlite.org) 3.55.0, which is in the public domain. CMake downloads
+CookMem. `-DCOOKMEM_DIR=<checkout>` uses a local copy instead. `levain` keeps the headers that its programs need
+next to itself, in `include/levain`.
 
 ```sh
 cmake -S . -B build -DCMAKE_PREFIX_PATH=<cookcc-cpp> -DCOOKCC_JAR=<jar>

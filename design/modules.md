@@ -478,33 +478,39 @@ order.
 
 ## 5. The database
 
-`build/levain.db`, made by every check or build. It is only a cache: deleting it loses time and nothing
+`build/levain.db`, made by every check and every question. A build does not make it, since it does not read
+the tests. It is only a cache: deleting it loses time and nothing
 else, and it is never committed.
 
 | Table | What it has |
 |---|---|
-| modules | name, version, module file, dependencies, hash of the interface |
-| files | module, path, whether it is source or test, hash |
-| symbols | name, kind, module, file, line, whether it is public, comment, contract, the facts of section 2 |
-| uses | who calls, reads or changes what, and on which line |
-| switches | each `switch` over an enum: which enum, on which line, its cases, and whether it has a `default` |
-| checks | each check, whether it is proved, and the example if it is not |
-| proofs | hash of a question, and that it is proved |
-| constants | hash of the code and values that a constant was computed from, and the result |
+| modules, dependencies | name, version, module file, and what they use |
+| files | module, path, whether it is a test |
+| symbols | name, kind, file, line, whether it is public, comment, declaration with its contract, and the facts of section 2 |
+| uses | who calls, reads, changes, sets, makes, raises, catches or names what, and on which line |
+| errors | which errors a function can raise, and the way they take |
+| switches, cases | each `switch` over an enum: which enum, on which line, its cases, and its `default` |
+| unproved | each check that is not proved, with the example |
+
+Later steps add the proofs, by the hash of the question, and the constants, by the hash of the code and values
+that they were computed from. These do not belong to a file, and stay when everything else is replaced.
+
+**Decided: it has whatever is useful to an AI, as long as that is no burden**: it does not make a check slow, and
+nobody has to keep it up to date by hand. Most useful is what a search in the text cannot find: who uses what, also
+through others, facts, and what is proved. Comments and contracts are in it too, so that one answer is enough. The
+next candidates are which tests reach each function, whether each call is proved to keep what is required, and what
+each function reads and changes.
 
 ### Keeping it up to date
 
-**When a file is compiled again, everything that came from it is removed and entered again**, in one
-transaction. So nobody sees half of a file, and nothing old is left behind. The entries of a file that
-no longer exists are removed too. If the file has a mistake, the old entries stay and are marked as old,
-so that `levain query` still answers, and says so.
+**When anything changed, everything is checked and entered again**, in one transaction. So nobody sees half of a
+program, and nothing old is left behind: no old fact can justify another one. A hash of all sources, module
+files and the compiler tells whether anything changed. If the sources have a mistake, the old entries stay, so that
+`levain query` still answers, and says that they are old.
 
-| Detail | Why |
-|---|---|
-| A symbol is known by its full name. The number of a name stays when its file is removed | Removing a file does not break what others say about it |
-| `proofs` do not belong to a file and stay | They are found by the hash of the question, and moving a function back should not cost a proof |
-| After a file, the facts of its functions are compared with those before | If they are the same, no other file is touched. Otherwise the callers are checked again, and so on |
-| Facts of functions that call each other in a circle are found from nothing, never from the old entries | Otherwise two old facts could justify each other after the reason for both is gone |
+This was meant to happen for each file alone. But the compiler reads the whole program each time anyway, and
+entering is the smallest part of it: for 400 files with 52,000 lines, a question took 0.13 seconds after a change
+without proofs, 0.01 of them for the database, and 0.03 seconds without a change. Kept proofs save more.
 
 **When an enum gets a new value, every `switch` over it is listed**, in all files and modules of the program,
 also if it has a `default`. The compiler cannot know why a `switch` is there, and whether its `default` is
@@ -513,8 +519,10 @@ what happens with the new value now:
 
 ```
 bank:Color has the new value YELLOW. Look at each 'switch' over it:
-bank/src/Report.lev:42: no case, so nothing happens
-bank/src/Light.lev:17: goes to 'default'
+src/Light.lev:17: bank:Light.next
+    YELLOW goes to 'default' in line 23
+src/Report.lev:42: bank:Report.show
+    YELLOW has no case, so nothing happens
 ```
 
 These are notes and no errors, since `switch` has no rules of its own in [syntax.md](syntax.md). They come
@@ -523,12 +531,11 @@ value that is removed or gets another name needs no list, since each use of it i
 
 **The size is no problem.** A test had made-up data for a program of a million lines, with 5 million uses of
 names and 5000 switches. The database had 212 MB, and the switches were less than 1 MB of it. The switches
-of one enum were found in less than a millisecond, and a file was replaced in 4 milliseconds. For this,
-each full name is stored once, and the other tables have its number.
+of one enum were found in less than a millisecond. For this, each full name is stored once, and the other tables
+have its number.
 
 SQLite fits: one file, safe when two builds run at once, and it answers questions such as "who calls
-this, also through others" without code of our own. It would be the first dependency that is not
-header-only.
+this, also through others" with little code of our own. It is the first dependency that is not header-only.
 
 `levain query` brings the database up to date and then answers. This is what an AI uses in place of
 documentation, and in place of reading files:
@@ -728,7 +735,7 @@ Each is a pull request with its tests, and useful alone.
    `path`, names in C++, faults that name the right file.
 4. **Tests** (done): the test directories, `@test` and `levain test`.
 5. **Incremental builds** (done): hashes, and an object for each few files in debug builds.
-6. **The database and `levain query`.**
+6. **The database and `levain query`** (done).
 7. **Kept proofs**: a question for each function, and steps in place of seconds.
 8. **Dependencies from Git.**
 9. **Libraries**: the border in C, the hashes, and the description inside.

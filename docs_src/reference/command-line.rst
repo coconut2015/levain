@@ -28,6 +28,8 @@ Without a file, the command is about the module that the current directory is in
    * - ``facts``
      - Prints what the callers of each function know about it besides its contract:
        what it changes, how it can fail, and what its result refers to
+   * - ``query <question> [<name>]``
+     - Answers a question about the module; see :doc:`../guide/questions`
    * - ``parse``
      - Prints the syntax tree of a file
 
@@ -61,6 +63,8 @@ Without a file, the command is about the module that the current directory is in
        there several times
    * - ``--coverage-file <file>``
      - Writes what the tests reach in the format of LCOV
+   * - ``--json``
+     - Writes the answer of ``query`` as JSON
    * - ``--version``
      - Prints the version
 
@@ -80,4 +84,5 @@ Exit codes
 
 ``0`` is success and ``1`` a mistake in the program. ``2`` means that something else went
 wrong, such as a file that is missing. ``run`` returns the exit code of the program,
-which is ``1`` after a fault. ``test`` returns ``1`` if a test failed or there is none.
+which is ``1`` after a fault. ``test`` returns ``1`` if a test failed or there is none,
+and ``query`` if there is nothing with the name.

@@ -31,6 +31,9 @@ namespace levain
     /** An environment variable, or something else if it is not there or empty. */
     std::string getSetting (const char* name, const char* fallback);
 
+    /** The file that levain itself is. */
+    std::filesystem::path getExecutable ();
+
     /** Runs a command of the shell. Returns its exit code, or 128 and the signal that ended it. */
     int runCommand (const std::string& command);
 

@@ -1,0 +1,1467 @@
+/*
+ * Copyright (c) 2026, Heng Yuan
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#include "database.hpp"
+
+#include "facts.hpp"
+#include "test_runner.hpp"
+
+#include <algorithm>
+#include <cstdint>
+#include <cstring>
+#include <optional>
+#include <ostream>
+#include <set>
+#include <sqlite3.h>
+#include <sstream>
+#include <stdexcept>
+#include <variant>
+
+namespace levain
+{
+    namespace
+    {
+        // says that a file is one of these databases, and no other one of SQLite
+        constexpr int APPLICATION = 0x4C65764E;
+        // another number for each change of the tables
+        constexpr int FORMAT = 1;
+
+        /** 'user' uses 'target' at a line of its own file. */
+        constexpr const char* TABLES = R"(
+            CREATE TABLE facts_of_all (name TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
+            CREATE TABLE modules (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE,
+                version TEXT NOT NULL, path TEXT NOT NULL);
+            CREATE TABLE dependencies (module INTEGER NOT NULL, name TEXT NOT NULL);
+            CREATE TABLE files (id INTEGER PRIMARY KEY, module INTEGER, path TEXT NOT NULL,
+                isTest INTEGER NOT NULL);
+            CREATE TABLE symbols (id INTEGER PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL,
+                file INTEGER NOT NULL, line INTEGER NOT NULL, owner INTEGER,
+                isPublic INTEGER NOT NULL, comment TEXT NOT NULL, source TEXT NOT NULL,
+                facts TEXT NOT NULL);
+            CREATE TABLE uses (target INTEGER NOT NULL, user INTEGER NOT NULL, kind TEXT NOT NULL,
+                line INTEGER NOT NULL, PRIMARY KEY (target, user, kind, line)) WITHOUT ROWID;
+            CREATE TABLE errors (function INTEGER NOT NULL, error INTEGER NOT NULL,
+                way TEXT NOT NULL, PRIMARY KEY (function, error)) WITHOUT ROWID;
+            CREATE TABLE switches (id INTEGER PRIMARY KEY, enum INTEGER NOT NULL,
+                function INTEGER NOT NULL, line INTEGER NOT NULL, defaultLine INTEGER);
+            CREATE TABLE cases (switch INTEGER NOT NULL, value INTEGER NOT NULL,
+                line INTEGER NOT NULL, PRIMARY KEY (switch, value)) WITHOUT ROWID;
+            CREATE TABLE unproved (path TEXT NOT NULL, line INTEGER NOT NULL,
+                column INTEGER NOT NULL, function INTEGER, message TEXT NOT NULL);
+            CREATE INDEX symbolOwners ON symbols (owner);
+            CREATE INDEX switchEnums ON switches (enum);
+        )";
+
+        [[noreturn]] void
+        fail (sqlite3* database)
+        {
+            throw std::runtime_error ("the database: " + std::string (sqlite3_errmsg (database)));
+        }
+
+        void
+        execute (sqlite3* database, const char* sql)
+        {
+            if (sqlite3_exec (database, sql, nullptr, nullptr, nullptr) != SQLITE_OK)
+            {
+                fail (database);
+            }
+        }
+
+        /** One statement of SQL, which can run many times with other values. */
+        class Statement
+        {
+        public:
+            Statement (sqlite3* database, const char* sql)
+                : m_database (database)
+            {
+                if (sqlite3_prepare_v2 (database, sql, -1, &m_statement, nullptr) != SQLITE_OK)
+                {
+                    fail (database);
+                }
+            }
+
+            Statement (const Statement&) = delete;
+            Statement& operator= (const Statement&) = delete;
+
+            ~Statement ()
+            {
+                sqlite3_finalize (m_statement);
+            }
+
+            /** Starts it again with these values in place of each '?'. */
+            template <class... Values>
+            Statement&
+            with (const Values&... values)
+            {
+                sqlite3_reset (m_statement);
+                int position = 0;
+                (bind (++position, values), ...);
+                return *this;
+            }
+
+            /** Goes to the next row. Returns whether there is one. */
+            bool
+            next ()
+            {
+                int result = sqlite3_step (m_statement);
+                if (result != SQLITE_ROW && result != SQLITE_DONE)
+                {
+                    fail (m_database);
+                }
+                return result == SQLITE_ROW;
+            }
+
+            void
+            run ()
+            {
+                next ();
+                sqlite3_reset (m_statement);
+            }
+
+            std::int64_t
+            getNumber (int column) const
+            {
+                return sqlite3_column_int64 (m_statement, column);
+            }
+
+            std::string
+            getText (int column) const
+            {
+                const unsigned char* text = sqlite3_column_text (m_statement, column);
+                std::size_t size = std::size_t (sqlite3_column_bytes (m_statement, column));
+                return text == nullptr ? ""
+                                       : std::string (reinterpret_cast<const char*> (text), size);
+            }
+
+            bool
+            isNull (int column) const
+            {
+                return sqlite3_column_type (m_statement, column) == SQLITE_NULL;
+            }
+
+        private:
+            sqlite3* m_database;
+            sqlite3_stmt* m_statement = nullptr;
+
+            void
+            bind (int position, const std::string& text)
+            {
+                check (sqlite3_bind_text (m_statement, position, text.data (), int (text.size ()),
+                                          SQLITE_TRANSIENT));
+            }
+
+            void
+            bind (int position, std::int64_t number)
+            {
+                check (sqlite3_bind_int64 (m_statement, position, number));
+            }
+
+            void
+            bind (int position, const std::optional<std::int64_t>& number)
+            {
+                check (number ? sqlite3_bind_int64 (m_statement, position, *number)
+                              : sqlite3_bind_null (m_statement, position));
+            }
+
+            void
+            check (int result)
+            {
+                if (result != SQLITE_OK)
+                {
+                    fail (m_database);
+                }
+            }
+        };
+
+        /** Everything until commit () happens at once, or not at all. */
+        class Transaction
+        {
+        public:
+            Transaction (sqlite3* database, bool isForChanges)
+                : m_database (database)
+            {
+                execute (database, isForChanges ? "BEGIN IMMEDIATE" : "BEGIN");
+            }
+
+            Transaction (const Transaction&) = delete;
+            Transaction& operator= (const Transaction&) = delete;
+
+            ~Transaction ()
+            {
+                if (!m_isDone)
+                {
+                    sqlite3_exec (m_database, "ROLLBACK", nullptr, nullptr, nullptr);
+                }
+            }
+
+            void
+            commit ()
+            {
+                execute (m_database, "COMMIT");
+                m_isDone = true;
+            }
+
+        private:
+            sqlite3* m_database;
+            bool m_isDone = false;
+        };
+
+        ////////////////////////////////////////////////////////////////////
+        // What is entered
+        ////////////////////////////////////////////////////////////////////
+
+        std::string_view
+        trim (std::string_view text)
+        {
+            std::size_t start = text.find_first_not_of (" \t\r");
+            return start == std::string_view::npos
+                       ? ""
+                       : text.substr (start, text.find_last_not_of (" \t\r") - start + 1);
+        }
+
+        /**
+         * The source of a declaration without its block: the first line and those of the contract.
+         * An opening brace always has a line of its own.
+         */
+        std::string
+        getDeclaration (const Node* node)
+        {
+            std::string_view source = node->tree->getSource ();
+            std::size_t begin = node->tree->getLineStart (node->lexeme.line);
+            std::size_t indentation = source.find_first_not_of (" \t", begin) - begin;
+            std::string result;
+            while (begin < source.size ())
+            {
+                std::size_t end = source.find ('\n', begin);
+                std::string_view text = source.substr (begin, end - begin);
+                std::string_view trimmed = trim (text);
+                if (trimmed.substr (0, 1) == "{") // a comment can follow it
+                {
+                    break;
+                }
+                text.remove_prefix (std::min (indentation, text.size ()));
+                result += (result.empty () ? "" : "\n") +
+                          std::string (text.substr (0, text.find_last_not_of (" \t\r") + 1));
+                begin = end + 1;
+            }
+            return result;
+        }
+
+        const Node*
+        getAnnotations (const Node* node)
+        {
+            for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+            {
+                if (child->kind == NodeKind::Annotations)
+                {
+                    return child;
+                }
+            }
+            return nullptr;
+        }
+
+        std::string
+        getComment (const Node* node)
+        {
+            std::string result;
+            const Node* annotations = getAnnotations (node);
+            for (const Node* child = annotations == nullptr ? nullptr : annotations->firstChild;
+                 child != nullptr; child = child->next)
+            {
+                if (child->kind == NodeKind::Doc)
+                {
+                    std::string_view text = child->lexeme.text;
+                    text.remove_prefix (text.substr (0, 3) == "///" ? 3 : 0);
+                    result += (result.empty () ? "" : "\n") + std::string (trim (text));
+                }
+            }
+            return result;
+        }
+
+        /** The annotations of a declaration, each on a line, and then the declaration. */
+        std::string
+        getSource (const Symbol* symbol)
+        {
+            std::string result;
+            const Node* annotations = getAnnotations (symbol->node);
+            for (const Node* child = annotations == nullptr ? nullptr : annotations->firstChild;
+                 child != nullptr; child = child->next)
+            {
+                if (child->kind == NodeKind::Annotation)
+                {
+                    result += Program::getSourceLine (child) + "\n";
+                }
+            }
+            bool hasBlock = symbol->kind == SymbolKind::Function ||
+                            symbol->kind == SymbolKind::Class || symbol->kind == SymbolKind::Enum;
+            return result + (hasBlock ? getDeclaration (symbol->node)
+                                      : Program::getSourceLine (symbol->node));
+        }
+
+        const char*
+        getKind (const Symbol* symbol)
+        {
+            switch (symbol->kind)
+            {
+                case SymbolKind::Function:
+                    return symbol->isTest ? "test" : "function";
+                case SymbolKind::Class:
+                    return symbol->isError ? "error" : "class";
+                case SymbolKind::Enum:
+                    return "enum";
+                case SymbolKind::EnumValue:
+                    return "value";
+                case SymbolKind::Constant:
+                    return "constant";
+                default:
+                    return "field";
+            }
+        }
+
+        /** Enters a program. */
+        class Writer
+        {
+        public:
+            Writer (sqlite3* database, const Program& program, bool hasProofs)
+                : m_database (database)
+                , m_program (program)
+                , m_hasProofs (hasProofs)
+                , m_addSymbol (database, "INSERT INTO symbols VALUES (?,?,?,?,?,?,?,?,?,?)")
+                , m_addUse (database, "INSERT OR IGNORE INTO uses VALUES (?,?,?,?)")
+                , m_addSwitch (database, "INSERT INTO switches VALUES (?,?,?,?,?)")
+                , m_addCase (database, "INSERT OR IGNORE INTO cases VALUES (?,?,?)")
+            {
+            }
+
+            void
+            write (const std::vector<ModuleEntry>& modules)
+            {
+                addFiles (modules);
+                addSymbols ();
+                Statement addError (m_database, "INSERT INTO errors VALUES (?,?,?)");
+                for (const Symbol* function : m_program.functions)
+                {
+                    m_user = m_symbols.at (function);
+                    addUses (function->node);
+                    addType (function->type, function->node);
+                    for (const Symbol* parameter : function->parameters)
+                    {
+                        if (parameter->name != "this")
+                        {
+                            addType (parameter->type, parameter->node);
+                        }
+                    }
+                    for (const auto& [error, way] : function->errors)
+                    {
+                        addError.with (m_user, m_symbols.at (error), way).run ();
+                    }
+                }
+                for (const Symbol* constant : m_program.constants)
+                {
+                    m_user = m_symbols.at (constant);
+                    addUses (constant->node);
+                    addType (constant->type, constant->node);
+                }
+                for (const Symbol* symbol : m_program.classes)
+                {
+                    for (const Symbol* field : symbol->fields)
+                    {
+                        m_user = m_symbols.at (field);
+                        addType (field->type, field->node);
+                    }
+                    m_user = m_symbols.at (symbol);
+                    for (const Node* node = symbol->node->firstChild; node != nullptr;
+                         node = node->next)
+                    {
+                        if (node->kind == NodeKind::Invariant || node->kind == NodeKind::Invariants)
+                        {
+                            addUses (node);
+                        }
+                    }
+                }
+                addUnproved ();
+            }
+
+        private:
+            sqlite3* m_database;
+            const Program& m_program;
+            bool m_hasProofs;
+            Statement m_addSymbol;
+            Statement m_addUse;
+            Statement m_addSwitch;
+            Statement m_addCase;
+            std::map<const SyntaxTree*, std::int64_t> m_files;
+            std::map<const Symbol*, std::int64_t> m_symbols;
+            std::int64_t m_switchCount = 0;
+            std::int64_t m_user = 0;         // whose code is entered
+            std::set<const Node*> m_changed; // the names of what this code changes
+            std::set<const Node*> m_entered; // what was entered with the node above it
+
+            void
+            addFiles (const std::vector<ModuleEntry>& modules)
+            {
+                std::map<std::string, std::int64_t> numbers;
+                Statement addModule (m_database, "INSERT INTO modules VALUES (?,?,?,?)");
+                Statement addDependency (m_database, "INSERT INTO dependencies VALUES (?,?)");
+                for (const ModuleEntry& module : modules)
+                {
+                    std::int64_t number = std::int64_t (numbers.size ()) + 1;
+                    numbers[module.name] = number;
+                    addModule.with (number, module.name, module.version, module.path).run ();
+                    for (const std::string& dependency : module.dependencies)
+                    {
+                        addDependency.with (number, dependency).run ();
+                    }
+                }
+                Statement addFile (m_database, "INSERT INTO files VALUES (?,?,?,?)");
+                for (const SyntaxTree* tree : m_program.getTrees ())
+                {
+                    std::int64_t number = std::int64_t (m_files.size ()) + 1;
+                    m_files[tree] = number;
+                    std::optional<std::int64_t> module;
+                    auto found = numbers.find (tree->getModule ());
+                    if (found != numbers.end ())
+                    {
+                        module = found->second;
+                    }
+                    addFile.with (number, module, tree->getPath (), std::int64_t (tree->isTest ()))
+                        .run ();
+                }
+            }
+
+            void
+            addSymbol (const Symbol* symbol, const Symbol* owner, const std::string& name)
+            {
+                std::int64_t number = std::int64_t (m_symbols.size ()) + 1;
+                m_symbols[symbol] = number;
+                std::optional<std::int64_t> ownerNumber;
+                if (owner != nullptr)
+                {
+                    ownerNumber = m_symbols.at (owner);
+                }
+                // each value of an enum that others can use is there for them too
+                bool isPublic =
+                    (symbol->kind == SymbolKind::EnumValue ? owner : symbol)->node->isPublic;
+                std::string facts =
+                    symbol->kind == SymbolKind::Function
+                        ? describeFacts (symbol, m_hasProofs,
+                                         symbol->node->tree->getModule () != m_program.getModule ())
+                        : "";
+                m_addSymbol
+                    .with (number, name, std::string (getKind (symbol)),
+                           m_files.at (symbol->node->tree),
+                           std::int64_t (symbol->node->lexeme.line), ownerNumber,
+                           std::int64_t (isPublic), getComment (symbol->node), getSource (symbol),
+                           facts)
+                    .run ();
+            }
+
+            void
+            addSymbols ()
+            {
+                for (const Symbol* symbol : m_program.enums)
+                {
+                    addSymbol (symbol, nullptr, symbol->name);
+                    for (const Symbol* value : symbol->values)
+                    {
+                        addSymbol (value, symbol, value->name);
+                    }
+                }
+                for (const Symbol* symbol : m_program.classes)
+                {
+                    addSymbol (symbol, nullptr, symbol->name);
+                    for (const Symbol* field : symbol->fields)
+                    {
+                        addSymbol (field, symbol, symbol->name + "." + field->name);
+                    }
+                }
+                for (const std::vector<Symbol*>* symbols :
+                     {&m_program.constants, &m_program.functions})
+                {
+                    for (const Symbol* symbol : *symbols)
+                    {
+                        addSymbol (symbol, symbol->owner, symbol->name);
+                    }
+                }
+            }
+
+            void
+            addUse (const Symbol* target, const char* kind, const Node* node)
+            {
+                auto found = m_symbols.find (target);
+                if (found != m_symbols.end ())
+                {
+                    m_addUse
+                        .with (found->second, m_user, std::string (kind),
+                               std::int64_t (node->lexeme.line))
+                        .run ();
+                }
+            }
+
+            /** Enters the class or enum that a type is made of, as that of 'Account[]?'. */
+            void
+            addType (const Type* type, const Node* node)
+            {
+                while (type != nullptr &&
+                       (type->is (TypeKind::Slice) || type->is (TypeKind::Optional)))
+                {
+                    type = type->element;
+                }
+                if (type != nullptr && type->symbol != nullptr)
+                {
+                    addUse (type->symbol, "names", node);
+                }
+            }
+
+            /** Remembers what a change of a place changes: 'a.b' and 'a.b.c' in 'a.b[0].c = 1'. */
+            void
+            markChanged (const Node* place)
+            {
+                while (place->kind == NodeKind::Index || place->kind == NodeKind::Member)
+                {
+                    m_changed.insert (place);
+                    place = place->firstChild;
+                }
+            }
+
+            void
+            markChangedArguments (const Node* call)
+            {
+                if (const Node* array = getChangedArray (call))
+                {
+                    markChanged (array);
+                }
+                if (call->symbol != nullptr && call->symbol->kind == SymbolKind::Class)
+                {
+                    const Node* argument = call->firstChild->next;
+                    for (const Symbol* field : call->symbol->fields)
+                    {
+                        addUse (field, "sets", argument);
+                        if (field->isReference && field->isMutable)
+                        {
+                            markChanged (valueOf (argument)); // through the new object
+                        }
+                        argument = argument->next;
+                    }
+                }
+                if (getCalled (call) == nullptr || call->kind != NodeKind::Call)
+                {
+                    return;
+                }
+                const std::vector<Symbol*>& parameters = call->symbol->parameters;
+                std::size_t position = 0;
+                for (const Node* argument = call->firstChild->next; argument != nullptr;
+                     argument = argument->next, ++position)
+                {
+                    const Symbol* parameter =
+                        position < parameters.size () ? parameters[position] : nullptr;
+                    if (argument->kind == NodeKind::Argument)
+                    {
+                        for (const Symbol* other : parameters)
+                        {
+                            parameter = other->name == argument->lexeme.text ? other : parameter;
+                        }
+                    }
+                    if (parameter != nullptr && parameter->isMutable)
+                    {
+                        markChanged (valueOf (argument));
+                    }
+                }
+            }
+
+            /** Enters what a piece of code uses. */
+            void
+            addUses (const Node* node)
+            {
+                if (node->kind == NodeKind::Assign)
+                {
+                    markChanged (node->firstChild);
+                }
+                else if (node->kind == NodeKind::Call)
+                {
+                    markChangedArguments (node);
+                }
+                else if (node->kind == NodeKind::Switch)
+                {
+                    addSwitch (node);
+                }
+                else if (node->kind == NodeKind::For &&
+                         node->declaredType->kind == NodeKind::ReferenceType)
+                {
+                    markChanged (node->firstChild->next);
+                }
+                if (m_entered.count (node) != 0)
+                {
+                    // the node above it says more
+                }
+                else if (const Symbol* called = getCalled (node))
+                {
+                    addUse (called, "calls", node);
+                }
+                else if (node->symbol != nullptr && node->kind == NodeKind::Call)
+                {
+                    if (node->symbol->name == "fromNumber")
+                    {
+                        addType (node->type, node); // it can give back each value of the enum
+                    }
+                    addUse (node->symbol, "makes", node);
+                }
+                else if (node->kind == NodeKind::Fail)
+                {
+                    addUse (node->firstChild->type->symbol, "raises", node);
+                    m_entered.insert (node->firstChild);
+                }
+                else if (node->kind == NodeKind::TypeName && node->symbol != nullptr)
+                {
+                    addUse (node->symbol, "names", node); // an error, as in 'fails only'
+                }
+                else if (node->kind == NodeKind::Catch)
+                {
+                    addUse (node->firstChild->symbol, "catches", node);
+                    m_entered.insert (node->firstChild);
+                }
+                else if (node->kind == NodeKind::Let && node->symbol != nullptr)
+                {
+                    addType (node->symbol->type, node);
+                }
+                else if (node->kind == NodeKind::Name && node->symbol != nullptr &&
+                         (node->symbol->kind == SymbolKind::Constant ||
+                          node->symbol->kind == SymbolKind::EnumValue))
+                {
+                    addUse (node->symbol, "reads", node);
+                }
+                else if (node->kind == NodeKind::Member && node->firstChild->type != nullptr &&
+                         node->firstChild->type->is (TypeKind::Class))
+                {
+                    addUse (node->firstChild->type->symbol->findField (node->lexeme.text),
+                            m_changed.count (node) != 0 ? "changes" : "reads", node);
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    addUses (child);
+                }
+            }
+
+            void
+            addSwitch (const Node* node)
+            {
+                const Type* type = node->firstChild->type;
+                if (type == nullptr || !type->is (TypeKind::Enum))
+                {
+                    return;
+                }
+                std::int64_t number = ++m_switchCount;
+                std::optional<std::int64_t> defaultLine;
+                for (const Node* part = node->firstChild->next; part != nullptr; part = part->next)
+                {
+                    for (const Node* label = part->firstChild->firstChild; label != nullptr;
+                         label = label->next)
+                    {
+                        if (label->kind == NodeKind::Default)
+                        {
+                            defaultLine = label->lexeme.line;
+                        }
+                        for (const Symbol* value : type->symbol->values)
+                        {
+                            // a constant can stand for it
+                            std::string stored;
+                            if (findNumber (label, stored) && stored == value->number)
+                            {
+                                m_addCase
+                                    .with (number, m_symbols.at (value),
+                                           std::int64_t (label->lexeme.line))
+                                    .run ();
+                            }
+                        }
+                    }
+                }
+                m_addSwitch
+                    .with (number, m_symbols.at (type->symbol), m_user,
+                           std::int64_t (node->lexeme.line), defaultLine)
+                    .run ();
+            }
+
+            void
+            addUnproved ()
+            {
+                Statement add (m_database, "INSERT INTO unproved VALUES (?,?,?,?,?)");
+                std::map<std::string, std::map<int, const Symbol*>> functions; // by their lines
+                for (const Symbol* function : m_program.functions)
+                {
+                    const Node* node = function->node;
+                    functions[node->tree->getPath ()][node->lexeme.line] = function;
+                }
+                for (const Diagnostic& check : m_program.unproved)
+                {
+                    // the last function that starts before it
+                    const std::map<int, const Symbol*>& lines = functions[check.path];
+                    auto after = lines.upper_bound (check.line);
+                    const Symbol* function =
+                        after == lines.begin () ? nullptr : std::prev (after)->second;
+                    std::optional<std::int64_t> number;
+                    if (function != nullptr)
+                    {
+                        number = m_symbols.at (function);
+                    }
+                    add.with (check.path, std::int64_t (check.line), std::int64_t (check.column),
+                              number, check.message)
+                        .run ();
+                }
+            }
+        };
+
+        ////////////////////////////////////////////////////////////////////
+        // Answers
+        ////////////////////////////////////////////////////////////////////
+
+        /** A value of JSON: nothing, a number, true or false, a text, or several texts. */
+        typedef std::variant<std::monostate, std::int64_t, bool, std::string,
+                             std::vector<std::string>>
+            Value;
+
+        /** One part of an answer, with a name for each value and in the form for people. */
+        struct Entry
+        {
+            std::vector<std::pair<const char*, Value>> values;
+            std::string text;
+        };
+
+        std::string
+        quoteJson (const std::string& text)
+        {
+            std::string result = "\"";
+            for (std::size_t i = 0; i < text.size ();)
+            {
+                char c = text[i];
+                std::size_t length = getLength (text, i);
+                if (c == '"' || c == '\\')
+                {
+                    result += std::string ("\\") + c;
+                }
+                else if (c == '\n')
+                {
+                    result += "\\n";
+                }
+                else if (length == 0)
+                {
+                    result += "\\ufffd"; // no character of UTF-8
+                }
+                else if ((unsigned char)c < 32)
+                {
+                    const char* digits = "0123456789abcdef";
+                    result += std::string ("\\u00") + digits[c >> 4] + digits[c & 15];
+                }
+                else
+                {
+                    result += text.substr (i, length);
+                }
+                i += std::max (length, std::size_t (1));
+            }
+            return result + "\"";
+        }
+
+        std::string
+        toJson (const Value& value)
+        {
+            if (const std::int64_t* number = std::get_if<std::int64_t> (&value))
+            {
+                return std::to_string (*number);
+            }
+            if (const bool* flag = std::get_if<bool> (&value))
+            {
+                return *flag ? "true" : "false";
+            }
+            if (const std::string* text = std::get_if<std::string> (&value))
+            {
+                return quoteJson (*text);
+            }
+            if (const std::vector<std::string>* texts =
+                    std::get_if<std::vector<std::string>> (&value))
+            {
+                std::string result = "[";
+                for (const std::string& text : *texts)
+                {
+                    result += (result.size () == 1 ? "" : ", ") + quoteJson (text);
+                }
+                return result + "]";
+            }
+            return "null";
+        }
+
+        std::vector<std::string>
+        splitLines (const std::string& text)
+        {
+            std::vector<std::string> result;
+            std::istringstream lines (text);
+            for (std::string line; std::getline (lines, line);)
+            {
+                result.push_back (line);
+            }
+            return result;
+        }
+
+        std::string
+        indent (const std::string& text, const std::string& prefix)
+        {
+            std::string result;
+            for (const std::string& line : splitLines (text))
+            {
+                result += prefix + line + '\n';
+            }
+            return result;
+        }
+
+        struct Found
+        {
+            std::int64_t id;
+            std::string name;
+            std::string kind;
+        };
+
+        /** Finds the answers. */
+        class Reader
+        {
+        public:
+            explicit Reader (sqlite3* database)
+                : m_database (database)
+            {
+                m_current = std::filesystem::current_path ();
+                m_directory = m_current;
+                Statement directory (database,
+                                     "SELECT value FROM facts_of_all WHERE name = 'directory'");
+                if (directory.next ())
+                {
+                    m_directory = directory.getText (0);
+                }
+            }
+
+            /** The symbols that a name can mean: its full name, or the end of it. */
+            std::vector<Found>
+            find (const std::string& name) const
+            {
+                std::vector<Found> result;
+                Statement all (m_database, "SELECT id, name, kind FROM symbols ORDER BY name");
+                while (all.next ())
+                {
+                    std::string full = all.getText (1);
+                    if (full == name)
+                    {
+                        return {Found{all.getNumber (0), full, all.getText (2)}};
+                    }
+                    if (full.size () > name.size () &&
+                        full.compare (full.size () - name.size (), name.size (), name) == 0 &&
+                        std::strchr (":/.", full[full.size () - name.size () - 1]) != nullptr)
+                    {
+                        result.push_back (Found{all.getNumber (0), full, all.getText (2)});
+                    }
+                }
+                return result;
+            }
+
+            std::vector<Entry>
+            show (std::int64_t id) const
+            {
+                return readSymbols ("s.id = ?1 OR s.owner = ?1 ORDER BY s.id <> ?1, s.id", id,
+                                    true);
+            }
+
+            /** What others can use of a module, or nothing if there is no such module. */
+            std::optional<std::vector<Entry>>
+            showModule (const std::string& name) const
+            {
+                Statement module (m_database,
+                                  "SELECT id, version, path FROM modules WHERE name = ?");
+                if (!module.with (name).next ())
+                {
+                    return std::nullopt;
+                }
+                std::vector<std::string> dependencies;
+                Statement names (m_database,
+                                 "SELECT name FROM dependencies WHERE module = ? ORDER BY name");
+                for (names.with (module.getNumber (0)); names.next ();)
+                {
+                    dependencies.push_back (names.getText (0));
+                }
+                Entry entry;
+                entry.values = {{"name", name},
+                                {"kind", "module"},
+                                {"version", module.getText (1)},
+                                {"file", getPath (module.getText (2))},
+                                {"dependencies", dependencies}};
+                entry.text =
+                    module.getText (2) + ": module " + name + " " + module.getText (1) + "\n";
+                for (const std::string& dependency : dependencies)
+                {
+                    entry.text += "    uses the module " + dependency + "\n";
+                }
+                std::vector<Entry> result{entry};
+                for (const Entry& symbol :
+                     readSymbols ("s.isPublic AND f.module = ?1 AND NOT f.isTest "
+                                  "ORDER BY f.path, coalesce (s.owner, s.id), s.owner IS NOT NULL, "
+                                  "s.line, s.id",
+                                  module.getNumber (0), false))
+                {
+                    result.push_back (symbol);
+                }
+                return result;
+            }
+
+            std::vector<Entry>
+            findCallers (std::int64_t id) const
+            {
+                std::vector<Entry> result;
+                Statement uses (m_database, R"(
+                    SELECT f.path, u.line, s.name, u.kind, t.name, f.isTest
+                    FROM uses u JOIN symbols t ON t.id = u.target JOIN symbols s ON s.id = u.user
+                        JOIN files f ON f.id = s.file
+                    WHERE t.id = ?1 OR t.owner = ?1
+                    ORDER BY f.path, u.line, t.name, u.kind)");
+                for (uses.with (id); uses.next ();)
+                {
+                    Entry entry;
+                    entry.values = {
+                        {"file", getPath (uses.getText (0))}, {"line", uses.getNumber (1)},
+                        {"user", uses.getText (2)},           {"does", uses.getText (3)},
+                        {"target", uses.getText (4)},         {"isTest", uses.getNumber (5) != 0}};
+                    entry.text = getPlace (uses) + uses.getText (2) + " " + uses.getText (3) + " " +
+                                 uses.getText (4) + "\n";
+                    result.push_back (entry);
+                }
+                return result;
+            }
+
+            std::vector<Entry>
+            findErrors (std::int64_t id) const
+            {
+                std::vector<Entry> result;
+                Statement errors (m_database, R"(
+                    SELECT f.path, s.line, s.name, e.way
+                    FROM errors e JOIN symbols s ON s.id = e.error JOIN files f ON f.id = s.file
+                    WHERE e.function = ? ORDER BY s.name)");
+                for (errors.with (id); errors.next ();)
+                {
+                    Entry entry;
+                    std::string way = errors.getText (3);
+                    entry.values = {{"error", errors.getText (2)},
+                                    {"way", way},
+                                    {"file", getPath (errors.getText (0))},
+                                    {"line", errors.getNumber (1)}};
+                    entry.text = errors.getText (2) +
+                                 (way.empty () ? " is raised here" : " comes from " + way) + "\n";
+                    result.push_back (entry);
+                }
+                return result;
+            }
+
+            std::vector<Entry>
+            findUnproved () const
+            {
+                std::vector<Entry> result;
+                Statement checks (m_database, R"(
+                    SELECT u.path, u.line, s.name, u.column, u.message
+                    FROM unproved u LEFT JOIN symbols s ON s.id = u.function
+                    ORDER BY u.path, u.line, u.column, u.message)");
+                while (checks.next ())
+                {
+                    Entry entry;
+                    entry.values = {{"file", getPath (checks.getText (0))},
+                                    {"line", checks.getNumber (1)},
+                                    {"column", checks.getNumber (3)},
+                                    {"function", checks.isNull (2) ? Value () : checks.getText (2)},
+                                    {"message", checks.getText (4)}};
+                    entry.text = getPath (checks.getText (0)) + ":" + checks.getText (1) + ":" +
+                                 checks.getText (3) + ": " + checks.getText (4) + "\n";
+                    result.push_back (entry);
+                }
+                return result;
+            }
+
+            /**
+             * What each 'switch' over an enum does with its values.
+             *
+             * @param   chosen
+             *          only these values, or all if there is none
+             */
+            std::vector<Entry>
+            findSwitches (std::int64_t id, const std::set<std::string>& chosen) const
+            {
+                std::vector<Entry> result;
+                Statement rows (m_database, R"(
+                    SELECT f.path, w.line, s.name, v.name, c.line, w.defaultLine, w.id, f.isTest
+                    FROM switches w JOIN symbols s ON s.id = w.function JOIN files f ON f.id = s.file
+                        JOIN symbols v ON v.owner = w.enum
+                        LEFT JOIN cases c ON c.switch = w.id AND c.value = v.id
+                    WHERE w.enum = ? ORDER BY f.path, w.line, w.id, v.id)");
+                std::int64_t last = 0;
+                for (rows.with (id); rows.next ();)
+                {
+                    std::string value = rows.getText (3);
+                    if (!chosen.empty () && chosen.count (value) == 0)
+                    {
+                        continue;
+                    }
+                    bool hasCase = !rows.isNull (4);
+                    bool hasDefault = !rows.isNull (5);
+                    Value line;
+                    if (hasCase || hasDefault)
+                    {
+                        line = rows.getNumber (hasCase ? 4 : 5);
+                    }
+                    Entry entry;
+                    entry.values = {{"file", getPath (rows.getText (0))},
+                                    {"line", rows.getNumber (1)},
+                                    {"function", rows.getText (2)},
+                                    {"value", value},
+                                    {"goesTo", line},
+                                    {"isDefault", !hasCase && hasDefault},
+                                    {"isTest", rows.getNumber (7) != 0}};
+                    std::string what = hasCase ? "goes to line " + rows.getText (4)
+                                       : hasDefault
+                                           ? "goes to 'default' in line " + rows.getText (5)
+                                           : "has no case, so nothing happens";
+                    if (rows.getNumber (6) != last)
+                    {
+                        entry.text = getPlace (rows) + rows.getText (2) + "\n";
+                        last = rows.getNumber (6);
+                    }
+                    entry.text += "    " + value.substr (value.rfind ('.') + 1) + " " + what + "\n";
+                    result.push_back (entry);
+                }
+                return result;
+            }
+
+            /** What uses something, also through others, the nearest first. */
+            std::vector<Entry>
+            findImpact (std::int64_t id) const
+            {
+                std::set<std::int64_t> known{id};
+                std::set<std::int64_t> starts;
+                std::vector<std::int64_t> current;
+                Statement parts (m_database, "SELECT id FROM symbols WHERE id = ?1 OR owner = ?1");
+                for (parts.with (id); parts.next ();)
+                {
+                    starts.insert (parts.getNumber (0));
+                    current.push_back (parts.getNumber (0));
+                }
+                std::vector<Entry> result;
+                Statement users (m_database, "SELECT DISTINCT user FROM uses WHERE target = ?");
+                Statement describe (m_database, R"(
+                    SELECT f.path, s.line, s.name, s.kind, f.isTest, s.name
+                    FROM symbols s JOIN files f ON f.id = s.file WHERE s.id = ?)");
+                for (std::int64_t distance = 1; !current.empty (); ++distance)
+                {
+                    std::vector<std::int64_t> next;
+                    std::map<std::pair<std::string, std::int64_t>, Entry> entries;
+                    for (std::int64_t target : current)
+                    {
+                        for (users.with (target); users.next ();)
+                        {
+                            std::int64_t user = users.getNumber (0);
+                            if (!known.insert (user).second)
+                            {
+                                continue;
+                            }
+                            if (starts.count (user) == 0)
+                            {
+                                next.push_back (user);
+                            }
+                            describe.with (user).next ();
+                            Entry& entry = entries[{describe.getText (0), describe.getNumber (1)}];
+                            entry.values = {{"file", getPath (describe.getText (0))},
+                                            {"line", describe.getNumber (1)},
+                                            {"name", describe.getText (2)},
+                                            {"kind", describe.getText (3)},
+                                            {"isTest", describe.getNumber (4) != 0},
+                                            {"distance", distance}};
+                            entry.text =
+                                getPlace (describe) + describe.getText (3) + " " +
+                                describe.getText (2) +
+                                (distance == 1
+                                     ? " uses it"
+                                     : " uses it through " + std::to_string (distance - 1) +
+                                           (distance == 2 ? " other" : " others")) +
+                                "\n";
+                        }
+                    }
+                    for (const auto& entry : entries)
+                    {
+                        result.push_back (entry.second);
+                    }
+                    current = next;
+                }
+                return result;
+            }
+
+        private:
+            sqlite3* m_database;
+            std::filesystem::path m_current;
+            std::filesystem::path m_directory; // where the paths in the database begin
+
+            /** A path from the current directory. An old answer can be from another one. */
+            std::string
+            getPath (const std::string& path) const
+            {
+                return m_directory == m_current ? path
+                                                : (m_directory / path)
+                                                      .lexically_normal ()
+                                                      .lexically_proximate (m_current)
+                                                      .string ();
+            }
+
+            /** The beginning of a line about a place, from the first two columns. */
+            std::string
+            getPlace (const Statement& row) const
+            {
+                return getPath (row.getText (0)) + ":" + row.getText (1) + ": ";
+            }
+
+            /** Symbols with all that is known about them. */
+            std::vector<Entry>
+            readSymbols (const std::string& condition, std::int64_t id, bool isForOne) const
+            {
+                std::vector<Entry> result;
+                std::string sql = R"(
+                    SELECT f.path, s.line, s.name, s.kind, s.isPublic, s.comment, s.source, s.facts
+                    FROM symbols s JOIN files f ON f.id = s.file WHERE )" +
+                                  condition;
+                Statement rows (m_database, sql.c_str ());
+                for (rows.with (id); rows.next ();)
+                {
+                    Entry entry;
+                    entry.values = {{"name", rows.getText (2)},
+                                    {"kind", rows.getText (3)},
+                                    {"file", getPath (rows.getText (0))},
+                                    {"line", rows.getNumber (1)},
+                                    {"isPublic", rows.getNumber (4) != 0},
+                                    {"comment", rows.getText (5)},
+                                    {"source", rows.getText (6)},
+                                    {"facts", splitLines (rows.getText (7))}};
+                    entry.text = getPlace (rows) + rows.getText (3) + " " + rows.getText (2) +
+                                 "\n" + indent (rows.getText (5), "    /// ") +
+                                 indent (rows.getText (6), "    ");
+                    // the parts of a class are a list, and each can be asked for
+                    if (!isForOne || result.empty ())
+                    {
+                        entry.text += indent (rows.getText (7), "      - ");
+                    }
+                    result.push_back (entry);
+                }
+                return result;
+            }
+        };
+
+        void
+        write (std::ostream& out, const std::vector<Entry>& entries, bool isJson,
+               const std::string& ifNothing)
+        {
+            if (!isJson)
+            {
+                for (const Entry& entry : entries)
+                {
+                    out << entry.text;
+                }
+                out << (entries.empty () ? ifNothing + "\n" : "");
+                return;
+            }
+            out << "[";
+            for (std::size_t i = 0; i < entries.size (); ++i)
+            {
+                out << (i == 0 ? "\n" : ",\n") << "  {";
+                bool isFirst = true;
+                for (const auto& [name, value] : entries[i].values)
+                {
+                    out << (isFirst ? "" : ", ") << quoteJson (name) << ": " << toJson (value);
+                    isFirst = false;
+                }
+                out << "}";
+            }
+            out << (entries.empty () ? "]\n" : "\n]\n");
+        }
+    }
+
+    void
+    Database::Closer::operator() (sqlite3* database) const
+    {
+        sqlite3_close (database);
+    }
+
+    Database::Database (const std::filesystem::path& path, bool isReadOnly)
+    {
+        std::string name = path.empty () ? ":memory:" : path.string ();
+        std::error_code error;
+        std::string journal = name + "-journal";
+        if (!path.empty () && !std::filesystem::exists (path, error) &&
+            std::filesystem::exists (journal, error))
+        {
+            // SQLite would remove it
+            throw std::runtime_error (journal + ": this belongs to no database; if nobody needs "
+                                                "it, remove it");
+        }
+        sqlite3* database = nullptr;
+        int flags = isReadOnly ? SQLITE_OPEN_READONLY : SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE;
+        int result = sqlite3_open_v2 (name.c_str (), &database, flags, nullptr);
+        m_database.reset (database);
+        if (result != SQLITE_OK)
+        {
+            throw std::runtime_error (name + ": cannot open the database");
+        }
+        sqlite3_busy_timeout (database, 10000); // another command may be writing
+        try
+        {
+            std::int64_t application = getPragma ("application_id");
+            Statement tables (database, "SELECT count (*) FROM sqlite_schema");
+            if (application != APPLICATION &&
+                (application != 0 || (tables.next () && tables.getNumber (0) != 0)))
+            {
+                throw std::runtime_error ("it belongs to another program");
+            }
+        }
+        catch (const std::exception& mistake)
+        {
+            int code = sqlite3_errcode (database);
+            bool isOther = code == SQLITE_OK || code == SQLITE_DONE || code == SQLITE_ROW ||
+                           code == SQLITE_NOTADB || code == SQLITE_CORRUPT;
+            throw std::runtime_error (isOther
+                                          ? name + ": this is not a database of levain (" +
+                                                mistake.what () + "); if nobody needs it, remove it"
+                                          : name + ": " + mistake.what ());
+        }
+    }
+
+    std::int64_t
+    Database::getPragma (const std::string& name) const
+    {
+        Statement query (m_database.get (), ("PRAGMA " + name).c_str ());
+        return query.next () ? query.getNumber (0) : 0;
+    }
+
+    bool
+    Database::isEmpty () const
+    {
+        return getPragma ("user_version") != FORMAT; // or an older levain made it
+    }
+
+    bool
+    Database::isCurrent (const std::string& stamp, bool hasProofs) const
+    {
+        if (isEmpty ())
+        {
+            return false;
+        }
+        Statement query (m_database.get (), "SELECT value FROM facts_of_all WHERE name = ?");
+        return query.with (std::string ("stamp")).next () && query.getText (0) == stamp &&
+               query.with (std::string ("hasProofs")).next () &&
+               (!hasProofs || query.getText (0) == "1");
+    }
+
+    std::string
+    Database::update (const Program& program, const std::vector<ModuleEntry>& modules,
+                      const std::string& stamp, bool hasProofs)
+    {
+        sqlite3* database = m_database.get ();
+        if (!hasProofs && isCurrent (stamp, false))
+        {
+            return ""; // nothing changed, and what is there may even be proved
+        }
+        Transaction transaction (database, true);
+        std::map<std::string, std::set<std::string>> before; // the values of each enum
+        if (!isEmpty ())
+        {
+            Statement values (database, "SELECT e.name, v.name FROM symbols v "
+                                        "JOIN symbols e ON e.id = v.owner WHERE v.kind = 'value'");
+            while (values.next ())
+            {
+                before[values.getText (0)].insert (values.getText (1));
+            }
+        }
+        std::vector<std::string> tables;
+        {
+            Statement names (database, "SELECT name FROM sqlite_schema WHERE type = 'table' "
+                                       "AND name NOT LIKE 'sqlite!_%' ESCAPE '!'");
+            while (names.next ())
+            {
+                tables.push_back (names.getText (0));
+            }
+        }
+        for (const std::string& name : tables)
+        {
+            execute (database, ("DROP TABLE \"" + name + "\"").c_str ());
+        }
+        execute (database, TABLES);
+        execute (database, ("PRAGMA application_id = " + std::to_string (APPLICATION)).c_str ());
+        execute (database, ("PRAGMA user_version = " + std::to_string (FORMAT)).c_str ());
+        Statement add (database, "INSERT INTO facts_of_all VALUES (?,?)");
+        add.with (std::string ("stamp"), stamp).run ();
+        add.with (std::string ("hasProofs"), std::string (hasProofs ? "1" : "0")).run ();
+        add.with (std::string ("module"), program.getModule ()).run ();
+        add.with (std::string ("directory"), std::filesystem::current_path ().string ()).run ();
+        Writer (database, program, hasProofs).write (modules);
+        std::string notes = describeNewValues (program, before);
+        transaction.commit ();
+        return notes;
+    }
+
+    std::string
+    Database::describeNewValues (const Program& program,
+                                 const std::map<std::string, std::set<std::string>>& before) const
+    {
+        std::string notes;
+        Reader reader (m_database.get ());
+        for (const Symbol* symbol : program.enums)
+        {
+            auto old = before.find (symbol->name);
+            std::set<std::string> added;
+            std::string names;
+            for (const Symbol* value : symbol->values)
+            {
+                if (old != before.end () && old->second.count (value->name) == 0)
+                {
+                    added.insert (value->name);
+                    names += (names.empty () ? "" : ", ") + std::string (value->node->lexeme.text);
+                }
+            }
+            if (added.empty ())
+            {
+                continue;
+            }
+            std::string switches;
+            for (const Entry& entry : reader.findSwitches (reader.find (symbol->name)[0].id, added))
+            {
+                switches += entry.text;
+            }
+            if (!switches.empty ())
+            {
+                notes += symbol->name + " has the new " +
+                         (added.size () == 1 ? "value " : "values ") + names +
+                         ". Look at each 'switch' over it:\n" + switches;
+            }
+        }
+        return notes;
+    }
+
+    bool
+    Database::isQuestion (const Question& question)
+    {
+        if (question.kind == "unproved")
+        {
+            return question.name.empty ();
+        }
+        for (const char* kind : {"show", "callers", "errors", "switches", "impact"})
+        {
+            if (question.kind == kind)
+            {
+                return !question.name.empty ();
+            }
+        }
+        return question.kind == "module";
+    }
+
+    Database::Answer
+    Database::answer (const Question& question, bool isJson,
+                      const std::optional<std::string>& stamp, bool hasProofs) const
+    {
+        Answer result;
+        std::ostringstream out;
+        std::ostringstream errors;
+        {
+            // others can replace everything between two questions, but not within this block
+            Transaction transaction (m_database.get (), false);
+            result.isCurrent = !isEmpty () && (!stamp || isCurrent (*stamp, hasProofs));
+            result.isFound = result.isCurrent && find (out, errors, question, isJson);
+        }
+        result.text = out.str ();
+        result.errors = errors.str ();
+        return result;
+    }
+
+    bool
+    Database::find (std::ostream& out, std::ostream& errors, const Question& question,
+                    bool isJson) const
+    {
+        Reader reader (m_database.get ());
+        if (question.kind == "unproved")
+        {
+            Statement proofs (m_database.get (),
+                              "SELECT value FROM facts_of_all WHERE name = 'hasProofs'");
+            if (!proofs.next () || proofs.getText (0) != "1")
+            {
+                errors << "levain: nothing was proved, so nobody knows\n";
+                return false;
+            }
+            write (out, reader.findUnproved (), isJson, "everything is proved");
+            return true;
+        }
+        if (question.kind == "module")
+        {
+            std::string name = question.name;
+            Statement own (m_database.get (),
+                           "SELECT value FROM facts_of_all WHERE name = 'module'");
+            if (name.empty () && own.next ())
+            {
+                name = own.getText (0);
+            }
+            std::optional<std::vector<Entry>> entries = reader.showModule (name);
+            if (!entries)
+            {
+                errors << "levain: there is no module '" << name << "' in this program\n";
+                return false;
+            }
+            write (out, *entries, isJson, "");
+            return true;
+        }
+        std::vector<Found> found = reader.find (question.name);
+        if (found.size () != 1)
+        {
+            errors << "levain: " << (found.empty () ? "there is nothing named '" : "'")
+                   << question.name << (found.empty () ? "'" : "' can be each of these:") << '\n';
+            for (const Found& symbol : found)
+            {
+                errors << "    " << symbol.name << '\n';
+            }
+            return false;
+        }
+        const Found& symbol = found[0];
+        bool isFunction = symbol.kind == "function" || symbol.kind == "test";
+        if ((question.kind == "errors" && !isFunction) ||
+            (question.kind == "switches" && symbol.kind != "enum"))
+        {
+            errors << "levain: '" << symbol.name << "' is no "
+                   << (question.kind == "errors" ? "function" : "enum") << '\n';
+            return false;
+        }
+        if (question.kind == "show")
+        {
+            write (out, reader.show (symbol.id), isJson, "");
+        }
+        else if (question.kind == "callers")
+        {
+            write (out, reader.findCallers (symbol.id), isJson, "nothing uses it");
+        }
+        else if (question.kind == "errors")
+        {
+            write (out, reader.findErrors (symbol.id), isJson, "it raises no errors");
+        }
+        else if (question.kind == "switches")
+        {
+            write (out, reader.findSwitches (symbol.id, {}), isJson,
+                   "there is no 'switch' over it");
+        }
+        else
+        {
+            write (out, reader.findImpact (symbol.id), isJson, "nothing uses it");
+        }
+        return true;
+    }
+}

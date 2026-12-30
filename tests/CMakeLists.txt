@@ -98,6 +98,10 @@ add_test (NAME test/not_built COMMAND levain run --no-proof
 add_test (NAME test/command COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test_command.sh" $<TARGET_FILE:levain>)
 set_tests_properties (test/command PROPERTIES TIMEOUT 200)
 
+# the database, and the questions that it answers
+add_test (NAME module/query COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/query.sh" $<TARGET_FILE:levain>)
+set_tests_properties (module/query PROPERTIES TIMEOUT 200)
+
 # what is compiled again after a change
 add_test (NAME module/incremental COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/incremental.sh" $<TARGET_FILE:levain>)
 set_tests_properties (module/incremental PROPERTIES TIMEOUT 200)

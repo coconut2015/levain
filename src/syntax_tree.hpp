@@ -20,6 +20,7 @@
 #include <cookmem.h>
 #include <string>
 #include <type_traits>
+#include <vector>
 
 namespace levain
 {
@@ -55,6 +56,24 @@ namespace levain
         getSource () const
         {
             return m_source;
+        }
+
+        /** Where a line starts in the source. Lines count from 1. */
+        std::size_t
+        getLineStart (int line) const
+        {
+            if (m_lineStarts.empty ())
+            {
+                m_lineStarts.push_back (0);
+                for (std::size_t i = 0; i < m_source.size (); ++i)
+                {
+                    if (m_source[i] == '\n')
+                    {
+                        m_lineStarts.push_back (i + 1);
+                    }
+                }
+            }
+            return m_lineStarts[std::size_t (line) - 1];
         }
 
         const std::string&
@@ -114,6 +133,7 @@ namespace levain
         std::string m_path;
         std::string m_name;
         bool m_isTest = false;
+        mutable std::vector<std::size_t> m_lineStarts; // found when somebody asks
         cookmem::CachedMemContext<> m_context;
         Node* m_root = nullptr;
     };

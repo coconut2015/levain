@@ -65,11 +65,7 @@ namespace levain
     Program::getSourceLine (const Node* node)
     {
         std::string_view source = node->tree->getSource ();
-        std::size_t begin = 0;
-        for (int i = 1; i < node->lexeme.line; ++i)
-        {
-            begin = source.find ('\n', begin) + 1;
-        }
+        std::size_t begin = node->tree->getLineStart (node->lexeme.line);
         std::string result;
         int depth = 0;
         do

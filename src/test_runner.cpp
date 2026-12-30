@@ -324,36 +324,6 @@ namespace levain
             }
         };
 
-        /** How many bytes a character of UTF-8 has, or 0 if it is none that XML can have. */
-        std::size_t
-        getLength (const std::string& text, std::size_t start)
-        {
-            unsigned char first = (unsigned char)text[start];
-            std::size_t length = first < 0x80                    ? 1
-                                 : first >= 0xC2 && first < 0xE0 ? 2
-                                 : first >= 0xE0 && first < 0xF0 ? 3
-                                 : first >= 0xF0 && first < 0xF5 ? 4
-                                                                 : 0;
-            if (length < 2 || start + length > text.size ())
-            {
-                return length == 1 ? 1 : 0;
-            }
-            std::uint32_t code = first & (0x7F >> length);
-            for (std::size_t i = 1; i < length; ++i)
-            {
-                unsigned char next = (unsigned char)text[start + i];
-                if ((next & 0xC0) != 0x80)
-                {
-                    return 0;
-                }
-                code = code << 6 | (next & 0x3F);
-            }
-            bool isTooLong = (length == 3 && code < 0x800) || (length == 4 && code < 0x10000);
-            bool isNone = (code >= 0xD800 && code < 0xE000) || code > 0x10FFFF || code == 0xFFFE ||
-                          code == 0xFFFF;
-            return isTooLong || isNone ? 0 : length;
-        }
-
         /** The same for each way to write a path that begins at a directory. */
         fs::path
         resolve (const fs::path& directory, const fs::path& path)
@@ -414,6 +384,35 @@ namespace levain
             }
             return result;
         }
+    }
+
+    std::size_t
+    getLength (const std::string& text, std::size_t start)
+    {
+        unsigned char first = (unsigned char)text[start];
+        std::size_t length = first < 0x80                    ? 1
+                             : first >= 0xC2 && first < 0xE0 ? 2
+                             : first >= 0xE0 && first < 0xF0 ? 3
+                             : first >= 0xF0 && first < 0xF5 ? 4
+                                                             : 0;
+        if (length < 2 || start + length > text.size ())
+        {
+            return length == 1 ? 1 : 0;
+        }
+        std::uint32_t code = first & (0x7F >> length);
+        for (std::size_t i = 1; i < length; ++i)
+        {
+            unsigned char next = (unsigned char)text[start + i];
+            if ((next & 0xC0) != 0x80)
+            {
+                return 0;
+            }
+            code = code << 6 | (next & 0x3F);
+        }
+        bool isTooLong = (length == 3 && code < 0x800) || (length == 4 && code < 0x10000);
+        bool isNone = (code >= 0xD800 && code < 0xE000) || code > 0x10FFFF || code == 0xFFFE ||
+                      code == 0xFFFF;
+        return isTooLong || isNone ? 0 : length;
     }
 
     bool
