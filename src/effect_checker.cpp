@@ -201,6 +201,18 @@ namespace levain
                 return isNew;
             }
 
+            /** Whether another module can replace a function, also in a public class that inherits
+             * it. */
+            bool
+            isReplaceableOutside (const Symbol* function) const
+            {
+                const Symbol* owner = function->owner;
+                return function->isVirtual && (function->node->isPublic || owner->isInterface) &&
+                       std::any_of (m_program.classes.begin (), m_program.classes.end (),
+                                    [&] (const Symbol* symbol)
+                                    { return symbol->node->isPublic && isA (symbol, owner); });
+            }
+
             /**
              * Finds what each function can throw in the program as it is. That is only for secrets:
              * what others know about a function that somebody can replace is what is written.
@@ -211,9 +223,7 @@ namespace levain
                 m_isNow = true;
                 for (Symbol* function : m_program.functions)
                 {
-                    if (function->isVirtual &&
-                        (function->node->isPublic || function->owner->isInterface) &&
-                        function->owner->node->isPublic)
+                    if (isReplaceableOutside (function))
                     {
                         function->exceptionsNow = function->exceptions; // others can replace it
                     }

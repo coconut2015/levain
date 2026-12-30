@@ -2,6 +2,7 @@ import bank:BankException
 import bank:Door
 import bank:Fence
 import bank:Gate
+import bank:OpenFence
 import bank:SecretException
 
 public class Yard
@@ -42,6 +43,19 @@ public class Yard
         try
         {
             door.enter ()
+        }
+        catch (const BankException)
+        {
+            throw SecretException ("")
+        }
+    }
+
+    /// The function is from a class that is not public, but others can replace it all the same.
+    public static void jump (const OpenFence fence)
+    {
+        try
+        {
+            fence.open ()
         }
         catch (const BankException)
         {

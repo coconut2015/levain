@@ -1,0 +1,9 @@
+import bank:BankException
+
+class PlainFence
+{
+    public virtual void open () const
+        throws only BankException
+    {
+    }
+}
