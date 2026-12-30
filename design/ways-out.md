@@ -126,6 +126,9 @@ More details:
 
 - A class counts together with those that inherit from it, and an interface with all classes that have it. For a function
   that others can replace, what is written counts, as everywhere. So it can need all that its parameters contain whole.
+- **What such a function hands out can be broken.** Another module can replace it with one that uses a singleton of its
+  own. So after the call, its result and all that it can change count as possibly broken, if their class can be. That
+  goes for interfaces, and for what a compiled library calls back.
 - Both facts depend on `never errors`, and `never errors` on them. The compiler starts with no errors and goes on until
   nothing is new, as it does for errors today.
 - **A `finally` and a `close ()` can meet each object that the block before can have changed**, if that block can have
@@ -138,6 +141,9 @@ More details:
 - With threads there are more sources: an object that was lent to a task which was stopped or had an error, and what is
   in a `Locked`. Also, a `finally` can then run since the task was stopped in the middle of a change, which is no error. So
   there each object counts that the block can have changed, if it can wait. They are added with the steps that bring them.
+- **Who gets a lock checks first that the object is whole**, before `when` and before anything relies on the invariants.
+  That goes for readers and for writers. If it is broken, that is an error at the `lock`, and a possible one for `never
+  errors`.
 
 ### What to do about it
 
@@ -174,8 +180,10 @@ static const bool tryRefresh ()
   `never allocates` is the limit for that. But it counts as something that can break a class, since the error can be
   caught and the program goes on.
 - **What follows from it within the same call is not counted either.** If memory is used up in the middle of a change, a
-  `finally` of the same function can meet the broken object, and its error takes the place of the first one. So the exact
-  promise is: *a call of this function has no error, unless memory is used up during the call.*
+  `finally` of the same function can meet the broken object, and its error takes the place of the first one. So the
+  exact promise is: *a call of this function has no error, unless memory is used up during the call.* If it is, another
+  kind of error can come out in the end, also past a `catch (const OutOfMemoryError)`. So whoever has to go on in any
+  case catches `Error`. A caller with `never errors` promises no more than that either.
 - **A stack that is too deep** ends the program, and cannot be caught.
 - **The compiler does not trust `never errors` more than now.** It leaves out what marks an object as broken only if the
   function also allocates nothing, needs no other object to be whole, and does not wait, since a task can be stopped
