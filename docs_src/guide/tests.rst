@@ -62,6 +62,39 @@ Running some of them
 - ``--report`` also writes the results as the XML of JUnit, which most tools for continuous integration
   can read.
 
+What the tests reach
+--------------------
+
+``levain test --coverage`` lists each place that no test comes by, so that nobody has to look for it. With
+the file and the line, it is made for AI that writes the missing tests:
+
+.. literalinclude:: ../../tests/coverage/places.expected
+   :language: text
+   :lines: 9-
+
+- A place is a function, one or more statements, or a branch without any, such as an ``if`` without
+  ``else`` that was never false, or a value of ``?:``.
+- A function is reached if a test calls it, also if that breaks a ``requires``. A part of a ``switch`` is
+  reached from its ``case`` or from the part before it.
+- A ``catch`` is a place too, also if it is empty.
+- **What is proved is marked**, since a proof holds for each value and a test only for some. So what is
+  neither reached nor marked needs a test most. A function that never faults can still do something
+  else than somebody wanted, unless an ``ensures`` says what that is.
+- Reaching a place does not mean that a test checks what it does.
+- A test counts for all that it reached, also if it failed or did not end. Tests, contracts and other
+  modules are not in the list.
+
+After a change, only some of the tests matter. ``--covers`` lists those that come by at a function, a class
+or a line:
+
+.. code-block:: text
+
+   levain test --covers Safe.put --covers src/Safe.lev:20
+
+``--coverage-file coverage.info`` writes the format of LCOV, which editors and other tools show next to the
+source. Its numbers are how many tests came by, and not how often. The paths are written
+as in the list above.
+
 ``check``
 ---------
 

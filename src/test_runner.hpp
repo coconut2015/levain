@@ -19,7 +19,9 @@
 #include "program.hpp"
 
 #include <filesystem>
+#include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace levain
@@ -35,7 +37,12 @@ namespace levain
         std::string failure; // nothing if it passed
         std::string output;  // all that it wrote
         double seconds = 0;
+        /** Where it came by: functions, and the numbers of places in them. */
+        std::set<std::pair<std::string, int>> reached;
     };
+
+    /** Whether a name such as 'Safe' or 'Safe.put' means a function, maybe among others. */
+    bool fits (const std::string& function, const std::string& name);
 
     /**
      * Finds the tests of a program.
@@ -56,7 +63,7 @@ namespace levain
      * order of the tests.
      *
      * @param   directory
-     *          for the output of the tests
+     *          for the output of the tests, and for where they come by if the program tells it
      * @return  0 if none failed, or 128 and the signal that stopped them
      */
     int runTests (std::vector<Test>& tests, const std::filesystem::path& executable,

@@ -1,0 +1,36 @@
+places.lev: proved 6 of 13 checks; the program makes the other 7 when it runs
+passed Places.some
+proved Places.others
+passed Places.fault
+passed Places.broken
+passed Places.insideIf
+passed Places.insideSwitch
+FAILED Places.late: it took longer than 300ms
+FAILED Places.crash: it crashed
+skipped Places.skipped: it does not count
+places.lev: 6 of 8 tests passed, 1 skipped
+places.lev:20: no test comes by here (proved: it never faults)
+places.lev:28: no test comes by here (proved: it never faults)
+places.lev:34: no test where the condition of this '?:' is true (proved: it never faults)
+places.lev:39: no test where the condition of this 'if' is false (proved: it never faults)
+places.lev:48: no test where the condition of this 'if' is true (proved: it never faults)
+places.lev:61-63: no test comes by here (proved: it never faults)
+places.lev:72-73: no test comes by here
+places.lev:81: no test where the condition of this 'if' is false (proved: it never faults)
+places.lev:85: no test comes by here (proved: it never faults)
+places.lev:93: no test where the condition of this '?:' is true (proved: it never faults)
+places.lev:97: no test calls Places.neverCalled (proved: it never faults, and keeps its 'ensures')
+places.lev:106: no test calls Places.canFault
+places.lev:117: no test evaluates this '?:' (proved: it never faults)
+places.lev:122: no test where no 'case' of this 'switch' fits (proved: it never faults)
+places.lev:136: no test comes by here (proved: it never faults)
+places.lev:143: no test comes by here (proved: it never faults)
+places.lev:148: no test gets past the condition of this 'if'
+places.lev:155: no test gets past the value of this 'switch'
+places.lev:158: no test comes by here
+places.lev:168: no test comes by here (proved: it never faults)
+places.lev:177: no test comes by here (proved: it never faults)
+places.lev:185: no test comes by here
+places.lev:195: no test comes by here
+places.lev:201: no test comes by here
+the tests reach 34 of 52 statements, 12 of 30 branches and 19 of 21 functions

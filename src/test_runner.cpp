@@ -21,6 +21,7 @@
 #include <csignal>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <fcntl.h>
 #include <fstream>
@@ -191,6 +192,25 @@ namespace levain
                 return m_directory / ("output" + std::to_string (test));
             }
 
+            fs::path
+            getCoverage (std::size_t test) const
+            {
+                return m_directory / ("coverage" + std::to_string (test));
+            }
+
+            void
+            readCoverage (std::size_t index)
+            {
+                std::ifstream file (getCoverage (index));
+                for (std::string text; std::getline (file, text) && !file.eof ();)
+                {
+                    // a line without an end is not complete
+                    std::size_t space = text.rfind (' ');
+                    m_tests[index].reached.emplace (text.substr (0, space),
+                                                    std::atoi (text.c_str () + space + 1));
+                }
+            }
+
             void
             start (std::size_t index)
             {
@@ -203,6 +223,7 @@ namespace levain
                 std::string position = std::to_string (test.position);
                 std::string output = getOutput (index).string ();
                 char* arguments[] = {m_executable.data (), position.data (), nullptr};
+                std::string coverage = getCoverage (index).string ();
                 pid_t process = fork ();
                 if (process < 0)
                 {
@@ -213,7 +234,8 @@ namespace levain
                     int input = open ("/dev/null", O_RDONLY);
                     int file = open (output.c_str (), O_WRONLY | O_CREAT | O_TRUNC, 0600);
                     if (input >= 0 && file >= 0 && dup2 (input, 0) >= 0 && dup2 (file, 1) >= 0 &&
-                        dup2 (file, 2) >= 0)
+                        dup2 (file, 2) >= 0 &&
+                        setenv ("LEVAIN_COVERAGE", coverage.c_str (), 1) == 0)
                     {
                         for (int opened : {input, file})
                         {
@@ -267,6 +289,7 @@ namespace levain
                         text << std::ifstream (getOutput (run.test), std::ios::binary).rdbuf ();
                         test.output = text.str ();
                     }
+                    readCoverage (run.test);
                     std::error_code error;
                     fs::remove (getOutput (run.test), error);
                     m_isDone[run.test] = true;
@@ -300,23 +323,6 @@ namespace levain
                 std::cout << "FAILED " << name << ": " << test.failure << std::endl;
             }
         };
-
-        /** Whether a name such as 'SafeTest' or 'SafeTest.putAdds' means a test. */
-        bool
-        fits (const std::string& test, const std::string& name)
-        {
-            for (std::size_t start = test.find (name); start != std::string::npos;
-                 start = test.find (name, start + 1))
-            {
-                std::size_t end = start + name.size ();
-                if ((start == 0 || std::strchr (":/.", test[start - 1]) != nullptr) &&
-                    (end == test.size () || std::strchr (":/.", test[end]) != nullptr))
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
 
         /** How many bytes a character of UTF-8 has, or 0 if it is none that XML can have. */
         std::size_t
@@ -410,6 +416,22 @@ namespace levain
         }
     }
 
+    bool
+    fits (const std::string& function, const std::string& name)
+    {
+        for (std::size_t start = function.find (name); start != std::string::npos;
+             start = function.find (name, start + 1))
+        {
+            std::size_t end = start + name.size ();
+            if ((start == 0 || std::strchr (":/.", function[start - 1]) != nullptr) &&
+                (end == function.size () || std::strchr (":/.", function[end]) != nullptr))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     std::vector<Test>
     findTests (const Program& program, const std::vector<std::string>& only, const fs::path& module,
                bool hasProofs, std::vector<std::string>& unknown)
@@ -436,7 +458,7 @@ namespace levain
             {
                 bool isProved = hasProofs && !function->expectsFault && function->errors.empty () &&
                                 function->facts.fault.empty () && !function->facts.mayNotEnd;
-                tests.push_back (Test{function, position, isProved, "", "", 0});
+                tests.push_back (Test{function, position, isProved, "", "", 0, {}});
             }
             ++position;
         }

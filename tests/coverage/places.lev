@@ -1,0 +1,271 @@
+/// What tests reach, and each way to miss something.
+@error
+class Problem
+{
+}
+
+enum Color
+{
+    RED
+    GREEN
+    BLUE
+}
+
+class Places
+{
+    static const int64 sign (const int64 n)
+    {
+        if (n < 0)
+        {
+            return -1
+        }
+        else if (n == 0)
+        {
+            return 0
+        }
+        else
+        {
+            return 1
+        }
+    }
+
+    static const int64 larger (const int64 a, const int64 b)
+    {
+        return a > b ? a : b
+    }
+
+    static void onlyTrue (const int64 n)
+    {
+        if (n > 0)
+        {
+            print ("larger")
+        }
+        print ("after")
+    }
+
+    static void empty (const int64 n)
+    {
+        if (n > 0)
+        {
+        }
+    }
+
+    static void paint (const Color color)
+    {
+        switch (color)
+        {
+            case Color.RED:
+                print ("red")
+                break
+            case Color.GREEN:
+                break
+            case Color.BLUE:
+                print ("blue")
+        }
+    }
+
+    static void rounds (const int64 count)
+    {
+        for (int64 i = 0; i < count; ++i)
+            invariant i >= 0
+        {
+            const int64 twice = i * 2
+            print (twice)
+        }
+    }
+
+    static void raise (const int64 n)
+    {
+        try
+        {
+            if (n > 0)
+            {
+                fail Problem ()
+            }
+            print ("no problem")
+        }
+        catch (const Problem problem)
+        {
+            print ("problem")
+        }
+        finally
+        {
+            print ("finally", n > 5 ? "large" : "small")
+        }
+    }
+
+    static const int64 neverCalled (const int64 n)
+        requires n > 0
+        requires n < 100
+        ensures result > n
+    {
+        const int64 more = n + 1
+        return more
+    }
+
+    static void canFault (const int64[] values)
+    {
+        print (values[0])
+    }
+
+    static void nothing ()
+    {
+    }
+
+    static void inside (const bool isFirst, const bool isSecond)
+    {
+        print (isFirst and (isSecond ? true : false))
+    }
+
+    static void through (const int64 n)
+    {
+        switch (n)
+        {
+            case 1:
+                print ("one")
+            case 2:
+                print ("two")
+        }
+    }
+
+    static void unfit (const int64 n)
+    {
+        switch (n)
+        {
+            case 1:
+                print ("one")
+        }
+    }
+
+    static void needs (const int64 n)
+        requires n > 0
+    {
+        print (n)
+    }
+
+    static void beginsIf (const int64[] values)
+    {
+        if (values[0] > 0)
+        {
+        }
+    }
+
+    static void beginsSwitch (const int64[] values)
+    {
+        switch (values[0])
+        {
+            case 1:
+                print ("one")
+        }
+    }
+
+    static void catches (const int64 n)
+    {
+        try
+        {
+            Places.raises (n)
+        }
+        catch (const Problem problem)
+        {
+        }
+    }
+
+    static void raises (const int64 n)
+    {
+        if (n > 0)
+        {
+            fail Problem ()
+        }
+    }
+
+    static void stops (const int64 n)
+    {
+        print ("before")
+        check (n > 0)
+        print ("after")
+    }
+
+    static void endless ()
+    {
+        int64 n = 1
+        while (n != 0)
+        {
+            n = n % 7 + 1
+        }
+        print ("never")
+    }
+
+    static const int64 deep (const int64 n)
+    {
+        const int64 more = Places.deep (n + 1)
+        return more + n
+    }
+
+    @test
+    static void some ()
+    {
+        print (Places.sign (0))
+        print (Places.larger (a: 1, b: 2))
+        Places.onlyTrue (1)
+        Places.empty (0)
+        Places.paint (Color.RED)
+        Places.rounds (0)
+        Places.raise (1)
+        Places.nothing ()
+        Places.inside (isFirst: false, isSecond: true)
+        Places.through (1)
+        Places.unfit (2)
+        Places.catches (0)
+    }
+
+    @test
+    static void others ()
+    {
+        print (Places.larger (a: 1, b: 2))
+        print (Places.sign (0))
+    }
+
+    /// What comes before a fault, a crash or the limit counts too.
+    @test (faults: true)
+    static void fault ()
+    {
+        Places.stops (0)
+    }
+
+    /// It is called, but nothing in it runs.
+    @test (faults: true)
+    static void broken ()
+    {
+        Places.needs (0)
+    }
+
+    @test (faults: true)
+    static void insideIf ()
+    {
+        Places.beginsIf ([])
+    }
+
+    @test (faults: true)
+    static void insideSwitch ()
+    {
+        Places.beginsSwitch ([])
+    }
+
+    @test (limit: 300ms)
+    static void late ()
+    {
+        Places.endless ()
+    }
+
+    @test
+    static void crash ()
+    {
+        print (Places.deep (0))
+    }
+
+    @test (skip: "it does not count")
+    static void skipped ()
+    {
+        Places.canFault ([])
+    }
+}

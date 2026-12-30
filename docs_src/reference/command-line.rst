@@ -54,6 +54,13 @@ Without a file, the command is about the module that the current directory is in
      - Runs only a test, or those of a class or a directory. It can be there several times
    * - ``--report <file>``
      - Writes the results of ``test`` as JUnit XML
+   * - ``--coverage``
+     - Lists what no test reaches
+   * - ``--covers <place>``
+     - Lists the tests that reach a function, a class or a line such as ``src/Safe.lev:20``. It can be
+       there several times
+   * - ``--coverage-file <file>``
+     - Writes what the tests reach in the format of LCOV
    * - ``--version``
      - Prints the version
 

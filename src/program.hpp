@@ -222,6 +222,26 @@ namespace levain
     /** A full name in a form that C++ and Z3 allow in a name: bank_transfer_Limits.checkAmount. */
     std::string getId (std::string name);
 
+    /** A place in the source where the tests can come by, or not. */
+    struct CoveragePoint
+    {
+        enum Kind
+        {
+            Function,
+            Statement,
+            True,  // the condition of an 'if' or '?:' holds
+            False, // or not
+            Case   // a part of a 'switch'
+        };
+
+        const Symbol* function;
+        const Node* node; // the statement, the '?:', or the part of the switch
+        Kind kind;
+        int id; // within the function
+        const Node* decision = nullptr;  // the 'switch' of a part
+        const Node* statement = nullptr; // the one that it is in, or itself
+    };
+
     /** The meaning of the files of a program: its symbols and types. */
     class Program
     {
@@ -303,6 +323,10 @@ namespace levain
         /** Classes, each after those that it contains. */
         std::vector<Symbol*> classes;
         std::vector<Symbol*> functions;
+        /** Whether the program writes down where it comes by. */
+        bool hasCoverage = false;
+        /** All the places where it could, set by the emitter. */
+        std::vector<CoveragePoint> points;
         std::vector<Symbol*> enums;
         std::vector<Diagnostic> diagnostics;
 

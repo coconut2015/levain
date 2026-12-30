@@ -52,6 +52,24 @@ done
 "$levain" test --no-proof --only putAdds --only Wrong > "$work/output" 2>&1 && fail "wrong name"
 grep -q "passed" "$work/output" && fail "nothing should run"
 
+# a line can be named from any directory
+(cd src && "$levain" test --no-proof --only putAdds --covers Safe.lev:22) > "$work/output" 2>&1 ||
+    fail "it passes"
+tail -2 "$work/output" | tr -d '\n' | grep -q "^Safe.lev:22: reached by    safe:SafeTest.putAdds\$" ||
+    fail "the line is known"
+# also one that has only a branch
+"$levain" test --no-proof --only some --covers ../../coverage/places.lev:58 ../../coverage/places.lev \
+    > "$work/output" 2>&1 || fail "it passes"
+grep -q "places.lev:58: reached by" "$work/output" || fail "a 'case' is a place"
+"$levain" test --no-proof --only putNeedsCoins --covers Safe.put > "$work/output" 2>&1
+grep -q "^    safe:SafeTest.putNeedsCoins" "$work/output" || fail "a call that breaks a contract counts"
+"$levain" test --no-proof --coverage --coverage-file "$work/safe.info" > "$work/output" 2>&1 && fail "some of them fail"
+grep -q "the tests reach 4 of 5 statements, 0 of 0 branches and 3 of 4 functions" "$work/output" ||
+    fail "only the module itself counts"
+[ "$(grep "^SF\|^FN:" "$work/safe.info" | tr '\n' ' ')" = "SF:src/Main.lev FN:5,safe:Main.main \
+SF:src/Safe.lev FN:7,safe:Safe.open FN:12,safe:Safe.total FN:17,safe:Safe.put " ] ||
+    fail "the file should only have the module itself"
+
 # only tests have these options
 "$levain" run --no-proof --only x > "$work/output" 2>&1 && fail "'run' has no tests"
 "$levain" check --report x > "$work/output" 2>&1 && fail "'check' has no results"
@@ -98,6 +116,83 @@ diff - report > output <<'END' || fail "the report is different"
 END
 "$levain" test --no-proof some.lev --report missing/report.xml > output 2>&1 && fail "no directory"
 grep -q "missing/report.xml: cannot write the report" output || fail "it should say so"
+
+# what the tests reach, also in the format of LCOV
+cat > choice.lev <<'END'
+class Choice
+{
+    static const int64 choose (const bool isFirst)
+    {
+        if (isFirst)
+        {
+            return 1
+        }
+        return 2
+    }
+
+    static void unused ()
+    {
+    }
+
+    @test
+    static void first ()
+    {
+        check (Choice.choose (true) == 1)
+    }
+
+    @test
+    static void again ()
+    {
+        check (Choice.choose (true) == 1)
+    }
+
+    @test
+    static void empty ()
+    {
+    }
+}
+END
+"$levain" test --no-proof choice.lev --coverage-file choice.info --covers Choice.choose \
+    --covers ./choice.lev:7 --covers choice.lev:9 > output 2>&1 || fail "all of them pass"
+sed 1,4d output | diff - /dev/fd/3 3<<'END' > different || fail "$(cat different)"
+Choice.choose: reached by
+    Choice.again
+    Choice.first
+./choice.lev:7: reached by
+    Choice.again
+    Choice.first
+choice.lev:9: no test comes by here
+END
+diff - choice.info > different <<'END' || fail "$(cat different)"
+TN:
+SF:choice.lev
+FN:3,Choice.choose
+FNDA:2,Choice.choose
+FN:12,Choice.unused
+FNDA:0,Choice.unused
+FNF:2
+FNH:1
+BRDA:5,0,0,2
+BRDA:5,0,1,0
+BRF:2
+BRH:1
+DA:5,2
+DA:7,2
+DA:9,0
+LF:3
+LH:2
+end_of_record
+END
+for place in Choice.missing choice.lev:8 choice.lev:999 other.lev:7 choice.lev:7x Choice.first ""
+do
+    "$levain" test --no-proof choice.lev --covers "$place" > output 2>&1 && fail "'$place' is nothing"
+    grep -q "there is no function or statement at '$place'" output || fail "'$place' is unknown"
+done
+"$levain" run --no-proof choice.lev --coverage > output 2>&1 && fail "'run' has no tests"
+"$levain" test --no-proof choice.lev --report same --coverage-file ./same > output 2>&1 &&
+    fail "one would replace the other"
+grep -q "same: error: two results" output || fail "it should say so"
+"$levain" test --no-proof choice.lev --coverage-file "" > output 2>&1 && fail "this is no file"
 
 # several run at once, and the results still have the order of the tests
 {

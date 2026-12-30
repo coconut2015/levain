@@ -187,8 +187,9 @@ namespace levain
                 std::optional<std::string> steps =
                     getOutput (m_compiler + " '-###' -c -S -x c++ /dev/null -o /dev/null 2>&1");
                 std::optional<std::string> runtime =
-                    getOutput ("echo '#include <levain_runtime.hpp>' | " + m_compiler +
-                               " -c -E -dD -x c++ - 2>/dev/null");
+                    getOutput ("(echo '#include <levain_runtime.hpp>'; "
+                               "echo '#include <levain_coverage.hpp>') | " +
+                               m_compiler + " -c -E -dD -x c++ - 2>/dev/null");
                 if (!steps || steps->empty () || !runtime || runtime->empty ())
                 {
                     return false;
