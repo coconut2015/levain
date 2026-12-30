@@ -1604,7 +1604,7 @@ namespace lv
         }
     }
 
-    /** Writes a value so that no other one looks the same. */
+    /** Writes a value so that no other one looks the same, but for the kinds of NaN. */
     template <class T>
     void
     writeExactly (const T& value)

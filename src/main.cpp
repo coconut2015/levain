@@ -98,6 +98,10 @@ namespace
             {
                 ++i;
                 options.report = argv[i];
+                if (options.report.empty ())
+                {
+                    return false;
+                }
             }
             else if (word == "--proof" || word == "--no-proof")
             {

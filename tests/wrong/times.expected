@@ -1,0 +1,2 @@
+times.lev:6:16: error: a time can only be the limit of a test
+times.lev:7:10: error: '@unproven' needs a reason, such as @unproven ("vendor library")

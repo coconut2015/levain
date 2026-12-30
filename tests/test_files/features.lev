@@ -41,7 +41,7 @@ class T
         try T.raise (3)
     }
 
-    @test (skip: "waits for <the> database")
+    @test (skip: "waits for \"the\" database")
     static void later ()
     {
         check (false)

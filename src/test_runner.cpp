@@ -244,14 +244,22 @@ namespace levain
                         ++entry;
                         continue;
                     }
+                    if (ended < 0)
+                    {
+                        throw std::runtime_error ("cannot find out how a test ended");
+                    }
                     test.seconds = time.count ();
                     test.failure =
                         run.isLate && WIFSIGNALED (status)
                             ? "it took longer than " + describe (test.function->timeLimit)
                             : findFailure (test.function, status);
-                    std::ostringstream text;
-                    text << std::ifstream (getOutput (run.test), std::ios::binary).rdbuf ();
-                    test.output = text.str ();
+                    if (!test.failure.empty ())
+                    {
+                        // nobody reads what the others write
+                        std::ostringstream text;
+                        text << std::ifstream (getOutput (run.test), std::ios::binary).rdbuf ();
+                        test.output = text.str ();
+                    }
                     std::error_code error;
                     fs::remove (getOutput (run.test), error);
                     m_isDone[run.test] = true;
@@ -333,6 +341,18 @@ namespace levain
             return isTooLong || isNone ? 0 : length;
         }
 
+        /** Whether a test is in a directory or a file such as 'test/fast'. */
+        bool
+        isBelow (const Symbol* test, const std::string& name)
+        {
+            fs::path path = fs::path (name).lexically_normal ();
+            path = path.has_filename () ? path : path.parent_path ();
+            fs::path file = fs::path (test->node->tree->getPath ()).lexically_normal ();
+            auto [end, place] =
+                std::mismatch (path.begin (), path.end (), file.begin (), file.end ());
+            return !name.empty () && end == path.end ();
+        }
+
         /** Text for XML, which has no way to write most control characters. */
         std::string
         escape (const std::string& text)
@@ -377,7 +397,7 @@ namespace levain
             bool isChosen = only.empty ();
             for (std::size_t i = 0; i < only.size (); ++i)
             {
-                if (fits (function->name, only[i]))
+                if (fits (function->name, only[i]) || isBelow (function, only[i]))
                 {
                     isChosen = true;
                     isKnown[i] = true;
@@ -408,6 +428,8 @@ namespace levain
         SignalCatcher interrupt (SIGINT);
         SignalCatcher quit (SIGQUIT);
         SignalCatcher terminate (SIGTERM);
+        SignalCatcher hangUp (SIGHUP);
+        SignalCatcher closedPipe (SIGPIPE); // as after 'levain test | head'
         if (!Runner (tests, executable, directory).run ())
         {
             std::cout << name << ": stopped before all tests were done" << std::endl;

@@ -14,12 +14,12 @@ fail ()
     exit 1
 }
 
-# runs the tests with some options, and compares all lines that say how a test ended
+# runs tests that pass with some options, and compares all lines that say how a test ended
 expect ()
 {
     expected=$1
     shift
-    "$levain" test --no-proof "$@" > "$work/output" 2>&1 || true
+    "$levain" test --no-proof "$@" > "$work/output" 2>&1 || fail "the exit code should be 0"
     lines=$(grep -E "^(passed|FAILED|skipped)|tests passed|error: no test" "$work/output" |
             sed 's/:.*tests passed/ passed/; s/^[^ ]*safe: //' | cut -d: -f1-2 | tr '\n' ';')
     [ "$lines" = "$expected" ] || fail "got '$lines' and not '$expected'"
@@ -32,7 +32,12 @@ expect "passed safe:SafeTest.putAdds;passed safe:SafeTest.putNeedsCoins;safe pas
     --only putNeedsCoins --only putAdds
 "$levain" test --no-proof --only SafeTest > "$work/output" 2>&1 && fail "one of them fails"
 grep -q "safe: 2 of 3 tests passed" "$work/output" || fail "a class has all of its tests"
-for name in Safe SafeTest.put put. ""
+# a test directory, which is not in the names
+"$levain" test --no-proof --only slow_test > "$work/output" 2>&1 && fail "one of them fails"
+grep -q "safe: 2 of 3 tests passed" "$work/output" || fail "a directory has all of its tests"
+"$levain" test --no-proof --only test/SafeTest.lev > "$work/output" 2>&1 && fail "one of them fails"
+grep -q "safe: 2 of 3 tests passed" "$work/output" || fail "a file has all of its tests"
+for name in Safe SafeTest.put put. slow lev ""
 do
     "$levain" test --no-proof --only "$name" > "$work/output" 2>&1 && fail "'$name' is no test"
     grep -q "error: no test has the name '$name'" "$work/output" || fail "'$name' should be unknown"
@@ -44,6 +49,7 @@ grep -q "passed" "$work/output" && fail "nothing should run"
 # only tests have these options
 "$levain" run --no-proof --only x > "$work/output" 2>&1 && fail "'run' has no tests"
 "$levain" check --report x > "$work/output" 2>&1 && fail "'check' has no results"
+"$levain" test --report "" > "$work/output" 2>&1 && fail "this is no file"
 
 # the report, also if a test writes what XML cannot have
 cat > "$work/some.lev" <<'END'
@@ -104,22 +110,48 @@ grep -q "missing/report.xml: cannot write the report" output || fail "it should 
 
 # whoever stops it stops the tests too, and nothing is left behind
 sed 's/limit: [0-9]*ms/limit: 50s/' slow.lev > endless.lev
+started ()
+{
+    tries=0
+    until [ "$(pgrep -f "$work/levain-.*/tests [0-9]\$" | tee children | wc -l)" -ge "$1" ]
+    do
+        tries=$((tries + 1))
+        [ "$tries" -lt 300 ] || fail "$1 tests should run at once"
+        sleep 0.1
+    done
+}
+ended ()
+{
+    for process in $(cat children)
+    do
+        ! kill -0 "$process" 2> /dev/null || fail "a test still runs"
+    done
+    [ -z "$(ls | grep '^levain-')" ] || fail "a temporary directory is left"
+}
+cores=$(getconf _NPROCESSORS_ONLN)
 "$levain" test --no-proof endless.lev > output 2>&1 &
 levain_process=$!
-tries=0
-until pgrep -f "$work/levain-.*/tests [0-3]\$" > children
-do
-    tries=$((tries + 1))
-    [ "$tries" -lt 300 ] || fail "the tests do not start"
-    sleep 0.1
-done
+started $((cores < 4 ? cores : 4))
 kill -TERM "$levain_process"
 code=0
 wait "$levain_process" || code=$?
 [ "$code" -eq 143 ] || fail "the exit code is $code and not 143"
 grep -q "stopped before all tests were done" output || fail "it should say that it was stopped"
-for process in $(cat children)
-do
-    ! kill -0 "$process" 2> /dev/null || fail "a test still runs"
-done
-[ -z "$(ls | grep '^levain-')" ] || fail "a temporary directory is left"
+ended
+
+# nobody reads the results any more
+{
+    printf 'class PipedTest\n{\n    @test\n    static void quick ()\n    {\n    }\n\n'
+    sed 1,2d endless.lev
+} > piped.lev
+mkfifo pipe
+"$levain" test --no-proof piped.lev > pipe 2>&1 &
+levain_process=$!
+exec 3< pipe
+started 1
+exec 3<&-
+code=0
+# the first result comes while the others still run, and nobody is there
+wait "$levain_process" || code=$?
+[ "$code" -ne 0 ] || fail "the results went nowhere"
+ended

@@ -545,6 +545,11 @@ namespace levain
                     bool isBlock = owner->kind == NodeKind::Block;
                     bool isLoop = owner->kind == NodeKind::For || owner->kind == NodeKind::Count ||
                                   owner->kind == NodeKind::While;
+                    if (node->firstChild != nullptr &&
+                        (name == "error" || name == "singleton" || name == "noAlloc"))
+                    {
+                        fail (node, "'@" + std::string (name) + "' has no arguments");
+                    }
                     if (name == "error" && owner->kind == NodeKind::Class)
                     {
                         owner->symbol->isError = true;
@@ -565,7 +570,8 @@ namespace levain
                     else if (name == "unproven" && isBlock)
                     {
                         if (node->firstChild == nullptr ||
-                            node->firstChild->kind != NodeKind::String)
+                            node->firstChild->kind != NodeKind::String ||
+                            node->firstChild->next != nullptr)
                         {
                             fail (node, "'@unproven' needs a reason, such as "
                                         "@unproven (\"vendor library\")");
@@ -633,8 +639,7 @@ namespace levain
                 else if (name == "skip" && value->kind == NodeKind::String &&
                          value->lexeme.text.size () > 2)
                 {
-                    test->skipReason =
-                        value->lexeme.text.substr (1, value->lexeme.text.size () - 2);
+                    test->skipReason = getBytes (value);
                 }
                 else if (name == "limit" && value->kind == NodeKind::Duration)
                 {

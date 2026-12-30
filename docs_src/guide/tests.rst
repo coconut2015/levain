@@ -55,8 +55,9 @@ Running some of them
    levain test --only SafeTest --only VaultTest
    levain test --report results.xml
 
-- ``--only`` takes the name of a test, a class or a directory. A part of a word does not count, and a
-  name that fits nothing is an error, so a typing mistake never looks like success.
+- ``--only`` takes the name of a test, a class or a directory, or a path such as ``slow_test``. A part of a
+  word does not count, and a name that fits nothing is an error, so a typing mistake never looks like
+  success.
 - ``--report`` also writes the results as the XML of JUnit, which most tools for continuous integration
   can read.
 

@@ -2,7 +2,7 @@ passed T.right
 features.lev: 'T.another' failed with 'Other'
 FAILED T.another: it ended with another error than 'TooLittle'
 FAILED T.nothing: it ended without 'TooLittle'
-skipped T.later: waits for <the> database
+skipped T.later: waits for "the" database
 FAILED T.slow: it took longer than 200ms
 features.lev:64: fault: this does not hold: check (sum == 0.3)
     left:  0.30000000000000004

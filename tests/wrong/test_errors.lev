@@ -1,4 +1,4 @@
-/// What a test fails with has to be an error, and a time is no value.
+/// What a test fails with has to be an error.
 class Plain
 {
 }
@@ -13,10 +13,5 @@ class Tests
     @test (fails: Missing)
     static void missing ()
     {
-    }
-
-    static void main ()
-    {
-        print (10s)
     }
 }
