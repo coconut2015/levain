@@ -151,8 +151,37 @@ catch (const Error error)
 }
 ```
 
+### Libraries that make errors
+
+The library in `system` is written in Levain, and a list there has to answer a wrong index as an array does. So its checks
+can say which kind they are:
+
+```
+public const T get (const int64 index) const
+    requires (errors IndexError) index >= 0 and index < this.count
+{
+    ...
+}
+```
+
+```
+check (bytes.length % 2 == 0, errors: IndexError)
+```
+
+- **It is still a check, and not a `throw`.** So the condition can be read in the contract, the prover can show that it always
+  holds, and then it goes away. With `never errors`, a caller has to show it. An `if` with a `throw` in it would hide the
+  condition in the body, where nobody outside looks.
+- Without a kind, a `requires`, `ensures` or `invariant` makes a `ContractError` and a `check` makes a `CheckError`.
+- **Only the module `system` can name a kind.** So an `IndexError` always means the same, whoever catches it. Other libraries
+  write `requires` and `check` without one. This can be opened later if a library needs it, and could not be taken back.
+- `BrokenObjectError` and `OutOfMemoryError` cannot be named there either. Only the compiler and the runtime know when they
+  happen.
+- What the runtime does in C++, such as arrays and arithmetic, makes its errors there.
+
+### Rules
+
 - `Error` itself is never made, only one of these. A new kind of check gets one of them, or a new class in `system`.
-- **A program cannot inherit from them, and cannot make one.** Whoever finds a mistake writes a `check`.
+- **Nobody outside of `system` can inherit from them or choose one.** Whoever finds a mistake writes a `check`.
 - A `catch` for one of them lets the others go on. All that holds for `catch (const Error error)` holds for it too: the block
   changes nothing outside but singletons, and nothing in it is known afterwards.
 - One after a wider one is a mistake, as for exceptions. **But it is no mistake if the block cannot have such an error.**
@@ -249,3 +278,5 @@ Then [ways-out.md](ways-out.md), and the threads.
 4. **`Error` and `Exception` have no common base class.** Recommended. A service that wants both writes two `catch`.
 5. **`Exception` itself cannot be thrown.** Recommended.
 6. **The six kinds of errors.** That there are classes for them is decided. The list and the names are recommended.
+7. **Code in `system` names the kind at a `requires` or a `check`**, with `errors IndexError`. That libraries in Levain can make
+   errors is decided. The form is recommended, and so is that only `system` can do it.
