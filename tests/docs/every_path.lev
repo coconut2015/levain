@@ -1,0 +1,143 @@
+@exception
+class NoMoney
+{
+    const int64 missing
+}
+
+@exception
+class AccountClosed
+{
+}
+
+// [result]
+enum Payment
+{
+    DONE
+    NO_MONEY
+}
+// [result end]
+
+class Account
+{
+    int64 balance
+    const bool isClosed
+
+    invariant this.balance >= 0
+
+    void take (const int64 amount)
+        requires amount > 0
+        throws only NoMoney
+    {
+        if (this.balance < amount)
+        {
+            throw NoMoney (amount - this.balance)
+        }
+        this.balance -= amount
+    }
+
+    void put (const int64 amount)
+        requires amount > 0
+        throws only AccountClosed
+    {
+        try this.requireOpen ()
+        this.balance += amount
+    }
+
+    // [returned]
+    const Payment tryToTake (const int64 amount)
+        requires amount > 0
+        never throws
+        ensures result == Payment.DONE or this.balance == old (this.balance)
+    {
+        if (this.balance < amount)
+        {
+            return Payment.NO_MONEY
+        }
+        this.balance -= amount
+        return Payment.DONE
+    }
+    // [returned end]
+
+    // [open]
+    void requireOpen () const
+        throws only AccountClosed
+        ensures not this.isClosed
+    {
+        if (this.isClosed)
+        {
+            throw AccountClosed ()
+        }
+    }
+    // [open end]
+
+    // [known]
+    void putInOpen (const int64 amount)
+        requires amount > 0
+        requires not this.isClosed
+        never throws
+    {
+        this.balance += amount
+    }
+    // [known end]
+}
+
+class Bank
+{
+    // [wrong]
+    static void transfer (Account payer, Account receiver, const int64 amount)
+        requires amount > 0
+        throws only NoMoney, AccountClosed
+    {
+        try payer.take (amount)
+        try receiver.put (amount)
+    }
+    // [wrong end]
+
+    // [right]
+    static void transferSafely (Account payer, Account receiver, const int64 amount)
+        requires amount > 0
+        throws only NoMoney, AccountClosed
+    {
+        try receiver.requireOpen ()
+        try payer.take (amount)
+        receiver.putInOpen (amount)
+    }
+    // [right end]
+}
+
+class EveryPath
+{
+    static void show (const bool isSafe)
+    {
+        Account ada = Account (balance: 5, isClosed: false)
+        Account bob = Account (balance: 0, isClosed: true)
+        try
+        {
+            if (isSafe)
+            {
+                Bank.transferSafely (payer: &ada, receiver: &bob, amount: 3)
+            }
+            else
+            {
+                Bank.transfer (payer: &ada, receiver: &bob, amount: 3)
+            }
+        }
+        catch (const NoMoney exception)
+        {
+            print ("missing", exception.missing)
+        }
+        catch (const AccountClosed)
+        {
+            print ("closed", ada.balance, bob.balance)
+        }
+    }
+
+    static void main ()
+    {
+        EveryPath.show (false)
+        EveryPath.show (true)
+        Account eve = Account (balance: 5, isClosed: false)
+        const Payment payment = eve.tryToTake (7)
+        print (payment == Payment.NO_MONEY, eve.balance)
+    }
+}
