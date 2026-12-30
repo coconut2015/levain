@@ -151,7 +151,8 @@ Loops and conditions
 
 The parentheses and the braces are mandatory. A ``for`` that counts is the one of
 C++: the condition is tested before each round, and ``continue`` goes on with the
-step. A ``for`` with ``in`` goes through an array, which cannot change meanwhile.
+step. A ``for`` with ``in`` goes through an array, or through an object that is
+:doc:`Iterable <iterators>`. It cannot change meanwhile.
 ``for (Account& account in accounts)`` can change the elements.
 
 A comparison compares two values: write ``0 <= i and i < 10``, and not

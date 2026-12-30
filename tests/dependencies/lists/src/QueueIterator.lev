@@ -1,0 +1,23 @@
+import lists:Queue
+import system:Iterator
+
+/// Goes through a queue from the front.
+@implements (Iterator<T>)
+template <T>
+public class QueueIterator
+{
+    const Queue<T>& queue
+    int64 position
+
+    public const bool hasNext () const
+    {
+        return this.position < this.queue.size ()
+    }
+
+    public const T& next ()
+    {
+        const int64 current = this.position
+        ++this.position
+        return this.queue.at (current)
+    }
+}

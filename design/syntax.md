@@ -1437,6 +1437,10 @@ for (Account& account in queue)
 - Such an iterator is used with `for`. By hand, `iter.next ().deposit (5)` would change two things in one statement,
   which section 5 does not allow.
 - An array works in `for` directly, without an iterator. So it is proved as well as today.
+- **`Iterator` and `Iterable` are in the module `system`**, and imported like other classes. A program in a single file can
+  import from `system` too.
+- The loop is the same as the `while` above. It takes a new iterator, or something that is `Iterable`. If it took a
+  variable with an iterator, it would change it without a `&`.
 - A loop over an `Iterable` can run forever, as far as the compiler knows. So it counts as a `while`.
 
 ### Special versions
@@ -1644,7 +1648,7 @@ has its own tables, so its parser has to show it again before any program is cha
 6. **Modules**, steps 3 to 8 of [modules.md](modules.md). A program in a single file can have several classes until
    then and after.
 7. **Inheritance** (done)
-8. **Templates** (done for types and constants), `T[SIZE]` (done), lambdas (done), `sort` and the like (done), interfaces with `@implements` and after a `:` (done), then iterators with `text.chars ()`, and `Closeable`
+8. **Templates** (done for types and constants), `T[SIZE]` (done), lambdas (done), `sort` and the like (done), interfaces with `@implements` and after a `:` (done), loops through iterators (done for reading), then those with `&`, `text.chars ()`, and `Closeable`
 9. **Libraries**, steps 9 and 10 of [modules.md](modules.md), since they need the tables of virtual functions
 10. **Constants computed by the compiler, and `if const`**
 11. **Processing annotations**, with a design of its own, and the calculator as the test

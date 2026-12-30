@@ -1,0 +1,14 @@
+/// Goes through the elements of something, one after the other. It refers to what it goes through, so that
+/// cannot change as long as the iterator is used.
+template <T>
+public interface Iterator
+{
+    /// Whether 'next' has another element.
+    const bool hasNext () const
+        never fails
+
+    /// The next element, which is not copied.
+    const T& next ()
+        requires this.hasNext ()
+        never fails
+}

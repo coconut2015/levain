@@ -40,15 +40,37 @@ namespace levain
     }
 
     bool
-    needsArrays (const SyntaxTree& tree)
+    isSystemClass (std::string_view name)
     {
-        return callsArrays (tree.getRoot ());
+        return SYSTEM_SOURCES.count (name) != 0;
     }
 
     std::string_view
-    getArraysSource ()
+    getSystemSource (std::string_view name)
     {
-        return ARRAYS_SOURCE;
+        return SYSTEM_SOURCES.at (name);
+    }
+
+    std::vector<std::string>
+    getSystemClasses (const SyntaxTree& tree)
+    {
+        std::vector<std::string> names;
+        if (callsArrays (tree.getRoot ()))
+        {
+            names.push_back ("Arrays");
+        }
+        std::string start = std::string (SYSTEM_MODULE) + ":";
+        for (const Node* node = tree.getRoot ()->firstChild;
+             node != nullptr && node->kind == NodeKind::Import; node = node->next)
+        {
+            std::string_view name = node->lexeme.text;
+            if (name.compare (0, start.size (), start) == 0 &&
+                isSystemClass (name.substr (start.size ())))
+            {
+                names.emplace_back (name.substr (start.size ()));
+            }
+        }
+        return names;
     }
 
     bool

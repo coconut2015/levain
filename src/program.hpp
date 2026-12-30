@@ -358,7 +358,8 @@ namespace levain
         {
             std::string module = file->getModule ();
             auto found = m_dependencies.find (module);
-            return module == other || (file->isTest () && m_testDependencies.count (other) != 0) ||
+            return module == other || other == SYSTEM_MODULE ||
+                   (file->isTest () && m_testDependencies.count (other) != 0) ||
                    (found != m_dependencies.end () && found->second.count (other) != 0);
         }
 

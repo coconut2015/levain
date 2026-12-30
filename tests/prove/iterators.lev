@@ -1,0 +1,96 @@
+import system:Iterable
+import system:Iterator
+
+/// What the prover knows about a loop through an iterator.
+@implements (Iterator<int64>)
+class Digits
+{
+    const int64 count
+    int64 position
+
+    const bool hasNext () const
+    {
+        return this.position < this.count
+    }
+
+    const int64 next ()
+        ensures result >= 0 and result < 10
+    {
+        ++this.position
+        return this.position > 0 ? this.position % 10 : 0
+    }
+}
+
+@implements (Iterable<int64>)
+class Range
+{
+    const int64 count
+
+    Digits getReadIterator () const
+    {
+        return Digits (count: this.count, position: 0)
+    }
+}
+
+class Main
+{
+    static const int64 largest (const Range range)
+        ensures result >= 0 and result < 10
+    {
+        int64 best = 0
+        for (const int64 digit in range)
+            invariant best >= 0 and best < 10
+        {
+            if (digit > best)
+            {
+                best = digit
+            }
+        }
+        return best
+    }
+
+    /// Not proved: two elements can be different.
+    static const bool areEqual (const Range range)
+        ensures result
+    {
+        int64 last = -1
+        for (const int64 digit in range)
+        {
+            if (last >= 0 and digit != last)
+            {
+                return false
+            }
+            last = digit
+        }
+        return true
+    }
+
+    /// Not proved: nothing says that there is an element.
+    static const int64 count (const Range range)
+        ensures result > 0
+    {
+        int64 found = 0
+        for (const int64 digit in range)
+        {
+            if (digit < 10 and found < 5)
+            {
+                ++found
+            }
+        }
+        return found
+    }
+
+    /// Not proved: nobody asked 'hasNext'.
+    static const int64 first (const Range range)
+    {
+        Digits digits = range.getReadIterator ()
+        const int64 result = digits.next ()
+        return result
+    }
+
+    static void main ()
+    {
+        const Range range = Range (15)
+        print (Main.largest (range), Main.areEqual (Range (1)), Main.count (range), Main.first (range))
+    }
+}

@@ -11,7 +11,7 @@ is now. This file has what they do not: the rules for changes, and where the lan
 | `src/grammar.hpp` | Lexer and parser, as a class for cookcc-cpp. `src/levain_parser.hpp` is generated. |
 | `src/module.cpp` | Module files, and the source files of a module |
 | `src/git.cpp` | Gets modules from Git, and checks their hash |
-| `src/system/` | What is a part of Levain, but written in it: `sort` and the like. `src/system.cpp` adds it to a program. |
+| `src/system/` | The module `system`, written in Levain: `Iterator`, and `sort` and the like. `src/system.cpp` has the sources. A new file goes into `CMakeLists.txt` too. |
 | `src/style.cpp` | The spaces, after the parser |
 | `src/type_checker.cpp` | Names, types, `const`, one owner for arrays that change, and the escape check |
 | `src/public_checker.cpp` | What other modules can use, and what a public contract can speak of |
@@ -55,6 +55,8 @@ is now. This file has what they do not: the rules for changes, and where the lan
   has (`checkInterfaces`), and they are its own from then on. The functions of the interface itself are only in the C++ if
   values have it as their type (`Symbol::isUsed`). Then `Symbol::entries` says where each class goes on, and calls
   through the interface follow the rule above.
+- **A loop through an iterator is the `while` that somebody could write** (`checkIteratorLoop`). The type checker rewrites
+  it, so nothing after it knows such loops. The iterator has a name with `_`, which no program can have.
 - **New memory only goes into an object of the current context.** `Symbol::keepsMemory` says which parameters can get
   some, and the type checker looks at each call.
 - The parser uses `ecs` tables: the compressed ones of CookCC 1.0 make parsers from cookcc-cpp loop
@@ -89,8 +91,9 @@ Singletons are done too, but for closing them, which comes with `Closeable`, and
 So are modules with `import`, `public` and dependencies with `path`,
 tests with `@test`, `check` and `levain test`, also with coverage, debug builds that compile only what changed,
 the database with `levain query`, kept proofs, dependencies from Git, inheritance, templates with types and
-constants, `T[SIZE]`, lambdas, what arrays can do with them, and interfaces with `@implements` or after the `:` of a class. Next are
-the other parts of step 8 of `design/syntax.md`: iterators and `Closeable`.
+constants, `T[SIZE]`, lambdas, what arrays can do with them, interfaces with `@implements` or after the `:` of a
+class, and loops through iterators. Next are the other parts of step 8 of `design/syntax.md`: `for` with `&`
+through iterators, `char` and `text.chars ()`, and `Closeable`.
 
 After them:
 

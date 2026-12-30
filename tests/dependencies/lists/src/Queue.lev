@@ -1,6 +1,9 @@
 import lists:Link
+import lists:QueueIterator
+import system:Iterable
 
 /// The first item that is added is the first that is taken.
+@implements (Iterable<T>)
 template <T>
 public class Queue
 {
@@ -9,6 +12,19 @@ public class Queue
     public static Queue<T> of (const T item)
     {
         return Queue<T> (items: [copy (item)])
+    }
+
+    public QueueIterator<T> getReadIterator () const
+    {
+        return QueueIterator<T> (queue: this, position: 0)
+    }
+
+    /// For the iterator, which is in another file.
+    const T& at (const int64 index) const
+        requires index >= 0 and index < this.size ()
+        never fails
+    {
+        return this.items[index]
     }
 
     public void add (const T item)

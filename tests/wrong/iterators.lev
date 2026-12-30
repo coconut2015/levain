@@ -1,0 +1,102 @@
+import system:Iterable
+import system:Iterator
+
+/// Loops through objects that do not work.
+@implements (Iterator<int64>)
+class QueueIterator
+{
+    const Queue& queue
+    int64 position
+
+    const bool hasNext () const
+    {
+        return this.position < this.queue.items.length
+    }
+
+    const int64 next ()
+    {
+        ++this.position
+        return this.queue.items[this.position - 1]
+    }
+}
+
+@implements (Iterable<int64>)
+class Queue
+{
+    int64[max] items
+
+    void add (const int64 item)
+        never fails
+    {
+        this.items.append (item)
+    }
+
+    QueueIterator getReadIterator () const
+    {
+        return QueueIterator (queue: this, position: 0)
+    }
+
+    static Queue make ()
+        never fails
+    {
+        return Queue (array (max: 5))
+    }
+}
+
+/// It has the functions, but does not say so.
+class Quiet
+{
+    const Queue queue
+
+    QueueIterator getReadIterator () const
+    {
+        return this.queue.getReadIterator ()
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        Queue queue = Queue (array (max: 5))
+        queue.add (1)
+        for (const String item in queue)
+        {
+            print (item)
+        }
+        for (int64& item in queue)
+        {
+            item = 5
+        }
+        for (const int64 item in Quiet (copy (queue)))
+        {
+            print (item)
+        }
+        for (const int64 item in 5)
+        {
+            print (item)
+        }
+        QueueIterator iter = queue.getReadIterator ()
+        for (const int64 item in iter)
+        {
+            print (item)
+        }
+        for (const int64 item in Queue.make ())
+        {
+            print (item)
+        }
+        for (const int64 item in queue)
+            invariant visited ().length >= 0
+        {
+            print (item)
+        }
+        for (const int64 item in queue)
+        {
+            item = 5
+        }
+        for (const int64 item in queue.getReadIterator ())
+        {
+            print (item, iter.hasNext ())
+        }
+    }
+}

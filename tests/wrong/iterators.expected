@@ -1,0 +1,7 @@
+iterators.lev:63:20: error: the elements are int64, and not String
+iterators.lev:67:29: error: changing elements through an iterator is not supported yet
+iterators.lev:71:34: error: this loop needs an array or an object with the interface 'Iterable', and this is Quiet
+iterators.lev:75:34: error: this loop needs an array or an object with the interface 'Iterable', and this is int64
+iterators.lev:80:34: error: the loop would change this iterator; use 'while' with 'hasNext' and 'next', or give the loop what the iterator goes through
+iterators.lev:89:23: error: 'visited' takes one argument, without a name
+iterators.lev:95:13: error: 'item' cannot change, since it is 'const'
