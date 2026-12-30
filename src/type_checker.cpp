@@ -985,33 +985,12 @@ namespace levain
                 // a number has the type that it needs, so it says something only if nothing else
                 // does
                 std::vector<const Type*> lambdas = findLambdas (call, first);
-                for (bool takesFlexible : {false, true})
-                {
-                    std::size_t next = 0;
-                    for (const Node* parameter = first; takesFlexible && parameter != nullptr;
-                         parameter = parameter->next)
-                    {
-                        if (parameter->lastChild->kind == NodeKind::FunctionType)
-                        {
-                            bindFunction (parameter->lastChild, lambdas[next++]->symbol,
-                                          function->node, bindings);
-                        }
-                    }
-                    Node* argument = call->firstChild->next;
-                    for (const Node* parameter = first; parameter != nullptr;
-                         parameter = parameter->next, argument = argument->next)
-                    {
-                        const Node* pattern = parameter->firstChild->next;
-                        if (pattern->kind != NodeKind::FunctionType &&
-                            isFlexible (argument) == takesFlexible && !saysNothing (argument) &&
-                            isOpenFor (function->node, pattern, bindings))
-                        {
-                            bind (pattern, infer (valueOf (argument), nullptr), function->node,
-                                  bindings);
-                        }
-                    }
-                }
-                findResults (first, lambdas, function, bindings);
+                bindArguments (call, first, function, false, bindings);
+                bindParameters (first, lambdas, function, bindings);
+                findResults (first, lambdas, function, Round::Clear, bindings);
+                bindArguments (call, first, function, true, bindings);
+                findResults (first, lambdas, function, Round::Flexible, bindings);
+                findResults (first, lambdas, function, Round::Rest, bindings);
                 std::vector<const Type*> types;
                 for (const Node* node = getFirstType (function->node); node != nullptr;
                      node = node->next)
@@ -1046,8 +1025,54 @@ namespace levain
                 }
                 types.insert (types.end (), lambdas.begin (), lambdas.end ());
                 Symbol* instance = instantiate (function, types, call);
-                replaceFunctions (call, instance);
+                replaceFunctions (call, first, instance);
                 return instance;
+            }
+
+            /** Which lambdas say something about their results, in the order in which they are
+             * asked. */
+            enum class Round
+            {
+                Clear,    // the type does not depend on what is needed
+                Flexible, // a number that is written, which has the type that it needs
+                Rest      // null or '[]', which only say something if all else is known
+            };
+
+            /** Finds what the arguments that are no functions say about a template. */
+            void
+            bindArguments (Node* call, const Node* first, const Symbol* function, bool areFlexible,
+                           Bindings& bindings)
+            {
+                Node* argument = call->firstChild->next;
+                for (const Node* parameter = first; parameter != nullptr;
+                     parameter = parameter->next, argument = argument->next)
+                {
+                    const Node* pattern = parameter->firstChild->next;
+                    if (pattern->kind != NodeKind::FunctionType &&
+                        isFlexible (argument) == areFlexible && !saysNothing (argument) &&
+                        isOpenFor (function->node, pattern, bindings))
+                    {
+                        bind (pattern, infer (valueOf (argument), nullptr), function->node,
+                              bindings);
+                    }
+                }
+            }
+
+            /** The same for the parameters of lambdas, which show their types. */
+            void
+            bindParameters (const Node* first, const std::vector<const Type*>& lambdas,
+                            const Symbol* function, Bindings& bindings)
+            {
+                std::size_t next = 0;
+                for (const Node* parameter = first; parameter != nullptr;
+                     parameter = parameter->next)
+                {
+                    if (parameter->lastChild->kind == NodeKind::FunctionType)
+                    {
+                        bindFunction (parameter->lastChild, lambdas[next++]->symbol, function->node,
+                                      bindings);
+                    }
+                }
             }
 
             static bool
@@ -1292,7 +1317,7 @@ namespace levain
             /** Finds what the lambdas of a call return, which can say what a template needs. */
             void
             findResults (const Node* first, const std::vector<const Type*>& lambdas,
-                         const Symbol* function, Bindings& bindings)
+                         const Symbol* function, Round round, Bindings& bindings)
             {
                 std::size_t next = 0;
                 for (const Node* parameter = first; parameter != nullptr;
@@ -1304,50 +1329,48 @@ namespace levain
                     }
                     Symbol* lambda = lambdas[next++]->symbol;
                     const Node* pattern = parameter->lastChild->firstChild->firstChild;
-                    if (lambda->type == nullptr)
+                    if (lambda->type != nullptr)
+                    {
+                        bind (pattern, lambda->type, function->node, bindings);
+                        continue;
+                    }
+                    const Node* value = getLambdaValue (lambda);
+                    Round needed = saysNothing (value)  ? Round::Rest
+                                   : isFlexible (value) ? Round::Flexible
+                                                        : Round::Clear;
+                    if (needed <= round || !isOpenFor (function->node, pattern, bindings))
                     {
                         findResult (lambda, pattern, function, bindings);
                     }
-                    bind (pattern, lambda->type, function->node, bindings);
                 }
             }
 
+            static Node*
+            getLambdaValue (const Symbol* lambda)
+            {
+                return lambda->node->lastChild->firstChild->firstChild;
+            }
+
+            /** Finds the type of the result of a lambda: that of its parameter, once it is known.
+             */
             void
             findResult (Symbol* lambda, const Node* pattern, const Symbol* function,
-                        const Bindings& bindings)
+                        Bindings& bindings)
             {
                 std::size_t mistakes = m_program.diagnostics.size ();
-                bool isKnown = !isOpenFor (function->node, pattern, bindings);
                 stepOut (
                     [&]
                     {
                         attempt (
                             [&]
                             {
-                                if (isKnown)
+                                if (isOpenFor (function->node, pattern, bindings))
                                 {
-                                    m_class = function->owner;
-                                    lambda->type =
-                                        resolveType (clone (pattern, pattern->instance, bindings));
-                                    return;
+                                    bindResult (lambda, pattern, function, bindings);
                                 }
-                                m_function = lambda;
-                                m_scopes.assign (1, Scope ());
-                                for (const auto* symbols :
-                                     {&lambda->parameters, &lambda->functions})
-                                {
-                                    for (Symbol* symbol : *symbols)
-                                    {
-                                        addToScope (symbol);
-                                    }
-                                }
-                                Node* value = lambda->node->lastChild->firstChild->firstChild;
-                                const Type* type = infer (value, nullptr);
-                                if (type == m_nothing || type == m_none)
-                                {
-                                    fail (value, "this does not say which type the lambda returns");
-                                }
-                                lambda->type = type;
+                                m_class = function->owner;
+                                lambda->type =
+                                    resolveType (clone (pattern, pattern->instance, bindings));
                             });
                     });
                 if (m_program.diagnostics.size () != mistakes)
@@ -1360,6 +1383,31 @@ namespace levain
                 addChild (result, written);
                 result->isConst = isPlain (lambda->type);
                 m_program.functions.push_back (lambda); // its body comes later
+            }
+
+            void
+            bindResult (Symbol* lambda, const Node* pattern, const Symbol* function,
+                        Bindings& bindings)
+            {
+                Node* value = getLambdaValue (lambda);
+                if (!saysNothing (value))
+                {
+                    m_function = lambda;
+                    m_scopes.assign (1, Scope ());
+                    for (const auto* symbols : {&lambda->parameters, &lambda->functions})
+                    {
+                        for (Symbol* symbol : *symbols)
+                        {
+                            addToScope (symbol);
+                        }
+                    }
+                    bindLengths (pattern, value, function->node, bindings);
+                    bind (pattern, infer (value, nullptr), function->node, bindings);
+                }
+                if (isOpenFor (function->node, pattern, bindings))
+                {
+                    fail (lambda->node, "nothing says which type this lambda returns");
+                }
             }
 
             /** What a function looks like as a parameter: 'const bool (const T, const T)'. */
@@ -1455,7 +1503,7 @@ namespace levain
 
             /** Hands over what the lambdas of a call use, in place of the lambdas themselves. */
             void
-            replaceFunctions (Node* call, Symbol* instance)
+            replaceFunctions (Node* call, const Node* parameter, const Symbol* instance)
             {
                 if (instance->functions.empty ())
                 {
@@ -1464,24 +1512,23 @@ namespace levain
                 Node* child = std::exchange (call->firstChild->next, nullptr);
                 call->lastChild = call->firstChild;
                 std::vector<const Symbol*> used;
-                while (child != nullptr)
+                for (; child != nullptr; parameter = parameter->next)
                 {
                     Node* next = std::exchange (child->next, nullptr);
                     const Node* value = valueOf (child);
-                    const Symbol* known =
-                        value->kind == NodeKind::Name ? find (value->lexeme.text) : nullptr;
-                    if (value->kind == NodeKind::Lambda)
+                    if (parameter->lastChild->kind != NodeKind::FunctionType)
+                    {
+                        addChild (call, child);
+                    }
+                    else if (value->kind == NodeKind::Lambda)
                     {
                         const std::vector<const Symbol*>& sources = value->symbol->sources;
                         used.insert (used.end (), sources.begin (), sources.end ());
                     }
-                    else if (known != nullptr && isFunction (known))
-                    {
-                        used.insert (used.end (), known->captures.begin (), known->captures.end ());
-                    }
                     else
                     {
-                        addChild (call, child);
+                        const std::vector<Symbol*>& captures = find (value->lexeme.text)->captures;
+                        used.insert (used.end (), captures.begin (), captures.end ());
                     }
                     child = next;
                 }

@@ -1,9 +1,12 @@
-lambdas.lev: proved 0 of 2 checks; the program makes the other 2 when it runs
+lambdas.lev: proved 0 of 6 checks; the program makes the other 6 when it runs
 passed ToolsTests.changes
 lambdas.lev:25: fault: this does not hold: check (Tools.apply (-1, (const int64 value) => value * 3) == 1)
     left:  0
     right: 1
 FAILED ToolsTests.neverCalls: it ended with a fault
-lambdas.lev: 1 of 2 tests passed
+passed Templates.counts
+lambdas.lev: 2 of 3 tests passed
 lambdas.lev:25: no test calls ToolsTests.neverCalls.lambda1
-the tests reach 4 of 5 statements, 2 of 2 branches and 2 of 3 functions
+lambdas.lev:35: no test calls Templates.count.lambda1
+lambdas.lev:35: no test calls Templates.count.lambda2 (proved: it never faults)
+the tests reach 5 of 8 statements, 2 of 2 branches and 3 of 6 functions

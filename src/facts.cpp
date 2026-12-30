@@ -1076,9 +1076,10 @@ namespace levain
             << (facts.mayNotEnd ? "may run forever\n" : "");
         if (facts.value != nullptr && !isForOthers)
         {
-            out << (function->enclosing != nullptr ? "is known to be: "
-                                                   : "is known in its module to be: ")
-                << Program::getSourceLine (facts.value) << '\n';
+            out << (function->enclosing != nullptr
+                        ? "is known to be: " + Program::getLambdaText (function)
+                        : "is known in its module to be: " + Program::getSourceLine (facts.value))
+                << '\n';
         }
         if (hasProofs && !facts.fault.empty ())
         {

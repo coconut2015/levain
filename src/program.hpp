@@ -376,6 +376,12 @@ namespace levain
          */
         static std::string getSourceLine (const Node* node);
 
+        /** Where a lambda starts and ends in the source of its file. */
+        static std::pair<std::size_t, std::size_t> findLambda (const Symbol* lambda);
+
+        /** The text of a lambda in one line. */
+        static std::string getLambdaText (const Symbol* lambda);
+
         /** Constants in the order of the source. */
         std::vector<Symbol*> constants;
         /** Classes, each after those that it contains. */

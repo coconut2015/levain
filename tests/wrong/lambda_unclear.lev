@@ -1,0 +1,21 @@
+/// Nothing says which type these lambdas return.
+class Main
+{
+    template <T>
+    static const int64 count (T[] () make)
+    {
+        return make ().length
+    }
+
+    template <T>
+    static const bool isThere (const T? () make)
+    {
+        return make () != null
+    }
+
+    static void main ()
+    {
+        print (Main.count (() => []))
+        print (Main.isThere (() => null))
+    }
+}

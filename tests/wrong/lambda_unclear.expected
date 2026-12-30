@@ -1,0 +1,2 @@
+lambda_unclear.lev:18:31: error: nothing says which type this lambda returns
+lambda_unclear.lev:19:33: error: nothing says which type this lambda returns

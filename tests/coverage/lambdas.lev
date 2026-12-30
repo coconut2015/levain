@@ -25,3 +25,19 @@ class ToolsTests
         check (Tools.apply (-1, (const int64 value) => value * 3) == 1)
     }
 }
+
+/// In a template, a lambda has the name of its function too.
+class Templates
+{
+    template <T>
+    static const int64 count (const T value)
+    {
+        return Tools.apply (-1, (const int64 each) => each + 1) + Tools.apply (-2, (const int64 each) => each)
+    }
+
+    @test
+    static void counts ()
+    {
+        check (Templates.count ("a") + Templates.count (1) == 0)
+    }
+}

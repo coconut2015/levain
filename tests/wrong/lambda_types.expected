@@ -4,5 +4,5 @@ lambda_types.lev:34:36: error: 'test' is a function, so this has to be a lambda,
 lambda_types.lev:35:36: error: expected the argument 'test' here
 lambda_types.lev:36:49: error: there is already something named 'values'; choose another name
 lambda_types.lev:37:43: error: 'first' and 'second' are both functions, so name them: 'first: ...'
-lambda_types.lev:38:33: error: this does not say which type the lambda returns
+lambda_types.lev:38:30: error: nothing says which type this lambda returns
 lambda_types.lev:39:48: error: a lambda cannot be stored; it is only an argument for a parameter that is a function
