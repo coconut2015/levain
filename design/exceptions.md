@@ -277,6 +277,9 @@ is the environment variable `LEVAIN_TRACE`, which is read when the program start
   matters. Without it, the first failure leaves only its message, file and line. `levain test` prints how to set it when a
   test ends with an error.
 - An exception is expected and can come often, so `all` is for looking for something.
+- **The setting is the most that there can be.** While the program runs, the logging can turn traces off and on again,
+  or ask for fewer of them, but not for more. Without the variable, nothing turns them on. A change counts for what
+  fails after it, in all tasks and libraries.
 
 ### What is in it
 
@@ -289,21 +292,25 @@ error: there is no such element: index 7, length 2
 
 - **Each call is a line of its own, with function, file and line**, the innermost first, so that a tool can read it. The
   names are those of Levain, and `levain query` takes them as they are.
-- **It is collected where the check fails or the `throw` is**, before anything is left, since the calls are gone later.
-  If something throws the same exception again, it keeps the trace that it has, or has none. An exception that C++ makes
-  gets it when it is made.
-- It is a list of the last 32 addresses. Names and lines are looked up when it is written. In a release build they are
-  in a file next to the program. If that is not there, the trace has the addresses, and `levain trace` turns them into
-  names later, with the file of the same build. Calls that the C++ compiler has built into others can be missing.
-- **Collecting and writing a trace never fails**, and takes no memory of a context. The place for it is reserved for each
-  thread when the program starts with the setting. If there is something that cannot be found out, the trace is shorter or
-  missing, and the error or exception goes on as it would without.
+- **It is collected where the check fails or the `throw` is**, before anything is left, since the calls are gone later. If
+  something throws the same exception again, it keeps the trace and the place that it has, or has none.
+- **For C++** it is where the exception of Levain is made there. One that Levain does not know, such as
+  `std::bad_alloc`, is only seen at the border, so the border is its place, and the trace starts there.
+- It is a list of the last 32 calls. Names and lines are looked up when it is written. In a release build they are in a file
+  next to the program. If that is not there, each line has the program or library, the number of its build, and the
+  position in it, which is the same in each run. `levain trace` turns that into names later. Calls that the C++ compiler has
+  built into others can be missing.
+- **The list belongs to the one error or exception**, for as long as that is there. So two of them never share a list,
+  also if one comes from a task that has ended.
+- **Collecting and writing a trace never fails**, and takes no memory of a context. If there is no room for the list, or
+  something cannot be found out, the trace is shorter or missing. The error or exception goes on as it would without.
 - **A task hands its trace on in each way that an error or exception can leave it**: through `get ()`, at the end of the
   block, after `stop ()` and out of `@parallel`. The places where the tasks were started come after it, the innermost
   first, at most eight, in a list of their own.
-- **A compiled library follows the setting of the program.** It gets it with the context, and gives the trace back in the
-  table of the object, for errors as well. What a library must not tell is not in it: calls of its private functions are
-  one line, with the public function that was called and a number for its maker, as in [modules.md](modules.md).
+- **A compiled library follows the setting of the program.** It gets it with the context. The trace goes over the border
+  next to the error or exception, in both directions, and stays with it if it is thrown again. What a library must not
+  tell is taken out before: calls of its private functions are one line, with the public function that was called and a
+  number for its maker, as in [modules.md](modules.md).
 
 ### Writing it
 
@@ -328,10 +335,15 @@ static void handle (const Request request)
 
 - `error.printTrace ()` writes to the error output. Exceptions have it too. If there is no trace, it writes only the
   message and the place.
-- **The place of the `throw` is always known**, also without the setting, as the file and the line of an error are. It is a
-  constant, so it costs nothing.
+- **The place of the `throw` is always known**, also without the setting, as the file and the line of an error are. It is
+  known when the program is compiled, so it costs nothing.
+- **The runtime writes the trace, piece by piece**, to the error output or to the file of a log. No code in Levain ever
+  gets it as a text, nor its length, nor whether it could be written. That goes for `system` too. A format or a
+  destination that a program has written gets all but the trace. Another library for logs calls `printTrace ()`.
 - Both functions print. So they follow the rules for `print`, whatever the setting is: a function that only answers
   something cannot call them, and neither can a contract.
+- `printTrace ()` can stand in a `lock` block, as `print` can. `Log` can wait for a file or the network, so it cannot,
+  whatever its configuration says. The design of the library may find a way that never waits.
 - An error or exception that nobody catches prints its trace by itself, after the message.
 - The message stays as it is. The trace is written apart from it, and tests do not compare it.
 
@@ -341,14 +353,13 @@ to anybody.
 
 ### Logging
 
-**`Log` is a library in `system`, written in Levain.** The compiler and the runtime only collect the trace. `system` can
-turn it into text, and a library with its own logs hands the error on to `Log`. It comes with the standard library. Its
-model is log4j, which has proved itself in Java:
+**`Log` is a library in `system`, written in Levain.** The compiler and the runtime only collect and write the trace.
+It comes with the standard library. Its model is log4j, which has proved itself in Java:
 
 - A logger for each module and class, with a level. What has none gets it from what it is in, so `bank` counts for
   `bank:Account`.
 - Where the logs go and how a line looks are apart from the code that logs, and there can be several of them.
-- A configuration that can change while the program runs. It can change who gets a trace too.
+- A configuration that can change while the program runs. It can ask for fewer traces, as said above.
 - **What is logged is only text.** Log4j 2 also looked for commands in it, such as `${jndi:...}`, and that was its
   well-known security hole.
 
