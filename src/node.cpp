@@ -45,7 +45,10 @@ namespace levain
             out << " (&)";
         }
         out << (node->isPublic ? " public" : "") << (node->isStatic ? " static" : "")
-            << (node->isConst ? " const" : "") << '\n';
+            << (node->isOverride  ? " override"
+                : node->isVirtual ? " virtual"
+                                  : "")
+            << (node->isConst ? " const" : "") << (node->isAbstract ? " = 0" : "") << '\n';
         if (node->declaredType != nullptr)
         {
             print (out, node->declaredType, depth + 1);

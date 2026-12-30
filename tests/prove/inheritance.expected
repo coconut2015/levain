@@ -1,0 +1,10 @@
+inheritance.lev:42:19: note: not proved: 'Square.grow' ensures this.width >= by
+inheritance.lev:51:26: note: not proved: 'Cube.getArea' ensures result == this.width
+inheritance.lev:64:9: note: not proved: this 'check' holds
+inheritance.lev:72:9: note: not proved: this 'check' holds
+inheritance.lev:80:9: note: not proved: this 'check' holds
+inheritance.lev:87:9: note: not proved: this 'check' holds
+inheritance.lev:92:9: note: not proved: this 'check' holds
+inheritance.lev:103:9: note: not proved: this 'check' holds
+inheritance.lev:123:14: note: not proved: 'Main.show' requires shape.width >= 0
+inheritance.lev: proved 25 of 34 checks; the program makes the other 9 when it runs

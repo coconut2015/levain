@@ -1,0 +1,125 @@
+// for a function that others can replace, only what is written counts
+
+class Shape
+{
+    int64 width
+    int64 color
+
+    virtual const int64 getArea () const
+        requires this.width >= 0
+        never fails
+        ensures result >= 0
+    {
+        return 5
+    }
+
+    virtual void grow (const int64 by)
+        requires by > 0
+        never fails
+        ensures this.width >= by
+    {
+        this.width = by
+    }
+
+    void paint ()
+    {
+        this.color = 1
+    }
+}
+
+class Square : Shape
+{
+    int64 depth
+
+    // it proves what the function that it replaces ensures, with what that one requires
+    override const int64 getArea () const
+        ensures result == this.width
+    {
+        return this.width
+    }
+
+    // not proved: this.width >= by
+    override void grow (const int64 by)
+    {
+        this.depth = by
+    }
+}
+
+class Cube : Square
+{
+    // not proved: result == this.width, which is only written in 'Square'
+    override const int64 getArea () const
+    {
+        return 6
+    }
+}
+
+class Main
+{
+    static void show (const Shape shape)
+        requires shape.width >= 0
+    {
+        const int64 area = shape.getArea ()
+        check (area >= 0)
+        check (area == 5)
+    }
+
+    static void same (const Shape shape)
+        requires shape.width >= 0
+    {
+        const int64 first = shape.getArea ()
+        const int64 second = shape.getArea ()
+        check (first == second)
+    }
+
+    static void change (Shape shape)
+        requires shape.color == 7
+    {
+        shape.grow (2)
+        check (shape.width >= 2)
+        check (shape.color == 7)
+    }
+
+    static void keep (Square square)
+        requires square.depth == 3 and square.width == 4
+    {
+        square.paint ()
+        check (square.color == 1)
+        check (square.depth == 3)
+        check (square.width == 4)
+        square.grow (1)
+        check (square.width >= 1)
+        check (square.depth == 3)
+    }
+
+    static void upcast (Square square)
+        requires square.depth == 3
+    {
+        Main.paintIt (&square)
+        check (square.color == 1)
+        check (square.depth == 3)
+        const Shape shape = copy (square)
+        check (shape.color == 1)
+        check (square.width == 0)
+    }
+
+    static void paintIt (Shape shape)
+        ensures shape.color == 1
+    {
+        shape.color = 1
+    }
+
+    static void main ()
+    {
+        Square square = Square (width: 4, color: 7, depth: 3)
+        Main.show (square)
+        Main.same (square)
+        Main.keep (&square)
+        square.color = 7
+        Main.change (&square)
+        square.depth = 3
+        Main.upcast (&square)
+        const Cube cube = Cube (width: 0 - 1, color: 1, depth: 1)
+        Main.show (cube)
+    }
+}

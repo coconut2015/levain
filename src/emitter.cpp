@@ -528,7 +528,8 @@ namespace levain
                     case TypeKind::Str:
                         return "lv::Str";
                     case TypeKind::Class:
-                        return "S_" + getId (type->name);
+                        return isOpen (type) ? "lv::Box<S_" + getId (type->name) + ">"
+                                             : "S_" + getId (type->name);
                     case TypeKind::Slice:
                         return (type->isCapped ? "lv::Capped<" : "lv::Slice<") +
                                typeOf (type->element) + ">";
@@ -551,18 +552,25 @@ namespace levain
                        (type->is (TypeKind::Optional) && isLarge (type->element));
             }
 
+            /** What a reference to something is a reference to: an object, and not its box. */
+            static std::string
+            placeTypeOf (const Type* type)
+            {
+                return isOpen (type) ? "S_" + getId (type->name) : typeOf (type);
+            }
+
             /** The type of a name for something that does not change. */
             static std::string
             constTypeOf (const Type* type)
             {
-                return "const " + typeOf (type) + (isLarge (type) ? "&" : "");
+                return "const " + placeTypeOf (type) + (isLarge (type) ? "&" : "");
             }
 
             /** The type of a parameter that does not change, which does not count a text or an array. */
             static std::string
             parameterTypeOf (const Type* type)
             {
-                return "const " + typeOf (type) +
+                return "const " + placeTypeOf (type) +
                        (isLarge (type) || holdsPointers (type) ? "&" : "");
             }
 
@@ -574,7 +582,7 @@ namespace levain
                 {
                     return typeOf (symbol->type);
                 }
-                return symbol->isMutable        ? typeOf (symbol->type) + "&"
+                return symbol->isMutable        ? placeTypeOf (symbol->type) + "&"
                        : isLarge (symbol->type) ? constTypeOf (symbol->type)
                                                 : typeOf (symbol->type);
             }
@@ -666,9 +674,92 @@ namespace levain
                 close ();
             }
 
+            /** A class that others inherit from, or that inherits. */
+            void
+            emitOpenClass (const Symbol* symbol)
+            {
+                std::string name = "S_" + getId (symbol->name);
+                std::string base =
+                    symbol->base == nullptr ? "lv::Object" : "S_" + getId (symbol->base->name);
+                std::size_t inherited = symbol->base == nullptr ? 0 : symbol->base->fields.size ();
+                std::string parameters;
+                std::string outer;
+                std::string values;
+                std::string copies;
+                for (std::size_t i = 0; i < symbol->fields.size (); ++i)
+                {
+                    std::string field = symbol->fields[i]->name;
+                    parameters += (i == 0 ? "" : ", ") + typeOf (symbol->fields[i]) + " p_" + field;
+                    copies += ", lv::copy (context, f_" + field + ")";
+                    std::string moved = "std::move (p_" + field + ")";
+                    if (i < inherited)
+                    {
+                        outer += (outer.empty () ? "" : ", ") + moved;
+                    }
+                    else
+                    {
+                        values += ", f_" + field + " (" + moved + ")";
+                    }
+                }
+                line ("");
+                line ("struct " + name + " : " + base);
+                open ();
+                for (std::size_t i = inherited; i < symbol->fields.size (); ++i)
+                {
+                    line (typeOf (symbol->fields[i]) + " f_" + symbol->fields[i]->name + ";");
+                }
+                line ("");
+                line ("explicit " + name + " (" + parameters + ")");
+                line ("    : " + base + " (" + outer + ")" + values);
+                open ();
+                close ();
+                line ("");
+                if (isComplete (symbol))
+                {
+                    line ("lv::Object* copyTo (lv::Context& context) const override");
+                    open ();
+                    line ("return lv::New<" + name + ">{context, 0" + copies + "}.box.release ();");
+                    close ();
+                }
+                for (const Symbol* function : m_program.functions)
+                {
+                    if (function->isVirtual && function->owner == symbol)
+                    {
+                        line ((function->overridden == nullptr ? "virtual " : "") +
+                              getMethod (function, "") +
+                              (function->overridden != nullptr ? " override" : "") +
+                              (function->isAbstract ? " = 0;" : ";"));
+                    }
+                }
+                close (";");
+            }
+
+            /** Whether a class has no function without a body, so that there are objects of it. */
+            static bool
+            isComplete (const Symbol* symbol)
+            {
+                std::set<std::string> known;
+                for (; symbol != nullptr; symbol = symbol->base)
+                {
+                    for (const auto& [name, member] : symbol->members)
+                    {
+                        if (known.insert (name).second && member->isAbstract)
+                        {
+                            return false;
+                        }
+                    }
+                }
+                return true;
+            }
+
             void
             emitClass (const Symbol* symbol)
             {
+                if (symbol->isOpen)
+                {
+                    emitOpenClass (symbol);
+                    return;
+                }
                 line ("");
                 line ("struct S_" + getId (symbol->name));
                 open ();
@@ -705,16 +796,23 @@ namespace levain
             std::string
             getSignature (const Symbol* function, const char* ending = "") const
             {
+                return getLinkage () + typeOf (function) + " " + nameOf (function) + ending + " (" +
+                       getParameters (function, 0) + ")";
+            }
+
+            static std::string
+            getParameters (const Symbol* function, std::size_t first)
+            {
                 std::string parameters;
-                for (const Symbol* parameter : function->parameters)
+                for (std::size_t i = first; i < function->parameters.size (); ++i)
                 {
+                    const Symbol* parameter = function->parameters[i];
                     parameters += (parameters.empty () ? "" : ", ") +
-                                  (parameter->isMutable ? typeOf (parameter->type) + "&"
+                                  (parameter->isMutable ? placeTypeOf (parameter->type) + "&"
                                                         : parameterTypeOf (parameter->type)) +
                                   " v_" + parameter->name;
                 }
-                return getLinkage () + typeOf (function) + " " + nameOf (function) + ending + " (" +
-                       parameters + ")";
+                return parameters;
             }
 
             std::string
@@ -747,9 +845,7 @@ namespace levain
             void
             emitFunction (const Symbol* function)
             {
-                Node* contracts = function->node->firstChild->next->next->next;
-                Node* body = contracts->next;
-                bool hasEnsures = false;
+                std::vector<Node*> contracts = getContracts (function);
                 m_context = 0;
                 m_isReference = function->isReference;
                 m_old.clear ();
@@ -760,63 +856,120 @@ namespace levain
                 line ("lv::Context& context0 = lv::current ();");
                 line ("(void)context0;");
                 m_nextPoint = 0;
-                emitEntry (function);
-                for (const Node* node = contracts->firstChild; node != nullptr; node = node->next)
+                if (!function->isVirtual)
+                {
+                    emitEntry (function);
+                }
+                for (const Node* node : contracts)
                 {
                     if (node->kind == NodeKind::Requires)
                     {
                         emitCheck (node);
                     }
                 }
+                std::string arguments;
+                std::string others; // without the object
+                for (const Symbol* parameter : function->parameters)
+                {
+                    std::string name = "v_" + parameter->name;
+                    arguments += (arguments.empty () ? "" : ", ") + name;
+                    if (parameter != function->parameters[0])
+                    {
+                        others += (others.empty () ? "" : ", ") + name;
+                    }
+                }
                 if (hasTwoEntries (function))
                 {
-                    std::string arguments;
-                    for (const Symbol* parameter : function->parameters)
-                    {
-                        arguments += (arguments.empty () ? "v_" : ", v_") + parameter->name;
-                    }
                     line ("return " + nameOf (function) + KNOWN + " (" + arguments + ");");
                     close ();
                     line ("");
                     line (getSignature (function, KNOWN));
                     open ();
+                    if (!function->isVirtual)
+                    {
+                        line ("lv::Context& context0 = lv::current ();");
+                        line ("(void)context0;");
+                        emitEntry (function);
+                    }
+                }
+                if (function->isVirtual)
+                {
+                    // C++ goes on in the class that the object really has
+                    line ("return v_this." + nameOfMethod (function) + " (" + others + ");");
+                    close ();
+                    if (function->isAbstract)
+                    {
+                        return;
+                    }
+                    line ("");
+                    line (getMethod (function, "S_" + getId (function->owner->name) + "::"));
+                    open ();
+                    line (std::string (function->parameters[0]->isMutable ? "" : "const ") + "S_" +
+                          getId (function->owner->name) + "& v_this = *this;");
+                    line ("(void)v_this;");
                     line ("lv::Context& context0 = lv::current ();");
                     line ("(void)context0;");
                     emitEntry (function);
                 }
-                // after everything that is required
-                for (const Node* node = contracts->firstChild; node != nullptr; node = node->next)
+                emitChecked (function, contracts);
+                close ();
+            }
+
+            /** The body of a function, with what it has to ensure around it. */
+            void
+            emitChecked (const Symbol* function, const std::vector<Node*>& contracts)
+            {
+                std::vector<const Node*> checks;
+                const Node* own = function->node->firstChild->next->next->next->firstChild;
+                bool isOwn = false;
+                for (const Node* node : contracts)
                 {
-                    if (node->kind == NodeKind::Ensures && isNeeded (node))
+                    isOwn = isOwn || node == own;
+                    // the prover answers for each function that replaces another one
+                    bool isKept =
+                        isOwn ? !isNeeded (node) : function->node->keepsRequired && !node->mustRun;
+                    if (node->kind == NodeKind::Ensures && !isKept)
                     {
-                        hasEnsures = true;
-                        emitOld (node);
+                        checks.push_back (node);
+                        emitOld (node); // after everything that is required
                     }
                 }
-                if (!hasEnsures)
+                const Node* first = function->node->lastChild->firstChild;
+                if (checks.empty ())
                 {
-                    emitBody (function, body->firstChild);
-                    close ();
+                    emitBody (function, first);
                     return;
                 }
                 bool hasResult = !function->type->is (TypeKind::Nothing);
                 line (std::string (hasResult ? "decltype (auto) v_result = " : "") + "[&] () -> " +
                       typeOf (function));
                 open ();
-                emitBody (function, body->firstChild);
+                emitBody (function, first);
                 close (" ();");
-                for (const Node* node = contracts->firstChild; node != nullptr; node = node->next)
+                for (const Node* node : checks)
                 {
-                    if (node->kind == NodeKind::Ensures)
-                    {
-                        emitCheck (node);
-                    }
+                    writeCheck (node);
                 }
                 if (hasResult)
                 {
                     line ("return v_result;");
                 }
-                close ();
+            }
+
+            /** The name that a function and all that replace it have in C++. */
+            static std::string
+            nameOfMethod (const Symbol* function)
+            {
+                return "m_" + std::string (function->node->lexeme.text);
+            }
+
+            /** The head of the C++ function of a class that others can replace. */
+            std::string
+            getMethod (const Symbol* function, const std::string& owner) const
+            {
+                return typeOf (function) + " " + owner + nameOfMethod (function) + " (" +
+                       getParameters (function, 1) + ")" +
+                       (function->parameters[0]->isMutable ? "" : " const");
             }
 
             void
@@ -847,8 +1000,7 @@ namespace levain
             hasTwoEntries (const Symbol* function)
             {
                 bool result = false;
-                for (const Node* node = function->node->firstChild->next->next->next->firstChild;
-                     node != nullptr; node = node->next)
+                for (const Node* node : getContracts (function))
                 {
                     if (node->kind == NodeKind::Requires)
                     {
@@ -872,10 +1024,15 @@ namespace levain
             void
             emitCheck (const Node* node)
             {
-                if (!isNeeded (node))
+                if (isNeeded (node))
                 {
-                    return;
+                    writeCheck (node);
                 }
+            }
+
+            void
+            writeCheck (const Node* node)
+            {
                 markLine (node);
                 // what a contract evaluates is not what the program does
                 const Symbol* covered = m_covered;
@@ -966,18 +1123,33 @@ namespace levain
                 open ();
                 line (nameOf (function) + " ();");
                 close ();
+                std::set<const Symbol*, ByName> errors;
                 for (const auto& error : function->errors)
                 {
-                    line ("catch (const S_" + getId (error.first->name) + "&)");
+                    errors.insert (error.first);
+                }
+                if (errors.erase (m_program.anyError) != 0)
+                {
+                    for (const Symbol* symbol : m_program.classes)
+                    {
+                        if (symbol->isError)
+                        {
+                            errors.insert (symbol);
+                        }
+                    }
+                }
+                for (const Symbol* error : errors)
+                {
+                    line ("catch (const S_" + getId (error->name) + "&)");
                     open ();
                     if (function->expectedError != nullptr &&
-                        function->expectedError->symbol == error.first)
+                        function->expectedError->symbol == error)
                     {
                         line ("throw lv::ExpectedError ();");
                     }
                     else
                     {
-                        line ("lv::uncaught (" + quote (error.first->name) + ", " +
+                        line ("lv::uncaught (" + quote (error->name) + ", " +
                               lineOf (function->node) + ", " + quote (name) + ");");
                     }
                     close ();
@@ -1086,9 +1258,14 @@ namespace levain
                 // an object is not copied, unless it is a part of something without a name
                 bool isPart = !symbol->isMutable && getRoot (node->lastChild) != nullptr;
                 bool isReference = (isPart && isLarge (symbol->type)) || symbol->isBorrowed;
+                if (isOpen (symbol->type) && node->lastChild->type != symbol->type)
+                {
+                    isReference = false; // the name keeps the object itself
+                }
                 line ((symbol->isMutable || symbol->isHandedOver ? "" : "const ") +
-                      typeOf (symbol->type) + (isReference ? "&" : "") + " v_" + symbol->name +
-                      " = " + value (node->lastChild, symbol->type) + ";");
+                      (isReference ? placeTypeOf (symbol->type) : typeOf (symbol->type)) +
+                      (isReference ? "&" : "") + " v_" + symbol->name + " = " +
+                      value (node->lastChild, symbol->type) + ";");
             }
 
             void
@@ -1168,7 +1345,7 @@ namespace levain
                 std::string cppValues = unique ("values");
                 std::string cppIndex = unique ("index");
                 bool isMutable = node->symbol->isMutable;
-                std::string variable = (isMutable ? typeOf (node->symbol->type) + "&"
+                std::string variable = (isMutable ? placeTypeOf (node->symbol->type) + "&"
                                                   : parameterTypeOf (node->symbol->type)) +
                                        " v_" + node->symbol->name;
                 open ();
@@ -1362,6 +1539,20 @@ namespace levain
                 return node->type == type ? result : typeOf (type) + " (" + result + ")";
             }
 
+            /** The same for a parameter, which only refers to an object that somebody else has. */
+            std::string
+            argument (const Node* node, const Type* type)
+            {
+                return isOpen (type) ? value (node) : value (node, type);
+            }
+
+            /** The object that has a field, which can be in a box. */
+            static std::string
+            objectOf (const Node* node, const std::string& text)
+            {
+                return isOpen (node->type) ? "lv::object (" + text + ")" : text;
+            }
+
             /** A place that can be changed. */
             std::string
             place (const Node* node)
@@ -1369,7 +1560,8 @@ namespace levain
                 switch (node->kind)
                 {
                     case NodeKind::Member:
-                        return place (node->firstChild) + ".f_" + std::string (node->lexeme.text);
+                        return objectOf (node->firstChild, place (node->firstChild)) + ".f_" +
+                               std::string (node->lexeme.text);
                     case NodeKind::Index:
                         return place (node->firstChild) + element (node);
                     case NodeKind::Call:
@@ -1671,7 +1863,8 @@ namespace levain
                 std::string object = value (node->firstChild);
                 if (node->firstChild->type->is (TypeKind::Class))
                 {
-                    return object + ".f_" + std::string (node->lexeme.text);
+                    return objectOf (node->firstChild, object) + ".f_" +
+                           std::string (node->lexeme.text);
                 }
                 const Type* type = node->firstChild->type;
                 if (type->is (TypeKind::Enum))
@@ -1816,8 +2009,9 @@ namespace levain
                     bool isFunction = symbol->kind == SymbolKind::Function;
                     bool isNew = getRoot (argument) == nullptr;
                     bool isPlace = parameter->isMutable && (isFunction || parameter->isReference);
-                    std::string text =
-                        isPlace && !isNew ? place (argument) : value (argument, parameter->type);
+                    std::string text = isPlace && !isNew ? place (argument)
+                                       : isFunction ? this->argument (argument, parameter->type)
+                                                    : value (argument, parameter->type);
                     if (isFunction && canChange && !parameter->isMutable && !isNew &&
                         isPlain (parameter->type) && holdsPointers (parameter->type) &&
                         argument->type == parameter->type)
@@ -1839,6 +2033,11 @@ namespace levain
                     for (const Operand& operand : operands)
                     {
                         fields.push_back (operand.text);
+                    }
+                    if (symbol->isOpen)
+                    {
+                        fields.insert (fields.begin (), {context (node->context), lineOf (node)});
+                        return "lv::New<S_" + getId (symbol->name) + ">{" + join (fields) + "}.box";
                     }
                     return "S_" + getId (symbol->name) + "{" + join (fields) + "}";
                 }

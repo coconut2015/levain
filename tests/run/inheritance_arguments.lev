@@ -1,0 +1,90 @@
+// objects of a derived class where the base class is expected, and what stays of them
+
+class Shape
+{
+    int64 width
+    int64[] marks
+
+    virtual void add (const int64 mark)
+        never fails
+        ensures this.marks.length == old (this.marks.length) + 1
+    {
+        this.marks.append (mark)
+    }
+}
+
+class Square : Shape
+{
+    int64 depth
+
+    override void add (const int64 mark)
+    {
+        this.depth += 1
+        this.marks.append (mark * 2)
+    }
+}
+
+class Main
+{
+    static Shape keep (const Shape shape)
+    {
+        @context
+        {
+            return promote (shape)
+        }
+    }
+
+    static void both (Shape first, Shape second)
+    {
+        first.width = 10
+        second.width = 20
+        first.marks.append (1)
+    }
+
+    static const int64 widthOf (const Shape shape)
+    {
+        return shape.width
+    }
+
+    static void main ()
+    {
+        Square[] squares = []
+        squares.append (Square (width: 1, marks: [], depth: 3))
+        squares.append (Square (width: 2, marks: [7], depth: 4))
+        Main.both (first: &squares[0], second: &squares[1])
+        check (squares[0].width == 10)
+        check (squares[1].width == 20)
+        check (squares[0].depth == 3)
+        check (squares[1].depth == 4)
+        check (squares[1].marks[0] == 7)
+        print (squares[0].marks.length)
+        squares[1].add (5)
+        print (squares[1].marks[1])
+        print (squares[1].depth)
+
+        const Square one = Square (width: 1, marks: [1], depth: 0)
+        Shape other = Main.keep (one)
+        other.marks[0] = 100
+        other.width = 100
+        other.add (3)
+        print (one.marks[0])
+        print (one.width)
+        print (other.marks[1])
+        Shape again = copy (other)
+        @context
+        {
+            again = promote (one)
+        }
+        again.marks[0] = 50
+        print (one.marks[0])
+        print (Main.widthOf (one) + Main.widthOf (other))
+
+        Shape[] shapes = [copy (one)]
+        const Shape[] few = copy (shapes)
+        Shape last = shapes.removeLast ()
+        last.marks[0] = 33
+        last.width = 34
+        print (few[0].marks[0])
+        print (few[0].width)
+    }
+}

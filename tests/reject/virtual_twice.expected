@@ -1,0 +1,1 @@
+virtual_twice.lev:25:13: error: one 'virtual' or 'override' is enough, since what is replaced can be replaced again

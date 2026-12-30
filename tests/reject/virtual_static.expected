@@ -1,0 +1,1 @@
+virtual_static.lev:25:12: error: a 'static' function has no object, so no other class can replace it

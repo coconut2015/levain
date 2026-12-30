@@ -1,0 +1,19 @@
+import inheritance:Kind
+
+/// What is public here belongs to 'Shown'.
+class Hidden
+{
+    const int64 secret
+
+    public virtual const Kind getKind () const
+        never fails
+        ensures this.secret > 0
+    {
+        return Kind.ONE
+    }
+
+    public static const int64 getNumber ()
+    {
+        return 1
+    }
+}

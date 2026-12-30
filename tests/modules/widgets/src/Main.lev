@@ -1,0 +1,21 @@
+import gui:Button
+import gui:Widget
+import gui:Window
+import widgets:Label
+
+class Main
+{
+    static void main ()
+    {
+        Widget[] widgets = []
+        widgets.append (Label (width: 1, lines: 2))
+        widgets.append (Label (width: 2, lines: 3))
+        widgets[0].widen ()
+        print (widgets[0].width)
+        print (Window.getHeight (widgets))
+        Button button = Button (text: "press", presses: 0)
+        button.pressTwice ()
+        print (button.presses)
+        print (button.getLength ())
+    }
+}

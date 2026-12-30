@@ -1,0 +1,9 @@
+import gui:Timer
+
+class Clock : Timer
+{
+    static Clock make ()
+    {
+        return Clock (ticks: 1)
+    }
+}

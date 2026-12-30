@@ -1,0 +1,10 @@
+import inheritance:Hidden
+import inheritance:Kind
+
+public class Shown : Hidden
+{
+    public override const Kind getKind () const
+    {
+        return Kind.TWO
+    }
+}

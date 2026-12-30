@@ -12,6 +12,7 @@ all of its files. It is made for AI, which has to know what a change touches, an
    levain query impact Limits.half           what uses it, also through others
    levain query errors Main.main             each error, and where it comes from
    levain query switches Kind                what each 'switch' over an enum does with its values
+   levain query inherits                     each class that inherits from another one
    levain query unproved                     each check that is not proved
 
 A name is a full one such as ``bank:transfer/Limits.half``, or the end of one. If several things have this
@@ -32,7 +33,8 @@ end, the answer lists them.
 
 - ``--json`` writes an array of objects instead, one for each part of the answer.
 - ``callers`` tells for each line whether it ``calls``, ``reads``, ``changes``, ``makes``, ``raises``,
-  ``catches`` or only ``names`` something, or ``sets`` a field of a new object. For a class or an enum,
+  ``catches`` or only ``names`` something, ``sets`` a field of a new object, ``inherits from`` a class or
+  ``replaces`` a function. For a class or an enum,
   its parts count too.
 - ``impact`` starts with what uses it directly. Tests are in the list, so it also tells which of them to run.
 - Tests of the module and the modules that it depends on are included. ``module``

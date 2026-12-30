@@ -857,9 +857,66 @@ namespace levain
                        : nullptr;
         }
 
+        /**
+         * What callers have to expect of a function that others can replace. Whoever does so can do
+         * all that the parameters allow, and nobody knows them all.
+         */
+        bool
+        updateVirtual (Symbol* function)
+        {
+            Facts& facts = function->facts;
+            Change all;
+            all.isWhole = true;
+            all.extent = Extent::Maximum;
+            Changes changes;
+            for (const Symbol* parameter : function->parameters)
+            {
+                if (parameter->isMutable)
+                {
+                    changes[parameter] = all;
+                }
+            }
+            if (function->handsOut ())
+            {
+                facts.handedOut = changes; // it only hands out a part, and changes nothing itself
+                changes.clear ();
+            }
+            else if (holdsMutableReferences (function->type))
+            {
+                facts.handedOut = changes;
+            }
+            for (const Symbol* singleton : function->singletons)
+            {
+                if (function->changesSingletons && singleton->isMutable)
+                {
+                    changes[singleton] = all;
+                }
+            }
+            facts.changes = changes;
+            facts.changesBeforeError = function->errors.empty () ? Changes () : changes;
+            // a new object that others can inherit from shares nothing
+            bool isNewObject = canBeOpen (function->type) && !function->isReference;
+            if (!isNewObject && (function->isReference || !isPlain (function->type) ||
+                                 holdsPointers (function->type)))
+            {
+                for (const Symbol* variable : getOuterVariables (function))
+                {
+                    facts.resultOrigins.insert (variable);
+                }
+            }
+            bool isNew = !facts.looksAround;
+            facts.looksAround = true;
+            facts.mayNotEnd = true;
+            return isNew;
+        }
+
         bool
         updateFacts (Symbol* function)
         {
+            if (function->isVirtual)
+            {
+                return updateVirtual (function);
+            }
             Facts& facts = function->facts;
             facts.value = findValue (function);
             Changes changes;
@@ -957,6 +1014,13 @@ namespace levain
     {
         std::ostringstream out;
         const Facts& facts = function->facts;
+        if (function->overridden != nullptr)
+        {
+            out << "replaces " << function->overridden->name << '\n';
+        }
+        out << (function->isAbstract  ? "has no body, so other classes have to write it\n"
+                : function->isVirtual ? "can be replaced by other classes\n"
+                                      : "");
         out << "changes " << describe (function, facts.changes) << '\n';
         for (const Symbol* singleton : function->singletons)
         {

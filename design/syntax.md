@@ -708,9 +708,11 @@ for (const Widget widget in widgets)
 - **An object is never cut off.** In C++, storing a `Label` in a `Widget` keeps only the part of the `Widget`.
   Here a variable or an array of a class with `virtual` functions holds whole objects of any size, each in
   its own piece of memory. `copy` copies the whole object.
+- A function that returns a value and changes no argument only answers something. So it cannot print or change a
+  singleton either, in any class, and a call of it can stand inside an expression.
 - There is no cast from a `Widget` to a `Label`. What differs belongs in a virtual function.
 
-`levain query` lists each class that inherits, so that a reviewer can ask whether it has to.
+`levain query inherits` lists each class that inherits, so that a reviewer can ask whether it has to.
 
 ### Names of arguments
 
@@ -1578,7 +1580,7 @@ has its own tables, so its parser has to show it again before any program is cha
    function comes with step 8.
 6. **Modules**, steps 3 to 8 of [modules.md](modules.md). A program in a single file can have several classes until
    then and after.
-7. **Inheritance**
+7. **Inheritance** (done)
 8. **Templates and lambdas**, then interfaces, iterators with `text.chars ()`, and `Closeable`
 9. **Libraries**, steps 9 and 10 of [modules.md](modules.md), since they need the tables of virtual functions
 10. **Constants computed by the compiler, and `if const`**

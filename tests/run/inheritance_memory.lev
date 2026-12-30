@@ -1,0 +1,138 @@
+class Node
+{
+    int64 value
+
+    virtual const String describe () const
+        never fails
+    {
+        return "node"
+    }
+
+    virtual const int64[]& getNumbers () const = 0
+        never fails
+
+    virtual Node renew (const int64 by) const
+        never fails
+    {
+        return Leaf (value: this.value + by, few: [])
+    }
+}
+
+class Leaf : Node
+{
+    const int64[] few
+
+    override const int64[]& getNumbers () const
+    {
+        return this.few
+    }
+}
+
+class List : Node
+{
+    int64[] numbers
+    String[] names
+    Node? child
+
+    override const String describe () const
+    {
+        const Node? child = this.child
+        if (child == null)
+        {
+            return String.concat ("list ", this.names[0])
+        }
+        const String inner = child.describe ()
+        return String.concat ("list of ", inner)
+    }
+
+    override const int64[]& getNumbers () const
+    {
+        return this.numbers
+    }
+
+    override Node renew (const int64 by) const
+    {
+        List other = copy (this)
+        other.value += by
+        other.numbers.append (by)
+        return other
+    }
+}
+
+class Keeper
+{
+    Node current
+    Node[] all
+
+    @singleton
+    static Keeper& get ()
+    {
+        return Keeper (current: Leaf (value: 1, few: []), all: [])
+    }
+}
+
+class Main
+{
+    static Node make (const int64 count)
+    {
+        @context
+        {
+            List list = List (value: 0, numbers: [], names: [], child: null)
+            for (int64 i = 0; i < count; i++)
+            {
+                list.numbers.append (i)
+                list.names.append (String.concat ("n", "m"))
+            }
+            list.child = Leaf (value: count, few: [7])
+            return promote (list)
+        }
+    }
+
+    static const int64 total (const Node[] nodes)
+    {
+        int64 sum = 0
+        for (const Node one in nodes)
+        {
+            for (const int64 number in one.getNumbers ())
+            {
+                sum += number
+            }
+        }
+        return sum
+    }
+
+    static void main ()
+    {
+        Node node = Main.make (3)
+        print (node.describe ())
+        Node other = node.renew (4)
+        print (other.describe ())
+        print (other.value)
+        Node[] nodes = [Main.make (2), copy (other)]
+        nodes.append (other.renew (1))
+        nodes.append (List (value: 1, numbers: [9], names: ["z"], child: null))
+        print (Main.total (nodes))
+        other = nodes.removeLast ()
+        print (other.describe ())
+        nodes[0] = Main.make (1)
+        print (nodes[0].describe ())
+        node = nodes[1].renew (3)
+        print (nodes[1].getNumbers ().length)
+        const Node[][] deep = [copy (nodes), copy (nodes.slice (from: 0, to: 1))]
+        print (deep.length)
+        Keeper.get ().current = promote (nodes[0])
+        Keeper.get ().all.append (promote (node))
+        print (Keeper.get ().current.describe ())
+        print (Keeper.get ().all[0].value)
+        for (Node& each in nodes)
+        {
+            each.value += 100
+        }
+        print (nodes[1].value)
+        const List last = List (value: 5, numbers: [1, 2], names: [], child: copy (node))
+        const Node seen = last
+        print (seen.describe ())
+        print (last.getNumbers ().length)
+        print (Main.make (2).renew (1).describe ())
+    }
+}

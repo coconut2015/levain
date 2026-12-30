@@ -1,0 +1,2 @@
+inheritance_singletons.lev:36:9: note: not proved: this 'check' holds
+inheritance_singletons.lev: proved 0 of 1 checks; the program makes the other 1 when it runs

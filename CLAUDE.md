@@ -40,6 +40,10 @@ is now. This file has what they do not: the rules for changes, and where the lan
 - **A text or an array lives as long as something counts it.** Parameters, and the elements of a loop that do not
   change, are only C++ references to what somebody else counts, and so are the names that `src/borrow_finder.cpp`
   finds. So nothing may replace it while they are used. The `freed/` tests report whoever still uses freed memory.
+- **An object of a class with `virtual` functions has one owner that can change it**, and is never cut off. In C++ it
+  is in an `lv::Box`, and a parameter is a reference to the object itself.
+- **For a function that others can replace, only what is written counts.** Its facts say that it can do all that its
+  parameters allow, and each body is compared with what the replaced ones say.
 - The parser uses `ecs` tables: the compressed ones of CookCC 1.0 make parsers from cookcc-cpp loop
   forever.
 
@@ -71,8 +75,8 @@ single objects with counted references, and `?:`, bit operations, `enum`, `switc
 Singletons are done too, but for closing them, which comes with `Closeable`, and so are `float16` and `bfloat16`.
 So are modules with `import`, `public` and dependencies with `path`,
 tests with `@test`, `check` and `levain test`, also with coverage, debug builds that compile only what changed,
-the database with `levain query`, kept proofs, and dependencies from Git. Next is inheritance, step 7 of
-`design/syntax.md`.
+the database with `levain query`, kept proofs, dependencies from Git, and inheritance. Next are templates and
+lambdas, step 8 of `design/syntax.md`.
 
 After them:
 

@@ -634,8 +634,19 @@ namespace levain
             getWatched () const
             {
                 std::vector<std::pair<std::string, std::string>> watched;
+                std::set<const Symbol*> replaced; // they have the values of our own parameters
+                // a constant is proved without a function
+                const Symbol* first = m_function == nullptr ? nullptr : m_function->overridden;
+                for (const Symbol* other = first; other != nullptr; other = other->overridden)
+                {
+                    replaced.insert (other->parameters.begin (), other->parameters.end ());
+                }
                 for (const auto& [symbol, term] : m_state.values)
                 {
+                    if (replaced.count (symbol) != 0)
+                    {
+                        continue;
+                    }
                     if (symbol->type->is (TypeKind::Int) || symbol->type->is (TypeKind::Bool))
                     {
                         watched.emplace_back (symbol->name, term);
@@ -666,12 +677,6 @@ namespace levain
             // Functions
             ////////////////////////////////////////////////////////////////////
 
-            static const Node*
-            getContracts (const Symbol* function)
-            {
-                return function->node->firstChild->next->next->next;
-            }
-
             void
             proveFunction (const Symbol* function)
             {
@@ -688,8 +693,9 @@ namespace levain
                 {
                     m_state.values[singleton] = makeUnknown (singleton->name, singleton->type);
                 }
-                const Node* contracts = getContracts (function);
-                for (const Node* node = contracts->firstChild; node != nullptr; node = node->next)
+                bindReplaced (function, m_state.values);
+                std::vector<Node*> contracts = getContracts (function);
+                for (const Node* node : contracts)
                 {
                     if (node->kind == NodeKind::Requires)
                     {
@@ -701,18 +707,71 @@ namespace levain
                     }
                 }
                 m_entry = m_state.values;
-                for (const Node* node = contracts->firstChild; node != nullptr; node = node->next)
+                for (const Node* node : contracts)
                 {
                     if (node->kind == NodeKind::Ensures)
                     {
                         evaluateOld (node);
                     }
                 }
-                execute (contracts->next->firstChild);
+                if (function->isAbstract)
+                {
+                    return;
+                }
+                forgetReplaced (function);
+                execute (function->node->lastChild->firstChild);
                 if (m_state.isReachable)
                 {
                     checkEnsures ("");
                 }
+            }
+
+            /**
+             * Gives the parameters of the functions that this one replaces their values too, since
+             * their contracts are written with those.
+             */
+            void
+            bindReplaced (const Symbol* function, Environment& values)
+            {
+                for (const Symbol* other = function->overridden; other != nullptr;
+                     other = other->overridden)
+                {
+                    for (std::size_t i = 0; i < other->parameters.size (); ++i)
+                    {
+                        const Symbol* parameter = function->parameters[i];
+                        values[other->parameters[i]] = wrap (values.at (parameter), parameter->type,
+                                                             other->parameters[i]->type);
+                    }
+                }
+            }
+
+            void
+            forgetReplaced (const Symbol* function)
+            {
+                for (const Symbol* other = function->overridden; other != nullptr;
+                     other = other->overridden)
+                {
+                    for (const Symbol* parameter : other->parameters)
+                    {
+                        m_state.values.erase (parameter);
+                    }
+                }
+            }
+
+            /** Whether a contract is written with this function, and not with one that it replaces.
+             */
+            static bool
+            isOwn (const Symbol* function, const Node* contract)
+            {
+                const Node* contracts = function->node->firstChild->next->next->next;
+                for (const Node* node = contracts->firstChild; node != nullptr; node = node->next)
+                {
+                    if (node == contract)
+                    {
+                        return true;
+                    }
+                }
+                return false;
             }
 
             void
@@ -738,15 +797,44 @@ namespace levain
                     forget (cleanup);
                 }
                 m_result = result;
-                for (const Node* node = getContracts (m_function)->firstChild; node != nullptr;
-                     node = node->next)
+                bindReplaced (m_function, m_state.values);
+                for (const Node* node : getContracts (m_function))
                 {
-                    if (node->kind == NodeKind::Ensures)
+                    if (node->kind != NodeKind::Ensures)
+                    {
+                        continue;
+                    }
+                    if (isOwn (m_function, node))
                     {
                         checkCondition (node);
                     }
+                    else
+                    {
+                        checkReplaced (node);
+                    }
                 }
+                forgetReplaced (m_function);
                 m_state.isReachable = false;
+            }
+
+            /** Each function decides for itself whether it keeps what the one it replaces says. */
+            void
+            checkReplaced (const Node* contract)
+            {
+                Required required (m_function->node, contract);
+                std::string condition = evaluateOrGiveUp (contract->firstChild);
+                if (condition.empty ())
+                {
+                    m_unclearRequired.insert (required);
+                    return;
+                }
+                if (m_state.isReachable)
+                {
+                    m_required[required].push_back (m_questions.size ());
+                    m_questions.push_back (
+                        Question{contract, m_state.facts, condition, getWatched ()});
+                }
+                addFact (condition);
             }
 
             // requires, ensures and invariant
@@ -1006,9 +1094,16 @@ namespace levain
             std::string
             change (const Symbol* symbol, const std::string& old, const Change& change)
             {
-                if (symbol->type->is (TypeKind::Class) && !change.isWhole)
+                return this->change (symbol->name, symbol->type, old, change);
+            }
+
+            std::string
+            change (const std::string& name, const Type* type, const std::string& old,
+                    const Change& change)
+            {
+                if (type->is (TypeKind::Class) && !change.isWhole)
                 {
-                    const Symbol* structure = symbol->type->symbol;
+                    const Symbol* structure = type->symbol;
                     std::vector<std::string> fields;
                     for (const Symbol* field : structure->fields)
                     {
@@ -1022,10 +1117,10 @@ namespace levain
                         }
                         fields.push_back (part);
                     }
-                    return nameTerm (make (structure, fields), symbol->type);
+                    return nameTerm (make (structure, fields), type);
                 }
-                std::string value = makeUnknown (symbol->name, symbol->type);
-                keepExtent (symbol->type, change.extent, old, value);
+                std::string value = makeUnknown (name, type);
+                keepExtent (type, change.extent, old, value);
                 return value;
             }
 
@@ -1426,7 +1521,10 @@ namespace levain
                 states.push_back (atEnd);
                 merge (before, states);
 
-                m_visited.erase (source);
+                if (source != nullptr)
+                {
+                    m_visited.erase (source);
+                }
                 if (!outerVisited.empty ())
                 {
                     m_visited[source] = outerVisited;
@@ -1525,8 +1623,7 @@ namespace levain
                     node->symbol->kind == SymbolKind::Function)
                 {
                     // nobody asked whether this call keeps what the function requires
-                    for (const Node* contract = getContracts (node->symbol)->firstChild;
-                         contract != nullptr; contract = contract->next)
+                    for (const Node* contract : getContracts (node->symbol))
                     {
                         if (contract->kind == NodeKind::Requires && !m_isQuiet)
                         {
@@ -1540,11 +1637,29 @@ namespace levain
                 }
             }
 
-            /** Puts a value that is never missing into an optional, if one is wanted. */
-            static std::string
+            /**
+             * Puts a value that is never missing into an optional, if one is wanted. An object of
+             * which only the base class is known has the fields of that one.
+             */
+            std::string
             wrap (const std::string& term, const Type* from, const Type* to)
             {
-                if (from == to || !to->is (TypeKind::Optional))
+                if (from == to)
+                {
+                    return term;
+                }
+                if (from->is (TypeKind::Class) && to->is (TypeKind::Class))
+                {
+                    std::string object = nameTerm (term, from);
+                    std::vector<std::string> fields;
+                    for (const Symbol* field : to->symbol->fields)
+                    {
+                        fields.push_back ("(" + fieldOf (from->symbol, field->name) + " " + object +
+                                          ")");
+                    }
+                    return make (to->symbol, fields);
+                }
+                if (!to->is (TypeKind::Optional))
                 {
                     return term;
                 }
@@ -1552,7 +1667,7 @@ namespace levain
                 {
                     return "(as missing " + sortOf (to) + ")";
                 }
-                return "((as some " + sortOf (to) + ") " + term + ")";
+                return "((as some " + sortOf (to) + ") " + wrap (term, from, to->element) + ")";
             }
 
             std::string
@@ -2124,6 +2239,7 @@ namespace levain
                 {
                     inside[function->parameters[i]] = arguments[i];
                 }
+                bindReplaced (function, inside);
                 if (!m_isQuiet)
                 {
                     checkRequires (node, inside);
@@ -2143,11 +2259,12 @@ namespace levain
                     auto found = function->facts.changes.find (parameter);
                     if (found != function->facts.changes.end ())
                     {
-                        inside[parameter] = change (parameter, before[parameter], found->second);
-                        store (valueOf (child), inside[parameter]);
+                        inside[parameter] = changeArgument (parameter, valueOf (child),
+                                                            before[parameter], found->second);
                     }
                     child = child->next;
                 }
+                bindReplaced (function, inside);
                 forgetSingletons (function);
                 if (!m_isQuiet && !m_isBound)
                 {
@@ -2160,13 +2277,36 @@ namespace levain
                     auto found = function->facts.handedOut.find (parameter);
                     if (found != function->facts.handedOut.end ())
                     {
-                        store (valueOf (child),
-                               change (parameter, inside[parameter], found->second));
+                        changeArgument (parameter, valueOf (child), inside[parameter],
+                                        found->second);
                     }
                     child = child->next;
                 }
                 m_indexes.clear ();
                 return result;
+            }
+
+            /**
+             * Changes an argument as its parameter changes, and returns the new value of the
+             * parameter. An object of another class has fields that the function does not know.
+             */
+            std::string
+            changeArgument (const Symbol* parameter, const Node* argument, const std::string& old,
+                            const Change& change)
+            {
+                if (argument->type == parameter->type || getRoot (argument) == nullptr)
+                {
+                    std::string value = this->change (parameter, old, change);
+                    store (argument, value);
+                    return value;
+                }
+                bool isQuiet = m_isQuiet;
+                m_isQuiet = true; // it was evaluated before
+                std::string whole = evaluate (argument);
+                m_isQuiet = isQuiet;
+                std::string value = this->change (parameter->name, argument->type, whole, change);
+                store (argument, value);
+                return wrap (value, argument->type, parameter->type);
             }
 
             std::map<const Node*, std::string> m_indexes; // those that are known already
@@ -2250,8 +2390,7 @@ namespace levain
             checkRequires (const Node* call, const Environment& inside)
             {
                 std::vector<std::pair<std::string, std::string>> watched = getWatched ();
-                for (const Node* node = getContracts (call->symbol)->firstChild; node != nullptr;
-                     node = node->next)
+                for (const Node* node : getContracts (call->symbol))
                 {
                     if (node->kind != NodeKind::Requires)
                     {
@@ -2273,8 +2412,7 @@ namespace levain
             assumeEnsures (const Symbol* function, const Environment& before,
                            const Environment& after, const std::string& result)
             {
-                for (const Node* node = getContracts (function)->firstChild; node != nullptr;
-                     node = node->next)
+                for (const Node* node : getContracts (function))
                 {
                     if (node->kind == NodeKind::Ensures)
                     {
@@ -3427,8 +3565,7 @@ namespace levain
                 const Symbol* called = getCalled (node);
                 if (called != nullptr && node->kind == NodeKind::Call && !node->keepsRequired)
                 {
-                    for (const Node* contract = getContracts (called)->firstChild;
-                         contract != nullptr; contract = contract->next)
+                    for (const Node* contract : getContracts (called))
                     {
                         // one that was never asked about cannot be reached
                         Required required (node, contract);
@@ -3463,6 +3600,49 @@ namespace levain
                 return "";
             }
 
+            /** The same for a function, which also has to keep what the ones it replaces ensure. */
+            std::string
+            findFault (const Symbol* function)
+            {
+                std::string found = findFault (function->node);
+                for (const Node* contract : getContracts (function))
+                {
+                    if (!found.empty ())
+                    {
+                        return found;
+                    }
+                    if (isOwn (function, contract))
+                    {
+                        continue;
+                    }
+                    Required required (function->node, contract);
+                    if (m_unprovedRequired.count (required) != 0)
+                    {
+                        return m_program.getPlace (function->node) + ", " + describe (required);
+                    }
+                    found = findFault (contract);
+                }
+                return found;
+            }
+
+            /** Whether others can replace a function with one that stops with a fault. */
+            static bool
+            canFaultLater (const Symbol* function)
+            {
+                if (!function->isVirtual)
+                {
+                    return false;
+                }
+                for (const Node* node : getContracts (function))
+                {
+                    if (node->kind == NodeKind::Never && node->lexeme.text == "faults")
+                    {
+                        return false;
+                    }
+                }
+                return true;
+            }
+
             const std::string UNKNOWN = "?"; // a fault that is not described yet
             bool m_skipsUnknown = false;
 
@@ -3470,6 +3650,15 @@ namespace levain
             void
             findFaults ()
             {
+                for (Symbol* function : m_program.functions)
+                {
+                    if (canFaultLater (function))
+                    {
+                        function->facts.fault = "'" + function->name +
+                                                "' can be replaced, and does not say "
+                                                "'never faults'";
+                    }
+                }
                 // functions can call each other in circles, so go on until nothing is new
                 bool isNew = true;
                 while (isNew)
@@ -3477,8 +3666,7 @@ namespace levain
                     isNew = false;
                     for (Symbol* function : m_program.functions)
                     {
-                        if (function->facts.fault.empty () &&
-                            !findFault (function->node).empty ())
+                        if (function->facts.fault.empty () && !findFault (function).empty ())
                         {
                             function->facts.fault = UNKNOWN;
                             isNew = true;
@@ -3502,7 +3690,7 @@ namespace levain
                         continue;
                     }
                     m_skipsUnknown = skipsUnknown;
-                    std::string fault = findFault (function->node);
+                    std::string fault = findFault (function);
                     m_skipsUnknown = false;
                     if (!fault.empty () && fault != UNKNOWN)
                     {
@@ -3518,13 +3706,13 @@ namespace levain
             {
                 for (const Symbol* function : m_program.functions)
                 {
-                    for (const Node* node = getContracts (function)->firstChild; node != nullptr;
-                         node = node->next)
+                    for (const Node* node : getContracts (function))
                     {
                         // a contract goes away only if nobody can notice that it is not evaluated
                         if ((node->kind == NodeKind::Requires || node->kind == NodeKind::Ensures))
                         {
-                            keepIfNoticed (node);
+                            // those that replace a function prove what it ensures for themselves
+                            keepIfNoticed (node, function->isVirtual);
                         }
                         if (node->kind != NodeKind::Never || node->lexeme.text != "faults")
                         {
@@ -3533,8 +3721,9 @@ namespace levain
                         if (!function->facts.fault.empty ())
                         {
                             m_program.diagnostics.push_back (diagnose (
-                                node, "'" + function->name +
-                                          "' could stop with a fault: " + function->facts.fault));
+                                isOwn (function, node) ? node : function->node,
+                                "'" + function->name +
+                                    "' could stop with a fault: " + function->facts.fault));
                         }
                     }
                     keepNoticedInvariants (function->node);
@@ -3557,10 +3746,10 @@ namespace levain
             // What a function ensures is only true if it returns, so a condition that calls one which
             // could run forever has to run before that is used.
             void
-            keepIfNoticed (const Node* node)
+            keepIfNoticed (const Node* node, bool isForOthers = false)
             {
                 // what is required is proved for each call, and not here
-                bool isProved = node->isProved || node->kind == NodeKind::Requires;
+                bool isProved = node->isProved || isForOthers || node->kind == NodeKind::Requires;
                 if (isProved &&
                     (!findFault (node->firstChild).empty () ||
                      findAllocation (node->firstChild) != nullptr || mayNotEnd (node->firstChild)))

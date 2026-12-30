@@ -1,0 +1,16 @@
+import gui:Widget
+
+/// What draws the widgets of others.
+public class Window
+{
+    public static const int64 getHeight (const Widget[] widgets)
+        never fails
+    {
+        int64 height = 0
+        for (const Widget widget in widgets)
+        {
+            height += widget.getHeight ()
+        }
+        return height
+    }
+}

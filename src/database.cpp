@@ -276,6 +276,11 @@ namespace levain
                 {
                     break;
                 }
+                bool isInside = text.find_first_not_of (" \t") > indentation && !trimmed.empty ();
+                if (node->isAbstract && !result.empty () && !isInside)
+                {
+                    break; // it has no block, and its contract is indented
+                }
                 text.remove_prefix (std::min (indentation, text.size ()));
                 result += (result.empty () ? "" : "\n") +
                           std::string (text.substr (0, text.find_last_not_of (" \t\r") + 1));
@@ -390,7 +395,29 @@ namespace levain
                     }
                     for (const auto& [error, way] : function->errors)
                     {
-                        addError.with (m_user, m_symbols.at (error), way).run ();
+                        if (error != m_program.anyError)
+                        {
+                            addError.with (m_user, m_symbols.at (error), way).run ();
+                            continue;
+                        }
+                        // each one that there is now
+                        for (const Symbol* symbol : m_program.classes)
+                        {
+                            if (symbol->isError &&
+                                function->errors.count (const_cast<Symbol*> (symbol)) == 0)
+                            {
+                                addError
+                                    .with (m_user, m_symbols.at (symbol),
+                                           way.empty () ? "whatever replaces it, since it has no "
+                                                          "'fails only'"
+                                                        : way)
+                                    .run ();
+                            }
+                        }
+                    }
+                    if (function->overridden != nullptr)
+                    {
+                        addUse (function->overridden, "replaces", function->node);
                     }
                 }
                 for (const Symbol* constant : m_program.constants)
@@ -401,12 +428,16 @@ namespace levain
                 }
                 for (const Symbol* symbol : m_program.classes)
                 {
-                    for (const Symbol* field : symbol->fields)
+                    for (const Symbol* field : getOwnFields (symbol))
                     {
                         m_user = m_symbols.at (field);
                         addType (field->type, field->node);
                     }
                     m_user = m_symbols.at (symbol);
+                    if (symbol->base != nullptr)
+                    {
+                        addUse (symbol->base, "inherits from", symbol->node);
+                    }
                     for (const Node* node = symbol->node->firstChild; node != nullptr;
                          node = node->next)
                     {
@@ -507,7 +538,7 @@ namespace levain
                 for (const Symbol* symbol : m_program.classes)
                 {
                     addSymbol (symbol, nullptr, symbol->name);
-                    for (const Symbol* field : symbol->fields)
+                    for (const Symbol* field : getOwnFields (symbol))
                     {
                         addSymbol (field, symbol, symbol->name + "." + field->name);
                     }
@@ -932,15 +963,135 @@ namespace levain
                     entry.text += "    uses the module " + dependency + "\n";
                 }
                 std::vector<Entry> result{entry};
-                for (const Entry& symbol :
-                     readSymbols ("s.isPublic AND f.module = ?1 AND NOT f.isTest "
-                                  "ORDER BY f.path, coalesce (s.owner, s.id), s.owner IS NOT NULL, "
-                                  "s.line, s.id",
-                                  module.getNumber (0), false))
+                for (const Entry& symbol : readSymbols (
+                         "s.isPublic AND f.module = ?1 AND NOT f.isTest AND (s.owner IS NULL "
+                         "OR (SELECT o.isPublic FROM symbols o WHERE o.id = s.owner)) "
+                         "ORDER BY f.path, coalesce (s.owner, s.id), s.owner IS NOT NULL, "
+                         "s.line, s.id",
+                         module.getNumber (0), false))
                 {
                     result.push_back (symbol);
                 }
+                addInherited (module.getNumber (0), result);
                 return result;
+            }
+
+            /**
+             * What the public classes of a module inherit from classes that are not public. For
+             * others it belongs to the public ones, and they never see the names of these.
+             */
+            void
+            addInherited (std::int64_t module, std::vector<Entry>& entries) const
+            {
+                Statement classes (m_database, R"(
+                    SELECT s.id, s.name FROM symbols s JOIN files f ON f.id = s.file
+                    WHERE s.kind = 'class' AND s.isPublic AND f.module = ? AND NOT f.isTest
+                    ORDER BY f.path, s.id)");
+                Statement bases (m_database, R"(
+                    SELECT t.id, t.name, t.isPublic FROM uses u JOIN symbols t ON t.id = u.target
+                    WHERE u.user = ? AND u.kind = 'inherits from')");
+                Statement members (m_database, "SELECT name FROM symbols WHERE owner = ?");
+                for (classes.with (module); classes.next ();)
+                {
+                    std::string name = classes.getText (1);
+                    std::int64_t id = classes.getNumber (0);
+                    std::set<std::string> known; // a nearer class replaces them
+                    while (true)
+                    {
+                        for (members.with (id); members.next ();)
+                        {
+                            known.insert (getLastName (members.getText (0)));
+                        }
+                        if (!bases.with (id).next () || bases.getNumber (2) != 0)
+                        {
+                            break;
+                        }
+                        id = bases.getNumber (0);
+                        std::string base = bases.getText (1);
+                        std::string head = " : " + base.substr (base.find_last_of (":/") + 1);
+                        for (Entry& entry : entries)
+                        {
+                            if (std::get<std::string> (entry.values[0].second) == name)
+                            {
+                                replace (entry, head, "");
+                            }
+                            removeFact (entry, "replaces " + base + ".");
+                        }
+                        for (Entry& entry :
+                             readSymbols ("s.owner = ?1 AND s.isPublic AND "
+                                          "s.kind IN ('function', 'field') ORDER BY s.id",
+                                          id, false))
+                        {
+                            std::string full = std::get<std::string> (entry.values[0].second);
+                            if (known.count (getLastName (full)) == 0)
+                            {
+                                replace (entry, base + ".", name + ".");
+                                entries.push_back (entry);
+                            }
+                        }
+                    }
+                }
+            }
+
+            static std::string
+            getLastName (const std::string& name)
+            {
+                return name.substr (name.rfind ('.') + 1);
+            }
+
+            /** Leaves out the facts that start with a text. */
+            static void
+            removeFact (Entry& entry, const std::string& start)
+            {
+                for (auto& [name, value] : entry.values)
+                {
+                    auto* facts = std::get_if<std::vector<std::string>> (&value);
+                    for (std::size_t i = 0; facts != nullptr && i < facts->size ();)
+                    {
+                        if ((*facts)[i].compare (0, start.size (), start) != 0)
+                        {
+                            ++i;
+                            continue;
+                        }
+                        std::string line = "      - " + (*facts)[i] + "\n";
+                        std::size_t found = entry.text.find (line);
+                        if (found != std::string::npos)
+                        {
+                            entry.text.erase (found, line.size ());
+                        }
+                        facts->erase (facts->begin () + std::ptrdiff_t (i));
+                    }
+                }
+            }
+
+            /** Replaces a text in all that is told about something. */
+            static void
+            replace (Entry& entry, const std::string& before, const std::string& after)
+            {
+                auto change = [&] (std::string& text)
+                {
+                    std::size_t found = text.find (before);
+                    while (found != std::string::npos)
+                    {
+                        text.replace (found, before.size (), after);
+                        found = text.find (before, found + after.size ());
+                    }
+                };
+                change (entry.text);
+                for (auto& [name, value] : entry.values)
+                {
+                    if (std::string* text = std::get_if<std::string> (&value))
+                    {
+                        change (*text);
+                    }
+                    else if (auto* lines = std::get_if<std::vector<std::string>> (&value))
+                    {
+                        for (std::string& line : *lines)
+                        {
+                            change (line);
+                        }
+                    }
+                }
             }
 
             std::vector<Entry>
@@ -1008,6 +1159,31 @@ namespace levain
                                     {"message", checks.getText (4)}};
                     entry.text = getPath (checks.getText (0)) + ":" + checks.getText (1) + ":" +
                                  checks.getText (3) + ": " + checks.getText (4) + "\n";
+                    result.push_back (entry);
+                }
+                return result;
+            }
+
+            /** Each class that inherits from another one. */
+            std::vector<Entry>
+            findInheritance () const
+            {
+                std::vector<Entry> result;
+                Statement classes (m_database, R"(
+                    SELECT f.path, s.line, s.name, t.name, f.isTest
+                    FROM uses u JOIN symbols t ON t.id = u.target JOIN symbols s ON s.id = u.user
+                        JOIN files f ON f.id = s.file
+                    WHERE u.kind = 'inherits from' ORDER BY f.path, s.line)");
+                while (classes.next ())
+                {
+                    Entry entry;
+                    entry.values = {{"file", getPath (classes.getText (0))},
+                                    {"line", classes.getNumber (1)},
+                                    {"class", classes.getText (2)},
+                                    {"base", classes.getText (3)},
+                                    {"isTest", classes.getNumber (4) != 0}};
+                    entry.text = getPlace (classes) + classes.getText (2) + " inherits from " +
+                                 classes.getText (3) + "\n";
                     result.push_back (entry);
                 }
                 return result;
@@ -1464,7 +1640,7 @@ namespace levain
     bool
     Database::isQuestion (const Question& question)
     {
-        if (question.kind == "unproved")
+        if (question.kind == "unproved" || question.kind == "inherits")
         {
             return question.name.empty ();
         }
@@ -1511,6 +1687,11 @@ namespace levain
                 return false;
             }
             write (out, reader.findUnproved (), isJson, "everything is proved");
+            return true;
+        }
+        if (question.kind == "inherits")
+        {
+            write (out, reader.findInheritance (), isJson, "no class inherits from another one");
             return true;
         }
         if (question.kind == "module")

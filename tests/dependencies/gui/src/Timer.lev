@@ -1,0 +1,17 @@
+/// Others can inherit from it, but not make one.
+public class Timer
+{
+    int64 ticks
+
+    public virtual void ring () const
+        never fails
+    {
+        print ("ring")
+    }
+
+    public void tick ()
+    {
+        this.ticks = 1
+        this.ring ()
+    }
+}

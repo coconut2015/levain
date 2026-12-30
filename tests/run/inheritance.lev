@@ -1,0 +1,130 @@
+@error
+class PaintError
+{
+    const int64 code
+}
+
+/// Something on the screen.
+class Widget
+{
+    const int64 id
+    int64 width
+
+    /// The text that shows it.
+    virtual const String getText () const = 0
+        fails only PaintError
+        ensures result.byteLength > 0
+
+    virtual const int64 getArea () const
+        requires this.width >= 0
+        requires this.width < 1000
+        never fails
+        ensures result >= 0
+    {
+        return this.width
+    }
+
+    virtual void grow (const int64 by)
+        requires by >= 0 and by < 1000
+        never fails
+    {
+        this.width = by
+    }
+
+    const int64 getId () const
+    {
+        return this.id
+    }
+}
+
+class Label : Widget
+{
+    String text
+
+    override const String getText () const
+    {
+        if (this.id == 3)
+        {
+            fail PaintError (code: 42)
+        }
+        return this.text
+    }
+}
+
+class Box : Label
+{
+    Widget[] parts
+    Widget? top
+
+    override const String getText () const
+    {
+        String all = this.text
+        for (const Widget part in this.parts)
+        {
+            all = String.concat (all, " ")
+            const String text = try part.getText ()
+            all = String.concat (all, text)
+        }
+        return all
+    }
+
+    override const int64 getArea () const
+    {
+        return 7
+    }
+
+    override void grow (const int64 by)
+    {
+        this.width = by
+        for (Widget& part in this.parts)
+        {
+            part.grow (by)
+        }
+    }
+}
+
+class Main
+{
+    static void show (const Widget widget)
+    {
+        try
+        {
+            const String text = try widget.getText ()
+            print (text)
+        }
+        catch (const PaintError error)
+        {
+            print (error.code)
+        }
+        print (widget.getId ())
+    }
+
+    static void change (Widget widget)
+    {
+        widget.width = widget.width % 100 + 1
+    }
+
+    static void main ()
+    {
+        Label label = Label (id: 1, width: 2, text: "one")
+        Box box = Box (id: 2, width: 3, text: "box:", parts: [], top: null)
+        box.parts.append (copy (label))
+        label.text = "changed"
+        box.parts.append (copy (label))
+        box.top = copy (label)
+        Main.show (label)
+        Main.show (box)
+        Main.show (Label (id: 3, width: 1, text: "bad"))
+        box.grow (12)
+        print (box.parts[1].width)
+        print (box.getArea ())
+        print (label.getArea ())
+        Main.change (&box)
+        print (box.width)
+        print (box.text)
+        const Widget other = copy (box)
+        print (other.width)
+        Main.show (other)
+        print (box.parts[0].width)
+    }
+}

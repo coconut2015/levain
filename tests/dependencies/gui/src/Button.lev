@@ -1,0 +1,19 @@
+import gui:Part
+
+/// Something to press.
+public class Button : Part
+{
+    public int64 presses
+
+    override void press ()
+    {
+        this.presses += 1
+    }
+
+    /// Presses it twice.
+    public void pressTwice ()
+    {
+        this.press ()
+        this.press ()
+    }
+}

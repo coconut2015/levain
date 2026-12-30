@@ -1,0 +1,143 @@
+// objects of classes that inherit, in all the places where values can be
+
+class Counter
+{
+    int64 count
+
+    @singleton
+    static Counter& get ()
+    {
+        return Counter (count: 0)
+    }
+}
+
+class Shape
+{
+    int64 width
+
+    virtual void draw () const
+        never fails
+    {
+        print (this.width)
+    }
+
+    virtual const int64 sum (const int64 count) const
+        requires count >= 0
+        never fails
+        ensures result >= count
+    {
+        if (count == 0)
+        {
+            return 0
+        }
+        return this.sum (count - 1) + 1
+    }
+
+    virtual void swap (Shape other)
+        never fails
+    {
+        const int64 width = this.width
+        this.width = other.width
+        other.width = width
+    }
+}
+
+class Square : Shape
+{
+    const String name
+
+    override void draw () const
+    {
+        Counter.get ().count += 1
+        print (this.name)
+    }
+
+    override const int64 sum (const int64 count) const
+        ensures result == count + 1
+    {
+        return count + 1
+    }
+}
+
+class Tiny : Square
+{
+    int64[] marks
+
+    override const int64 sum (const int64 count) const
+    {
+        return count + 1
+    }
+
+    override void swap (Shape other)
+    {
+        this.marks.append (other.width)
+    }
+}
+
+class Room
+{
+    Shape first
+    Shape? second
+    const String name
+}
+
+class Main
+{
+    static void show (const Shape? shape)
+    {
+        if (shape == null)
+        {
+            print ("nothing")
+            return
+        }
+        shape.draw ()
+    }
+
+    static Shape? find (const int64 number)
+    {
+        if (number == 1)
+        {
+            return Square (width: 1, name: "found")
+        }
+        if (number == 2)
+        {
+            return Shape (width: 22)
+        }
+        return null
+    }
+
+    static void main ()
+    {
+        Main.show (null)
+        Main.show (Square (width: 1, name: "square"))
+        const Square square = Square (width: 1, name: "named")
+        Main.show (square)
+        for (int64 i = 0; i < 3; i++)
+        {
+            Main.show (Main.find (i))
+        }
+        print (Counter.get ().count)
+        Room room = Room (first: copy (square), second: null, name: "room")
+        room.second = copy (square)
+        Room other = copy (room)
+        other.first.width = 50
+        print (room.first.width)
+        room.first.swap (&other.first)
+        print (room.first.width)
+        other.first.draw ()
+        const Shape? second = copy (other.second)
+        Main.show (second)
+        Tiny tiny = Tiny (width: 5, name: "tiny", marks: [])
+        tiny.swap (&room.first)
+        print (tiny.marks[0])
+        Shape shape = copy (tiny)
+        shape.width = 6
+        print (tiny.width)
+        print (shape.sum (4))
+        print (Shape (width: 1).sum (4))
+        shape = Shape (width: 9)
+        shape.draw ()
+        shape = copy (tiny)
+        shape.draw ()
+    }
+}

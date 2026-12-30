@@ -1,0 +1,37 @@
+class Shape
+{
+    int64 width
+
+    virtual const int64 getArea () const
+        requires this.width > 0
+        never fails
+    {
+        return this.width
+    }
+
+    const int64 getWidth () const
+    {
+        return this.width
+    }
+
+    static const int64 count ()
+    {
+        return 1
+    }
+}
+
+class Marked : Shape
+{
+    int64[] marks
+}
+
+class Main
+{
+    static void main ()
+    {
+        const int64[] marks = [1]
+        Shape s = Marked (width: 1, marks: marks)
+        s.width = 2
+        print (marks.length)
+    }
+}

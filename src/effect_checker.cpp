@@ -39,6 +39,14 @@ namespace levain
             void
             check ()
             {
+                m_program.anyError = m_program.addSymbol (SymbolKind::Class, "any error", nullptr);
+                for (Symbol* function : m_program.functions)
+                {
+                    if (function->isVirtual)
+                    {
+                        describeVirtual (function);
+                    }
+                }
                 // functions can call each other in circles, so go on until nothing is new
                 bool isNew = true;
                 while (isNew)
@@ -46,18 +54,23 @@ namespace levain
                     isNew = false;
                     for (Symbol* function : m_program.functions)
                     {
-                        Node* body = getBody (function);
-                        Errors errors = collectErrors (body);
-                        bool allocates = findAllocation (function->node) != nullptr;
-                        bool prints = doesPrint (function->node);
                         std::size_t count = function->singletons.size ();
                         addSingletons (function->node, function->singletons);
-                        bool changes = findChange (function->node, isOfSingleton) != nullptr;
-                        isNew = isNew || errors.size () != function->errors.size () ||
-                                allocates != function->allocates || prints != function->prints ||
-                                count != function->singletons.size () ||
+                        bool changes = function->changesSingletons ||
+                                       findChange (function->node, isOfSingleton) != nullptr;
+                        isNew = isNew || count != function->singletons.size () ||
                                 changes != function->changesSingletons;
                         function->changesSingletons = changes;
+                        if (function->isVirtual)
+                        {
+                            isNew = addToReplaced (function) || isNew;
+                            continue;
+                        }
+                        Errors errors = collectErrors (getBody (function));
+                        bool allocates = findAllocation (function->node) != nullptr;
+                        bool prints = doesPrint (function->node);
+                        isNew = isNew || errors.size () != function->errors.size () ||
+                                allocates != function->allocates || prints != function->prints;
                         function->errors.insert (errors.begin (), errors.end ());
                         function->allocates = allocates;
                         function->prints = prints;
@@ -84,15 +97,119 @@ namespace levain
             }
 
             static Node*
-            getContracts (Symbol* function)
-            {
-                return function->node->firstChild->next->next->next;
-            }
-
-            static Node*
             getBody (Symbol* function)
             {
-                return getContracts (function)->next;
+                return function->node->lastChild;
+            }
+
+            ////////////////////////////////////////////////////////////////////
+            // Functions that others can replace
+            ////////////////////////////////////////////////////////////////////
+
+            /** Whether a function, or one that it replaces, says 'never fails' or the like. */
+            static bool
+            isLimited (const Symbol* function, std::string_view what)
+            {
+                for (const Node* node : getContracts (function))
+                {
+                    if (node->kind == NodeKind::Never && node->lexeme.text == what)
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            static bool
+            hasMark (const Symbol* function, std::string_view name)
+            {
+                for (const Node* mark = function->node->firstChild->firstChild; mark != nullptr;
+                     mark = mark->next)
+                {
+                    if (mark->kind != NodeKind::Doc && mark->lexeme.text == name)
+                    {
+                        return true;
+                    }
+                }
+                return function->overridden != nullptr && hasMark (function->overridden, name);
+            }
+
+            /**
+             * Nobody knows all that can replace a function, so only what is written counts for its
+             * callers. Each body is compared with it.
+             */
+            void
+            describeVirtual (Symbol* function)
+            {
+                function->allocates =
+                    !isLimited (function, "allocates") && !hasMark (function, "noAlloc");
+                function->prints = !isQuestion (function) && !function->handsOut ();
+                const Node* limit = nullptr;
+                for (const Node* node : getContracts (function))
+                {
+                    // the last one is that of the function itself, which can allow less
+                    bool isNever = node->kind == NodeKind::Never && node->lexeme.text == "fails";
+                    limit = isNever || node->kind == NodeKind::FailsOnly ? node : limit;
+                }
+                if (limit != nullptr && limit->kind == NodeKind::Never)
+                {
+                    return;
+                }
+                if (limit == nullptr)
+                {
+                    function->errors[m_program.anyError] = "";
+                    return;
+                }
+                for (const Node* error = limit->firstChild; error != nullptr; error = error->next)
+                {
+                    function->errors[error->symbol] = "";
+                }
+            }
+
+            /** Whoever calls the function that is replaced can come here too. */
+            static bool
+            addToReplaced (const Symbol* function)
+            {
+                Symbol* other = function->overridden;
+                if (other == nullptr)
+                {
+                    return false;
+                }
+                std::size_t count = other->singletons.size ();
+                other->singletons.insert (function->singletons.begin (),
+                                          function->singletons.end ());
+                bool isNew = count != other->singletons.size () ||
+                             (function->changesSingletons && !other->changesSingletons);
+                other->changesSingletons = other->changesSingletons || function->changesSingletons;
+                return isNew;
+            }
+
+            /** Whether some code can fail with an error, going by all that it can fail with. */
+            bool
+            canFailWith (const Errors& errors, Symbol* error) const
+            {
+                return errors.count (error) != 0 || errors.count (m_program.anyError) != 0;
+            }
+
+            /** Checks that a question does nothing that its callers would have to know. */
+            void
+            checkQuestion (const Symbol* function)
+            {
+                std::string what = "'" + function->name +
+                                   "' returns a value and changes no argument, so its callers "
+                                   "count on it to do nothing else, and it cannot ";
+                if (doesPrint (function->node))
+                {
+                    report (function->node, what + "print");
+                }
+                if (function->changesSingletons)
+                {
+                    const Node* change = findChange (function->node, isOfSingleton);
+                    if (change != nullptr)
+                    {
+                        report (change, what + "change a singleton");
+                    }
+                }
             }
 
             ////////////////////////////////////////////////////////////////////
@@ -195,7 +312,8 @@ namespace levain
             static std::string
             describe (const std::pair<Symbol* const, std::string>& error)
             {
-                return "'" + error.first->name + "'" +
+                bool isAny = error.first->node == nullptr;
+                return (isAny ? "any error" : "'" + error.first->name + "'") +
                        (error.second.empty () ? "" : ", through " + error.second);
             }
 
@@ -274,9 +392,11 @@ namespace levain
                 }
                 if (!function->errors.empty ())
                 {
-                    report (function->node, what + "fail; use 'requires'");
+                    bool isAny = function->errors.count (m_program.anyError) != 0;
+                    report (function->node,
+                            what + (isAny ? "fail; write 'never fails'" : "fail; use 'requires'"));
                 }
-                if (function->prints)
+                if (function->prints || doesPrint (function->node))
                 {
                     report (function->node, what + "print");
                 }
@@ -309,54 +429,117 @@ namespace levain
                 {
                     checkSingleton (function);
                 }
+                if (isQuestion (function))
+                {
+                    checkQuestion (function);
+                }
+                // what the body does, and not what those that replace it could do
+                Errors errors =
+                    function->isVirtual ? collectErrors (getBody (function)) : function->errors;
+                if (function->overridden != nullptr)
+                {
+                    checkErrorsOfReplaced (function);
+                }
                 const Node* expected = function->expectedError;
-                if (expected != nullptr && function->errors.count (expected->symbol) == 0)
+                if (expected != nullptr && !canFailWith (function->errors, expected->symbol))
                 {
                     report (expected, "'" + function->name + "' can never fail with '" +
                                           expected->symbol->name + "'");
                 }
-                for (Node* node = getContracts (function)->firstChild; node != nullptr;
-                     node = node->next)
+                for (Node* contract : getContracts (function))
                 {
-                    if (node->kind == NodeKind::FailsOnly)
+                    // what is wrong with the contract of another function is a mistake there
+                    bool isOwn = isIn (function->node, contract);
+                    const Node* node = isOwn ? contract : function->node;
+                    std::string end = isOwn ? "" : getReplaced (function, contract);
+                    if (contract->kind == NodeKind::FailsOnly)
                     {
                         std::set<Symbol*> allowed;
-                        for (Node* error = node->firstChild; error != nullptr;
+                        for (Node* error = contract->firstChild; error != nullptr;
                              error = error->next)
                         {
                             allowed.insert (error->symbol);
                         }
-                        for (const auto& error : function->errors)
+                        for (const auto& error : errors)
                         {
                             if (allowed.count (error.first) == 0)
                             {
                                 report (node, "'" + function->name + "' can also fail with " +
-                                                  describe (error));
+                                                  describe (error) + end);
                             }
                         }
                     }
-                    else if (node->kind == NodeKind::Never && node->lexeme.text == "fails")
+                    else if (contract->kind == NodeKind::Never && contract->lexeme.text == "fails")
                     {
-                        for (const auto& error : function->errors)
+                        for (const auto& error : errors)
                         {
                             report (node, "'" + function->name + "' can fail with " +
-                                              describe (error));
+                                              describe (error) + end);
                         }
                     }
-                    else if (node->kind == NodeKind::Never && node->lexeme.text == "faults")
+                    else if (contract->kind == NodeKind::Never && contract->lexeme.text == "faults")
                     {
                         // the prover checks it
                     }
-                    else if (node->kind == NodeKind::Never)
+                    else if (contract->kind == NodeKind::Never)
                     {
                         requireNoAllocation (function->node);
                     }
-                    else
+                    else if (isOwn)
                     {
-                        checkCondition (node->firstChild);
+                        checkCondition (contract->firstChild);
                     }
                 }
-                checkMarks (function->node, function->node->firstChild);
+                if (hasMark (function, "noAlloc"))
+                {
+                    requireNoAllocation (function->node);
+                }
+            }
+
+            static bool
+            isIn (const Node* function, const Node* contract)
+            {
+                const Node* contracts = function->firstChild->next->next->next;
+                for (const Node* node = contracts->firstChild; node != nullptr; node = node->next)
+                {
+                    if (node == contract)
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            /** Names the function that a contract is from, for the end of a message. */
+            static std::string
+            getReplaced (const Symbol* function, const Node* contract)
+            {
+                while (!isIn (function->node, contract))
+                {
+                    function = function->overridden;
+                }
+                return ", and '" + function->name + "' says '" + Program::getSourceLine (contract) +
+                       "'";
+            }
+
+            /** What a function says itself about its errors cannot be more than what it replaces.
+             */
+            void
+            checkErrorsOfReplaced (const Symbol* function)
+            {
+                const Symbol* other = function->overridden;
+                if (other->errors.count (m_program.anyError) != 0)
+                {
+                    return;
+                }
+                for (const auto& error : function->errors)
+                {
+                    if (other->errors.count (error.first) == 0)
+                    {
+                        report (function->node, "'" + other->name + "' never fails with " +
+                                                    describe (error) + ", and this replaces it");
+                    }
+                }
             }
 
             void
@@ -540,7 +723,7 @@ namespace levain
                         continue;
                     }
                     const Node* error = child->firstChild;
-                    if (errors.count (error->symbol) == 0)
+                    if (!canFailWith (errors, error->symbol))
                     {
                         report (error, "nothing in this 'try' block fails with '" +
                                            error->symbol->name + "'");

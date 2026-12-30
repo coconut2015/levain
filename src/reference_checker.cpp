@@ -781,7 +781,7 @@ namespace levain
                 {
                     return;
                 }
-                if (getRoot (value) == nullptr || value->type != parameter->type)
+                if (getRoot (value) == nullptr || !isA (value->type, parameter->type))
                 {
                     report (value,
                             "the result of '" + call->symbol->name +

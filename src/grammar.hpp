@@ -58,6 +58,8 @@ namespace levain
             CLASS [[cookcc::token_name ("'class'")]],
             PUBLIC [[cookcc::token_name ("'public'")]],
             STATIC [[cookcc::token_name ("'static'")]],
+            VIRTUAL [[cookcc::token_name ("'virtual'")]],
+            OVERRIDE [[cookcc::token_name ("'override'")]],
             VOID [[cookcc::token_name ("'void'")]],
             THIS [[cookcc::token_name ("'this'")]],
             CONST [[cookcc::token_name ("'const'")]],
@@ -189,8 +191,7 @@ namespace levain
             fail (take (), "'as' is a word of the language, and only for an import");
         }
 
-        [[cookcc::lex (R"("interface"|"virtual"|"override"|)"
-                       R"("template"|"discard")", state = "INITIAL,NESTED")]]
+        [[cookcc::lex (R"("interface"|"template"|"discard")", state = "INITIAL,NESTED")]]
         void
         laterWord ()
         {
@@ -207,6 +208,8 @@ namespace levain
         [[cookcc::lex ("class", token = CLASS, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("public", token = PUBLIC, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("static", token = STATIC, state = "INITIAL,NESTED")]]
+        [[cookcc::lex ("virtual", token = VIRTUAL, state = "INITIAL,NESTED")]]
+        [[cookcc::lex ("override", token = OVERRIDE, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("void", token = VOID, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("this", token = THIS, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("const", token = CONST, state = "INITIAL,NESTED")]]
@@ -559,7 +562,7 @@ namespace levain
             return node (NodeKind::Argument, name, {node (NodeKind::Operator, op)});
         }
 
-        // 'public' and 'static'; what they cannot stand before is checked with the declaration
+        // 'public', 'static', 'virtual' and 'override'; what they cannot stand before is checked with the declaration
         [[cookcc::rule (modifiers, "")]]
         Node*
         noModifiers ()
@@ -571,7 +574,7 @@ namespace levain
         Node*
         publicModifier (Node* modifiers, Lexeme word)
         {
-            if (modifiers->isPublic || modifiers->isStatic)
+            if (modifiers->isPublic || modifiers->isStatic || modifiers->isVirtual)
             {
                 fail (word, "'public' goes first, and only once");
             }
@@ -587,20 +590,65 @@ namespace levain
             {
                 fail (word, "one 'static' is enough");
             }
+            if (modifiers->isVirtual)
+            {
+                fail (word, NO_OBJECT);
+            }
             modifiers->isStatic = true;
             return modifiers;
         }
 
-        [[cookcc::rule (declaration, "prefix modifiers CLASS TYPE NEWLINE "
-                                     "'{' NEWLINE members '}' NEWLINE",
-                        args = (1, 2, 4, 8))]]
+        [[cookcc::rule (modifiers, "modifiers VIRTUAL")]]
         Node*
-        classDeclaration (Node* prefix, Node* modifiers, Lexeme name, Node* members)
+        virtualModifier (Node* modifiers, Lexeme word)
+        {
+            if (modifiers->isStatic)
+            {
+                fail (word, NO_OBJECT);
+            }
+            if (modifiers->isVirtual)
+            {
+                fail (word, "one 'virtual' or 'override' is enough, since what is replaced can be "
+                            "replaced again");
+            }
+            modifiers->isVirtual = true;
+            return modifiers;
+        }
+
+        [[cookcc::rule (modifiers, "modifiers OVERRIDE")]]
+        Node*
+        overrideModifier (Node* modifiers, Lexeme word)
+        {
+            virtualModifier (modifiers, word);
+            modifiers->isOverride = true;
+            return modifiers;
+        }
+
+        [[cookcc::rule (base_class, "")]]
+        Node*
+        noBaseClass ()
+        {
+            return nullptr;
+        }
+
+        [[cookcc::rule (base_class, "':' TYPE", args = 2)]]
+        Node*
+        baseClass (Lexeme name)
+        {
+            return typeName (name);
+        }
+
+        [[cookcc::rule (declaration, "prefix modifiers CLASS TYPE base_class NEWLINE "
+                                     "'{' NEWLINE members '}' NEWLINE",
+                        args = (1, 2, 4, 5, 9))]]
+        Node*
+        classDeclaration (Node* prefix, Node* modifiers, Lexeme name, Node* base, Node* members)
         {
             if (modifiers->isStatic)
             {
                 fail (name, "a class cannot be 'static'");
             }
+            requireNoVirtual (name, modifiers);
             for (Node* member = members->firstChild; member != nullptr; member = member->next)
             {
                 if (member->kind == NodeKind::Function && !member->isStatic)
@@ -609,6 +657,7 @@ namespace levain
                 }
             }
             Node* result = adopt (node (NodeKind::Class, name, {prefix}), members);
+            result->declaredType = base;
             result->isPublic = modifiers->isPublic;
             return result;
         }
@@ -623,6 +672,7 @@ namespace levain
             {
                 fail (name, "an enum cannot be 'static'");
             }
+            requireNoVirtual (name, modifiers);
             Node* result = node (NodeKind::Enum, name, {prefix, values});
             result->declaredType = type;
             result->isPublic = modifiers->isPublic;
@@ -681,6 +731,7 @@ namespace levain
                 fail (name, "a 'static' field has to be 'const' for now, with a name such as "
                             "'MAX_BALANCE'");
             }
+            requireNoVirtual (name, modifiers);
             Node* result = node (NodeKind::Field, name, {prefix, type});
             result->isPublic = modifiers->isPublic;
             return result;
@@ -746,6 +797,55 @@ namespace levain
             Node* result = node (NodeKind::Result, {}, {type});
             result->isConst = true;
             return makeFunction (prefix, modifiers, result, signature, contracts, body);
+        }
+
+        // a function that other classes have to write
+        [[cookcc::rule (member, "prefix modifiers VOID abstract_signature NEWLINE contracts",
+                        args = (1, 2, 4, 6))]]
+        Node*
+        abstractProcedure (Node* prefix, Node* modifiers, Node* signature, Node* contracts)
+        {
+            return makeFunction (prefix, modifiers, node (NodeKind::Result), signature, contracts,
+                                 node (NodeKind::Block));
+        }
+
+        [[cookcc::rule (member, "prefix modifiers type abstract_signature NEWLINE contracts",
+                        args = (1, 2, 3, 4, 6))]]
+        [[cookcc::rule (member, "prefix modifiers reference abstract_signature NEWLINE contracts",
+                        args = (1, 2, 3, 4, 6))]]
+        Node*
+        abstractFunction (Node* prefix, Node* modifiers, Node* type, Node* signature,
+                          Node* contracts)
+        {
+            return makeFunction (prefix, modifiers, node (NodeKind::Result, {}, {type}), signature,
+                                 contracts, node (NodeKind::Block));
+        }
+
+        [[cookcc::rule (member, "prefix modifiers CONST type abstract_signature NEWLINE contracts",
+                        args = (1, 2, 4, 5, 7))]]
+        [[cookcc::rule (member, "prefix modifiers CONST reference abstract_signature NEWLINE "
+                                "contracts",
+                        args = (1, 2, 4, 5, 7))]]
+        Node*
+        constAbstractFunction (Node* prefix, Node* modifiers, Node* type, Node* signature,
+                               Node* contracts)
+        {
+            Node* result = node (NodeKind::Result, {}, {type});
+            result->isConst = true;
+            return makeFunction (prefix, modifiers, result, signature, contracts,
+                                 node (NodeKind::Block));
+        }
+
+        [[cookcc::rule (abstract_signature, "signature ASSIGN NUMBER", args = (1, 3))]]
+        Node*
+        abstractSignature (Node* signature, Lexeme number)
+        {
+            if (number.text != "0")
+            {
+                fail (number, "only '= 0' can be here, for a function that other classes write");
+            }
+            signature->isAbstract = true;
+            return signature;
         }
 
         [[cookcc::rule (signature, "NAME '(' opt_parameters ')'", args = (1, 3))]]
@@ -1711,6 +1811,11 @@ namespace levain
             }
             for (int expected : expectedTokens)
             {
+                if (expected == yyTokenValue (Token::CLASS) &&
+                    token != yyTokenValue (Token::IMPORT))
+                {
+                    return "; only a class or an enum can be here, and functions are in a class";
+                }
                 if (expected == yyTokenValue (Token::NAME) &&
                     (token == yyTokenValue (Token::TYPE) ||
                      token == yyTokenValue (Token::CONSTANT)))
@@ -1739,12 +1844,32 @@ namespace levain
                 fail (signature->lexeme, "a 'static' function has no object, so it has no 'const' "
                                          "after the ')'");
             }
+            if (signature->isAbstract && !modifiers->isVirtual)
+            {
+                fail (signature->lexeme, "'= 0' is for a function that other classes write, so it "
+                                         "has to be 'virtual'");
+            }
             Node* function = node (NodeKind::Function, signature->lexeme,
                                    {prefix, signature->firstChild, result, contracts, body});
             function->isPublic = modifiers->isPublic;
             function->isStatic = modifiers->isStatic;
             function->isConst = signature->isConst;
+            function->isVirtual = modifiers->isVirtual;
+            function->isOverride = modifiers->isOverride;
+            function->isAbstract = signature->isAbstract;
             return function;
+        }
+
+        static constexpr const char* NO_OBJECT =
+            "a 'static' function has no object, so no other class can replace it";
+
+        void
+        requireNoVirtual (Lexeme name, const Node* modifiers)
+        {
+            if (modifiers->isVirtual)
+            {
+                fail (name, "only a function can be 'virtual' or 'override'");
+            }
         }
 
         // the object of a function is its first parameter

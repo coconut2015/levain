@@ -1,0 +1,10 @@
+passed ShapeTest.hasArea
+inheritance.lev:41: fault: this does not hold: check (shape.getArea () == 4)
+    left:  3
+    right: 4
+FAILED ShapeTest.isWrong: it ended with a fault
+inheritance.lev: 1 of 2 tests passed
+inheritance.lev:8: no test calls Shape.draw
+inheritance.lev:19: no test where the condition of this '?:' is true
+inheritance.lev:22: no test calls Square.draw
+the tests reach 1 of 3 statements, 1 of 2 branches and 1 of 3 functions

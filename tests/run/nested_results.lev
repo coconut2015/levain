@@ -1,0 +1,21 @@
+// a loop over what a function returns, in a loop over an array with a name
+
+class Main
+{
+    static int64[] twice (const int64 number)
+    {
+        return [number, number]
+    }
+
+    static void main ()
+    {
+        const int64[] numbers = [1, 2]
+        for (const int64 number in numbers)
+        {
+            for (const int64 each in Main.twice (number))
+            {
+                print (each)
+            }
+        }
+    }
+}
