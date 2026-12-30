@@ -38,9 +38,11 @@ namespace lv
         static const char* const path = std::getenv ("LEVAIN_COVERAGE");
         static const int file =
             path == nullptr ? -1 : open (path, O_WRONLY | O_CREAT | O_APPEND, 0600);
-        if (file >= 0)
+        if (path != nullptr && (file < 0 || dprintf (file, "%s %d\n", function, place) < 0))
         {
-            dprintf (file, "%s %d\n", function, place);
+            // a place that is missing in the report would look as if no test reached it
+            std::fputs ("cannot write what this test reaches\n", stderr);
+            std::_Exit (5);
         }
     }
 }

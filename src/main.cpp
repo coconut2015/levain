@@ -450,6 +450,15 @@ namespace
         {
             return 1;
         }
+        std::error_code error;
+        if (!options.report.empty () && !options.coverageFile.empty () &&
+            std::filesystem::weakly_canonical (std::filesystem::absolute (options.report), error) ==
+                std::filesystem::weakly_canonical (std::filesystem::absolute (options.coverageFile),
+                                                   error))
+        {
+            std::cerr << options.report << ": error: two results cannot be in the same file\n";
+            return 1;
+        }
         program.hasCoverage =
             options.hasCoverage || !options.coverageFile.empty () || !options.covers.empty ();
         TemporaryDirectory directory;

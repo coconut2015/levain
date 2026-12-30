@@ -21,6 +21,7 @@
 #include <csignal>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <fcntl.h>
 #include <fstream>
@@ -201,11 +202,12 @@ namespace levain
             readCoverage (std::size_t index)
             {
                 std::ifstream file (getCoverage (index));
-                std::string function;
-                int place = 0;
-                while (file >> function >> place)
+                for (std::string text; std::getline (file, text) && !file.eof ();)
                 {
-                    m_tests[index].reached.emplace (function, place);
+                    // a line without an end is not complete
+                    std::size_t space = text.rfind (' ');
+                    m_tests[index].reached.emplace (text.substr (0, space),
+                                                    std::atoi (text.c_str () + space + 1));
                 }
             }
 

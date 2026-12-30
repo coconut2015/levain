@@ -112,6 +112,37 @@ class Places
     {
     }
 
+    static void inside (const bool isFirst, const bool isSecond)
+    {
+        print (isFirst and (isSecond ? true : false))
+    }
+
+    static void through (const int64 n)
+    {
+        switch (n)
+        {
+            case 1:
+                print ("one")
+            case 2:
+                print ("two")
+        }
+    }
+
+    static void unfit (const int64 n)
+    {
+        switch (n)
+        {
+            case 1:
+                print ("one")
+        }
+    }
+
+    static void needs (const int64 n)
+        requires n > 0
+    {
+        print (n)
+    }
+
     static void stops (const int64 n)
     {
         print ("before")
@@ -146,6 +177,9 @@ class Places
         Places.rounds (0)
         Places.raise (1)
         Places.nothing ()
+        Places.inside (isFirst: false, isSecond: true)
+        Places.through (1)
+        Places.unfit (2)
     }
 
     @test
@@ -160,6 +194,13 @@ class Places
     static void fault ()
     {
         Places.stops (0)
+    }
+
+    /// It is called, but nothing in it runs.
+    @test (faults: true)
+    static void broken ()
+    {
+        Places.needs (0)
     }
 
     @test (limit: 300ms)

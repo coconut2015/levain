@@ -127,6 +127,7 @@ namespace levain
             int m_finallyCount = 0;     // how many try statements with one enclose a statement
             const Symbol* m_covered = nullptr; // the function that says where it comes by
             int m_nextPoint = 0;
+            const Node* m_statement = nullptr; // the last one that was begun
             std::map<std::pair<const Node*, CoveragePoint::Kind>, int> m_points;
 
             ////////////////////////////////////////////////////////////////////
@@ -167,11 +168,15 @@ namespace levain
                 {
                     return "";
                 }
+                if (kind == CoveragePoint::Statement)
+                {
+                    m_statement = node;
+                }
                 auto [found, isNew] = m_points.emplace (std::pair (node, kind), m_nextPoint);
                 if (isNew)
                 {
                     m_program.points.push_back (
-                        CoveragePoint{m_covered, node, kind, m_nextPoint, decision});
+                        CoveragePoint{m_covered, node, kind, m_nextPoint, decision, m_statement});
                     ++m_nextPoint;
                 }
                 return "[] { static bool isReached = false; lv::reach (isReached, " +
@@ -652,6 +657,12 @@ namespace levain
                     line ("break;"); // the last part can go on to its end
                     line ("default: std::abort ();");
                 }
+                else if (!hasDefault && m_covered != nullptr)
+                {
+                    line ("break;");
+                    line ("default:");
+                    emitBranch (node, CoveragePoint::False, nullptr);
+                }
                 close ();
             }
 
@@ -748,6 +759,8 @@ namespace levain
                 open ();
                 line ("lv::Context& context0 = lv::current ();");
                 line ("(void)context0;");
+                m_nextPoint = 0;
+                emitEntry (function);
                 for (const Node* node = contracts->firstChild; node != nullptr; node = node->next)
                 {
                     if (node->kind == NodeKind::Requires)
@@ -769,6 +782,7 @@ namespace levain
                     open ();
                     line ("lv::Context& context0 = lv::current ();");
                     line ("(void)context0;");
+                    emitEntry (function);
                 }
                 // after everything that is required
                 for (const Node* node = contracts->firstChild; node != nullptr; node = node->next)
@@ -809,9 +823,17 @@ namespace levain
             emitBody (const Symbol* function, const Node* first)
             {
                 m_covered = isCovered (function) ? function : nullptr;
-                m_nextPoint = 0;
-                emitReach (function->node, CoveragePoint::Function);
                 emitStatements (first);
+                m_covered = nullptr;
+            }
+
+            /** A call that breaks a 'requires' is one too, so this comes before all contracts. */
+            void
+            emitEntry (const Symbol* function)
+            {
+                m_covered = isCovered (function) ? function : nullptr;
+                m_statement = nullptr;
+                emitReach (function->node, CoveragePoint::Function);
                 m_covered = nullptr;
             }
 
@@ -1509,10 +1531,12 @@ namespace levain
                     case NodeKind::Conditional:
                     {
                         const Node* first = node->firstChild->next;
-                        std::string text =
-                            "(" + value (node->firstChild) + " ? " +
-                            branchValue (node, CoveragePoint::True, first) + " : " +
-                            branchValue (node, CoveragePoint::False, node->lastChild) + ")";
+                        // one after the other, so that the places have the same numbers everywhere
+                        std::string condition = value (node->firstChild);
+                        std::string isTrue = branchValue (node, CoveragePoint::True, first);
+                        std::string isFalse =
+                            branchValue (node, CoveragePoint::False, node->lastChild);
+                        std::string text = "(" + condition + " ? " + isTrue + " : " + isFalse + ")";
                         // a text of its own, since C++ would give a reference to one of the two
                         return holdsPointers (node->type) ? typeOf (node->type) + " " + text : text;
                     }

@@ -238,7 +238,8 @@ namespace levain
         const Node* node; // the statement, the '?:', or the part of the switch
         Kind kind;
         int id; // within the function
-        const Node* decision = nullptr; // the 'switch' of a part
+        const Node* decision = nullptr;  // the 'switch' of a part
+        const Node* statement = nullptr; // the one that it is in, or itself
     };
 
     /** The meaning of the files of a program: its symbols and types. */

@@ -73,6 +73,10 @@ namespace levain
         std::string
         describe (const CoveragePoint& point)
         {
+            if (point.node->kind == NodeKind::Switch)
+            {
+                return "no test where no 'case' of this 'switch' fits";
+            }
             return std::string ("no test where the condition of this ") +
                    (point.node->kind == NodeKind::If ? "'if'" : "'?:'") + " is " +
                    (point.kind == CoveragePoint::True ? "true" : "false");
@@ -268,12 +272,14 @@ namespace levain
                 << proof << '\n';
             return;
         }
+        std::set<const Node*> reached;
+        std::set<const Node*> skipped;   // a '?:' that is in the list already
         std::set<const Node*> evaluated; // whose condition some test came to
         for (const Point& point : points)
         {
-            if (isBranch (point) && !point.tests.empty ())
+            if (!point.tests.empty ())
             {
-                evaluated.insert (getDecision (point));
+                (isBranch (point) ? evaluated : reached).insert (getDecision (point));
             }
         }
         for (std::size_t i = 1; i < points.size (); ++i)
@@ -285,9 +291,18 @@ namespace levain
             }
             if (isBranch (point))
             {
-                if (!hasStatements (point) && evaluated.count (getDecision (point)) != 0)
+                const Node* decision = getDecision (point);
+                bool isEvaluated = evaluated.count (decision) != 0;
+                if (isEvaluated && !hasStatements (point))
                 {
                     out << path << ':' << lineOf (point) << ": " << describe (point) << proof
+                        << '\n';
+                }
+                if (!isEvaluated && point.node->kind == NodeKind::Conditional &&
+                    reached.count (point.statement) != 0 && skipped.insert (decision).second)
+                {
+                    // such as in 'a and (b ? c : d)'
+                    out << path << ':' << lineOf (point) << ": no test evaluates this '?:'" << proof
                         << '\n';
                 }
                 continue;
