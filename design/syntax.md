@@ -1,8 +1,8 @@
 # Syntax
 
-**Status: steps 1 to 3 are done**: the new form of what exists, facts in place of bodies, and passing without copies. The rest is decided, but not there yet. `docs_src/` describes the
-language as it is. Modules, libraries and the database are in
-[modules.md](modules.md).
+**Status: steps 1 to 3 are done**: the new form of what exists, facts in place of bodies, and passing without copies.
+The rest is decided, but not there yet. `docs_src/` describes the language as it is. Modules, libraries and the database
+are in [modules.md](modules.md).
 
 Everything here is **decided**. What still needs a design of its own is under "Not designed yet".
 
@@ -579,15 +579,15 @@ public class File : Closeable
   `FileWidget` could be used as a `Widget`, which can be copied and is never closed. So a GUI has a `Widget` that
   is `Closeable`. An interface can have others after a `:`, as in `interface Clickable : Closeable`.
 - `promote` of such an object is an error, like `copy`. The same holds for each class that has one as a field.
-- **An object is handed over to a field by its name**: `return Holder (file: file)`, or `Holder holder = Holder (file: file)`
-  in the block of `file`. The name is gone then. `Holder (file: File.open (path))` is an error, since nobody would
-  close the file if a later argument fails.
+- **An object is handed over to a field by its name**: `return Holder (file: file)`, or `Holder holder = Holder (file:
+  file)` in the block of `file`. The name is gone then. `Holder (file: File.open (path))` is an error, since nobody
+  would close the file if a later argument fails.
 - The arrays of such an object are its own, as for a class with `virtual` functions, and a result needs a name.
 
 #### A class that only contains such objects
 
-**Proposed, and not implemented:** only what holds something from outside, such as a file, has to say how it is closed. A class
-that only *contains* such objects gets both functions from the compiler:
+**Proposed, and not implemented:** only what holds something from outside, such as a file, has to say how it is closed.
+A class that only *contains* such objects gets both functions from the compiler:
 
 ```
 public class Copier : Closeable
@@ -601,6 +601,7 @@ This is the same as if somebody had written:
 
 ```
     public const bool isClosed () const
+        ensures result == (this.source.isClosed () and this.target.isClosed ())
     {
         return this.source.isClosed () and this.target.isClosed ()
     }
@@ -612,30 +613,56 @@ This is the same as if somebody had written:
 
 The body is empty since the fields are closed after it in any case, the last one first, as said above.
 
-- **`Closeable` is still written at the class.** So everybody sees that its objects have one owner and are never copied. The
-  message for a class without it says that nothing more is needed.
-- **All ways out are covered as for a `close ()` that somebody wrote.** It runs after a `return`, an exception and an error, and
-  if closing one field has an error, the others are closed all the same.
-- **Whoever writes `close ()` can still leave out `isClosed ()`**, for example to print something first. The other way round is a
-  mistake: a class with an `isClosed ()` of its own has something else that has to be closed, and only its own `close ()` can
-  do that.
+**The fields that count** are those that the object owns and whose class is `Closeable`, also the ones that it inherits. One
+with `&` belongs to somebody else. It is not closed today, and does not count here either. The same fields decide whether
+there is a default, what `isClosed ()` says, and what is closed.
+
+- **`Closeable` is still written at the class**, or comes from its base class or an interface, in each way that works
+  today. So everybody sees that its objects have one owner and are never copied. The message for a class without it says
+  that nothing more is needed.
+- **All ways out are covered as for a `close ()` that somebody wrote.** It runs after a `return`, an exception and an
+  error, and if closing one field has an error, the others are closed all the same.
+- **All checks are those of a function that somebody wrote.** If the class has an invariant that does not hold any more
+  when a field is closed, that is an error at the end of `close ()`, and it counts for `never errors`.
+- **Whoever writes `close ()` can leave out `isClosed ()`**, for example to print something first. As in every `close
+  ()`, that is only right if the object is not closed yet, since it can run twice:
+
+```
+    public void close ()
+    {
+        if (not this.isClosed ())
+        {
+            print ("closing")
+        }
+    }
+```
+
+- The other way round is a mistake: a class with an `isClosed ()` of its own has something else that has to be closed, and
+  only its own `close ()` can do that.
 
 **There is no default where it would hide that something stays open.** These are mistakes:
 
 | Class | What the message says |
 |---|---|
-| It has no field that is `Closeable` | write `close ()` and `isClosed ()`, since the compiler cannot know what has to be closed |
-| It has a `NativeHandle` ([unsafe.md](unsafe.md)), also next to fields that are `Closeable` | the same, since nobody would close the handle |
-| It inherits from a class whose `close ()` somebody wrote, and has a field to close of its own | write `close ()`, since this one would replace the other. That is so today. A default of the base class is no problem |
+| No field counts | write `close ()` and `isClosed ()`, since the compiler cannot know what has to be closed |
+| It has a `NativeHandle` ([unsafe.md](unsafe.md)), also next to fields that count | the same, since nobody would close the handle |
+| It inherits one of the two from somebody who wrote it, and adds a field that counts | write both, since they replace those of the base class, and only a person knows what these did |
 
 A number that stands for something open, such as a port, looks like each other number. The compiler cannot warn about it,
 and `NativeHandle` is there for that.
 
-- An interface and a class with functions that have no body get none. The class that implements them does.
-- The functions belong to the interface, so they are public if `Closeable` is known outside. Callers and the prover know the
-  value of `isClosed ()`, as for each function that only has a `return`. So `requires not this.isClosed ()` can be proved.
-- `close ()` never throws, and never has an error if closing the fields has none.
-- `levain query` shows that the compiler wrote them, and coverage does not count them.
+**With inheritance:**
+
+- If others can inherit from the class, both functions are `virtual`. A class that inherits a default and adds a field that
+  counts gets new ones, which replace them and are for all fields. If it adds none, it keeps what it inherits, whoever
+  wrote it.
+- They have no `ensures` with the fields then, since a class that inherits can have more of them. For a call that can go to
+  several classes, only the contract of `Closeable` counts, as for every function that others can replace. So `not
+  this.isClosed ()` is proved for a `Copier` as above, and checked at run time for a class with others below it.
+- An abstract class gets them like any other. An interface gets none.
+
+Both functions can be seen where the class and the interface can be seen. `levain query` shows that the compiler wrote them,
+and coverage does not count them.
 
 It changes no program that is right today.
 - `close ()` cannot throw, since nobody could catch the exception. What can throw comes before, such as
@@ -709,8 +736,9 @@ used another while it was made is closed before that one.
 `Database` was made would be closed first, and could not be used in `Database.close ()`. The compiler knows what a
 `close ()` uses, also through other functions. So no singleton is made while the program ends.
 
-It is an error if a `close ()` uses its own singleton, or two of them use each other. If making the `Log` can throw, making the
-`Database` can throw too. There is one list for now, and one for each library comes with the libraries in step 9.
+It is an error if a `close ()` uses its own singleton, or two of them use each other. If making the `Log` can throw,
+making the `Database` can throw too. There is one list for now, and one for each library comes with the libraries in
+step 9.
 
 **Decided:** the rules for using one:
 
@@ -1738,7 +1766,8 @@ has its own tables, so its parser has to show it again before any program is cha
   - Rounding is always written, as in `Decimal.divide (a, b, places: 2, rounding: HalfEven)`.
   - Formulas with money are the best reason to allow operators for number types of the standard library. That is
     still open, as for `int128`.
-- Threads, and with them singletons that change and are used by several threads. They are decided, in [threads.md](threads.md), and not built.
+- Threads, and with them singletons that change and are used by several threads. They are decided, in
+  [threads.md](threads.md), and not built.
 - **Decided: the global context has a simple mutex**, since each thread can allocate in it, for a singleton and for an
   array that grows in one. The shared pool of CookMem 2.0 replaces it later. All other contexts belong to one thread and
   stay without locks.
@@ -1767,7 +1796,9 @@ has its own tables, so its parser has to show it again before any program is cha
 6. **Modules**, steps 3 to 8 of [modules.md](modules.md). A program in a single file can have several classes until
    then and after.
 7. **Inheritance** (done)
-8. **Templates** (done for types and constants), `T[SIZE]` (done), lambdas (done), `sort` and the like (done), interfaces with `@implements` and after a `:` (done), loops through iterators (done), `char` and `text.chars ()` (done), `Closeable`, also for singletons (done)
+8. **Templates** (done for types and constants), `T[SIZE]` (done), lambdas (done), `sort` and the like (done),
+   interfaces with `@implements` and after a `:` (done), loops through iterators (done), `char` and `text.chars ()`
+   (done), `Closeable`, also for singletons (done)
 9. **Libraries**, steps 9 and 10 of [modules.md](modules.md), since they need the tables of virtual functions
 10. **Constants computed by the compiler, and `if const`**
 11. **Processing annotations**, with a design of its own, and the calculator as the test
