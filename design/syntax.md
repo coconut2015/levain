@@ -640,14 +640,14 @@ there is a default, what `isClosed ()` says, and what is closed.
   of a change, `this.isClosed ()` is an error too, as each function but `close ()`. If something has to happen even
   then, `close ()` looks at the fields itself, as today.
 - The other way round is a mistake: a class with an `isClosed ()` of its own has something else that has to be closed, and
-  only its own `close ()` can do that.
+  only its own `close ()` can do that. That is so too if it inherits a default `close ()` and adds no field that counts.
 
 **There is no default where it would hide that something stays open.** Then whatever is missing has to be written, as today:
 
 | Class | What the message says |
 |---|---|
 | No field counts | write `close ()` and `isClosed ()`, since the compiler cannot know what has to be closed |
-| It adds a `NativeHandle` ([unsafe.md](unsafe.md)), also next to fields that count, or to a class with a default | the same, since nobody would close the handle |
+| It has a `NativeHandle` ([unsafe.md](unsafe.md)), also next to fields that count, and no `close ()` with a body that somebody wrote in the class with the handle or below it | the same, since nobody would close the handle |
 | It inherits a `close ()` that somebody wrote, and adds a field that counts | write `close ()`, since it replaces the one of the base class, and only a person knows what that did |
 
 A number that stands for something open, such as a port, looks like each other number. The compiler cannot warn about it,
@@ -655,12 +655,16 @@ and `NativeHandle` is there for that.
 
 **With inheritance:**
 
-- Whether others can inherit from a class is decided by the functions that somebody wrote. If they can, the two are
-  `virtual`, and otherwise not. So a default never makes a class one that others can inherit from.
+- Whether others can inherit from a class is decided by the functions that somebody wrote. If they can, a function that
+  the compiler writes is `virtual`, and otherwise not. So a default never makes a class one that others can inherit
+  from. What somebody wrote stays as it is. If it is not `virtual`, a class below it that adds a field that counts is a
+  mistake, as today.
 - A class that inherits a default and adds a field that counts gets new ones, which replace them and are for all fields. If
   it adds none, it keeps what it inherits, whoever wrote it.
-- A function without a body, as in `virtual void close () = 0`, counts as one that is missing. So the default can be what
-  implements it. An abstract class gets a default like any other, and an interface gets none.
+- **A function without a body, as in `virtual void close () = 0`, stays one.** Whoever writes it wants each class below
+  to say how it is closed. So neither this class nor one below gets a default in its place, and somebody has to write
+  it.
+- An abstract class without such a line gets a default like any other, and an interface gets none.
 
 **The prover knows as much as for a function that somebody wrote**, and nothing more. There is no contract with the names of
 the fields, since those may not be public, and a field can have a class that others replace.
