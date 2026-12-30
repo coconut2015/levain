@@ -178,6 +178,19 @@ check (bytes.length % 2 == 0, errors: IndexError)
   happen.
 - What the runtime does in C++, such as arrays and arithmetic, makes its errors there.
 
+### An index is an error, and not an exception
+
+**Decided.** A wrong index is a mistake in the program. As an exception, each `values[i]` would need a `try`. Leaving that out
+where the index is proved would make it depend on the prover whether a program is right.
+
+For a container, what a function promises decides, and one class can have several of these:
+
+| Situation | Written as | If it is not there |
+|---|---|---|
+| It has to be there | `values[i]`, `map.get (key)` | an error |
+| It may be missing | `const T? value = map.find (key)` | `null` |
+| It is missing for a reason that somebody handles | `try config.require ("port")` | an exception |
+
 ### Rules
 
 - `Error` itself is never made, only one of these. A new kind of check gets one of them, or a new class in `system`.
