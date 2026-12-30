@@ -403,6 +403,22 @@ settings = { nodes = 64 }
 A configuration chooses what is built. That a program runs on Windows, or without exceptions and a heap, is the work
 of the runtime and comes separately.
 
+**Not decided: sharing configurations between module files.** TOML has no `include`, and one module does not need it:
+its sections are short, and what gets long is in the source directories. The need could arise if many modules have the
+same configurations, whose copies would drift apart, or if a setting belongs to one computer and not to the module.
+These are possible answers then, and not a plan:
+
+| Possible answer | For it | Against it |
+|---|---|---|
+| A file that only defines configurations, named by each module: `configurations = "../configurations.toml"` | Each module still says where its configurations come from | One more file to read |
+| A file for several modules together, which has what they share | Nothing to repeat in the modules | A module cannot be understood or built without the file above it |
+| A general `include = [...]`, which Levain would add to TOML | Works for everything | A reader has to find out which file wins. Other tools for TOML do not know it |
+| Settings on the command line, or in a file that is not committed | Right for what belongs to one computer | A build depends on something that the module does not show |
+| A tool, or AI, writes the sections into each module file | Nothing new in Levain | The copies are still there, and something has to check that they are the same |
+
+Whichever it is, a value that is set twice should be an error, so that nobody has to know which one wins. All of them
+can be added later without a change to the module files that exist by then.
+
 ### How much this saves
 
 Little today: the largest proof in `tests/` takes 0.03 seconds and compiling its C++ 0.2 seconds. So the
