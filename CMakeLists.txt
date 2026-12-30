@@ -28,6 +28,7 @@ FetchContent_MakeAvailable (cookmem)
 
 add_executable (levain
     src/builder.cpp
+    src/test_runner.cpp
     src/effect_checker.cpp
     src/emitter.cpp
     src/facts.cpp

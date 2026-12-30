@@ -1,0 +1,67 @@
+/*
+ * Copyright (c) 2026, Heng Yuan
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#ifndef LEVAIN_TEST_RUNNER_HPP
+#define LEVAIN_TEST_RUNNER_HPP
+
+#include "program.hpp"
+
+#include <filesystem>
+#include <string>
+#include <vector>
+
+namespace levain
+{
+    /** Something to run, and what came out. */
+    struct Test
+    {
+        const Symbol* function = nullptr;
+        std::size_t position = 0; // which test it is for the executable
+        bool isProved = false;    // it could only fail for want of memory
+
+        // after it ran
+        std::string failure; // nothing if it passed
+        std::string output;  // all that it wrote
+        double seconds = 0;
+    };
+
+    /**
+     * Finds the tests of a program.
+     *
+     * @param   only
+     *          names, each of a test, a class or a directory. Without any, all tests are chosen.
+     * @param   unknown
+     *          gets the names that fit no test
+     */
+    std::vector<Test> findTests (const Program& program, const std::vector<std::string>& only,
+                                 bool hasProofs, std::vector<std::string>& unknown);
+
+    /**
+     * Runs each test in a process of its own, several at once, and writes what comes out in the
+     * order of the tests.
+     *
+     * @param   directory
+     *          for the output of the tests
+     * @return  0 if none failed, or 128 and the signal that stopped them
+     */
+    int runTests (std::vector<Test>& tests, const std::filesystem::path& executable,
+                  const std::filesystem::path& directory, const std::string& name);
+
+    /** Writes what came out as the XML of JUnit, which tools for continuous integration read. */
+    void writeReport (const std::vector<Test>& tests, const std::filesystem::path& path,
+                      const std::string& name);
+}
+
+#endif

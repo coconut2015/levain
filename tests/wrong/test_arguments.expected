@@ -1,0 +1,10 @@
+test_arguments.lev:9:12: error: a test can have 'faults: true', 'fails: SomeError', 'limit: 10s' and 'skip: "the reason"'
+test_arguments.lev:14:12: error: a test can have 'faults: true', 'fails: SomeError', 'limit: 10s' and 'skip: "the reason"'
+test_arguments.lev:19:12: error: a test can have 'faults: true', 'fails: SomeError', 'limit: 10s' and 'skip: "the reason"'
+test_arguments.lev:24:19: error: the limit of a test is from 1ms to 3600s
+test_arguments.lev:29:19: error: the limit of a test is from 1ms to 3600s
+test_arguments.lev:34:19: error: the limit of a test is from 1ms to 3600s
+test_arguments.lev:39:12: error: a test can have 'faults: true', 'fails: SomeError', 'limit: 10s' and 'skip: "the reason"'
+test_arguments.lev:44:12: error: a test can have 'faults: true', 'fails: SomeError', 'limit: 10s' and 'skip: "the reason"'
+test_arguments.lev:49:23: error: 'limit' is there twice
+test_arguments.lev:54:6: error: a test ends with a fault or with an error, not with both

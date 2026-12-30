@@ -98,6 +98,11 @@ namespace lv
         }
     }
 
+    /** Unwinds a test after the error that it has to end with. */
+    struct ExpectedError : Unwind
+    {
+    };
+
     /** Unwinds the task after an error that nobody catches. */
     struct UncaughtError : Unwind
     {
@@ -1599,6 +1604,84 @@ namespace lv
         }
     }
 
+    /** Writes a value so that no other one looks the same. */
+    template <class T>
+    void
+    writeExactly (const T& value)
+    {
+        if constexpr (std::is_same<T, Str>::value)
+        {
+            std::fputc ('"', stderr);
+            for (std::size_t i = 0; i < std::size_t (value.size ()); ++i)
+            {
+                unsigned char c = (unsigned char)value.data ()[i];
+                if (c == '\n')
+                {
+                    std::fputs ("\\n", stderr);
+                }
+                else if (c == '"' || c == '\\')
+                {
+                    std::fprintf (stderr, "\\%c", c);
+                }
+                else if (c < 32 || c == 127)
+                {
+                    std::fprintf (stderr, "\\x%02x", c);
+                }
+                else
+                {
+                    std::fputc (c, stderr);
+                }
+            }
+            std::fputc ('"', stderr);
+        }
+        else if constexpr (std::is_same<T, bool>::value)
+        {
+            std::fputs (value ? "true" : "false", stderr);
+        }
+        else if constexpr (IsFloat<T>::value)
+        {
+            // the shortest number that is the same again; 17 digits always are
+            double number = double (value);
+            char text[64];
+            for (int digits = 6; digits <= 17; ++digits)
+            {
+                std::snprintf (text, sizeof (text), "%.*g", digits, number);
+                if (std::strtod (text, nullptr) == number)
+                {
+                    break;
+                }
+            }
+            std::fputs (text, stderr);
+        }
+        else if constexpr (std::is_signed<T>::value)
+        {
+            std::fprintf (stderr, "%lld", (long long)value);
+        }
+        else
+        {
+            std::fprintf (stderr, "%llu", (unsigned long long)value);
+        }
+    }
+
+    /** Checks a comparison, and writes both values if it is wrong. */
+    template <class Left, class Right>
+    void
+    check (bool condition, const Left& left, const Right& right, Place line, const char* contract)
+    {
+        if (!condition)
+        {
+            std::fflush (stdout);
+            std::fprintf (stderr,
+                          "%s:%d: fault: this does not hold: %s\n    left:  ", line.getFile (),
+                          line.line, contract);
+            writeExactly (left);
+            std::fputs ("\n    right: ", stderr);
+            writeExactly (right);
+            std::fputc ('\n', stderr);
+            throw Unwind ();
+        }
+    }
+
     /** Writes values with spaces between them, and a new line. */
     template <class... T>
     void
@@ -1627,6 +1710,10 @@ namespace lv
         try
         {
             main ();
+        }
+        catch (const ExpectedError&)
+        {
+            return 4;
         }
         catch (const UncaughtError&)
         {

@@ -1,0 +1,36 @@
+/// A test that expects an error has to be able to raise it.
+@error
+class Problem
+{
+}
+
+@error
+class Other
+{
+}
+
+class Tests
+{
+    @test (fails: Problem)
+    static void nothing ()
+    {
+    }
+
+    @test (fails: Problem)
+    static void another ()
+    {
+        fail Other ()
+    }
+
+    @test (fails: Problem)
+    static void caught ()
+    {
+        try
+        {
+            fail Problem ()
+        }
+        catch (const Problem problem)
+        {
+        }
+    }
+}

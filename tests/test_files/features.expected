@@ -1,0 +1,34 @@
+passed T.right
+features.lev: 'T.another' failed with 'Other'
+FAILED T.another: it ended with another error than 'TooLittle'
+FAILED T.nothing: it ended without 'TooLittle'
+skipped T.later: waits for <the> database
+FAILED T.slow: it took longer than 200ms
+features.lev:64: fault: this does not hold: check (sum == 0.3)
+    left:  0.30000000000000004
+    right: 0.3
+FAILED T.numbers: it ended with a fault
+features.lev:71: fault: this does not hold: check (name == "x")
+    left:  "a \"b\"\n<"
+    right: "x"
+FAILED T.texts: it ended with a fault
+features.lev:78: fault: this does not hold: check (n >= 0)
+    left:  -5
+    right: 0
+FAILED T.small: it ended with a fault
+show 3
+features.lev:91: fault: this does not hold: check (T.show (3) == 4)
+    left:  3
+    right: 4
+FAILED T.once: it ended with a fault
+features.lev:98: fault: this does not hold: check (isRight == true)
+    left:  false
+    right: true
+FAILED T.truth: it ended with a fault
+features.lev:106: fault: this does not hold: check (other != null)
+FAILED T.objects: it ended with a fault
+features.lev:112: fault: this does not hold: check (1 == 2)
+    left:  1
+    right: 2
+FAILED T.faultInstead: it ended with a fault and not with 'TooLittle'
+features.lev: 1 of 11 tests passed, 1 skipped

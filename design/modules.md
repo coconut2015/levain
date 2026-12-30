@@ -151,6 +151,11 @@ next one runs all the same. `check (c)` is a fault if `c` is false; the prover t
 check, and tells when a test is proved and could never fail. `@test (faults: true)` is for a test that
 has to end with a fault, such as a call that breaks a `requires`.
 
+**Decided:** `fails: TooLittle`, `limit: 10s` and `skip: "the reason"` stand there too. `levain test` runs several
+tests at once, has `--only` and writes `--report` for other tools. A failed `check` of a comparison writes both
+values, so there is no list of functions such as `assertEquals`. Setup is a call of a function, and there is no
+mocking: a class with the same interface does that, once there are interfaces.
+
 - Each test runs in a process of its own, so a crash does not stop the others, and singletons start anew.
 - A `check` runs even if it is proved, since what it calls can print. It is there for all code.
 - What a test prints is only shown if it fails. Nothing else can call a test.

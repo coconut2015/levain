@@ -50,6 +50,10 @@ Without a file, the command is about the module that the current directory is in
    * - ``-o <file>``
      - Where ``build`` puts the executable. Without it, that is the current directory, with the
        name of the file or the module
+   * - ``--only <name>``
+     - Runs only a test, or those of a class or a directory. It can be there several times
+   * - ``--report <file>``
+     - Writes the results of ``test`` as JUnit XML
    * - ``--version``
      - Prints the version
 

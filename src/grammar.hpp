@@ -48,6 +48,7 @@ namespace levain
             CONSTANT [[cookcc::token_name ("a constant")]],
             NUMBER [[cookcc::token_name ("a number")]],
             SIZE [[cookcc::token_name ("a size")]],
+            DURATION [[cookcc::token_name ("a time")]],
             STRING [[cookcc::token_name ("a string")]],
             ASM [[cookcc::token_name ("'@asm'")]],
             ASM_LINE [[cookcc::token_name ("an instruction")]],
@@ -280,6 +281,7 @@ namespace levain
         [[cookcc::lex (R"([0-9][0-9_]*(\.[0-9][0-9_]*)?)", token = NUMBER, state = "INITIAL,NESTED")]]
         [[cookcc::lex (R"(0x[0-9a-fA-F_]+)", token = NUMBER, state = "INITIAL,NESTED")]]
         [[cookcc::lex (R"([0-9]+(KB|MB|GB))", token = SIZE, state = "INITIAL,NESTED")]]
+        [[cookcc::lex (R"([0-9]+(ms|s))", token = DURATION, state = "INITIAL,NESTED")]]
         [[cookcc::lex (R"(\"([^\"\\\n]|\\[^\n])*\")", token = STRING, state = "INITIAL,NESTED")]]
         Lexeme
         lexeme ()
@@ -537,6 +539,14 @@ namespace levain
         operatorArgument (Lexeme op)
         {
             return node (NodeKind::Operator, op);
+        }
+
+        // 'fails' is no name, since contracts have it too
+        [[cookcc::rule (annotation_argument, "FAILS ':' type_name", args = (1, 3))]]
+        Node*
+        failsArgument (Lexeme name, Node* error)
+        {
+            return node (NodeKind::Argument, name, {error});
         }
 
         [[cookcc::rule (annotation_argument, "NAME ':' ADD", args = (1, 3))]]
@@ -1549,6 +1559,13 @@ namespace levain
         number (Lexeme text)
         {
             return node (NodeKind::Number, text);
+        }
+
+        [[cookcc::rule (primary, "DURATION")]]
+        Node*
+        duration (Lexeme text)
+        {
+            return node (NodeKind::Duration, text);
         }
 
         [[cookcc::rule (primary, "SIZE")]]

@@ -864,8 +864,16 @@ namespace levain
                 {
                     line ("catch (const S_" + getId (error.first->name) + "&)");
                     open ();
-                    line ("lv::uncaught (" + quote (error.first->name) + ", " +
-                          lineOf (function->node) + ", " + quote (name) + ");");
+                    if (function->expectedError != nullptr &&
+                        function->expectedError->symbol == error.first)
+                    {
+                        line ("throw lv::ExpectedError ();");
+                    }
+                    else
+                    {
+                        line ("lv::uncaught (" + quote (error.first->name) + ", " +
+                              lineOf (function->node) + ", " + quote (name) + ");");
+                    }
                     close ();
                 }
                 line ("catch (const lv::Unwind&)");
@@ -1737,6 +1745,38 @@ namespace levain
                     isChecked, symbol->isReference);
             }
 
+            /** A comparison also tells both values if it is wrong. */
+            std::string
+            check (const Node* node, const Node* condition)
+            {
+                std::string place =
+                    lineOf (node) + ", " + quote (m_program.getSourceLine (node)) + ")";
+                if (condition->kind != NodeKind::Compare || !canPrint (condition->firstChild) ||
+                    !canPrint (condition->lastChild))
+                {
+                    return "lv::check (" + value (condition) + ", " + place;
+                }
+                const Node* left = condition->firstChild;
+                const Node* right = condition->lastChild;
+                return inOrder (
+                    {{left, value (left)}, {right, value (right)}},
+                    [&] (const std::vector<std::string>& texts)
+                    {
+                        return "lv::check (" + texts[0] + " " +
+                               std::string (condition->lexeme.text) + " " + texts[1] + ", " +
+                               join (texts) + ", " + place;
+                    },
+                    true);
+            }
+
+            static bool
+            canPrint (const Node* node)
+            {
+                const Type* type = node->type;
+                return type->is (TypeKind::Int) || type->is (TypeKind::Float) ||
+                       type->is (TypeKind::Bool) || type->is (TypeKind::Str);
+            }
+
             std::string
             arrayChange (const Node* node, const std::string& name, const Node* first)
             {
@@ -1792,8 +1832,7 @@ namespace levain
                 if (name == "check")
                 {
                     // also if it is proved, since what it calls may do something
-                    return "lv::check (" + value (first) + ", " + lineOf (node) + ", " +
-                           quote (m_program.getSourceLine (node)) + ")";
+                    return check (node, first);
                 }
                 if (name == "memoryUsed")
                 {

@@ -1,0 +1,115 @@
+/// How a test can end, and what is written if it is wrong.
+@error
+class TooLittle
+{
+}
+
+@error
+class Other
+{
+}
+
+class T
+{
+    static void raise (const int64 n)
+    {
+        if (n == 1)
+        {
+            fail TooLittle ()
+        }
+        if (n == 2)
+        {
+            fail Other ()
+        }
+    }
+
+    @test (fails: TooLittle)
+    static void right ()
+    {
+        try T.raise (1)
+    }
+
+    @test (fails: TooLittle)
+    static void another ()
+    {
+        try T.raise (2)
+    }
+
+    @test (fails: TooLittle)
+    static void nothing ()
+    {
+        try T.raise (3)
+    }
+
+    @test (skip: "waits for <the> database")
+    static void later ()
+    {
+        check (false)
+    }
+
+    @test (limit: 200ms)
+    static void slow ()
+    {
+        int64 n = 1
+        while (n != 0)
+        {
+            n = n % 7 + 1
+        }
+    }
+
+    @test
+    static void numbers ()
+    {
+        const float64 sum = 0.1 + 0.2
+        check (sum == 0.3)
+    }
+
+    @test
+    static void texts ()
+    {
+        const String name = "a \"b\"\n<"
+        check (name == "x")
+    }
+
+    @test
+    static void small ()
+    {
+        const int8 n = -5
+        check (n >= 0)
+    }
+
+    static const int64 show (const int64 n)
+    {
+        print ("show", n)
+        return n
+    }
+
+    /// It is evaluated once, although its value is written too.
+    @test
+    static void once ()
+    {
+        check (T.show (3) == 4)
+    }
+
+    @test
+    static void truth ()
+    {
+        const bool isRight = false
+        check (isRight == true)
+    }
+
+    /// There is no way yet to write what is not a number or a text.
+    @test
+    static void objects ()
+    {
+        const T? other = null
+        check (other != null)
+    }
+
+    @test (fails: TooLittle)
+    static void faultInstead ()
+    {
+        check (1 == 2)
+        try T.raise (1)
+    }
+}

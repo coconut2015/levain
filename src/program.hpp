@@ -147,6 +147,9 @@ namespace levain
         bool isMain = false;
         bool isTest = false;         // 'levain test' runs it
         bool expectsFault = false;   // a test that has to end with a fault
+        const Node* expectedError = nullptr; // the class of the error that a test has to end with
+        std::string skipReason;              // why a test is not run, or nothing
+        int timeLimit = 60000;               // how many milliseconds a test can take
         bool isSingleton = false;    // it makes the one object of the whole program
         Symbol* singleton = nullptr; // the variable for that object
         /** The singletons that it uses, also through other functions. */

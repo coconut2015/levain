@@ -92,6 +92,10 @@ add_test (NAME test/missing COMMAND levain run --no-proof
 add_test (NAME test/not_built COMMAND levain run --no-proof
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/test_modules/safe")
 
+# the options, and stopping it
+add_test (NAME test/command COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test_command.sh" $<TARGET_FILE:levain>)
+set_tests_properties (test/command PROPERTIES TIMEOUT 200)
+
 # what is compiled again after a change
 add_test (NAME module/incremental COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/incremental.sh" $<TARGET_FILE:levain>)
 set_tests_properties (module/incremental PROPERTIES TIMEOUT 200)
