@@ -151,6 +151,9 @@ public class Error
 - **An error that somebody catches prints nothing.** One that nobody catches prints its message, and ends the program.
 - The message can need memory, and that may be what is missing. Then it is only the part that is the same for all errors
   of its kind, such as `the context reached its limit`. That part, the file and the line are always there.
+- **In a compiled library, `file` and `line` do not tell what is private.** For a check in one of its private functions,
+  `file` is the public function that was called, and `line` is the number for its maker, as in [modules.md](modules.md).
+  That is so from the start, with and without the setting, and inside the library too.
 
 ## Kinds of errors
 
@@ -336,19 +339,22 @@ static void handle (const Request request)
 ```
 
 - `error.printTrace ()` writes to the error output. Exceptions have it too. If there is no trace, it writes only the
-  message and the place.
+  message and the place. An exception that was made and not thrown has neither: only what a `catch` gets has a place,
+  also when it is passed on as an argument.
 - **The place of the `throw` is always known**, also without the setting, as the file and the line of an error are. It is
   known when the program is compiled, so it costs nothing.
 - **The runtime writes the trace, piece by piece**, to the error output or to the file of a log. No code in Levain ever
   gets it as a text, nor its length, nor whether it could be written. That goes for `system` too. A format or a
   destination that a program has written gets all but the trace. Another library for logs calls `printTrace ()`. **If a
-  log cannot be written, the program does not learn that from `Log`**, for any message. Otherwise a disk that a longer
-  trace has filled would change what the program does.
+  log cannot be written, the program does not learn that from `Log`**, for any message. The promise that a program does
+  the same in all builds ends at what it writes: a longer trace can fill a disk that something else needs too, as a
+  slower build can miss a deadline. Whoever cannot have that gives the logs a place of their own.
 - Both functions print. So they follow the rules for `print`, whatever the setting is: a function that only answers
   something cannot call them, and neither can a contract.
-- `printTrace ()` can stand in a `lock` block, as `print` can. It reads no file there: if the names are not in memory
-  yet, it writes the build and the position. `Log` can wait for a file or the network, so it cannot, whatever its
-  configuration says. The design of the library may find a way that never waits.
+- `printTrace ()` never waits, wherever it is called, so no task stops there, and it can stand in a `lock` block, as
+  `print` can. So it reads no file itself: if the names are not in memory yet, it writes the build and the position. The
+  runtime can read the names when the program starts with the setting. `Log` can wait for a file or the network, so it
+  cannot, whatever its configuration says. The design of the library may find a way that never waits.
 - An error or exception that nobody catches prints its trace by itself, after the message.
 - The message stays as it is. The trace is written apart from it, and tests do not compare it.
 
