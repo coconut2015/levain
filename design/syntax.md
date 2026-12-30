@@ -664,8 +664,8 @@ It is an error if a `close ()` uses its own singleton, or two of them use each o
 - The object itself has a fixed place, so making it only allocates if the function does. One that does cannot be used
   where memory is not allowed, since any use can be the first.
 
-**Open:** how threads share one that changes. `requests += 1` reads, adds and writes, so two threads can lose one of the
-additions. Texts and arrays have counters without locks, also those of a singleton that nobody can change, since
+**Open:** how threads share one that changes. [threads.md](threads.md) has a proposal. `requests += 1` reads,
+adds and writes, so two threads can lose one of the additions. Texts and arrays have counters without locks, also those of a singleton that nobody can change, since
 another name for one counts too. The compiler knows which functions change a singleton, so
 it can reject what is not protected once there are threads.
 
@@ -1624,7 +1624,7 @@ has its own tables, so its parser has to show it again before any program is cha
   - Rounding is always written, as in `Decimal.divide (a, b, places: 2, rounding: HalfEven)`.
   - Formulas with money are the best reason to allow operators for number types of the standard library. That is
     still open, as for `int128`.
-- Threads, and with them singletons that change and are used by several threads.
+- Threads, and with them singletons that change and are used by several threads. [threads.md](threads.md) has a proposal.
 - **Decided: the global context has a simple mutex**, since each thread can allocate in it, for a singleton and for an
   array that grows in one. The shared pool of CookMem 2.0 replaces it later. All other contexts belong to one thread and
   stay without locks.
