@@ -1,0 +1,1 @@
+inherit_replace_element.lev:35:13: error: this can be an object of a class that inherits from 'Shape', so it cannot be replaced; change its fields

@@ -34,6 +34,7 @@ namespace levain
             void
             check ()
             {
+                findShown ();
                 for (const SyntaxTree* tree : m_program.getTrees ())
                 {
                     for (const Node* node = tree->getRoot ()->firstChild; node != nullptr;
@@ -42,6 +43,7 @@ namespace levain
                         checkUses (node);
                         if (node->kind == NodeKind::Class)
                         {
+                            checkBase (node->symbol);
                             checkClass (node->symbol);
                         }
                     }
@@ -89,15 +91,35 @@ namespace levain
 
             /** Whether others can use something. A field or a function also needs a public class.
              */
-            static bool
-            isPublic (const Symbol* symbol)
+            bool
+            isPublic (const Symbol* symbol) const
             {
                 if (symbol->kind == SymbolKind::EnumValue)
                 {
                     return symbol->owner->node->isPublic;
                 }
                 return symbol->node->isPublic &&
-                       (symbol->owner == nullptr || symbol->owner->node->isPublic);
+                       (symbol->owner == nullptr || symbol->owner->node->isPublic ||
+                        m_shown.count (symbol->owner) != 0);
+            }
+
+            /** Classes that are not public, but a public one inherits what is public in them. */
+            std::set<const Symbol*> m_shown;
+
+            void
+            findShown ()
+            {
+                for (const Symbol* symbol : m_program.classes)
+                {
+                    const Symbol* base = symbol->base;
+                    for (; symbol->node->isPublic && base != nullptr; base = base->base)
+                    {
+                        if (!base->node->isPublic)
+                        {
+                            m_shown.insert (base);
+                        }
+                    }
+                }
             }
 
             /** The first field that keeps others from making an object of a class, or nothing. */
@@ -115,8 +137,8 @@ namespace levain
             }
 
             /** Why others cannot use what a node uses, or nothing if they can. */
-            static std::string
-            findSecret (const Node* node)
+            std::string
+            findSecret (const Node* node) const
             {
                 const Symbol* used = getUsed (node);
                 if (used == nullptr)
@@ -131,7 +153,8 @@ namespace levain
                 }
                 if (used->kind == SymbolKind::Class)
                 {
-                    if (const Symbol* field = getHiddenField (used))
+                    const Symbol* field = getHiddenField (used);
+                    if (field != nullptr)
                     {
                         return "making '" + used->name + "' needs '" + field->name +
                                "', which is not public";
@@ -195,7 +218,13 @@ namespace levain
                     return;
                 }
                 const Symbol* used = getUsed (node);
-                if (used != nullptr && used->node->tree->getModule () != node->tree->getModule ())
+                if (used != nullptr && used->kind == SymbolKind::Class &&
+                    used->node->tree->getModule () == node->tree->getModule ())
+                {
+                    checkInheritedFields (node, used);
+                }
+                else if (used != nullptr &&
+                         used->node->tree->getModule () != node->tree->getModule ())
                 {
                     std::string secret = findSecret (node);
                     if (!secret.empty ())
@@ -209,6 +238,49 @@ namespace levain
                 }
             }
 
+            /** Checks that a class of this module does not need a value that is none of its
+             * business. */
+            void
+            checkInheritedFields (const Node* node, const Symbol* symbol)
+            {
+                for (const Symbol* field : symbol->fields)
+                {
+                    if (!field->node->isPublic &&
+                        field->node->tree->getModule () != node->tree->getModule ())
+                    {
+                        report (node, "making '" + symbol->name + "' needs '" + field->name +
+                                          "', which another module has and is not public");
+                        return;
+                    }
+                }
+            }
+
+            void
+            checkBase (const Symbol* symbol)
+            {
+                const Symbol* base = symbol->base;
+                if (base == nullptr)
+                {
+                    return;
+                }
+                if (base->node->tree->getModule () != symbol->node->tree->getModule () &&
+                    !base->node->isPublic)
+                {
+                    report (symbol->node->declaredType, "'" + base->name + "' is not public");
+                }
+                for (const auto& [name, member] : symbol->members)
+                {
+                    const Symbol* other = member->overridden;
+                    if (other != nullptr && !isPublic (other) &&
+                        other->node->tree->getModule () != symbol->node->tree->getModule ())
+                    {
+                        report (member->node, "'" + other->name +
+                                                  "' is not public, so only its own module can "
+                                                  "replace it");
+                    }
+                }
+            }
+
             void
             checkClass (const Symbol* symbol)
             {
@@ -219,7 +291,7 @@ namespace levain
                     {
                         continue;
                     }
-                    if (!symbol->node->isPublic)
+                    if (!symbol->node->isPublic && m_shown.count (symbol) == 0)
                     {
                         report (node,
                                 "'" + symbol->name + "' is not public, so nobody could reach this");
@@ -244,18 +316,34 @@ namespace levain
                 requirePublicType (function->node, function->type);
                 for (const Symbol* parameter : function->parameters)
                 {
+                    if (parameter->name == "this") // others know a class that inherits
+                    {
+                        continue;
+                    }
                     requirePublicType (parameter->node, parameter->type);
                 }
                 for (const auto& [error, way] : function->errors)
                 {
-                    if (!isPublic (error))
+                    if (error != m_program.anyError && !isPublic (error))
                     {
                         report (function->node, "this is public and can fail with '" + error->name +
                                                     "', which is not public" +
                                                     (way.empty () ? "" : "; it comes from " + way));
                     }
                 }
-                const Node* contracts = function->node->firstChild->next->next->next;
+                for (const Symbol* other = function->overridden;
+                     other != nullptr && !isPublic (other); other = other->overridden)
+                {
+                    checkContracts (function, other); // nobody else looks at these
+                }
+                checkContracts (function, function);
+            }
+
+            /** Checks what a public function says, or what one that it replaces says for it. */
+            void
+            checkContracts (const Symbol* function, const Symbol* writer)
+            {
+                const Node* contracts = writer->node->firstChild->next->next->next;
                 for (const Node* node = contracts->firstChild; node != nullptr; node = node->next)
                 {
                     if (node->kind == NodeKind::FailsOnly)

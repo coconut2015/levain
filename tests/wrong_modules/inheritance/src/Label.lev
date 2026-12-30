@@ -1,0 +1,14 @@
+import gui:Widget
+
+class Label : Widget
+{
+    override const int64 getHeight () const
+    {
+        return 1
+    }
+
+    override const int64 getSecret () const
+    {
+        return 2
+    }
+}

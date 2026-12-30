@@ -1,0 +1,37 @@
+// without a limit, a function that others can replace can fail with any error
+
+@error
+class Broken
+{
+    const int64 code
+}
+
+class Shape
+{
+    const int64 width
+
+    virtual void draw () const
+    {
+        print (this.width)
+    }
+}
+
+class Hole : Shape
+{
+    override void draw () const
+    {
+        fail Broken (code: this.width)
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        const Shape[] shapes = [Shape (width: 1), Hole (width: 2)]
+        for (const Shape shape in shapes)
+        {
+            try shape.draw ()
+        }
+    }
+}

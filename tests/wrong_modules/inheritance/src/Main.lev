@@ -1,0 +1,16 @@
+import gui:Button
+import inheritance:Label
+import inheritance:Shown
+
+class Main
+{
+    static void main ()
+    {
+        Button button = Button (text: "press", presses: 0)
+        button.press ()
+        const Label label = Label (width: 1)
+        print (label.getSecret ())
+        const Shown shown = Shown (secret: 1)
+        print (shown.secret)
+    }
+}

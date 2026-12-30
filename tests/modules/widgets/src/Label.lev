@@ -1,0 +1,12 @@
+import gui:Widget
+
+/// The library never learns that there is one.
+class Label : Widget
+{
+    const int64 lines
+
+    override const int64 getHeight () const
+    {
+        return this.lines < 0 ? 0 : this.lines
+    }
+}

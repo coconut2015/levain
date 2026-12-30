@@ -99,6 +99,9 @@ namespace levain
         bool isProved = false;
         /** Whether all that a function requires is proved for this call of it. */
         bool keepsRequired = false;
+        bool isVirtual = false;  // of a function, also with 'override'
+        bool isOverride = false;
+        bool isAbstract = false; // a function without a body
         /** Whether a proved contract still has to be evaluated, since that could stop the program. */
         bool mustRun = false;
     };

@@ -1,0 +1,43 @@
+class Shape
+{
+    const int64 width
+
+    virtual const int64 getArea () const = 0
+        never fails
+
+    virtual void draw () const
+        never fails
+    {
+        print (this.width)
+    }
+}
+
+class Square : Shape
+{
+    override const int64 getArea () const
+    {
+        return this.width > 5 ? 5 : this.width
+    }
+
+    override void draw () const
+    {
+        print (this.getArea ())
+    }
+}
+
+class ShapeTest
+{
+    @test
+    static void hasArea ()
+    {
+        const Shape shape = Square (width: 2)
+        check (shape.getArea () == 2)
+    }
+
+    @test
+    static void isWrong ()
+    {
+        const Shape shape = Square (width: 3)
+        check (shape.getArea () == 4)
+    }
+}

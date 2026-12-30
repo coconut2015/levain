@@ -1,0 +1,39 @@
+class Shape
+{
+    int64 width
+
+    virtual const int64 getArea () const
+        requires this.width > 0
+        never fails
+    {
+        return this.width
+    }
+
+    const int64 getWidth () const
+    {
+        return this.width
+    }
+
+    static const int64 count ()
+    {
+        return 1
+    }
+}
+
+class Square : Shape
+{
+    int64 b
+}
+
+class Main
+{
+    static void main ()
+    {
+        Shape[] all = [Shape (width: 1)]
+        for (Shape& one in all)
+        {
+            one = Shape (width: 2)
+        }
+        print (all.length)
+    }
+}

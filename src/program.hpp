@@ -158,6 +158,9 @@ namespace levain
         const Node* expectedError = nullptr; // the class of the error that a test has to end with
         std::string skipReason;              // why a test is not run, or nothing
         int timeLimit = 60000;               // how many milliseconds a test can take
+        bool isVirtual = false;              // other classes can replace it
+        bool isAbstract = false;             // and have to, since it has no body
+        Symbol* overridden = nullptr;        // the function of the base class that it replaces
         bool isSingleton = false;    // it makes the one object of the whole program
         Symbol* singleton = nullptr; // the variable for that object
         /** The singletons that it uses, also through other functions. */
@@ -170,6 +173,9 @@ namespace levain
         /** The functions and constants, by their names without the class. */
         std::map<std::string, Symbol*, std::less<>> members;
         bool isError = false;
+        Symbol* base = nullptr; // the class that it inherits from, whose fields come first
+        /** Whether others can inherit from it. Then its objects have a piece of memory each. */
+        bool isOpen = false;
 
         // enums
         std::vector<Symbol*> values;
@@ -333,6 +339,8 @@ namespace levain
         std::vector<Symbol*> functions;
         /** Whether the program writes down where it comes by. */
         bool hasCoverage = false;
+        /** Stands for any error, for functions that others can replace and that have no limit. */
+        Symbol* anyError = nullptr;
         /** All the places where it could, set by the emitter. */
         std::vector<CoveragePoint> points;
         std::vector<Symbol*> enums;
@@ -358,6 +366,30 @@ namespace levain
         std::deque<Symbol> m_symbols;
         std::map<std::string, Type> m_types;
     };
+
+    /** Whether an object of the type can be one of a class that inherits from it. */
+    bool isOpen (const Type* type);
+
+    /** Whether a type is a class that inherits from another one, or that class itself. */
+    bool isA (const Type* type, const Type* base);
+
+    /** The fields of a class without those that it inherits. */
+    std::vector<Symbol*> getOwnFields (const Symbol* symbol);
+
+    /** Whether a value of the type has an object in it for which isOpen () holds. */
+    bool holdsOpen (const Type* type);
+
+    /**
+     * All that is written about what a function requires and promises. For one that replaces
+     * another one, this starts with what the other one says.
+     */
+    std::vector<Node*> getContracts (const Symbol* function);
+
+    /**
+     * Whether a function that others can replace only looks at something: it returns a value and
+     * cannot change its arguments. So it never prints, and a call of it can be a part of a value.
+     */
+    bool isQuestion (const Symbol* function);
 
     /** Whether a value of the type points into a memory context. */
     bool holdsPointers (const Type* type);

@@ -1202,6 +1202,177 @@ namespace lv
         return Str::take (data, size);
     }
 
+    ////////////////////////////////////////////////////////////////////////////
+    // Objects of which only a base class is known
+    ////////////////////////////////////////////////////////////////////////////
+
+    /**
+     * What each class with 'virtual' functions starts with. Its objects are only made in memory of
+     * their own, with a header in front that counts who has them.
+     */
+    class Object
+    {
+    public:
+        Object () = default;
+        Object (const Object&) = delete; // that would cut off what other classes add
+        Object& operator= (const Object&) = delete;
+        virtual ~Object () = default;
+
+        /** A copy of the whole object, and of everything that it points to. */
+        virtual Object* copyTo (Context& context) const = 0;
+    };
+
+    /**
+     * Keeps an object that can be one of any class which inherits from T. Names for the same object
+     * share it, which only happens where nobody can change it.
+     */
+    template <class T> class Box
+    {
+    public:
+        /** Takes over a new object. */
+        static Box
+        take (T* object)
+        {
+            Box box;
+            box.m_object = object;
+            return box;
+        }
+
+        /** Another name for an object, which is in the memory of a box. */
+        Box (const T& object)
+            : m_object (const_cast<T*> (&object))
+        {
+            ++headerOf (getStart ())->count;
+        }
+
+        Box (const Box& other)
+            : Box (*other.m_object)
+        {
+        }
+
+        Box (Box&& other) noexcept
+            : m_object (other.release ())
+        {
+        }
+
+        template <class Other, class = std::enable_if_t<std::is_convertible<Other*, T*>::value>>
+        Box (const Box<Other>& other)
+            : Box (static_cast<const T&> (*other))
+        {
+        }
+
+        template <class Other, class = std::enable_if_t<std::is_convertible<Other*, T*>::value>>
+        Box (Box<Other>&& other) noexcept
+            : m_object (other.release ())
+        {
+        }
+
+        Box&
+        operator= (Box other) noexcept
+        {
+            std::swap (m_object, other.m_object);
+            return *this;
+        }
+
+        ~Box ()
+        {
+            if (m_object == nullptr)
+            {
+                return;
+            }
+            Header* header = headerOf (getStart ());
+            if (--header->count == 0)
+            {
+                m_object->~T ();
+                deallocate (header);
+            }
+        }
+
+        T&
+        operator* ()
+        {
+            return *m_object;
+        }
+
+        const T&
+        operator* () const
+        {
+            return *m_object;
+        }
+
+        operator T&()
+        {
+            return *m_object;
+        }
+
+        operator const T&() const
+        {
+            return *m_object;
+        }
+
+        /** Gives the object away. */
+        T*
+        release ()
+        {
+            return std::exchange (m_object, nullptr);
+        }
+
+    private:
+        T* m_object = nullptr;
+
+        Box () = default;
+
+        const void*
+        getStart () const
+        {
+            return static_cast<const Object*> (m_object); // where every object begins
+        }
+    };
+
+    /** The object that a box or a reference stands for. */
+    template <class T>
+    T&
+    object (T& value)
+    {
+        return value;
+    }
+
+    template <class T>
+    T&
+    object (Box<T>& box)
+    {
+        return *box;
+    }
+
+    template <class T>
+    const T&
+    object (const Box<T>& box)
+    {
+        return *box;
+    }
+
+    /** One that is gone at the end of the statement. */
+    template <class T>
+    const T&
+    object (const Box<T>&& box)
+    {
+        return *box;
+    }
+
+    template <class T> class New
+    {
+    public:
+        /** The braces of the caller keep the order of the values. */
+        template <class... Values>
+        New (Context& context, Place line, Values&&... values)
+            : box (Box<T>::take (new (allocate<T> (context, 1, line))
+                                     T (std::forward<Values> (values)...)))
+        {
+        }
+
+        Box<T> box;
+    };
+
     /** A new object that a function can change, until the end of the statement. */
     template <class T>
     T&
@@ -1219,6 +1390,8 @@ namespace lv
 
     template <class T> Slice<T> copy (Context& context, Slice<T>&& slice);
 
+    template <class T> Box<T> copy (Context& context, const Box<T>& value);
+
     template <class T> Capped<T> copy (Context& context, const Capped<T>& values);
 
     template <class T>
@@ -1231,7 +1404,22 @@ namespace lv
     }
 
     template <class T>
-    T
+    Box<T>
+    copy (Context& context, const Box<T>& value)
+    {
+        const T& object = *value;
+        return Box<T>::take (static_cast<T*> (object.copyTo (context)));
+    }
+
+    template <class T>
+    std::enable_if_t<std::is_base_of<Object, T>::value, Box<T>>
+    copy (Context& context, const T& value)
+    {
+        return Box<T>::take (static_cast<T*> (value.copyTo (context)));
+    }
+
+    template <class T>
+    std::enable_if_t<!std::is_base_of<Object, T>::value, T>
     copy (Context& context, const T& value)
     {
         if constexpr (std::is_arithmetic<T>::value || IsFloat<T>::value)

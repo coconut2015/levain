@@ -1,0 +1,35 @@
+class Shape
+{
+    int64 width
+
+    virtual const int64 getArea () const
+        requires this.width > 0
+        never fails
+    {
+        return this.width
+    }
+
+    const int64 getWidth () const
+    {
+        return this.width
+    }
+
+    static const int64 count ()
+    {
+        return 1
+    }
+}
+
+@error
+class Bad : Shape
+{
+    const int64 b
+}
+
+class Main
+{
+    static void main ()
+    {
+        print (1)
+    }
+}

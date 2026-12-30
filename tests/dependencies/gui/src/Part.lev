@@ -1,0 +1,16 @@
+/// Not public, but what is public here belongs to 'Button' for others.
+class Part
+{
+    public const String text
+
+    public virtual const int64 getLength () const
+        never fails
+    {
+        return this.text.byteLength
+    }
+
+    virtual void press ()
+        never fails
+    {
+    }
+}

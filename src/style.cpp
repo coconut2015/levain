@@ -56,7 +56,7 @@ namespace levain
             int m_brackets = 0; // the open parentheses and brackets
             std::vector<bool> m_switches; // for each open brace, whether it is one of a 'switch'
             bool m_beforeSwitch = false;
-            bool m_inEnumHeader = false;
+            bool m_inHeader = false;
             bool m_isArrayType = false; // after the '[' of a type, as in 'int64[max]'
             bool m_beforeAssembly = false;
             bool m_inAssembly = false;
@@ -98,7 +98,7 @@ namespace levain
                 if (m_brackets == 0)
                 {
                     m_last = std::string_view (); // a statement does not go on in the next line
-                    m_inEnumHeader = false;
+                    m_inHeader = false;
                     m_lastIsUnary = false;
                 }
                 bool isComment = line.substr (first, 2) == "//" && line.substr (first, 3) != "///";
@@ -270,7 +270,7 @@ namespace levain
                 bool isQuestion = word == "?" && (isFirst || !m_lastIsType);
                 bool isChoiceEnd = word == ":" && m_questions.back () > 0;
                 bool isChoice =
-                    isQuestion || isChoiceEnd || (word == ":" && m_inEnumHeader);
+                    isQuestion || isChoiceEnd || (word == ":" && m_inHeader);
                 bool isUnary = (word == "&" && !isReference && !endsValue (m_last)) ||
                                word == "@" || word == "~" ||
                                (word == "-" && !endsValue (m_last)) ||
@@ -397,9 +397,9 @@ namespace levain
                 {
                     m_beforeSwitch = true;
                 }
-                else if (word == "enum")
+                else if (word == "enum" || word == "class")
                 {
-                    m_inEnumHeader = true;
+                    m_inHeader = true;
                 }
                 else if (word == "asm" && m_last == "@")
                 {

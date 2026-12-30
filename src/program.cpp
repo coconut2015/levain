@@ -556,6 +556,99 @@ namespace levain
     }
 
     bool
+    isOpen (const Type* type)
+    {
+        return type->is (TypeKind::Class) && type->symbol->isOpen;
+    }
+
+    bool
+    isA (const Type* type, const Type* base)
+    {
+        if (type == base)
+        {
+            return true;
+        }
+        if (!type->is (TypeKind::Class) || !base->is (TypeKind::Class))
+        {
+            return false;
+        }
+        for (const Symbol* symbol = type->symbol; symbol != nullptr; symbol = symbol->base)
+        {
+            if (symbol == base->symbol)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    std::vector<Symbol*>
+    getOwnFields (const Symbol* symbol)
+    {
+        std::vector<Symbol*> fields = symbol->fields;
+        if (symbol->base != nullptr)
+        {
+            fields.erase (fields.begin (),
+                          fields.begin () + std::ptrdiff_t (symbol->base->fields.size ()));
+        }
+        return fields;
+    }
+
+    namespace
+    {
+        bool
+        holdsOpen (const Type* type, std::set<const Symbol*>& seen)
+        {
+            while (type->is (TypeKind::Slice) || type->is (TypeKind::Optional))
+            {
+                type = type->element;
+            }
+            if (!type->is (TypeKind::Class) || !seen.insert (type->symbol).second)
+            {
+                return false;
+            }
+            for (const Symbol* field : type->symbol->fields)
+            {
+                if (!field->isReference && field->type != nullptr && holdsOpen (field->type, seen))
+                {
+                    return true;
+                }
+            }
+            return type->symbol->isOpen;
+        }
+    }
+
+    bool
+    holdsOpen (const Type* type)
+    {
+        std::set<const Symbol*> seen;
+        return holdsOpen (type, seen);
+    }
+
+    std::vector<Node*>
+    getContracts (const Symbol* function)
+    {
+        std::vector<Node*> contracts;
+        if (function->overridden != nullptr)
+        {
+            contracts = getContracts (function->overridden);
+        }
+        for (Node* node = function->node->firstChild->next->next->next->firstChild; node != nullptr;
+             node = node->next)
+        {
+            contracts.push_back (node);
+        }
+        return contracts;
+    }
+
+    bool
+    isQuestion (const Symbol* function)
+    {
+        return function->isVirtual && !function->type->is (TypeKind::Nothing) &&
+               !function->isReference && !function->changesArguments ();
+    }
+
+    bool
     holdsPointers (const Type* type)
     {
         return type->is (TypeKind::Str) || holdsSlices (type) ||
@@ -587,6 +680,10 @@ namespace levain
         }
         if (type->is (TypeKind::Class))
         {
+            if (type->symbol->isOpen)
+            {
+                return true; // names can share it, and what others add can have some
+            }
             for (const Symbol* field : type->symbol->fields)
             {
                 // what a field with '&' refers to belongs to somebody else

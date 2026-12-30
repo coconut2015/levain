@@ -1,0 +1,53 @@
+// what a function ensures is checked for each one that replaces it
+
+@error
+class Broken
+{
+    const int64 code
+}
+
+class Shape
+{
+    const int64 width
+
+    virtual const int64 getArea () const
+        ensures result >= 0
+    {
+        return this.width
+    }
+}
+
+class Hole : Shape
+{
+    override const int64 getArea () const
+    {
+        if (this.width == 0)
+        {
+            fail Broken (code: 3)
+        }
+        return 0 - this.width
+    }
+}
+
+class Main
+{
+    static void show (const Shape shape)
+    {
+        try
+        {
+            const int64 area = try shape.getArea ()
+            print (area)
+        }
+        catch (const Broken error)
+        {
+            print (error.code)
+        }
+    }
+
+    static void main ()
+    {
+        try Main.show (Shape (width: 2))
+        try Main.show (Hole (width: 0))
+        try Main.show (Hole (width: 2))
+    }
+}

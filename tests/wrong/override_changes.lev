@@ -1,0 +1,67 @@
+class Counter
+{
+    int64 count
+
+    @singleton
+    static Counter& get ()
+    {
+        return Counter (count: 0)
+    }
+}
+
+class Shape
+{
+    const int64 width
+
+    virtual const int64 getArea () const
+        never allocates
+        never faults
+        fails only TooLarge
+    {
+        return this.width
+    }
+}
+
+@error
+class TooLarge
+{
+    const int64 size
+}
+
+@error
+class Other
+{
+    const int64 size
+}
+
+class Square : Shape
+{
+    override const int64 getArea () const
+    {
+        Counter.get ().count = 1
+        return this.width
+    }
+}
+
+class Round : Shape
+{
+    override const int64 getArea () const
+        fails only TooLarge, Other
+    {
+        if (this.width > 3)
+        {
+            fail Other (size: 1)
+        }
+        const String text = String.concat ("a", "b")
+        return text.byteLength
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        const Shape shape = Round (width: 1)
+        print (shape.width)
+    }
+}

@@ -1,0 +1,1 @@
+inherit_field_again.lev:25:11: error: 'Square' inherits 'width' from 'Shape', so this needs another name

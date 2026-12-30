@@ -1,0 +1,4 @@
+override_changes.lev:41:30: error: 'Square.getArea' returns a value and changes no argument, so its callers count on it to do nothing else, and it cannot change a singleton
+override_changes.lev:48:26: error: 'Shape.getArea' never fails with 'Other', and this replaces it
+override_changes.lev:55:36: error: this allocates memory, which is not allowed here
+override_changes.lev:48:26: error: 'Round.getArea' can also fail with 'Other', and 'Shape.getArea' says 'fails only TooLarge'

@@ -562,6 +562,96 @@ grep -q "for" "$work/output" && fail "this is the body"
 grep -q '"comment": "\\ufffd is no text."' "$work/output" || fail "this would be no JSON"
 cd "$work/paint"
 
+# what inherits, and what is replaced
+expect inherits --no-proof <<'E2'
+no class inherits from another one
+E2
+mkdir -p "$work/shapes/src"
+cd "$work/shapes"
+cat > module.toml <<'E2'
+name = "shapes"
+version = "1.0.0"
+source = ["src"]
+E2
+cat > src/Shape.lev <<'E2'
+class Shape
+{
+    const int64 width
+
+    virtual const int64 getArea () const = 0
+        fails only Broken
+        ensures result >= 0
+
+    virtual void draw () const
+    {
+        print (this.width)
+    }
+}
+E2
+cat > src/Broken.lev <<'E2'
+@error
+class Broken
+{
+    const int64 code
+}
+E2
+cat > src/Square.lev <<'E2'
+import shapes:Shape
+
+class Square : Shape
+{
+    override const int64 getArea () const
+    {
+        return this.width
+    }
+}
+E2
+cat > src/Main.lev <<'E2'
+import shapes:Shape
+import shapes:Square
+
+class Main
+{
+    static void show (const Shape shape)
+    {
+        try shape.draw ()
+    }
+
+    static void main ()
+    {
+        try Main.show (Square (width: 1))
+    }
+}
+E2
+sed '1i\
+import shapes:Broken\
+
+' src/Shape.lev > src/Shape.new
+mv src/Shape.new src/Shape.lev
+expect inherits --no-proof <<'E2'
+src/Square.lev:3: shapes:Square inherits from shapes:Shape
+E2
+expect callers Shape.getArea --no-proof <<'E2'
+src/Square.lev:5: shapes:Square.getArea replaces shapes:Shape.getArea
+E2
+expect show Shape.getArea --no-proof <<'E2'
+src/Shape.lev:7: function shapes:Shape.getArea
+    virtual const int64 getArea () const = 0
+        fails only Broken
+        ensures result >= 0
+      - has no body, so other classes have to write it
+      - changes nothing
+      - can fail with shapes:Broken, after changing nothing
+      - allocates memory
+      - depends on more than its arguments
+      - may run forever
+E2
+expect errors Main.show --no-proof <<'E2'
+shapes:Broken comes from 'shapes:Shape.draw'
+E2
+refuse 2 "usage" inherits Shape
+cd "$work/paint"
+
 # it works without a place for the database
 rm -rf build
 chmod a-w .

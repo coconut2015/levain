@@ -7,7 +7,7 @@ What works is described in the guide. This is what does not work yet.
 ``@when``, ``@config`` and annotations of libraries. The compiler says so when it finds
 one.
 
-**Not there yet:** constructors, inheritance, ``@implements``, ``Closeable``,
+**Not there yet:** constructors, ``@implements``, ``Closeable``,
 critical sections, ``char`` and ``StringBuilder``, generics, interfaces, tasks, files and a standard library.
 
 **Limits of what is there:**
@@ -17,7 +17,10 @@ critical sections, ``char`` and ``StringBuilder``, generics, interfaces, tasks, 
 - Going over the limit of a context is a fault. It is meant to be an error that
   can be caught.
 - An element of an array can only change through a variable or a field,
-  as in ``values[i].name = x`` and ``this.values[i] = x``, and not when it holds arrays itself.
+  as in ``values[i].name = x`` and ``this.values[i] = x``, and not when it holds arrays itself, unless its class
+  has ``virtual`` functions.
+- An override cannot call the function that it replaces, and a class with ``virtual`` functions cannot have
+  a field with ``&``, or one of its own type outside an array.
 - A function that hands out a part that can change cannot do anything else, such as
   counting its calls.
 - A stack that is too deep crashes the program instead of ending it with a fault.

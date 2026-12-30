@@ -51,8 +51,8 @@ They stand on classes and functions, and also on **blocks and loops**:
 - *Planned:* ``@implements (Clickable)`` checks that a class has all functions of an
   interface, without inheriting anything from it. The check is made when compiling,
   and costs nothing when the program runs.
-- *Planned:* inheritance is possible too, for the cases that need it, such as the
-  widgets of a user interface.
+- Inheritance is possible too, for the cases that need it, such as the widgets of a user interface.
+  ``levain query inherits`` lists each class that does it, so that a reviewer can ask whether it has to.
 
 No private or protected
 -----------------------

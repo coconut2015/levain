@@ -1,0 +1,21 @@
+/// Something on the screen.
+public class Widget
+{
+    public int64 width
+
+    public virtual const int64 getHeight () const = 0
+        never fails
+        ensures result >= 0
+
+    public void widen ()
+        requires this.width < 1000
+    {
+        this.width += 1
+    }
+
+    virtual const int64 getSecret () const
+        never fails
+    {
+        return 1
+    }
+}

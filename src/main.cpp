@@ -81,6 +81,7 @@ namespace
         "  query impact <name>     the same, also through others\n"
         "  query errors <name>     each error that a function can raise, and where it comes from\n"
         "  query switches <name>   what each 'switch' over an enum does with its values\n"
+        "  query inherits          each class that inherits from another one\n"
         "  query unproved          each check that is not proved\n"
         "  --json                  write the answer as JSON\n"
         "\n"

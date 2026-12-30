@@ -1,0 +1,41 @@
+class Shape
+{
+    int64 width
+
+    virtual const int64 getArea () const
+        requires this.width > 0
+        never fails
+    {
+        return this.width
+    }
+
+    const int64 getWidth () const
+    {
+        return this.width
+    }
+
+    static const int64 count ()
+    {
+        return 1
+    }
+}
+
+class Square : Shape
+{
+    int64 b
+}
+
+class Main
+{
+    static void change (Shape shape)
+    {
+        shape = Shape (width: 3)
+    }
+
+    static void main ()
+    {
+        Shape shape = Shape (width: 1)
+        Main.change (&shape)
+        print (shape.width)
+    }
+}

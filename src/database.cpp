@@ -276,6 +276,11 @@ namespace levain
                 {
                     break;
                 }
+                bool isInside = text.find_first_not_of (" \t") > indentation && !trimmed.empty ();
+                if (node->isAbstract && !result.empty () && !isInside)
+                {
+                    break; // it has no block, and its contract is indented
+                }
                 text.remove_prefix (std::min (indentation, text.size ()));
                 result += (result.empty () ? "" : "\n") +
                           std::string (text.substr (0, text.find_last_not_of (" \t\r") + 1));
@@ -390,7 +395,29 @@ namespace levain
                     }
                     for (const auto& [error, way] : function->errors)
                     {
-                        addError.with (m_user, m_symbols.at (error), way).run ();
+                        if (error != m_program.anyError)
+                        {
+                            addError.with (m_user, m_symbols.at (error), way).run ();
+                            continue;
+                        }
+                        // each one that there is now
+                        for (const Symbol* symbol : m_program.classes)
+                        {
+                            if (symbol->isError &&
+                                function->errors.count (const_cast<Symbol*> (symbol)) == 0)
+                            {
+                                addError
+                                    .with (m_user, m_symbols.at (symbol),
+                                           way.empty () ? "whatever replaces it, since it has no "
+                                                          "'fails only'"
+                                                        : way)
+                                    .run ();
+                            }
+                        }
+                    }
+                    if (function->overridden != nullptr)
+                    {
+                        addUse (function->overridden, "replaces", function->node);
                     }
                 }
                 for (const Symbol* constant : m_program.constants)
@@ -401,12 +428,16 @@ namespace levain
                 }
                 for (const Symbol* symbol : m_program.classes)
                 {
-                    for (const Symbol* field : symbol->fields)
+                    for (const Symbol* field : getOwnFields (symbol))
                     {
                         m_user = m_symbols.at (field);
                         addType (field->type, field->node);
                     }
                     m_user = m_symbols.at (symbol);
+                    if (symbol->base != nullptr)
+                    {
+                        addUse (symbol->base, "inherits from", symbol->node);
+                    }
                     for (const Node* node = symbol->node->firstChild; node != nullptr;
                          node = node->next)
                     {
@@ -507,7 +538,7 @@ namespace levain
                 for (const Symbol* symbol : m_program.classes)
                 {
                     addSymbol (symbol, nullptr, symbol->name);
-                    for (const Symbol* field : symbol->fields)
+                    for (const Symbol* field : getOwnFields (symbol))
                     {
                         addSymbol (field, symbol, symbol->name + "." + field->name);
                     }
@@ -1013,6 +1044,31 @@ namespace levain
                 return result;
             }
 
+            /** Each class that inherits from another one. */
+            std::vector<Entry>
+            findInheritance () const
+            {
+                std::vector<Entry> result;
+                Statement classes (m_database, R"(
+                    SELECT f.path, s.line, s.name, t.name, f.isTest
+                    FROM uses u JOIN symbols t ON t.id = u.target JOIN symbols s ON s.id = u.user
+                        JOIN files f ON f.id = s.file
+                    WHERE u.kind = 'inherits from' ORDER BY f.path, s.line)");
+                while (classes.next ())
+                {
+                    Entry entry;
+                    entry.values = {{"file", getPath (classes.getText (0))},
+                                    {"line", classes.getNumber (1)},
+                                    {"class", classes.getText (2)},
+                                    {"base", classes.getText (3)},
+                                    {"isTest", classes.getNumber (4) != 0}};
+                    entry.text = getPlace (classes) + classes.getText (2) + " inherits from " +
+                                 classes.getText (3) + "\n";
+                    result.push_back (entry);
+                }
+                return result;
+            }
+
             /**
              * What each 'switch' over an enum does with its values.
              *
@@ -1464,7 +1520,7 @@ namespace levain
     bool
     Database::isQuestion (const Question& question)
     {
-        if (question.kind == "unproved")
+        if (question.kind == "unproved" || question.kind == "inherits")
         {
             return question.name.empty ();
         }
@@ -1511,6 +1567,11 @@ namespace levain
                 return false;
             }
             write (out, reader.findUnproved (), isJson, "everything is proved");
+            return true;
+        }
+        if (question.kind == "inherits")
+        {
+            write (out, reader.findInheritance (), isJson, "no class inherits from another one");
             return true;
         }
         if (question.kind == "module")

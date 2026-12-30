@@ -85,6 +85,21 @@ namespace levain
                 std::vector<Symbol*> classes;
                 for (Node* node : declarations)
                 {
+                    if (node->symbol != nullptr && node->kind == NodeKind::Class)
+                    {
+                        node->symbol->isOpen = hasVirtual (node);
+                    }
+                }
+                for (Node* node : declarations)
+                {
+                    if (node->symbol != nullptr && node->kind == NodeKind::Class &&
+                        node->declaredType != nullptr)
+                    {
+                        attempt ([&] { resolveBase (node->symbol); });
+                    }
+                }
+                for (Node* node : declarations)
+                {
                     if (node->symbol != nullptr && node->kind == NodeKind::Enum)
                     {
                         attempt ([&] { resolveEnum (node); });
@@ -121,6 +136,17 @@ namespace levain
                         {
                             attempt ([&] { resolveSignature (node->symbol); });
                         }
+                    }
+                }
+                if (!m_program.diagnostics.empty ())
+                {
+                    return;
+                }
+                for (const Symbol* function : m_program.functions)
+                {
+                    if (function->overridden != nullptr)
+                    {
+                        attempt ([&] { checkOverride (function); });
                     }
                 }
                 if (!m_program.diagnostics.empty ())
@@ -705,9 +731,198 @@ namespace levain
                 }
             }
 
+            static bool
+            hasVirtual (const Node* node)
+            {
+                for (const Node* member = node->firstChild->next; member != nullptr;
+                     member = member->next)
+                {
+                    if (member->isVirtual)
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            void
+            resolveBase (Symbol* symbol)
+            {
+                const Node* node = symbol->node->declaredType;
+                std::string name (node->lexeme.text);
+                Symbol* base = findClass (node, name);
+                if (base == nullptr)
+                {
+                    fail (node,
+                          "there is no class named '" + name + "'" + proposeImport (node, name));
+                }
+                if (base->kind == SymbolKind::Enum)
+                {
+                    fail (node, "'" + base->name + "' is an enum, and nothing inherits from one");
+                }
+                if (base->isError || symbol->isError)
+                {
+                    fail (node, "an error cannot inherit from a class, nor a class from an error");
+                }
+                for (const Symbol* other = base; other != nullptr; other = other->base)
+                {
+                    if (other == symbol)
+                    {
+                        fail (node, "'" + symbol->name + "' cannot inherit from itself");
+                    }
+                }
+                if (!base->isOpen && base->node->declaredType == nullptr)
+                {
+                    fail (node, "'" + base->name +
+                                    "' has no 'virtual' function, so nothing inherits from it; use "
+                                    "a field of this type");
+                }
+                symbol->base = base;
+                symbol->isOpen = true;
+            }
+
+            /** The function that an object of a class has for a name, also one that it inherits. */
+            static Symbol*
+            findInherited (const Symbol* symbol, const std::string& name)
+            {
+                for (; symbol != nullptr; symbol = symbol->base)
+                {
+                    auto found = symbol->members.find (name);
+                    if (found != symbol->members.end () &&
+                        found->second->kind == SymbolKind::Function &&
+                        !found->second->node->isStatic)
+                    {
+                        return found->second;
+                    }
+                }
+                return nullptr;
+            }
+
+            /** Checks a name that the base class has too, and finds what it replaces there. */
+            void
+            checkInherited (const Symbol* owner, const Node* node, Symbol* member)
+            {
+                std::string name (node->lexeme.text);
+                bool isFunction = node->kind == NodeKind::Function;
+                Symbol* other = findInherited (owner->base, name);
+                if (node->isOverride)
+                {
+                    if (other == nullptr)
+                    {
+                        fail (node, "there is no 'virtual' function '" + name +
+                                        "' that this could replace");
+                    }
+                    if (!other->isVirtual)
+                    {
+                        fail (node, "only a 'virtual' function can be replaced, and '" +
+                                        other->name + "' is none");
+                    }
+                    if (other->node->isPublic && owner->node->isPublic && !node->isPublic)
+                    {
+                        fail (node, "'" + other->name + "' is public, so write 'public' here too");
+                    }
+                    member->overridden = other;
+                    return;
+                }
+                if (other != nullptr && other->isVirtual && isFunction && !node->isStatic)
+                {
+                    fail (node, "this replaces '" + other->name + "', so write 'override'" +
+                                    (node->isVirtual ? " in place of 'virtual'" : ""));
+                }
+                bool hasField = owner->base != nullptr && owner->base->findField (name) != nullptr;
+                if (other != nullptr || hasField)
+                {
+                    fail (node, "'" + owner->name + "' inherits '" + name + "' from '" +
+                                    owner->base->name + "', so this needs another name");
+                }
+            }
+
+            /** An override has the parameters and the result of what it replaces. */
+            void
+            checkOverride (const Symbol* function)
+            {
+                const Symbol* other = function->overridden;
+                const std::string what = "'" + other->name + "'";
+                const std::vector<Symbol*>& parameters = function->parameters;
+                if (parameters.size () != other->parameters.size ())
+                {
+                    std::size_t count = other->parameters.size () - 1;
+                    fail (function->node, what + " has " + std::to_string (count) +
+                                              (count == 1 ? " parameter" : " parameters") +
+                                              ", and this replaces it");
+                }
+                if (parameters[0]->isMutable != other->parameters[0]->isMutable)
+                {
+                    fail (function->node, what + (parameters[0]->isMutable
+                                                      ? " has 'const' after the ')', so this too"
+                                                      : " has no 'const' after the ')', so leave "
+                                                        "it out"));
+                }
+                for (std::size_t i = 1; i < parameters.size (); ++i)
+                {
+                    const Symbol* mine = parameters[i];
+                    const Symbol* theirs = other->parameters[i];
+                    if (mine->name != theirs->name || mine->type != theirs->type ||
+                        mine->isMutable != theirs->isMutable)
+                    {
+                        fail (mine->node,
+                              "this has to be '" + std::string (theirs->isMutable ? "" : "const ") +
+                                  theirs->type->name + " " + theirs->name + "', as in " + what);
+                    }
+                }
+                if (function->type != other->type || function->isReference != other->isReference ||
+                    function->isMutable != other->isMutable)
+                {
+                    bool isConst =
+                        !other->isMutable &&
+                        (other->isReference || (isPlain (other->type) && other->type != m_nothing));
+                    fail (function->node,
+                          what + " returns '" + (isConst ? "const " : "") +
+                              (other->type == m_nothing ? "void" : other->type->name) +
+                              (other->isReference ? "&" : "") + "', and this replaces it");
+                }
+                const Node* contracts = function->node->firstChild->next->next->next;
+                for (const Node* node = contracts->firstChild; node != nullptr; node = node->next)
+                {
+                    if (node->kind == NodeKind::Requires)
+                    {
+                        fail (node, "this has to do whatever " + what +
+                                        " does, so it cannot require anything else");
+                    }
+                }
+            }
+
+            /** The first function that a class still has to write before anybody can make one. */
+            static const Symbol*
+            findMissing (const Symbol* symbol)
+            {
+                for (const Symbol* owner = symbol; owner != nullptr; owner = owner->base)
+                {
+                    for (const auto& [name, member] : owner->members)
+                    {
+                        if (member->isAbstract && findInherited (symbol, name) == member)
+                        {
+                            return member;
+                        }
+                    }
+                }
+                return nullptr;
+            }
+
+            std::set<const Symbol*> m_resolved; // classes whose members are known
+
             void
             resolveMembers (Symbol* symbol)
             {
+                if (!m_resolved.insert (symbol).second)
+                {
+                    return;
+                }
+                if (symbol->base != nullptr)
+                {
+                    resolveMembers (symbol->base);
+                    symbol->fields = symbol->base->fields;
+                }
                 for (Node* node = symbol->node->firstChild->next; node != nullptr;
                      node = node->next)
                 {
@@ -715,7 +930,9 @@ namespace levain
                         [&]
                         {
                             std::string name (node->lexeme.text);
-                            if (symbol->findField (name) != nullptr ||
+                            bool isInherited = symbol->base != nullptr &&
+                                               symbol->base->findField (name) != nullptr;
+                            if ((symbol->findField (name) != nullptr && !isInherited) ||
                                 symbol->members.count (name) != 0)
                             {
                                 fail (node, "there is already something named '" + name +
@@ -723,6 +940,7 @@ namespace levain
                             }
                             if (node->kind == NodeKind::Field)
                             {
+                                checkInherited (symbol, node, nullptr);
                                 addField (symbol, node);
                                 return;
                             }
@@ -736,6 +954,12 @@ namespace levain
                             if (isFunction)
                             {
                                 m_program.functions.push_back (member);
+                                member->isVirtual = node->isVirtual;
+                                member->isAbstract = node->isAbstract;
+                            }
+                            if (isFunction && !node->isStatic)
+                            {
+                                checkInherited (symbol, node, member);
                             }
                             checkAnnotations (node, node->firstChild);
                         });
@@ -756,6 +980,10 @@ namespace levain
                 if (field->isReference && !field->isMutable && isPlain (field->type))
                 {
                     fail (type, field->type->name + " is always copied, so leave out '&'");
+                }
+                if (field->isReference && symbol->isOpen)
+                {
+                    unsupported (type, "a field with '&' in a class that others inherit from");
                 }
                 if (field->isReference && symbol->isError)
                 {
@@ -781,7 +1009,7 @@ namespace levain
             void
             requireConstFields (const Symbol* symbol)
             {
-                for (const Symbol* field : symbol->fields)
+                for (const Symbol* field : getOwnFields (symbol))
                 {
                     if (field->isMutable && !field->node->isPublic && m_changed.count (field) == 0)
                     {
@@ -806,6 +1034,14 @@ namespace levain
                                             "' contains itself; use an array for the inner ones");
                 }
                 state = 1;
+                if (symbol->isError && symbol->isOpen)
+                {
+                    fail (symbol->node, "an error has no 'virtual' functions");
+                }
+                if (symbol->base != nullptr)
+                {
+                    orderClass (symbol->base);
+                }
                 for (const Symbol* field : symbol->fields)
                 {
                     const Type* type = field->type;
@@ -835,7 +1071,11 @@ namespace levain
                     if (symbol->isError && field->type != nullptr && holdsSlices (field->type))
                     {
                         fail (field->node, "an error outlives the memory of its function, so it "
-                                           "cannot hold an array");
+                                           "cannot hold " +
+                                               std::string (holdsOpen (field->type)
+                                                                ? "an object that others inherit "
+                                                                  "from"
+                                                                : "an array"));
                     }
                 }
                 m_classState[symbol] = 2;
@@ -1130,6 +1370,10 @@ namespace levain
                 {
                     attempt ([&] { checkContract (node); });
                 }
+                if (function->isAbstract)
+                {
+                    return;
+                }
                 Node* body = contracts->next;
                 bool ends = checkBlock (body, body->firstChild);
                 // a statement with a mistake may be the one that returns
@@ -1151,7 +1395,7 @@ namespace levain
             {
                 for (const Symbol* parameter : function->parameters)
                 {
-                    if (function->node->isPublic || !parameter->isMutable ||
+                    if (function->node->isPublic || function->isVirtual || !parameter->isMutable ||
                         m_changed.count (parameter) != 0)
                     {
                         continue;
@@ -1464,6 +1708,14 @@ namespace levain
                 if (target->kind == NodeKind::Name && root->name == "this")
                 {
                     fail (target, "an object cannot be replaced from inside; change its fields");
+                }
+                bool isOther = target->kind == NodeKind::Name &&
+                               (root->isParameter || root->node->kind == NodeKind::For);
+                if (isOpen (type) && (isOther || isReferenceCall (target)))
+                {
+                    fail (target, "this can be an object of a class that inherits from '" +
+                                      type->name +
+                                      "', so it cannot be replaced; change its fields");
                 }
                 if (node->lexeme.text != "=")
                 {
@@ -1941,7 +2193,7 @@ namespace levain
                 std::vector<const Symbol*> changes = findMutableSlices (values);
                 if (isMutable)
                 {
-                    if (holdsSlices (type->element))
+                    if (holdsSlices (type->element) && !isOpen (type->element))
                     {
                         unsupported (values, "changing an array inside an array");
                     }
@@ -2132,7 +2384,7 @@ namespace levain
                     case NodeKind::Call:
                         if (node->symbol->kind == SymbolKind::Class)
                         {
-                            int region = STATIC_REGION;
+                            int region = isOpen (node->type) ? node->context : STATIC_REGION;
                             for (const Node* child = node->firstChild->next; child != nullptr;
                                  child = child->next)
                             {
@@ -2173,6 +2425,10 @@ namespace levain
                 {
                     return areFresh (node, node->firstChild);
                 }
+                if (node->kind == NodeKind::TryCall)
+                {
+                    return isFresh (node->firstChild);
+                }
                 if (node->kind != NodeKind::Call)
                 {
                     return false;
@@ -2180,6 +2436,10 @@ namespace levain
                 if (node->symbol->kind == SymbolKind::Class)
                 {
                     return areFresh (node, node->firstChild->next);
+                }
+                if (isOpen (node->type) && !isReferenceCall (node))
+                {
+                    return true; // only what cannot change has other names, and is never returned
                 }
                 // what is taken out of an array can share its own arrays with other elements
                 return node->symbol->kind == SymbolKind::Builtin && !isSliceCall (node) &&
@@ -2223,6 +2483,10 @@ namespace levain
                     !isSliceCall (node))
                 {
                     return {};
+                }
+                if (node->kind == NodeKind::Call && isOpen (node->type) && !isReferenceCall (node))
+                {
+                    return {}; // such an object only has arrays of its own
                 }
                 const Node* root = getRoot (node);
                 if (root != nullptr && isReferencePlace (node))
@@ -2444,7 +2708,8 @@ namespace levain
                                          "' cannot change in a loop over it");
                     }
                 }
-                if (isElement && holdsSlices (place->type))
+                // an object that others inherit from never shares its arrays
+                if (isElement && holdsSlices (place->type) && !isOpen (place->type))
                 {
                     unsupported (place, "changing an array inside an array");
                 }
@@ -2499,7 +2764,9 @@ namespace levain
             expect (Node* node, const Type* type)
             {
                 const Type* actual = infer (node, type);
-                if (actual == type)
+                // an object stays what it is, also where only its base class is known
+                if (isA (actual, type) ||
+                    (type->is (TypeKind::Optional) && isA (actual, type->element)))
                 {
                     return;
                 }
@@ -3226,6 +3493,13 @@ namespace levain
                                                        ? "; use '" + name + ".fromNumber (...)'"
                                                        : ""));
                 }
+                if (const Symbol* missing = findMissing (found))
+                {
+                    fail (callee, "nobody can make a '" + found->name + "', since '" +
+                                      missing->name +
+                                      "' has no body; make one of a class that "
+                                      "inherits from it");
+                }
                 setCallee (node, found);
                 checkArguments (node, found->fields, false);
                 return found->type;
@@ -3385,8 +3659,12 @@ namespace levain
                     requireNoMarks (node);
                     return isSearch ? inferSearch (node) : inferArrayChange (node, name);
                 }
-                Symbol* function =
-                    type->is (TypeKind::Class) ? findFunction (type->symbol, name) : nullptr;
+                Symbol* function = nullptr;
+                if (type->is (TypeKind::Class))
+                {
+                    function = findFunction (type->symbol, name);
+                    function = function != nullptr ? function : findInherited (type->symbol, name);
+                }
                 if (function == nullptr)
                 {
                     fail (callee, "'" + type->name + "' has no function named '" + name + "'");
@@ -3532,7 +3810,7 @@ namespace levain
                     else if (isFunction && parameter->isMutable)
                     {
                         requireMutable (value);
-                        if (value->type != parameter->type)
+                        if (!isA (value->type, parameter->type))
                         {
                             fail (value, "'" + parameter->name + "' can change this, so it has "
                                          "to be " + parameter->type->name + " exactly");
@@ -3545,6 +3823,7 @@ namespace levain
                     }
                     if (!isFunction && !parameter->isReference)
                     {
+                        requireOwn (value, node->symbol, parameter->type);
                         requireNoAlias (value, parameter->type);
                         requireCopy (value, false);
                         requireNoSlice (value);
@@ -3565,6 +3844,22 @@ namespace levain
                 if (isFunction)
                 {
                     checkSeparate (node, parameters);
+                }
+            }
+
+            /**
+             * Checks that an object which others can inherit from shares nothing with another name.
+             * Nobody sees what is in it, so nobody could tell what changes with it.
+             */
+            void
+            requireOwn (const Node* value, const Symbol* symbol, const Type* type)
+            {
+                bool isInOpen = symbol->isOpen && holdsSlices (type);
+                if ((isInOpen || holdsOpen (type)) && !isFresh (value))
+                {
+                    fail (value, isInOpen ? "a '" + symbol->name +
+                                                "' needs arrays and objects of its own; use 'copy'"
+                                          : "this needs an object of its own; use 'copy'");
                 }
             }
 
@@ -3841,6 +4136,7 @@ namespace levain
                         requireElement (value, element);
                     }
                     requireNoReferences (value, m_program.getSlice (element));
+                    requireOneEach (value, element);
                     requireNoAlias (value, element);
                     requireNoSlice (value);
                     requireCopy (value, false);
@@ -3895,6 +4191,10 @@ namespace levain
                 {
                     if (parameter == "value" || parameter == "others")
                     {
+                        if (name == "fill" || name == "resize" || name == "appendAll")
+                        {
+                            requireOneEach (argument, type->element);
+                        }
                         checkNewElement (slice, argument,
                                          parameter == "value" ? type->element : type);
                     }
@@ -3905,6 +4205,16 @@ namespace levain
                     argument = argument->next;
                 }
                 return takesOut (node) ? type->element : m_nothing;
+            }
+
+            /** Checks that the elements of an array do not all become the same object. */
+            void
+            requireOneEach (const Node* value, const Type* element)
+            {
+                if (holdsOpen (element))
+                {
+                    fail (value, "each element needs an object of its own, so add them one by one");
+                }
             }
 
             /** Checks what an array gets: one element, or an array whose elements are copied. */
