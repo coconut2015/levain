@@ -32,8 +32,8 @@ class Paint
     const int64 id
 }
 
-template <const float64 RATIO>
-class Scale
+template <T>
+class Plain
 {
     const int64 id
 }
@@ -52,6 +52,18 @@ class Main
     static const int64 getSize (const Box<int64, SIZE> box)
     {
         return SIZE
+    }
+
+    template <const int64 SIZE>
+    static const int64 read (const Plain<SIZE> plain)
+    {
+        return SIZE
+    }
+
+    template <T>
+    static const int64 readType (const Lamp<T> lamp)
+    {
+        return lamp.id
     }
 
     static void take (const Box<int64, 3> box)
@@ -74,9 +86,10 @@ class Main
         const Lamp<1> number = Lamp<true> (id: 1)
         const Paint<Color.GREEN> green = Paint<Color.RED> (id: 1)
         const Paint<Color.RED> red = Paint<Color.BLUE> (id: 1)
-        const Scale<2> scale = Scale<2> (id: 1)
         const Box<int64, 4> four = Box<int64, 4> (value: 1)
         Main.take (four)
         print (Main.getSize (four))
+        print (Main.read (Plain<int64> (id: 1)))
+        print (Main.readType (Lamp<true> (id: 1)))
     }
 }

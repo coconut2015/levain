@@ -119,6 +119,12 @@ namespace levain
             if (c == '.' && depth > 0)
             {
                 name.replace (i, 1, "_7"); // the value of an enum, as in Lamp<Color.RED>
+                ++i;
+            }
+            else if (c == '_' && depth > 0)
+            {
+                name.replace (i, 1, "_8"); // such a value can have some of its own
+                ++i;
             }
             else if (c == ':' || c == '/')
             {

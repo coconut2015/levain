@@ -1790,7 +1790,7 @@ namespace levain
             evaluateName (const Node* node)
             {
                 const Symbol* symbol = node->symbol;
-                if (symbol->kind == SymbolKind::EnumValue)
+                if (!symbol->number.empty ()) // the value of an enum, or a constant
                 {
                     return number (symbol->number);
                 }
@@ -3581,7 +3581,7 @@ namespace levain
                     return called->facts.fault;
                 }
                 if (node->kind == NodeKind::Name && node->symbol != nullptr &&
-                    node->symbol->kind == SymbolKind::Constant)
+                    node->symbol->kind == SymbolKind::Constant && node->symbol->number.empty ())
                 {
                     std::string found = findFault (node->symbol->node);
                     if (!found.empty ())

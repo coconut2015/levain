@@ -203,7 +203,8 @@ namespace levain
 
         // enums
         std::vector<Symbol*> values;
-        std::string number; // of a value: what it is stored as, such as "-1"
+        /** Of a value: what it is stored as, such as "-1". Of a constant: its number, if known. */
+        std::string number;
         int index = 0;      // of a value: its position
 
         Symbol*
@@ -367,6 +368,8 @@ namespace levain
         std::vector<Symbol*> functions;
         /** The classes and functions that need types. Those above have the ones with types. */
         std::vector<Symbol*> templates;
+        /** The values that templates get. The tree does not keep them all. */
+        std::vector<const Node*> arguments;
         /** Whether the program writes down where it comes by. */
         bool hasCoverage = false;
         /** Stands for any error, for functions that others can replace and that have no limit. */

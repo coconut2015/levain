@@ -787,7 +787,7 @@ namespace levain
                            (symbol->isParameter || symbol->kind == SymbolKind::EnumValue ||
                             // making the constant could fault too
                             (symbol->kind == SymbolKind::Constant &&
-                             isSimple (symbol->node->lastChild)));
+                             (!symbol->number.empty () || isSimple (symbol->node->lastChild))));
                 case NodeKind::Number:
                 case NodeKind::String:
                 case NodeKind::True:

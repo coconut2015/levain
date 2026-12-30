@@ -36,6 +36,7 @@ public class Main
 
     static void main ()
     {
+        print (Fixed<int64, Sizes.SECRET>.make (1).getLength ())
         print (Main.count (Queue<Secret>.of (Secret (id: 1))))
     }
 }

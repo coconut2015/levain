@@ -1175,14 +1175,15 @@ template <T, const int64 SIZE>
 public static T sum (const T[SIZE] values)
 ```
 
-`T[SIZE]` is new: an array whose length is a part of its type. So it needs no memory of a context, and
+`T[SIZE]` is new, and not built yet: an array whose length is a part of its type. So it needs no memory of a context, and
 `SIZE` follows from the argument. The length of a `T[]` is only known when the program runs.
 
 - Each type that is used gets its own code, as in C++.
 - A parameter that is a type has a capital letter or a name such as `Key`. One that is a value is a
   constant, so it has two letters or more. `T1` would be a constant too, so two types are `First` and `Second`.
   The error for `T1` says so.
-- A constant is an integer, a `bool` or the value of an `enum`. Its argument is a literal or the name of a constant,
+- A constant is an integer, a `bool` or the value of an `enum`. For now the compiler computes only integers, with
+  `+`, `-`, `*`, `/` and `%`. Its argument is a literal or the name of a constant,
   so `Block<T, SIZE + 1>` needs a constant for the sum. Otherwise `a > b` could end a list of types.
 - Types are written for classes, as in `Queue<int64>`. For a function they follow from its arguments.
 - **Each type is proved by itself.** What holds for `int64` may not hold for `float64`, where a value

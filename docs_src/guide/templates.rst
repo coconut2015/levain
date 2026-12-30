@@ -48,7 +48,8 @@ A template can also leave a value open, which is known when compiling:
 - **Each value makes a type of its own**, so a ``Block<String, 4>`` is no ``Block<String, 5>``. Each is proved by
   itself, so the compiler knows here that the last element exists.
 - The argument is a literal or the name of a constant, as in ``Block<String, Limits.SIZE>``. For ``SIZE + 1``, make a
-  constant first. The compiler can compute numbers with ``+``, ``-``, ``*``, ``/`` and ``%``.
+  constant first. The compiler can compute integers with ``+``, ``-``, ``*``, ``/`` and ``%``. A ``bool`` or the
+  value of an ``enum`` has to be a literal, also behind the name of a constant.
 - For a function it follows from the arguments too, as in ``const Block<T, SIZE> block``.
 
 What is checked

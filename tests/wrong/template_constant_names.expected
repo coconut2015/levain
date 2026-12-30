@@ -1,4 +1,6 @@
 template_constant_names.lev:15:24: error: there is already something named 'SIZE'
 template_constant_names.lev:18:17: error: there is no type named 'Bax'
-template_constant_names.lev:27:30: error: the constants of a function follow from its arguments, and no parameter has 'SIZE' in its type
-template_constant_names.lev:33:26: error: there is already something named 'LARGE'
+template_constant_names.lev:23:17: error: a constant of a template is an integer, a bool or the value of an enum
+template_constant_names.lev:28:17: error: a constant of a template is an integer, a bool or the value of an enum
+template_constant_names.lev:37:30: error: the constants of a function follow from its arguments, and no parameter has 'SIZE' in its type
+template_constant_names.lev:43:26: error: there is already something named 'LARGE'

@@ -579,6 +579,7 @@ namespace levain
                     if (node->kind == NodeKind::Parameter)
                     {
                         checkTypeNames (node->firstChild, {});
+                        getConstantType (node);
                     }
                 }
                 for (const Node* node = declaration->firstChild->next;
@@ -962,7 +963,15 @@ namespace levain
                                         std::string (node->lexeme.text) + "' of '" +
                                         function->name + "' is");
                     }
-                    if (node->kind == NodeKind::Parameter)
+                    bool isValue = found->second->is (TypeKind::Constant);
+                    if (isValue != (node->kind == NodeKind::Parameter))
+                    {
+                        fail (call, "'" + std::string (node->lexeme.text) + "' of '" +
+                                        function->name + "' is " +
+                                        (isValue ? "a type, and here it would be a value"
+                                                 : "a value, and here it would be a type"));
+                    }
+                    if (isValue)
                     {
                         const Type* type = getConstantType (node);
                         if (found->second->element != type)
@@ -1221,12 +1230,21 @@ namespace levain
             const Type*
             getConstantType (const Node* parameter)
             {
-                const Type* type = resolveType (parameter->firstChild);
-                if (!type->is (TypeKind::Int) && !type->is (TypeKind::Bool) &&
-                    !type->is (TypeKind::Enum))
+                const Node* node = parameter->firstChild;
+                const Type* type = nullptr;
+                if (node->kind == NodeKind::TypeName && node->firstChild == nullptr)
                 {
-                    fail (parameter, "a constant of a template is an integer, a bool or the value "
-                                     "of an enum");
+                    type = m_program.getBasicType (node->lexeme.text);
+                    const Symbol* found =
+                        type == nullptr ? findClass (node, node->lexeme.text) : nullptr;
+                    type = found != nullptr ? found->type : type;
+                }
+                // not all templates have a type here, and one could need itself
+                if (type == nullptr || (!type->is (TypeKind::Int) && !type->is (TypeKind::Bool) &&
+                                        !type->is (TypeKind::Enum)))
+                {
+                    fail (node, "a constant of a template is an integer, a bool or the value "
+                                "of an enum");
                 }
                 return type;
             }
@@ -1242,16 +1260,23 @@ namespace levain
                                     ", and this is a type");
                 }
                 expect (node, type);
+                m_program.arguments.push_back (node);
+                try
+                {
+                    return makeConstant (type, node);
+                }
+                catch (const Unknown& unknown)
+                {
+                    fail (unknown.node, unknown.message);
+                }
+            }
+
+            const Type*
+            makeConstant (const Type* type, const Node* node)
+            {
                 if (type->is (TypeKind::Int))
                 {
-                    __int128 number = compute (node, node);
-                    std::string digits;
-                    for (__int128 rest = number < 0 ? -number : number; rest != 0; rest /= 10)
-                    {
-                        digits.insert (digits.begin (), char ('0' + int (rest % 10)));
-                    }
-                    digits = digits.empty () ? "0" : digits;
-                    return m_program.getConstant (type, (number < 0 ? "-" : "") + digits, nullptr,
+                    return m_program.getConstant (type, describeNumber (compute (node)), nullptr,
                                                   node);
                 }
                 const Node* value = node;
@@ -1265,26 +1290,54 @@ namespace levain
                 }
                 if (value->kind != NodeKind::True && value->kind != NodeKind::False)
                 {
-                    failToCompute (node);
+                    failToCompute (value);
                 }
                 return m_program.getConstant (
                     type, value->kind == NodeKind::True ? "true" : "false", nullptr, node);
             }
 
-            [[noreturn]] void
-            failToCompute (const Node* place)
+            /** Why the compiler does not know a constant, and where. */
+            struct Unknown
             {
-                fail (place, "the compiler cannot compute this constant yet, only numbers with "
-                             "'+', '-', '*', '/' and '%'");
+                const Node* node;
+                std::string message;
+            };
+
+            std::map<const Symbol*, __int128> m_computed;
+
+            [[noreturn]] static void
+            failToFit (const Node* node, const Type* type)
+            {
+                throw Unknown{node, "this constant does not fit into " + type->name};
             }
 
-            /** The value of an integer that is known when compiling. */
+            [[noreturn]] static void
+            failToCompute (const Node* node)
+            {
+                throw Unknown{node, "a template needs this constant, and the compiler can only "
+                                    "compute numbers with '+', '-', '*', '/' and '%' yet"};
+            }
+
+            static std::string
+            describeNumber (__int128 number)
+            {
+                std::string digits;
+                for (__int128 rest = number < 0 ? -number : number; rest != 0; rest /= 10)
+                {
+                    digits.insert (digits.begin (), char ('0' + int (rest % 10)));
+                }
+                return (number < 0 ? "-" : "") + (digits.empty () ? "0" : digits);
+            }
+
+            /** The value of an integer. It throws Unknown if the compiler cannot tell. */
             __int128
-            compute (const Node* node, const Node* place)
+            compute (const Node* node)
             {
                 if (node->kind == NodeKind::Name && node->symbol->kind == SymbolKind::Constant)
                 {
-                    return compute (node->symbol->node->lastChild, place);
+                    auto known = m_computed.find (node->symbol);
+                    return known != m_computed.end () ? known->second
+                                                      : compute (node->symbol->node->lastChild);
                 }
                 __int128 result = 0;
                 std::string_view op = node->lexeme.text;
@@ -1303,16 +1356,16 @@ namespace levain
                 }
                 if (node->kind == NodeKind::Unary && op == "-")
                 {
-                    result = -compute (node->firstChild, place);
+                    result = -compute (node->firstChild);
                 }
                 else if (node->kind == NodeKind::Binary &&
                          (op == "+" || op == "-" || op == "*" || op == "/" || op == "%"))
                 {
-                    __int128 left = compute (node->firstChild, place);
-                    __int128 right = compute (node->lastChild, place);
+                    __int128 left = compute (node->firstChild);
+                    __int128 right = compute (node->lastChild);
                     if ((op == "/" || op == "%") && right == 0)
                     {
-                        fail (place, "this constant divides by zero");
+                        throw Unknown{node, "this constant divides by zero"};
                     }
                     bool isTooLarge = op == "*" && __builtin_mul_overflow (left, right, &result);
                     result = op == "+"   ? left + right
@@ -1322,12 +1375,12 @@ namespace levain
                                          : result;
                     if (isTooLarge)
                     {
-                        failToFit (place, node->type);
+                        failToFit (node, node->type);
                     }
                 }
                 else
                 {
-                    failToCompute (place);
+                    failToCompute (node);
                 }
                 const Type* type = node->type;
                 __int128 one = 1;
@@ -1335,15 +1388,9 @@ namespace levain
                 // a number behind a '-' is not in range by itself, as in -128 for int8
                 if (result >= end || result < (type->isSigned ? -end : 0))
                 {
-                    failToFit (place, type);
+                    failToFit (node, type);
                 }
                 return result;
-            }
-
-            [[noreturn]] void
-            failToFit (const Node* place, const Type* type)
-            {
-                fail (place, "this constant does not fit into " + type->name);
             }
 
             /** How a message calls the type that a node names. */
@@ -2190,6 +2237,19 @@ namespace levain
                 // only now, so that a constant can use only those before it
                 node->symbol->type = type;
                 m_program.constants.push_back (node->symbol);
+                if (type->is (TypeKind::Int))
+                {
+                    try
+                    {
+                        __int128 number = compute (value);
+                        m_computed[node->symbol] = number;
+                        node->symbol->number = describeNumber (number);
+                    }
+                    catch (const Unknown&)
+                    {
+                        // the program computes it, and stops if that goes wrong
+                    }
+                }
             }
 
             /**
