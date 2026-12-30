@@ -1,0 +1,125 @@
+/// Tests in a file with a program, which does not run them. 'levain test' does.
+@error
+class Problem
+{
+}
+
+class Counter
+{
+    int64 count
+
+    @singleton
+    static Counter& getCounter ()
+    {
+        return Counter (count: 0)
+    }
+
+    void add ()
+    {
+        this.count += 1
+    }
+}
+
+class Tests
+{
+    static void main ()
+    {
+        check (1 + 1 == 2)
+        print ("the program")
+        check (Counter.getCounter ().count == 1)
+        print ("never")
+    }
+
+    /// Nothing of it can ever fault.
+    @test
+    static void proved ()
+    {
+        const int64 three = 3
+        check (three == 3)
+        print ("in a test")
+    }
+
+    /// The condition is over two lines, and wrong.
+    @test
+    static void wrong ()
+    {
+        const Counter counter = Counter (count: 3)
+        check (counter.count == 4 or
+               counter.count > 5)
+    }
+
+    @test
+    static void error ()
+    {
+        fail Problem ()
+    }
+
+    @test (faults: true)
+    static void faults ()
+    {
+        const int64[] values = []
+        print (values[0])
+    }
+
+    @test (faults: true)
+    static void noFault ()
+    {
+        check (true)
+    }
+
+    @test (faults: true)
+    static void errorAndNoFault ()
+    {
+        fail Problem ()
+    }
+
+    /// Each test has singletons of its own.
+    @test
+    static void firstCount ()
+    {
+        Counter.getCounter ().add ()
+        check (Counter.getCounter ().count == 1)
+    }
+
+    @test
+    static void secondCount ()
+    {
+        Counter.getCounter ().add ()
+        check (Counter.getCounter ().count == 1)
+    }
+
+    static const int64 deep (const int64 n)
+    {
+        const int64 more = Tests.deep (n + 1)
+        return more + n
+    }
+
+    /// The others run all the same.
+    @test
+    static void crash ()
+    {
+        print ("before the crash")
+        print (Tests.deep (0))
+    }
+
+    /// What it writes is shown in the right order.
+    @test
+    static void cleansUp ()
+    {
+        try
+        {
+            print ("before the fault")
+            check (false)
+        }
+        finally
+        {
+            print ("after the fault")
+        }
+    }
+
+    @test
+    static void last ()
+    {
+        check (not false)
+    }
+}

@@ -1,0 +1,41 @@
+import logging:Log
+import money:TooLittle
+import money:Vault
+import safe:Safe
+
+/// Uses a module that only the tests know.
+class VaultTest
+{
+    @test
+    static void sameAsVault ()
+    {
+        Vault vault = Vault.open (1)
+        vault.put (20)
+        Safe safe = Safe.open ()
+        safe.put (vault.total ())
+        check (safe.total () == vault.total ())
+        check (Log.getLog ().getCount () == 2)
+    }
+
+    @test
+    static void takesTooMuch ()
+    {
+        Vault vault = Vault.open (1)
+        try vault.take (20)
+    }
+
+    @test
+    static void isCaught ()
+    {
+        Vault vault = Vault.open (1)
+        try
+        {
+            try vault.take (20)
+            check (false)
+        }
+        catch (const TooLittle error)
+        {
+            check (error.missing == 20)
+        }
+    }
+}

@@ -1,0 +1,6 @@
+check.lev:6:16: error: 'check' needs a bool
+check.lev:7:9: error: 'check' takes one argument, without a name
+check.lev:8:9: error: 'check' takes one argument, without a name
+check.lev:9:29: error: expected bool, but this is nothing
+check.lev:10:9: error: 'check' takes one argument, without a name
+check.lev:11:16: error: 'check' needs a bool

@@ -58,7 +58,8 @@ namespace levain
                       "reserve",       "shrinkToFit", "indexOf",       "setMaxLength",
                       "slice",         "concat",      "memoryUsed",    "wrappingAdd",
                       "wrappingSub",   "wrappingMul", "saturatingAdd", "saturatingSub",
-                      "saturatingMul", "multiplyAdd", "convert",       "fromNumber"})
+                      "saturatingMul", "multiplyAdd", "convert",       "fromNumber",
+                      "check"})
                 {
                     m_builtins[name] = m_program.addSymbol (SymbolKind::Builtin, name, nullptr);
                 }
@@ -320,7 +321,7 @@ namespace levain
                 }
                 std::string module = node->tree->getModule ();
                 std::string other (name.substr (0, name.find (':')));
-                if (!m_program.canUse (module, other))
+                if (!m_program.canUse (node->tree, other))
                 {
                     fail (node, "'" + module + "' does not depend on '" + other +
                                     "'; its module.toml says what it depends on");
@@ -337,6 +338,11 @@ namespace levain
                 if (other != module && !found->second->node->isPublic)
                 {
                     fail (node, "'" + std::string (name) + "' is not public");
+                }
+                if (found->second->node->tree->isTest () && !node->tree->isTest ())
+                {
+                    fail (node, "'" + std::string (name) +
+                                    "' is below a test directory, so only tests can use it");
                 }
                 std::string own = getSimpleName (name);
                 const Node* alias = node->firstChild;
@@ -398,7 +404,8 @@ namespace levain
                 {
                     std::string own = node->tree->getModule ();
                     std::string module = symbol->node->tree->getModule ();
-                    if (getSimpleName (full) == name && m_program.canUse (own, module) &&
+                    if (getSimpleName (full) == name && m_program.canUse (node->tree, module) &&
+                        (node->tree->isTest () || !symbol->node->tree->isTest ()) &&
                         (own == module || symbol->node->isPublic))
                     {
                         result +=
@@ -546,6 +553,10 @@ namespace levain
                     {
                         owner->symbol->isSingleton = true;
                     }
+                    else if (name == "test")
+                    {
+                        checkTest (owner, node);
+                    }
                     else if (name == "noAlloc" &&
                              (owner->kind == NodeKind::Function || isBlock || isLoop))
                     {
@@ -567,6 +578,48 @@ namespace levain
                     else
                     {
                         unsupported (node, "'@" + std::string (name) + "' here");
+                    }
+                }
+            }
+
+            void
+            checkTest (const Node* owner, const Node* annotation)
+            {
+                if (owner->kind != NodeKind::Function || !owner->isStatic)
+                {
+                    fail (annotation, "a test is a 'static' function");
+                }
+                if (!owner->tree->getName ().empty () && !owner->tree->isTest ())
+                {
+                    fail (annotation, "a test of a module is below a test directory, so that it "
+                                      "is not a part of the program");
+                }
+                const Node* argument = annotation->firstChild;
+                if (argument != nullptr &&
+                    (argument->next != nullptr || argument->kind != NodeKind::Argument ||
+                     argument->lexeme.text != "faults" ||
+                     argument->firstChild->kind != NodeKind::True))
+                {
+                    fail (annotation, "write a test that has to end with a fault as "
+                                      "@test (faults: true)");
+                }
+                if (owner->symbol->isTest)
+                {
+                    fail (annotation, "this is a test already");
+                }
+                owner->symbol->isTest = true;
+                owner->symbol->expectsFault = argument != nullptr;
+            }
+
+            void
+            requireNoRequires (const Node* function, const std::string& reason)
+            {
+                const Node* contracts = function->firstChild->next->next->next;
+                for (const Node* node = contracts->firstChild; node != nullptr; node = node->next)
+                {
+                    if (node->kind == NodeKind::Requires)
+                    {
+                        fail (node, reason + ", so nobody can make sure of this");
                     }
                 }
             }
@@ -901,7 +954,21 @@ namespace levain
                     fail (result, "this result belongs to the caller, who can change it, so leave "
                                   "out 'const'");
                 }
-                if (function->node->isStatic && function->node->lexeme.text == "main")
+                bool isNamedMain =
+                    function->node->isStatic && function->node->lexeme.text == "main";
+                if (isNamedMain && (function->isTest || function->node->tree->isTest ()))
+                {
+                    fail (function->node, "'levain test' starts the tests, so they have no 'main'");
+                }
+                if (function->isTest)
+                {
+                    if (!function->parameters.empty () || function->type != m_nothing)
+                    {
+                        fail (function->node, "a test takes no parameters and returns nothing");
+                    }
+                    requireNoRequires (function->node, "'levain test' calls this");
+                }
+                if (isNamedMain)
                 {
                     if (!function->parameters.empty () || function->type != m_nothing)
                     {
@@ -915,16 +982,7 @@ namespace levain
                         fail (function->node, "there is already a program, '" + other->name + "'");
                     }
                     other = function;
-                    const Node* contracts = function->node->firstChild->next->next->next;
-                    for (const Node* node = contracts->firstChild; node != nullptr;
-                         node = node->next)
-                    {
-                        if (node->kind == NodeKind::Requires)
-                        {
-                            fail (node, "nobody in the program calls 'main', so nobody can make "
-                                        "sure of this");
-                        }
-                    }
+                    requireNoRequires (function->node, "nobody in the program calls 'main'");
                     function->isMain = module == m_program.getModule ();
                 }
             }
@@ -2303,8 +2361,16 @@ namespace levain
                                      : "'" + node->symbol->name +
                                            "' cannot change, since it is 'const'");
                 }
-                m_changed.insert (path.begin (), path.end ());
-                m_changed.insert (node->symbol);
+                // what only tests change is still 'const' in the program
+                path.push_back (node->symbol);
+                for (const Symbol* changed : path)
+                {
+                    if (!m_function->node->tree->isTest () || changed->node == nullptr ||
+                        changed->node->tree->isTest ())
+                    {
+                        m_changed.insert (changed);
+                    }
+                }
                 for (const Loop& loop : m_loops)
                 {
                     const Symbol* field = getFirstField (place);
@@ -3030,8 +3096,8 @@ namespace levain
                 {
                     unsupported (callee, "a call of anything but a named function");
                 }
-                static const std::set<std::string> PLAIN = {"print", "copy",    "promote",
-                                                            "old",   "visited", "array"};
+                static const std::set<std::string> PLAIN = {"print",   "copy",  "promote", "old",
+                                                            "visited", "array", "check"};
                 if (PLAIN.count (name) == 0)
                 {
                     auto member = m_class->members.find (name);
@@ -3195,6 +3261,11 @@ namespace levain
                 if (!function->node->isStatic)
                 {
                     fail (callee, "'" + function->name + "' needs an object in front of the dot");
+                }
+                if (function->isTest)
+                {
+                    fail (callee,
+                          "'" + function->name + "' is a test, and only 'levain test' calls those");
                 }
                 setCallee (node, function);
                 checkArguments (node, function->parameters, true);
@@ -3594,6 +3665,15 @@ namespace levain
                 if (name == "print")
                 {
                     return inferPrint (node);
+                }
+                if (name == "check")
+                {
+                    Node* argument = requireOneArgument (node);
+                    if (infer (argument, m_bool) != m_bool)
+                    {
+                        fail (argument, "'check' needs a bool");
+                    }
+                    return m_nothing;
                 }
                 if (name == "copy" || name == "promote")
                 {

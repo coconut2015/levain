@@ -1,0 +1,30 @@
+import safe:Safe
+import safe:helpers/Examples
+
+/// Tests can use what is private.
+class SafeTest
+{
+    @test
+    static void putAdds ()
+    {
+        Safe safe = Safe (coins: 5)
+        safe.put (3)
+        check (safe.coins == 8)
+        check (safe.total () == Examples.EIGHT)
+    }
+
+    @test (faults: true)
+    static void putNeedsCoins ()
+    {
+        Safe safe = Safe.open ()
+        safe.put (0)
+    }
+
+    @test
+    static void isWrong ()
+    {
+        const Safe safe = Examples.makeFull ()
+        print ("full", safe.total ())
+        check (safe.total () < 1000)
+    }
+}

@@ -18,6 +18,8 @@ Without a file, the command is about the module that the current directory is in
      - Looks for mistakes, and lists the checks that are not proved
    * - ``run``
      - Builds the program in a temporary directory and runs it
+   * - ``test``
+     - Runs the functions with ``@test``; see :doc:`../guide/tests`
    * - ``build``
      - Makes an executable, and keeps the C++ next to it
    * - ``emit``
@@ -66,4 +68,4 @@ Exit codes
 
 ``0`` is success and ``1`` a mistake in the program. ``2`` means that something else went
 wrong, such as a file that is missing. ``run`` returns the exit code of the program,
-which is ``1`` after a fault.
+which is ``1`` after a fault. ``test`` returns ``1`` if a test failed or there is none.

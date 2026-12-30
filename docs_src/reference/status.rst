@@ -12,7 +12,8 @@ critical sections, the database with ``levain query``, ``char`` and ``StringBuil
 
 **Limits of what is there:**
 
-- A module can only use others by their path, and the tests of a module are not run.
+- A module can only use others by their path.
+- ``levain test`` runs one test after the other, and one that never ends has to be stopped by hand.
 - Going over the limit of a context is a fault. It is meant to be an error that
   can be caught.
 - An element of an array can only change through a variable or a field,

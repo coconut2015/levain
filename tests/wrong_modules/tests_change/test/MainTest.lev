@@ -1,0 +1,15 @@
+import app:Main
+
+class MainTest
+{
+    int64 changes
+
+    @test
+    static void change ()
+    {
+        Main.getMain ().count = 5
+        MainTest test = MainTest (changes: 0)
+        test.changes += 1
+        check (test.changes == 1)
+    }
+}

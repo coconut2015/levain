@@ -15,6 +15,8 @@ The functions of a type have pages of their own: :doc:`../library/string`,
      - Meaning
    * - ``print (a, b, ...)``
      - Writes numbers, text and bools with spaces between them, and a new line
+   * - ``check (c)``
+     - A fault if ``c`` is false; see :doc:`../guide/tests`
    * - ``int64 (x)``, ``float32 (x)``, ``bfloat16 (x)``, ...
      - Converts a number. It is a fault if an integer does not fit. What is after the point is
        dropped. For a floating point type, the result is rounded, and infinite if it is too large.
@@ -51,6 +53,8 @@ Annotations
      - A class that can be raised with ``fail``
    * - ``@context``, ``@context (limit: 64MB)``
      - A block that releases its memory at its end
+   * - ``@test``, ``@test (faults: true)``
+     - A ``static`` function that ``levain test`` runs
    * - ``@noAlloc``
      - A function, a block or a loop that must not allocate memory
    * - ``@singleton``

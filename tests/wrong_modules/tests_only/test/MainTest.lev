@@ -1,0 +1,7 @@
+class MainTest
+{
+    @test
+    static void test ()
+    {
+    }
+}

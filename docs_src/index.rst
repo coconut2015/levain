@@ -64,6 +64,7 @@ Levain is licensed under the `Apache License 2.0
    guide/errors
    guide/memory
    guide/modules
+   guide/tests
    guide/builds
 
 .. toctree::

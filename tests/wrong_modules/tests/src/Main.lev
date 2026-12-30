@@ -1,0 +1,11 @@
+import app:MainTest
+import money:Pair
+
+/// The program cannot use what only tests know.
+class Main
+{
+    @test
+    static void inSource ()
+    {
+    }
+}

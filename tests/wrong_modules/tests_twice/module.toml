@@ -1,0 +1,8 @@
+name = "app"
+version = "0.1.0"
+
+[dependencies]
+money = { path = "../../dependencies/money" }
+
+[test_dependencies]
+money = { path = "../../dependencies/money" }

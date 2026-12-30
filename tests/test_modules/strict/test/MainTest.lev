@@ -1,0 +1,21 @@
+import money:Vault
+
+/// Neither this nor what only the tests use has to be proved.
+class MainTest
+{
+    static const int64 BAD = 1 / 0
+
+    @test (faults: true)
+    static void bad ()
+    {
+        print (MainTest.BAD)
+    }
+
+    @test
+    static void vault ()
+    {
+        Vault vault = Vault.open (1)
+        vault.put (5)
+        check (vault.total () == 5)
+    }
+}

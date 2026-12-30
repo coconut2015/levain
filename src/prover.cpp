@@ -2257,6 +2257,19 @@ namespace levain
                     }
                     return "true";
                 }
+                if (name == "check")
+                {
+                    std::string condition = evaluateOrGiveUp (first);
+                    if (condition.empty ())
+                    {
+                        giveUp (node);
+                    }
+                    else
+                    {
+                        require (node, condition);
+                    }
+                    return "true";
+                }
                 if (name == "copy" || name == "promote")
                 {
                     return evaluate (first);
@@ -2751,6 +2764,19 @@ namespace levain
             void
             markProved ()
             {
+                std::set<std::string> needed = m_program.getNeededModules ();
+                for (const auto* symbols : {&m_program.functions, &m_program.constants})
+                {
+                    for (const Symbol* symbol : *symbols)
+                    {
+                        const SyntaxTree* tree = symbol->node->tree;
+                        if (symbol->isTest || tree->isTest () ||
+                            needed.count (tree->getModule ()) == 0)
+                        {
+                            addTestNodes (symbol->node);
+                        }
+                    }
+                }
                 for (const auto& [node, questions] : m_checks)
                 {
                     std::string example;
@@ -2758,7 +2784,7 @@ namespace levain
                     const_cast<Node*> (node)->isProved = isProved;
                     if (isProved)
                     {
-                        ++m_program.provedCount;
+                        countProved (node);
                     }
                     else
                     {
@@ -2779,6 +2805,28 @@ namespace levain
                                return std::tie (a.path, a.line, a.column, a.message) <
                                       std::tie (b.path, b.line, b.column, b.message);
                            });
+            }
+
+            /**
+             * What is in tests, or in modules that only they use. It is no part of the program, and
+             * the tests run, so what is not proved in it is not worth a word.
+             */
+            std::set<const Node*> m_testNodes;
+
+            void
+            addTestNodes (const Node* node)
+            {
+                m_testNodes.insert (node);
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    addTestNodes (child);
+                }
+            }
+
+            void
+            countProved (const Node* node)
+            {
+                m_program.provedCount += m_testNodes.count (node) == 0 ? 1 : 0;
             }
 
             /** Whether all of these are proved, and an example if one is not. */
@@ -2810,7 +2858,7 @@ namespace levain
                     std::string example;
                     if (areProved (questions, example) && m_unclearRequired.count (required) == 0)
                     {
-                        ++m_program.provedCount;
+                        countProved (required.first);
                         continue;
                     }
                     const_cast<Node*> (required.first)->keepsRequired = false;
@@ -2844,6 +2892,10 @@ namespace levain
             void
             addUnproved (const Node* node, const std::string& example, std::string message)
             {
+                if (m_testNodes.count (node) != 0)
+                {
+                    return;
+                }
                 if (!example.empty ())
                 {
                     message += "\n    it could fail with " + example;
@@ -2911,7 +2963,7 @@ namespace levain
                                node->firstChild->kind != NodeKind::Number;
                     case NodeKind::Call:
                         return changesSeveralElements (node) || isBuiltin (node, "array") ||
-                               isSliceCall (node) ||
+                               isBuiltin (node, "check") || isSliceCall (node) ||
                                (getChangedArray (node) != nullptr && canFailToChange (node)) ||
                                (isBuiltin (node, "convert") && node->type->is (TypeKind::Int));
                     default:
@@ -2931,6 +2983,10 @@ namespace levain
                     case NodeKind::Index:
                         return "not proved: there is such an element";
                     case NodeKind::Call:
+                        if (isBuiltin (node, "check"))
+                        {
+                            return "not proved: this 'check' holds";
+                        }
                         if (isSliceCall (node))
                         {
                             return "not proved: there are such elements";

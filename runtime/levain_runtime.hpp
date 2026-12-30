@@ -92,12 +92,18 @@ namespace lv
         }
     }
 
+    /** Unwinds the task after an error that nobody catches. */
+    struct UncaughtError : Unwind
+    {
+    };
+
     [[noreturn]] inline void
-    uncaught (const char* error, Place main)
+    uncaught (const char* error, Place place, const char* function)
     {
         std::fflush (stdout);
-        std::fprintf (stderr, "%s: 'main' failed with '%s'\n", fileNames[main.file], error);
-        throw Unwind ();
+        std::fprintf (stderr, "%s: '%s' failed with '%s'\n", fileNames[place.file], function,
+                      error);
+        throw UncaughtError ();
     }
 
     ////////////////////////////////////////////////////////////////////////////
@@ -1602,8 +1608,13 @@ namespace lv
 
     template <class Main>
     int
-    run (Main main)
+    run (Main main, bool isTest = false)
     {
+        if (isTest)
+        {
+            // what it writes is still there after a crash, and in the right order
+            std::setvbuf (stdout, nullptr, _IOLBF, BUFSIZ);
+        }
         Context global; // it is released last
         globalPointer () = &global;
         Context context;
@@ -1611,6 +1622,10 @@ namespace lv
         try
         {
             main ();
+        }
+        catch (const UncaughtError&)
+        {
+            return isTest ? 3 : 1;
         }
         catch (const Unwind&)
         {
