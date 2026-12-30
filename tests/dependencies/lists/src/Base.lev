@@ -8,7 +8,7 @@ public class Base
     }
 
     public virtual const int64 getNumber () const
-        never fails
+        never throws
     {
         return this.secret
     }

@@ -1,0 +1,1 @@
+inherit_exception.lev:24:13: error: an exception cannot inherit from a class, nor a class from an exception

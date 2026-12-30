@@ -1,5 +1,5 @@
 /// What tests reach, and each way to miss something.
-@error
+@exception
 class Problem
 {
 }
@@ -80,7 +80,7 @@ class Places
         {
             if (n > 0)
             {
-                fail Problem ()
+                throw Problem ()
             }
             print ("no problem")
         }
@@ -103,7 +103,7 @@ class Places
         return more
     }
 
-    static void canFault (const int64[] values)
+    static void canError (const int64[] values)
     {
         print (values[0])
     }
@@ -174,7 +174,7 @@ class Places
     {
         if (n > 0)
         {
-            fail Problem ()
+            throw Problem ()
         }
     }
 
@@ -225,27 +225,27 @@ class Places
         print (Places.sign (0))
     }
 
-    /// What comes before a fault, a crash or the limit counts too.
-    @test (faults: true)
-    static void fault ()
+    /// What comes before an error, a crash or the limit counts too.
+    @test (errors: true)
+    static void error ()
     {
         Places.stops (0)
     }
 
     /// It is called, but nothing in it runs.
-    @test (faults: true)
+    @test (errors: true)
     static void broken ()
     {
         Places.needs (0)
     }
 
-    @test (faults: true)
+    @test (errors: true)
     static void insideIf ()
     {
         Places.beginsIf ([])
     }
 
-    @test (faults: true)
+    @test (errors: true)
     static void insideSwitch ()
     {
         Places.beginsSwitch ([])
@@ -266,6 +266,6 @@ class Places
     @test (skip: "it does not count")
     static void skipped ()
     {
-        Places.canFault ([])
+        Places.canError ([])
     }
 }

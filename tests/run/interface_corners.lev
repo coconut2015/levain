@@ -1,5 +1,5 @@
 /// An interface can be needed when another one is checked already, and classes come in any order.
-@error
+@exception
 class Oops
 {
 }
@@ -7,12 +7,12 @@ class Oops
 interface Parent
 {
     const bool isReady () const
-        never fails
+        never throws
 
     const bool isOk (const int64 limit) const
         requires limit > 0
         ensures result == (this.isReady () and limit > 5)
-        never fails
+        never throws
 }
 
 template <T>
@@ -39,13 +39,13 @@ interface Safe
 {
     const int64 getSize () const
         ensures result >= 0
-        never fails
+        never throws
 }
 
 interface Risky
 {
     const int64 getSize () const
-        fails only Oops
+        throws only Oops
 }
 
 interface Safest : Safe
@@ -112,7 +112,7 @@ class Deep
 class Main
 {
     static const int64 read (const Base base)
-        never fails
+        never throws
     {
         return base.getSize ()
     }

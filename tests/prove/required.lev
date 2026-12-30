@@ -13,7 +13,7 @@ class Box
     void set (const int64 i, const int64 value)
         requires i >= 0
         requires i < this.values.length
-        never faults
+        never errors
     {
         this.values[i] = value
     }
@@ -24,7 +24,7 @@ class Required
     static const int64 half (const int64 value)
         requires value % 2 == 0
         ensures result * 2 == value
-        never faults
+        never errors
     {
         return value / 2
     }
@@ -55,7 +55,7 @@ class Required
     }
 
     static void setRight (Box box)
-        never faults
+        never errors
     {
         const int64 end = box.values.length
         for (int64 i = 0; i < end; ++i)
@@ -80,7 +80,7 @@ class Required
     /// It calls itself with what it requires.
     static const int64 down (const int64 n)
         requires n >= 0
-        never faults
+        never errors
     {
         if (n == 0)
         {
@@ -98,7 +98,7 @@ class Required
     }
 
     static const bool shortCut (const int64 x)
-        never faults
+        never errors
     {
         return x % 2 == 0 and Required.half (x) > 3
     }
@@ -110,14 +110,14 @@ class Required
 
     static const int64 firstOf (const Box box)
         requires box.others.length > 1
-        never faults
+        never errors
     {
         return box.first ().values.length
     }
 
     /// The step of this loop, and what comes after 'return', can never be reached.
     static const int64 unreachable (const int64 x)
-        never faults
+        never errors
     {
         for (int64 i = 0; i < 1; i = Required.half (i))
         {
@@ -144,7 +144,7 @@ class Required
     }
 }
 
-@error
+@exception
 class Boom
 {
 }
@@ -152,20 +152,20 @@ class Boom
 /// Nothing is asked about the 'ensures' of a function that never returns, also not by its callers.
 class NeverReturns
 {
-    static const int64 alwaysFails (const int64[] values)
+    static const int64 alwaysThrows (const int64[] values)
         ensures Required.half (4) == 2 and (forall (const int64 v in values) (values.capacity >= 0))
     {
-        fail Boom ()
+        throw Boom ()
     }
 
     static void caller (const int64[] values)
     {
         try
         {
-            const int64 x = try NeverReturns.alwaysFails (values)
+            const int64 x = try NeverReturns.alwaysThrows (values)
             print (x)
         }
-        catch (const Boom error)
+        catch (const Boom exception)
         {
         }
     }

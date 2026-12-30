@@ -1,2 +1,0 @@
-fault_truncate.lev:7: fault: 'truncate' cannot make an array longer or negative: from 1 to 2
-exit code 1

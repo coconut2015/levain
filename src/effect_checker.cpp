@@ -19,7 +19,7 @@ namespace levain
 {
     namespace
     {
-        typedef std::map<Symbol*, std::string> Errors;
+        typedef std::map<Symbol*, std::string> Exceptions;
 
         bool
         isCallOf (const Node* node, SymbolKind kind)
@@ -39,7 +39,8 @@ namespace levain
             void
             check ()
             {
-                m_program.anyError = m_program.addSymbol (SymbolKind::Class, "any error", nullptr);
+                m_program.anyException =
+                    m_program.addSymbol (SymbolKind::Class, "any exception", nullptr);
                 for (Symbol* function : m_program.functions)
                 {
                     if (function->isVirtual)
@@ -74,18 +75,18 @@ namespace levain
                         {
                             continue;
                         }
-                        Errors errors;
+                        Exceptions exceptions;
                         if (function->enclosing == nullptr) // a lambda cannot have any
                         {
-                            errors = collectErrors (getBody (function));
+                            exceptions = collectExceptions (getBody (function));
                         }
                         // making a singleton can do more than its own code
                         bool allocates =
                             function->allocates || findAllocation (function->node) != nullptr;
                         bool prints = function->prints || doesPrint (function->node);
-                        std::size_t known = function->errors.size ();
-                        function->errors.insert (errors.begin (), errors.end ());
-                        isNew = isNew || known != function->errors.size () ||
+                        std::size_t known = function->exceptions.size ();
+                        function->exceptions.insert (exceptions.begin (), exceptions.end ());
+                        isNew = isNew || known != function->exceptions.size () ||
                                 allocates != function->allocates || prints != function->prints;
                         function->allocates = allocates;
                         function->prints = prints;
@@ -97,12 +98,12 @@ namespace levain
                     checkLimits (function);
                     if (function->enclosing != nullptr)
                     {
-                        Errors errors = collectErrors (getBody (function));
-                        if (!errors.empty ())
+                        Exceptions exceptions = collectExceptions (getBody (function));
+                        if (!exceptions.empty ())
                         {
-                            report (function->node, "a lambda cannot fail, and this one can "
-                                                    "fail with " +
-                                                        describe (*errors.begin ()));
+                            report (function->node, "a lambda cannot throw, and this one can "
+                                                    "throw " +
+                                                        describe (*exceptions.begin ()));
                             continue;
                         }
                         if (const Node* change = findChange (function->node, isOfSingleton))
@@ -138,7 +139,7 @@ namespace levain
             // Functions that others can replace
             ////////////////////////////////////////////////////////////////////
 
-            /** Whether a function, or one that it replaces, says 'never fails' or the like. */
+            /** Whether a function, or one that it replaces, says 'never throws' or the like. */
             static bool
             isLimited (const Symbol* function, std::string_view what)
             {
@@ -182,17 +183,17 @@ namespace levain
                 {
                     if (std::optional<std::set<Symbol*>> allowed = getAllowed (writer))
                     {
-                        for (Symbol* error : *allowed)
+                        for (Symbol* exception : *allowed)
                         {
-                            function->errors[error] = "";
+                            function->exceptions[exception] = "";
                         }
                         return;
                     }
                 }
-                function->errors[m_program.anyError] = "";
+                function->exceptions[m_program.anyException] = "";
             }
 
-            /** The errors that all limits of a function allow, or nothing if it has none. */
+            /** The exceptions that all limits of a function allow, or nothing if it has none. */
             static std::optional<std::set<Symbol*>>
             getAllowed (const Symbol* function)
             {
@@ -200,21 +201,21 @@ namespace levain
                 for (const Node* node = function->node->firstChild->next->next->next->firstChild;
                      node != nullptr; node = node->next)
                 {
-                    bool isNever = node->kind == NodeKind::Never && node->lexeme.text == "fails";
-                    if (!isNever && node->kind != NodeKind::FailsOnly)
+                    bool isNever = node->kind == NodeKind::Never && node->lexeme.text == "throws";
+                    if (!isNever && node->kind != NodeKind::ThrowsOnly)
                     {
                         continue;
                     }
-                    std::set<Symbol*> errors;
-                    for (const Node* error = isNever ? nullptr : node->firstChild; error != nullptr;
-                         error = error->next)
+                    std::set<Symbol*> exceptions;
+                    for (const Node* exception = isNever ? nullptr : node->firstChild;
+                         exception != nullptr; exception = exception->next)
                     {
-                        if (!allowed || allowed->count (error->symbol) != 0)
+                        if (!allowed || allowed->count (exception->symbol) != 0)
                         {
-                            errors.insert (error->symbol);
+                            exceptions.insert (exception->symbol);
                         }
                     }
-                    allowed = std::move (errors);
+                    allowed = std::move (exceptions);
                 }
                 return allowed;
             }
@@ -237,11 +238,11 @@ namespace levain
                 for (const Symbol* singleton : close->singletons)
                 {
                     const Symbol* maker = singleton->maker;
-                    for (const auto& [error, way] : maker->errors)
+                    for (const auto& [exception, way] : maker->exceptions)
                     {
-                        isNew = function->errors
-                                    .emplace (error, "'" + maker->name + "'" +
-                                                         (way.empty () ? "" : ", " + way))
+                        isNew = function->exceptions
+                                    .emplace (exception, "'" + maker->name + "'" +
+                                                             (way.empty () ? "" : ", " + way))
                                     .second ||
                                 isNew;
                     }
@@ -279,11 +280,12 @@ namespace levain
                 return isNew;
             }
 
-            /** Whether some code can fail with an error, going by all that it can fail with. */
+            /** Whether some code can throw an exception, going by all that it can throw. */
             bool
-            canFailWith (const Errors& errors, Symbol* error) const
+            canThrow (const Exceptions& exceptions, Symbol* exception) const
             {
-                return errors.count (error) != 0 || errors.count (m_program.anyError) != 0;
+                return exceptions.count (exception) != 0 ||
+                       exceptions.count (m_program.anyException) != 0;
             }
 
             /** Checks that a question does nothing that its callers would have to know. */
@@ -311,50 +313,51 @@ namespace levain
             // What a piece of code does
             ////////////////////////////////////////////////////////////////////
 
-            Errors
-            collectErrors (const Node* node)
+            Exceptions
+            collectExceptions (const Node* node)
             {
-                Errors errors;
+                Exceptions exceptions;
                 if (node->kind == NodeKind::Try)
                 {
-                    return collectTryErrors (node);
+                    return collectTryExceptions (node);
                 }
-                if (node->kind == NodeKind::Fail)
+                if (node->kind == NodeKind::Throw)
                 {
-                    errors[node->firstChild->type->symbol] = "";
+                    exceptions[node->firstChild->type->symbol] = "";
                 }
                 if (const Symbol* called = getCalled (node))
                 {
-                    for (const auto& [error, way] : called->errors)
+                    for (const auto& [exception, way] : called->exceptions)
                     {
-                        errors[error] = "'" + called->name + "'" + (way.empty () ? "" : ", " + way);
+                        exceptions[exception] =
+                            "'" + called->name + "'" + (way.empty () ? "" : ", " + way);
                     }
                 }
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
-                    Errors more = collectErrors (child);
-                    errors.insert (more.begin (), more.end ());
+                    Exceptions more = collectExceptions (child);
+                    exceptions.insert (more.begin (), more.end ());
                 }
-                return errors;
+                return exceptions;
             }
 
-            Errors
-            collectTryErrors (const Node* node)
+            Exceptions
+            collectTryExceptions (const Node* node)
             {
-                Errors errors = collectErrors (node->firstChild);
-                Errors others;
+                Exceptions exceptions = collectExceptions (node->firstChild);
+                Exceptions others;
                 for (const Node* child = node->firstChild->next; child != nullptr;
                      child = child->next)
                 {
                     if (child->kind == NodeKind::Catch)
                     {
-                        errors.erase (child->firstChild->symbol);
+                        exceptions.erase (child->firstChild->symbol);
                     }
-                    Errors more = collectErrors (child);
+                    Exceptions more = collectExceptions (child);
                     others.insert (more.begin (), more.end ());
                 }
-                errors.insert (others.begin (), others.end ());
-                return errors;
+                exceptions.insert (others.begin (), others.end ());
+                return exceptions;
             }
 
             bool
@@ -405,11 +408,11 @@ namespace levain
             ////////////////////////////////////////////////////////////////////
 
             static std::string
-            describe (const std::pair<Symbol* const, std::string>& error)
+            describe (const std::pair<Symbol* const, std::string>& exception)
             {
-                bool isAny = error.first->node == nullptr;
-                return (isAny ? "any error" : "'" + error.first->name + "'") +
-                       (error.second.empty () ? "" : ", through " + error.second);
+                bool isAny = exception.first->node == nullptr;
+                return (isAny ? "any exception" : "'" + exception.first->name + "'") +
+                       (exception.second.empty () ? "" : ", through " + exception.second);
             }
 
             typedef bool (*Test) (const Node* place);
@@ -486,11 +489,11 @@ namespace levain
                 {
                     report (change, what + "change anything itself");
                 }
-                if (!function->errors.empty ())
+                if (!function->exceptions.empty ())
                 {
-                    bool isAny = function->errors.count (m_program.anyError) != 0;
-                    report (function->node,
-                            what + (isAny ? "fail; write 'never fails'" : "fail; use 'requires'"));
+                    bool isAny = function->exceptions.count (m_program.anyException) != 0;
+                    report (function->node, what + (isAny ? "throw; write 'never throws'"
+                                                          : "throw; use 'requires'"));
                 }
                 if (function->prints || doesPrint (function->node))
                 {
@@ -512,10 +515,10 @@ namespace levain
                     report (function->node,
                             "'" + function->name + "' needs its own result while it makes it");
                 }
-                if (function->singleton->isMutable && !function->errors.empty ())
+                if (function->singleton->isMutable && !function->exceptions.empty ())
                 {
-                    report (function->node, "making this singleton can fail with " +
-                                                describe (*function->errors.begin ()) +
+                    report (function->node, "making this singleton can throw " +
+                                                describe (*function->exceptions.begin ()) +
                                                 ", so it has to be 'const'");
                 }
             }
@@ -536,16 +539,16 @@ namespace levain
                     checkQuestion (function);
                 }
                 // what the body does, and not what those that replace it could do
-                Errors errors =
-                    function->isVirtual ? collectErrors (getBody (function)) : function->errors;
+                Exceptions exceptions = function->isVirtual ? collectExceptions (getBody (function))
+                                                            : function->exceptions;
                 if (function->overridden != nullptr)
                 {
-                    checkErrorsOfReplaced (function);
+                    checkExceptionsOfReplaced (function);
                 }
-                const Node* expected = function->expectedError;
-                if (expected != nullptr && !canFailWith (function->errors, expected->symbol))
+                const Node* expected = function->expectedException;
+                if (expected != nullptr && !canThrow (function->exceptions, expected->symbol))
                 {
-                    report (expected, "'" + function->name + "' can never fail with '" +
+                    report (expected, "'" + function->name + "' can never throw '" +
                                           expected->symbol->name + "'");
                 }
                 for (Node* contract : getContracts (function))
@@ -554,32 +557,32 @@ namespace levain
                     bool isOwn = isIn (function->node, contract);
                     const Node* node = isOwn ? contract : function->node;
                     std::string end = isOwn ? "" : getReplaced (function, contract);
-                    if (contract->kind == NodeKind::FailsOnly)
+                    if (contract->kind == NodeKind::ThrowsOnly)
                     {
                         std::set<Symbol*> allowed;
-                        for (Node* error = contract->firstChild; error != nullptr;
-                             error = error->next)
+                        for (Node* exception = contract->firstChild; exception != nullptr;
+                             exception = exception->next)
                         {
-                            allowed.insert (error->symbol);
+                            allowed.insert (exception->symbol);
                         }
-                        for (const auto& error : errors)
+                        for (const auto& exception : exceptions)
                         {
-                            if (allowed.count (error.first) == 0)
+                            if (allowed.count (exception.first) == 0)
                             {
-                                report (node, "'" + function->name + "' can also fail with " +
-                                                  describe (error) + end);
+                                report (node, "'" + function->name + "' can also throw " +
+                                                  describe (exception) + end);
                             }
                         }
                     }
-                    else if (contract->kind == NodeKind::Never && contract->lexeme.text == "fails")
+                    else if (contract->kind == NodeKind::Never && contract->lexeme.text == "throws")
                     {
-                        for (const auto& error : errors)
+                        for (const auto& exception : exceptions)
                         {
-                            report (node, "'" + function->name + "' can fail with " +
-                                              describe (error) + end);
+                            report (node, "'" + function->name + "' can throw " +
+                                              describe (exception) + end);
                         }
                     }
-                    else if (contract->kind == NodeKind::Never && contract->lexeme.text == "faults")
+                    else if (contract->kind == NodeKind::Never && contract->lexeme.text == "errors")
                     {
                         // the prover checks it
                     }
@@ -624,22 +627,24 @@ namespace levain
                        "'";
             }
 
-            /** What a function says itself about its errors cannot be more than what it replaces.
+            /** What a function says itself about its exceptions cannot be more than what it
+             * replaces.
              */
             void
-            checkErrorsOfReplaced (const Symbol* function)
+            checkExceptionsOfReplaced (const Symbol* function)
             {
                 const Symbol* other = function->overridden;
-                if (other->errors.count (m_program.anyError) != 0)
+                if (other->exceptions.count (m_program.anyException) != 0)
                 {
                     return;
                 }
-                for (const auto& error : function->errors)
+                for (const auto& exception : function->exceptions)
                 {
-                    if (other->errors.count (error.first) == 0)
+                    if (other->exceptions.count (exception.first) == 0)
                     {
-                        report (function->node, "'" + other->name + "' never fails with " +
-                                                    describe (error) + ", and this replaces it");
+                        report (function->node, "'" + other->name + "' never throws " +
+                                                    describe (exception) +
+                                                    ", and this replaces it");
                     }
                 }
             }
@@ -694,10 +699,10 @@ namespace levain
                 }
                 if (isCallOf (node, SymbolKind::Function) &&
                     (node->symbol->changesArguments () || node->symbol->handsOut () ||
-                     !node->symbol->errors.empty ()))
+                     !node->symbol->exceptions.empty ()))
                 {
                     report (node, "a contract cannot call '" + node->symbol->name +
-                                      "', which can change something or fail");
+                                      "', which can change something or throw");
                     return;
                 }
                 if (doesPrint (node))
@@ -727,7 +732,7 @@ namespace levain
                 {
                     case NodeKind::Let:
                     case NodeKind::CallStatement:
-                    case NodeKind::Fail:
+                    case NodeKind::Throw:
                         checkValue (node->lastChild, isInTry);
                         break;
                     case NodeKind::Return:
@@ -809,47 +814,48 @@ namespace levain
             void
             checkTry (const Node* node, bool isInTry)
             {
-                Errors errors = collectErrors (node->firstChild);
+                Exceptions exceptions = collectExceptions (node->firstChild);
                 checkBlock (node->firstChild->firstChild, true);
                 for (const Node* child = node->firstChild->next; child != nullptr;
                      child = child->next)
                 {
                     if (child->kind == NodeKind::Finally)
                     {
-                        for (const auto& error : collectErrors (child))
+                        for (const auto& exception : collectExceptions (child))
                         {
-                            report (child, "a 'finally' block cannot let an error escape, and "
-                                           "this can fail with " + describe (error));
+                            report (child, "a 'finally' block cannot let an exception escape, and "
+                                           "this can throw " +
+                                               describe (exception));
                         }
                         checkBlock (child->firstChild->firstChild, true);
                         continue;
                     }
-                    const Node* error = child->firstChild;
-                    if (!canFailWith (errors, error->symbol))
+                    const Node* exception = child->firstChild;
+                    if (!canThrow (exceptions, exception->symbol))
                     {
-                        report (error, "nothing in this 'try' block fails with '" +
-                                           error->symbol->name + "'");
+                        report (exception, "nothing in this 'try' block throws '" +
+                                               exception->symbol->name + "'");
                     }
-                    checkBlock (error->next->firstChild, isInTry);
+                    checkBlock (exception->next->firstChild, isInTry);
                 }
             }
 
-            // a whole value: here a call can fail or change its arguments
+            // a whole value: here a call can throw or change its arguments
             void
             checkValue (const Node* node, bool isInTry)
             {
                 const Node* call = node->kind == NodeKind::TryCall ? node->firstChild : node;
                 const Symbol* called = getCalled (call);
-                bool canFail = called != nullptr && !called->errors.empty ();
-                if (node->kind == NodeKind::TryCall && !canFail)
+                bool isThrowing = called != nullptr && !called->exceptions.empty ();
+                if (node->kind == NodeKind::TryCall && !isThrowing)
                 {
-                    report (node, "this call cannot fail, so it needs no 'try'");
+                    report (node, "this call cannot throw, so it needs no 'try'");
                 }
-                if (canFail && node->kind != NodeKind::TryCall && !isInTry)
+                if (isThrowing && node->kind != NodeKind::TryCall && !isInTry)
                 {
-                    report (call, "'" + called->name + "' can fail with " +
-                                      describe (*called->errors.begin ()) +
-                                      "; write 'try' before it, or catch the error");
+                    report (call, "'" + called->name + "' can throw " +
+                                      describe (*called->exceptions.begin ()) +
+                                      "; write 'try' before it, or catch the exception");
                 }
                 int effects = called != nullptr && hasEffect (call, called);
                 effects += getChangedArray (call) != nullptr;
@@ -906,14 +912,15 @@ namespace levain
                 {
                     bool changes = node->kind == NodeKind::Call &&
                                    (function->changesArguments () || function->changesSingletons);
-                    if (!function->errors.empty () || changes)
+                    if (!function->exceptions.empty () || changes)
                     {
-                        report (node, "'" + function->name + "' can " +
-                                          (function->errors.empty () ? function->changesArguments ()
-                                                                           ? "change its arguments"
-                                                                           : "change a singleton"
-                                                                     : "fail") +
-                                          ", so give its result a name on its own line first");
+                        report (node,
+                                "'" + function->name + "' can " +
+                                    (function->exceptions.empty () ? function->changesArguments ()
+                                                                         ? "change its arguments"
+                                                                         : "change a singleton"
+                                                                   : "throw") +
+                                    ", so give its result a name on its own line first");
                     }
                     effects = hasEffect (node, function);
                 }

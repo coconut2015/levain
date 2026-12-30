@@ -36,7 +36,7 @@ The numbers of the example can be others. The program still runs, but it makes t
 .. code-block:: console
 
    $ levain run first.lev
-   first.lev:13: fault: this does not hold: invariant forall (const int64 v in visited (values)) v <= best
+   first.lev:13: error: this does not hold: invariant forall (const int64 v in visited (values)) v <= best
 
 Next, read about the :doc:`syntax <../guide/syntax>`, or go straight to
 :doc:`contracts <../guide/contracts>`.

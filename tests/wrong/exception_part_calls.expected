@@ -1,0 +1,2 @@
+exception_part_calls.lev:29:25: error: 'Main.fill' can put a new text here, and an exception outlives the memory of its function
+exception_part_calls.lev:30:27: error: 'Main.rename' can put a new text here, and an exception outlives the memory of its function

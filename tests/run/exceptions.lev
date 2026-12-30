@@ -1,0 +1,70 @@
+@exception
+class ParseException
+{
+    const String reason
+    const int64 position
+}
+
+@exception
+class Empty
+{
+}
+
+class Exceptions
+{
+    static const int64 parseDigit (const int64 code, const int64 position)
+    {
+        if (not (48 <= code and code < 58))
+        {
+            throw ParseException ("not a digit", position: position)
+        }
+        return code - 48
+    }
+
+    static const int64 parse (const int64[] codes)
+        throws only ParseException, Empty
+    {
+        if (codes.length == 0)
+        {
+            throw Empty ()
+        }
+        int64 number = 0
+        for (int64 i = 0; i < codes.length; ++i)
+        {
+            const int64 digit = try Exceptions.parseDigit (code: codes[i], position: i)
+            number = number * 10 + digit
+        }
+        return number
+    }
+
+    static const int64 parseOrZero (const int64[] codes)
+        never throws
+    {
+        try
+        {
+            return Exceptions.parse (codes)
+        }
+        catch (const ParseException exception)
+        {
+            print (exception.reason, "at", exception.position)
+        }
+        catch (const Empty)
+        {
+            print ("empty")
+        }
+        finally
+        {
+            print ("done")
+        }
+        return 0
+    }
+
+    static void main ()
+    {
+        print (Exceptions.parseOrZero ([52, 50]))
+        print (Exceptions.parseOrZero ([52, 65]))
+        print (Exceptions.parseOrZero ([]))
+        const int64 number = try Exceptions.parse ([1])
+        print ("never", number)
+    }
+}

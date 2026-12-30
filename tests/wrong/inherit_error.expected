@@ -1,1 +1,0 @@
-inherit_error.lev:24:13: error: an error cannot inherit from a class, nor a class from an error

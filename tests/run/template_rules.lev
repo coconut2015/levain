@@ -96,7 +96,7 @@ class Registry
 
     @singleton
     static Registry<First, Second>& get ()
-        never fails
+        never throws
     {
         return Registry<First, Second> (count: 0)
     }

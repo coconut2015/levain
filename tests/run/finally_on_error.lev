@@ -1,0 +1,15 @@
+class FinallyOnError
+{
+    static void main ()
+    {
+        try
+        {
+            const int64[] values = [1]
+            print (values[1])
+        }
+        finally
+        {
+            print ("cleaned up")
+        }
+    }
+}

@@ -6,7 +6,7 @@ import lists:Totals
 class Main
 {
     static const String describe (const Holder<String> holder)
-        never fails
+        never throws
     {
         return holder.getValue ()
     }

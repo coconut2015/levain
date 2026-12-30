@@ -161,7 +161,7 @@ namespace levain
             void
             checkIndentation (std::string_view line, std::size_t first)
             {
-                static const std::set<std::string_view> CONTRACTS = {"requires", "ensures", "fails",
+                static const std::set<std::string_view> CONTRACTS = {"requires", "ensures", "throws",
                                                                      "never", "invariant"};
                 std::string_view word = line.substr (first, findEnd (line, first) - first);
                 // what belongs to a 'case' is one step further in than the 'case' itself
@@ -232,7 +232,7 @@ namespace levain
             {
                 static const std::set<std::string_view> WORDS = {
                     "return",  "requires", "ensures", "invariant", "in",  "and", "or",
-                    "not",     "if",       "while",   "for",       "try", "fail",
+                    "not",     "if",       "while",   "for",       "try", "throw",
                     "case",    "switch"};
                 if (word.empty ())
                 {

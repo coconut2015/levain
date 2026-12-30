@@ -20,14 +20,14 @@ class Main
 {
     template <T>
     static const bool isSame (const T left, const T right)
-        never fails
+        never throws
     {
         return left == right
     }
 
     /// Quotes and brackets in characters do not end anything.
     static const int64 count (const String text, const bool (const char) isWanted)
-        never fails
+        never throws
         requires text.byteLength > 0 and text[0] != '"' and text[0] != '(' // not '
     {
         int64 count = 0

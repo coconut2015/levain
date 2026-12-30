@@ -1,7 +1,0 @@
-errors.lev:29:15: error: 'Errors.outer' can fail with 'Broken', through 'Errors.middle', 'Errors.inner'
-errors.lev:31:16: error: 'Errors.middle' can fail with 'Broken', through 'Errors.inner'; write 'try' before it, or catch the error
-errors.lev:35:20: error: 'Errors.limited' can also fail with 'Broken', through 'Errors.middle', 'Errors.inner'
-errors.lev:42:9: error: this call cannot fail, so it needs no 'try'
-errors.lev:47:22: error: nothing in this 'try' block fails with 'Lost'
-errors.lev:62:9: error: a 'finally' block cannot let an error escape, and this can fail with 'Broken', through 'Errors.inner'
-errors.lev:75:27: error: 'Errors.number' can fail, so give its result a name on its own line first

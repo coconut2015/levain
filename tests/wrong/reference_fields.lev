@@ -9,7 +9,7 @@ class Count
     const int64& number
 }
 
-@error
+@exception
 class Lost
 {
     const Bank& bank

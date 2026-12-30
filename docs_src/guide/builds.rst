@@ -26,7 +26,7 @@ Proofs and optimization are separate choices, and any two can be combined:
 - ``--release`` optimizes.
 
 **The program does the same in all of them.** In particular, ``--release`` never
-drops a check that is not proved. ``never faults`` is the one promise that only
+drops a check that is not proved. ``never errors`` is the one promise that only
 proofs can keep, so ``--no-proof`` says that it is not checked.
 
 Only what changed

@@ -1,0 +1,17 @@
+/// What a test says that it throws has to be an exception.
+class Plain
+{
+}
+
+class Tests
+{
+    @test (throws: Plain)
+    static void noException ()
+    {
+    }
+
+    @test (throws: Missing)
+    static void missing ()
+    {
+    }
+}

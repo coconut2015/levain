@@ -1,3 +1,0 @@
-5
-contract_fault.lev:4: fault: this does not hold: requires value % 2 == 0
-exit code 1

@@ -49,7 +49,7 @@ A program starts with one context. ``@context`` gives a block one of its own, an
 - Everything that the block allocates, also in functions that it calls, is
   released at its end at the latest.
 - ``limit`` is the most memory that it can take, in ``KB``, ``MB`` or ``GB``. Going
-  over it is a fault. It also limits how long a text in the block can get, so
+  over it is an error. It also limits how long a text in the block can get, so
   leave it out if you do not know how much is needed.
 
 Without ``promote``, the compiler finds the mistake:
@@ -134,7 +134,7 @@ copied there with ``promote``.
 - It works like a variable that every function can use, with the same rules. So nothing can
   change it while another name for a part of it is still used. ``levain facts`` shows
   which functions use it and what they change.
-- If making it fails, the caller gets the error, and the next call tries again. Such a
+- If making it throws, the caller gets the exception, and the next call tries again. Such a
   singleton has to be ``const``.
 - One that is ``Closeable`` is closed when the program ends. See :doc:`closing`.
 - Singletons that need each other while they are made are an error. Making one can look at

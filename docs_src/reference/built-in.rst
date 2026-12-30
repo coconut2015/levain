@@ -16,12 +16,12 @@ The functions of a type have pages of their own: :doc:`../library/string`,
    * - ``print (a, b, ...)``
      - Writes numbers, characters, text and bools with spaces between them, and a new line
    * - ``check (c)``
-     - A fault if ``c`` is false; see :doc:`../guide/tests`
+     - An error if ``c`` is false; see :doc:`../guide/tests`
    * - ``int64 (x)``, ``float32 (x)``, ``bfloat16 (x)``, ...
-     - Converts a number. It is a fault if an integer does not fit. What is after the point is
+     - Converts a number. It is an error if an integer does not fit. What is after the point is
        dropped. For a floating point type, the result is rounded, and infinite if it is too large.
    * - ``char (x)``, ``uint32 (c)``
-     - The character with a number, which is a fault if there is none, and the number of a character
+     - The character with a number, which is an error if there is none, and the number of a character
    * - ``int8.truncate (x)``, ...
      - The lowest bits of an integer
    * - ``int64.wrappingAdd (a, b)``, ...
@@ -51,11 +51,11 @@ Annotations
 
    * - Annotation
      - Goes on
-   * - ``@error``
-     - A class that can be raised with ``fail``
+   * - ``@exception``
+     - A class that ``throw`` can throw
    * - ``@context``, ``@context (limit: 64MB)``
      - A block that releases its memory at its end
-   * - ``@test``, ``@test (fails: TooLittle, limit: 10s)``
+   * - ``@test``, ``@test (throws: TooLittle, limit: 10s)``
      - A ``static`` function that ``levain test`` runs
    * - ``@noAlloc``
      - A function, a block or a loop that must not allocate memory

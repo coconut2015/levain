@@ -1,0 +1,4 @@
+body
+finally_error.lev:12: error: division by zero
+outer
+exit code 1

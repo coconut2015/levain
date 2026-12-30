@@ -9,7 +9,7 @@ class Structures
     static const int64 count (const Tree tree)
         requires tree.children.length < 100
         ensures result == tree.children.length + 1
-        never faults
+        never errors
     {
         return tree.children.length + 1
     }
@@ -19,7 +19,7 @@ class Structures
         requires size <= 1000
         ensures result.length == size
         ensures forall (int64 i = 0; i < size; ++i) result[i] == i * i
-        never faults
+        never errors
     {
         int64[] found = []
         for (int64 i = 0; i < size; ++i)

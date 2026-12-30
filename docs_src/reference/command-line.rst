@@ -27,7 +27,7 @@ Without a file, the command is about the module that the current directory is in
      - Prints the program as C++
    * - ``facts``
      - Prints what the callers of each function know about it besides its contract:
-       what it changes, how it can fail, and what its result refers to
+       what it changes, what it can throw, and what its result refers to
    * - ``query <question> [<name>]``
      - Answers a question about the module; see :doc:`../guide/questions`
    * - ``add <address> [<version>]``, ``add <directory>``
@@ -94,5 +94,5 @@ Exit codes
 ``0`` is success and ``1`` a mistake in the program. ``2`` means that something else went
 wrong, such as a file that is missing, or for ``add`` and ``update`` a repository that cannot be reached. If a
 build cannot get a module, that is a mistake in the module file, so it is ``1``. ``run`` returns the exit code of the program,
-which is ``1`` after a fault. ``test`` returns ``1`` if a test failed or there is none,
+which is ``1`` after an error. ``test`` returns ``1`` if a test failed or there is none,
 and ``query`` if there is nothing with the name.

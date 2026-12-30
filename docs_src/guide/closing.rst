@@ -23,10 +23,10 @@ of a class with the interface ``Closeable`` of the module ``system``:
    close second
    close first
 
-- It does so whatever happens: after an error, a fault, a ``return``, a ``break`` or a ``continue``.
+- It does so whatever happens: after an exception, an error, a ``return``, a ``break`` or a ``continue``.
 - ``close ()`` can also be called by hand. It is called at the end all the same, so it does nothing if the object is closed
   already. An object that was opened again is closed again.
-- It cannot fail, since nobody could catch the error. What can fail comes before, as in ``try file.flush ()``.
+- It cannot throw, since nobody could catch the exception. What can throw comes before, as in ``try file.flush ()``.
 - A variable that nothing else changes is ``const``, although closing it changes the object.
 
 One owner
@@ -61,7 +61,7 @@ A class that has such an object as a field has to be ``Closeable`` too:
 Singletons
 ----------
 
-A singleton that is ``Closeable`` is closed when the program ends, also after an error or a fault. The one that was
+A singleton that is ``Closeable`` is closed when the program ends, also after an exception or an error. The one that was
 finished last is closed first:
 
 .. literalinclude:: ../../tests/docs/closing.lev
@@ -70,7 +70,7 @@ finished last is closed first:
 
 **What its** ``close ()`` **uses is made before it.** If a database writes to a log when it is closed, the log is made first
 and closed last, even if the program uses it only later. So no singleton is made while the program ends. If making the log can
-fail, so can making the database, and two singletons whose ``close ()`` use each other are an error.
+throw, so can making the database, and two singletons whose ``close ()`` use each other are an error.
 
 Not there yet
 -------------

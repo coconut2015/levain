@@ -5,13 +5,13 @@ class Base
     int64 x
 
     virtual int64& getPart ()
-        never fails
+        never throws
     {
         return &this.x
     }
 
     virtual const int64 get () const
-        never fails
+        never throws
     {
         return this.x
     }

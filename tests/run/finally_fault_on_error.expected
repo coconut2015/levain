@@ -1,4 +1,0 @@
-cleanup 2
-finally_fault_on_error.lev:18: fault: there is no such element: index 3, length 2
-outer
-exit code 1

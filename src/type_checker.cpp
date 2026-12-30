@@ -2221,9 +2221,9 @@ namespace levain
                     symbol->isTemplate = true;
                     m_program.templates.push_back (symbol);
                     checkAnnotations (node, node->firstChild);
-                    if (symbol->isError)
+                    if (symbol->isException)
                     {
-                        unsupported (getTemplate (node), "a template for errors");
+                        unsupported (getTemplate (node), "a template for exceptions");
                     }
                     return; // it is only a class with its types
                 }
@@ -2337,13 +2337,13 @@ namespace levain
                     bool isLoop = owner->kind == NodeKind::For || owner->kind == NodeKind::Count ||
                                   owner->kind == NodeKind::While;
                     if (node->firstChild != nullptr &&
-                        (name == "error" || name == "singleton" || name == "noAlloc"))
+                        (name == "exception" || name == "singleton" || name == "noAlloc"))
                     {
                         fail (node, "'@" + std::string (name) + "' has no arguments");
                     }
-                    if (name == "error" && owner->kind == NodeKind::Class)
+                    if (name == "exception" && owner->kind == NodeKind::Class)
                     {
-                        owner->symbol->isError = true;
+                        owner->symbol->isException = true;
                     }
                     else if (name == "implements" && owner->kind == NodeKind::Class)
                     {
@@ -2411,9 +2411,10 @@ namespace levain
                               "'" + std::string (argument->lexeme.text) + "' is there twice");
                     }
                 }
-                if (owner->symbol->expectsFault && owner->symbol->expectedError != nullptr)
+                if (owner->symbol->expectsError && owner->symbol->expectedException != nullptr)
                 {
-                    fail (annotation, "a test ends with a fault or with an error, not with both");
+                    fail (annotation,
+                          "a test ends with an error or with an exception, not with both");
                 }
             }
 
@@ -2423,13 +2424,13 @@ namespace levain
                 bool isNamed = argument->kind == NodeKind::Argument;
                 std::string_view name = isNamed ? argument->lexeme.text : "";
                 const Node* value = isNamed ? argument->firstChild : nullptr;
-                if (name == "faults" && value->kind == NodeKind::True)
+                if (name == "errors" && value->kind == NodeKind::True)
                 {
-                    test->expectsFault = true;
+                    test->expectsError = true;
                 }
-                else if (name == "fails")
+                else if (name == "throws")
                 {
-                    test->expectedError = value; // it gets its class when all of them are known
+                    test->expectedException = value; // it gets its class when all of them are known
                 }
                 else if (name == "skip" && value->kind == NodeKind::String &&
                          value->lexeme.text.size () > 2)
@@ -2442,7 +2443,7 @@ namespace levain
                 }
                 else
                 {
-                    fail (argument, "a test can have 'faults: true', 'fails: SomeError', "
+                    fail (argument, "a test can have 'errors: true', 'throws: SomeException', "
                                     "'limit: 10s' and 'skip: \"the reason\"'");
                 }
             }
@@ -2535,9 +2536,11 @@ namespace levain
                     addInterface (symbol, base, node, true);
                     return;
                 }
-                if (base->isError || symbol->isError)
+                if (base->isException || symbol->isException)
                 {
-                    fail (node, "an error cannot inherit from a class, nor a class from an error");
+                    fail (
+                        node,
+                        "an exception cannot inherit from a class, nor a class from an exception");
                 }
                 for (const Symbol* other = base; other != nullptr; other = other->base)
                 {
@@ -2728,9 +2731,9 @@ namespace levain
                 }
                 if (isAfterColon)
                 {
-                    if (symbol->isError)
+                    if (symbol->isException)
                     {
-                        fail (node, "an error is only known by its own class, so write "
+                        fail (node, "an exception is only known by its own class, so write "
                                     "'@implements (" +
                                         interface->name + ")'");
                     }
@@ -3290,9 +3293,10 @@ namespace levain
                 {
                     unsupported (type, "a field with '&' in a class that others inherit from");
                 }
-                if (field->isReference && symbol->isError)
+                if (field->isReference && symbol->isException)
                 {
-                    fail (type, "an error outlives its function, so it cannot refer to an object");
+                    fail (type,
+                          "an exception outlives its function, so it cannot refer to an object");
                 }
             }
 
@@ -3356,9 +3360,9 @@ namespace levain
                                             "' contains itself; use an array for the inner ones");
                 }
                 state = 1;
-                if (symbol->isError && symbol->isOpen)
+                if (symbol->isException && symbol->isOpen)
                 {
-                    fail (symbol->node, "an error has no 'virtual' functions");
+                    fail (symbol->node, "an exception has no 'virtual' functions");
                 }
                 if (symbol->base != nullptr)
                 {
@@ -3404,14 +3408,15 @@ namespace levain
                         fail (field->node, "a field of this type needs '&', since '" +
                                                field->type->name + "' refers to other objects");
                     }
-                    if (symbol->isError && field->type != nullptr && holdsSlices (field->type))
+                    if (symbol->isException && field->type != nullptr && holdsSlices (field->type))
                     {
-                        fail (field->node, "an error outlives the memory of its function, so it "
-                                           "cannot hold " +
-                                               std::string (holdsOpen (field->type)
-                                                                ? "an object that others inherit "
-                                                                  "from"
-                                                                : "an array"));
+                        fail (field->node,
+                              "an exception outlives the memory of its function, so it "
+                              "cannot hold " +
+                                  std::string (holdsOpen (field->type)
+                                                   ? "an object that others inherit "
+                                                     "from"
+                                                   : "an array"));
                     }
                 }
                 requireSmall (symbol->node, symbol->type);
@@ -3730,10 +3735,10 @@ namespace levain
                         fail (function->node, "a test takes no parameters and returns nothing");
                     }
                     requireNoRequires (function->node, "'levain test' calls this");
-                    if (function->expectedError != nullptr)
+                    if (function->expectedException != nullptr)
                     {
-                        Node* error = const_cast<Node*> (function->expectedError);
-                        error->symbol = resolveError (error);
+                        Node* exception = const_cast<Node*> (function->expectedException);
+                        exception->symbol = resolveException (exception);
                     }
                 }
                 if (isNamedMain)
@@ -3934,17 +3939,18 @@ namespace levain
                     m_inEnsures = false;
                     m_scopes.pop_back ();
                 }
-                else if (node->kind == NodeKind::FailsOnly)
+                else if (node->kind == NodeKind::ThrowsOnly)
                 {
                     for (Node* type = node->firstChild; type != nullptr; type = type->next)
                     {
-                        type->symbol = resolveError (type);
+                        type->symbol = resolveException (type);
                     }
                 }
                 else
                 {
                     std::string_view limit = node->lexeme.text;
-                    if (node->firstChild != nullptr || (limit != "fails" && limit != "allocates" && limit != "faults"))
+                    if (node->firstChild != nullptr ||
+                        (limit != "throws" && limit != "allocates" && limit != "errors"))
                     {
                         unsupported (node, "'never " + std::string (limit) + "'");
                     }
@@ -3952,12 +3958,13 @@ namespace levain
             }
 
             Symbol*
-            resolveError (Node* node)
+            resolveException (Node* node)
             {
                 const Type* type = resolveType (node);
-                if (!type->is (TypeKind::Class) || !type->symbol->isError)
+                if (!type->is (TypeKind::Class) || !type->symbol->isException)
                 {
-                    fail (node, "'" + type->name + "' is not an error; mark the class '@error'");
+                    fail (node,
+                          "'" + type->name + "' is not an exception; mark the class '@exception'");
                 }
                 return type->symbol;
             }
@@ -4071,17 +4078,17 @@ namespace levain
                     case NodeKind::Return:
                         checkReturn (node);
                         return true;
-                    case NodeKind::Fail:
+                    case NodeKind::Throw:
                     {
                         if (m_inFinally)
                         {
-                            fail (node, "a 'finally' block cannot let an error escape");
+                            fail (node, "a 'finally' block cannot let an exception escape");
                         }
                         const Type* type = infer (node->firstChild, nullptr);
-                        if (!type->is (TypeKind::Class) || !type->symbol->isError)
+                        if (!type->is (TypeKind::Class) || !type->symbol->isException)
                         {
                             fail (node, "'" + type->name +
-                                            "' is not an error; mark the class '@error'");
+                                            "' is not an exception; mark the class '@exception'");
                         }
                         return true;
                     }
@@ -4285,9 +4292,9 @@ namespace levain
                 {
                     return;
                 }
-                if (symbol->isError)
+                if (symbol->isException)
                 {
-                    fail (symbol->node, "nobody owns an error, so it cannot be 'Closeable'");
+                    fail (symbol->node, "nobody owns an exception, so it cannot be 'Closeable'");
                 }
                 std::vector<const Symbol*> others (symbol->open.begin (), symbol->open.end ());
                 if (symbol->base != nullptr)
@@ -4612,7 +4619,7 @@ namespace levain
                 {
                     return;
                 }
-                requireLiteralInError (target, value);
+                requireLiteralInException (target, value);
                 if (holdsSlices (type) && root->isMutable && !isFresh (value))
                 {
                     fail (value,
@@ -4669,9 +4676,9 @@ namespace levain
                 }
             }
 
-            /** Whether a place is inside an error, also if a loop has another name for it. */
+            /** Whether a place is inside an exception, also if a loop has another name for it. */
             static bool
-            isInError (const Node* place)
+            isInException (const Node* place)
             {
                 while (true)
                 {
@@ -4683,7 +4690,7 @@ namespace levain
                             return false;
                         }
                         const Type* type = place->type;
-                        if (type->is (TypeKind::Class) && type->symbol->isError)
+                        if (type->is (TypeKind::Class) && type->symbol->isException)
                         {
                             return true;
                         }
@@ -4704,21 +4711,22 @@ namespace levain
                     }
                     const Type* type = place->type;
                     type = type->is (TypeKind::Optional) ? type->element : type;
-                    if (type->is (TypeKind::Class) && type->symbol->isError)
+                    if (type->is (TypeKind::Class) && type->symbol->isException)
                     {
                         return true;
                     }
                 }
             }
 
-            /** Checks that a part of an error only gets text that is never released. */
+            /** Checks that a part of an exception only gets text that is never released. */
             void
-            requireLiteralInError (const Node* target, const Node* value)
+            requireLiteralInException (const Node* target, const Node* value)
             {
-                if (isInError (target) && regionOf (value) != STATIC_REGION)
+                if (isInException (target) && regionOf (value) != STATIC_REGION)
                 {
-                    fail (value, "an error outlives the memory of its function, so its text has "
-                                 "to be a literal");
+                    fail (value,
+                          "an exception outlives the memory of its function, so its text has "
+                          "to be a literal");
                 }
             }
 
@@ -4917,10 +4925,10 @@ namespace levain
                 for (const Handed& handed : m_handed)
                 {
                     const Symbol* owner = handed.owner;
-                    if (handed.parameter->keepsMemory && isInError (handed.value))
+                    if (handed.parameter->keepsMemory && isInException (handed.value))
                     {
                         report (handed.value, "'" + handed.function->name +
-                                                  "' can put a new text here, and an error "
+                                                  "' can put a new text here, and an exception "
                                                   "outlives the memory of its function");
                         continue;
                     }
@@ -5493,20 +5501,23 @@ namespace levain
                         }
                         continue;
                     }
-                    Node* error = child->firstChild;
-                    error->symbol = resolveError (error);
-                    if (!caught.insert (error->symbol).second)
+                    Node* exception = child->firstChild;
+                    exception->symbol = resolveException (exception);
+                    if (!caught.insert (exception->symbol).second)
                     {
-                        fail (error, "'" + error->symbol->name + "' is already caught above");
+                        fail (exception,
+                              "'" + exception->symbol->name + "' is already caught above");
                     }
                     m_scopes.emplace_back ();
                     if (!child->lexeme.text.empty ())
                     {
                         attempt (
                             [&]
-                            { addVariable (child, error->symbol->type, false, STATIC_REGION); });
+                            {
+                                addVariable (child, exception->symbol->type, false, STATIC_REGION);
+                            });
                     }
-                    Node* handler = error->next;
+                    Node* handler = exception->next;
                     ends = checkBlock (handler, handler->firstChild) && ends;
                     m_scopes.pop_back ();
                 }
@@ -7297,10 +7308,10 @@ namespace levain
                         requireNoAlias (value, parameter->type);
                         requireCopy (value, false);
                         requireNoSlice (value);
-                        if (node->symbol->isError && holdsPointers (parameter->type) &&
+                        if (node->symbol->isException && holdsPointers (parameter->type) &&
                             regionOf (value) != STATIC_REGION)
                         {
-                            fail (value, "an error outlives the memory of its function, so its "
+                            fail (value, "an exception outlives the memory of its function, so its "
                                          "text has to be a literal");
                         }
                     }
@@ -7764,7 +7775,7 @@ namespace levain
                 }
                 if (holdsPointers (element))
                 {
-                    requireLiteralInError (slice, value);
+                    requireLiteralInException (slice, value);
                     requireOutlives (value, slice, element);
                 }
             }

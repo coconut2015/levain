@@ -2,7 +2,7 @@
 interface Labeled
 {
     void setLabel (const String label)
-        never fails
+        never throws
 }
 
 class Box : Labeled

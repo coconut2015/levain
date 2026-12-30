@@ -9,13 +9,13 @@ public class Box : Inner
 
     /// Nobody else could name its type.
     public static const int64 measure (const Inner inner)
-        never fails
+        never throws
     {
         return inner.getSize ()
     }
 
     public static Inner make ()
-        never fails
+        never throws
     {
         return Box ()
     }

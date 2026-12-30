@@ -6,5 +6,5 @@ public interface MutableIterable
 {
     /// An iterator that is in front of the first element.
     MutableIterator<T> getMutableIterator ()
-        never fails
+        never throws
 }

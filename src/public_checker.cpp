@@ -465,11 +465,11 @@ namespace levain
                         }
                     }
                 }
-                for (const auto& [error, way] : function->errors)
+                for (const auto& [exception, way] : function->exceptions)
                 {
-                    if (error != m_program.anyError && !isPublic (error))
+                    if (exception != m_program.anyException && !isPublic (exception))
                     {
-                        report (function->node, "this is public and can fail with '" + error->name +
+                        report (function->node, "this is public and can throw '" + exception->name +
                                                     "', which is not public" +
                                                     (way.empty () ? "" : "; it comes from " + way));
                     }
@@ -489,16 +489,16 @@ namespace levain
                 const Node* contracts = writer->node->firstChild->next->next->next;
                 for (const Node* node = contracts->firstChild; node != nullptr; node = node->next)
                 {
-                    if (node->kind == NodeKind::FailsOnly)
+                    if (node->kind == NodeKind::ThrowsOnly)
                     {
-                        for (const Node* error = node->firstChild; error != nullptr;
-                             error = error->next)
+                        for (const Node* exception = node->firstChild; exception != nullptr;
+                             exception = exception->next)
                         {
-                            if (!isPublic (error->symbol) &&
-                                function->errors.count (error->symbol) == 0)
+                            if (!isPublic (exception->symbol) &&
+                                function->exceptions.count (exception->symbol) == 0)
                             {
-                                report (error, "'" + error->symbol->name +
-                                                   "' is not public, and this function is");
+                                report (exception, "'" + exception->symbol->name +
+                                                       "' is not public, and this function is");
                             }
                         }
                     }

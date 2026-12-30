@@ -3,7 +3,7 @@ class Base
     int64 x
 
     virtual void next ()
-        never fails
+        never throws
         ensures this.x == old (this).x + 1
     {
         this.x += 1

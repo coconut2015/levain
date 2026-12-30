@@ -108,7 +108,7 @@ class Holder
     }
 }
 
-@error
+@exception
 class Failed
 {
     const int64 code
@@ -322,7 +322,7 @@ class Names
             try
             {
                 bank.count = 3
-                try Names.mayFail (i)
+                try Names.mayThrow (i)
                 break
             }
             catch (const Failed failed)
@@ -332,11 +332,11 @@ class Names
         }
     }
 
-    static void mayFail (const int64 code)
+    static void mayThrow (const int64 code)
     {
         if (code == 7)
         {
-            fail Failed (code)
+            throw Failed (code)
         }
     }
 

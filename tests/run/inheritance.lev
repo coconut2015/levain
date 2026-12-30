@@ -1,5 +1,5 @@
-@error
-class PaintError
+@exception
+class PaintException
 {
     const int64 code
 }
@@ -12,13 +12,13 @@ class Widget
 
     /// The text that shows it.
     virtual const String getText () const = 0
-        fails only PaintError
+        throws only PaintException
         ensures result.byteLength > 0
 
     virtual const int64 getArea () const
         requires this.width >= 0
         requires this.width < 1000
-        never fails
+        never throws
         ensures result >= 0
     {
         return this.width
@@ -26,7 +26,7 @@ class Widget
 
     virtual void grow (const int64 by)
         requires by >= 0 and by < 1000
-        never fails
+        never throws
     {
         this.width = by
     }
@@ -45,7 +45,7 @@ class Label : Widget
     {
         if (this.id == 3)
         {
-            fail PaintError (code: 42)
+            throw PaintException (code: 42)
         }
         return this.text
     }
@@ -92,9 +92,9 @@ class Main
             const String text = try widget.getText ()
             print (text)
         }
-        catch (const PaintError error)
+        catch (const PaintException exception)
         {
-            print (error.code)
+            print (exception.code)
         }
         print (widget.getId ())
     }

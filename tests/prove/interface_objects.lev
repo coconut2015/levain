@@ -3,12 +3,12 @@ interface Counter
 {
     const int64 getCount () const
         ensures result >= 0
-        never fails
+        never throws
 
     void add (const int64 count)
         requires count > 0 and count < 10
         ensures this.getCount () >= 0
-        never fails
+        never throws
 }
 
 class Fixed : Counter

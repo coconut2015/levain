@@ -37,11 +37,11 @@ public class Account
         requires other.getBalance () <= MAX_BALANCE - amount
         ensures  this.getBalance () == old (this.getBalance ()) - amount
         ensures  other.getBalance () == old (other.getBalance ()) + amount
-        fails only TooLittle
+        throws only TooLittle
     {
         if (amount > this.balance)
         {
-            fail TooLittle (missing: amount - this.balance)
+            throw TooLittle (missing: amount - this.balance)
         }
         this.balance -= amount
         other.balance += amount
@@ -53,7 +53,7 @@ public class Account
 try ada.transferTo (&bob, 30)
 ```
 
-`try` is there since the call can fail, as today.
+`try` is there since the call can throw, as today.
 
 ## 1. Style
 
@@ -136,7 +136,7 @@ changed. A character can have several bytes.
 - `String.concat (a, b)` in place of `a + b`, since it allocates memory.
 - `\n`, `\t`, `\"`, `\\` and `\u{e9}`. Any other escape is an error. (Today its backslash is lost.)
 - The conversions are functions with the encoding in their name, such as `try String.fromUtf8 (bytes)` and
-  `try String.fromUtf16LittleEndian (bytes)`, from a `uint8[]`. They raise an error if the bytes are not
+  `try String.fromUtf16LittleEndian (bytes)`, from a `uint8[]`. They throw an exception if the bytes are not
   valid, and never put another character in their place. `text.toUtf16LittleEndian ()` goes the other way.
 
 #### Characters
@@ -153,11 +153,11 @@ for (const char c in text.chars ())
 
 - **`text.chars ()` does not convert the text to UTF-32.** It gives an iterator, which is only the text and a
   position. `next ()` reads the 1 to 4 bytes of one character and moves on, like `iconv`. It allocates
-  nothing, and since the text is valid, there is no error to handle.
+  nothing, and since the text is valid, there is no exception to handle.
 - `'A'` fits its place, as the number 5 does. Where a `char` is expected, it can be any character. Where a
   `uint8` is expected, it has to be ASCII: `text[0] == 'A'` is right, and `text[0] == 'é'` is an error.
 - `==` and `!=` compare two characters, and `<` is only for numbers, as for texts: `uint32 (a) < uint32 (b)`.
-- `char (x)` for a number is a fault if there is no such character, as for the halves of a pair in UTF-16. So each
+- `char (x)` for a number is an error if there is no such character, as for the halves of a pair in UTF-16. So each
   `char` can be put into a `String`. `uint32 (c)` gives the number.
 - UTF-8 and UTF-16 are built in. Other encodings come with a library, which can use `iconv`. It also has to
   handle input in pieces, where a character can be cut in half.
@@ -272,7 +272,7 @@ does not need it, since `const` says everything there.
   so `Payment.pay (from: &bank.accountAt (i), to: &bank.accountAt (j), amount: 5)` is an error: `i` and
   `j` can be equal. The compiler goes by the variable, `bank`, so this also works for a library without
   source.
-- For now, a method with `Account&` only hands out the part. It changes nothing itself, and cannot print or fail, so
+- For now, a method with `Account&` only hands out the part. It changes nothing itself, and cannot print or throw, so
   the order in which a statement does things never matters.
 - A method with `Account&` is not `const`, since its caller can change the object. After the statement the
   prover forgets what it knew about `bank`, except for what is proved to be another part.
@@ -297,7 +297,7 @@ the compiler knows for each name that is no copy which variables it refers to.
   cannot go away. This is passed on: if `first` comes from `iter`, and `iter` refers to `queue`, then `first` refers to
   `queue`, also when `iter` is not used any more.
 - **An object with such a field is only made new**, and is a local variable or a result. It cannot be put into an
-  object, an array or an error that exists already. So a function can never keep what it was given, except by
+  object, an array or an exception that exists already. So a function can never keep what it was given, except by
   `copy`, and its result says what it refers to.
 - Nothing can refer to an object that has no name, as in `const Account a = Bank.load ("db").accountAt (3)`. The
   bank would be gone at the end of the line, so this is an error.
@@ -366,7 +366,7 @@ are from C++ and Java.
 
 - The three `remove` functions for one element give it back, and `indexOf` gives an `int64?`.
 - `from` is the first index, and `to` the one after the last, as in the header of a `for`.
-- An index that does not exist, or a `removeLast ()` on an empty array, is a fault unless it is proved that it cannot
+- An index that does not exist, or a `removeLast ()` on an empty array, is an error unless it is proved that it cannot
   happen. The prover knows the new length after each of them, and the elements where that is simple.
 - `slice` gives a `const T[]&`, with the rules for a reference: the array cannot change while the slice is still used.
   So the pointers that are wrong after a `push_back` in C++ do not exist here.
@@ -380,7 +380,7 @@ are from C++ and Java.
   neither less nor greater, as an `int64?` like `indexOf`.
 - `insert`, `removeRange` and `resize` need the names of their arguments. `swap (i, j)` does not, since the order does not
   matter.
-- `truncate (length)` is a fault if the array is shorter already, since `resize` is there to make it longer.
+- `truncate (length)` is an error if the array is shorter already, since `resize` is there to make it longer.
 - A function that takes out an element is a statement or the whole value of one, as any call that changes something.
 
 **Decided: `values.reserve (count)`** makes room for `count` elements in total, as in C++ and not in addition, as in
@@ -392,7 +392,7 @@ found.reserve (limit / 2)
 ```
 
 - It is only about speed. The length and the elements stay the same, and `append` may still go past `count`.
-- It does nothing if there is room already. A negative `count` is a fault.
+- It does nothing if there is room already. A negative `count` is an error.
 - It counts as allocating, for `never allocates` and `@noAlloc`. An `append` after it does too, since the
   compiler does not keep track of the room.
 - Without it, a full array doubles its room, starting with 8 elements, or grows in place if it can.
@@ -432,14 +432,14 @@ if (found.length < found.maxLength)
 - **All of the room is made at once**, so `append` never allocates and never moves an element. It can be used where
   memory is not allowed, unlike an `append` after `reserve`. The cost is that the memory is taken even if few
   elements come, so a large cap that is only for safety is better checked with the length of a `T[]`.
-- **Going over the cap is a fault**, unless it is proved that it cannot happen, as with the `if` above. If a full array
+- **Going over the cap is an error**, unless it is proved that it cannot happen, as with the `if` above. If a full array
   is normal, the program tests for it.
 - **`found.setMaxLength (count)`** changes the cap later. A larger one allocates and can move the elements. One below
-  the length is a fault, since it would lose elements. An `int64[max] found = []` starts with a cap of 0. With elements
+  the length is an error, since it would lose elements. An `int64[max] found = []` starts with a cap of 0. With elements
   in it, the cap is their number.
 - The cap stays with the array, so a function that takes a `T[max]` can ask for `maxLength`. `levain facts` shows which
   functions can change it.
-- **It is a type of its own.** If each `T[]` could have a cap, each `append` could be a fault. There is no silent
+- **It is a type of its own.** If each `T[]` could have a cap, each `append` could be an error. There is no silent
   change from one to the other: `array (max: limit)` and `appendAll` copy the elements.
 - It can do all that a `T[]` can, except `reserve` and `shrinkToFit`, which `setMaxLength` replaces.
 
@@ -501,8 +501,8 @@ So the base class sets its own fields, also those that are private in another mo
 - **In a constructor of a class with `virtual` functions, `this` is only used for its fields.** It cannot be passed
   on, and none of its functions can be called, also not through others. The class that inherits has not set its
   own fields yet. In C++ this calls the function of the wrong class.
-- If a constructor raises an error, the fields that are made already and have a `close ()` are closed.
-- A constructor can have contracts and raise errors: `File file = try File ("data.txt")`.
+- If a constructor throws an exception, the fields that are made already and have a `close ()` are closed.
+- A constructor can have contracts and throw exceptions: `File file = try File ("data.txt")`.
 - **A class without a constructor** is made with all of its fields by name: `Account (id: 1, balance: 100)`. A
   missing one is an error. Only code that can see all of the fields can do that.
 - A static function such as `File.open` can make objects too, where a name says more.
@@ -519,7 +519,7 @@ called by itself at the end of the block that the object belongs to:
 }
 ```
 
-`file` is closed at the last brace, also after an error, a `return` or a `break`. Several objects are closed
+`file` is closed at the last brace, also after an exception, a `return` or a `break`. Several objects are closed
 in the reverse order, as in C++.
 
 **Decided:** `close ()` can also be called by hand, and more than once. If the object is closed already, it does
@@ -531,10 +531,10 @@ nothing. The class has its own flag for that, so an object can also be opened ag
 public interface Closeable
 {
     const bool isClosed () const
-        never fails
+        never throws
 
     void close ()
-        never fails
+        never throws
         ensures this.isClosed ()
 }
 ```
@@ -569,7 +569,7 @@ public class File : Closeable
 - **The end of the block always calls `close ()`**, whatever happened before, unless the object was handed
   over with `return`. So a file that was closed and opened again is closed too. The compiler has no flag of its
   own, which would miss that.
-- A function that needs an open file has `requires not this.isClosed ()`, so using a closed one is a fault, or
+- A function that needs an open file has `requires not this.isClosed ()`, so using a closed one is an error, or
   proved to be impossible.
 - **Each object has one owner.** It cannot be copied, since each copy would close the same file, and its
   variable cannot get another object. It can be passed to a function, and stays with its owner.
@@ -583,7 +583,7 @@ public class File : Closeable
   in the block of `file`. The name is gone then. `Holder (file: File.open (path))` is an error, since nobody would
   close the file if a later argument fails.
 - The arrays of such an object are its own, as for a class with `virtual` functions, and a result needs a name.
-- `close ()` cannot fail, since nobody could catch the error. What can fail comes before, such as
+- `close ()` cannot throw, since nobody could catch the exception. What can throw comes before, such as
   `try file.flush ()`.
 
 ### Singletons
@@ -623,12 +623,12 @@ written, since the writes can change their order. Here the compiler writes this 
   *acquire* read. Who sees the object sees all that was written into it before.
 - One thread makes it, and the others wait. Once it is there, a call needs no lock.
 - An object gets all of its fields at once, so there is no constructor that could hand out one that is not finished.
-- If making it raises an error, nothing is published. The caller gets the error, and the next call tries again.
+- If making it throws an exception, nothing is published. The caller gets the exception, and the next call tries again.
 
 **Decided: singletons are closed when the program ends**, in the reverse order in which they were finished. So one that
 used another while it was made is closed before that one.
 
-- First `main` ends, also with an error, and all threads. Then the singletons are closed, and at last the global
+- First `main` ends, also with an exception, and all threads. Then the singletons are closed, and at last the global
   context is released. So memory alone needs no `close ()`.
 - The compiler adds a singleton that is `Closeable` to a list when it is finished, before others can see it. One that
   could not be made is never in it. The place in the list is there from the start, so this cannot fail.
@@ -640,8 +640,8 @@ used another while it was made is closed before that one.
 `Database` was made would be closed first, and could not be used in `Database.close ()`. The compiler knows what a
 `close ()` uses, also through other functions. So no singleton is made while the program ends.
 
-It is an error if a `close ()` uses its own singleton, or two of them use each other. If making the `Log` can fail, making the
-`Database` can fail too. There is one list for now, and one for each library comes with the libraries in step 9.
+It is an error if a `close ()` uses its own singleton, or two of them use each other. If making the `Log` can throw, making the
+`Database` can throw too. There is one list for now, and one for each library comes with the libraries in step 9.
 
 **Decided:** the rules for using one:
 
@@ -656,8 +656,8 @@ It is an error if a `close ()` uses its own singleton, or two of them use each o
 - The prover knows nothing about the values that others left in it. The function has no `requires` or `ensures`, and
   contracts of others cannot use a singleton: a contract can be left out of a build, and then the object would be made
   at another moment.
-- **One that can change cannot fail while it is made.** Its uses are parts of other statements, where nobody could
-  catch the error. A `const` one can: `const Settings settings = try Settings.getSettings ()`.
+- **One that can change cannot throw while it is made.** Its uses are parts of other statements, where nobody could
+  catch the exception. A `const` one can: `const Settings settings = try Settings.getSettings ()`.
 - `promote` puts a text or an array into the global context when a singleton keeps it, also outside of `@context`.
 - **Making one cannot change another one.** Any use can be the first, also in the middle of an expression, where nobody
   would expect a change of something else. It can look at others. A function of its own can fill a list of others.
@@ -700,7 +700,7 @@ public class Widget
     }
 
     public virtual void draw (Canvas canvas) const = 0
-        never fails
+        never throws
 }
 ```
 
@@ -728,11 +728,11 @@ for (const Widget widget in widgets)
 - If the base class is not public, its public functions still belong to `Button` for others, as if they were
   written there. So `button.getWidth ()` works, and nothing shows where it comes from.
 - **`override` is mandatory**, and only a `virtual` function can be replaced.
-- **An override keeps the contract of the base class.** It cannot require more, promise less, raise other
-  errors or change more. Here `draw` of a `Label` is an error if `drawText` can fail.
+- **An override keeps the contract of the base class.** It cannot require more, promise less, throw other
+  exceptions or change more. Here `draw` of a `Label` is an error if `drawText` can throw.
 - **For a virtual call, only the written contract counts.** What the compiler finds out about one body does
-  not hold for the others, and other modules can add more. So without `never fails` or `fails only`, a virtual
-  function counts as one that can raise any error. The same holds for what it changes.
+  not hold for the others, and other modules can add more. So without `never throws` or `throws only`, a virtual
+  function counts as one that can throw any exception. The same holds for what it changes.
 - What `Button` inherits from a class that is not public has to be written with public names only, also in its
   contracts.
 - A `Label` can be passed where a `Widget` is expected. This is no conversion: it stays the same object.
@@ -770,7 +770,7 @@ without `const` for a new value, and that is right for `int64` too.
 |---|---|
 | Only changes something | `void add (const T item)` |
 | There can be no answer, and that is normal | `const int64? find (...)` |
-| It could not do its work | raises an error, and the call has `try` |
+| It could not do its work | throws an exception, and the call has `try` |
 | Several values | a class with names |
 
 A result that is not used is an error, as today. `discard queue.removeFirst ()` says that this is meant.
@@ -807,7 +807,7 @@ try
 {
     Door.admit (17)
 }
-catch (const TooYoung error)
+catch (const TooYoung exception)
 {
     ...
 }
@@ -843,7 +843,7 @@ for (int64 i = 0; i < values.length; ++i)
 ```
 
 It means the same as in C++: the condition is tested before each round, so a loop whose body appends to
-`values` gets longer. Today the end is worked out once. As everywhere, `i++` is a fault if it overflows.
+`values` gets longer. Today the end is worked out once. As everywhere, `i++` is an error if it overflows.
 
 **Decided: `for (const int64 value in values)`** goes through the elements. It has `in` where C++ and Java have
 `:`, since that is clearer. A class needs the interface `Iterable` or `Iterator` for it, which is in section 9.
@@ -877,7 +877,7 @@ work out which change comes first. The header of a `for` is the one place with t
 
 `++i` and `i++` are both fine and do exactly the same, since neither has a value. So are `--i` and `i--`.
 
-**Decided: a statement has one effect.** A call that changes something, prints or can fail is a statement of
+**Decided: a statement has one effect.** A call that changes something, prints or can throw is a statement of
 its own, or the whole right side of an assignment. This holds for methods too:
 
 ```
@@ -890,11 +890,11 @@ const int64 result = Math.max (a: first, b: second)
 - So each end of a line is a sequence point, and there is never more than one effect between two of them.
 - The same call can stand after `return`.
 - `values[0] = values.removeFirst ()` is an error, since the right side changes what the left side is in.
-- Everything else in an expression is evaluated from left to right. That only shows if it faults, as in `a[0]
+- Everything else in an expression is evaluated from left to right. That only shows if there is an error, as in `a[0]
   / b[0]`, or if memory runs out. Allocating is no effect, so `String.concat` can stand inside of others.
   Names of arguments make no difference, since they are in the order of the parameters.
 - A method such as `accountAt`, which hands out an `Account&`, can be used inside of a statement, as long as
-  its own body changes nothing, prints nothing and cannot fail.
+  its own body changes nothing, prints nothing and cannot throw.
 
 **Decided:**
 
@@ -920,7 +920,7 @@ while (i < values.length)
 `invariant`. Today this loop needs `invariant 0 <= i`, since the prover forgets everything about a variable
 that the loop changes.
 
-- It is safe because an overflow is a fault: `i` cannot wrap around to a negative number.
+- It is safe because an overflow is an error: `i` cannot wrap around to a negative number.
 - It is for integers only. Adding 1 to a large `float64` can leave it as it was, and NaN is not above anything.
 - It is for steps that are fixed positive numbers, such as `++i` and `i += 2`. If anything else in the loop can
   change `i`, such as `i = j` or a call with `&i`, or if it goes both up and down, the prover assumes
@@ -962,7 +962,7 @@ today: it may run forever.
   changes by itself, does not count.
 - Everything in its body ends too.
 
-It can still end with a fault, as `i <= MAX` does when `i` goes over the highest number. So "cannot fault" in
+It can still end with an error, as `i <= MAX` does when `i` goes over the highest number. So "no error" in
 section 8 is a question of its own.
 
 ### switch
@@ -1073,16 +1073,16 @@ Most of this table is so today. `a` and `b` are the two sides:
 
 | Case | Levain | C++ |
 |---|---|---|
-| `int8`: 100 + 100, or 100 * 100 | fault | 200 and 10000, as `int` |
+| `int8`: 100 + 100, or 100 * 100 | error | 200 and 10000, as `int` |
 | `int8.wrappingAdd (100, 100)` | -56 | a cast of the `int` |
 | `int32 (a) * int32 (b)` for two `int8` | 10000 | the same |
-| `uint8`: 0 - 1 | fault | -1, as `int` |
-| `int32` or `int64` that overflows | fault | undefined |
-| `uint32` or `uint64` that overflows | fault | wraps around |
+| `uint8`: 0 - 1 | error | -1, as `int` |
+| `int32` or `int64` that overflows | error | undefined |
+| `uint32` or `uint64` that overflows | error | wraps around |
 | `int8` + `int16`, or `int32` + `uint32` | error | converted. `-1 < 1u` is false |
-| Integer division by 0 | fault | undefined |
+| Integer division by 0 | error | undefined |
 | `-7 / 2` and `-7 % 3` | -3 and -1 | the same |
-| `int8`: -128 / -1 | fault | 128, as `int` |
+| `int8`: -128 / -1 | error | 128, as `int` |
 | `int8`: -128 % -1 | 0 | the same. For `int32` and `int64` it is undefined |
 | `float32` + `float32` | `float32`, rounded once | the same on most platforms |
 | `x * 0.1` for a `float32 x` | `float32`: the number fits its place | `double` |
@@ -1091,7 +1091,7 @@ Most of this table is so today. `a` and `b` are the two sides:
 | `float32 (x)` for a `float64 x` | rounded to the nearest | the same |
 | `float64 (x)` for an `int64 x` over 2^53 | rounded to the nearest | the same |
 | `int64 (x)` for a `float64 x` | drops what is after the point: 2.75 is 2 | the same |
-| `int8 (x)` for a `float64 x` of 300.0 | fault | undefined |
+| `int8 (x)` for a `float64 x` of 300.0 | error | undefined |
 
 - **Floating point gives the same result everywhere.** The compiler never does two steps in one, such as
   `a * b + c` with one rounding, and never changes the order of a sum. Both can be asked for: a function such as
@@ -1118,8 +1118,8 @@ Most of this table is so today. `a` and `b` are the two sides:
 | `a & b` with two types | an error, since there are no implicit conversions |
 | Type of `n` | any integer |
 | `n` is 0 | `a` |
-| `n` is negative, or the width of `a` or more, as in `x << 64` | a fault. In C++ it is undefined |
-| `a << n` | bits that do not fit are dropped, and it is no fault: `x << 63` is `MIN` for 1 and for 3 |
+| `n` is negative, or the width of `a` or more, as in `x << 64` | an error. In C++ it is undefined |
+| `a << n` | bits that do not fit are dropped, and it is no error: `x << 63` is `MIN` for 1 and for 3 |
 | `uint8 (200) << 1` | 144, since it stays a `uint8`. In C++ it is 400 |
 | `~uint8 (0)` | 255. In C++ it is -1 |
 | `a >> n`, unsigned | filled with 0 |
@@ -1127,8 +1127,8 @@ Most of this table is so today. `a` and `b` are the two sides:
 | `-1 >> 63` and `MIN >> 63` | -1 |
 | `x & 15` | from 0 to 15, also if `x` is negative. The prover knows this |
 
-- **Only the bit operations drop bits.** Arithmetic next to them is a fault if it overflows, as everywhere. So
-  `x & (-x)` is a fault for `MIN`, since `-MIN` does not fit. `x & int64.wrappingSub (0, x)` works for each
+- **Only the bit operations drop bits.** Arithmetic next to them is an error if it overflows, as everywhere. So
+  `x & (-x)` is an error for `MIN`, since `-MIN` does not fit. `x & int64.wrappingSub (0, x)` works for each
   value.
 - Mixed with other operators they need parentheses: `(a & b) == c`. In C++, `a & b == c` means
   `a & (b == c)`.
@@ -1141,7 +1141,7 @@ lowest bits. `int64 (x)` converts and checks, as today.
 
 ## 8. Contracts
 
-As today: `requires`, `ensures`, `invariant`, `fails only`, `never fails`, `never faults`, `forall` and
+As today: `requires`, `ensures`, `invariant`, `throws only`, `never throws`, `never errors`, `forall` and
 `exists`.
 
 **Decided:** `forall` and `exists` have the same form as `for`:
@@ -1162,15 +1162,15 @@ which fields a function changes.
 
 **Decided:** `changes only this.balance, other.balance` is a limit on that. It is never needed.
 
-An `ensures` is about a normal return. After an error that was caught, only what always holds is known,
-and what the function can have changed before the error has to be taken as changed.
+An `ensures` is about a normal return. After an exception that was caught, only what always holds is known,
+and what the function can have changed before the exception has to be taken as changed.
 
 ### When the compiler may leave out or repeat something
 
 A program does the same with and without proofs. So an expression is only left out or evaluated once
 more if all of this is known about it, and about everything that it calls:
 
-- it cannot fault or raise an error there
+- it cannot end with an error or an exception there
 - it changes nothing and prints nothing
 - it allocates nothing, since that counts for the limit of a context
 - it ends
@@ -1265,7 +1265,7 @@ This is done, except in contracts. What follows from it:
   whether the lambda sees the old or the new value.
 - Its body knows nothing about the values around it, since it is proved like a function.
 - It cannot change a singleton, since that is around it too.
-- It cannot fail with an error. The function that calls it would have to write `try` for some lambdas, and not for others.
+- It cannot throw an exception. The function that calls it would have to write `try` for some lambdas, and not for others.
 - `less (a, b)` has no names for its arguments, since the type has none.
 - A `virtual` function takes no functions, since nobody knows which ones it would get.
 
@@ -1285,10 +1285,10 @@ template <T>
 public interface Iterator
 {
     const bool hasNext () const
-        never fails
+        never throws
 
     const T& next ()
-        never fails
+        never throws
         requires this.hasNext ()
 }
 ```
@@ -1298,7 +1298,7 @@ template <T>
 public interface Iterable
 {
     Iterator<T> getReadIterator () const
-        never fails
+        never throws
 }
 ```
 
@@ -1354,7 +1354,7 @@ for (const Clickable item in items)
 - For a call through the interface, the rules of virtual functions in section 4 hold: the prover uses only the
   written contract, and an object is never cut off.
 - If a class only has `@implements` and is used as a `Clickable`, the error says to write it after the `:`.
-- An error class cannot have one after the `:`, since an error is only caught by its own class.
+- An exception class cannot have one after the `:`, since an exception is only caught by its own class.
 - If a function of an interface returns another interface, the result in such a class needs that one after its `:` too.
 
 ### Iterators
@@ -1461,8 +1461,8 @@ written is a design of its own.
 
 - **A `static const` is computed by the compiler**, and can call functions. If that is not possible, it
   is an error. A function needs no mark for it.
-- The result is exactly that of the running program, also for `float64`. A fault is an error of the
-  compiler. There is a limit of steps, so that it ends.
+- The result is exactly that of the running program, also for `float64`. If a check does not hold, the
+  compiler reports it. There is a limit of steps, so that it ends.
 - A `const` inside a function is an ordinary value that does not change.
 
 `if const (SIZE <= 8)` decides when compiling, and only the branch that is taken is checked and proved.
@@ -1524,7 +1524,7 @@ for const (const Function function in type.functions)
 
 | What reflection would do | What it would break |
 |---|---|
-| Call a function by a name in a text | Which errors a call can raise, what it changes, and whether its `requires` holds would be unknown. The prover would have to give up at each such call, and `levain query callers` would miss it. |
+| Call a function by a name in a text | Which exceptions a call can throw, what it changes, and whether its `requires` holds would be unknown. The prover would have to give up at each such call, and `levain query callers` would miss it. |
 | Change a field by its name | `const`, one owner for arrays that change, and the proofs, which treat objects as plain values |
 | See what is private | `public`, and with it the promise that a private change checks no other module again |
 | Keep names and types in the executable | A cost for programs that never use it |
@@ -1574,7 +1574,7 @@ public class Calculator
 `visited`. The others belong to a type, such as `String.concat`, `values.append`, `values.reserve` and
 `int64.wrappingAdd`. `memory_used ()` becomes `Memory.used ()`.
 
-Annotations of the language are lower case: `@context (limit: 64MB)`, `@test`, `@error`, `@noAlloc`,
+Annotations of the language are lower case: `@context (limit: 64MB)`, `@test`, `@exception`, `@noAlloc`,
 `@unproven ("reason")`.
 
 ### The module `system`
@@ -1599,7 +1599,7 @@ A prototype of this grammar for Bison has no conflicts. It has types first, `T[]
 arguments, annotations, enums, inheritance, interfaces, `for const`, and the `for` of C++, also in
 `forall`. It works because the letters of a name tell types from values.
 
-It does not have contracts such as `fails only` and `invariant`, or where a line can be broken. CookCC
+It does not have contracts such as `throws only` and `invariant`, or where a line can be broken. CookCC
 has its own tables, so its parser has to show it again before any program is changed.
 
 ## Not designed yet
@@ -1646,7 +1646,7 @@ has its own tables, so its parser has to show it again before any program is cha
    parentheses, text. One pull request, since each program is written again. A small tool does most of
    it, and the programs have to give the same output before and after.
 2. **Facts in place of bodies** (done), which is step 2 of [modules.md](modules.md): what a function changes, also before
-   an error, and what its result refers to. The next step needs them, and modules only write them down.
+   an exception, and what its result refers to. The next step needs them, and modules only write them down.
 3. **Passing without copies** (done), handing out a part of an object, and referring to one
 4. **Freeing single objects** (done), by counting references. It builds on the rules of step 3 about what refers to what.
 5. **`?:`, bit operations, arithmetic, `enum` and `switch`** (done), and what arrays can do, with `T[max]`. What takes a

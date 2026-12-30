@@ -1,2 +1,2 @@
-order_arguments.lev:11: fault: there is no such element: index 0, length 0
+order_arguments.lev:11: error: there is no such element: index 0, length 0
 exit code 1

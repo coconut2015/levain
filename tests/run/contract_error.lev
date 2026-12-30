@@ -1,0 +1,15 @@
+class ContractError
+{
+    static const int64 half (const int64 value)
+        requires value % 2 == 0
+        ensures result * 2 == value
+    {
+        return value / 2
+    }
+
+    static void main ()
+    {
+        print (ContractError.half (10))
+        print (ContractError.half (7))
+    }
+}

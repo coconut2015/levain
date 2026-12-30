@@ -35,7 +35,7 @@ KINDS = {
     'BASIC': Keyword.Type, 'VOID': Keyword.Type, 'ASM': Name.Decorator,
     'TRUE': Keyword.Constant, 'FALSE': Keyword.Constant, 'NULL_VALUE': Keyword.Constant,
 }
-for contract in ('REQUIRES', 'ENSURES', 'INVARIANT', 'FAILS', 'ONLY', 'NEVER', 'FORALL', 'EXISTS'):
+for contract in ('REQUIRES', 'ENSURES', 'INVARIANT', 'THROWS', 'ONLY', 'NEVER', 'FORALL', 'EXISTS'):
     KINDS[contract] = Keyword.Declaration
 
 

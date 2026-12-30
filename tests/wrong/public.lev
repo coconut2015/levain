@@ -1,5 +1,5 @@
 /// What is public only speaks of what is public.
-@error
+@exception
 class Problem
 {
 }
@@ -55,7 +55,7 @@ public class Public
 
     public static void stops ()
     {
-        fail Problem ()
+        throw Problem ()
     }
 
     public static void stopsLater ()
@@ -64,13 +64,13 @@ public class Public
     }
 
     public static void promises ()
-        fails only Problem
+        throws only Problem
     {
     }
 
     /// The body can use everything, and so can what is not public.
     public const int64 body () const
-        fails only Fine
+        throws only Fine
         ensures result == this.shown ()
     {
         return this.secret ()
@@ -82,7 +82,7 @@ public class Public
     }
 }
 
-@error
+@exception
 public class Fine
 {
 }

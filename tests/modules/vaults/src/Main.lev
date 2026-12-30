@@ -17,9 +17,9 @@ class Main
         {
             try vault.take (50)
         }
-        catch (const TooLittle error)
+        catch (const TooLittle exception)
         {
-            print ("missing", error.missing)
+            print ("missing", exception.missing)
         }
         try vault.take (10)
         print (vault.id, vault.total (), Vault.LARGEST, vault.isFull ())

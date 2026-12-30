@@ -142,8 +142,8 @@ namespace levain
                 finishScript ();
                 std::map<std::string, std::string> answers = ask ();
                 markProved ();
-                findFaults ();
-                checkNeverFaults ();
+                findErrors ();
+                checkNeverErrors ();
                 return answers;
             }
 
@@ -927,7 +927,7 @@ namespace levain
                         checkEnsures (result);
                         break;
                     }
-                    case NodeKind::Fail:
+                    case NodeKind::Throw:
                         evaluateOrGiveUp (node->firstChild);
                         m_state.isReachable = false;
                         break;
@@ -1568,13 +1568,13 @@ namespace levain
                 }
                 execute (node->firstChild->firstChild);
                 states.push_back (m_state);
-                // an error can come from anywhere in the block, but not before it was changed
+                // an exception can come from anywhere in the block, but not before it was changed
                 for (const Node* handler = node->firstChild->next;
                      handler != nullptr && handler->kind == NodeKind::Catch;
                      handler = handler->next)
                 {
                     m_state = before;
-                    forget (findChangesBeforeError (node->firstChild));
+                    forget (findChangesBeforeException (node->firstChild));
                     if (handler->symbol != nullptr)
                     {
                         m_state.values[handler->symbol] =
@@ -3594,12 +3594,12 @@ namespace levain
             }
 
             ////////////////////////////////////////////////////////////////////
-            // never faults
+            // never errors
             ////////////////////////////////////////////////////////////////////
 
             /** The first check in a piece of code, or in what it calls, that is not proved. */
             std::string
-            findFault (const Node* node)
+            findError (const Node* node)
             {
                 if (isCheck (node) && !node->isProved &&
                     m_checks.count (node) + m_unclear.count (node) > 0)
@@ -3619,15 +3619,15 @@ namespace levain
                         }
                     }
                 }
-                if (called != nullptr && !called->facts.fault.empty () &&
-                    !(m_skipsUnknown && called->facts.fault == UNKNOWN))
+                if (called != nullptr && !called->facts.error.empty () &&
+                    !(m_skipsUnknown && called->facts.error == UNKNOWN))
                 {
-                    return called->facts.fault;
+                    return called->facts.error;
                 }
                 if (node->kind == NodeKind::Name && node->symbol != nullptr &&
                     node->symbol->kind == SymbolKind::Constant && node->symbol->number.empty ())
                 {
-                    std::string found = findFault (node->symbol->node);
+                    std::string found = findError (node->symbol->node);
                     if (!found.empty ())
                     {
                         return found;
@@ -3635,7 +3635,7 @@ namespace levain
                 }
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
-                    std::string found = findFault (child);
+                    std::string found = findError (child);
                     if (!found.empty ())
                     {
                         return found;
@@ -3646,9 +3646,9 @@ namespace levain
 
             /** The same for a function, which also has to keep what the ones it replaces ensure. */
             std::string
-            findFault (const Symbol* function)
+            findError (const Symbol* function)
             {
-                std::string found = findFault (function->node);
+                std::string found = findError (function->node);
                 for (const Node* contract : getContracts (function))
                 {
                     if (!found.empty ())
@@ -3664,14 +3664,14 @@ namespace levain
                     {
                         return m_program.getPlace (function->node) + ", " + describe (required);
                     }
-                    found = findFault (contract);
+                    found = findError (contract);
                 }
                 return found;
             }
 
-            /** Whether others can replace a function with one that stops with a fault. */
+            /** Whether others can replace a function with one that stops with an error. */
             static bool
-            canFaultLater (const Symbol* function)
+            canHaveErrorLater (const Symbol* function)
             {
                 if (!function->isVirtual)
                 {
@@ -3679,7 +3679,7 @@ namespace levain
                 }
                 for (const Node* node : getContracts (function))
                 {
-                    if (node->kind == NodeKind::Never && node->lexeme.text == "faults")
+                    if (node->kind == NodeKind::Never && node->lexeme.text == "errors")
                     {
                         return false;
                     }
@@ -3687,20 +3687,20 @@ namespace levain
                 return true;
             }
 
-            const std::string UNKNOWN = "?"; // a fault that is not described yet
+            const std::string UNKNOWN = "?"; // an error that is not described yet
             bool m_skipsUnknown = false;
 
-            /** Finds the first fault of each function, in the order of its code. */
+            /** Finds the first error of each function, in the order of its code. */
             void
-            findFaults ()
+            findErrors ()
             {
                 for (Symbol* function : m_program.functions)
                 {
-                    if (canFaultLater (function))
+                    if (canHaveErrorLater (function))
                     {
-                        function->facts.fault = "'" + function->name +
+                        function->facts.error = "'" + function->name +
                                                 "' can be replaced, and does not say "
-                                                "'never faults'";
+                                                "'never errors'";
                     }
                 }
                 // functions can call each other in circles, so go on until nothing is new
@@ -3710,35 +3710,35 @@ namespace levain
                     isNew = false;
                     for (Symbol* function : m_program.functions)
                     {
-                        if (function->facts.fault.empty () && !findFault (function).empty ())
+                        if (function->facts.error.empty () && !findError (function).empty ())
                         {
-                            function->facts.fault = UNKNOWN;
+                            function->facts.error = UNKNOWN;
                             isNew = true;
                         }
                     }
                 }
                 // in a circle none is described first, so there a call of the others does not count
-                while (describeFaults (false) || describeFaults (true))
+                while (describeErrors (false) || describeErrors (true))
                 {
                 }
             }
 
             /** Returns whether it could describe one. */
             bool
-            describeFaults (bool skipsUnknown)
+            describeErrors (bool skipsUnknown)
             {
                 for (Symbol* function : m_program.functions)
                 {
-                    if (function->facts.fault != UNKNOWN)
+                    if (function->facts.error != UNKNOWN)
                     {
                         continue;
                     }
                     m_skipsUnknown = skipsUnknown;
-                    std::string fault = findFault (function);
+                    std::string error = findError (function);
                     m_skipsUnknown = false;
-                    if (!fault.empty () && fault != UNKNOWN)
+                    if (!error.empty () && error != UNKNOWN)
                     {
-                        function->facts.fault = fault;
+                        function->facts.error = error;
                         return true;
                     }
                 }
@@ -3746,7 +3746,7 @@ namespace levain
             }
 
             void
-            checkNeverFaults ()
+            checkNeverErrors ()
             {
                 for (const Symbol* function : m_program.functions)
                 {
@@ -3762,16 +3762,16 @@ namespace levain
                             // those that replace a function prove what it ensures for themselves
                             keepIfNoticed (node, function->isVirtual);
                         }
-                        if (node->kind != NodeKind::Never || node->lexeme.text != "faults")
+                        if (node->kind != NodeKind::Never || node->lexeme.text != "errors")
                         {
                             continue;
                         }
-                        if (!function->facts.fault.empty ())
+                        if (!function->facts.error.empty ())
                         {
                             m_program.diagnostics.push_back (diagnose (
                                 isOwn (function, node) ? node : function->node,
                                 "'" + function->name +
-                                    "' could stop with a fault: " + function->facts.fault));
+                                    "' could stop with an error: " + function->facts.error));
                         }
                     }
                     keepNoticedInvariants (function->node);
@@ -3799,7 +3799,7 @@ namespace levain
                 // what is required is proved for each call, and not here
                 bool isProved = node->isProved || isForOthers || node->kind == NodeKind::Requires;
                 if (isProved &&
-                    (!findFault (node->firstChild).empty () ||
+                    (!findError (node->firstChild).empty () ||
                      findAllocation (node->firstChild) != nullptr || mayNotEnd (node->firstChild)))
                 {
                     const_cast<Node*> (node)->mustRun = true;

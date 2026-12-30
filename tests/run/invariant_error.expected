@@ -1,0 +1,2 @@
+invariant_error.lev:7: error: this does not hold: invariant i != 4
+exit code 1

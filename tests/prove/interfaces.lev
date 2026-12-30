@@ -7,8 +7,8 @@ interface Counter
         ensures this.getCount () > old (this.getCount ())
 
     const int64 getCount () const
-        never faults
-        never fails
+        never errors
+        never throws
 }
 
 @implements (Counter)

@@ -1,0 +1,17 @@
+/// The message of an error has the whole condition, also if it goes over several lines.
+class ErrorLines
+{
+    static const int64 index (const String text, const int64 i)
+        requires (text.byteLength > 0 // not empty
+            and (i >= 0
+                or text == ")\"("))
+    {
+        return i
+    }
+
+    static void main ()
+    {
+        print (ErrorLines.index (text: "abc", i: 1))
+        print (ErrorLines.index (text: "abc", i: -1))
+    }
+}

@@ -11,7 +11,7 @@ class Mistakes
     }
 
     static const int64 last (const int64[] values)
-        never faults
+        never errors
     {
         return values[values.length]
     }

@@ -1,0 +1,10 @@
+class IndexError
+{
+    static void main ()
+    {
+        int64[] values = array (3, 7)
+        values[2] = 9
+        print (values[0], values[2])
+        values[3] = 1
+    }
+}

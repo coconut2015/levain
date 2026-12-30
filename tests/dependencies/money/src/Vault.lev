@@ -40,11 +40,11 @@ public class Vault
 
     public void take (const int64 amount)
         requires amount > 0
-        fails only TooLittle
+        throws only TooLittle
     {
         if (amount > this.coins)
         {
-            fail TooLittle (missing: amount - this.coins)
+            throw TooLittle (missing: amount - this.coins)
         }
         this.coins -= amount
         Log.getLog ().add ()

@@ -1,0 +1,27 @@
+class Place
+{
+    String name
+}
+
+@exception
+class Broken
+{
+    String text
+    Place place
+}
+
+class ExceptionText
+{
+    static void work (const String name)
+    {
+        @context
+        {
+            Broken problem = Broken (text: "none", place: Place ("nowhere"))
+            problem.text = "a literal"
+            problem.text = String.concat (name, " is broken")
+            problem.place.name = name
+            problem.place = Place (name)
+            throw problem
+        }
+    }
+}

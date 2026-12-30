@@ -7,7 +7,7 @@ class Grid
     static void setLast (Grid grid)
         ensures grid.cells[3] == 1
         ensures grid.cells.length == 4
-        never faults
+        never errors
     {
         grid.cells.reverse ()
         grid.cells[3] = 1

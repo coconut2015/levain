@@ -168,7 +168,7 @@ class Main
     }
 
     static OwnTexts make ()
-        never fails
+        never throws
     {
         return OwnTexts (values: [String.concat ("c", "d"), "e"], position: 0)
     }

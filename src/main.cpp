@@ -80,7 +80,7 @@ namespace
         "  query module [<name>]   all of that for what is public in a module\n"
         "  query callers <name>    what calls, reads or changes it\n"
         "  query impact <name>     the same, also through others\n"
-        "  query errors <name>     each error that a function can raise, and where it comes from\n"
+        "  query exceptions <name> each exception that a function can throw, and its way\n"
         "  query switches <name>   what each 'switch' over an enum does with its values\n"
         "  query inherits          each class that inherits from another one\n"
         "  query unproved          each check that is not proved\n"
@@ -381,13 +381,13 @@ namespace
             for (const levain::Node* node = contracts->firstChild; node != nullptr;
                  node = node->next)
             {
-                if (node->kind == levain::NodeKind::Never && node->lexeme.text == "faults" &&
+                if (node->kind == levain::NodeKind::Never && node->lexeme.text == "errors" &&
                     known.emplace (node->tree->getPath (), node->lexeme.line, node->lexeme.column)
                         .second)
                 {
                     std::cerr << node->tree->getPath () << ":" << node->lexeme.line << ":"
                               << node->lexeme.column
-                              << ": note: 'never faults' is not checked without proofs\n";
+                              << ": note: 'never errors' is not checked without proofs\n";
                 }
             }
         }

@@ -1,0 +1,1 @@
+interface_object_errors.lev:36:15: error: 'Main.guess' could stop with an error: 'Sized.getSize' can be replaced, and does not say 'never errors'

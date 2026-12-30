@@ -5,5 +5,5 @@ true false
 1
 1 one
 true
-src/transfer/Limits.lev:16: fault: this does not hold: requires value % 2 == 0
+src/transfer/Limits.lev:16: error: this does not hold: requires value % 2 == 0
 exit code 1

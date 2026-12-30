@@ -15,20 +15,20 @@ class Shape
 
     virtual const int64 getArea () const
         never allocates
-        never faults
-        fails only TooLarge
+        never errors
+        throws only TooLarge
     {
         return this.width
     }
 }
 
-@error
+@exception
 class TooLarge
 {
     const int64 size
 }
 
-@error
+@exception
 class Other
 {
     const int64 size
@@ -46,11 +46,11 @@ class Square : Shape
 class Round : Shape
 {
     override const int64 getArea () const
-        fails only TooLarge, Other
+        throws only TooLarge, Other
     {
         if (this.width > 3)
         {
-            fail Other (size: 1)
+            throw Other (size: 1)
         }
         const String text = String.concat ("a", "b")
         return text.byteLength

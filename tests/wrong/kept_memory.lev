@@ -34,7 +34,7 @@ class Shape
     String name
 
     virtual void change ()
-        never fails
+        never throws
     {
         this.name = "shape"
     }

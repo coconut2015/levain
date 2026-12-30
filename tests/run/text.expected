@@ -2,5 +2,5 @@
 2
 -56 -56 255
 true false
-text.lev:26: fault: there is no such byte: index 11, length 11
+text.lev:26: error: there is no such byte: index 11, length 11
 exit code 1

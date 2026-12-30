@@ -16,14 +16,14 @@ class Shape
     int64 width
 
     virtual void draw () const
-        never fails
+        never throws
     {
         print (this.width)
     }
 
     virtual const int64 sum (const int64 count) const
         requires count >= 0
-        never fails
+        never throws
         ensures result >= count
     {
         if (count == 0)
@@ -34,7 +34,7 @@ class Shape
     }
 
     virtual void swap (Shape other)
-        never fails
+        never throws
     {
         const int64 width = this.width
         this.width = other.width

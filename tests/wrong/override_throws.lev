@@ -1,0 +1,43 @@
+class Shape
+{
+    const int64 width
+
+    virtual const int64 getArea () const
+        requires this.width > 0
+        never throws
+    {
+        return this.width
+    }
+
+    const int64 getWidth () const
+    {
+        return this.width
+    }
+
+    static const int64 count ()
+    {
+        return 1
+    }
+}
+
+@exception
+class Bad
+{
+    const int64 code
+}
+
+class Square : Shape
+{
+    override const int64 getArea () const
+    {
+        throw Bad (code: 1)
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        print (1)
+    }
+}

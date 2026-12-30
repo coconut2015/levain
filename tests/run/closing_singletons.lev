@@ -1,8 +1,8 @@
 import system:Closeable
 
-// Singletons are closed when the program ends, the last one first, and also after an error.
+// Singletons are closed when the program ends, the last one first, and also after an exception.
 
-@error
+@exception
 class Failure
 {
     const int64 code
@@ -93,7 +93,7 @@ class Unused
     }
 }
 
-/// It can fail, so it needs a name, which does not close it.
+/// It can throw, so it needs a name, which does not close it.
 @implements (Closeable)
 class Settings
 {
@@ -104,7 +104,7 @@ class Settings
     {
         if (Log.getLog ().lines > 100)
         {
-            fail Failure (1)
+            throw Failure (1)
         }
         return Settings (5)
     }
@@ -137,7 +137,7 @@ class Main
         Log.getLog ().add ("in main")
         const Settings settings = try Settings.getSettings ()
         print (settings.size)
-        print ("main ends with an error")
-        fail Failure (3)
+        print ("main ends with an exception")
+        throw Failure (3)
     }
 }

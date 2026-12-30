@@ -6,7 +6,7 @@ class Hidden
     const int64 secret
 
     public virtual const Kind getKind () const
-        never fails
+        never throws
         ensures this.secret > 0
     {
         return Kind.ONE

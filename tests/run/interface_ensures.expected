@@ -1,4 +1,4 @@
 5 3
 true 2
-interface_ensures.lev:6: fault: this does not hold: ensures result >= scale
+interface_ensures.lev:6: error: this does not hold: ensures result >= scale
 exit code 1

@@ -12,7 +12,7 @@ class Unsupported
     }
 
     static void g (const int64 n)
-        never faults
+        never errors
     {
     }
 }

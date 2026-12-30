@@ -1,6 +1,6 @@
 // Each fact that a caller can ask for.
 
-@error
+@exception
 class Broken
 {
     const int64 code
@@ -96,19 +96,19 @@ class Facts
         pair.count ()
     }
 
-    static void changeThenFail (Pair pair, int64 count)
+    static void changeThenThrow (Pair pair, int64 count)
     {
         count = 1
         if (pair.left.length == 0)
         {
-            fail Broken (1)
+            throw Broken (1)
         }
         pair.clear ()
     }
 
     static void passOn (Pair pair, int64 count)
     {
-        try Facts.changeThenFail (&pair, &count)
+        try Facts.changeThenThrow (&pair, &count)
         pair.count ()
     }
 

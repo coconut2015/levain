@@ -1,10 +1,10 @@
 interface Clickable
 {
     const String getTooltip () const
-        never fails
+        never throws
 
     void click ()
-        never fails
+        never throws
 }
 
 class Button : Clickable

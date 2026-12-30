@@ -1,0 +1,6 @@
+round 1
+10
+finally_error_on_error.lev:16: error: there is no such element: index 2, length 2
+round 2
+finally_error_on_error.lev:21: error: division by zero
+exit code 1

@@ -13,7 +13,7 @@ one.
 
 - A module can use others by their path or from Git, but not as a compiled library.
 - ``levain query`` does not know which tests reach a place; ``levain test --covers`` does.
-- Going over the limit of a context is a fault. It is meant to be an error that
+- Going over the limit of a context is an error. It is meant to be an exception that
   can be caught.
 - An element of an array can only change through a variable or a field,
   as in ``values[i].name = x`` and ``this.values[i] = x``, and not when it holds arrays itself, unless its class
@@ -30,7 +30,7 @@ one.
 - ``for (T& element in elements)`` does not work for elements that hold arrays, neither for an array nor for an iterator.
 - A function that hands out a part that can change cannot do anything else, such as
   counting its calls.
-- A stack that is too deep crashes the program instead of ending it with a fault.
+- A stack that is too deep crashes the program instead of ending it with an error.
 - The prover knows nothing about the values of floating point calculations, and
   little about text but its length.
 

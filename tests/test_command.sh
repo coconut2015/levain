@@ -106,7 +106,7 @@ diff - report > output <<'END' || fail "the report is different"
   <testsuite name="some.lev" tests="3" failures="1" errors="0" skipped="1" time="">
     <testcase classname="SomeTest" name="right" file="some.lev" line="4" time=""/>
     <testcase classname="SomeTest" name="wrong" file="some.lev" line="9" time="">
-      <failure message="it ended with a fault">&lt;a &amp; &quot;b&quot;&gt;&#10;some.lev:12: fault: this does not hold: check (1 &gt; 2)&#10;    left:  1&#10;    right: 2&#10;</failure>
+      <failure message="it ended with an error">&lt;a &amp; &quot;b&quot;&gt;&#10;some.lev:12: error: this does not hold: check (1 &gt; 2)&#10;    left:  1&#10;    right: 2&#10;</failure>
     </testcase>
     <testcase classname="SomeTest" name="skipped" file="some.lev" line="16" time="">
       <skipped message="&lt;later&gt;"/>

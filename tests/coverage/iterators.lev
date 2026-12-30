@@ -43,7 +43,7 @@ class Loops
 class Math
 {
     static const int64 add (const int64 left, const int64 right)
-        never fails
+        never throws
     {
         return int64.wrappingAdd (left, right)
     }

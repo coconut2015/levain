@@ -4,7 +4,7 @@ class Grid
     int64[3] cells
 }
 
-@error
+@exception
 class Bad
 {
     const String[2] words
@@ -47,7 +47,7 @@ class Main
 
     static void raise (const String text)
     {
-        fail Bad ([text, "x"])
+        throw Bad ([text, "x"])
     }
 
     static String[2] release ()

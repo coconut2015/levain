@@ -1,5 +1,5 @@
 /// A result takes its memory along, and a finally block does not free it.
-@error
+@exception
 class Bad
 {
     const int64 code
@@ -13,11 +13,11 @@ class Item
 
 class ReleasesResults
 {
-    static const int64 failAt (const String text, const int64 i)
+    static const int64 throwAt (const String text, const int64 i)
     {
         if (i == 2)
         {
-            fail Bad (text.byteLength)
+            throw Bad (text.byteLength)
         }
         return i
     }
@@ -121,7 +121,7 @@ class ReleasesResults
             const String line = String.concat ("l", "ine")
             try
             {
-                const int64 value = try ReleasesResults.failAt (String.concat (line, "!"), i)
+                const int64 value = try ReleasesResults.throwAt (String.concat (line, "!"), i)
                 kept = String.concat (kept, line)
                 if (value == 1)
                 {

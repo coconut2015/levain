@@ -4,7 +4,7 @@ public class Timer
     int64 ticks
 
     public virtual void ring () const
-        never fails
+        never throws
     {
         print ("ring")
     }

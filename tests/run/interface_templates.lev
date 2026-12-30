@@ -2,17 +2,17 @@
 interface Named
 {
     const String getName () const
-        never fails
+        never throws
 }
 
 template <T>
 interface Source
 {
     const T& get () const
-        never fails
+        never throws
 
     void set (const T value)
-        never fails
+        never throws
 }
 
 @implements (Source<int64>)

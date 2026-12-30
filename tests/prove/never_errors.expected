@@ -1,0 +1,2 @@
+never_errors.lev:9:15: error: 'NeverErrors.f' could stop with an error: line 13, not proved: there is such an element
+never_errors.lev:26:15: error: 'NeverErrors.g' could stop with an error: line 28, not proved: there is such an element

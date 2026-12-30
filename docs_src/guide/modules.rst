@@ -105,7 +105,7 @@ and constant. Everything else can be used in the whole module, and nowhere else.
 - An object can only be made by others if all fields of its class are public. Here they need
   ``Vault.open``.
 - The values of a public enum are public.
-- **What is public only speaks of what is public**: its types, the errors it can fail with, and
+- **What is public only speaks of what is public**: its types, the exceptions it can throw, and
   its contracts. So a contract says ``this.total ()`` and not ``this.coins``. This also holds in a
   single file.
 - Something public in a class that is not public is an error, since nobody could reach it.
@@ -114,5 +114,5 @@ Inside its module, the prover knows what a function returns if it does nothing e
 simple, such as a field or a comparison. So it knows that ``total ()`` is ``this.coins`` when it
 proves ``put``. This is not so for a function with ``requires``. Other modules only know the contracts.
 
-Messages have the full name, as in ``shop:prices/Discount.apply``, and a fault says in which file
+Messages have the full name, as in ``shop:prices/Discount.apply``, and an error says in which file
 it is.

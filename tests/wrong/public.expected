@@ -13,6 +13,6 @@ public.lev:49:22: error: 'Kind.ONE' is not public, and this contract is
 public.lev:49:34: error: 'Kind.ONE' is not public, and this contract is
 public.lev:50:17: error: 'Part' is not public, and this contract is
 public.lev:51:25: error: 'Number' is not public, and this contract is
-public.lev:56:24: error: this is public and can fail with 'Problem', which is not public
-public.lev:61:24: error: this is public and can fail with 'Problem', which is not public; it comes from 'Public.stops'
-public.lev:67:20: error: 'Problem' is not public, and this function is
+public.lev:56:24: error: this is public and can throw 'Problem', which is not public
+public.lev:61:24: error: this is public and can throw 'Problem', which is not public; it comes from 'Public.stops'
+public.lev:67:21: error: 'Problem' is not public, and this function is

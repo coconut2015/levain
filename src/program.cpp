@@ -731,7 +731,7 @@ namespace levain
             return leavesCase (last->firstChild); // it only closes something after the rest
         }
         return last->kind == NodeKind::Break || last->kind == NodeKind::Return ||
-               last->kind == NodeKind::Continue || last->kind == NodeKind::Fail;
+               last->kind == NodeKind::Continue || last->kind == NodeKind::Throw;
     }
 
     std::vector<const Node*>

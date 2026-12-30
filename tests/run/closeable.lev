@@ -2,7 +2,7 @@ import system:Closeable
 
 // Objects that are closed at the end of the block that has them.
 
-@error
+@exception
 class Broken
 {
     const int64 code
@@ -20,13 +20,13 @@ class Door
         return Door (name: name, isOpen: true)
     }
 
-    /// It is handed over, but only if nothing fails.
+    /// It is handed over, but only if nothing throws.
     static Door openChecked (const String name, const int64 code)
     {
         const Door door = Door.open (name)
         if (code != 0)
         {
-            fail Broken (code)
+            throw Broken (code)
         }
         return door
     }
@@ -178,9 +178,9 @@ class Main
             const Door bad = try Door.openChecked (name: "bad", code: 7)
             print ("never here", bad.name)
         }
-        catch (const Broken error)
+        catch (const Broken exception)
         {
-            print ("broken", error.code)
+            print ("broken", exception.code)
         }
         Room room = Room.build ("large")
         room.add ("a guest")

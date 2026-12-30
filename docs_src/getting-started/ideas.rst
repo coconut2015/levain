@@ -13,7 +13,7 @@ Familiar syntax
 
 The syntax is mainly borrowed from C++ and Java, and some of it from Rust. Types,
 ``const``, ``&`` and the loops are those of C++, and the names are written as in
-Java. As in Rust, the call of a function that can fail is marked with ``try``, and
+Java. As in Rust, the call of a function that can throw is marked with ``try``, and
 an array that can change has only one name.
 
 Nothing that only saves typing
@@ -80,7 +80,7 @@ No reflection
 A running program cannot look at its own classes, or call a function by a name that it has as a text. At
 least for now, since each reason below is one that Levain is built on:
 
-- **Every call has to be known.** The prover, the errors that a function can raise and ``levain query``
+- **Every call has to be known.** The prover, the exceptions that a function can throw and ``levain query``
   all depend on knowing who calls what. A call by name could be a call of anything.
 - **The rules have to hold everywhere.** With reflection, code could change what is ``const`` and reach
   what is not ``public``.
@@ -100,7 +100,7 @@ Closing without destructors
 
 C++ releases files and locks in destructors (RAII). In Levain, a class
 that is ``Closeable`` has a function ``close ()``, which is called by itself at the end
-of the block that the object belongs to, also after an error. There are no
+of the block that the object belongs to, also after an exception. There are no
 destructors: memory goes away with its context, all at once, and only what really
 has to be closed costs anything. See :doc:`../guide/closing`.
 
@@ -137,9 +137,9 @@ provide. The compiler works it out anyway:
   each one that is not proved,
 - **call graphs**: who calls a function, also through others,
 - **uses**: who reads, changes, makes or only names something, and on which line,
-- **errors**: which ones a function can raise, and the way each one takes,
+- **exceptions**: which ones a function can throw, and the way each one takes,
 - **facts** that nobody wrote down: what a function changes, whether it allocates, whether
-  it can stop with a fault, and which singletons it uses,
+  it can stop with an error, and which singletons it uses,
 - **each** ``switch`` **over an enum**, and what it does with each value,
 - **impact**: what a change of a contract touches.
 

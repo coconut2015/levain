@@ -12,5 +12,5 @@ a 	 c false
 ퟿  55295 1114111
 127 0 3
 3
-characters.lev:78: fault: there is no character with this number
+characters.lev:78: error: there is no character with this number
 exit code 1

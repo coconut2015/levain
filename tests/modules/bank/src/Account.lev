@@ -17,11 +17,11 @@ class Account
 
     void transferTo (Account to, const int64 amount)
         requires amount > 0
-        fails only TooLittle
+        throws only TooLittle
     {
         if (not Limits.isAllowed (amount) or amount > this.balance)
         {
-            fail TooLittle (missing: amount - this.balance)
+            throw TooLittle (missing: amount - this.balance)
         }
         this.balance -= amount
         to.balance += amount

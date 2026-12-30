@@ -2,5 +2,5 @@ asked about 4
 asked about 5
 asked about 4
 asked about 3
-check.lev:16: fault: this does not hold: check (Check.isLarge (x))
+check.lev:16: error: this does not hold: check (Check.isLarge (x))
 exit code 1

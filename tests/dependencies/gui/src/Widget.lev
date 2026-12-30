@@ -4,7 +4,7 @@ public class Widget
     public int64 width
 
     public virtual const int64 getHeight () const = 0
-        never fails
+        never throws
         ensures result >= 0
 
     public void widen ()
@@ -14,7 +14,7 @@ public class Widget
     }
 
     virtual const int64 getSecret () const
-        never fails
+        never throws
     {
         return 1
     }

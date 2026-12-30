@@ -1,0 +1,6 @@
+/// An interface has no annotations.
+@exception
+interface Limited
+{
+    const int64 getLimit () const
+}

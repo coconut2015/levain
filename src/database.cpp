@@ -38,7 +38,7 @@ namespace levain
         // says that a file is one of these databases, and no other one of SQLite
         constexpr int APPLICATION = 0x4C65764E;
         // another number for each change of the tables
-        constexpr int FORMAT = 4;
+        constexpr int FORMAT = 5;
 
         /** 'user' uses 'target' at a line of its own file. */
         // these belong to no source, so they stay when the rest is replaced
@@ -67,8 +67,8 @@ namespace levain
                 facts TEXT NOT NULL);
             CREATE TABLE uses (target INTEGER NOT NULL, user INTEGER NOT NULL, kind TEXT NOT NULL,
                 line INTEGER NOT NULL, PRIMARY KEY (target, user, kind, line)) WITHOUT ROWID;
-            CREATE TABLE errors (function INTEGER NOT NULL, error INTEGER NOT NULL,
-                way TEXT NOT NULL, PRIMARY KEY (function, error)) WITHOUT ROWID;
+            CREATE TABLE exceptions (function INTEGER NOT NULL, exception INTEGER NOT NULL,
+                way TEXT NOT NULL, PRIMARY KEY (function, exception)) WITHOUT ROWID;
             CREATE TABLE switches (id INTEGER PRIMARY KEY, enum INTEGER NOT NULL,
                 function INTEGER NOT NULL, line INTEGER NOT NULL, defaultLine INTEGER);
             CREATE TABLE cases (switch INTEGER NOT NULL, value INTEGER NOT NULL,
@@ -366,7 +366,7 @@ namespace levain
                     return symbol->isTemplate
                                ? (symbol->isInterface ? "template interface" : "template class")
                            : symbol->isInterface ? "interface"
-                           : symbol->isError     ? "error"
+                           : symbol->isException ? "exception"
                                                  : "class";
                 case SymbolKind::Enum:
                     return "enum";
@@ -399,7 +399,7 @@ namespace levain
             {
                 addFiles (modules);
                 addSymbols ();
-                Statement addError (m_database, "INSERT INTO errors VALUES (?,?,?)");
+                Statement addException (m_database, "INSERT INTO exceptions VALUES (?,?,?)");
                 for (const Symbol* function : m_program.functions)
                 {
                     m_user = m_symbols.at (function);
@@ -412,23 +412,23 @@ namespace levain
                             addType (parameter->type, parameter->node);
                         }
                     }
-                    for (const auto& [error, way] : function->errors)
+                    for (const auto& [exception, way] : function->exceptions)
                     {
-                        if (error != m_program.anyError)
+                        if (exception != m_program.anyException)
                         {
-                            addError.with (m_user, m_symbols.at (error), way).run ();
+                            addException.with (m_user, m_symbols.at (exception), way).run ();
                             continue;
                         }
                         // each one that there is now
                         for (const Symbol* symbol : m_program.classes)
                         {
-                            if (symbol->isError &&
-                                function->errors.count (const_cast<Symbol*> (symbol)) == 0)
+                            if (symbol->isException &&
+                                function->exceptions.count (const_cast<Symbol*> (symbol)) == 0)
                             {
-                                addError
+                                addException
                                     .with (m_user, m_symbols.at (symbol),
                                            way.empty () ? "whatever replaces it, since it has no "
-                                                          "'fails only'"
+                                                          "'throws only'"
                                                         : way)
                                     .run ();
                             }
@@ -777,14 +777,14 @@ namespace levain
                     }
                     addUse (node->symbol, "makes", node);
                 }
-                else if (node->kind == NodeKind::Fail)
+                else if (node->kind == NodeKind::Throw)
                 {
-                    addUse (node->firstChild->type->symbol, "raises", node);
+                    addUse (node->firstChild->type->symbol, "throws", node);
                     m_entered.insert (node->firstChild);
                 }
                 else if (node->kind == NodeKind::TypeName && node->symbol != nullptr)
                 {
-                    addUse (node->symbol, "names", node); // an error, as in 'fails only'
+                    addUse (node->symbol, "names", node); // an exception, as in 'throws only'
                 }
                 else if (node->kind == NodeKind::Catch)
                 {
@@ -1348,23 +1348,23 @@ namespace levain
             }
 
             std::vector<Entry>
-            findErrors (std::int64_t id) const
+            findExceptions (std::int64_t id) const
             {
                 std::vector<Entry> result;
-                Statement errors (m_database, R"(
+                Statement exceptions (m_database, R"(
                     SELECT f.path, s.line, s.name, e.way
-                    FROM errors e JOIN symbols s ON s.id = e.error JOIN files f ON f.id = s.file
+                    FROM exceptions e JOIN symbols s ON s.id = e.exception JOIN files f ON f.id = s.file
                     WHERE e.function = ? ORDER BY s.name)");
-                for (errors.with (id); errors.next ();)
+                for (exceptions.with (id); exceptions.next ();)
                 {
                     Entry entry;
-                    std::string way = errors.getText (3);
-                    entry.values = {{"error", errors.getText (2)},
+                    std::string way = exceptions.getText (3);
+                    entry.values = {{"exception", exceptions.getText (2)},
                                     {"way", way},
-                                    {"file", getPath (errors.getText (0))},
-                                    {"line", errors.getNumber (1)}};
-                    entry.text = errors.getText (2) +
-                                 (way.empty () ? " is raised here" : " comes from " + way) + "\n";
+                                    {"file", getPath (exceptions.getText (0))},
+                                    {"line", exceptions.getNumber (1)}};
+                    entry.text = exceptions.getText (2) +
+                                 (way.empty () ? " is thrown here" : " comes from " + way) + "\n";
                     result.push_back (entry);
                 }
                 return result;
@@ -1894,7 +1894,7 @@ namespace levain
         {
             return question.name.empty ();
         }
-        for (const char* kind : {"show", "callers", "errors", "switches", "impact"})
+        for (const char* kind : {"show", "callers", "exceptions", "switches", "impact"})
         {
             if (question.kind == kind)
             {
@@ -1975,11 +1975,11 @@ namespace levain
         }
         const Found& symbol = found[0];
         bool isFunction = symbol.kind == "function" || symbol.kind == "test";
-        if ((question.kind == "errors" && !isFunction) ||
+        if ((question.kind == "exceptions" && !isFunction) ||
             (question.kind == "switches" && symbol.kind != "enum"))
         {
             errors << "levain: '" << symbol.name << "' is no "
-                   << (question.kind == "errors" ? "function" : "enum") << '\n';
+                   << (question.kind == "exceptions" ? "function" : "enum") << '\n';
             return false;
         }
         if (question.kind == "show")
@@ -1990,9 +1990,9 @@ namespace levain
         {
             write (out, reader.findCallers (symbol.id), isJson, reader.describeUnused (symbol.id));
         }
-        else if (question.kind == "errors")
+        else if (question.kind == "exceptions")
         {
-            write (out, reader.findErrors (symbol.id), isJson, "it raises no errors");
+            write (out, reader.findExceptions (symbol.id), isJson, "it throws no exceptions");
         }
         else if (question.kind == "switches")
         {

@@ -1,0 +1,33 @@
+@exception
+class Broken
+{
+    const String text
+}
+
+class ExceptionCopy
+{
+    static void work ()
+    {
+        @context
+        {
+            const Broken problem = Broken ("a literal that is long enough to be seen")
+            throw copy (problem)
+        }
+    }
+
+    static void main ()
+    {
+        try
+        {
+            ExceptionCopy.work ()
+        }
+        catch (const Broken problem)
+        {
+            @context
+            {
+                const int64[] other = array (200, 6148914691236517205)
+                print (problem.text, other.length)
+            }
+        }
+    }
+}

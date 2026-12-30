@@ -1,3 +1,3 @@
-annotation_arguments.lev:2:2: error: '@error' has no arguments
+annotation_arguments.lev:2:2: error: '@exception' has no arguments
 annotation_arguments.lev:9:6: error: '@singleton' has no arguments
 annotation_arguments.lev:15:6: error: '@noAlloc' has no arguments

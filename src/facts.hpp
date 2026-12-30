@@ -28,8 +28,8 @@ namespace levain
     /** Adds everything that a piece of code can change. */
     void collectChanges (const Node* code, Changes& changes);
 
-    /** What a piece of code can have changed at the moment when an error leaves it. */
-    Changes findChangesBeforeError (const Node* code);
+    /** What a piece of code can have changed at the moment when an exception leaves it. */
+    Changes findChangesBeforeException (const Node* code);
 
     /**
      * The comparison that ends a loop which counts by one to an end that stays the same. Nothing if

@@ -64,7 +64,7 @@ class Shape
     const T size
 
     virtual T getArea () const
-        never fails
+        never throws
     {
         return copy (this.size)
     }
@@ -75,7 +75,7 @@ class Square : Shape<int32>
     const int32 factor
 
     override const int32 getArea () const
-        never fails
+        never throws
     {
         return this.size * this.factor
     }

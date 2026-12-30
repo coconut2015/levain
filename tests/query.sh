@@ -71,7 +71,7 @@ enum Color
 }
 E2
 cat > src/Empty.lev <<'E2'
-@error
+@exception
 class Empty
 {
     const Color color
@@ -101,7 +101,7 @@ class Can
     {
         if (amount > this.level)
         {
-            fail Empty (color: this.color)
+            throw Empty (color: this.color)
         }
         this.level -= amount
         this.uses[0] = amount
@@ -162,9 +162,9 @@ class Main
         {
             try Can.use (&can)
         }
-        catch (const Empty error)
+        catch (const Empty exception)
         {
-            Main.warn (error.color)
+            Main.warn (exception.color)
         }
         print (Main.nameOf (can.color))
     }
@@ -177,7 +177,7 @@ import paint:Empty
 
 class CanTest
 {
-    @test (fails: Empty)
+    @test (throws: Empty)
     static void runsOut ()
     {
         Can can = Can (color: Color.BLUE, level: 0, uses: [0])
@@ -193,12 +193,12 @@ src/Can.lev:13: function paint:Can.take
         requires amount > 0
         ensures this.level >= 0
       - changes this.level, this.uses[...]
-      - can fail with paint:Empty, after changing nothing
-      - can stop with a fault: src/Can.lev:22, not proved: there is such an element
+      - can throw paint:Empty, after changing nothing
+      - can stop with an error: src/Can.lev:22, not proved: there is such an element
 E2
 expect show Empty <<'E2'
-src/Empty.lev:4: error paint:Empty
-    @error
+src/Empty.lev:4: exception paint:Empty
+    @exception
     class Empty
 src/Empty.lev:6: field paint:Empty.color
     const Color color
@@ -242,7 +242,7 @@ src/Main.lev:31: paint:Main.main sets paint:Can.uses
 test/CanTest.lev:10: paint:CanTest.runsOut sets paint:Can.uses
 E2
 expect callers Empty <<'E2'
-src/Can.lev:19: paint:Can.take raises paint:Empty
+src/Can.lev:19: paint:Can.take throws paint:Empty
 src/Can.lev:19: paint:Can.take sets paint:Empty.color
 src/Main.lev:36: paint:Main.main catches paint:Empty
 src/Main.lev:38: paint:Main.main reads paint:Empty.color
@@ -256,11 +256,11 @@ src/Can.lev:38: function paint:Can.use uses it
 src/Main.lev:29: function paint:Main.main uses it through 1 other
 test/CanTest.lev:8: test paint:CanTest.runsOut uses it through 1 other
 E2
-expect errors Can.use <<'E2'
+expect exceptions Can.use <<'E2'
 paint:Empty comes from 'paint:Can.take'
 E2
-expect errors Main.main <<'E2'
-it raises no errors
+expect exceptions Main.main <<'E2'
+it throws no exceptions
 E2
 expect switches Color <<'E2'
 src/Main.lev:10: paint:Main.nameOf
@@ -277,12 +277,12 @@ grep -q "^src/Can.lev:22:[0-9]*: not proved: there is such an element" "$work/ou
     fail "this is not proved"
 
 # JSON
-expect errors Can.use --json <<'E2'
+expect exceptions Can.use --json <<'E2'
 [
-  {"error": "paint:Empty", "way": "'paint:Can.take'", "file": "src/Empty.lev", "line": 4}
+  {"exception": "paint:Empty", "way": "'paint:Can.take'", "file": "src/Empty.lev", "line": 4}
 ]
 E2
-expect errors Main.main --json <<'E2'
+expect exceptions Main.main --json <<'E2'
 []
 E2
 expect show Names.FIRST --json <<'E2'
@@ -294,7 +294,7 @@ E2
 # names and questions that do not make sense
 refuse 1 "there is nothing named 'Cans'" show Cans
 refuse 1 "there is nothing named 'an.take'" show an.take
-refuse 1 "'paint:Can' is no function" errors Can
+refuse 1 "'paint:Can' is no function" exceptions Can
 refuse 1 "'paint:Can' is no enum" switches Can
 refuse 1 "there is no module 'missing'" module missing
 refuse 2 "usage" show
@@ -311,19 +311,19 @@ code=0
 [ "$code" -eq 2 ] && grep -q "usage" "$work/output" || fail "'check' has no JSON"
 
 # from another directory of the module, the paths begin there
-(cd src && "$levain" query errors Can.use --json) > "$work/output" 2>&1 || fail "it has an answer"
+(cd src && "$levain" query exceptions Can.use --json) > "$work/output" 2>&1 || fail "it has an answer"
 grep -q '"file": "../src/Empty.lev"' "$work/output" || fail "the path should begin here"
 
 # nothing is checked again as long as nothing changes, so no solver is needed
 "$levain" query show Can > "$work/output" 2>&1 || fail "it should have an answer"
 export LEVAIN_Z3="$work/missing"
-expect errors Main.main <<'E2'
-it raises no errors
+expect exceptions Main.main <<'E2'
+it throws no exceptions
 E2
 echo >> src/Main.lev
-refuse 2 "proofs need the solver" errors Main.main
-expect errors Main.main --no-proof <<'E2'
-it raises no errors
+refuse 2 "proofs need the solver" exceptions Main.main
+expect exceptions Main.main --no-proof <<'E2'
+it throws no exceptions
 E2
 # what was made without proofs does not tell what is proved
 refuse 2 "proofs need the solver" show Can.take
@@ -347,14 +347,14 @@ E2
 # with a mistake, the last answer that was right, which says so
 cp src/Can.lev "$work/Can.lev"
 echo "oops" >> src/Can.lev
-refuse 1 "src/Can.lev:43:1: error" errors Can.use
+refuse 1 "src/Can.lev:43:1: error" exceptions Can.use
 grep -q "this is the answer from before" "$work/output" || fail "it should say that it is old"
 grep -q "paint:Empty comes from 'paint:Can.take'" "$work/output" || fail "it should answer"
 refuse 1 "nothing was proved" unproved
 (cd src && "$levain" query show Can.take) > "$work/output" 2>&1 && fail "there is a mistake"
 grep -q "^Can.lev:13: function paint:Can.take" "$work/output" || fail "the path should begin here"
 chmod a-w build build/levain.db
-refuse 1 "paint:Empty comes from 'paint:Can.take'" errors Can.use
+refuse 1 "paint:Empty comes from 'paint:Can.take'" exceptions Can.use
 chmod u+w build build/levain.db
 # also if the module file is what is wrong
 cp module.toml "$work/module.toml"
@@ -364,14 +364,14 @@ cp "$work/module.toml" module.toml
 echo "mine" > "$work/mine"
 cp build/levain.db "$work/levain.db"
 cp "$work/mine" build/levain.db
-refuse 1 "note: .*this is not a database of levain" errors Can.use
+refuse 1 "note: .*this is not a database of levain" exceptions Can.use
 cp "$work/levain.db" build/levain.db
 git -C "$work" init -q
 git -C "$work" status --short --untracked-files=all paint > "$work/output"
 grep -q "module.toml" "$work/output" && ! grep -q "levain.db" "$work/output" ||
     fail "the database does not belong into version control"
 rm build/levain.db
-refuse 1 "src/Can.lev:43:1: error" errors Can.use
+refuse 1 "src/Can.lev:43:1: error" exceptions Can.use
 grep -q "from before" "$work/output" && fail "there is no old answer"
 cp "$work/Can.lev" src/Can.lev
 
@@ -379,7 +379,7 @@ cp "$work/Can.lev" src/Can.lev
 processes=""
 for i in 1 2 3 4 5 6
 do
-    (cd src && "$levain" query errors Can.use --no-proof) > "$work/output$i" 2>&1 &
+    (cd src && "$levain" query exceptions Can.use --no-proof) > "$work/output$i" 2>&1 &
     processes="$processes $!"
     "$levain" query show Color.RED --no-proof > "$work/other$i" 2>&1 &
     processes="$processes $!"
@@ -421,8 +421,8 @@ then
     rm build/levain.db
     # one of another version of levain is made again
     sqlite3 build/levain.db "PRAGMA application_id = 0x4C65764E; CREATE TABLE facts_of_all (key TEXT)"
-    expect errors Main.main --no-proof <<'E2'
-it raises no errors
+    expect exceptions Main.main --no-proof <<'E2'
+it throws no exceptions
 E2
 fi
 
@@ -441,7 +441,7 @@ enum Kind : int32
 }
 E2
 cat > src/Oops.lev <<'E2'
-@error
+@exception
 class Oops
 {
 }
@@ -505,10 +505,10 @@ class Main
 {
     static const Kind FIRST = Kind.ONE
 
-    static void again (const Oops error)
-        fails only Oops
+    static void again (const Oops exception)
+        throws only Oops
     {
-        fail error
+        throw exception
     }
 
     static void look (const Kind kind)
@@ -543,7 +543,7 @@ E2
 expect callers Oops --no-proof <<'E2'
 src/Main.lev:8: odd:Main.again names odd:Oops
 src/Main.lev:9: odd:Main.again names odd:Oops
-src/Main.lev:11: odd:Main.again raises odd:Oops
+src/Main.lev:11: odd:Main.again throws odd:Oops
 E2
 expect callers Kind --no-proof <<'E2'
 src/Main.lev:6: odd:Main.FIRST names odd:Kind
@@ -579,7 +579,7 @@ class Shape
     const int64 width
 
     virtual const int64 getArea () const = 0
-        fails only Broken
+        throws only Broken
         ensures result >= 0
 
     virtual void draw () const
@@ -589,7 +589,7 @@ class Shape
 }
 E2
 cat > src/Broken.lev <<'E2'
-@error
+@exception
 class Broken
 {
     const int64 code
@@ -637,16 +637,16 @@ E2
 expect show Shape.getArea --no-proof <<'E2'
 src/Shape.lev:7: function shapes:Shape.getArea
     virtual const int64 getArea () const = 0
-        fails only Broken
+        throws only Broken
         ensures result >= 0
       - has no body, so other classes have to write it
       - changes nothing
-      - can fail with shapes:Broken, after changing nothing
+      - can throw shapes:Broken, after changing nothing
       - allocates memory
       - depends on more than its arguments
       - may run forever
 E2
-expect errors Main.show --no-proof <<'E2'
+expect exceptions Main.show --no-proof <<'E2'
 shapes:Broken comes from 'shapes:Shape.draw'
 E2
 refuse 2 "usage" inherits Shape
@@ -657,13 +657,13 @@ cat > src/Hidden.lev <<'E2'
 class Hidden
 {
     public virtual const int64 get () const
-        never fails
+        never throws
     {
         return 1
     }
 
     public virtual const int64 other () const
-        never fails
+        never throws
     {
         return 2
     }
@@ -752,7 +752,7 @@ cat > src/Sized.lev <<'E2'
 interface Sized
 {
     const int64 getSize () const
-        never fails
+        never throws
 }
 E2
 cat > src/Box.lev <<'E2'
@@ -777,7 +777,7 @@ interface Limited : Sized
 {
     const int64 getLimit () const
         ensures result >= this.getSize ()
-        never fails
+        never throws
 }
 E2
 cat > src/Crate.lev <<'E2'
@@ -804,10 +804,10 @@ src/Limited.lev:4: interface paint:Limited
 src/Limited.lev:6: function paint:Limited.getLimit
     const int64 getLimit () const
         ensures result >= this.getSize ()
-        never fails
+        never throws
 src/Sized.lev:4: function paint:Limited.getSize
     const int64 getSize () const
-        never fails
+        never throws
 E2
 expect callers Crate.getSize <<'E2'
 src/Crate.lev:3: paint:Crate.getLimit calls paint:Crate.getSize
@@ -819,7 +819,7 @@ E2
 expect show Sized.getSize <<'E2'
 src/Sized.lev:4: function paint:Sized.getSize
     const int64 getSize () const
-        never fails
+        never throws
       - has no body, so each class with this interface has to have it
 E2
 cat > src/Barrel.lev <<'E2'
@@ -834,7 +834,7 @@ class Barrel : Sized
     }
 
     static const int64 measure (const Sized sized)
-        never fails
+        never throws
     {
         return sized.getSize ()
     }
@@ -869,8 +869,8 @@ E2
 mkdir -p "$work/parents/src"
 cd "$work/parents"
 printf 'name = "parents"\nversion = "1.0.0"\n' > module.toml
-printf 'public interface Open\n{\n    const int64 getSize () const\n        never fails\n}\n' > src/Open.lev
-printf 'interface Closed\n{\n    const int64 getSize () const\n        never fails\n}\n' > src/Closed.lev
+printf 'public interface Open\n{\n    const int64 getSize () const\n        never throws\n}\n' > src/Open.lev
+printf 'interface Closed\n{\n    const int64 getSize () const\n        never throws\n}\n' > src/Closed.lev
 printf 'interface Last\n{\n}\n' > src/Last.lev
 cat > src/Base.lev <<'E2'
 import parents:Closed
@@ -879,7 +879,7 @@ import parents:Open
 class Base : Closed, Open
 {
     public virtual const int64 getSize () const
-        never fails
+        never throws
     {
         return 1
     }
@@ -912,7 +912,7 @@ src/Open.lev:1: interface parents:Open
     public interface Open
 src/Open.lev:3: function parents:Open.getSize
     const int64 getSize () const
-        never fails
+        never throws
       - has no body, so each class with this interface has to have it
       - changes nothing
       - allocates memory
@@ -924,7 +924,7 @@ cd "$work/paint"
 # it works without a place for the database
 rm -rf build
 chmod a-w .
-expect errors Can.use --no-proof <<'E2'
+expect exceptions Can.use --no-proof <<'E2'
 paint:Empty comes from 'paint:Can.take'
 E2
 "$levain" check --no-proof > "$work/output" 2>&1 || fail "the program has no mistake"

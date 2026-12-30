@@ -30,7 +30,7 @@ read. Without ``&``, the result is a new object that belongs to the caller.
   change.
 - Only a part of ``this`` can be handed out.
 - A function that hands out a part that can change does only that: it cannot
-  change anything itself, print or fail.
+  change anything itself, print or throw.
 
 ``for (Account& account in this.accounts)`` changes the elements themselves.
 During the loop, nothing else can use the array.

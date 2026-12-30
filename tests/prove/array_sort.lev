@@ -1,9 +1,9 @@
-/// What is known after sorting, taking out and searching. The functions themselves never fault.
+/// What is known after sorting, taking out and searching. The functions themselves never error.
 class Main
 {
     static void sort (int64[] values)
         ensures values.length == old (values.length)
-        never faults
+        never errors
         never allocates
     {
         values.sort ((const int64 a, const int64 b) => a < b)
@@ -11,14 +11,14 @@ class Main
 
     static void remove (int64[] values)
         ensures values.length <= old (values.length)
-        never faults
+        never errors
         never allocates
     {
         values.removeIf ((const int64 a) => a == 3)
     }
 
     static const int64 find (const int64[] values, const int64 value)
-        never faults
+        never errors
         never allocates
     {
         const int64? index = values.binarySearch (value, less: (const int64 a, const int64 b) => a < b)

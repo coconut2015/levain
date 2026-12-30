@@ -1,1 +1,0 @@
-lambda_fails.lev:26:44: error: a lambda cannot fail, and this one can fail with 'Bad', through 'Main.risky'

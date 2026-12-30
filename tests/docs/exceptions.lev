@@ -1,0 +1,48 @@
+// [declare]
+@exception
+class TooYoung
+{
+    const int64 missingYears
+}
+
+class Exceptions
+{
+    static void admit (const int64 age)
+        requires 0 <= age
+        requires age <= 200
+    {
+        if (age < 18)
+        {
+            throw TooYoung (18 - age)
+        }
+        print ("welcome")
+    }
+    // [declare end]
+
+    // [handle]
+    static void tryToAdmit (const int64 age)
+        requires 0 <= age
+        requires age <= 200
+        never throws
+    {
+        try
+        {
+            Exceptions.admit (age)
+        }
+        catch (const TooYoung exception)
+        {
+            print ("come back in", exception.missingYears, "years")
+        }
+        finally
+        {
+            print ("next, please")
+        }
+    }
+    // [handle end]
+
+    static void main ()
+    {
+        Exceptions.tryToAdmit (30)
+        Exceptions.tryToAdmit (16)
+    }
+}

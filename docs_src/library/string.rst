@@ -16,7 +16,7 @@ freed with the last name that has the text. See :doc:`../guide/memory`.
      - The number of bytes, an ``int64``. ``"é"`` has two.
      - no
    * - ``text[i]``
-     - One byte, a ``uint8``. It is a fault if there is no such byte.
+     - One byte, a ``uint8``. It is an error if there is no such byte.
      - no
    * - ``text.chars ()``
      - An iterator over the characters

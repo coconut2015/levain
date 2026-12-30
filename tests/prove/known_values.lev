@@ -62,7 +62,7 @@ class KnownValues
 {
     static const int64 TOO_LARGE = 9223372036854775807 + 1
 
-    /// Not known, since the constant itself faults.
+    /// Not known, since the constant itself errors.
     static const int64 tooLarge ()
     {
         return KnownValues.TOO_LARGE
@@ -115,7 +115,7 @@ class KnownValues
         return zero == 0 ? Box.orZero (value) : 1
     }
 
-    /// Not known, since '+' can fault. Nothing follows from a call that may not happen.
+    /// Not known, since '+' can end with an error. Nothing follows from a call that may not happen.
     static const bool next (const Box box, const bool isAsked)
         ensures box.size < 9223372036854775807
     {

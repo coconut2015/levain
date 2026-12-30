@@ -3,26 +3,26 @@ template <T>
 interface Iterator
 {
     const bool hasNext () const
-        never fails
+        never throws
 
     /// The next element. There has to be one.
     const T& next ()
         requires this.hasNext ()
-        never fails
+        never throws
 }
 
 template <T>
 interface Iterable
 {
     Iterator<T> getReadIterator () const
-        never fails
+        never throws
 }
 
 interface Sized
 {
     const int64 getSize () const
         ensures result >= 0
-        never fails
+        never throws
         never allocates
 }
 
@@ -32,7 +32,7 @@ interface Limited : Sized
         ensures result == (this.getSize () == this.getLimit ())
 
     const int64 getLimit () const
-        never fails
+        never throws
 }
 
 @implements (Iterator<T>)

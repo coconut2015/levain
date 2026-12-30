@@ -1,0 +1,36 @@
+/// A test that expects an exception has to be able to throw it.
+@exception
+class Problem
+{
+}
+
+@exception
+class Other
+{
+}
+
+class Tests
+{
+    @test (throws: Problem)
+    static void nothing ()
+    {
+    }
+
+    @test (throws: Problem)
+    static void another ()
+    {
+        throw Other ()
+    }
+
+    @test (throws: Problem)
+    static void caught ()
+    {
+        try
+        {
+            throw Problem ()
+        }
+        catch (const Problem problem)
+        {
+        }
+    }
+}

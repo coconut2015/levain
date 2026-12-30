@@ -13,7 +13,7 @@ class SafeTest
         check (safe.total () == Examples.EIGHT)
     }
 
-    @test (faults: true)
+    @test (errors: true)
     static void putNeedsCoins ()
     {
         Safe safe = Safe.open ()

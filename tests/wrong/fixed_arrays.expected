@@ -1,6 +1,6 @@
 fixed_arrays.lev:39:16: error: this copies an array, so write 'copy (...)'
 fixed_arrays.lev:45:18: error: this is only a part of an array, made with 'slice', which does not keep the array; use 'copy'
-fixed_arrays.lev:50:20: error: an error outlives the memory of its function, so its text has to be a literal
+fixed_arrays.lev:50:21: error: an exception outlives the memory of its function, so its text has to be a literal
 fixed_arrays.lev:59:22: error: this value is released at the end of its context, before 'out'; use 'promote' to keep it
 fixed_arrays.lev:60:19: error: this value is released at the end of its context, before 'out'; use 'promote' to keep it
 fixed_arrays.lev:61:20: error: this value is released at the end of its context, before the caller gets it; use 'promote' to keep it

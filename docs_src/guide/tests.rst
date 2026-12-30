@@ -10,12 +10,12 @@ A test is a ``static`` function with ``@test``. ``levain test`` runs all of them
    passed safe:SafeTest.putAdds
    passed safe:SafeTest.putNeedsCoins
    full 1000
-   test/SafeTest.lev:28: fault: this does not hold: check (safe.total () < 1000)
+   test/SafeTest.lev:28: error: this does not hold: check (safe.total () < 1000)
        left:  1000
        right: 1000
-   FAILED safe:SafeTest.isWrong: it ended with a fault
+   FAILED safe:SafeTest.isWrong: it ended with an error
 
-- **A test fails if it ends with a fault or an error.** So it can use ``try`` without a ``catch``.
+- **A test fails if it ends with an error or an exception,** unless it says that it has to. So it can use ``try`` without a ``catch``.
 - **Several tests run at once**, each in a process of its own. The results have the order of the tests.
 - Each test runs in a process of its own. So they have singletons of their own, and the others run
   all the same if one fails or crashes.
@@ -32,16 +32,16 @@ What a test can say
 .. list-table::
    :widths: 35 65
 
-   * - ``@test (faults: true)``
-     - It has to end with a fault, such as a call that breaks a ``requires``. An error does not count.
-   * - ``@test (fails: TooLittle)``
-     - It has to end with this error. That the test can raise it at all is checked when compiling.
+   * - ``@test (errors: true)``
+     - It has to end with an error, such as a call that breaks a ``requires``. An exception does not count.
+   * - ``@test (throws: TooLittle)``
+     - It has to end with this exception. That the test can throw it at all is checked when compiling.
    * - ``@test (limit: 10s)``
      - It fails if it takes longer, also in ``ms``. Without it, the limit is 60 seconds.
    * - ``@test (skip: "the reason")``
      - It does not run, but it is still compiled. The result lists it with the reason.
 
-They can stand together, as in ``@test (fails: TooLittle, limit: 500ms)``.
+They can stand together, as in ``@test (throws: TooLittle, limit: 500ms)``.
 
 .. literalinclude:: ../../tests/test_files/features.lev
    :lines: 26-30
@@ -78,7 +78,7 @@ the file and the line, it is made for AI that writes the missing tests:
   reached from its ``case`` or from the part before it.
 - A ``catch`` is a place too, also if it is empty.
 - **What is proved is marked**, since a proof holds for each value and a test only for some. So what is
-  neither reached nor marked needs a test most. A function that never faults can still do something
+  neither reached nor marked needs a test most. A function that never errors can still do something
   else than somebody wanted, unless an ``ensures`` says what that is.
 - Reaching a place does not mean that a test checks what it does.
 - A test counts for all that it reached, also if it failed or did not end. Tests, contracts and other
@@ -98,7 +98,7 @@ as in the list above.
 ``check``
 ---------
 
-``check (c)`` is a fault if ``c`` is false. If ``c`` compares two numbers, texts or ``bool``, both
+``check (c)`` is an error if ``c`` is false. If ``c`` compares two numbers, texts or ``bool``, both
 values are written. It is there for all code, not only for tests. The prover tries to prove it, and
 knows afterwards that it holds.
 

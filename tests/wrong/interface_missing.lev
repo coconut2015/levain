@@ -2,13 +2,13 @@
 interface Sized
 {
     const int64 getSize () const
-        never fails
+        never throws
 }
 
 interface Maker
 {
     Sized make () const
-        never fails
+        never throws
 }
 
 class Empty : Sized
@@ -18,7 +18,7 @@ class Empty : Sized
 class Different : Sized
 {
     const int32 getSize () const
-        never fails
+        never throws
     {
         return 1
     }

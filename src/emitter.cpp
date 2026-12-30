@@ -527,7 +527,7 @@ namespace levain
                 return result + "\"";
             }
 
-            /** The line of something, for the message of a fault. */
+            /** The line of something, for the message of an error. */
             std::string
             lineOf (const Node* node) const
             {
@@ -890,9 +890,10 @@ namespace levain
                 line ("S_" + getId (symbol->name) + " copyTo (lv::Context& context) const");
                 open ();
                 line ("(void)context;");
-                // an error only points to literals, and a copy in a context could not leave it
-                line (symbol->isError ? "return *this;"
-                                      : "return S_" + getId (symbol->name) + "{" + copies + "};");
+                // an exception only points to literals, and a copy in a context could not leave it
+                line (symbol->isException
+                          ? "return *this;"
+                          : "return S_" + getId (symbol->name) + "{" + copies + "};");
                 close ();
                 close (";");
             }
@@ -1261,33 +1262,33 @@ namespace levain
                 open ();
                 line (nameOf (function) + " ();");
                 close ();
-                std::set<const Symbol*, ByName> errors;
-                for (const auto& error : function->errors)
+                std::set<const Symbol*, ByName> exceptions;
+                for (const auto& exception : function->exceptions)
                 {
-                    errors.insert (error.first);
+                    exceptions.insert (exception.first);
                 }
-                if (errors.erase (m_program.anyError) != 0)
+                if (exceptions.erase (m_program.anyException) != 0)
                 {
                     for (const Symbol* symbol : m_program.classes)
                     {
-                        if (symbol->isError)
+                        if (symbol->isException)
                         {
-                            errors.insert (symbol);
+                            exceptions.insert (symbol);
                         }
                     }
                 }
-                for (const Symbol* error : errors)
+                for (const Symbol* exception : exceptions)
                 {
-                    line ("catch (const S_" + getId (error->name) + "&)");
+                    line ("catch (const S_" + getId (exception->name) + "&)");
                     open ();
-                    if (function->expectedError != nullptr &&
-                        function->expectedError->symbol == error)
+                    if (function->expectedException != nullptr &&
+                        function->expectedException->symbol == exception)
                     {
-                        line ("throw lv::ExpectedError ();");
+                        line ("throw lv::ExpectedException ();");
                     }
                     else
                     {
-                        line ("lv::uncaught (" + quote (error->name) + ", " +
+                        line ("lv::uncaught (" + quote (exception->name) + ", " +
                               lineOf (function->node) + ", " + quote (name) + ");");
                     }
                     close ();
@@ -1366,7 +1367,7 @@ namespace levain
                                         value (node->firstChild) + ");"
                                   : "return " + value (node->firstChild) + ";");
                         break;
-                    case NodeKind::Fail:
+                    case NodeKind::Throw:
                         line ("throw " + value (node->firstChild) + ";");
                         break;
                     case NodeKind::Break:
@@ -1582,7 +1583,7 @@ namespace levain
 
             std::map<const Symbol*, std::string> m_closing; // the C++ names that close each owner
 
-            /** Returns what the caller closes. Making it can still fail, so that comes first. */
+            /** Returns what the caller closes. Making it can still throw, so that comes first. */
             void
             emitHandOver (const Node* node)
             {
@@ -1623,7 +1624,8 @@ namespace levain
                 emitCatches (node);
                 --m_finallyCount;
                 close ();
-                // an error or a fault goes on after the finally block, unless that has a fault
+                // an exception or an error goes on after the finally block, unless that has an
+                // error
                 line ("catch (...)");
                 open ();
                 line (cleanup + ".run ();");
@@ -1632,7 +1634,8 @@ namespace levain
                 close ();
             }
 
-            /** The block of a try statement and what catches its errors, without the finally block. */
+            /** The block of a try statement and what catches its exceptions, without the finally
+             * block. */
             void
             emitCatches (const Node* node)
             {
@@ -1647,14 +1650,14 @@ namespace levain
                 for (; handler != nullptr && handler->kind == NodeKind::Catch;
                      handler = handler->next)
                 {
-                    const Node* error = handler->firstChild;
+                    const Node* exception = handler->firstChild;
                     std::string name = handler->symbol == nullptr
                                            ? ""
                                            : " v_" + handler->symbol->name;
-                    line ("catch (const S_" + getId (error->symbol->name) + "&" + name + ")");
+                    line ("catch (const S_" + getId (exception->symbol->name) + "&" + name + ")");
                     open ();
                     emitReach (handler, CoveragePoint::Statement);
-                    emitStatements (error->next->firstChild);
+                    emitStatements (exception->next->firstChild);
                     close ();
                 }
             }

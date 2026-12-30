@@ -26,7 +26,7 @@ class Queue
     int64[max] items
 
     void add (const int64 item)
-        never fails
+        never throws
     {
         this.items.append (item)
     }
@@ -37,7 +37,7 @@ class Queue
     }
 
     static Queue make ()
-        never fails
+        never throws
     {
         return Queue (array (max: 5))
     }

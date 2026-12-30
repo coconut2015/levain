@@ -20,13 +20,13 @@ arrays in it, and ``copy`` makes one of its own that can change.
      - An array with these elements
      - yes, unless it is empty
    * - ``array (count, value)``
-     - ``count`` times the same value. It is a fault if ``count`` is negative.
+     - ``count`` times the same value. It is an error if ``count`` is negative.
      - yes, unless it is empty
    * - ``values.length``
      - The number of elements, an ``int64``
      - no
    * - ``values[i]``
-     - An element, from 0 on. It is a fault if there is no such element.
+     - An element, from 0 on. It is an error if there is no such element.
      - no
    * - ``values[i] = x``
      - Changes an element. The array must not be ``const``.
@@ -53,7 +53,7 @@ arrays in it, and ``copy`` makes one of its own that can change.
      - Takes out the elements from ``i`` up to the one before ``j``
      - no
    * - ``values.truncate (length)``
-     - Takes off the elements at the end until this many are left. It is a fault if there are
+     - Takes off the elements at the end until this many are left. It is an error if there are
        fewer already.
      - no
    * - ``values.clear ()``
@@ -106,7 +106,7 @@ arrays in it, and ``copy`` makes one of its own that can change.
      - yes, unless it is empty or only this statement has the array
 
 A check for ``values[i]`` costs nothing when it is proved. The other functions are always
-checked, and going outside of the array is a fault. ``@noAlloc`` and ``never allocates``
+checked, and going outside of the array is an error. ``@noAlloc`` and ``never allocates``
 allow none of those that allocate, also not if there is room.
 
 Taking out an element changes the array, so it is a statement, or all of what a name gets:
@@ -175,7 +175,7 @@ A ``T[max]`` never gets longer than its cap, which can be any number:
    :dedent: 4
 
 All of the room is made at once, so ``append`` and ``insert`` never allocate. Going over the
-cap is a fault, unless it is proved that it cannot happen, as with the ``if`` above.
+cap is an error, unless it is proved that it cannot happen, as with the ``if`` above.
 
 .. list-table::
    :header-rows: 1
@@ -192,7 +192,7 @@ cap is a fault, unless it is proved that it cannot happen, as with the ``if`` ab
      - The cap
      - no
    * - ``values.setMaxLength (n)``
-     - Another cap. It is a fault if the array is longer.
+     - Another cap. It is an error if the array is longer.
      - yes
 
 It has all other functions of a ``T[]`` but ``capacity``, ``reserve`` and ``shrinkToFit``.
@@ -233,7 +233,7 @@ The length of a ``T[SIZE]`` is a part of its type, so it has to be known when co
 
 - **It is in the variable or the object itself**, so making one never allocates, but making its elements can. A
   variable can have 65536 values in itself, with those of the objects and arrays inside.
-- The compiler knows the length. So it can prove that ``a[2]`` exists here, and ``a[3]`` stops the program with a fault.
+- The compiler knows the length. So it can prove that ``a[2]`` exists here, and ``a[3]`` stops the program with an error.
 - It is made with as many values as it has elements, as in ``[1, 2, 3]``, or with ``array (3, 0)``.
 - The length is a number or the name of a constant, as in ``int64[8]`` and ``int64[Limits.SIZE]``. In a function that is
   a template, it can follow from the argument, as in ``addUp`` above.

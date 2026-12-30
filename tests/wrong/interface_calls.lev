@@ -4,7 +4,7 @@ interface Sized
     const int64 getSize () const
 
     const int64 getWeight () const
-        never fails
+        never throws
 }
 
 class Box : Sized
@@ -26,7 +26,7 @@ class Box : Sized
 class Main
 {
     static const int64 measure (const Sized sized)
-        never fails
+        never throws
     {
         return sized.getSize ()
     }

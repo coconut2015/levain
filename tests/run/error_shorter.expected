@@ -1,0 +1,2 @@
+error_shorter.lev:7: error: 'setMaxLength' cannot make an array shorter: from 2 to 1
+exit code 1
