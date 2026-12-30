@@ -515,7 +515,7 @@ namespace levain
             {
                 // the variable of a singleton has the name 'Global.getGlobal ()'
                 std::string term =
-                    getId (name.substr (0, name.find (' '))) + "!" + std::to_string (++m_unique);
+                    getId (name.substr (0, name.find (" ("))) + "!" + std::to_string (++m_unique);
                 m_declarations += "(declare-const " + term + " " + sort + ")\n";
                 return term;
             }
@@ -3400,7 +3400,7 @@ namespace levain
                 {
                     message += "\n    it could fail with " + example;
                 }
-                m_program.unproved.push_back (diagnose (node, message));
+                m_program.unproved.push_back (diagnoseInside (node, message));
             }
 
             /** Whether a call changes two elements of one slice, which have to be different. */

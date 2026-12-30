@@ -1,0 +1,10 @@
+template <T>
+public class Link
+{
+    const T item
+
+    public const T& get () const
+    {
+        return this.item
+    }
+}

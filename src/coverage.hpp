@@ -64,6 +64,9 @@ namespace levain
         struct Point : CoveragePoint
         {
             std::vector<const Symbol*> tests;
+            /** The same place of a template with other types: the function, and its number there.
+             */
+            std::vector<std::pair<const Symbol*, int>> others;
         };
 
         struct File

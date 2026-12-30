@@ -1,0 +1,75 @@
+class Names
+{
+    String[] all
+
+    void add (const String name)
+    {
+        this.all.append (name)
+    }
+
+    void clear ()
+    {
+        this.all.clear ()
+    }
+
+    @singleton
+    static Names& get ()
+    {
+        return Names (all: [])
+    }
+}
+
+class Keeper
+{
+    Names& names
+
+    void add (const String name)
+    {
+        this.names.add (name)
+    }
+}
+
+class Shape
+{
+    String name
+
+    virtual void change ()
+        never fails
+    {
+        this.name = "shape"
+    }
+}
+
+class Main
+{
+    static void through (Names names, const String name)
+    {
+        names.add (name)
+    }
+
+    static void inner (Names names)
+    {
+        @context
+        {
+            Main.through (&names, name: String.concat ("a", "b"))
+        }
+    }
+
+    static void main ()
+    {
+        Names names = Names (all: [])
+        Shape shape = Shape (name: "a")
+        Main.inner (&names)
+        @context
+        {
+            names.add ("a")
+            Main.through (&names, name: "b")
+            names.clear ()
+            shape.change ()
+        }
+        Names.get ().add ("c")
+        Names.get ().clear ()
+        Keeper keeper = Keeper (names: &names)
+        keeper.add ("a")
+    }
+}

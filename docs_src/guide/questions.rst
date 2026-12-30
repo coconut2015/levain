@@ -36,6 +36,8 @@ end, the answer lists them.
   ``catches`` or only ``names`` something, ``sets`` a field of a new object, ``inherits from`` a class or
   ``replaces`` a function. For a class or an enum,
   its parts count too.
+- A template is there as it is written, as in ``Queue.add``, and with each of its types, as in
+  ``'Queue<int64>.add'``. For the first, ``callers`` and ``impact`` list what uses it with any type.
 - ``impact`` starts with what uses it directly. Tests are in the list, so it also tells which of them to run.
 - Tests of the module and the modules that it depends on are included. ``module``
   lists what others can use, and ``show`` everything in the source, also what is private.

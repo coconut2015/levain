@@ -1,0 +1,19 @@
+// nobody says with which types these would run
+template <T>
+class Box
+{
+    @test
+    static void isTested ()
+    {
+        check (false)
+    }
+}
+
+template <T>
+class Other
+{
+    static void main ()
+    {
+        print (1)
+    }
+}

@@ -1,0 +1,28 @@
+import lists:Base
+import lists:Known
+import lists:Queue
+import peeks:Peek
+import reader:Sub
+
+// a template can do with an object what its own module can, and no more
+class Main
+{
+    template <T>
+    static const int64 count (const T queue)
+    {
+        return queue.items.length
+    }
+
+    static const int64 look (const Sub sub)
+    {
+        return Peek.getSecret (sub)
+    }
+
+    static void main ()
+    {
+        const Queue<int64> queue = Queue<int64>.of (1)
+        print (Main.count (queue))
+        const Base base = Base.make ()
+        print (Known.getSecret (base), Peek.getSecret (base))
+    }
+}

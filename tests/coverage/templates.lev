@@ -1,0 +1,62 @@
+class Tools
+{
+    template <T>
+    static const int64 count (const T[] values, const T value)
+    {
+        int64 result = 0
+        for (const T other in values)
+        {
+            if (other == value)
+            {
+                result++
+            }
+        }
+        return result
+    }
+
+    template <T>
+    static const bool isLarge (const T value)
+    {
+        if (value > 5)
+        {
+            return true
+        }
+        return false
+    }
+}
+
+template <T>
+class Box
+{
+    const T value
+
+    const bool isIt (const T value) const
+    {
+        return this.value == value
+    }
+
+    const bool isEmpty () const
+    {
+        return false
+    }
+}
+
+class ToolsTest
+{
+    @test
+    static void counts ()
+    {
+        const int64[] empty = []
+        check (Tools.count (values: empty, value: 1) == 0)
+        check (Tools.count (values: ["a", "b"], value: "b") == 1)
+        const int8 small = 1
+        check (Tools.isLarge (small) == false)
+    }
+
+    @test
+    static void isWrong ()
+    {
+        check (Box<String> (value: "a").isIt ("b"))
+        check (Tools.isLarge (7.0) == false)
+    }
+}

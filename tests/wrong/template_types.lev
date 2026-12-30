@@ -1,0 +1,70 @@
+class Account
+{
+    const int64 id
+}
+
+template <T>
+class Idle
+{
+    T value
+
+    const bool isIt (T other) const
+    {
+        return this.value == other
+    }
+
+    const bool isBad () const
+    {
+        return this.value < this.missing
+    }
+}
+
+template <T>
+class Maybe
+{
+    const T? value
+}
+
+class Lists
+{
+    template <T>
+    static const bool isEmpty (const T[] values)
+    {
+        return values.length == 0
+    }
+
+    template <T>
+    static const bool isLess (const T first, const T second)
+    {
+        return first < second
+    }
+
+    template <T>
+    static const bool isMissing (const T? value)
+    {
+        return value == null
+    }
+
+    template <T>
+    static const T keep (const T value)
+    {
+        return copy (value)
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        const Account account = Account (id: 1)
+        print (Lists.isLess (first: account, second: account))
+        print (Lists.isMissing (null))
+        const Maybe<int64?>[] maybes = []
+        print (Lists.isLess (first: 1, second: "a"))
+        print (Lists.isLess (3))
+        print (Lists.isEmpty ([]))
+        const Idle<Account> idle = Idle<Account> (value: account)
+        const Idle<Account> other = Idle<Account> (value: account)
+        const Account kept = Lists.keep (account)
+    }
+}

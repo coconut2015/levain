@@ -1,0 +1,11 @@
+import lists:Base
+import peeks:Peek
+
+/// This module can look at its own secret in this way, and others with the same types cannot.
+public class Known
+{
+    public static const int64 getSecret (const Base base)
+    {
+        return Peek.getSecret (base)
+    }
+}

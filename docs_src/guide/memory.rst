@@ -58,6 +58,29 @@ Without ``promote``, the compiler finds the mistake:
 
    example.lev:14:21: error: this value is released at the end of its context, before 'outer'; use 'promote' to keep it
 
+Keeping something for the caller
+--------------------------------
+
+A function can keep what it makes, or one of its arguments, in an object that it can change:
+
+.. code-block:: text
+
+   void add (const String name)
+   {
+       this.names.append (String.concat ("Dr. ", name))
+   }
+
+The new text belongs to the current context, so the object has to live there too. The compiler finds out which
+functions do this, also through others, and checks each call. ``levain facts`` says
+``keeps memory in this``. In an ``@context`` block, such a call for an object from outside is an error:
+
+.. code-block:: text
+
+   example.lev:65:13: error: 'Names.add' can keep memory of this context in 'names', which is there for longer; call it after the '@context' block
+
+A virtual function counts as one that does it, since nobody knows who replaces it. An array of somebody else is not
+kept but with ``copy``, since they could still change it.
+
 When to use one
 ---------------
 

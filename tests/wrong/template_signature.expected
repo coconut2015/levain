@@ -1,0 +1,1 @@
+template_signature.lev:27:15: error: 'Box<Ref>' does not work: 'Ref' refers to other objects, so it cannot be a part of anything (template_signature.lev:17:5)

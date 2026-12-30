@@ -1,0 +1,1 @@
+template_constants.lev:15:15: error: 'Box<int64>' does not work: there is nothing named 'local' (template_constants.lev:5:31)

@@ -125,6 +125,21 @@ namespace levain
         std::string fault; // the first check that is not proved, set by the prover
     };
 
+    /** A template with the types that it is used with. It has code of its own. */
+    struct Instance
+    {
+        const Symbol* source = nullptr; // the template
+        std::vector<const Type*> types;
+        Symbol* symbol = nullptr;  // the class or function that it is
+        const Node* use = nullptr; // where it was needed first
+        std::vector<const Node*> uses; // one for each module and each template that needs it
+
+        void addUse (const Node* node);
+
+        /** Whether a class or an enum is one of the types, or a part of them. */
+        bool has (const Symbol* symbol) const;
+    };
+
     /** Something with a name. */
     struct Symbol
     {
@@ -134,6 +149,8 @@ namespace levain
         Node* node = nullptr;
         Symbol* owner = nullptr; // the class of a function or a constant
         const Type* type = nullptr; // of a variable or a class; the result of a function
+        bool isTemplate = false;    // a class or a function that needs types first
+        const Instance* instance = nullptr; // of a class or a function that comes from a template
 
         // variables
         bool isMutable = false; // also of a result with '&'
@@ -142,6 +159,11 @@ namespace levain
         /** The function that makes the object, if this variable stands for a singleton. */
         Symbol* maker = nullptr;
         bool isParameter = false;
+        /**
+         * Whether the function can leave something in this parameter that is released with the
+         * current context: what it made, or another argument.
+         */
+        bool keepsMemory = false;
         int depth = 0;  // how many context blocks enclose the declaration
         int region = 0; // the innermost context that its value can point into
         bool isBorrowed = false;   // a text that somebody else keeps as long as it is needed
@@ -228,10 +250,14 @@ namespace levain
         int line;
         int column;
         std::string message;
+        const Instance* instance = nullptr; // the types that it is about, if it is in a template
     };
 
     /** A message about something in a file. */
     Diagnostic diagnose (const Node* node, std::string message);
+
+    /** The same, but for the code of a template it names the place there, and not its use. */
+    Diagnostic diagnoseInside (const Node* node, std::string message);
 
     /** A full name in a form that C++ and Z3 allow in a name: bank_transfer_Limits.checkAmount. */
     std::string getId (std::string name);
@@ -337,6 +363,8 @@ namespace levain
         /** Classes, each after those that it contains. */
         std::vector<Symbol*> classes;
         std::vector<Symbol*> functions;
+        /** The classes and functions that need types. Those above have the ones with types. */
+        std::vector<Symbol*> templates;
         /** Whether the program writes down where it comes by. */
         bool hasCoverage = false;
         /** Stands for any error, for functions that others can replace and that have no limit. */
@@ -350,6 +378,8 @@ namespace levain
         std::vector<Diagnostic> unproved;
         int provedCount = 0;
 
+        /** Makes a place for a template with its types. */
+        Instance* addInstance (Instance instance);
         Symbol* addSymbol (SymbolKind kind, std::string name, Node* node);
         const Type* getType (Type type);
         const Type* getBasicType (std::string_view name);
@@ -364,6 +394,7 @@ namespace levain
         Dependencies m_dependencies;
         std::set<std::string> m_testDependencies;
         std::deque<Symbol> m_symbols;
+        std::deque<Instance> m_instances;
         std::map<std::string, Type> m_types;
     };
 

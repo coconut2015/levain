@@ -1,0 +1,24 @@
+Main.fill
+    changes queue.items
+    keeps memory in queue
+    allocates memory
+Main.main
+    changes nothing
+    allocates memory
+    prints
+    can stop with a fault: line 23, not proved: there is such an element
+Queue<String>.add
+    changes this.items
+    keeps memory in this
+    allocates memory
+Queue<int64>.add
+    changes this.items
+    allocates memory
+Main.first<String>
+    changes nothing
+    result refers to nothing else
+    allocates memory
+    can stop with a fault: line 23, not proved: there is such an element
+Main.first<int64>
+    changes nothing
+    can stop with a fault: line 23, not proved: there is such an element

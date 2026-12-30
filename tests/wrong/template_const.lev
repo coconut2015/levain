@@ -1,0 +1,66 @@
+// what never changes is 'const', but in a template only if that is so for all types
+class Counter
+{
+    int64 count
+
+    void touch ()
+    {
+        this.count++
+    }
+}
+
+class Label
+{
+    const String text
+
+    void touch () const
+    {
+        print (this.text)
+    }
+}
+
+template <T>
+class Cell
+{
+    T changed
+    T same
+
+    const int64 count ()
+    {
+        return 1
+    }
+
+    void set (const T value)
+    {
+        T local = copy (value)
+        this.changed = copy (local)
+    }
+}
+
+class Main
+{
+    template <T>
+    static void touch (T value)
+    {
+        value.touch ()
+    }
+
+    template <T>
+    static void look (T value)
+    {
+        value.touch ()
+    }
+
+    static void main ()
+    {
+        Counter counter = Counter (count: 0)
+        Label label = Label (text: "a")
+        Main.touch (&counter)
+        Main.touch (&label)
+        Main.look (&label)
+        Cell<int64> number = Cell<int64> (changed: 1, same: 2)
+        number.set (3)
+        Cell<String> text = Cell<String> (changed: "a", same: "b")
+        text.set ("c")
+    }
+}

@@ -1,0 +1,14 @@
+/// Two values.
+template <First, Second>
+public class Pair : Base<First>
+{
+    const First first
+    const Queue<Queue<Second>> second
+    const Queue<Queue<Queue<Second[]>>>[]? third
+
+    template <T>
+    static T choose (const Pair<T, Pair<T, T>> pair, T other)
+    {
+        return Pair<T, Pair<T, T>> (first: a < b, second: a >> b)
+    }
+}

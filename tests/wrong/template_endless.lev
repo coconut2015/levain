@@ -1,0 +1,21 @@
+template <T>
+class Grower
+{
+    const Grower<T[]>[] others
+}
+
+template <T>
+class Loop
+{
+    const Loop<T> inner
+}
+
+class Main
+{
+    static void main ()
+    {
+        const Grower<int64> grower = Grower<int64> (others: [])
+        const Loop<int64>[] loops = []
+        print (grower.others.length, loops.length)
+    }
+}

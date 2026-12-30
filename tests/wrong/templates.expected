@@ -1,0 +1,15 @@
+templates.lev:54:1: error: a template for errors is not supported yet
+templates.lev:12:11: error: there is already something named 'Account'
+templates.lev:18:14: error: there is already something named 'T'
+templates.lev:27:11: error: there is no type named 'Missing'
+templates.lev:33:11: error: 'T' stands for any type, so it has no types itself
+templates.lev:39:11: error: 'Box' is a template, so write its type, as in 'Box<int64>'
+templates.lev:47:15: error: there is already something named 'T'
+templates.lev:63:11: error: 'Account' is no template, so leave out the '<...>'
+templates.lev:68:15: error: the types of a function follow from its arguments, and no parameter has 'T' in its type
+templates.lev:74:5: error: nobody gives this function any arguments, so nothing says what its types are
+templates.lev:81:5: error: a function that others can replace is no template, since nobody knows which types it needs
+templates.lev:87:11: error: 'Box' is a template, so write its type, as in 'Box<int64>'
+templates.lev:88:11: error: 'Box' takes 1 type, not 2
+templates.lev:89:11: error: 'Account' is no template, so leave out the '<...>'
+templates.lev:90:11: error: 'Pair' is a template, so write its 2 types, as in 'Pair<String, int64>'

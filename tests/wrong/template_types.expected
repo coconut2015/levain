@@ -1,0 +1,10 @@
+template_types.lev:61:22: error: the arguments do not say what 'T' of 'Lists.isMissing' is
+template_types.lev:62:15: error: 'Maybe<int64?>' does not work: a value cannot be optional twice (template_types.lev:25:11)
+template_types.lev:63:37: error: expected String, but this is int64
+template_types.lev:64:22: error: 'Lists.isLess' takes 2 arguments, not 1
+template_types.lev:65:22: error: the arguments do not say what 'T' of 'Lists.isEmpty' is
+template_types.lev:68:36: error: 'Lists.keep<Account>' does not work: this result belongs to the caller, who can change it, so leave out 'const' (template_types.lev:49:18)
+template_types.lev:60:22: error: 'Lists.isLess<Account>' does not work: '<' does not work for Account (template_types.lev:39:22)
+template_types.lev:63:22: error: 'Lists.isLess<String>' does not work: '<' does not work for String (template_types.lev:39:22)
+template_types.lev:66:15: error: 'Idle<Account>' does not work: '==' does not work for Account (template_types.lev:13:27)
+template_types.lev:66:15: error: 'Idle<Account>' does not work: 'Idle<Account>' has no field named 'missing' (template_types.lev:18:34)

@@ -1,0 +1,91 @@
+class Account
+{
+    const int64 id
+}
+
+template <T>
+class Box
+{
+    const T value
+}
+
+template <Account>
+class Hidden
+{
+    const Account value
+}
+
+template <T, T>
+class Twice
+{
+    const T value
+}
+
+template <T>
+class Unknown
+{
+    const Missing value
+}
+
+template <T>
+class Inner
+{
+    const T<int64> inner
+}
+
+template <T>
+class Bare
+{
+    const Box value
+}
+
+template <T>
+class Outer
+{
+    const T value
+
+    template <T>
+    static void again (const T value)
+    {
+        print (true)
+    }
+}
+
+template <T>
+@error
+class Failure
+{
+}
+
+template <First, Second>
+class Pair
+{
+    const Account<int64> first
+}
+
+class Lists
+{
+    template <T>
+    static const int64 count ()
+    {
+        return 0
+    }
+
+    template <T>
+    @singleton
+    static Account& change (const T value)
+    {
+        return Account (id: 1)
+    }
+
+    template <T>
+    virtual void replace (const T value)
+    {
+        print (true)
+    }
+
+    const Box one
+    const Box<int64, String> two
+    const Account<int64> three
+    const Pair four
+}

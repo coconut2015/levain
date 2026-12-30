@@ -1,0 +1,5 @@
+class Box
+{
+    template <T>
+    const T value
+}

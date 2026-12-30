@@ -1,0 +1,6 @@
+name = "reader"
+version = "0.1.0"
+
+[dependencies]
+lists = { path = "../../dependencies/lists" }
+peeks = { path = "../../dependencies/peeks" }

@@ -1,0 +1,175 @@
+class Point
+{
+    const int64 x
+    const String name
+
+    const bool isLess (const Point other) const
+    {
+        return this.x < other.x
+    }
+}
+
+template <Key, Value>
+class Entry
+{
+    const Key key
+    const Value value
+}
+
+template <Key, Value>
+class Table
+{
+    Entry<Key, Value>[] entries
+
+    const int64 find (const Key key) const
+        ensures result >= -1 and result < this.entries.length
+    {
+        for (int64 i = 0; i < this.entries.length; i++)
+        {
+            if (this.entries[i].key == key)
+            {
+                return i
+            }
+        }
+        return -1
+    }
+
+    void put (const Key key, const Value value)
+    {
+        const int64 position = this.find (key)
+        if (position >= 0)
+        {
+            this.entries[position] = Entry<Key, Value> (key: copy (key), value: copy (value))
+        }
+        else
+        {
+            this.entries.append (Entry<Key, Value> (key: copy (key), value: copy (value)))
+        }
+    }
+
+    Value? get (const Key key) const
+    {
+        const int64 position = this.find (key)
+        if (position < 0)
+        {
+            return null
+        }
+        return copy (this.entries[position].value)
+    }
+}
+
+template <T>
+class Shape
+{
+    const T size
+
+    virtual T getArea () const
+        never fails
+    {
+        return copy (this.size)
+    }
+}
+
+class Square : Shape<int32>
+{
+    const int32 factor
+
+    override const int32 getArea () const
+        never fails
+    {
+        return this.size * this.factor
+    }
+}
+
+template <T>
+class Tree
+{
+    const T value
+    Tree<T>[] children
+
+    template <Other>
+    const bool isLike (const Other other, const T value) const
+        requires this.children.length >= 0
+    {
+        const Other[] others = [copy (other)]
+        return this.value == value and others.length == 1
+    }
+
+    static Tree<T> leaf (const T value)
+    {
+        return Tree<T> (value: copy (value), children: [])
+    }
+}
+
+class Tools
+{
+    template <T>
+    static T[] reversed (const T[] values)
+        ensures result.length == values.length
+    {
+        T[] result = []
+        for (int64 i = 0; i < values.length; i++)
+            invariant result.length == i
+        {
+            result.append (copy (values[values.length - 1 - i]))
+        }
+        return result
+    }
+
+    template <T>
+    static void addTwice (T[] values, const T value)
+        ensures values.length == old (values.length) + 2
+    {
+        values.append (copy (value))
+        values.append (copy (value))
+    }
+
+    template <T>
+    static T orElse (const T? value, const T other)
+    {
+        if (value == null)
+        {
+            return copy (other)
+        }
+        return copy (value)
+    }
+
+    template <Key, Value>
+    static const int64 size (const Table<Key, Value> table)
+    {
+        return table.entries.length
+    }
+
+}
+
+class Main
+{
+    static void main ()
+    {
+        Table<String, int64> ages = Table<String, int64> (entries: [])
+        ages.put (key: "Ann", value: 30)
+        ages.put (key: "Bob", value: 40)
+        ages.put (key: "Ann", value: 31)
+        print (Tools.orElse (value: ages.get ("Ann"), other: 0), Tools.orElse (value: ages.get ("Eve"), other: 0), Tools.size (ages))
+        Table<int32, Point> points = Table<int32, Point> (entries: [])
+        for (int32 i = 0; i < 5; i++)
+        {
+            const Point point = Point (x: int64 (i), name: String.concat ("n", "x"))
+            points.put (key: i % 2, value: point)
+        }
+        print (Tools.size (points))
+        const Shape<int32> shape = Square (size: 3, factor: 5)
+        const Shape<String> named = Shape<String> (size: "big")
+        print (shape.getArea (), named.getArea ())
+        Tree<String> tree = copy (Tree<String>.leaf ("root"))
+        tree.children.append (copy (Tree<String>.leaf ("one")))
+        print (tree.children[0].value, tree.isLike (other: 3, value: "root"))
+        String[] words = ["a", "b"]
+        Tools.addTwice (&words, value: "c")
+        for (const String word in Tools.reversed (words))
+        {
+            print (word)
+        }
+        print (Tools.orElse (value: null, other: 4), Tools.orElse (value: words[0], other: "z"))
+    }
+}

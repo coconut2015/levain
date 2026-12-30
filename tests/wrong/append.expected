@@ -2,5 +2,4 @@ append.lev:15:9: error: 'fixed' cannot change, since it is 'const'
 append.lev:17:24: error: expected int64, but this is String
 append.lev:20:13: error: 'values' cannot change in a loop over it
 append.lev:24:27: error: 'values' cannot change in a loop over it
-append.lev:26:30: error: this value can be released before 'texts', which belongs to the caller; return it instead
 append.lev:30:34: error: this value is released at the end of its context, before 'outer'; use 'promote' to keep it

@@ -1,0 +1,76 @@
+template <T>
+class Queue
+{
+    T[] items
+
+    void add (const T item)
+    {
+        this.items.append (copy (item))
+    }
+
+    const int64 size () const
+    {
+        return this.items.length
+    }
+
+    T first () const
+        requires this.items.length > 0
+    {
+        return copy (this.items[0])
+    }
+}
+
+class Point
+{
+    const int64 x
+    const String name
+
+    const bool isLess (const Point other) const
+    {
+        return this.x < other.x
+    }
+}
+
+class Lists
+{
+    template <T>
+    static T largest (const T first, const T second)
+    {
+        return first < second ? copy (second) : copy (first)
+    }
+
+    template <T>
+    static const int64 count (const T[] values, const T value)
+    {
+        int64 result = 0
+        for (const T other in values)
+        {
+            if (other == value)
+            {
+                result++
+            }
+        }
+        return result
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        Queue<int64> numbers = Queue<int64> (items: [])
+        numbers.add (3)
+        numbers.add (4)
+        print (numbers.size (), numbers.first ())
+        Queue<Queue<Point>> points = Queue<Queue<Point>> (items: [])
+        Queue<Point> inner = Queue<Point> (items: [])
+        inner.add (Point (x: 1, name: "one"))
+        points.add (inner)
+        inner.add (Point (x: 2, name: "two"))
+        print (points.size (), points.first ().first ().name, inner.size ())
+        print (Lists.largest (first: 3, second: 7))
+        const int8 small = 5
+        print (Lists.largest (first: 3, second: small))
+        print (Lists.count (["a", "b", "a"], "a"))
+    }
+}

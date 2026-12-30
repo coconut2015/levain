@@ -1,0 +1,11 @@
+// it is not public, but whoever gives it to a template lets the template use it
+class Ticket
+{
+    const int64 id
+    const String name
+
+    const String getName () const
+    {
+        return this.name
+    }
+}

@@ -1,0 +1,24 @@
+import lists:Link
+import lists:Queue
+import lists:Search
+import queues:more/Count
+import queues:more/Ticket
+
+class Main
+{
+    static void main ()
+    {
+        Queue<Ticket> tickets = copy (Queue<Ticket>.of (Ticket (id: 1, name: "one")))
+        tickets.add (Ticket (id: 2, name: String.concat ("tw", "o")))
+        const Link<Ticket> link = tickets.getLink ()
+        print (tickets.size (), link.get ().name)
+        const Ticket first = tickets.take ()
+        print (first.name, Search.describe (first), tickets.size ())
+        print (Search.find (items: ["a", "b"], item: "b"), Search.find (items: [1, 2], item: 3))
+        Queue<Queue<int64>> queues = copy (Queue<Queue<int64>>.of (Queue<int64>.of (5)))
+        queues.add (Queue<int64>.of (6))
+        print (queues.size ())
+        const Queue<int64> numbers = Queue<int64>.of (7)
+        print (Count.count (line: numbers, others: []))
+    }
+}

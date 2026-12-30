@@ -1,0 +1,8 @@
+templates.lev: proved 0 of 2 checks; the program makes the other 2 when it runs
+passed ToolsTest.counts
+templates.lev:59: fault: this does not hold: check (Box<String> (value: "a").isIt ("b"))
+FAILED ToolsTest.isWrong: it ended with a fault
+templates.lev: 1 of 2 tests passed
+templates.lev:22: no test comes by here (proved: it never faults)
+templates.lev:38: no test calls Box.isEmpty (proved: it never faults)
+the tests reach 8 of 10 statements, 3 of 4 branches and 3 of 4 functions
