@@ -69,7 +69,8 @@ catch errors, with the class ``Error`` of the module ``system``:
 
 Nothing is written then. The error has a ``message``, a ``file`` and a ``line``.
 Without a name, as in ``catch (const Error)``, it needs no memory. If the memory of the
-current context is used up, the message is only its first part, without the values.
+current context is used up, the message is only its first part, without the values. Of a text in a comparison that does
+not hold, it has at most the first 1000 bytes.
 
 An error can stop the block anywhere. So these rules hold:
 

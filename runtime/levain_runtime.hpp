@@ -2311,16 +2311,29 @@ namespace lv
         }
     }
 
-    /** A value, written so that no other one looks the same, but for the kinds of NaN. */
+    /**
+     * A value, written so that no other one looks the same, but for the kinds of NaN. Of a text
+     * that is longer than the limit it is only the start.
+     */
     template <class T>
     std::string
-    describe (const T& value)
+    describe (const T& value, [[maybe_unused]] std::size_t limit)
     {
         std::string text;
         if constexpr (std::is_same<T, Str>::value)
         {
+            std::size_t length = std::size_t (value.size ());
+            bool isWhole = length <= limit;
+            if (!isWhole)
+            {
+                length = limit;
+                while (length > 0 && ((unsigned char)value.data ()[length] & 0xc0) == 0x80)
+                {
+                    --length; // not in the middle of a character
+                }
+            }
             text += '"';
-            for (std::size_t i = 0; i < std::size_t (value.size ()); ++i)
+            for (std::size_t i = 0; i < length; ++i)
             {
                 unsigned char c = (unsigned char)value.data ()[i];
                 if (c == '\n')
@@ -2344,6 +2357,10 @@ namespace lv
                 }
             }
             text += '"';
+            if (!isWhole)
+            {
+                text += "... (" + std::to_string (value.size ()) + " bytes)";
+            }
         }
         else if constexpr (std::is_same<T, bool>::value)
         {
@@ -2402,8 +2419,12 @@ namespace lv
             unwind (line, "this does not hold",
                     [&]
                     {
-                        return std::string (contract) + "\n    left:  " + describe (left) +
-                               "\n    right: " + describe (right);
+                        // a message that somebody catches must not need much more memory than its
+                        // context allows
+                        std::size_t limit =
+                            report () == Report::Print ? std::string::npos : std::size_t (1000);
+                        return std::string (contract) + "\n    left:  " + describe (left, limit) +
+                               "\n    right: " + describe (right, limit);
                     });
         }
     }
