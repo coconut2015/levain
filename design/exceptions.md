@@ -253,6 +253,30 @@ For a container, what a function promises decides, and one class can have severa
 - `@test (errors: IndexError)` expects this kind, and `errors: true` any. What counts is the error that leaves the test
   in the end. If a `finally` or a `close ()` has another one, it is that one, as for a `catch`.
 
+## Backtraces
+
+**Proposed.** The file and the line say where something went wrong, and not how the program got there.
+
+| | Debug build | Release build |
+|---|---|---|
+| Error | all calls, with function, file and line | the addresses of the last 32 calls, printed as function names where these are known |
+| Exception | all calls, up to the `throw` | only the file and the line of the `throw` |
+
+- **An error is a mistake, so the way to it is what somebody needs**, and a service has its mistakes in release builds. The
+  addresses go into a list of a fixed size in the error itself. So it works when memory is used up too. Names and lines are
+  only looked up when somebody prints them.
+- **An exception is expected, and can come often.** Collecting the calls each time would make `throw` slow. In a debug build
+  that matters less. Without a trace, `levain query exceptions` shows all ways that it can take.
+- **A program can print a trace, and not read it.** A release build leaves out calls that it has built into others. If a
+  trace were a text, a program could do different things in the two builds, and that must never be. So there is
+  `error.printTrace ()`, which writes to the error output, and no field.
+- An error or exception that nobody catches prints its trace by itself, after the message.
+- An error that nobody can read, as with `catch (const Error)`, collects nothing.
+- Through `get ()` of a task, the trace stays the one of the task. For an error, the place where the task was started comes
+  after it.
+
+The message stays as it is. The trace is printed apart from it, and tests do not compare it.
+
 ## What the compiler knows
 
 **It still tracks the exact exceptions**, and not only the classes that somebody writes. For each function it knows a list,
@@ -355,6 +379,7 @@ these are the places to look at.
 1. `Exception` with one level and the names, in place of `@exception`
 2. Several levels, `catch` by a base class, and `throw` of a caught object
 3. The kinds of errors
+4. Backtraces
 
 Then `ways-out.md`, and the threads.
 
@@ -369,3 +394,5 @@ Then `ways-out.md`, and the threads.
 7. **Code in `system` names the kind at a `requires` or a `check`**, with `errors IndexError`. That libraries in Levain
    can make errors is decided. The form is recommended, and so is that only `system` can do it, and only for
    `IndexError` and `ArithmeticError`.
+8. **Backtraces**: for errors in each build, and for exceptions only in debug builds. A program can print one, and not read
+   it. Recommended.
