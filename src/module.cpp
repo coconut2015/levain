@@ -349,6 +349,19 @@ namespace levain
                 }
             }
 
+            /** A module without its tests is still right for all who do not want to run them. */
+            void
+            reportDirectory (std::string_view key, const toml::source_position& place,
+                             const std::string& message)
+            {
+                report (place, message);
+                if (key == "test")
+                {
+                    m_module.testMistakes.push_back (m_diagnostics.back ());
+                    m_diagnostics.pop_back ();
+                }
+            }
+
             void
             addDirectory (const toml::source_position& place, const std::string& text,
                           const char* key, std::vector<std::string>& result)
@@ -371,7 +384,7 @@ namespace levain
                 }
                 if (!fs::is_directory (m_module.directory / path))
                 {
-                    report (place, "there is no directory '" + text + "'");
+                    reportDirectory (key, place, "there is no directory '" + text + "'");
                     return;
                 }
                 fs::path expected = resolve (m_module.directory) / path;
@@ -379,10 +392,12 @@ namespace levain
                 if (real != expected)
                 {
                     bool isSame = toLower (real.string ()) == toLower (expected.string ());
-                    report (place, "'" + text + "' " +
-                                       (isSame ? "has other capitals than the directory"
-                                               : "is a link, and a file is only at one place in a "
-                                                 "module"));
+                    reportDirectory (key, place,
+                                     "'" + text + "' " +
+                                         (isSame
+                                              ? "has other capitals than the directory"
+                                              : "is a link, and a file is only at one place in a "
+                                                "module"));
                     return;
                 }
                 for (const auto& [other, otherKey] : m_directories)
@@ -591,6 +606,11 @@ namespace levain
                 fs::path place = resolve (file.parent_path ());
                 std::vector<Diagnostic> mistakes;
                 Module module = readModule (file, mistakes);
+                if (m_hasTests && m_way.empty ())
+                {
+                    mistakes.insert (mistakes.end (), module.testMistakes.begin (),
+                                     module.testMistakes.end ());
+                }
                 m_diagnostics.insert (m_diagnostics.end (), mistakes.begin (), mistakes.end ());
                 m_names[place] = module.name;
                 m_way.push_back (place);

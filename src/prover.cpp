@@ -2764,11 +2764,17 @@ namespace levain
             void
             markProved ()
             {
-                for (const Symbol* function : m_program.functions)
+                std::set<std::string> needed = m_program.getNeededModules ();
+                for (const auto* symbols : {&m_program.functions, &m_program.constants})
                 {
-                    if (function->isTest || function->node->tree->isTest ())
+                    for (const Symbol* symbol : *symbols)
                     {
-                        addTestNodes (function->node);
+                        const SyntaxTree* tree = symbol->node->tree;
+                        if (symbol->isTest || tree->isTest () ||
+                            needed.count (tree->getModule ()) == 0)
+                        {
+                            addTestNodes (symbol->node);
+                        }
                     }
                 }
                 for (const auto& [node, questions] : m_checks)
@@ -2801,7 +2807,10 @@ namespace levain
                            });
             }
 
-            /** What is in tests. They run, so what is not proved in them is not worth a word. */
+            /**
+             * What is in tests, or in modules that only they use. It is no part of the program, and
+             * the tests run, so what is not proved in it is not worth a word.
+             */
             std::set<const Node*> m_testNodes;
 
             void

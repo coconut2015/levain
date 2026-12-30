@@ -20,7 +20,10 @@ A test is a ``static`` function with ``@test``. ``levain test`` runs all of them
   all the same if one fails or crashes.
 - ``proved`` in place of ``passed`` means that everything the test checks is proved, so it could only
   fail for want of memory.
-- What is not proved in a test is not listed, and ``--strict`` allows it.
+- What a test prints is only shown if it fails.
+- What is not proved in a test is not listed, and ``--strict`` allows it. The same goes for modules that
+  only the tests use.
+- Nothing else can call a test.
 
 ``check``
 ---------
@@ -29,7 +32,7 @@ A test is a ``static`` function with ``@test``. ``levain test`` runs all of them
 tries to prove it, and knows afterwards that it holds.
 
 In contrast to a contract, it is part of what the program does: it always runs, also if it is proved,
-and what it calls can change something.
+and what it calls can print. As in all code, a call that changes something goes on its own line.
 
 Tests of a module
 -----------------
@@ -46,7 +49,8 @@ list:
 - ``test_dependencies`` are modules that only the tests can use.
 - ``levain check`` looks at the tests too. ``run`` and ``build`` leave them out, so a mistake in a test
   does not keep the program from running.
-- A field that only a test changes still has to be ``const``.
+- A field that only a test changes still has to be ``const``. In a single file it does not, since the
+  tests are always there.
 
 A single file can have tests next to its other code, also if it has a ``main``. ``levain test
 first.lev`` runs them.

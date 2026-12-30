@@ -1,0 +1,20 @@
+/// A test is no part of the program, so nothing calls it.
+class Tests
+{
+    @test
+    static void test ()
+    {
+        check (false)
+    }
+
+    @test
+    static void other ()
+    {
+        Tests.test ()
+    }
+
+    static void main ()
+    {
+        Tests.test ()
+    }
+}

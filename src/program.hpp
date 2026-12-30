@@ -267,6 +267,25 @@ namespace levain
                    (found != m_dependencies.end () && found->second.count (other) != 0);
         }
 
+        /** The modules that the program itself needs, and not only its tests. */
+        std::set<std::string>
+        getNeededModules () const
+        {
+            std::set<std::string> needed;
+            std::vector<std::string> open{m_module};
+            while (!open.empty ())
+            {
+                std::string module = open.back ();
+                open.pop_back ();
+                auto found = m_dependencies.find (module);
+                if (needed.insert (module).second && found != m_dependencies.end ())
+                {
+                    open.insert (open.end (), found->second.begin (), found->second.end ());
+                }
+            }
+            return needed;
+        }
+
         /** Where something is, for the middle of a message. */
         std::string getPlace (const Node* node) const;
 

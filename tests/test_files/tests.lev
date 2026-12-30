@@ -98,7 +98,23 @@ class Tests
     @test
     static void crash ()
     {
+        print ("before the crash")
         print (Tests.deep (0))
+    }
+
+    /// What it writes is shown in the right order.
+    @test
+    static void cleansUp ()
+    {
+        try
+        {
+            print ("before the fault")
+            check (false)
+        }
+        finally
+        {
+            print ("after the fault")
+        }
     }
 
     @test

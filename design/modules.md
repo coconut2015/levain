@@ -152,10 +152,11 @@ check, and tells when a test is proved and could never fail. `@test (faults: tru
 has to end with a fault, such as a call that breaks a `requires`.
 
 - Each test runs in a process of its own, so a crash does not stop the others, and singletons start anew.
-- A `check` runs even if it is proved, since what it calls can do something. It is there for all code.
+- A `check` runs even if it is proved, since what it calls can print. It is there for all code.
+- What a test prints is only shown if it fails. Nothing else can call a test.
 - What is not proved in a test is not listed and does not matter for `--strict`: tests run anyway.
 - `levain check` includes the tests; `run` and `build` do not. What only a test changes still has to be
-  `const`, or the two would not agree on what is right.
+  `const`, or the two would not agree on what is right. A module without its test directories can be built.
 - A single file can have tests too. In a module they are only below its test directories.
 
 ### What is public

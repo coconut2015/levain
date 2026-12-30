@@ -1610,6 +1610,11 @@ namespace lv
     int
     run (Main main, bool isTest = false)
     {
+        if (isTest)
+        {
+            // what it writes is still there after a crash, and in the right order
+            std::setvbuf (stdout, nullptr, _IOLBF, BUFSIZ);
+        }
         Context global; // it is released last
         globalPointer () = &global;
         Context context;

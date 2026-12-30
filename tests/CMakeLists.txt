@@ -80,6 +80,14 @@ add_test (NAME test/none COMMAND levain test --no-proof
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/modules/shop")
 set_tests_properties (test/none PROPERTIES
     PASS_REGULAR_EXPRESSION "shop: error: there is no function with '@test'")
+# what only the tests use does not have to be proved
+foreach (command check test)
+    add_test (NAME test/strict_${command} COMMAND levain ${command} --strict
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/test_modules/strict")
+    set_tests_properties (test/strict_${command} PROPERTIES TIMEOUT 200)
+endforeach ()
+add_test (NAME test/missing COMMAND levain run --no-proof
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/wrong_modules/tests_missing")
 # a mistake in a test does not keep the program from running
 add_test (NAME test/not_built COMMAND levain run --no-proof
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/test_modules/safe")

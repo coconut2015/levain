@@ -148,8 +148,11 @@ namespace
     runCommand (const std::string& command)
     {
         int status = std::system (command.c_str ());
-        // as a shell says it
-        return WIFEXITED (status) ? WEXITSTATUS (status) : 128 + WTERMSIG (status);
+        if (WIFSIGNALED (status))
+        {
+            return 128 + WTERMSIG (status); // as a shell says it
+        }
+        return WIFEXITED (status) ? WEXITSTATUS (status) : 2;
     }
 
     /** The runtime, with CookMem, which comes with levain. */
@@ -389,7 +392,10 @@ namespace
             std::size_t mistakes = result.diagnostics.size ();
             std::vector<levain::SourceFile> files =
                 levain::findSources (module, isOwn && hasTests, result.diagnostics);
-            if (files.empty () && result.diagnostics.size () == mistakes)
+            bool hasSource =
+                std::any_of (files.begin (), files.end (),
+                             [] (const levain::SourceFile& source) { return !source.isTest; });
+            if (!hasSource && result.diagnostics.size () == mistakes)
             {
                 result.diagnostics.push_back (
                     levain::Diagnostic{(module.directory / file->filename ()).string (), 1, 1,
@@ -454,24 +460,26 @@ namespace
         {
             return status;
         }
-        std::filesystem::path errors = directory.path / "errors";
+        std::filesystem::path output = directory.path / "output";
         std::size_t failed = 0;
         for (std::size_t i = 0; i < tests.size (); ++i)
         {
             const levain::Symbol* test = tests[i];
             status = runCommand ("exec " + quote (executable.string ()) + " " + std::to_string (i) +
-                                 " 2>" + quote (errors.string ()));
-            if (status == 128 + SIGINT)
-            {
-                return status;
-            }
+                                 " >" + quote (output.string ()) + " 2>&1");
+            bool isStopped = status == 128 + SIGINT || status == 128 + SIGQUIT;
             std::string failure = findFailure (test, status);
-            // nobody needs to read about a fault that has to be there
+            // nobody needs to read what the others write, or about a fault that has to be there
             if (!failure.empty ())
             {
                 ++failed;
-                std::cout << std::ifstream (errors).rdbuf ();
+                std::cout << std::ifstream (output).rdbuf ();
                 std::cout.clear (); // nothing to write counts as a mistake
+            }
+            if (isStopped)
+            {
+                std::cout << "stopped in " << test->name << std::endl;
+                return status;
             }
             bool isProved = options.hasProofs && !test->expectsFault && test->errors.empty () &&
                             test->facts.fault.empty () && !test->facts.mayNotEnd;

@@ -1,0 +1,5 @@
+name = "strict"
+version = "0.1.0"
+
+[test_dependencies]
+money = { path = "../../dependencies/money" }

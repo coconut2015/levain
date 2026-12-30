@@ -40,6 +40,7 @@ namespace levain
         std::filesystem::path directory; // where the module file is
         std::vector<std::string> source; // directories below that one
         std::vector<std::string> test;
+        std::vector<Diagnostic> testMistakes; // directories with tests that are not there
         std::vector<Dependency> dependencies;
         std::vector<Dependency> testDependencies; // those that only the tests can use
     };

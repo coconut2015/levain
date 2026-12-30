@@ -603,6 +603,10 @@ namespace levain
                     fail (annotation, "write a test that has to end with a fault as "
                                       "@test (faults: true)");
                 }
+                if (owner->symbol->isTest)
+                {
+                    fail (annotation, "this is a test already");
+                }
                 owner->symbol->isTest = true;
                 owner->symbol->expectsFault = argument != nullptr;
             }
@@ -3257,6 +3261,11 @@ namespace levain
                 if (!function->node->isStatic)
                 {
                     fail (callee, "'" + function->name + "' needs an object in front of the dot");
+                }
+                if (function->isTest)
+                {
+                    fail (callee,
+                          "'" + function->name + "' is a test, and only 'levain test' calls those");
                 }
                 setCallee (node, function);
                 checkArguments (node, function->parameters, true);

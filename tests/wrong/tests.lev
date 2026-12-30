@@ -20,4 +20,10 @@ class Tests
     static void wrongArgument ()
     {
     }
+
+    @test (faults: true)
+    @test
+    static void twice ()
+    {
+    }
 }
