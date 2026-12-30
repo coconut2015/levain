@@ -1504,6 +1504,7 @@ namespace levain
             {
                 Node* result = parameter->lastChild->firstChild;
                 const Type* type = resolveType (result->firstChild);
+                requireNoException (use, type);
                 if (isPlain (type) != result->isConst && !dependsOnTypes (result))
                 {
                     fail (result,
