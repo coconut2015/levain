@@ -43,6 +43,8 @@ tasks
 ```
 
 - `start` stands in front of a call. `get ()` waits for its end and gives the result.
+- **Each task has one `get ()` or one `stop ()`**, and a second one is an error when compiling. The result is handed over
+  with it, and who needs it twice gives it a name.
 - A `Task` cannot leave its block. So no task is forgotten, and none runs on after the function that started it.
 - A task can have `tasks` blocks of its own.
 - What runs as long as the program is a task in a block of `main`.
@@ -52,18 +54,30 @@ tasks
 - **A `const` argument is read together.** Nobody can change it until the task has ended.
 - **An argument with `&` is lent.** Nobody else can even read it until then.
 - A task has ended for these rules after its `get ()`, or at the end of the block.
+- **What a task refers to is declared outside of the `tasks` block, or directly in it.** What is declared in a block
+  inside of it, such as a loop, would be gone too early.
+- **What is made in the arguments belongs to the task**, as in a message (section 3).
 
 These are the rules for a field with `&` ([syntax.md](syntax.md), "Referring to something without a copy"). A `Task` refers
 to the arguments, and the end of the block uses it once more.
 
 **What the prover knows:** the `requires` of the function has to hold at the `start`. Since nobody changes the arguments
-after that, it still holds when the task really begins. The `ensures` is known after `get ()`.
+after that, it still holds when the task really begins. The `ensures` is known after `get ()`, and not after `stop ()` or the
+end of the block alone.
+
+Both hold only for a condition that depends on nothing but the arguments and the result. `Memory.used ()` is about the
+context of the task, and not about that of the one who starts it. So such a `requires` or `ensures` is checked in the task,
+and the one who starts it knows nothing from it.
+
+**The way out of the block** has a fixed order, whatever the reason for it: first all tasks have ended, then what is declared
+in the block is closed, and then the memory goes. So a task can use a file that the block closes.
 
 ### Memory
 
 **Each task has a context of its own**, so allocating needs no lock. When the task has ended, the context goes to the
-one who started it, and lasts until the end of the `tasks` block. So `get ()` copies nothing, and what has to stay for
-longer needs `promote`, as with `@context`.
+one who started it, and lasts until the end of the `tasks` block. That of a task without a name is released at once, so a
+server can start one for each request. So `get ()` copies nothing, and what has to stay for longer needs `promote`, as with
+`@context`.
 
 Two things are not safe from another thread, and the compiler has to reject them:
 
@@ -80,7 +94,8 @@ threads. A check of the owner at each count is between the two. Both should be m
 ### Exceptions and errors
 
 - **An exception of a task comes out of `get ()`**, so `const int64 sum = try left.get ()`. If a task can throw, each way
-  through the block that ends normally has to call its `get ()`. Otherwise the exception would be lost.
+  through the block that ends normally has to call its `get ()` or `stop ()`. Otherwise the exception would be lost without
+  anybody saying so.
 - **A task without a name cannot throw**, since nobody could get the exception. Such a worker catches its exceptions itself.
 - **An exception that leaves the block** stops the other tasks first and waits for them.
 - **An error in a task stops the other tasks of the block**, and also the one who started them, as soon as it waits. Then
@@ -90,11 +105,17 @@ threads. A check of the owner at each count is between the two. Both should be m
 
 ### Stopping
 
-**A task is asked to stop, and never killed.** `task.stop ()` asks one, and leaving the block asks all.
+**A task is asked to stop, and never killed.**
 
+- **The normal end of a block only waits** for its tasks, and stops none. So workers finish what is in their queue.
+- An exception, an error or the end of a time limit asks all tasks of the block to stop, and then waits for them.
+- `task.stop ()` asks one, and does not wait. It says that nobody wants the result any more, so there is no `get ()`
+  afterwards, and an exception of this task is dropped. An error is not. A task that has ended already is not changed by it.
 - It stops at the next place where it waits. A long calculation asks `Task.isStopped ()` itself.
 - Stopping runs each `finally` and `close ()`, as an error does. It cannot be caught, and nothing is printed.
 - It is not an exception. Otherwise each function that waits could throw one, and each call would need a `try`.
+- **It leaves objects as an error does.** One that was lent and is in the middle of a change cannot be used any more if its
+  invariant does not hold. Nothing waits with a lock, so what is in a `Locked` is never left like that by stopping.
 
 ### Parallel loops
 
@@ -132,10 +153,15 @@ lock (Account account in shared)
 
 - **`when` waits until the condition holds.** It takes the place of `wait` and `notify`: the runtime looks again whenever
   somebody has changed the object. A forgotten `notify`, or an `if` that had to be a `while`, cannot happen. The
-  condition follows the rules of an invariant, and depends only on the object.
+  condition follows the rules of an invariant. Besides the object, it can only use what nobody changes while it waits,
+  such as `amount` here. Otherwise it could become true and nobody would look.
 - **`const` makes it a reader**: `lock (const Account account in shared)`.
 - **Nothing gets out of the block** but by `copy`. The object cannot have other names outside.
 - What is in a `Locked` has a context of its own, which the lock protects too. In the block, `promote` puts something there.
+- **A reader puts nothing there**, since several of them can be in the block at once. For it, the object is read together:
+  what it makes is in its own context, `promote` is an error, and what it keeps needs `copy`.
+- **The object owns all that it refers to.** A class with a field such as `const Item& item` cannot be in one, since `copy`
+  copies only the reference, and the item could be gone first. The same holds for the types of messages.
 
 **The invariants of the class are the contract of the monitor.** Whoever gets the lock can rely on them, and they hold
 again when the block ends. The prover knows the invariants and the `when` at the start of the block, and nothing else
@@ -145,7 +171,7 @@ middle of a change, the next one who uses it gets an error, and no wrong data.
 ### One statement, three types
 
 The same `lock` works for one at a time, for one writer with many readers, and for readers that never wait. Only the type
-says which one it is, so a program can change it later in one place:
+says which one it is, so a program can change it later in one place, if the class can be copied where `Published` needs it:
 
 | Type | A reader (`const`) | A writer | Good for |
 |---|---|---|---|
@@ -157,12 +183,18 @@ says which one it is, so a program can change it later in one place:
 - In a `Published`, the end of a writing block publishes the copy at once. After an exception or an error the copy is
   thrown away, and readers never notice. An old version is freed when its last reader is done.
 - `when` with a `Published` is only for writers.
+- **A `Published` needs a class that can be copied.** So it cannot have a `Closeable` or an object with one in it, and an old
+  version never has anything to close.
 
 ### No waiting with a lock
 
 **In a `lock` block, nothing can wait**: no `get ()`, no queue, no reading from a file or the network, and no other
 `lock`. The compiler knows which functions can wait, also through others. That keeps locks short, and two tasks can never
 wait for each other's lock. `print` is allowed, although it writes to a file.
+
+**A call that gives a singleton can wait**, since another task may be making it at that moment. So it comes before the
+block: `const Settings& settings = Settings.getSettings ()`. In `lock (Statistics all in Main.getStatistics ())` it runs
+before the lock is taken, so that is fine.
 
 Who needs two objects takes both at once:
 
@@ -178,8 +210,8 @@ The runtime always takes them in the same order, whatever the order here. If bot
 
 ### `const`, and what the prover may not know
 
-A `Locked` is `const` and is read together like all else, although what is in it changes. The same holds for a
-`MessageQueue` and an `Atomic`, and for nothing else. So:
+A `Locked` is `const` and is read together like all else, although what is in it changes. The same holds for
+`ReadWriteLocked`, `Published`, `MessageQueue` and `Atomic`, and for nothing else. So:
 
 - No contract can look into one, and no invariant of the object around it.
 - Two `lock` blocks for the same object have nothing to do with each other. The prover forgets everything in between.
@@ -187,7 +219,7 @@ A `Locked` is `const` and is read together like all else, although what is in it
 ### Singletons
 
 This answers the open question of [syntax.md](syntax.md), "Singletons". **A task can use a singleton that nobody can
-change, or one that is locked:**
+change, or one of the types above:**
 
 ```
 @singleton
@@ -228,6 +260,17 @@ for (const Job job in jobs)
   new one is made in the memory of the message, so `send (Job (id: 3))` copies nothing. What it keeps from outside is copied,
   as in `send (Job (copy (line)))`. The same holds for the first object of a `Locked`.
 
+- **An object that is `Closeable` is handed over by its name**, as to a field: `send (file)`. The name is gone then. What is
+  still in a queue at its end is closed there.
+
+**After `finish ()`:**
+
+- What is in the queue can still be received. After that, `receive ()` throws `QueueFinishedException`, also for those that
+  were waiting already. The loop catches it, and is the normal way.
+- `send` is an error, also for those that were waiting for a place. Whoever calls `finish ()` has to know that all senders are
+  done, for example since their `tasks` block has ended.
+- A second `finish ()` does nothing.
+
 **Which one to take:** a queue if data moves from one task to another one, a `Locked` if several need the same data.
 
 ## 4. Waiting
@@ -250,7 +293,8 @@ wait
 }
 ```
 
-If several are ready, the first one in the source is taken. A time limit for a whole block is `tasks within
+If several are ready, the first one in the source is taken. A queue that is finished and empty is left out. If all of them are,
+and there is no `within`, the `wait` throws `QueueFinishedException`. A time limit for a whole block is `tasks within
 Duration.seconds (5)`. When the time is over, its tasks are stopped, and the block throws `TimeoutException`.
 
 **How the runtime waits** is not visible in a program, so it can change:
@@ -282,7 +326,7 @@ wait, and none of them for I/O or a time, the runtime notices it and ends with a
 | Made once | `@singleton` |
 | Counter, flag | `Atomic` |
 | Time limit, cancellation | `within`, `stop ()` |
-| First answer wins | `wait`, then `stop ()` for the others |
+| First answer wins | The tasks send to one `MessageQueue`. After the first `receive ()`, `stop ()` for all |
 
 A pool of workers with a shared result:
 
@@ -323,12 +367,16 @@ A mistake that depends on timing is hard to repeat. So `levain test` can choose 
 
 - `levain test --schedules 100` runs each test with tasks in 100 different orders. If one fails, it prints the number.
 - `levain test --schedule 4711` repeats exactly that one.
+- **Each order has to end as the test says**, also with `throws` and `errors`. Each one is a run of its own, so none sees what
+  another one left behind.
+- Tasks that all wait for each other are always a failure, and never the error that `@test (errors: true)` expects.
 
 Data races are impossible in Levain, but the order of locks and messages can still be wrong for what a program wants.
 
 ## 7. What changes in the compiler and runtime
 
 - **Reference checker:** `Task` as a name for its arguments, until `get ()` or the end of the block.
+- **Type checker:** one `get ()` or `stop ()` for each task, and types that own all they refer to.
 - **Facts:** whether a function can wait, which locks it takes, whether it counts what it was given, and whether it gets or
   gives back memory of an argument.
 - **Prover:** a `lock` block starts with an object of which only the invariants and `when` are known.
@@ -354,10 +402,12 @@ each such call. That is open.
 They come after class invariants and errors that can be caught, since `lock` and the errors of tasks need them, and before
 the standard library.
 
-1. `tasks`, `start` and `get ()` with threads of the operating system, contexts for tasks, and the checks for counters
-   and memory
+Each step that brings a new way to wait also makes it a place where a task can stop.
+
+1. `tasks`, `start`, `get ()` and `stop ()` with threads of the operating system, contexts for tasks, and the checks for
+   counters and memory
 2. `Locked` with `lock` and `when`, `never waits`, and singletons
-3. `MessageQueue`, `wait`, time limits and stopping
+3. `MessageQueue`, `wait` and time limits
 4. `@parallel`
 5. `ReadWriteLocked`, `Published` and `Atomic`
 6. Tests with chosen orders
@@ -375,4 +425,8 @@ the standard library.
 5. **Stopping cannot be caught.** A task that has to clean up uses `finally` or `close ()`.
 6. **The names:** `tasks`, `start`, `lock`, `when`, `wait`, `within`, `Locked`, `ReadWriteLocked`, `Published`, `MessageQueue`.
 
-Still open: the limit that says that a function which others can replace does not keep what it is given.
+Still open:
+
+- the limit that says that a function which others can replace does not keep what it is given
+- how a `Closeable` that is made in a loop, such as a connection, is handed over to a new task. Until then it goes through a
+  `MessageQueue` to a worker.
