@@ -136,12 +136,13 @@ More details:
   `finally` is then an error too. So it counts as one there.
 - **A contract that is proved still runs if it calls a function of an object that can be broken.** The prover knows what the
   function answers, and not that it stops. It is built already, since a program would do something else with proofs.
-- In `close ()` the object itself can be broken. So a call of another function of `this` there is a possible error, if the
-  class can be broken.
+- In `close ()` and `isClosed ()` the object itself can be broken. So neither ever says that it needs its own object
+  whole, and a call of another function of `this` there is a possible error, if the class can be broken.
 - With threads there are more sources: an object that was lent to a task which was stopped or had an error, what is in a
   `Locked`, and what comes out of a queue or a task. Also, a `finally` can then run since the task was stopped in the
   middle of a change, which is no error. So there each object counts that the block can have changed, if it can wait.
-  They are added with the steps that bring them.
+  Whoever gets an object from one of these can hand it out broken, as from a singleton. They are added with the steps
+  that bring them.
 - **Who gets a lock checks first that the object is whole**, before `when` and before anything relies on the invariants.
   That goes for readers and for writers. If it is broken, that is an error at the `lock`, and a possible one for `never
   errors`.
@@ -200,7 +201,8 @@ static const bool tryRefresh ()
   function also allocates nothing, needs no other object to be whole, and does not wait, since a task can be stopped
   there in the middle of a change. All three are needed, next to the proof. Its caller can have made the mistake, and
   that is only found inside.
-- The program does the same as before. Only more programs are rejected, and only with `never errors`.
+- Counting broken objects changes nothing in what a program does. Only more programs are rejected, and only with `never
+  errors`. What is proposed for `isClosed ()` is a change: the first error arrives where the second one did.
 
 ## 2. What holds after an exception
 
