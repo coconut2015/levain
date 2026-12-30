@@ -449,4 +449,17 @@ namespace levain
      *          whether a debugger should show the lines of the Levain file
      */
     std::string emit (Program& program, bool hasLines, bool isForTests);
+
+    /** A part of a program in C++. */
+    struct CppFile
+    {
+        std::string name; // the first file in it, such as bank_transfer_Limits
+        std::string code;
+    };
+
+    /**
+     * Writes the C++ of a module as a file for each few of its own, and one that starts it. A file
+     * stays the same if nothing changes that it has or uses.
+     */
+    std::vector<CppFile> emitFiles (Program& program, bool isForTests);
 }

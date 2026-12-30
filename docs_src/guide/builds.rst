@@ -28,3 +28,20 @@ Proofs and optimization are separate choices, and any two can be combined:
 **The program does the same in all of them.** In particular, ``--release`` never
 drops a check that is not proved. ``never faults`` is the one promise that only
 proofs can keep, so ``--no-proof`` says that it is not checked.
+
+Only what changed
+-----------------
+
+A debug build of a module compiles only what is different since the last one. ``build``, ``run`` and
+``test`` share this:
+
+- The objects are in ``build/objects`` next to ``module.toml``. **Deleting** ``build`` **loses time and
+  nothing else.** The objects have a ``.gitignore``, so Git does not see them.
+- Some files of the module share an object. It is made again if its C++ changes, or the C++ compiler, its
+  options or any header. ``levain`` asks the compiler for these, which takes about 0.06 seconds. So a new
+  comment compiles nothing, and neither does a file that was only touched.
+- Several files are compiled at once.
+- Objects that nobody used for a day go away, but for the last few of each file.
+
+A release build is one C++ file, so that any function can become a part of its caller. So is a program
+that is a single file.

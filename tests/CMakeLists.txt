@@ -92,6 +92,12 @@ add_test (NAME test/missing COMMAND levain run --no-proof
 add_test (NAME test/not_built COMMAND levain run --no-proof
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/test_modules/safe")
 
+# what is compiled again after a change
+add_test (NAME module/incremental COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/incremental.sh" $<TARGET_FILE:levain>)
+set_tests_properties (module/incremental PROPERTIES TIMEOUT 200)
+add_executable (hashes runtime/hashes.cpp ../src/hash.cpp)
+add_test (NAME runtime/hashes COMMAND hashes)
+
 # links, pipes and hidden files are made when the test runs
 add_test (NAME module/files COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/module_files.sh" $<TARGET_FILE:levain>)
 set_tests_properties (module/files PROPERTIES TIMEOUT 60)
