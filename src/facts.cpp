@@ -1020,7 +1020,7 @@ namespace levain
         const Facts& facts = function->facts;
         if (function->owner != nullptr && function->owner->isInterface)
         {
-            return "has no body, so each class with this interface has to write it\n";
+            return "has no body, so each class with this interface has to have it\n";
         }
         if (function->overridden != nullptr)
         {

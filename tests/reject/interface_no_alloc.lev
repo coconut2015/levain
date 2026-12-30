@@ -1,0 +1,6 @@
+/// An interface has contracts for this.
+interface Label
+{
+    @noAlloc
+    const String getText () const
+}

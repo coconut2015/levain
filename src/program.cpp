@@ -986,24 +986,51 @@ namespace levain
         return holdsOpen (type, seen);
     }
 
-    bool
-    hasInterface (const Symbol* symbol, const Symbol* interface)
+    namespace
     {
-        for (; symbol != nullptr; symbol = symbol->base)
+        bool
+        hasInterface (const Symbol* symbol, const Symbol* interface, std::set<const Symbol*>& seen)
         {
-            if (symbol == interface)
+            for (; symbol != nullptr && seen.insert (symbol).second; symbol = symbol->base)
             {
-                return true;
-            }
-            for (const Symbol* own : symbol->interfaces)
-            {
-                if (hasInterface (own, interface))
+                if (symbol == interface)
                 {
                     return true;
                 }
+                for (const Symbol* own : symbol->interfaces)
+                {
+                    if (hasInterface (own, interface, seen))
+                    {
+                        return true;
+                    }
+                }
             }
+            return false;
         }
-        return false;
+
+        bool
+        isPromise (const Instance* instance)
+        {
+            const Symbol* owner = instance == nullptr ? nullptr : instance->source->owner;
+            return owner != nullptr && owner->isInterface;
+        }
+    }
+
+    bool
+    hasInterface (const Symbol* symbol, const Symbol* interface)
+    {
+        std::set<const Symbol*> seen; // many ways can lead to the same one
+        return hasInterface (symbol, interface, seen);
+    }
+
+    const Node*
+    getWriter (const Node* node)
+    {
+        while (isPromise (node->instance))
+        {
+            node = node->instance->use;
+        }
+        return node;
     }
 
     std::vector<Node*>

@@ -2226,6 +2226,16 @@ namespace levain
                                          "of them are as public as the interface, so nothing "
                                          "stands before its result");
             }
+            for (const Node* mark = prefix->firstChild; mark != nullptr; mark = mark->next)
+            {
+                if (mark->kind == NodeKind::Annotation)
+                {
+                    fail (mark->lexeme, mark->lexeme.text == "noAlloc"
+                                            ? "in an interface, write 'never allocates' below the "
+                                              "function in place of '@noAlloc'"
+                                            : "a function of an interface has no annotations");
+                }
+            }
             Node* function = makeFunction (prefix, modifiers, result, signature, contracts,
                                            node (NodeKind::Block));
             function->isVirtual = true;

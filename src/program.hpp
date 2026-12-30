@@ -459,6 +459,12 @@ namespace levain
     /** Whether a type is a class that inherits from another one, or that class itself. */
     bool isA (const Type* type, const Type* base);
 
+    /**
+     * The place that a node belongs to. That is the node itself, or the '@implements' of a class
+     * if the node is from the contract of an interface.
+     */
+    const Node* getWriter (const Node* node);
+
     /** Whether a class has an interface, also through its base class or another interface. */
     bool hasInterface (const Symbol* symbol, const Symbol* interface);
 

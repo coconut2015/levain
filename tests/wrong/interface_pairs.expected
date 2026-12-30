@@ -1,0 +1,2 @@
+interface_pairs.lev:7:19: error: there is no type named 'Missing'
+interface_pairs.lev:7:34: error: two of these interfaces have a function 'getSize', so none can have both

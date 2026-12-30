@@ -769,14 +769,58 @@ class Box
     }
 }
 E2
+cat > src/Limited.lev <<'E2'
+import paint:Sized
+
+/// Has the function of another one too.
+interface Limited : Sized
+{
+    const int64 getLimit () const
+        ensures result >= this.getSize ()
+        never fails
+}
+E2
+cat > src/Crate.lev <<'E2'
+import paint:Limited
+
+@implements (Limited)
+class Crate
+{
+    const int64 getSize () const
+    {
+        return 1
+    }
+
+    const int64 getLimit () const
+    {
+        return 2
+    }
+}
+E2
+expect show Limited <<'E2'
+src/Limited.lev:4: interface paint:Limited
+    /// Has the function of another one too.
+    interface Limited : Sized
+src/Limited.lev:6: function paint:Limited.getLimit
+    const int64 getLimit () const
+        ensures result >= this.getSize ()
+        never fails
+src/Sized.lev:4: function paint:Limited.getSize
+    const int64 getSize () const
+        never fails
+E2
+expect callers Crate.getSize <<'E2'
+src/Crate.lev:3: paint:Crate.getLimit calls paint:Crate.getSize
+E2
 expect callers Sized <<'E2'
 src/Box.lev:4: paint:Box implements paint:Sized
+src/Limited.lev:4: paint:Limited implements paint:Sized
 E2
 expect show Sized.getSize <<'E2'
 src/Sized.lev:4: function paint:Sized.getSize
     const int64 getSize () const
         never fails
-      - has no body, so each class with this interface has to write it
+      - has no body, so each class with this interface has to have it
 E2
 
 # it works without a place for the database

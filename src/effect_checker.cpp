@@ -165,26 +165,47 @@ namespace levain
                 function->allocates =
                     !isLimited (function, "allocates") && !hasMark (function, "noAlloc");
                 function->prints = !isQuestion (function) && !function->handsOut ();
-                const Node* limit = nullptr;
-                for (const Node* node : getContracts (function))
+                // what a function says itself can be less than what it replaces
+                for (const Symbol* writer = function; writer != nullptr;
+                     writer = writer->overridden)
                 {
-                    // the last one is that of the function itself, which can allow less
+                    if (std::optional<std::set<Symbol*>> allowed = getAllowed (writer))
+                    {
+                        for (Symbol* error : *allowed)
+                        {
+                            function->errors[error] = "";
+                        }
+                        return;
+                    }
+                }
+                function->errors[m_program.anyError] = "";
+            }
+
+            /** The errors that all limits of a function allow, or nothing if it has none. */
+            static std::optional<std::set<Symbol*>>
+            getAllowed (const Symbol* function)
+            {
+                std::optional<std::set<Symbol*>> allowed;
+                for (const Node* node = function->node->firstChild->next->next->next->firstChild;
+                     node != nullptr; node = node->next)
+                {
                     bool isNever = node->kind == NodeKind::Never && node->lexeme.text == "fails";
-                    limit = isNever || node->kind == NodeKind::FailsOnly ? node : limit;
+                    if (!isNever && node->kind != NodeKind::FailsOnly)
+                    {
+                        continue;
+                    }
+                    std::set<Symbol*> errors;
+                    for (const Node* error = isNever ? nullptr : node->firstChild; error != nullptr;
+                         error = error->next)
+                    {
+                        if (!allowed || allowed->count (error->symbol) != 0)
+                        {
+                            errors.insert (error->symbol);
+                        }
+                    }
+                    allowed = std::move (errors);
                 }
-                if (limit != nullptr && limit->kind == NodeKind::Never)
-                {
-                    return;
-                }
-                if (limit == nullptr)
-                {
-                    function->errors[m_program.anyError] = "";
-                    return;
-                }
-                for (const Node* error = limit->firstChild; error != nullptr; error = error->next)
-                {
-                    function->errors[error->symbol] = "";
-                }
+                return allowed;
             }
 
             /** Whoever calls the function that is replaced can come here too. */

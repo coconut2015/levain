@@ -1,0 +1,52 @@
+/// What an interface asks for does not depend on the order of anything.
+public interface Item
+{
+    const int64 getSize () const
+}
+
+interface Extra : Item
+{
+}
+
+@implements (Extra, Item)
+public class Box
+{
+    const int64 getSize () const
+    {
+        return 0
+    }
+}
+
+interface Free
+{
+    const bool isOk () const
+}
+
+interface Limited
+{
+    const bool isOk () const
+        requires false
+}
+
+@implements (Free)
+class Sub : Base
+{
+}
+
+@implements (Limited)
+class Base
+{
+    virtual const bool isOk () const
+    {
+        return true
+    }
+}
+
+@implements (Free, Limited)
+class Both
+{
+    const bool isOk () const
+    {
+        return true
+    }
+}

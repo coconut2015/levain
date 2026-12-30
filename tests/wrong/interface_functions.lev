@@ -120,3 +120,15 @@ class Override : Base
         return 1
     }
 }
+
+interface Positive
+{
+    const int64 getRank (const int64 base) const
+        ensures result > 0
+}
+
+/// Nor about what it ensures.
+@implements (Positive)
+class Unknowing : Base
+{
+}

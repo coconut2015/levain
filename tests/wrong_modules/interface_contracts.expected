@@ -1,0 +1,2 @@
+src/Good.lev:3:14: error: 'reader:Hidden.isOk' is not public, and this contract is (from 'reader:Contract.isGood', src/Contract.lev:7:34)
+src/Leaks.lev:6:10: error: this is public, and 'reader:Main' is not

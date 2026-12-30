@@ -1306,10 +1306,11 @@ public class Queue
 }
 ```
 
-- **It is a promise that the compiler checks**, and nothing else. Each call still has one target that is known
-  when compiling. So it costs nothing when the program runs, unlike inheritance.
+- **It is a promise that the compiler checks**, and nothing else. It changes nothing about how a function is called.
+  So it costs nothing when the program runs, unlike inheritance, but for contracts that are not proved.
 - Several are written as `@implements (Iterable<T>, Comparable<T>)`. If two of them have the same function, the
-  class keeps the contracts of both.
+  class keeps the contracts of both. If one of them requires something, that is an error, since whoever only knows the
+  other one does not know about it.
 - If a function is missing or different, the error is at the class, not inside of a template that uses it.
 - The contracts of the interface hold for each class that has it. The compiler copies them to the functions of the class,
   so callers know them, and they are proved or checked there.
@@ -1317,7 +1318,7 @@ public class Queue
 - An inherited function does not have the contract, since its own class knows nothing about it. So there the class has to
   replace it, or the base class has to have the interface. If the interface only names it, it counts.
 - If two interfaces after a `:` have a function with the same name, that is an error, unless both have it from the same one.
-- All functions of an interface are public, so they have no `public`.
+- All functions of an interface are as public as the interface, so they have no `public`.
 - In an interface, another interface as a result stands for any class that has it: `QueueIterator<T>` for
   `Iterator<T>`.
 

@@ -1,0 +1,8 @@
+import reader:Hidden
+
+/// What this says is shown by the public class that has it.
+interface Contract
+{
+    const bool isGood () const
+        ensures result == Hidden.isOk ()
+}

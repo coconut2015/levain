@@ -1,0 +1,10 @@
+import reader:Contract
+
+@implements (Contract)
+public class Good
+{
+    public const bool isGood () const
+    {
+        return true
+    }
+}

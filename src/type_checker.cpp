@@ -497,6 +497,10 @@ namespace levain
                         resolveSignatures (symbol);
                         break;
                     default:
+                        if (symbol->base != nullptr && m_stages[symbol->base] < stage)
+                        {
+                            takeStage (symbol->base, stage); // what it promises holds here too
+                        }
                         for (const auto& [name, member] : symbol->members)
                         {
                             const Symbol* function = member;
@@ -538,6 +542,10 @@ namespace levain
                     }
                     done.push_back (next);
                     bool isBroken = m_broken.count (next) != 0 || m_broken.count (next->base) != 0;
+                    for (const Symbol* interface : next->interfaces)
+                    {
+                        isBroken = isBroken || m_broken.count (interface) != 0;
+                    }
                     if (isBroken)
                     {
                         m_broken.insert (next);
@@ -2546,8 +2554,15 @@ namespace levain
             // Interfaces
             ////////////////////////////////////////////////////////////////////
 
-            /** What the functions of interfaces promise, before anything is known about it. */
-            std::map<const Symbol*, const Node*> m_promises;
+            /**
+             * The functions of interfaces as they were written. The checker writes down what the
+             * others mean, and that is something else for each class.
+             */
+            std::map<const Node*, const Node*> m_written;
+            /** The functions that have a promise already, which is given by its origin. */
+            std::set<std::pair<const Symbol*, const Node*>> m_kept;
+            /** The interfaces of each class, with the places that name them. */
+            std::map<const Symbol*, std::vector<std::pair<Symbol*, Node*>>> m_interfaces;
             bool m_allowsInterface = false; // whether the type can be an interface here
 
             /** Finds the '@implements' of a class, or what is after the ':' of an interface. */
@@ -2622,6 +2637,7 @@ namespace levain
                                 }
                             }
                             symbol->interfaces.push_back (interface);
+                            m_interfaces[symbol].emplace_back (interface, node);
                         });
                 }
             }
@@ -2646,11 +2662,9 @@ namespace levain
                 {
                     own[node->lexeme.text] = node;
                 }
-                std::vector<Node*> names = getImplements (symbol);
                 std::map<std::string_view, const Node*> known;
-                for (std::size_t i = 0; i < names.size () && i < symbol->interfaces.size (); ++i)
+                for (const auto& [other, use] : m_interfaces[symbol])
                 {
-                    Symbol* other = symbol->interfaces[i];
                     resolveMembers (other);
                     for (const Node* node = other->node->firstChild->next; node != nullptr;
                          node = node->next)
@@ -2666,12 +2680,12 @@ namespace levain
                         }
                         else if (!isNew && found->second != origin)
                         {
-                            report (names[i], "two of these interfaces have a function '" + name +
-                                                  "', so none can have both");
+                            report (use, "two of these interfaces have a function '" + name +
+                                             "', so none can have both");
                         }
                         else if (isNew)
                         {
-                            addFunctionOfOther (symbol, node, names[i]);
+                            addFunctionOfOther (symbol, node, use);
                         }
                     }
                 }
@@ -2683,14 +2697,22 @@ namespace levain
                 // resolveMembers () gives it the symbol
                 Instance* instance = m_program.addInstance (
                     Instance{node->symbol, {symbol->type}, nullptr, use, {use}});
-                Node* own = clone (node, instance, {});
+                Node* own = clone (m_written.at (node), instance, {});
                 own->firstChild->next->firstChild->firstChild->next->bound = symbol->type;
                 own->isPublic = symbol->node->isPublic;
-                own->symbol = nullptr;
+                m_written[own] = clone (own, instance, {});
                 symbol->node->lastChild->next = own; // there is always one for the annotations
                 symbol->node->lastChild = own;
                 m_origins[own] = getOrigin (node);
             }
+
+            /** What an interface says about a function of a class. */
+            struct Promise
+            {
+                Symbol* function;      // of the class
+                const Symbol* promise; // of the interface
+                Node* use;             // the name of the interface at the class
+            };
 
             /**
              * Checks that a class has the functions of its interfaces. Each gets the contracts of
@@ -2703,91 +2725,143 @@ namespace levain
                 {
                     return; // its functions have no body, so there is nothing to compare
                 }
-                std::vector<Node*> names = getImplements (symbol);
-                std::vector<std::pair<Symbol*, Node*>> promises;
-                std::set<const Node*> seen;
-                for (std::size_t i = 0; i < names.size () && i < symbol->interfaces.size (); ++i)
+                std::vector<Promise> promises;
+                for (const auto& [interface, use] : m_interfaces[symbol])
                 {
-                    checkInterface (symbol, symbol->interfaces[i], names[i], seen, promises);
-                }
-                for (const auto& [function, contract] : promises)
-                {
-                    Node* contracts = function->node->firstChild->next->next->next;
-                    contract->next = contracts->firstChild;
-                    contracts->firstChild = contract;
-                    if (contracts->lastChild == nullptr)
+                    if (m_broken.count (interface) != 0)
                     {
-                        contracts->lastChild = contract;
+                        m_broken.insert (symbol); // that is reported
+                        return;
                     }
+                    for (const Node* node = interface->node->firstChild->next; node != nullptr;
+                         node = node->next)
+                    {
+                        Promise promise{nullptr, node->symbol, use};
+                        attempt ([&] { checkPromise (symbol, promise, promises); });
+                    }
+                }
+                // only now, so that one interface is not compared with what another one says
+                for (auto promise = promises.rbegin (); promise != promises.rend (); ++promise)
+                {
+                    addContracts (symbol, *promise);
                 }
             }
 
-            void
-            checkInterface (Symbol* symbol, const Symbol* interface, Node* use,
-                            std::set<const Node*>& seen,
-                            std::vector<std::pair<Symbol*, Node*>>& promises)
+            /** What an interface says about a function, as it was written. */
+            const Node*
+            getPromised (const Symbol* promise) const
             {
-                for (const Node* node = interface->node->firstChild->next; node != nullptr;
-                     node = node->next)
+                return m_written.at (promise->node)->firstChild->next->next->next->firstChild;
+            }
+
+            static bool
+            hasRequires (const Node* contract)
+            {
+                while (contract != nullptr && contract->kind != NodeKind::Requires)
                 {
-                    if (seen.insert (getOrigin (node)).second)
-                    {
-                        attempt ([&] { checkPromise (symbol, node->symbol, use, promises); });
-                    }
+                    contract = contract->next;
                 }
+                return contract != nullptr;
             }
 
             void
-            checkPromise (Symbol* symbol, const Symbol* promise, Node* use,
-                          std::vector<std::pair<Symbol*, Node*>>& promises)
+            checkPromise (Symbol* symbol, Promise promise, std::vector<Promise>& promises)
             {
-                std::string name (promise->node->lexeme.text);
-                Symbol* function = findInherited (symbol, name);
+                const Symbol* other = promise.promise;
+                Symbol* function = findInherited (symbol, std::string (other->node->lexeme.text));
+                promise.function = function;
+                const Node* origin = getOrigin (other->node);
                 if (function == nullptr)
                 {
-                    fail (use, "'" + symbol->name + "' has no function '" +
-                                   Program::getSourceLine (promise->node) + "', as in '" +
-                                   promise->owner->name + "'");
+                    fail (promise.use, "'" + symbol->name + "' has no function '" +
+                                           Program::getSourceLine (other->node) + "', as in '" +
+                                           other->owner->name + "'");
                 }
                 if (function->isTemplate)
                 {
                     fail (function->node,
-                          "'" + promise->name + "' is no template, so this cannot be one");
+                          "'" + other->name + "' is no template, so this cannot be one");
                 }
-                if (promise->node->isPublic && symbol->node->isPublic && !function->node->isPublic)
+                if (other->node->isPublic && symbol->node->isPublic && !function->node->isPublic)
                 {
                     fail (function->node,
-                          "'" + promise->name + "' is public, so write 'public' here too");
+                          "'" + other->name + "' is public, so write 'public' here too");
                 }
-                compareSignatures (function, promise,
-                                   ", and '" + symbol->name + "' has this interface");
-                const Node* written = m_promises.at (promise)->firstChild;
-                if (function->owner != symbol && written != nullptr)
+                for (const Symbol* own = function; own != nullptr; own = own->overridden)
                 {
-                    fail (use, "'" + promise->name + "' has a contract, and '" + function->name +
-                                   "' knows nothing about it, so '" + symbol->name +
-                                   "' has to replace it, or '" + function->owner->name +
-                                   "' has to have the interface");
-                }
-                if (function->owner == symbol)
-                {
-                    function->isPromised = true;
-                }
-                // to whom it belongs, for messages and for what this module can use
-                Instance* instance =
-                    m_program.addInstance (Instance{promise, {symbol->type}, function, use, {use}});
-                std::vector<std::pair<Symbol*, Node*>> own;
-                for (; written != nullptr; written = written->next)
-                {
-                    if (written->kind == NodeKind::Requires && function->overridden != nullptr)
+                    if (m_kept.count ({own, origin}) != 0)
                     {
-                        fail (function->node, "'" + promise->name + "' requires something, and '" +
-                                                  function->overridden->name +
-                                                  "', which this replaces, does not");
+                        return; // it has this promise from another interface or its base class
                     }
-                    own.emplace (own.begin (), function, clone (written, instance, {}));
                 }
-                promises.insert (promises.begin (), own.begin (), own.end ());
+                const Node* contracts = getPromised (other);
+                const Symbol* inherited =
+                    function->owner != symbol ? function : function->overridden;
+                if (inherited != nullptr)
+                {
+                    for (const Node* contract : getContracts (inherited))
+                    {
+                        if (contract->kind == NodeKind::Requires)
+                        {
+                            fail (promise.use, "'" + inherited->name +
+                                                   "' requires something that '" + other->name +
+                                                   "' does not say");
+                        }
+                    }
+                    if (hasRequires (contracts))
+                    {
+                        fail (function->owner != symbol ? promise.use : function->node,
+                              "'" + other->name + "' requires something, and '" + inherited->name +
+                                  "' does not say that");
+                    }
+                }
+                compareSignatures (function, other,
+                                   ", and '" + symbol->name + "' has this interface");
+                if (function->owner != symbol)
+                {
+                    if (contracts != nullptr)
+                    {
+                        fail (promise.use, "'" + other->name + "' has a contract, and '" +
+                                               function->name + "' knows nothing about it, so '" +
+                                               symbol->name + "' has to replace it, or '" +
+                                               function->owner->name +
+                                               "' has to have the interface");
+                    }
+                    return;
+                }
+                for (const Promise& known : promises)
+                {
+                    if (known.function == function &&
+                        (hasRequires (contracts) || hasRequires (getPromised (known.promise))))
+                    {
+                        fail (promise.use, "'" + known.promise->name + "' and '" + other->name +
+                                               "' are the same function here, and one of them "
+                                               "requires something that the other does not say");
+                    }
+                }
+                function->isPromised = true;
+                m_kept.emplace (function, origin);
+                promises.push_back (promise);
+            }
+
+            /** Gives a function of a class the contracts of an interface, before its own. */
+            void
+            addContracts (const Symbol* symbol, const Promise& promise)
+            {
+                // to whom they belong, for messages and for what this module can use
+                Instance* instance = m_program.addInstance (Instance{
+                    promise.promise, {symbol->type}, promise.function, promise.use, {promise.use}});
+                Node* own = promise.function->node->firstChild->next->next->next;
+                Node* copies =
+                    clone (m_written.at (promise.promise->node)->firstChild->next->next->next,
+                           instance, {});
+                if (copies->firstChild == nullptr)
+                {
+                    return;
+                }
+                copies->lastChild->next = own->firstChild;
+                own->lastChild = own->firstChild == nullptr ? copies->lastChild : own->lastChild;
+                own->firstChild = copies->firstChild;
             }
 
             /** An override has the parameters and the result of what it replaces. */
@@ -2923,6 +2997,11 @@ namespace levain
                 }
                 if (symbol->isInterface)
                 {
+                    for (const Node* node = symbol->node->firstChild->next; node != nullptr;
+                         node = node->next)
+                    {
+                        m_written[node] = clone (node, node->instance, {});
+                    }
                     addFunctionsOfOthers (symbol);
                 }
                 for (Node* node = symbol->node->firstChild->next; node != nullptr;
@@ -3408,11 +3487,6 @@ namespace levain
                 m_allowsInterface = function->owner->isInterface && type != nullptr &&
                                     type->kind == NodeKind::TypeName;
                 function->type = written == nullptr ? m_nothing : resolveType (type);
-                if (function->owner->isInterface)
-                {
-                    m_promises[function] =
-                        clone (parameters->next->next, function->node->instance, {});
-                }
                 if (function->isReference && !function->isMutable && isPlain (function->type) &&
                     dependsOnTypes (written))
                 {

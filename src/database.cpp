@@ -339,7 +339,9 @@ namespace levain
             for (const Node* child = annotations == nullptr ? nullptr : annotations->firstChild;
                  child != nullptr; child = child->next)
             {
-                if (child->kind == NodeKind::Annotation || child->kind == NodeKind::Template)
+                // what is after the ':' of an interface is in its own line
+                if ((child->kind == NodeKind::Annotation || child->kind == NodeKind::Template) &&
+                    child->lexeme.line != symbol->node->lexeme.line)
                 {
                     result += Program::getSourceLine (child) + "\n";
                 }
@@ -652,6 +654,7 @@ namespace levain
             void
             addUse (const Symbol* target, const char* kind, const Node* node)
             {
+                node = getWriter (node); // the line is one of the file that the user is in
                 auto found = m_symbols.find (target);
                 if (found != m_symbols.end ())
                 {

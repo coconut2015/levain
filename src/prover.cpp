@@ -131,6 +131,10 @@ namespace levain
                 }
                 for (Symbol* function : m_program.functions)
                 {
+                    if (function->owner->isInterface)
+                    {
+                        continue; // each class with it proves the contracts for itself
+                    }
                     startFunction (function);
                     proveFunction (function);
                     finishFunction ();
@@ -3714,6 +3718,10 @@ namespace levain
             {
                 for (const Symbol* function : m_program.functions)
                 {
+                    if (function->owner->isInterface)
+                    {
+                        continue;
+                    }
                     for (const Node* node : getContracts (function))
                     {
                         // a contract goes away only if nobody can notice that it is not evaluated

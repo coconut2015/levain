@@ -1,0 +1,6 @@
+/// A function of an interface has no annotations.
+interface Label
+{
+    @singleton
+    const String getText () const
+}
