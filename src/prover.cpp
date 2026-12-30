@@ -80,6 +80,7 @@ namespace levain
             std::string text;
             std::string key;    // a hash of the text and the version of the solver
             std::string answer; // a line for each question
+            bool hasUnknown = false; // the solver gave up, maybe because of the time
         };
 
         // so many steps for a question, and not a time, since computers differ. That is about 2
@@ -398,7 +399,10 @@ namespace levain
                           "(define-fun remainder ((a Int) (b Int)) Int "
                           "(- a (* b (quotient a b))))\n",
                           {"quotient", "remainder"});
-                for (const Symbol* symbol : m_program.classes)
+                // their order in the program depends on classes that a question does not speak of
+                std::set<const Symbol*, ByName> classes (m_program.classes.begin (),
+                                                         m_program.classes.end ());
+                for (const Symbol* symbol : classes)
                 {
                     Declaration known;
                     std::string id = getId (symbol->name);
@@ -2310,7 +2314,7 @@ namespace levain
             checkSeparateElements (const Node* node)
             {
                 // elements of different variables are never the same, whatever their indexes are
-                std::map<const Symbol*, std::vector<std::string>> indexes;
+                std::map<const Symbol*, std::vector<std::string>, ByOrder> indexes;
                 const Node* child = node->firstChild->next;
                 for (const Symbol* parameter : node->symbol->parameters)
                 {
@@ -2834,7 +2838,7 @@ namespace levain
                     std::ofstream out (path);
                     for (const Script& script : m_scripts)
                     {
-                        out << "(reset)\n" << script.text;
+                        writeScript (out, script);
                     }
                 }
                 std::map<std::string, std::vector<Script*>> unknown; // the same can be asked twice
@@ -2932,7 +2936,7 @@ namespace levain
                 }
                 std::vector<std::string> outputs (parts.size ());
                 std::vector<std::string> mistakes (parts.size ());
-                std::vector<char> isRepeatable (parts.size ());
+                std::vector<char> isInTime (parts.size ());
                 std::atomic<std::size_t> next = 0;
                 auto work = [&] ()
                 {
@@ -2942,8 +2946,8 @@ namespace levain
                         {
                             auto start = std::chrono::steady_clock::now ();
                             outputs[i] = runSolver (parts[i]);
-                            isRepeatable[i] = std::chrono::steady_clock::now () - start <
-                                              std::chrono::seconds (LONGEST_SECONDS);
+                            isInTime[i] = std::chrono::steady_clock::now () - start <
+                                          std::chrono::seconds (LONGEST_SECONDS);
                         }
                         catch (const std::exception& error)
                         {
@@ -2969,12 +2973,26 @@ namespace levain
                         throw std::runtime_error (mistakes[i]);
                     }
                     readAnswers (outputs[i], parts[i]);
-                    if (isRepeatable[i] != 0)
+                    for (const Script* script : parts[i])
                     {
-                        result.insert (result.end (), parts[i].begin (), parts[i].end ());
+                        // what the solver knows is the same each time, but not when it gives up
+                        // because of the time
+                        if (isInTime[i] != 0 || !script->hasUnknown)
+                        {
+                            result.push_back (script);
+                        }
                     }
                 }
                 return result;
+            }
+
+            static void
+            writeScript (std::ostream& out, const Script& script)
+            {
+                // nothing is left of the class before it, which could change an answer
+                out << "(reset)\n(set-option :timeout " << LONGEST_SECONDS * 1000
+                    << ")\n(echo \"#\")\n"
+                    << script.text;
             }
 
             std::string
@@ -2985,10 +3003,7 @@ namespace levain
                     std::ofstream out (questions.path);
                     for (const Script* script : scripts)
                     {
-                        // nothing is left of the class before it, which could change an answer
-                        out << "(reset)\n(set-option :timeout " << LONGEST_SECONDS * 1000
-                            << ")\n(echo \"#\")\n"
-                            << script->text;
+                        writeScript (out, *script);
                     }
                     if (!out.flush ())
                     {
@@ -3001,86 +3016,106 @@ namespace levain
                 return output;
             }
 
+            /**
+             * Reads what a solver writes. Whatever is not expected is a mistake, since a wrong
+             * proof would take a check out of the program.
+             */
             static void
             readAnswers (const std::string& output, const std::vector<Script*>& scripts)
             {
                 std::istringstream lines (output);
                 std::string line;
-                std::size_t script = 0; // counts from 1
-                std::vector<Answer> answers;
+                std::string last;
+                std::size_t script = 0;    // counts from 1
+                std::size_t questions = 0; // of this script
+                std::string result;        // of this question
+                std::string example;
                 std::string name;
-                bool isExample = false;
-                auto finish = [&] ()
+                auto finishQuestion = [&] ()
                 {
-                    if (script == 0)
+                    if (questions == 0)
                     {
                         return;
                     }
-                    if (script > scripts.size () ||
-                        answers.size () != scripts[script - 1]->questionCount)
+                    if (result.empty ())
                     {
                         throw std::runtime_error ("the solver did not answer all questions; its "
                                                   "last words were: " +
-                                                  line);
+                                                  last);
                     }
-                    for (const Answer& answer : answers)
-                    {
-                        scripts[script - 1]->answer +=
-                            answer.isProved ? "proved\n" : "unproved " + answer.example + "\n";
-                    }
-                    answers.clear ();
+                    Script& current = *scripts[script - 1];
+                    current.answer += result == "unsat" ? "proved\n" : "unproved " + example + "\n";
+                    current.hasUnknown = current.hasUnknown || result == "unknown";
+                    result.clear ();
+                    example.clear ();
+                    name.clear ();
                 };
-                while (std::getline (lines, line))
+                auto finishScript = [&] ()
                 {
-                    if (line == "#")
+                    finishQuestion ();
+                    if (script > 0 && questions != scripts[script - 1]->questionCount)
                     {
-                        finish ();
+                        throw std::runtime_error ("the solver did not answer all questions; its "
+                                                  "last words were: " +
+                                                  last);
+                    }
+                    questions = 0;
+                };
+                for (; std::getline (lines, line); last = line)
+                {
+                    if (line == "#" && script < scripts.size ())
+                    {
+                        finishScript ();
                         ++script;
                     }
-                    else if (line == "@")
+                    else if (line == "@" && script > 0)
                     {
-                        answers.emplace_back ();
-                        name.clear ();
-                        isExample = false;
+                        finishQuestion ();
+                        ++questions;
                     }
-                    else if (answers.empty ())
+                    else if (questions == 0)
                     {
                         throw std::runtime_error ("the solver does not understand the program: " +
                                                   line);
                     }
-                    else if (line == "unsat")
+                    else if (result.empty () &&
+                             (line == "unsat" || line == "sat" || line == "unknown"))
                     {
-                        answers.back ().isProved = true;
+                        result = line;
                     }
-                    else if (line == "sat")
-                    {
-                        isExample = true;
-                    }
-                    else if (line.compare (0, 2, "= ") == 0)
+                    else if (!result.empty () && line.compare (0, 2, "= ") == 0)
                     {
                         name = line.substr (2);
                     }
-                    else if (isExample && !name.empty () && line.compare (0, 6, "(error") != 0)
+                    else if (line.compare (0, 6, "(error") == 0)
+                    {
+                        // there is only a value if the goal can be wrong
+                        if (name.empty () || result == "sat" ||
+                            line.find ("model is not available") == std::string::npos)
+                        {
+                            throw std::runtime_error ("the solver reports a mistake: " + line);
+                        }
+                    }
+                    else if (name.empty () || result == "unsat")
+                    {
+                        throw std::runtime_error ("the solver says something unexpected: " + line);
+                    }
+                    else if (result == "sat")
                     {
                         std::string value = line;
                         if (value.compare (0, 3, "(- ") == 0)
                         {
                             value = "-" + value.substr (3, value.size () - 4);
                         }
-                        std::string& example = answers.back ().example;
                         example += (example.empty () ? "" : ", ") + name + " = " + value;
                     }
-                    else if (line.compare (0, 6, "(error") == 0 &&
-                             line.find ("model is not available") == std::string::npos)
-                    {
-                        throw std::runtime_error ("the solver reports a mistake: " + line);
-                    }
                 }
-                finish ();
+                finishScript ();
                 if (script != scripts.size ())
                 {
                     throw std::runtime_error ("the solver did not answer all questions; its last "
-                                              "words were: " + line);
+                                              "words were: " +
+                                              last);
                 }
             }
 

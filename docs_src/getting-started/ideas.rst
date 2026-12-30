@@ -133,7 +133,8 @@ What it cannot find by searching is what somebody has to work out first, by read
 combining many places. That is invaluable, and it is what code as a database strives to
 provide. The compiler works it out anyway:
 
-- **contracts that are proved**, and which checks are not proved,
+- **what is proved**: the contracts and checks that hold whenever they are reached, and
+  each one that is not proved,
 - **call graphs**: who calls a function, also through others,
 - **uses**: who reads, changes, makes or only names something, and on which line,
 - **errors**: which ones a function can raise, and the way each one takes,
@@ -145,8 +146,9 @@ provide. The compiler works it out anyway:
 *Planned:* which tests reach a function, and whether each call is proved to keep what is
 required.
 
-All of this is in a database next to the program, which is always up to date and which
-nobody has to maintain. AI asks it with ``levain query`` and gets the exact place:
+All of this is in a database next to the program, which nobody has to maintain:
+``levain query`` brings it up to date before it answers, or says that it cannot because of
+a mistake in the source. AI gets the exact place:
 
 .. code-block:: text
 

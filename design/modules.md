@@ -377,7 +377,8 @@ The time of a file is never used, only hashes. Git changes times without changin
 If the rest of the build forgets a dependency by mistake, the question is another one, so an old proof cannot
 be used wrongly. All functions of a class are asked about together, and the text does not depend on other
 classes: names are numbered in each function, and only the types that it uses are declared. Then Z3 starts again
-from nothing, so an answer does not depend on what was asked before.
+from nothing, so an answer does not depend on what was asked before. Each answer has a hash together with its
+question, so a damaged one is asked again.
 
 The first plan was to start again for each function. That takes Z3 longer than most functions do, and
 hardly gets faster when several run at once. Measured with 400 files and 52,000 lines, 6000 functions and 17,572
@@ -393,7 +394,7 @@ Without proofs it takes 0.12 seconds.
 
 **The limit for a proof is a number of steps**, 3 million, so a slow computer proves the same as a fast one.
 That is about 2 seconds. In all tests, what can be proved took less than half a million. There is also a limit of
-a minute, for steps that take long. What is asked when that is reached is not kept.
+a minute, for steps that take long. If it could be the reason that Z3 gives up, the answer is not kept.
 
 **`--release` stays one C++ file** for the whole program, as today, so that functions of different
 modules can still be inlined.
