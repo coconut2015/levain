@@ -939,6 +939,13 @@ namespace levain
             {
                 return true;
             }
+            for (const Symbol* interface : symbol->open)
+            {
+                if (base->symbol->isInterface && isA (interface->type, base))
+                {
+                    return true;
+                }
+            }
         }
         return false;
     }
@@ -1052,8 +1059,9 @@ namespace levain
     bool
     isQuestion (const Symbol* function)
     {
-        return function->isVirtual && !function->type->is (TypeKind::Nothing) &&
-               !function->isReference && !function->changesArguments ();
+        return (function->isVirtual || !function->callers.empty ()) &&
+               !function->type->is (TypeKind::Nothing) && !function->isReference &&
+               !function->changesArguments ();
     }
 
     bool

@@ -1,0 +1,55 @@
+interface Clickable
+{
+    const String getTooltip () const
+        never fails
+
+    void click ()
+        never fails
+}
+
+class Button : Clickable
+{
+    const String label
+    int64 clicks
+
+    const String getTooltip () const
+    {
+        return this.label
+    }
+
+    void click ()
+    {
+        if (this.clicks < 1_000_000)
+        {
+            ++this.clicks
+        }
+    }
+}
+
+class Switch : Clickable
+{
+    bool isOn
+
+    const String getTooltip () const
+    {
+        return this.isOn ? "turn it off" : "turn it on"
+    }
+
+    void click ()
+    {
+        this.isOn = not this.isOn
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        Clickable[] items = [Button ("save", clicks: 0), Switch (false)]
+        for (Clickable& item in items)
+        {
+            item.click ()
+            print (item.getTooltip ())
+        }
+    }
+}

@@ -822,6 +822,104 @@ src/Sized.lev:4: function paint:Sized.getSize
         never fails
       - has no body, so each class with this interface has to have it
 E2
+cat > src/Barrel.lev <<'E2'
+import paint:Sized
+
+/// Can be used where only the interface is known.
+class Barrel : Sized
+{
+    const int64 getSize () const
+    {
+        return 3
+    }
+
+    static const int64 measure (const Sized sized)
+        never fails
+    {
+        return sized.getSize ()
+    }
+}
+E2
+expect show Barrel.getSize <<'E2'
+src/Barrel.lev:6: function paint:Barrel.getSize
+    const int64 getSize () const
+      - is also called through paint:Sized.getSize
+      - changes nothing
+      - is known in its module to be: return 3
+E2
+expect callers Barrel.getSize <<'E2'
+nothing names it, but whoever calls 'paint:Sized.getSize' can get here
+E2
+expect impact Barrel.getSize <<'E2'
+nothing names it, but whoever calls 'paint:Sized.getSize' can get here
+E2
+expect callers Sized.getSize <<'E2'
+src/Barrel.lev:6: paint:Barrel.getSize implements paint:Sized.getSize
+src/Barrel.lev:14: paint:Barrel.measure calls paint:Sized.getSize
+E2
+expect callers Sized <<'E2'
+src/Barrel.lev:4: paint:Barrel implements paint:Sized
+src/Barrel.lev:6: paint:Barrel.getSize implements paint:Sized.getSize
+src/Barrel.lev:11: paint:Barrel.measure names paint:Sized
+src/Barrel.lev:14: paint:Barrel.measure calls paint:Sized.getSize
+src/Box.lev:4: paint:Box implements paint:Sized
+src/Limited.lev:4: paint:Limited implements paint:Sized
+E2
+# others never see an interface that is not public, nor a base class, but what that one has
+mkdir -p "$work/parents/src"
+cd "$work/parents"
+printf 'name = "parents"\nversion = "1.0.0"\n' > module.toml
+printf 'public interface Open\n{\n    const int64 getSize () const\n        never fails\n}\n' > src/Open.lev
+printf 'interface Closed\n{\n    const int64 getSize () const\n        never fails\n}\n' > src/Closed.lev
+printf 'interface Last\n{\n}\n' > src/Last.lev
+cat > src/Base.lev <<'E2'
+import parents:Closed
+import parents:Open
+
+class Base : Closed, Open
+{
+    public virtual const int64 getSize () const
+        never fails
+    {
+        return 1
+    }
+}
+E2
+cat > src/Heir.lev <<'E2'
+import parents:Base
+import parents:Last
+
+public class Heir : Base, Last
+{
+    public override const int64 getSize () const
+    {
+        return 2
+    }
+}
+E2
+expect module parents --no-proof <<'E2'
+module.toml: module parents 1.0.0
+src/Heir.lev:4: class parents:Heir
+    public class Heir : Open
+src/Heir.lev:6: function parents:Heir.getSize
+    public override const int64 getSize () const
+      - can be replaced by other classes
+      - changes nothing
+      - allocates memory
+      - depends on more than its arguments
+      - may run forever
+src/Open.lev:1: interface parents:Open
+    public interface Open
+src/Open.lev:3: function parents:Open.getSize
+    const int64 getSize () const
+        never fails
+      - has no body, so each class with this interface has to have it
+      - changes nothing
+      - allocates memory
+      - depends on more than its arguments
+      - may run forever
+E2
+cd "$work/paint"
 
 # it works without a place for the database
 rm -rf build

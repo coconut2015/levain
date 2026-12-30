@@ -1,0 +1,22 @@
+import interfaceObjects:Inner
+
+public class Box : Inner
+{
+    public const int64 getSize () const
+    {
+        return 1
+    }
+
+    /// Nobody else could name its type.
+    public static const int64 measure (const Inner inner)
+        never fails
+    {
+        return inner.getSize ()
+    }
+
+    public static Inner make ()
+        never fails
+    {
+        return Box ()
+    }
+}

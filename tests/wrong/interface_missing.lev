@@ -1,0 +1,42 @@
+/// Classes that do not have what is after their ':'.
+interface Sized
+{
+    const int64 getSize () const
+        never fails
+}
+
+interface Maker
+{
+    Sized make () const
+        never fails
+}
+
+class Empty : Sized
+{
+}
+
+class Different : Sized
+{
+    const int32 getSize () const
+        never fails
+    {
+        return 1
+    }
+}
+
+@implements (Sized)
+class Quiet
+{
+    const int64 getSize () const
+    {
+        return 1
+    }
+}
+
+class Factory : Maker
+{
+    Quiet make () const
+    {
+        return Quiet ()
+    }
+}

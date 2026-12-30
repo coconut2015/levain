@@ -1,0 +1,92 @@
+/// Only what an interface says is known about a call through it.
+interface Counter
+{
+    const int64 getCount () const
+        ensures result >= 0
+        never fails
+
+    void add (const int64 count)
+        requires count > 0 and count < 10
+        ensures this.getCount () >= 0
+        never fails
+}
+
+class Fixed : Counter
+{
+    const int64 getCount () const
+    {
+        return 5
+    }
+
+    void add (const int64 count)
+    {
+    }
+}
+
+class Growing : Counter
+{
+    int64 count
+
+    const int64 getCount () const
+    {
+        return this.count > 0 ? this.count : 0
+    }
+
+    void add (const int64 count)
+    {
+        if (this.count < 1000)
+        {
+            this.count += count
+        }
+    }
+}
+
+class Main
+{
+    static const bool isKnown (const Counter counter)
+        ensures result
+    {
+        return counter.getCount () >= 0
+    }
+
+    /// Not proved: nothing says so.
+    static const bool isFive (const Counter counter)
+        ensures result
+    {
+        return counter.getCount () == 5
+    }
+
+    /// Not proved: an interface has no fields, and still two objects are not the same.
+    static const bool isSame (const Counter one, const Counter other)
+        ensures result
+    {
+        return one.getCount () == other.getCount ()
+    }
+
+    /// Not proved: 'add' can change it.
+    static const bool staysSame (Counter counter)
+        ensures result
+    {
+        const int64 before = counter.getCount ()
+        counter.add (1)
+        return before == counter.getCount ()
+    }
+
+    /// Not proved: 'count' can be more.
+    static void addAll (Counter counter, const int64 count)
+        requires count > 0
+    {
+        counter.add (count)
+    }
+
+    static void main ()
+    {
+        Counter counter = Growing (3)
+        print (Main.isKnown (counter), Main.isKnown (Fixed ()))
+        Main.addAll (counter: &counter, count: 4)
+        print (Main.isFive (Fixed ()), Main.isSame (one: Fixed (), other: Growing (5)))
+        Counter same = Fixed ()
+        const bool stays = Main.staysSame (&same)
+        print (stays)
+    }
+}

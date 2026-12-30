@@ -1,0 +1,160 @@
+/// Objects of which only an interface is known.
+interface Shape
+{
+    const int64 getArea () const
+        never fails
+        ensures result >= 0
+
+    const String getName () const
+        never fails
+
+    void grow (const int64 by)
+        requires by > 0 and by < 1000
+        never fails
+}
+
+interface Solid : Shape
+{
+    const int64 getVolume () const
+        never fails
+}
+
+interface Marker
+{
+}
+
+class Square : Shape
+{
+    int64 side
+
+    const int64 getArea () const
+    {
+        return this.side > 0 and this.side < 10000 ? this.side * this.side : 0
+    }
+
+    const String getName () const
+    {
+        return "square"
+    }
+
+    void grow (const int64 by)
+    {
+        if (this.side < 100000)
+        {
+            this.side += by
+        }
+    }
+}
+
+class Widget
+{
+    const String label
+
+    virtual const String getName () const
+        never fails
+    {
+        return this.label
+    }
+
+    virtual const int64 getWidth () const
+        never fails
+    {
+        return 1
+    }
+}
+
+class Cube : Widget, Solid, Marker
+{
+    int64 side
+    const String[] notes
+
+    const int64 getArea () const
+    {
+        return 6
+    }
+
+    const int64 getVolume () const
+    {
+        return 27
+    }
+
+    override const String getName () const
+    {
+        return String.concat (this.label, this.notes[0])
+    }
+
+    void grow (const int64 by)
+    {
+        this.side = by
+    }
+}
+
+class Main
+{
+    static const int64 sum (const Shape[] shapes)
+    {
+        int64 total = 0
+        for (const Shape shape in shapes)
+        {
+            total += shape.getArea ()
+        }
+        return total
+    }
+
+    static void growAll (Shape[] shapes)
+    {
+        for (Shape& shape in shapes)
+        {
+            shape.grow (5)
+        }
+    }
+
+    static Shape make (const bool isRound)
+    {
+        if (isRound)
+        {
+            return Square (3)
+        }
+        return Cube (label: "cube", side: 2, notes: [" of ice"])
+    }
+
+    static const int64 measure (const Shape shape)
+    {
+        return shape.getArea ()
+    }
+
+    static void show (const Solid solid)
+    {
+        print (solid.getName (), solid.getVolume (), solid.getArea (), Main.measure (solid))
+    }
+
+    static void main ()
+    {
+        Shape[] shapes = [Main.make (true), Main.make (false), Square (7)]
+        print (Main.sum (shapes))
+        Main.growAll (&shapes)
+        print (Main.sum (shapes))
+        for (const Shape shape in shapes)
+        {
+            print (shape.getName ())
+        }
+        const Cube cube = Cube (label: "die", side: 1, notes: ["!"])
+        Main.show (cube)
+        const Marker marker = cube
+        const Shape? maybe = cube
+        if (maybe != null)
+        {
+            print (maybe.getName ())
+        }
+        const Shape[] others = copy (shapes)
+        print (others.length, Main.sum (others))
+        const Marker[] markers = [copy (marker)]
+        print (markers.length)
+        @context
+        {
+            const Shape inner = Main.make (false)
+            const Shape kept = copy (inner)
+            print (kept.getName ())
+        }
+    }
+}

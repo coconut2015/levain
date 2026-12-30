@@ -59,10 +59,14 @@ namespace levain
                 }
                 for (const Symbol* symbol : m_program.functions)
                 {
-                    if (!symbol->owner->isInterface)
+                    if (!isOnlyPromise (symbol->owner))
                     {
                         code += capture ([&] { emitFunction (symbol); });
                     }
+                }
+                for (const Symbol* symbol : m_program.classes)
+                {
+                    code += capture ([&] { emitEntries (symbol); });
                 }
                 return code + capture ([&] { emitStarts (); });
             }
@@ -252,6 +256,13 @@ namespace levain
                             }
                             emitFunction (symbol);
                         }
+                        for (const Symbol* symbol : m_program.classes)
+                        {
+                            if (symbol->node->tree == tree)
+                            {
+                                emitEntries (symbol);
+                            }
+                        }
                     });
             }
 
@@ -291,16 +302,16 @@ namespace levain
                 }
                 for (const Symbol* symbol : m_program.classes)
                 {
-                    if (symbol->isInterface)
+                    if (isOnlyPromise (symbol))
                     {
-                        continue; // only the compiler needs it
+                        continue;
                     }
                     std::string name = "S_" + getId (symbol->name);
                     declare ({name}, [&] { line ("struct " + name + ";"); });
                 }
                 for (const Symbol* symbol : m_program.classes)
                 {
-                    if (!symbol->isInterface)
+                    if (!isOnlyPromise (symbol))
                     {
                         declare ({"S_" + getId (symbol->name)}, [&] { emitClass (symbol); });
                     }
@@ -311,7 +322,7 @@ namespace levain
                 }
                 for (const Symbol* symbol : m_program.functions)
                 {
-                    if (symbol->owner->isInterface)
+                    if (isOnlyPromise (symbol->owner))
                     {
                         continue;
                     }
@@ -700,6 +711,11 @@ namespace levain
             emitOpenClass (const Symbol* symbol)
             {
                 std::string name = "S_" + getId (symbol->name);
+                std::string interfaces;
+                for (const Symbol* other : symbol->open)
+                {
+                    interfaces += ", virtual S_" + getId (other->name);
+                }
                 std::string base =
                     symbol->base == nullptr ? "lv::Object" : "S_" + getId (symbol->base->name);
                 std::size_t inherited = symbol->base == nullptr ? 0 : symbol->base->fields.size ();
@@ -723,7 +739,7 @@ namespace levain
                     }
                 }
                 line ("");
-                line ("struct " + name + " : " + base);
+                line ("struct " + name + " : " + base + interfaces);
                 open ();
                 for (std::size_t i = inherited; i < symbol->fields.size (); ++i)
                 {
@@ -752,7 +768,69 @@ namespace levain
                               (function->isAbstract ? " = 0;" : ";"));
                     }
                 }
+                for (const auto& [other, function] : symbol->entries)
+                {
+                    line (getMethod (other, "") + " override;");
+                }
+                if (!symbol->open.empty ())
+                {
+                    line ("const lv::Object& getObject () const override");
+                    open ();
+                    line ("return *this;");
+                    close ();
+                }
                 close (";");
+            }
+
+            /** An interface has no fields, so a class can have any number of them. */
+            void
+            emitInterface (const Symbol* symbol)
+            {
+                std::string others;
+                for (const Symbol* other : symbol->open)
+                {
+                    others += (others.empty () ? "" : ", ") + ("virtual S_" + getId (other->name));
+                }
+                line ("");
+                line ("struct S_" + getId (symbol->name) + " : " +
+                      (others.empty () ? "virtual lv::Interface" : others));
+                open ();
+                for (const Symbol* function : m_program.functions)
+                {
+                    if (function->owner == symbol)
+                    {
+                        line ("virtual " + getMethod (function, "") + " = 0;");
+                    }
+                }
+                close (";");
+            }
+
+            /** What C++ calls if it only knows an interface: the function of the class itself. */
+            void
+            emitEntries (const Symbol* symbol)
+            {
+                for (const auto& [other, function] : symbol->entries)
+                {
+                    std::string arguments = "*this";
+                    for (std::size_t i = 1; i < other->parameters.size (); ++i)
+                    {
+                        arguments += ", v_" + other->parameters[i]->name;
+                    }
+                    line ("");
+                    line (getMethod (other, "S_" + getId (symbol->name) + "::"));
+                    open ();
+                    // the interface has checked what this requires, which is the same
+                    line ("return " + nameOf (function) + (hasTwoEntries (function) ? KNOWN : "") +
+                          " (" + arguments + ");");
+                    close ();
+                }
+            }
+
+            /** Whether only the compiler needs a class, since it is an interface without values. */
+            static bool
+            isOnlyPromise (const Symbol* symbol)
+            {
+                return symbol->isInterface && !symbol->isUsed;
             }
 
             /** Whether a class has no function without a body, so that there are objects of it. */
@@ -776,6 +854,11 @@ namespace levain
             void
             emitClass (const Symbol* symbol)
             {
+                if (symbol->isInterface)
+                {
+                    emitInterface (symbol);
+                    return;
+                }
                 if (symbol->isOpen)
                 {
                     emitOpenClass (symbol);
@@ -984,6 +1067,11 @@ namespace levain
             static std::string
             nameOfMethod (const Symbol* function)
             {
+                if (function->owner->isInterface)
+                {
+                    return "i_" + getId (function->owner->name) + "_" + // not one of the class
+                           std::string (function->node->lexeme.text);
+                }
                 return "m_" + std::string (function->node->lexeme.text);
             }
 

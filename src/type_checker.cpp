@@ -95,7 +95,7 @@ namespace levain
                     }
                     else if (node->kind == NodeKind::Class)
                     {
-                        node->symbol->isOpen = hasVirtual (node);
+                        node->symbol->isOpen = node->symbol->isInterface || hasVirtual (node);
                         m_classList.push_back (node->symbol);
                     }
                     else
@@ -160,6 +160,7 @@ namespace levain
                     }
                     requireUsedImports ();
                 }
+                findUsedInterfaces ();
                 m_program.removeUnused (SYSTEM_MODULE); // 'sort' can be another function
             }
 
@@ -863,7 +864,7 @@ namespace levain
                     type.symbol = symbol;
                     symbol->type = m_program.getType (type);
                     bindThis (node, symbol->type);
-                    symbol->isOpen = hasVirtual (node);
+                    symbol->isOpen = symbol->isInterface || hasVirtual (node);
                     m_classList.push_back (symbol);
                     addConstants (symbol);
                     catchUp ();
@@ -2470,8 +2471,8 @@ namespace levain
                 }
                 if (base->isInterface)
                 {
-                    unsupported (node, "an interface after the ':', instead of '@implements (" +
-                                           base->name + ")',");
+                    addInterface (symbol, base, node, true);
+                    return;
                 }
                 if (base->isError || symbol->isError)
                 {
@@ -2484,7 +2485,11 @@ namespace levain
                         fail (node, "'" + symbol->name + "' cannot inherit from itself");
                     }
                 }
-                if (!base->isOpen && base->node->declaredType == nullptr)
+                const Node* next = base->node->declaredType;
+                const Symbol* further =
+                    next == nullptr ? nullptr : getClass (findType (const_cast<Node*> (next)));
+                bool isLast = next == nullptr || (further != nullptr && further->isInterface);
+                if (isLast && !hasVirtual (base->node))
                 {
                     fail (node, "'" + base->name +
                                     "' has no 'virtual' function, so nothing inherits from it; use "
@@ -2604,41 +2609,72 @@ namespace levain
             void
             resolveInterfaces (Symbol* symbol)
             {
-                for (Node* node : getImplements (symbol))
+                for (const Node* mark = symbol->node->firstChild->firstChild; mark != nullptr;
+                     mark = mark->next)
                 {
-                    attempt (
-                        [&]
+                    if (mark->kind != NodeKind::Annotation || mark->lexeme.text != "implements")
+                    {
+                        continue;
+                    }
+                    for (Node* name = mark->firstChild; name != nullptr; name = name->next)
+                    {
+                        if (name->kind == NodeKind::TypeName) // others are reported
                         {
-                            if (node->kind != NodeKind::TypeName)
-                            {
-                                return; // that is reported
-                            }
-                            const Type* type = findType (node);
-                            if (type == nullptr)
-                            {
-                                failUnknown (node);
-                            }
-                            Symbol* interface = getClass (type);
-                            if (interface == nullptr || !interface->isInterface)
-                            {
-                                fail (node, "'" + type->name + "' is no interface");
-                            }
-                            if (hasInterface (interface, symbol))
-                            {
-                                fail (node, "'" + symbol->name +
-                                                "' cannot have itself as an "
-                                                "interface");
-                            }
-                            for (const Symbol* other : symbol->interfaces)
-                            {
-                                if (other == interface)
-                                {
-                                    fail (node, "'" + type->name + "' is there twice");
-                                }
-                            }
-                            symbol->interfaces.push_back (interface);
-                            m_interfaces[symbol].emplace_back (interface, node);
-                        });
+                            attempt ([&] { resolveInterface (symbol, name, mark->isVirtual); });
+                        }
+                    }
+                }
+            }
+
+            void
+            resolveInterface (Symbol* symbol, Node* node, bool isAfterColon)
+            {
+                const Type* type = findType (node);
+                if (type == nullptr)
+                {
+                    failUnknown (node);
+                }
+                Symbol* interface = getClass (type);
+                if (interface == nullptr || !interface->isInterface)
+                {
+                    fail (node, "'" + type->name + "' is no interface" +
+                                    (isAfterColon ? "; a class has one base class at most, and it "
+                                                    "comes first"
+                                                  : ""));
+                }
+                addInterface (symbol, interface, node, isAfterColon);
+            }
+
+            void
+            addInterface (Symbol* symbol, Symbol* interface, Node* node, bool isAfterColon)
+            {
+                if (hasInterface (interface, symbol))
+                {
+                    fail (node, "'" + symbol->name + "' cannot have itself as an interface");
+                }
+                for (const Symbol* other : symbol->interfaces)
+                {
+                    if (other == interface)
+                    {
+                        fail (node, "'" + interface->name + "' is there twice");
+                    }
+                }
+                symbol->interfaces.push_back (interface);
+                m_interfaces[symbol].emplace_back (interface, node);
+                if (isAfterColon || symbol->isInterface)
+                {
+                    symbol->open.push_back (interface);
+                }
+                if (isAfterColon)
+                {
+                    if (symbol->isError)
+                    {
+                        fail (node, "an error is only known by its own class, so write "
+                                    "'@implements (" +
+                                        interface->name + ")'");
+                    }
+                    symbol->isOpen = true; // each object has a piece of memory of its own
+                    interface->isUsed = true;
                 }
             }
 
@@ -2726,6 +2762,7 @@ namespace levain
                     return; // its functions have no body, so there is nothing to compare
                 }
                 std::vector<Promise> promises;
+                std::size_t mistakes = m_program.diagnostics.size ();
                 for (const auto& [interface, use] : m_interfaces[symbol])
                 {
                     if (m_broken.count (interface) != 0)
@@ -2740,10 +2777,90 @@ namespace levain
                         attempt ([&] { checkPromise (symbol, promise, promises); });
                     }
                 }
+                if (m_program.diagnostics.size () == mistakes)
+                {
+                    std::set<const Symbol*> seen;
+                    for (Symbol* interface : symbol->open)
+                    {
+                        addEntries (symbol, interface, seen);
+                    }
+                }
                 // only now, so that one interface is not compared with what another one says
                 for (auto promise = promises.rbegin (); promise != promises.rend (); ++promise)
                 {
                     addContracts (symbol, *promise);
+                }
+            }
+
+            /** Finds what a call goes to if only an interface of the class is known. */
+            void
+            addEntries (Symbol* symbol, const Symbol* interface, std::set<const Symbol*>& seen)
+            {
+                if (!seen.insert (interface).second)
+                {
+                    return;
+                }
+                for (const Symbol* other : interface->open)
+                {
+                    addEntries (symbol, other, seen);
+                }
+                for (const Node* node = interface->node->firstChild->next; node != nullptr;
+                     node = node->next)
+                {
+                    Symbol* other = node->symbol;
+                    Symbol* function = findInherited (symbol, std::string (node->lexeme.text));
+                    if (!isA (function->type, other->type))
+                    {
+                        report (function->node,
+                                "'" + other->name + "' returns any object with the interface '" +
+                                    other->type->name + "', so '" + function->type->name +
+                                    "' needs it after its ':', and not with '@implements'");
+                        continue;
+                    }
+                    symbol->entries.emplace_back (other, function);
+                    if (std::find (function->callers.begin (), function->callers.end (), other) ==
+                        function->callers.end ())
+                    {
+                        function->callers.push_back (other);
+                    }
+                }
+            }
+
+            /** The types of the functions of an interface are in the C++ too if the interface is.
+             */
+            void
+            findUsedInterfaces ()
+            {
+                bool isNew = true;
+                auto use = [&] (const Type* type)
+                {
+                    Symbol* symbol = getClass (type);
+                    if (symbol != nullptr && symbol->isInterface && !symbol->isUsed)
+                    {
+                        symbol->isUsed = true;
+                        isNew = true;
+                    }
+                };
+                while (isNew)
+                {
+                    isNew = false;
+                    for (const Symbol* symbol : m_program.classes)
+                    {
+                        for (const Symbol* other : symbol->open)
+                        {
+                            if (!symbol->isInterface || symbol->isUsed)
+                            {
+                                use (other->type);
+                            }
+                        }
+                    }
+                    for (const Symbol* function : m_program.functions)
+                    {
+                        if (function->owner->isInterface && function->owner->isUsed)
+                        {
+                            use (function->type);
+                        }
+                    }
                 }
             }
 
@@ -3169,6 +3286,10 @@ namespace levain
                 {
                     orderClass (symbol->base);
                 }
+                for (Symbol* interface : symbol->open)
+                {
+                    orderClass (interface);
+                }
                 for (const Symbol* field : symbol->fields)
                 {
                     const Type* type = field->type;
@@ -3247,7 +3368,7 @@ namespace levain
                 }
                 if (type->is (TypeKind::Class) && type->symbol->isInterface && !allowsInterface)
                 {
-                    unsupported (node, "an interface as the type of a value");
+                    type->symbol->isUsed = true;
                 }
                 return type;
             }
@@ -3994,9 +4115,12 @@ namespace levain
                                (root->isParameter || root->node->kind == NodeKind::For);
                 if (isOpen (type) && (isOther || isReferenceCall (target)))
                 {
-                    fail (target, "this can be an object of a class that inherits from '" +
-                                      type->name +
-                                      "', so it cannot be replaced; change its fields");
+                    fail (target, type->symbol->isInterface
+                                      ? "this can be an object of any class with the interface '" +
+                                            type->name + "', so it cannot be replaced"
+                                      : "this can be an object of a class that inherits from '" +
+                                            type->name +
+                                            "', so it cannot be replaced; change its fields");
                 }
                 if (node->lexeme.text != "=")
                 {
@@ -5301,6 +5425,13 @@ namespace levain
                     return;
                 }
                 std::string message = "expected " + type->name + ", but this is " + actual->name;
+                const Type* wanted = type->is (TypeKind::Optional) ? type->element : type;
+                if (wanted->is (TypeKind::Class) && wanted->symbol->isInterface &&
+                    actual->is (TypeKind::Class) && hasInterface (actual->symbol, wanted->symbol))
+                {
+                    message += ", which only has it with '@implements'; write '" + wanted->name +
+                               "' after the ':' of the class";
+                }
                 if (type->is (TypeKind::Int) &&
                     (actual->is (TypeKind::Int) || actual->is (TypeKind::Float)))
                 {

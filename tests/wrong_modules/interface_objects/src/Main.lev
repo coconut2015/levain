@@ -1,0 +1,9 @@
+import interfaceObjects:Box
+
+class Main
+{
+    static void main ()
+    {
+        print (Box.measure (Box.make ()))
+    }
+}

@@ -1,41 +1,83 @@
-/// An interface is no type for values yet, but for a result in another interface.
+/// Values whose type is an interface.
 interface Sized
 {
     const int64 getSize () const
-}
+        never fails
 
-template <T>
-class Box
-{
-    const T value
+    void grow ()
+        never fails
 }
 
 interface Maker
 {
-    Sized make (const Sized other) const
+    Sized make () const
+        never fails
 
     Sized? find () const
+        never fails
+}
+
+@implements (Sized)
+class Quiet
+{
+    int64 size
+
+    const int64 getSize () const
+    {
+        return this.size
+    }
+
+    void grow ()
+    {
+        ++this.size
+    }
+}
+
+class Open : Sized
+{
+    int64 size
+
+    const int64 getSize () const
+    {
+        return this.size
+    }
+
+    void grow ()
+    {
+        ++this.size
+    }
+
+    void shrink ()
+    {
+        --this.size
+    }
 }
 
 class Holder
 {
-    static const int64 use (const Sized value, const int64 count)
+    static void change (Sized value)
     {
-        return count
+        value.grow ()
     }
 
-    static const int64 useAll (const Sized[] values)
+    static void replace (Sized value)
     {
-        return values.length
+        value = Open (9)
     }
 
-    static Sized make ()
+    static void main ()
     {
-        return Sized ()
-    }
-
-    static const int64 open (const Box<Sized> box)
-    {
-        return 1
+        const Sized quiet = Quiet (1)
+        const Sized? maybe = Quiet (1)
+        const Sized[] all = [Open (1), Quiet (2)]
+        const Sized made = Sized ()
+        const Sized number = 5
+        Open open = Open (1)
+        Holder.change (&open)
+        Sized any = Open (4)
+        any.shrink ()
+        const Open back = any
+        const Quiet other = Open (3)
+        print (any.size)
     }
 }

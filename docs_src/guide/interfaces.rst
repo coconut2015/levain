@@ -40,5 +40,22 @@ A template can use any class that has the functions it needs:
 
 ``levain query callers Sized`` lists the classes and interfaces that name an interface.
 
-*Planned:* ``class Button : Widget, Clickable``, for a variable or an array with objects of several classes. A call through
-such an interface depends on the object, as for :doc:`virtual functions <inheritance>`.
+Objects of several classes
+--------------------------
+
+With ``@implements``, the class of each object is known when compiling. A class that has the interface after its ``:`` can
+also be used where only the interface is known: as a variable, a parameter, a field, a result, or an element of an array.
+
+.. literalinclude:: ../../tests/docs/interface_objects.lev
+
+- It includes everything that ``@implements`` does. A class can have its base class there too, which comes first, as in
+  ``class Button : Widget, Clickable``.
+- A call through the interface depends on the object, so it costs as much as one of a
+  :doc:`virtual function <inheritance>`. A call on a ``Button`` itself stays direct.
+- What the page about :doc:`inheritance` says about contracts and about who has an object is true here as well. For a
+  call through the interface, only what the interface says is known.
+- The object stays what it is, and nothing is cut off. There is no way back from a ``Clickable`` to a ``Button``.
+- ``levain query callers Button.click`` does not know which objects are behind a ``Clickable``. It says that whoever calls
+  ``Clickable.click`` can get there.
+- **Use** ``@implements`` **where it is enough.** With ``:``, each object has its own piece of memory, and an array holds
+  references to them.

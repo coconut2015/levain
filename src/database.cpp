@@ -438,6 +438,10 @@ namespace levain
                     {
                         addUse (function->overridden, "replaces", function->node);
                     }
+                    for (const Symbol* other : function->callers)
+                    {
+                        addUse (other, "implements", function->node);
+                    }
                 }
                 for (const Symbol* constant : m_program.constants)
                 {
@@ -1127,14 +1131,36 @@ namespace levain
                 Statement bases (m_database, R"(
                     SELECT t.id, t.name, t.isPublic FROM uses u JOIN symbols t ON t.id = u.target
                     WHERE u.user = ? AND u.kind = 'inherits from')");
+                Statement interfaces (m_database, R"(
+                    SELECT DISTINCT t.name FROM uses u JOIN symbols t ON t.id = u.target
+                    WHERE u.user = ? AND u.kind = 'implements' AND NOT t.isPublic)");
                 Statement members (m_database, "SELECT name FROM symbols WHERE owner = ?");
                 for (classes.with (module); classes.next ();)
                 {
                     std::string name = classes.getText (1);
                     std::int64_t id = classes.getNumber (0);
                     std::set<std::string> known; // a nearer class replaces them
+                    auto hide = [&] (const std::string& parent, const std::string& others)
+                    {
+                        for (Entry& entry : entries)
+                        {
+                            if (std::get<std::string> (entry.values[0].second) == name)
+                            {
+                                replaceParent (entry, parent, others);
+                            }
+                        }
+                    };
                     while (true)
                     {
+                        for (interfaces.with (id); interfaces.next ();)
+                        {
+                            hide (interfaces.getText (0), "");
+                            for (Entry& entry : entries)
+                            {
+                                removeFact (entry, "is also called through " +
+                                                       interfaces.getText (0) + ".");
+                            }
+                        }
                         for (members.with (id); members.next ();)
                         {
                             known.insert (getLastName (members.getText (0)));
@@ -1145,13 +1171,14 @@ namespace levain
                         }
                         id = bases.getNumber (0);
                         std::string base = bases.getText (1);
-                        std::string head = " : " + base.substr (base.find_last_of (":/") + 1);
+                        std::string others; // what the base class has after its ':'
+                        for (const Entry& entry : readSymbols ("s.id = ?1", id, false))
+                        {
+                            others = getParents (entry.text).second;
+                        }
+                        hide (base, others);
                         for (Entry& entry : entries)
                         {
-                            if (std::get<std::string> (entry.values[0].second) == name)
-                            {
-                                replace (entry, head, "");
-                            }
                             removeFact (entry, "replaces " + base + ".");
                         }
                         for (Entry& entry :
@@ -1174,6 +1201,69 @@ namespace levain
             getLastName (const std::string& name)
             {
                 return name.substr (name.rfind ('.') + 1);
+            }
+
+            /** Where the names after the ':' of a class begin, and these. */
+            static std::pair<std::size_t, std::string>
+            getParents (const std::string& text)
+            {
+                constexpr std::string_view SPACES = "    ";
+                for (std::size_t start = 0; start < text.size ();)
+                {
+                    std::size_t end = std::min (text.find ('\n', start), text.size ());
+                    std::string line = text.substr (start, end - start);
+                    std::size_t skipped =
+                        line.compare (0, SPACES.size (), SPACES) == 0 ? SPACES.size () : 0;
+                    std::size_t found = line.find (" : ");
+                    if (found != std::string::npos &&
+                        (line.compare (skipped, 6, "class ") == 0 ||
+                         line.compare (skipped, 13, "public class ") == 0))
+                    {
+                        return {start + found, line.substr (found + 3)};
+                    }
+                    start = end + 1;
+                }
+                return {std::string::npos, ""};
+            }
+
+            /** Puts others in the place of a name after the ':' of a class. */
+            static void
+            replaceParent (Entry& entry, const std::string& parent, const std::string& others)
+            {
+                std::string name = parent.substr (parent.find_last_of (":/") + 1);
+                auto change = [&] (std::string& text)
+                {
+                    auto [start, parents] = getParents (text);
+                    if (start == std::string::npos)
+                    {
+                        return;
+                    }
+                    std::string result;
+                    int depth = 0;
+                    for (std::size_t i = 0, first = 0; i <= parents.size (); ++i)
+                    {
+                        char next = i == parents.size () ? ',' : parents[i];
+                        depth += next == '<' ? 1 : next == '>' ? -1 : 0;
+                        if (next != ',' || depth != 0)
+                        {
+                            continue;
+                        }
+                        std::string part = parents.substr (first, i - first);
+                        part = part == name ? others : part;
+                        result += (result.empty () || part.empty () ? "" : ", ") + part;
+                        first = i + 2; // after the space
+                    }
+                    text.replace (start, parents.size () + 3,
+                                  result.empty () ? "" : " : " + result);
+                };
+                change (entry.text);
+                for (auto& [key, value] : entry.values)
+                {
+                    if (std::string* text = std::get_if<std::string> (&value))
+                    {
+                        change (*text);
+                    }
+                }
             }
 
             /** Leaves out the facts that start with a text. */
@@ -1301,6 +1391,25 @@ namespace levain
                     result.push_back (entry);
                 }
                 return result;
+            }
+
+            /** What to say if nothing names a function, since a call can still get to it. */
+            std::string
+            describeUnused (std::int64_t id) const
+            {
+                Statement others (m_database, R"(
+                    SELECT DISTINCT t.name FROM uses u JOIN symbols t ON t.id = u.target
+                    WHERE u.user = ? AND t.kind LIKE '%function'
+                        AND u.kind IN ('replaces', 'implements') ORDER BY t.name)");
+                others.with (id);
+                std::string names;
+                while (others.next ())
+                {
+                    names += (names.empty () ? "'" : ", '") + others.getText (0) + "'";
+                }
+                return names.empty ()
+                           ? "nothing uses it"
+                           : "nothing names it, but whoever calls " + names + " can get here";
             }
 
             /** Each class that inherits from another one. */
@@ -1879,7 +1988,7 @@ namespace levain
         }
         else if (question.kind == "callers")
         {
-            write (out, reader.findCallers (symbol.id), isJson, "nothing uses it");
+            write (out, reader.findCallers (symbol.id), isJson, reader.describeUnused (symbol.id));
         }
         else if (question.kind == "errors")
         {
@@ -1892,7 +2001,7 @@ namespace levain
         }
         else
         {
-            write (out, reader.findImpact (symbol.id), isJson, "nothing uses it");
+            write (out, reader.findImpact (symbol.id), isJson, reader.describeUnused (symbol.id));
         }
         return true;
     }

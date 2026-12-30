@@ -1018,17 +1018,27 @@ namespace levain
     {
         std::ostringstream out;
         const Facts& facts = function->facts;
-        if (function->owner != nullptr && function->owner->isInterface)
-        {
-            return "has no body, so each class with this interface has to have it\n";
-        }
         if (function->overridden != nullptr)
         {
             out << "replaces " << function->overridden->name << '\n';
         }
-        out << (function->isAbstract  ? "has no body, so other classes have to write it\n"
-                : function->isVirtual ? "can be replaced by other classes\n"
-                                      : "");
+        for (const Symbol* other : function->callers)
+        {
+            out << "is also called through " << other->name << '\n';
+        }
+        if (function->owner != nullptr && function->owner->isInterface)
+        {
+            out << "has no body, so each class with this interface has to have it\n";
+            if (!function->owner->isUsed)
+            {
+                return out.str (); // nobody calls it without knowing the class
+            }
+        }
+        else if (function->isVirtual)
+        {
+            out << (function->isAbstract ? "has no body, so other classes have to write it\n"
+                                         : "can be replaced by other classes\n");
+        }
         out << "changes " << describe (function, facts.changes) << '\n';
         for (const Symbol* singleton : function->singletons)
         {
