@@ -1,0 +1,68 @@
+// an object without a name can change if its arrays are its own
+class Shape
+{
+    int64[] marks
+
+    const int64 change ()
+    {
+        if (this.marks.length > 0)
+        {
+            this.marks[0] = 9
+        }
+        return this.marks.length
+    }
+
+    static Shape wrap (const int64[] marks)
+    {
+        return Shape (marks: marks)
+    }
+}
+
+/// It only reads its array, so it can share it.
+class Scanner
+{
+    const int64[] marks
+    int64 position
+
+    const int64 next ()
+    {
+        this.position = this.position < 9 ? this.position + 1 : 0
+        return this.position + this.marks.length % 9
+    }
+
+    static Scanner scan (const int64[] marks)
+    {
+        return Scanner (marks: marks, position: 2)
+    }
+}
+
+class Main
+{
+    @singleton
+    static Shape& shape ()
+    {
+        return Shape (marks: [4])
+    }
+
+    static void main ()
+    {
+        const int64[] marks = [1, 2]
+        const int64 one = Shape (marks: [3]).change ()
+        const int64 two = Shape (marks: copy (marks)).change ()
+        print (one, two)
+        Shape shape = copy (Shape.wrap (marks))
+        const int64 next = Scanner (marks: marks, position: 0).next ()
+        const int64 later = Scanner.scan (marks).next ()
+        print (next, later)
+        const int64 copied = copy (Shape.wrap (marks)).change ()
+        const int64 single = Main.shape ().change ()
+        print (copied, single)
+        for (const int64 mark in Shape.wrap (marks).marks)
+        {
+            print (mark)
+        }
+        const int64 three = shape.change ()
+        print (three)
+        print (marks[0], shape.marks[0])
+    }
+}

@@ -1,0 +1,26 @@
+// what a singleton shares with another one would change with it
+class Box
+{
+    int64[] marks
+}
+
+class Main
+{
+    @singleton
+    static const Box& shared ()
+    {
+        return Box (marks: [1, 2])
+    }
+
+    @singleton
+    static Box& other ()
+    {
+        return Box (marks: Main.shared ().marks)
+    }
+
+    static void main ()
+    {
+        Main.other ().marks[0] = 9
+        print (Main.shared ().marks[0])
+    }
+}

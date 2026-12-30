@@ -1,0 +1,3 @@
+shared_new_object.lev:48:74: error: this and another argument both refer to 'marks', which can change here
+shared_new_object.lev:50:71: error: this is a part of 'Main.box ()', which 'Main.change' also changes by itself
+shared_new_object.lev:54:18: error: 'Main.box ().marks' cannot change here, since 'mark' refers to it and is still needed
