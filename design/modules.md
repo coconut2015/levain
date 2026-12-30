@@ -1,6 +1,6 @@
 # Modules, builds and libraries
 
-**Status: decided.** Steps 1 to 7 are implemented. `docs_src/` describes the language as it is. The
+**Status: decided.** Steps 1 to 8 are implemented. `docs_src/` describes the language as it is. The
 examples use the syntax of [syntax.md](syntax.md).
 
 It covers modules, the build tool with its database, dependencies, and compiled libraries, also from
