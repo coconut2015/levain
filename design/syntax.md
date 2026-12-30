@@ -395,9 +395,13 @@ found.reserve (limit / 2)
 not those for a `T[]`, whose elements can have several names:
 
 - Another place for it needs `copy`, unless neither of the two can change.
-- It never allocates, and lives as long as the variable. So a part made with `slice` cannot leave the function.
+- It never allocates, and lives as long as the variable. Its elements can still have memory of a context, as a new text
+  does. So a part made with `slice` cannot leave the function.
 - `[a, b, c]` needs as many values as the length, and `array (SIZE, value)` makes all the same.
-- The length is from 1 to 65536, since a stack only has a few megabytes.
+- A variable can have 65536 values in itself, with those of the objects and arrays inside, since a stack only has a few
+  megabytes.
+- Two elements that one call changes have to be of the same array, or in different fields. Those of `rows[i].cells` and
+  `rows[j].cells` could be the same, and nothing compares them.
 - It can do what does not change the length: `fill`, `swap`, `reverse`, `contains`, `indexOf` and `slice`.
 - **As in C++, the first brackets are those of the outer array.** `int64[ROWS][COLUMNS]` has rows, and its elements are
   `cells[row][column]`. The same holds for `T[]` and `T[max]`: an `int64[][3]` is any number of `int64[3]`. A `?` ends
@@ -1189,7 +1193,7 @@ template <T, const int64 SIZE>
 public static T sum (const T[SIZE] values)
 ```
 
-`T[SIZE]` is an array whose length is a part of its type. So it needs no memory of a context, and
+`T[SIZE]` is an array whose length is a part of its type. So its elements are in the variable itself, and
 `SIZE` follows from the argument. The length of a `T[]` is only known when the program runs.
 
 - Each type that is used gets its own code, as in C++.

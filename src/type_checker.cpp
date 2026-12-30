@@ -935,6 +935,13 @@ namespace levain
                 }
                 requireCount (call, function->name, countChildren (call) - 1, expected);
                 Bindings bindings;
+                Node* value = call->firstChild->next;
+                for (const Node* parameter = first; parameter != nullptr;
+                     parameter = parameter->next, value = value->next)
+                {
+                    bindLengths (parameter->firstChild->next, valueOf (value), function->node,
+                                 bindings);
+                }
                 // a number has the type that it needs, so it says something only if nothing else
                 // does
                 for (bool takesFlexible : {false, true})
@@ -947,9 +954,7 @@ namespace levain
                         if (isFlexible (argument) == takesFlexible && !saysNothing (argument) &&
                             isOpenFor (function->node, pattern, bindings))
                         {
-                            const Node* value = valueOf (argument);
-                            const Type* type = infer (valueOf (argument), nullptr);
-                            bind (pattern, fixLengths (pattern, value, type), function->node,
+                            bind (pattern, infer (valueOf (argument), nullptr), function->node,
                                   bindings);
                         }
                     }
@@ -1073,20 +1078,46 @@ namespace levain
                 return false;
             }
 
-            /** The type of a literal for a T[SIZE], which has as many elements as are written. */
-            const Type*
-            fixLengths (const Node* pattern, const Node* value, const Type* type)
+            /** Takes the lengths of T[SIZE] from a literal, or from 'array (SIZE, value)'. */
+            void
+            bindLengths (const Node* pattern, Node* value, const Node* declaration,
+                         Bindings& bindings)
             {
-                if (pattern->kind != NodeKind::SliceType || value->kind != NodeKind::Array ||
-                    value->firstChild == nullptr)
+                while (pattern->kind == NodeKind::OptionalType)
                 {
-                    return type;
+                    pattern = pattern->firstChild;
                 }
-                const Type* element =
-                    fixLengths (pattern->firstChild, value->firstChild, type->element);
-                return isFixedType (pattern)
-                           ? m_program.getFixed (element, std::int64_t (countChildren (value)))
-                           : m_program.getSlice (element);
+                bool isFilled =
+                    value->kind == NodeKind::Call && value->firstChild->kind == NodeKind::Name &&
+                    value->firstChild->lexeme.text == "array" && countChildren (value) == 3;
+                if (pattern->kind != NodeKind::SliceType ||
+                    (value->kind != NodeKind::Array && !isFilled))
+                {
+                    return;
+                }
+                if (isFixedType (pattern) && isParameter (declaration, pattern->lastChild))
+                {
+                    std::int64_t length = std::int64_t (countChildren (value));
+                    if (isFilled)
+                    {
+                        length = computeLength (value->firstChild->next);
+                    }
+                    bindLength (pattern, length, bindings);
+                }
+                Node* element = isFilled ? value->lastChild : value->firstChild;
+                if (element != nullptr)
+                {
+                    bindLengths (pattern->firstChild, element, declaration, bindings);
+                }
+            }
+
+            void
+            bindLength (const Node* pattern, std::int64_t length, Bindings& bindings)
+            {
+                const Node* name = pattern->lastChild;
+                bindings.emplace (
+                    name->lexeme.text,
+                    m_program.getConstant (m_i64, std::to_string (length), nullptr, name));
             }
 
             /** Compares the type of a parameter with that of an argument, as far as they agree. */
@@ -1113,10 +1144,7 @@ namespace levain
                     if (isFixed (type) && isFixedType (pattern) &&
                         isParameter (declaration, pattern->lastChild))
                     {
-                        bindings.emplace (pattern->lastChild->lexeme.text,
-                                          m_program.getConstant (m_i64,
-                                                                 std::to_string (type->length),
-                                                                 nullptr, pattern->lastChild));
+                        bindLength (pattern, type->length, bindings);
                     }
                 }
                 else if (pattern->kind == NodeKind::TypeName && type->is (TypeKind::Class))
@@ -1300,7 +1328,7 @@ namespace levain
                 }
                 catch (const Unknown& unknown)
                 {
-                    fail (unknown.node, unknown.message);
+                    failConstant (node, unknown);
                 }
             }
 
@@ -1334,7 +1362,21 @@ namespace levain
             {
                 const Node* node;
                 std::string message;
+                bool isMistake = true; // of the constant itself, whoever uses it
             };
+
+            [[noreturn]] void
+            failConstant (const Node* use, const Unknown& unknown)
+            {
+                if (unknown.isMistake || use->kind != NodeKind::Name)
+                {
+                    fail (unknown.node, unknown.message);
+                }
+                const Node* node = unknown.node;
+                fail (use, unknown.message + " (" + node->tree->getPath () + ":" +
+                               std::to_string (node->lexeme.line) + ":" +
+                               std::to_string (node->lexeme.column) + ")");
+            }
 
             std::map<const Symbol*, __int128> m_computed;
 
@@ -1347,8 +1389,10 @@ namespace levain
             [[noreturn]] static void
             failToCompute (const Node* node)
             {
-                throw Unknown{node, "a type needs this constant, and the compiler can only "
-                                    "compute numbers with '+', '-', '*', '/' and '%' yet"};
+                throw Unknown{node,
+                              "a type needs this constant, and the compiler can only "
+                              "compute numbers with '+', '-', '*', '/' and '%' yet",
+                              false};
             }
 
             static std::string
@@ -2198,6 +2242,7 @@ namespace levain
                                                                 : "an array"));
                     }
                 }
+                requireSmall (symbol->node, symbol->type);
                 m_classState[symbol] = 2;
                 m_program.classes.push_back (symbol);
             }
@@ -2246,23 +2291,56 @@ namespace levain
                                     std::to_string (MAX_FIXED) +
                                     ", since it is in the variable itself; use a T[] or a T[max]");
                 }
-                std::int64_t all = length;
-                for (const Type* inner = element; isFixed (inner); inner = inner->element)
-                {
-                    all *= inner->length; // each step is checked, so this is never too large
-                }
-                if (all > MAX_FIXED)
-                {
-                    fail (size, "these arrays have " + std::to_string (all) +
-                                    " elements in the variable itself, and the most is " +
-                                    std::to_string (MAX_FIXED) +
-                                    "; use a T[] or a T[max] for one of them");
-                }
                 if (m_classesAreKnown)
                 {
                     requireNoOpen (size, element);
                 }
-                return m_program.getFixed (element, length);
+                const Type* type = m_program.getFixed (element, length);
+                requireSmall (size, type);
+                return type;
+            }
+
+            /** Checks that a type with a T[SIZE] in it fits on the stack. */
+            void
+            requireSmall (const Node* node, const Type* type)
+            {
+                if (countValues (type) > MAX_FIXED)
+                {
+                    fail (node, type->name + " has more than " + std::to_string (MAX_FIXED) +
+                                    " values in the variable itself; use a T[] or a T[max] for "
+                                    "some of them");
+                }
+            }
+
+            /** How many numbers, texts and the like are in a variable, up to one too many. */
+            static std::int64_t
+            countValues (const Type* type)
+            {
+                if (type->is (TypeKind::Optional))
+                {
+                    return countValues (type->element);
+                }
+                if (isFixed (type))
+                {
+                    // both are small, so the product is not too large
+                    return std::min (type->length * countValues (type->element), MAX_FIXED + 1);
+                }
+                if (!type->is (TypeKind::Class) || isOpen (type))
+                {
+                    return 1;
+                }
+                std::int64_t count = 0;
+                for (const Symbol* field : type->symbol->fields)
+                {
+                    count += field->isReference || field->type == nullptr
+                                 ? 1
+                                 : countValues (field->type);
+                    if (count > MAX_FIXED)
+                    {
+                        return MAX_FIXED + 1;
+                    }
+                }
+                return std::max<std::int64_t> (count, 1);
             }
 
             static constexpr std::int64_t MAX_FIXED = 65536; // a stack has a few megabytes
@@ -2277,7 +2355,7 @@ namespace levain
                 }
                 catch (const Unknown& unknown)
                 {
-                    fail (unknown.node, unknown.message);
+                    failConstant (node, unknown);
                 }
             }
 
@@ -3038,19 +3116,56 @@ namespace levain
                 }
             }
 
+            /** Whether a place is inside an error, also if a loop has another name for it. */
+            static bool
+            isInError (const Node* place)
+            {
+                while (true)
+                {
+                    if (place->kind == NodeKind::Name)
+                    {
+                        place = place->symbol->source;
+                        if (place == nullptr)
+                        {
+                            return false;
+                        }
+                        const Type* type = place->type;
+                        if (type->is (TypeKind::Class) && type->symbol->isError)
+                        {
+                            return true;
+                        }
+                        continue;
+                    }
+                    if (place->kind == NodeKind::Member || place->kind == NodeKind::Index ||
+                        place->kind == NodeKind::TryCall)
+                    {
+                        place = place->firstChild;
+                    }
+                    else if (isReferenceCall (place))
+                    {
+                        place = place->firstChild->next;
+                    }
+                    else
+                    {
+                        return false;
+                    }
+                    const Type* type = place->type;
+                    type = type->is (TypeKind::Optional) ? type->element : type;
+                    if (type->is (TypeKind::Class) && type->symbol->isError)
+                    {
+                        return true;
+                    }
+                }
+            }
+
             /** Checks that a part of an error only gets text that is never released. */
             void
             requireLiteralInError (const Node* target, const Node* value)
             {
-                while (target->kind == NodeKind::Member || target->kind == NodeKind::Index)
+                if (isInError (target) && regionOf (value) != STATIC_REGION)
                 {
-                    target = target->firstChild;
-                    if (target->type->is (TypeKind::Class) && target->type->symbol->isError &&
-                        regionOf (value) != STATIC_REGION)
-                    {
-                        fail (value, "an error outlives the memory of its function, so its "
-                                     "text has to be a literal");
-                    }
+                    fail (value, "an error outlives the memory of its function, so its text has "
+                                 "to be a literal");
                 }
             }
 
@@ -3242,6 +3357,13 @@ namespace levain
                 for (const Handed& handed : m_handed)
                 {
                     const Symbol* owner = handed.owner;
+                    if (handed.parameter->keepsMemory && isInError (handed.value))
+                    {
+                        report (handed.value, "'" + handed.function->name +
+                                                  "' can put a new text here, and an error "
+                                                  "outlives the memory of its function");
+                        continue;
+                    }
                     if (!handed.parameter->keepsMemory ||
                         (owner != nullptr && owner->maker == nullptr &&
                          owner->depth == handed.context))
@@ -5193,6 +5315,11 @@ namespace levain
                     else
                     {
                         requireNoMark (value, name);
+                        if (value->type != parameter->type &&
+                            parameter->type->is (TypeKind::Optional))
+                        {
+                            requireCopy (value, false); // it goes into a new place
+                        }
                     }
                     if (!isFunction && !parameter->isReference)
                     {
@@ -5352,14 +5479,17 @@ namespace levain
                     }
                     for (std::size_t j = 0; j < values.size (); ++j)
                     {
-                        bool bothElements = parameters[j]->isMutable &&
-                                            values[i]->kind == NodeKind::Index &&
-                                            values[j]->kind == NodeKind::Index;
-                        // two elements are compared when the program runs
                         if (i == j)
                         {
                             continue;
                         }
+                        // two elements of an array are compared when the program runs
+                        bool bothElements = parameters[j]->isMutable &&
+                                            values[i]->kind == NodeKind::Index &&
+                                            values[j]->kind == NodeKind::Index &&
+                                            (getRoot (values[j]) == nullptr ||
+                                             getRoot (values[j])->symbol != root->symbol ||
+                                             getOverlap (values[i], values[j]) != Overlap::Unknown);
                         requireUnused (values[i], values[j]);
                         const Type* type = parameters[j]->type;
                         bool isShared = parameters[j]->isMutable || holdsSlices (type) ||

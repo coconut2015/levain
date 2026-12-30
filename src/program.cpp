@@ -677,6 +677,49 @@ namespace levain
         return place;
     }
 
+    Overlap
+    getOverlap (const Node* first, const Node* second)
+    {
+        auto getSteps = [] (const Node* place)
+        {
+            std::vector<const Node*> steps;
+            for (; place->kind == NodeKind::Member || place->kind == NodeKind::Index;
+                 place = place->firstChild)
+            {
+                steps.insert (steps.begin (), place);
+            }
+            steps.insert (steps.begin (), place);
+            return steps;
+        };
+        std::vector<const Node*> left = getSteps (first);
+        std::vector<const Node*> right = getSteps (second);
+        if (left[0]->kind != NodeKind::Name || right[0]->kind != NodeKind::Name)
+        {
+            return Overlap::Unknown;
+        }
+        for (std::size_t i = 1; i < left.size () && i < right.size (); ++i)
+        {
+            if (left[i]->kind == NodeKind::Index)
+            {
+                bool areLast = i + 1 == left.size () && i + 1 == right.size ();
+                return areLast ? Overlap::SameIndex : Overlap::Unknown;
+            }
+            const Symbol* owner = left[i]->firstChild->type->symbol;
+            for (const Node* step : {left[i], right[i]})
+            {
+                if (owner->findField (step->lexeme.text)->isReference)
+                {
+                    return Overlap::Unknown; // two of them can refer to the same object
+                }
+            }
+            if (left[i]->lexeme.text != right[i]->lexeme.text)
+            {
+                return Overlap::Never;
+            }
+        }
+        return Overlap::Unknown; // one is a part of the other
+    }
+
     bool
     isHandedOut (const Node* place)
     {

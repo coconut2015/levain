@@ -199,12 +199,13 @@ The length of a ``T[SIZE]`` is a part of its type, so it has to be known when co
    :end-before: // [fixed end]
    :dedent: 4
 
-- **It is in the variable or the object itself**, so making one never allocates. Its length is from 1 to 65536.
-- The compiler knows the length. So ``a[2]`` needs no check here, and ``a[3]`` stops the program with a fault.
+- **It is in the variable or the object itself**, so making one never allocates, but making its elements can. A
+  variable can have 65536 values in itself, with those of the objects and arrays inside.
+- The compiler knows the length. So it can prove that ``a[2]`` exists here, and ``a[3]`` stops the program with a fault.
 - It is made with as many values as it has elements, as in ``[1, 2, 3]``, or with ``array (3, 0)``.
 - The length is a number or the name of a constant, as in ``int64[8]`` and ``int64[Limits.SIZE]``. In a function that is
   a template, it can follow from the argument, as in ``addUp`` above.
-- Another place for all of its elements needs ``copy``, as for an object. An array of ``T[]`` is shared instead.
+- Another place for all of its elements needs ``copy``, as for an object, unless neither of the two can change.
 - The elements can change, also with ``fill``, ``swap`` and ``reverse``, but nothing can be added or taken out.
 - A function that takes a ``const T[]`` can read it with ``values.slice (from: 0, to: values.length)``.
 
@@ -229,7 +230,7 @@ As in C++, the first brackets are those of the outer array, so they have the sam
      - An array with a cap, whose elements are arrays of any length
 
 A ``?`` ends such a group: an ``int64[2]?[3]`` has 3 elements, and each is an ``int64[2]`` or ``null``.
-All that is in the variable itself can have 65536 elements together. ``rows[i][j]`` can change if the inner array has
+``rows[i][j]`` can change if the inner array has
 a fixed length.
 
 *Planned:* sorting, and changing an array inside an array.

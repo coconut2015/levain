@@ -473,6 +473,17 @@ namespace levain
     /** The value of an argument, which can have a name. */
     const Node* valueOf (const Node* argument);
 
+    /** How two elements that a function changes can be the same place. */
+    enum class Overlap
+    {
+        Never,     // they are in different fields
+        SameIndex, // elements of the same array, so only with the same index
+        Unknown,
+    };
+
+    /** Compares two elements of the same variable. */
+    Overlap getOverlap (const Node* first, const Node* second);
+
     /** Whether a node is the call of a function whose result has '&'. */
     bool isReferenceCall (const Node* node);
 

@@ -2466,34 +2466,14 @@ namespace levain
             void
             checkSeparateElements (const Node* node)
             {
-                // elements of different variables are never the same, whatever their indexes are
-                std::map<const Symbol*, std::vector<std::string>, ByOrder> indexes;
-                const Node* child = node->firstChild->next;
-                for (const Symbol* parameter : node->symbol->parameters)
-                {
-                    const Node* place = valueOf (child);
-                    if (parameter->isMutable && place->kind == NodeKind::Index &&
-                        getRoot (place) != nullptr)
-                    {
-                        bool isQuiet = m_isQuiet;
-                        m_isQuiet = true;
-                        indexes[getRoot (place)->symbol].push_back (evaluate (place->lastChild));
-                        m_isQuiet = isQuiet;
-                    }
-                    child = child->next;
-                }
                 std::string condition = "(and";
-                for (const auto& [slice, terms] : indexes)
+                for (const auto& [first, second] : findElementPairs (node))
                 {
-                    if (terms.size () > 1)
-                    {
-                        condition += " (distinct";
-                        for (const std::string& term : terms)
-                        {
-                            condition += " " + term;
-                        }
-                        condition += ")";
-                    }
+                    bool isQuiet = m_isQuiet;
+                    m_isQuiet = true;
+                    condition += " (not (= " + evaluate (first->lastChild) + " " +
+                                 evaluate (second->lastChild) + "))";
+                    m_isQuiet = isQuiet;
                 }
                 if (condition != "(and")
                 {
@@ -3419,28 +3399,39 @@ namespace levain
                 m_program.unproved.push_back (diagnoseInside (node, message));
             }
 
-            /** Whether a call changes two elements of one slice, which have to be different. */
-            static bool
-            changesSeveralElements (const Node* node)
+            /** The elements of one array that a call changes, two by two. They have to differ. */
+            static std::vector<std::pair<const Node*, const Node*>>
+            findElementPairs (const Node* node)
             {
-                if (node->symbol == nullptr || node->symbol->kind != SymbolKind::Function)
-                {
-                    return false;
-                }
-                std::set<const Symbol*> slices;
+                std::vector<const Node*> elements;
+                std::vector<std::pair<const Node*, const Node*>> pairs;
                 const Node* child = node->firstChild->next;
                 for (const Symbol* parameter : node->symbol->parameters)
                 {
                     const Node* place = valueOf (child);
                     if (parameter->isMutable && place->kind == NodeKind::Index &&
-                        getRoot (place) != nullptr &&
-                        !slices.insert (getRoot (place)->symbol).second)
+                        getRoot (place) != nullptr)
                     {
-                        return true;
+                        for (const Node* other : elements)
+                        {
+                            if (getRoot (other)->symbol == getRoot (place)->symbol &&
+                                getOverlap (other, place) == Overlap::SameIndex)
+                            {
+                                pairs.emplace_back (other, place);
+                            }
+                        }
+                        elements.push_back (place);
                     }
                     child = child->next;
                 }
-                return false;
+                return pairs;
+            }
+
+            static bool
+            changesSeveralElements (const Node* node)
+            {
+                return node->symbol != nullptr && node->symbol->kind == SymbolKind::Function &&
+                       !findElementPairs (node).empty ();
             }
 
             static bool

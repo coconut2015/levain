@@ -1,0 +1,2 @@
+error_parts.lev:28:31: error: an error outlives the memory of its function, so its text has to be a literal
+error_parts.lev:30:37: error: an error outlives the memory of its function, so its text has to be a literal

@@ -5,9 +5,9 @@ template_constants_use.lev:79:27: error: -129 does not fit into int8
 template_constants_use.lev:80:26: error: expected int8, but this is bool
 template_constants_use.lev:47:46: error: this constant does not fit into int8
 template_constants_use.lev:48:34: error: this constant divides by zero
-template_constants_use.lev:44:35: error: a type needs this constant, and the compiler can only compute numbers with '+', '-', '*', '/' and '%' yet
+template_constants_use.lev:83:31: error: a type needs this constant, and the compiler can only compute numbers with '+', '-', '*', '/' and '%' yet (template_constants_use.lev:44:35)
 template_constants_use.lev:84:26: error: there is nothing named 'MISSING'
-template_constants_use.lev:49:45: error: a type needs this constant, and the compiler can only compute numbers with '+', '-', '*', '/' and '%' yet
+template_constants_use.lev:85:25: error: a type needs this constant, and the compiler can only compute numbers with '+', '-', '*', '/' and '%' yet (template_constants_use.lev:49:45)
 template_constants_use.lev:86:20: error: expected bool, but this is int64
 template_constants_use.lev:87:27: error: 'Color' has no value named 'GREEN'
 template_constants_use.lev:88:38: error: expected Paint<Color.RED>, but this is Paint<Color.BLUE>
