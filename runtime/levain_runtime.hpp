@@ -327,8 +327,8 @@ namespace lv
             s_first = &closer;
         }
 
-        /** Whether all of them were closed without an error. */
-        static bool closeAll ();
+        /** Closes all of them. Gives the exit code for the last one that fails, or 0. */
+        template <class Expected> static int closeAll ();
 
     private:
         static inline std::mutex s_mutex;
@@ -2518,25 +2518,33 @@ namespace lv
         return Str (error.file, std::strlen (error.file));
     }
 
-    inline bool
+    template <class Expected>
+    int
     Closers::closeAll ()
     {
         GlobalScope scope;
-        bool isClosed = true;
+        int code = 0;
         while (s_first != nullptr) // no other thread is left
         {
             Closer* closer = s_first;
             s_first = closer->next;
             try
             {
-                closer->close (closer->singleton);
+                try
+                {
+                    closer->close (closer->singleton);
+                }
+                catch (const Expected&)
+                {
+                    code = 4;
+                }
             }
             catch (const Unwind&)
             {
-                isClosed = false; // the others are closed all the same
+                code = 1; // the others are closed all the same
             }
         }
-        return isClosed;
+        return code;
     }
 
     /** Runs 'main', and gives the exit code of the program. */
@@ -2575,7 +2583,8 @@ namespace lv
         std::fputc ('\n', stdout);
     }
 
-    template <class Main>
+    /** A test can expect an error of one kind, also when the singletons are closed. */
+    template <class Expected = ExpectedException, class Main>
     int
     run (Main main, bool isTest = false)
     {
@@ -2589,7 +2598,7 @@ namespace lv
         Context context;
         currentPointer () = &context;
         int code = runMain (main, isTest);
-        bool isClosed = Closers::closeAll ();
-        return code == 0 && !isClosed ? 1 : code;
+        int closing = Closers::closeAll<Expected> ();
+        return code == 0 ? closing : code;
     }
 }

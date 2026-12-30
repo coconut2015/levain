@@ -24,6 +24,8 @@ finally
 outer check
 finally
 outer 38 this does not hold: requires number % 2 == 0
+error_kinds.lev:181: error: division by zero
+last 185 there is no such element: index 1, length 1
 error_kinds.lev:64: error: division by zero
 finally
 exit code 1

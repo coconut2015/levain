@@ -1419,7 +1419,11 @@ namespace levain
             void
             emitStart (const Symbol* function, const std::string& name)
             {
-                line ("return lv::run ([] ()");
+                line ("return lv::run" +
+                      (function->expectedError == nullptr
+                           ? ""
+                           : "<" + getErrorClass (function->expectedError->symbol) + ">") +
+                      " ([] ()");
                 open ();
                 line ("try");
                 open ();

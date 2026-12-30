@@ -159,6 +159,7 @@ An error can stop the block anywhere. So these rules hold for each kind:
   request to the next. One with an :ref:`invariant <class-invariants>` that does not hold after
   the error cannot be used any more. Without an invariant, it stays as the error has left it.
 - The ``finally`` blocks and each ``close ()`` run before the ``catch``. If one of them has an
-  error too, that one is caught, and the first one is lost.
+  error too, that one takes the place of the first one, and goes to the ``catch`` for its kind. The first
+  one is lost. If no ``catch`` is for its kind, its message is written all the same.
 - It is only for errors. An exception goes on, unless it has a ``catch`` of its own.
 - A stack that is too deep still ends the program.

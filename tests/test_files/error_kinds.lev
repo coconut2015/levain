@@ -1,4 +1,5 @@
 import system:ArithmeticError
+import system:Closeable
 import system:Error
 import system:Exception
 import system:IndexError
@@ -6,6 +7,34 @@ import system:IndexError
 /// A test can say which kind of error it has to end with.
 class OtherException : Exception
 {
+}
+
+/// It is closed after the test, and that has an error.
+@singleton
+class Bad : Closeable
+{
+    bool closed
+
+    static Bad& getInstance ()
+    {
+        return Bad (closed: false)
+    }
+
+    void touch ()
+    {
+        this.closed = false
+    }
+
+    const bool isClosed () const
+    {
+        return this.closed
+    }
+
+    void close ()
+    {
+        this.closed = true
+        print (T.get ([], 0))
+    }
 }
 
 class T
@@ -48,6 +77,24 @@ class T
     static void exception ()
     {
         try T.raise ()
+    }
+
+    @test (errors: IndexError)
+    static void closing ()
+    {
+        Bad.getInstance ().touch ()
+    }
+
+    @test (errors: Error)
+    static void closingAny ()
+    {
+        Bad.getInstance ().touch ()
+    }
+
+    @test (errors: ArithmeticError)
+    static void closingOther ()
+    {
+        Bad.getInstance ().touch ()
     }
 
     // the one that leaves the test in the end counts

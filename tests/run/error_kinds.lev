@@ -169,6 +169,28 @@ class ErrorKinds
         }
     }
 
+    // nobody catches the first one, so it is written, and the other one is caught
+    static void replaced ()
+    {
+        const int64[] values = [1]
+        try
+        {
+            const int64 zero = 0
+            try
+            {
+                print (1 / zero)
+            }
+            finally
+            {
+                print (values[zero + 1])
+            }
+        }
+        catch (const IndexError error)
+        {
+            ErrorKinds.show (kind: "last", error)
+        }
+    }
+
     static void main ()
     {
         for (int64 way = 0; way < 16; ++way)
@@ -179,6 +201,7 @@ class ErrorKinds
         {
             ErrorKinds.outer (way)
         }
+        ErrorKinds.replaced ()
         // nobody catches this one, so it is written
         ErrorKinds.inner (1)
     }
