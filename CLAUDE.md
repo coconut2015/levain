@@ -9,6 +9,7 @@ is now. This file has what they do not: the rules for changes, and where the lan
 | File | What it does |
 |---|---|
 | `src/grammar.hpp` | Lexer and parser, as a class for cookcc-cpp. `src/levain_parser.hpp` is generated. |
+| `src/module.cpp` | Module files, and the source files of a module |
 | `src/style.cpp` | The spaces, after the parser |
 | `src/type_checker.cpp` | Names, types, `const`, one owner for arrays that change, and the escape check |
 | `src/effect_checker.cpp` | Which errors a function can raise, `fails only`, `never` |
@@ -62,7 +63,7 @@ The steps at the end of `design/syntax.md`, and those of `design/modules.md` wit
 five are done: the new form of what exists, facts in place of bodies, passing without copies, freeing
 single objects with counted references, and `?:`, bit operations, `enum`, `switch` and what arrays can do.
 Singletons are done too, but for closing them, which comes with `Closeable`, and so are `float16` and `bfloat16`.
-Next are modules.
+Next are modules: a module can have many files, and `public` and dependencies come next.
 
 After them:
 

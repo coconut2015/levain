@@ -8,10 +8,12 @@ What works is described in the guide. This is what does not work yet.
 one.
 
 **Not there yet:** constructors, inheritance, ``@implements``, ``Closeable``,
-critical sections, the database with ``levain query``, ``char`` and ``StringBuilder``, generics, modules, interfaces, tasks, files and a standard library.
+critical sections, the database with ``levain query``, ``char`` and ``StringBuilder``, generics, interfaces, tasks, files and a standard library.
 
 **Limits of what is there:**
 
+- A module cannot use another one yet, ``public`` hides nothing, and the tests of a module are not
+  run.
 - Going over the limit of a context is a fault. It is meant to be an error that
   can be caught.
 - An element of an array can only change through a variable or a field,

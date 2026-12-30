@@ -1,0 +1,8 @@
+name = "Bank_2"
+version = "1.02.0"
+source = ["src", "../other", "src/inner", "missing", 5, "./src"]
+test = "test"
+sources = ["src"]
+
+[dependencies]
+money = { path = "../money" }

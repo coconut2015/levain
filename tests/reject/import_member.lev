@@ -1,0 +1,5 @@
+import bank:Account.open
+
+class ImportMember
+{
+}

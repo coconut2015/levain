@@ -1,0 +1,5 @@
+class Third
+{
+}
+
+import bank:First

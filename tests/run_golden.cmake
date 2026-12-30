@@ -1,5 +1,13 @@
 # Runs levain on NAME.lev. With LEVAIN_UPDATE_GOLDEN=1, writes NAME.expected instead of comparing.
-execute_process (COMMAND "${LEVAIN}" ${COMMAND} "${NAME}.lev"
+# A module is a directory, and levain runs inside it.
+if (KIND MATCHES "modules")
+    set (place WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/${NAME}")
+    set (file)
+else ()
+    set (place)
+    set (file "${NAME}.lev")
+endif ()
+execute_process (COMMAND "${LEVAIN}" ${COMMAND} ${file} ${place}
     OUTPUT_VARIABLE output ERROR_VARIABLE output RESULT_VARIABLE result)
 
 # examples depend on the version of the solver
@@ -11,7 +19,7 @@ endif ()
 if (KIND MATCHES "reject|wrong" AND NOT result EQUAL 1)
     message (FATAL_ERROR "should be an error, but levain returned ${result}:\n${output}")
 endif ()
-if (KIND MATCHES "run|docs")
+if (KIND MATCHES "run|docs|^modules")
     # how much was proved is not a part of what the program does
     string (REGEX REPLACE "[^\n]*: proved [^\n]*\n" "" output "${output}")
     if (NOT result MATCHES "^[01]$")

@@ -37,7 +37,7 @@ function that is proved completely, so it runs without a single check.
 - **Memory** that is freed as soon as nothing refers to it, in contexts, with
   [CookMem](https://github.com/coconut2015/cookmem) built in
 
-Generics, modules, tasks and a standard library do not exist yet. The documentation has the
+Generics, tasks and a standard library do not exist yet, and a program is one module. The documentation has the
 [full list](https://coconut2015.github.io/levain/reference/status.html).
 
 ## Using it
@@ -46,6 +46,7 @@ Generics, modules, tasks and a standard library do not exist yet. The documentat
 levain check bank.lev           # look for mistakes, and list what is not proved
 levain run bank.lev             # build and run
 levain build bank.lev -o bank   # make an executable
+levain run                      # the module that this directory is in
 ```
 
 | | `--debug` (default) | `--release` |
@@ -66,7 +67,8 @@ This needs CMake 3.20+, a C++17 compiler, Java 8+ and:
 - a jar of [CookCC](https://github.com/coconut2015/cookcc) 1.0, such as `tool/cookcc-latest.jar` in
   its repository
 
-CMake downloads CookMem. `-DCOOKMEM_DIR=<checkout>` uses a local copy instead. `levain` keeps the
+[toml++](https://github.com/marzer/tomlplusplus) 3.4.0 reads module files. It has the MIT license and is in
+`third_party/`. CMake downloads CookMem. `-DCOOKMEM_DIR=<checkout>` uses a local copy instead. `levain` keeps the
 headers that its programs need next to itself, in `include/levain`.
 
 ```sh

@@ -1,0 +1,8 @@
+class Two
+{
+}
+
+enum Second
+{
+    ONE
+}

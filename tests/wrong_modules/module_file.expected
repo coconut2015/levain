@@ -1,0 +1,10 @@
+module.toml:1:8: error: 'Bank_2' is not a name of a module; write it like a variable, as in 'transferLimits'
+module.toml:2:11: error: a version is three numbers, as in "0.3.0"
+module.toml:3:18: error: '../other' is not a directory below this file; write it as in "src" or "generated/src"
+module.toml:3:30: error: 'src/inner' and 'src' have files in common, and each file is only in one directory of a module
+module.toml:3:43: error: there is no directory 'missing'
+module.toml:3:54: error: a directory is a text
+module.toml:3:57: error: './src' is not a directory below this file; write it as in "src" or "generated/src"
+module.toml:4:8: error: 'test' is a list of directories, as in ["test"]
+module.toml:5:1: error: a module file has no 'sources'
+module.toml:7:2: error: 'dependencies' is not supported yet

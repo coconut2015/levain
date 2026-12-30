@@ -1,0 +1,18 @@
+import bank:Main
+
+/// The singleton of the program, which the file of 'main' uses while this one uses that file.
+class Totals
+{
+    int64 count
+
+    @singleton
+    static Totals& getTotals ()
+    {
+        return Totals (count: Main.TWICE - Main.TWICE)
+    }
+
+    void add ()
+    {
+        this.count += 1
+    }
+}

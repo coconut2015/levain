@@ -20,7 +20,7 @@
 #include <thread>
 #include <vector>
 
-const char* const lv::fileName = "singleton_threads";
+const char* const lv::fileNames[] = {"singleton_threads"};
 
 namespace
 {

@@ -1,0 +1,56 @@
+/*
+ * Copyright (c) 2026, Heng Yuan
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#pragma once
+
+#include "program.hpp"
+
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace levain
+{
+    /** What a module file says. */
+    struct Module
+    {
+        std::string name;
+        std::string version;
+        std::filesystem::path directory; // where the module file is
+        std::vector<std::string> source; // directories below that one
+        std::vector<std::string> test;
+    };
+
+    /** A file of a module. */
+    struct SourceFile
+    {
+        std::filesystem::path path;
+        std::string name; // such as bank:transfer/Limits
+    };
+
+    /** The module file that a directory belongs to, which is in it or above it. */
+    std::optional<std::filesystem::path> findModuleFile (const std::filesystem::path& directory);
+
+    /** Reads a module file. What is wrong with it goes to the diagnostics. */
+    Module readModule (const std::filesystem::path& file, std::vector<Diagnostic>& diagnostics);
+
+    /** The source files of a module, in the order of their names. */
+    std::vector<SourceFile> findSources (const Module& module,
+                                         std::vector<Diagnostic>& diagnostics);
+
+    /** Whether a file is below one of the directories of a module. */
+    bool belongsTo (const std::filesystem::path& file, const Module& module);
+}

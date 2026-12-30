@@ -200,34 +200,46 @@ namespace levain
     /** A mistake in a program, at a place in the source. */
     struct Diagnostic
     {
+        std::string path;
         int line;
         int column;
         std::string message;
     };
 
-    /** The meaning of a syntax tree: its symbols and types. */
+    /** A message about something in a file. */
+    Diagnostic diagnose (const Node* node, std::string message);
+
+    /** A full name in a form that C++ and Z3 allow in a name: bank_transfer_Limits.checkAmount. */
+    std::string getId (std::string name);
+
+    /** The meaning of the files of a program: its symbols and types. */
     class Program
     {
     public:
-        explicit Program (SyntaxTree& tree)
-            : m_tree (tree)
+        /** Without a name, it is only one file. */
+        explicit Program (const std::vector<SyntaxTree*>& trees)
+            : m_trees (trees)
         {
         }
 
         Program (const Program&) = delete;
         Program& operator= (const Program&) = delete;
 
-        SyntaxTree&
-        getTree ()
+        /** The files, in the order of their names. */
+        const std::vector<SyntaxTree*>&
+        getTrees () const
         {
-            return m_tree;
+            return m_trees;
         }
+
+        /** Where something is, for the middle of a message. */
+        std::string getPlace (const Node* node) const;
 
         /**
          * The text of the line where something is, for messages. If a bracket is still open at its
          * end, the next lines belong to it.
          */
-        std::string getSourceLine (const Node* node) const;
+        static std::string getSourceLine (const Node* node);
 
         /** Constants in the order of the source. */
         std::vector<Symbol*> constants;
@@ -250,7 +262,7 @@ namespace levain
         const Type* getRange (const Type* element);
 
     private:
-        SyntaxTree& m_tree;
+        std::vector<SyntaxTree*> m_trees;
         std::deque<Symbol> m_symbols;
         std::map<std::string, Type> m_types;
     };
@@ -373,5 +385,5 @@ namespace levain
      * @param   hasLines
      *          whether a debugger should show the lines of the Levain file
      */
-    std::string emit (Program& program, const std::string& fileName, bool hasLines);
+    std::string emit (Program& program, bool hasLines);
 }

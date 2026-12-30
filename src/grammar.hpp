@@ -51,6 +51,9 @@ namespace levain
             STRING [[cookcc::token_name ("a string")]],
             ASM [[cookcc::token_name ("'@asm'")]],
             ASM_LINE [[cookcc::token_name ("an instruction")]],
+            IMPORT [[cookcc::token_name ("'import'")]],
+            AS [[cookcc::token_name ("'as'")]],
+            FULL_NAME [[cookcc::token_name ("a full name such as bank:transfer/Limits")]],
             CLASS [[cookcc::token_name ("'class'")]],
             PUBLIC [[cookcc::token_name ("'public'")]],
             STATIC [[cookcc::token_name ("'static'")]],
@@ -147,6 +150,42 @@ namespace levain
                        : word == "fn" || word == "->"
                            ? "the type of the result stands in front, as in 'const int64 size ()'"
                            : "a variable has its type in front, as in 'const int64 count = 1'"));
+        }
+
+        // a full name is only in an import, since a: b/c is a name with a division elsewhere
+        [[cookcc::lex ("import", token = IMPORT, state = "INITIAL,NESTED")]]
+        Lexeme
+        beginImport ()
+        {
+            yyPushLexerState (IN_IMPORT);
+            return take ();
+        }
+
+        [[cookcc::lex (R"((\n[ \t\r]*{comment}?)*\n[ \t\r]*)", token = NEWLINE,
+                       state = "IN_IMPORT")]]
+        Lexeme
+        endImport ()
+        {
+            yyPopLexerState ();
+            return take ();
+        }
+
+        [[cookcc::lex ("as", token = AS, state = "IN_IMPORT")]]
+        [[cookcc::lex (R"([a-z][a-zA-Z0-9]*":"([a-z][a-zA-Z0-9]*"/")*[A-Z][a-zA-Z0-9]*)",
+                       token = FULL_NAME, state = "IN_IMPORT")]]
+        [[cookcc::lex (R"([A-Z]([a-zA-Z0-9]*[a-z][a-zA-Z0-9]*)?)", token = TYPE,
+                       state = "IN_IMPORT")]]
+        Lexeme
+        partOfImport ()
+        {
+            return take ();
+        }
+
+        [[cookcc::lex ("as", state = "INITIAL,NESTED")]]
+        void
+        badAs ()
+        {
+            fail (take (), "'as' is a word of the language, and only for an import");
         }
 
         [[cookcc::lex (R"("interface"|"virtual"|"override"|)"
@@ -267,12 +306,21 @@ namespace levain
         }
 
         [[cookcc::lex (R"([ \t\r]+)", state = "ASSEMBLY")]]
-        [[cookcc::lex (R"([ \t\r]+|{comment})")]]
+        [[cookcc::lex (R"([ \t\r]+|{comment})", state = "INITIAL,IN_IMPORT")]]
         [[cookcc::lex (R"([ \t\r\n]+|"//"[^\n]*)", state = "NESTED")]]
         void
         skip ()
         {
             take ();
+        }
+
+        // after the comments, which can be as long
+        [[cookcc::lex (R"([^ \t\r\n]+)", state = "IN_IMPORT")]]
+        void
+        badImport ()
+        {
+            fail (take (), "write an import as 'import bank:transfer/Limits', and 'as OldLimits' "
+                           "after it for another name");
         }
 
         [[cookcc::lex (R"([(\[])", state = "INITIAL,NESTED")]]
@@ -368,7 +416,7 @@ namespace levain
             fail (lexeme, "unexpected character '" + std::string (lexeme.text) + "'");
         }
 
-        [[cookcc::lex ("<<EOF>>", token = $, state = "INITIAL,NESTED,ASSEMBLY")]]
+        [[cookcc::lex ("<<EOF>>", token = $, state = "INITIAL,NESTED,ASSEMBLY,IN_IMPORT")]]
         void
         endOfFile ()
         {
@@ -379,11 +427,33 @@ namespace levain
         // Declarations
         ////////////////////////////////////////////////////////////////////////
 
-        [[cookcc::rule (file, "opt_newline declarations", args = 2)]]
+        [[cookcc::rule (file, "opt_newline imports declarations", args = (2, 3))]]
         void
-        file (Node* declarations)
+        file (Node* imports, Node* declarations)
         {
-            m_tree.setRoot (declarations);
+            m_tree.setRoot (adopt (imports, declarations));
+        }
+
+        [[cookcc::rule (imports, "")]]
+        Node*
+        noImports ()
+        {
+            return node (NodeKind::File);
+        }
+
+        [[cookcc::rule (imports, "imports IMPORT FULL_NAME NEWLINE", args = (1, 3))]]
+        Node*
+        import (Node* imports, Lexeme name)
+        {
+            return add (imports, node (NodeKind::Import, name));
+        }
+
+        [[cookcc::rule (imports, "imports IMPORT FULL_NAME AS TYPE NEWLINE", args = (1, 3, 5))]]
+        Node*
+        import (Node* imports, Lexeme name, Lexeme other)
+        {
+            Node* result = node (NodeKind::Import, name);
+            return add (imports, add (result, node (NodeKind::Name, other)));
         }
 
         [[cookcc::rule (opt_newline, "")]]

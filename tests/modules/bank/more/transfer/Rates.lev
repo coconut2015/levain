@@ -1,0 +1,8 @@
+import bank:transfer/Limits
+
+/// Its constants are used by a file that it uses itself.
+class Rates
+{
+    static const int64 FACTOR = Limits.SMALLEST + 1
+    static const String NAME = "rates"
+}

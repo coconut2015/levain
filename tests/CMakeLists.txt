@@ -36,6 +36,45 @@ foreach (kind accept reject wrong run docs prove facts)
     endforeach ()
 endforeach ()
 
+# These are whole modules, each with a module.toml:
+#   modules/        is built and run, also with proofs
+#   wrong_modules/  has mistakes that "levain check" finds
+foreach (kind modules wrong_modules)
+    file (GLOB files CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/${kind}/*/module.toml")
+    foreach (file ${files})
+        get_filename_component (directory "${file}" DIRECTORY)
+        get_filename_component (name "${directory}" NAME)
+        if (kind STREQUAL "modules")
+            add_golden_test (${kind}/${name} ${kind} ${name} run --no-proof --debug)
+            add_golden_test (${kind}_proved/${name} ${kind} ${name} run --proof --release)
+        else ()
+            add_golden_test (${kind}/${name} ${kind} ${name} check --no-proof)
+        endif ()
+    endforeach ()
+endforeach ()
+
+# a file of a module does not stand for itself, and a directory below a module is in it too
+add_test (NAME module/file COMMAND levain check --no-proof modules/bank/src/Account.lev
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+set_tests_properties (module/file PROPERTIES
+    PASS_REGULAR_EXPRESSION "this file is a part of the module 'bank'")
+add_test (NAME module/below COMMAND levain check --strict
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/modules/bank/src/transfer")
+set_tests_properties (module/below PROPERTIES TIMEOUT 200
+    PASS_REGULAR_EXPRESSION "[.][.]/[.][.]/src/Main[.]lev:36:23: error: not proved")
+
+# links, pipes and hidden files are made when the test runs
+add_test (NAME module/files COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/module_files.sh" $<TARGET_FILE:levain>)
+set_tests_properties (module/files PROPERTIES TIMEOUT 60)
+# a debugger finds the contracts in the right file too
+add_test (NAME module/lines COMMAND levain emit --no-proof
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/modules/shop")
+set_tests_properties (module/lines PROPERTIES
+    PASS_REGULAR_EXPRESSION "#line 6 .src/prices/Discount.lev.\n[^\n]*requires price")
+add_test (NAME module/none COMMAND levain check WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+set_tests_properties (module/none PROPERTIES
+    PASS_REGULAR_EXPRESSION "there is no module.toml in this directory or above it")
+
 # a proved contract that may never end has to stay in the program, or the rest would rely on what a
 # function ensures that never returned; running it would take forever, so this looks at the C++
 add_test (NAME emit/endless

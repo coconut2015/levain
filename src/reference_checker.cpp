@@ -114,7 +114,7 @@ namespace levain
             Program& m_program;
             const Symbol* m_function;
             int m_position = 0;
-            std::set<std::pair<int, int>> m_reported;
+            std::set<std::tuple<const SyntaxTree*, int, int>> m_reported;
             std::vector<Event> m_events;
             std::vector<Loop> m_loops;
             std::vector<Name> m_names;
@@ -153,11 +153,11 @@ namespace levain
                     node = node->firstChild;
                 }
                 // one call can change several fields, and one mistake for it is enough
-                std::pair<int, int> place (node->lexeme.line, node->lexeme.column);
+                std::tuple<const SyntaxTree*, int, int> place (node->tree, node->lexeme.line,
+                                                               node->lexeme.column);
                 if (m_reported.insert (place).second)
                 {
-                    m_program.diagnostics.push_back (
-                        Diagnostic{place.first, place.second, message});
+                    m_program.diagnostics.push_back (diagnose (node, message));
                 }
             }
 

@@ -26,6 +26,7 @@ add_executable (levain
     src/emitter.cpp
     src/facts.cpp
     src/main.cpp
+    src/module.cpp
     src/node.cpp
     src/parser.cpp
     src/program.cpp
@@ -35,6 +36,9 @@ add_executable (levain
     src/style.cpp
     src/type_checker.cpp)
 target_link_libraries (levain PRIVATE cookmem::cookmem)
+
+# toml++ 3.4.0 reads module files; only src/module.cpp includes it
+target_include_directories (levain SYSTEM PRIVATE third_party/tomlplusplus)
 
 # the compiler that "levain build" uses, unless the environment variable CXX names another
 target_compile_definitions (levain PRIVATE
@@ -53,6 +57,8 @@ set_property (TARGET levain APPEND PROPERTY LINK_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/runtime/levain_runtime.hpp")
 install (TARGETS levain DESTINATION bin)
 install (DIRECTORY runtime/ "${cookmem_SOURCE_DIR}/include/" DESTINATION include/levain)
+install (FILES third_party/tomlplusplus/LICENSE DESTINATION share/doc/levain
+         RENAME LICENSE.tomlplusplus)
 if (NOT MSVC)
     target_compile_options (levain PRIVATE -Wall -Wextra -fno-strict-aliasing)
 endif ()

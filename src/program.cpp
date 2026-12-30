@@ -36,10 +36,35 @@ namespace levain
         return symbol;
     }
 
-    std::string
-    Program::getSourceLine (const Node* node) const
+    Diagnostic
+    diagnose (const Node* node, std::string message)
     {
-        std::string_view source = m_tree.getSource ();
+        return Diagnostic{node->tree->getPath (), node->lexeme.line, node->lexeme.column,
+                          std::move (message)};
+    }
+
+    std::string
+    getId (std::string name)
+    {
+        // no part of a full name has a '_', so two names stay different
+        for (char& c : name)
+        {
+            c = c == ':' || c == '/' ? '_' : c;
+        }
+        return name;
+    }
+
+    std::string
+    Program::getPlace (const Node* node) const
+    {
+        std::string line = std::to_string (node->lexeme.line);
+        return m_trees.size () == 1 ? "line " + line : node->tree->getPath () + ":" + line;
+    }
+
+    std::string
+    Program::getSourceLine (const Node* node)
+    {
+        std::string_view source = node->tree->getSource ();
         std::size_t begin = 0;
         for (int i = 1; i < node->lexeme.line; ++i)
         {

@@ -1,0 +1,4 @@
+src/Empty.lev:1:1: error: there is no class 'Empty' in this file
+src/OnlyImports.lev:1:1: error: there is no class 'OnlyImports' in this file
+src/Other.lev:1:7: error: a file has the name of its class, so this one has to be 'Other'
+src/Two.lev:5:6: error: a file of a module has only one class or enum, so 'Second' needs a file of its own

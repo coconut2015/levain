@@ -1,0 +1,13 @@
+/// Mistakes at the same place in two files are two mistakes.
+class Bag
+{
+    int64[] values
+
+    static void grow (Bag bag)
+    {
+        for (const int64 value in bag.values)
+        {
+            bag.values.append (value)
+        }
+    }
+}

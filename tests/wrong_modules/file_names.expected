@@ -1,0 +1,8 @@
+src/Bank_Account.lev:1:1: error: a file has the name of its class, as in 'Account.lev'
+src/MAX_SIZE.lev:1:1: error: a file has the name of its class, as in 'Account.lev'
+src/Old_files:1:1: error: 'Old_files' is a part of names, so write it like a variable, as in 'transferLimits'
+src/account.lev:1:1: error: a file has the name of its class, as in 'Account.lev'
+src/inner/module.toml:1:1: error: this module is inside the source of 'bank', and a file belongs to only one module
+more/Limits.lev:1:1: error: 'bank:Limits' is also in src/Limits.lev
+more/RAtes.lev:1:1: error: 'bank:RAtes' and 'bank:Rates' differ only in capitals, which some computers do not see
+more/transferlimits:1:1: error: 'bank:transferlimits/' and 'bank:transferLimits/' differ only in capitals, which some computers do not see

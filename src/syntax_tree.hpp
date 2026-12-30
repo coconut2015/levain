@@ -30,8 +30,16 @@ namespace levain
     class SyntaxTree
     {
     public:
-        explicit SyntaxTree (std::string source)
+        /**
+         * @param   path
+         *          the file, for messages
+         * @param   name
+         *          its full name, such as bank:transfer/Limits, or nothing if it is in no module
+         */
+        SyntaxTree (std::string source, std::string path, std::string name = "")
             : m_source (std::move (source))
+            , m_path (std::move (path))
+            , m_name (std::move (name))
         {
             // every statement ends with a new line, also the last one
             if (m_source.empty () || m_source.back () != '\n')
@@ -49,6 +57,18 @@ namespace levain
             return m_source;
         }
 
+        const std::string&
+        getPath () const
+        {
+            return m_path;
+        }
+
+        const std::string&
+        getName () const
+        {
+            return m_name;
+        }
+
         const Node*
         getRoot () const
         {
@@ -64,11 +84,15 @@ namespace levain
         Node*
         create (NodeKind kind, Lexeme lexeme)
         {
-            return m_context.create<Node> (Node{kind, lexeme});
+            Node* node = m_context.create<Node> (Node{kind, lexeme});
+            node->tree = this;
+            return node;
         }
 
     private:
         std::string m_source;
+        std::string m_path;
+        std::string m_name;
         cookmem::CachedMemContext<> m_context;
         Node* m_root = nullptr;
     };

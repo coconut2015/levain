@@ -49,7 +49,6 @@ namespace levain
             void
             check ()
             {
-                const Node* root = m_program.getTree ().getRoot ();
                 for (const char* name :
                      {"print",         "copy",        "promote",       "old",
                       "visited",       "array",       "append",        "contains",
@@ -64,12 +63,26 @@ namespace levain
                     m_builtins[name] = m_program.addSymbol (SymbolKind::Builtin, name, nullptr);
                 }
                 m_builtins["slice"]->isReference = true; // a part of the array
-                for (Node* node = root->firstChild; node != nullptr; node = node->next)
+                std::vector<Node*> declarations;
+                for (const SyntaxTree* tree : m_program.getTrees ())
                 {
-                    attempt ([&] { declare (node); });
+                    checkFile (tree);
+                    for (Node* node = tree->getRoot ()->firstChild; node != nullptr;
+                         node = node->next)
+                    {
+                        if (node->kind != NodeKind::Import)
+                        {
+                            declarations.push_back (node);
+                            attempt ([&] { declare (node); });
+                        }
+                    }
+                }
+                for (const SyntaxTree* tree : m_program.getTrees ())
+                {
+                    addImports (tree);
                 }
                 std::vector<Symbol*> classes;
-                for (Node* node = root->firstChild; node != nullptr; node = node->next)
+                for (Node* node : declarations)
                 {
                     if (node->symbol != nullptr && node->kind == NodeKind::Enum)
                     {
@@ -96,9 +109,12 @@ namespace levain
                     for (Node* node = symbol->node->firstChild->next; node != nullptr;
                          node = node->next)
                     {
-                        if (node->kind == NodeKind::Const)
+                        if (node->kind == NodeKind::Const && node->symbol != nullptr &&
+                            m_constants.count (node->symbol) == 0)
                         {
+                            m_beingChecked.insert (node->symbol);
                             attempt ([&] { checkConstant (node); });
+                            m_beingChecked.erase (node->symbol);
                         }
                         else if (node->kind == NodeKind::Function)
                         {
@@ -131,6 +147,7 @@ namespace levain
                                                     "'const' before its type");
                         }
                     }
+                    requireUsedImports ();
                 }
             }
 
@@ -152,7 +169,11 @@ namespace levain
             const Type* m_str;
             const Type* m_nothing;
             const Type* m_none;
-            Scope m_classes;
+            /** The classes and enums of each file, by the names that it has for them. */
+            std::map<const SyntaxTree*, Scope> m_classes;
+            Scope m_fullNames; // all of them, as in bank:transfer/Limits
+            std::set<std::pair<const SyntaxTree*, const Symbol*>> m_used; // by which file
+            std::set<const Symbol*> m_constants; // those that are checked, or are about to be
             Scope m_builtins;
             Symbol* m_class = nullptr; // whose code is checked
             std::set<const Symbol*> m_changed; // variables and fields that something changes
@@ -180,8 +201,7 @@ namespace levain
             void
             report (const Node* node, const std::string& message)
             {
-                m_program.diagnostics.push_back (
-                    Diagnostic{node->lexeme.line, node->lexeme.column, message});
+                m_program.diagnostics.push_back (diagnose (node, message));
             }
 
             [[noreturn]] void
@@ -218,21 +238,189 @@ namespace levain
             // Declarations
             ////////////////////////////////////////////////////////////////////
 
+            /** In a module, a file is one class or enum with the same name. */
+            void
+            checkFile (const SyntaxTree* tree)
+            {
+                const std::string& name = tree->getName ();
+                if (name.empty ())
+                {
+                    return;
+                }
+                const Node* first = tree->getRoot ()->firstChild;
+                while (first != nullptr && first->kind == NodeKind::Import)
+                {
+                    first = first->next;
+                }
+                std::string own = getSimpleName (name);
+                if (first == nullptr)
+                {
+                    m_program.diagnostics.push_back (Diagnostic{
+                        tree->getPath (), 1, 1, "there is no class '" + own + "' in this file"});
+                }
+                else if (first->lexeme.text != own)
+                {
+                    report (first, "a file has the name of its class, so this one has to be '" +
+                                       own + "'");
+                }
+                else if (first->next != nullptr)
+                {
+                    report (first->next, "a file of a module has only one class or enum, so '" +
+                                             std::string (first->next->lexeme.text) +
+                                             "' needs a file of its own");
+                }
+            }
+
+            /** The name of the class in a full name such as bank:transfer/Limits. */
+            static std::string
+            getSimpleName (std::string_view name)
+            {
+                return std::string (name.substr (name.find_last_of (":/") + 1));
+            }
+
+            void
+            requireNewName (const Node* node, const std::string& name)
+            {
+                if (m_program.getBasicType (name) != nullptr || name == "Memory" ||
+                    m_classes[node->tree].count (name) != 0)
+                {
+                    fail (node, "there is already something named '" + name + "'");
+                }
+            }
+
+            void
+            addImports (const SyntaxTree* tree)
+            {
+                std::string_view last;
+                for (Node* node = tree->getRoot ()->firstChild;
+                     node != nullptr && node->kind == NodeKind::Import; node = node->next)
+                {
+                    attempt ([&] { addImport (node, last); });
+                    last = node->lexeme.text;
+                }
+            }
+
+            void
+            addImport (Node* node, std::string_view last)
+            {
+                std::string_view name = node->lexeme.text;
+                if (node->tree->getName ().empty ())
+                {
+                    fail (node, "this file is in no module, so it cannot import anything");
+                }
+                if (name == last)
+                {
+                    fail (node, "this is imported already");
+                }
+                if (name < last)
+                {
+                    fail (node, "imports are sorted, so this one goes before '" +
+                                    std::string (last) + "'");
+                }
+                std::string module = node->tree->getName ();
+                module.resize (module.find (':'));
+                if (name.substr (0, name.find (':')) != module)
+                {
+                    fail (node, "importing from another module is not supported yet");
+                }
+                auto found = m_fullNames.find (name);
+                if (found == m_fullNames.end ())
+                {
+                    fail (node, "there is no '" + std::string (name) + "'");
+                }
+                if (name == node->tree->getName ())
+                {
+                    fail (node, "a file knows its own class without an import");
+                }
+                std::string own = getSimpleName (name);
+                const Node* other = node->firstChild;
+                if (other != nullptr && other->lexeme.text == own)
+                {
+                    fail (other, "this is its name already");
+                }
+                if (other != nullptr)
+                {
+                    own = other->lexeme.text;
+                }
+                if (m_classes[node->tree].count (own) != 0 && other == nullptr)
+                {
+                    fail (node, "there is already something named '" + own +
+                                    "'; give this one another name with 'as'");
+                }
+                requireNewName (other == nullptr ? node : other, own);
+                m_classes[node->tree][own] = found->second;
+                node->symbol = found->second;
+            }
+
+            void
+            requireUsedImports ()
+            {
+                for (const SyntaxTree* tree : m_program.getTrees ())
+                {
+                    for (const Node* node = tree->getRoot ()->firstChild;
+                         node != nullptr && node->kind == NodeKind::Import; node = node->next)
+                    {
+                        if (m_used.count ({tree, node->symbol}) == 0)
+                        {
+                            report (node, "nothing in this file uses '" +
+                                              std::string (node->lexeme.text) + "'");
+                        }
+                    }
+                }
+            }
+
+            /** The class or enum that a name stands for in the file of a node, or nothing. */
+            Symbol*
+            findClass (const Node* node, std::string_view name)
+            {
+                const Scope& names = m_classes[node->tree];
+                auto found = names.find (name);
+                if (found == names.end ())
+                {
+                    return nullptr;
+                }
+                m_used.emplace (node->tree, found->second);
+                return found->second;
+            }
+
+            /** What to import so that a file knows a name, for a message. */
+            std::string
+            proposeImport (std::string_view name) const
+            {
+                std::string result;
+                for (const auto& [full, symbol] : m_fullNames)
+                {
+                    if (getSimpleName (full) == name)
+                    {
+                        result +=
+                            (result.empty () ? "; write 'import " : " or 'import ") + full + "'";
+                    }
+                }
+                return result;
+            }
+
             void
             declare (Node* node)
             {
                 std::string name (node->lexeme.text);
-                if (m_program.getBasicType (name) != nullptr || name == "Memory" ||
-                    m_classes.count (name) != 0)
-                {
-                    fail (node, "there is already something named '" + name + "'");
-                }
+                requireNewName (node, name);
                 bool isEnum = node->kind == NodeKind::Enum;
-                Symbol* symbol =
-                    m_program.addSymbol (isEnum ? SymbolKind::Enum : SymbolKind::Class, name, node);
+                SymbolKind kind = isEnum ? SymbolKind::Enum : SymbolKind::Class;
+                Scope& names = m_classes[node->tree];
+                if (!node->tree->getName ().empty ())
+                {
+                    // its name in messages, and everywhere outside of its file
+                    std::string full = node->tree->getName ();
+                    names[name] = m_program.addSymbol (kind, full, node);
+                    m_fullNames[full] = names[name];
+                }
+                else
+                {
+                    names[name] = m_program.addSymbol (kind, name, node);
+                }
+                Symbol* symbol = names[name];
                 node->symbol = symbol;
-                m_classes[name] = symbol;
-                Type type{isEnum ? TypeKind::Enum : TypeKind::Class, name};
+                Type type{isEnum ? TypeKind::Enum : TypeKind::Class, symbol->name};
                 if (isEnum)
                 {
                     setNumberType (node, type);
@@ -298,7 +486,7 @@ namespace levain
                         fail (number, "'" + symbol->name +
                                           "' has no type for its numbers; write "
                                           "'enum " +
-                                          symbol->name + " : int32'");
+                                          std::string (node->lexeme.text) + " : int32'");
                     }
                     if (type->element != nullptr && number == nullptr)
                     {
@@ -567,17 +755,19 @@ namespace levain
                 {
                     return basic;
                 }
-                auto found = m_classes.find (name);
-                if (found == m_classes.end ())
+                const Symbol* found = findClass (node, name);
+                if (found == nullptr)
                 {
-                    fail (node, "there is no type named '" + std::string (name) + "'");
+                    fail (node, "there is no type named '" + std::string (name) + "'" +
+                                    proposeImport (name));
                 }
-                return found->second->type;
+                return found->type;
             }
 
             void
             checkConstant (Node* node)
             {
+                m_constants.insert (node->symbol);
                 Node* typeNode = node->firstChild->next;
                 const Type* type = resolveType (typeNode);
                 if (!type->is (TypeKind::Int) && !type->is (TypeKind::Float) &&
@@ -599,6 +789,45 @@ namespace levain
                 node->symbol->type = type;
                 m_program.constants.push_back (node->symbol);
             }
+
+            /**
+             * Makes sure that the type of a constant is known where another one uses it. In a file
+             * those before it are. Files have no order, so one of another file is checked now.
+             */
+            void
+            requireKnownConstant (const Node* node, Symbol* constant)
+            {
+                if (constant->kind == SymbolKind::Constant && !m_beingChecked.empty () &&
+                    constant->node->tree == node->tree &&
+                    std::tie (constant->node->lexeme.line, constant->node->lexeme.column) >
+                        std::tie (node->lexeme.line, node->lexeme.column))
+                {
+                    fail (node, "a constant can only use those before it");
+                }
+                if (constant->type != nullptr)
+                {
+                    return;
+                }
+                if (m_constants.count (constant) == 0)
+                {
+                    Symbol* own = m_class;
+                    m_class = constant->owner;
+                    m_beingChecked.insert (constant);
+                    attempt ([&] { checkConstant (constant->node); });
+                    m_beingChecked.erase (constant);
+                    m_class = own;
+                }
+                else if (m_beingChecked.count (constant) != 0)
+                {
+                    fail (node, "'" + constant->name + "' needs this constant for its own value");
+                }
+                if (constant->type == nullptr)
+                {
+                    throw Mistake (); // reported where it is declared
+                }
+            }
+
+            std::set<const Symbol*> m_beingChecked; // constants
 
             void
             requireConstant (const Node* node)
@@ -2347,12 +2576,12 @@ namespace levain
                     fail (node, "there is nothing named '" + std::string (name) + "'" + hint);
                 }
                 node->symbol = symbol;
+                if (symbol->kind == SymbolKind::Constant)
+                {
+                    requireKnownConstant (node, symbol);
+                }
                 if (symbol->type == nullptr)
                 {
-                    if (symbol->kind == SymbolKind::Constant)
-                    {
-                        fail (node, "a constant can only use those before it");
-                    }
                     throw Mistake (); // reported where it is declared
                 }
                 if (m_present.count (symbol) != 0)
@@ -2464,24 +2693,22 @@ namespace levain
             inferConstant (Node* node, const Node* object, const std::string& name)
             {
                 std::string className (object->lexeme.text);
-                auto owner = m_classes.find (className);
-                if (owner == m_classes.end ())
+                const Symbol* owner = findClass (object, className);
+                if (owner == nullptr)
                 {
-                    fail (object, "there is no class named '" + className + "'");
+                    fail (object, "there is no class named '" + className + "'" +
+                                      proposeImport (className));
                 }
-                auto member = owner->second->members.find (name);
-                if (member == owner->second->members.end () ||
+                auto member = owner->members.find (name);
+                if (member == owner->members.end () ||
                     (member->second->kind != SymbolKind::Constant &&
                      member->second->kind != SymbolKind::EnumValue))
                 {
-                    bool isEnum = owner->second->kind == SymbolKind::Enum;
+                    bool isEnum = owner->kind == SymbolKind::Enum;
                     fail (node, "'" + className + "' has no " + (isEnum ? "value" : "constant") +
                                     " named '" + name + "'");
                 }
-                if (member->second->type == nullptr)
-                {
-                    fail (node, "a constant can only use those before it");
-                }
+                requireKnownConstant (node, member->second);
                 becomeName (node, member->second);
                 return member->second->type;
             }
@@ -2804,8 +3031,10 @@ namespace levain
                         member->second->kind == SymbolKind::Function)
                     {
                         hint = "; write '" +
-                               (member->second->node->isStatic ? m_class->name : "this") + "." +
-                               name + " (...)'";
+                               (member->second->node->isStatic
+                                    ? std::string (m_class->node->lexeme.text)
+                                    : "this") +
+                               "." + name + " (...)'";
                     }
                     fail (callee, "there is no function named '" + name + "'" + hint);
                 }
@@ -2845,21 +3074,21 @@ namespace levain
                     setCallee (node, m_builtins["convert"]);
                     return inferConversion (node, basic);
                 }
-                auto found = m_classes.find (name);
-                if (found == m_classes.end ())
+                Symbol* found = findClass (callee, name);
+                if (found == nullptr)
                 {
-                    fail (callee, "there is no class named '" + name + "'");
+                    fail (callee, "there is no class named '" + name + "'" + proposeImport (name));
                 }
-                if (found->second->kind == SymbolKind::Enum)
+                if (found->kind == SymbolKind::Enum)
                 {
                     fail (callee, "an enum has only the values that are listed" +
-                                      std::string (found->second->type->element != nullptr
+                                      std::string (found->type->element != nullptr
                                                        ? "; use '" + name + ".fromNumber (...)'"
                                                        : ""));
                 }
-                setCallee (node, found->second);
-                checkArguments (node, found->second->fields, false);
-                return found->second->type;
+                setCallee (node, found);
+                checkArguments (node, found->fields, false);
+                return found->type;
             }
 
             // Account.open (...), int64.wrappingAdd (...), String.concat (...) and Memory.used ()
@@ -2930,11 +3159,10 @@ namespace levain
                     setCallee (node, m_builtins["memoryUsed"]);
                     return m_i64;
                 }
-                auto found = m_classes.find (owner);
-                if (found != m_classes.end () && found->second->kind == SymbolKind::Enum &&
-                    name == "fromNumber")
+                Symbol* found = findClass (callee, owner);
+                if (found != nullptr && found->kind == SymbolKind::Enum && name == "fromNumber")
                 {
-                    const Type* type = found->second->type;
+                    const Type* type = found->type;
                     if (type->element == nullptr)
                     {
                         fail (callee, "'" + owner + "' has no numbers");
@@ -2944,12 +3172,12 @@ namespace levain
                     expect (requireOneArgument (node), type->element);
                     return m_program.getOptional (type);
                 }
-                if (found == m_classes.end () && basic == nullptr && owner != "Memory")
+                if (found == nullptr && basic == nullptr && owner != "Memory")
                 {
-                    fail (callee, "there is no class named '" + owner + "'");
+                    fail (callee,
+                          "there is no class named '" + owner + "'" + proposeImport (owner));
                 }
-                Symbol* function =
-                    found == m_classes.end () ? nullptr : findFunction (found->second, name);
+                Symbol* function = found == nullptr ? nullptr : findFunction (found, name);
                 if (function == nullptr)
                 {
                     fail (callee, "'" + owner + "' has no function named '" + name + "'");

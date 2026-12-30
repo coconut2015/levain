@@ -1,0 +1,9 @@
+import shop:prices/Discount
+
+class Main
+{
+    static void main ()
+    {
+        print (Discount.apply (price: 200, percent: 10))
+    }
+}
