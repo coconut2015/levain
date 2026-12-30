@@ -53,11 +53,12 @@ target_link_libraries (levain PRIVATE cookmem::cookmem)
 # what is a part of Levain, but written in it, is built into the compiler
 set (SYSTEM_SOURCES "")
 foreach (name Arrays Characters Closeable Iterable Iterator MutableIterable MutableIterator)
-    file (READ src/system/${name}.lev source)
+    file (READ library/system/src/${name}.lev source)
     string (APPEND SYSTEM_SOURCES "        {\"${name}\", R\"levain(${source})levain\"},\n")
-    set_property (DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS src/system/${name}.lev)
+    set_property (DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+                  library/system/src/${name}.lev)
 endforeach ()
-configure_file (src/system/system_sources.hpp.in generated/system_sources.hpp @ONLY)
+configure_file (src/system_sources.hpp.in generated/system_sources.hpp @ONLY)
 target_include_directories (levain PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 
 # toml++ 3.4.0 reads module files; only src/module.cpp includes it
