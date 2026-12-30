@@ -252,9 +252,6 @@ namespace levain
             /** Whether what is written does not count at the moment. */
             bool m_isNow = false;
 
-            /** What each 'catch' with a name can get, for a 'throw' of the same object. */
-            std::map<const Symbol*, Exceptions> m_caught[2];
-
             /**
              * Nobody knows all that can replace a function, so only what is written counts for its
              * callers. Each body is compared with it.
@@ -423,7 +420,8 @@ namespace levain
                 }
                 if (node->kind == NodeKind::Throw && node->isRethrown)
                 {
-                    addAll (exceptions, m_caught[m_isNow][node->firstChild->symbol]);
+                    const Symbol* caught = node->firstChild->symbol;
+                    addAll (exceptions, m_isNow ? caught->exceptionsNow : caught->exceptions);
                 }
                 else if (node->kind == NodeKind::Throw)
                 {
@@ -458,7 +456,8 @@ namespace levain
                         Exceptions caught = takeCaught (exceptions, child->firstChild->symbol);
                         if (child->symbol != nullptr)
                         {
-                            m_caught[m_isNow][child->symbol] = std::move (caught);
+                            (m_isNow ? child->symbol->exceptionsNow : child->symbol->exceptions) =
+                                std::move (caught);
                         }
                     }
                     addAll (others, collectExceptions (child));
@@ -980,7 +979,11 @@ namespace levain
                                                : "nothing in this 'try' block throws '" +
                                                      exception->symbol->name + "'");
                     }
-                    takeCaught (exceptions, exception->symbol);
+                    Exceptions caught = takeCaught (exceptions, exception->symbol);
+                    if (child->symbol != nullptr)
+                    {
+                        child->symbol->exceptions = std::move (caught); // the prover needs it
+                    }
                     checkBlock (exception->next->firstChild, isInTry);
                 }
             }

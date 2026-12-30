@@ -225,7 +225,9 @@ namespace levain
         std::vector<Symbol*> captures;
         /** Of a lambda: the variables of the function around it that these are. */
         std::vector<const Symbol*> sources;
-        Exceptions exceptions; // for a function that others can replace, what is written
+        /** For a function that others can replace, what is written. Of what a 'catch' has caught:
+           what it can be. */
+        Exceptions exceptions;
         /** The same for what the program has now, whatever is written. */
         Exceptions exceptionsNow;
         bool allocates = false;

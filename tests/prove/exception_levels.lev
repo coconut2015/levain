@@ -60,6 +60,72 @@ class Pair
         this.right = way
     }
 
+    static void failNarrow (const int64 way)
+        throws only NoMoneyException
+    {
+        if (way == 0)
+        {
+            throw NoMoneyException (message: "", account: 1, missing: 2)
+        }
+    }
+
+    // only the narrower one can get here, so nothing leaves while the object is half changed
+    void againInside (const int64 way)
+    {
+        this.left = way
+        try
+        {
+            try
+            {
+                Pair.failNarrow (way)
+            }
+            catch (const BankException exception)
+            {
+                throw exception
+            }
+        }
+        catch (const NoMoneyException)
+        {
+        }
+        this.right = way
+    }
+
+    // here the wider one can get past the outer 'catch'
+    void againOutside (const int64 way)
+    {
+        this.left = way
+        try
+        {
+            try
+            {
+                Pair.fail (way)
+            }
+            catch (const BankException exception)
+            {
+                throw exception
+            }
+        }
+        catch (const NoMoneyException)
+        {
+        }
+        this.right = way
+    }
+
+    // the same in a function that others can replace, where only what is written counts for others
+    virtual void againReplaced (const int64 way)
+    {
+        this.left = way
+        try
+        {
+            Pair.fail (way)
+        }
+        catch (const BankException exception)
+        {
+            throw exception
+        }
+        this.right = way
+    }
+
     // both are caught, so the object is whole at the end
     void wide (const int64 way)
     {

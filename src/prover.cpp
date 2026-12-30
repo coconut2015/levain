@@ -866,8 +866,18 @@ namespace levain
             bool
             canLeave (const Node* code) const
             {
-                if (code->kind == NodeKind::Throw &&
-                    !isCaught (Thrown{code->firstChild->type->symbol, code->isRethrown, {}}))
+                if (code->kind == NodeKind::Throw && code->isRethrown)
+                {
+                    for (const auto& [exception, way] : code->firstChild->symbol->exceptions)
+                    {
+                        if (!isCaught (exception))
+                        {
+                            return true;
+                        }
+                    }
+                }
+                else if (code->kind == NodeKind::Throw &&
+                         !isCaught (Thrown{code->firstChild->type->symbol, false, {}}))
                 {
                     return true;
                 }
