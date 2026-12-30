@@ -647,6 +647,32 @@ namespace levain
     }
 
     bool
+    needsWhole (const Node* code, bool isOwnWhole)
+    {
+        const Symbol* called = getCalled (code);
+        if (called != nullptr)
+        {
+            bool isOwn = isOwnWhole && isFunctionCall (code) && !called->node->isStatic &&
+                         code->firstChild->next != nullptr &&
+                         code->firstChild->next->kind == NodeKind::Name &&
+                         code->firstChild->next->symbol != nullptr &&
+                         code->firstChild->next->symbol->name == "this";
+            if (called->facts.needsWhole || (checksWhole (called) && !isOwn))
+            {
+                return true;
+            }
+        }
+        for (const Node* child = code->firstChild; child != nullptr; child = child->next)
+        {
+            if (needsWhole (child, isOwnWhole))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool
     looksAround (const Node* code)
     {
         // equal arrays can have different room for more elements
@@ -938,35 +964,6 @@ namespace levain
             return isNew;
         }
 
-        /** Whether a piece of code of a function calls one that ends with an error if its object
-         * is broken. */
-        bool
-        needsWhole (const Symbol* function, const Node* code)
-        {
-            const Symbol* called = getCalled (code);
-            if (called != nullptr)
-            {
-                bool isOwn = isFunctionCall (code) && !called->node->isStatic &&
-                             code->firstChild->next != nullptr &&
-                             code->firstChild->next->kind == NodeKind::Name &&
-                             code->firstChild->next->symbol != nullptr &&
-                             code->firstChild->next->symbol->name == "this" &&
-                             checksWhole (function); // so it is whole, unlike in 'close'
-                if (called->facts.needsWhole || (checksWhole (called) && !isOwn))
-                {
-                    return true;
-                }
-            }
-            for (const Node* child = code->firstChild; child != nullptr; child = child->next)
-            {
-                if (needsWhole (function, child))
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
-
         bool
         updateFacts (Symbol* function)
         {
@@ -993,7 +990,7 @@ namespace levain
                 facts.looksAround = true;
                 isNew = true;
             }
-            if (!facts.needsWhole && needsWhole (function, function->node))
+            if (!facts.needsWhole && needsWhole (function->node, checksWhole (function)))
             {
                 facts.needsWhole = true;
                 isNew = true;

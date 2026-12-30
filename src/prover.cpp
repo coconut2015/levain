@@ -4096,12 +4096,12 @@ namespace levain
                         // a contract goes away only if nobody can notice that it is not evaluated
                         if (node->kind == NodeKind::Invariant)
                         {
-                            keepIfNoticed (node, true); // each place proves it for itself
+                            keepIfNoticed (node, true, true); // each place proves it for itself
                         }
                         if ((node->kind == NodeKind::Requires || node->kind == NodeKind::Ensures))
                         {
                             // those that replace a function prove what it ensures for themselves
-                            keepIfNoticed (node, function->isVirtual);
+                            keepIfNoticed (node, checksWhole (function), function->isVirtual);
                         }
                         if (node->kind != NodeKind::Never || node->lexeme.text != "errors")
                         {
@@ -4115,33 +4115,35 @@ namespace levain
                                     "' could stop with an error: " + function->facts.error));
                         }
                     }
-                    keepNoticedInvariants (function->node);
+                    keepNoticedInvariants (function->node, checksWhole (function));
                 }
             }
 
             void
-            keepNoticedInvariants (const Node* node)
+            keepNoticedInvariants (const Node* node, bool isOwnWhole)
             {
                 if (node->kind == NodeKind::Invariant)
                 {
-                    keepIfNoticed (node);
+                    keepIfNoticed (node, isOwnWhole);
                 }
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
-                    keepNoticedInvariants (child);
+                    keepNoticedInvariants (child, isOwnWhole);
                 }
             }
 
-            // What a function ensures is only true if it returns, so a condition that calls one which
-            // could run forever has to run before that is used.
+            // What a function ensures is only true if it returns, so a condition that calls one
+            // which could run forever has to run before that is used. An object that an earlier
+            // error has broken is an error too, and the prover does not know about it.
             void
-            keepIfNoticed (const Node* node, bool isForOthers = false)
+            keepIfNoticed (const Node* node, bool isOwnWhole, bool isForOthers = false)
             {
                 // what is required is proved for each call, and not here
                 bool isProved = node->isProved || isForOthers || node->kind == NodeKind::Requires;
                 if (isProved &&
                     (!findError (node->firstChild).empty () ||
-                     findAllocation (node->firstChild) != nullptr || mayNotEnd (node->firstChild)))
+                     findAllocation (node->firstChild) != nullptr || mayNotEnd (node->firstChild) ||
+                     needsWhole (node->firstChild, isOwnWhole)))
                 {
                     const_cast<Node*> (node)->mustRun = true;
                 }
