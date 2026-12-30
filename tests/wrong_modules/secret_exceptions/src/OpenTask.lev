@@ -1,0 +1,9 @@
+import bank:SecretException
+
+public class OpenTask
+{
+    void run () const
+    {
+        throw SecretException ("")
+    }
+}

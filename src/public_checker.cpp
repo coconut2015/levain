@@ -474,6 +474,28 @@ namespace levain
                 return nullptr;
             }
 
+            /**
+             * Whether a function of a template has a type that is as secret as the exception. Then
+             * only the module of both can call it.
+             */
+            bool
+            isForSecret (const Symbol* function, const Symbol* exception) const
+            {
+                const Instance* instances[] = {function->instance, function->owner->instance};
+                return std::any_of (
+                    m_program.classes.begin (), m_program.classes.end (),
+                    [&] (const Symbol* symbol)
+                    {
+                        return !isPublic (symbol) &&
+                               symbol->node->tree->getModule () ==
+                                   exception->node->tree->getModule () &&
+                               std::any_of (
+                                   std::begin (instances), std::end (instances),
+                                   [&] (const Instance* instance)
+                                   { return instance != nullptr && instance->has (symbol); });
+                    });
+            }
+
             /** An exception that is not public never gets out, also not as one that it inherits
              * from. */
             void
@@ -481,7 +503,8 @@ namespace levain
             {
                 for (const auto& [exception, way] : function->exceptionsNow)
                 {
-                    if (!exception.isOpen && !isPublic (exception.symbol))
+                    if (!exception.isOpen && !isPublic (exception.symbol) &&
+                        !isForSecret (function, exception.symbol))
                     {
                         report (function->node, what + exception.symbol->name +
                                                     "', which is not public" +
