@@ -111,9 +111,18 @@ namespace lv
         bool m_before;
     };
 
+    /** Where the copy is that is made just now, since what it calls does not know that. */
+    inline Place&
+    placeOfCopy ()
+    {
+        thread_local Place place (0);
+        return place;
+    }
+
     [[noreturn]] inline void
     unwind (Place line, const char* message, std::string detail)
     {
+        line = line.line == 0 ? placeOfCopy () : line;
         if (!isQuiet ())
         {
             std::fflush (stdout);
@@ -709,6 +718,18 @@ namespace lv
                 new (m_data + m_length) T (data[i]);
                 ++m_length;
             }
+        }
+
+        /** Makes the elements of a new array, one after the other. There is room for all. */
+        template <class Make>
+        void
+        fillWith (std::int64_t count, Make make)
+        {
+            for (; m_length < count; ++m_length)
+            {
+                new (m_data + m_length) T (make (m_length));
+            }
+            m_capacity = count;
         }
 
         void
@@ -1720,12 +1741,11 @@ namespace lv
         {
             return Slice<T> (context);
         }
-        T* data = allocate<T> (context, slice.length (), 0);
-        for (std::int64_t i = 0; i < slice.length (); ++i)
-        {
-            new (data + i) T (copy (context, slice.get (i)));
-        }
-        return Slice<T> (data, slice.length (), context);
+        // if there is no memory for all of it, what is there already is freed
+        Slice<T> result (allocate<T> (context, slice.length (), 0), 0, context);
+        result.fillWith (slice.length (),
+                         [&] (std::int64_t i) { return copy (context, slice.get (i)); });
+        return result;
     }
 
     /** The copy has as much room. */
@@ -1751,6 +1771,23 @@ namespace lv
             return std::move (slice);
         }
         return copy (context, static_cast<const Slice<T>&> (slice));
+    }
+
+    /** A copy that somebody wrote in the program, at this place. */
+    template <class T>
+    auto
+    copyAt (Place place, Context& context, T&& value)
+    {
+        Place before = std::exchange (placeOfCopy (), place);
+        struct Restore
+        {
+            Place place;
+            ~Restore ()
+            {
+                placeOfCopy () = place;
+            }
+        } restore{before};
+        return copy (context, std::forward<T> (value));
     }
 
     ////////////////////////////////////////////////////////////////////////////
@@ -2117,14 +2154,25 @@ namespace lv
         return true;
     }
 
+    /** For results that nobody has to close when the caller does not get them. */
+    struct LoseNothing
+    {
+        template <class T>
+        void
+        operator() (T&) const
+        {
+        }
+    };
+
     /**
      * Runs the body of a function that can change its object, and checks the invariants when it
      * ends and when an exception leaves it. If an error leaves it, nobody can use an object any
      * more whose invariants do not hold.
      */
-    template <class Object, class Body, class AtEnd, class IfThrown, class Check>
+    template <class Object, class Body, class AtEnd, class IfThrown, class Check,
+              class Lose = LoseNothing>
     decltype (auto)
-    keep (Object& object, Body body, AtEnd atEnd, IfThrown ifThrown, Check check)
+    keep (Object& object, Body body, AtEnd atEnd, IfThrown ifThrown, Check check, Lose lose = {})
     {
         try
         {
@@ -2160,7 +2208,15 @@ namespace lv
                 decltype (auto) result = run ();
                 if (!object.isBroken)
                 {
-                    atEnd ();
+                    try
+                    {
+                        atEnd ();
+                    }
+                    catch (...)
+                    {
+                        lose (result);
+                        throw;
+                    }
                 }
                 return result;
             }

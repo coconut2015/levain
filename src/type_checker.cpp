@@ -3878,8 +3878,12 @@ namespace levain
                 }
                 Node* body = contracts->next;
                 std::vector<Node*> closing = closeFields (function, body);
-                // the 'try' that closes the fields is right by itself
-                Node* written = closing.empty () ? body : body->firstChild->firstChild;
+                // each 'try' that closes a field is right by itself
+                Node* written = body;
+                for (std::size_t i = 0; i < closing.size (); ++i)
+                {
+                    written = written->firstChild->firstChild;
+                }
                 bool ends = checkBlock (written, written->firstChild);
                 checkClosing (closing);
                 if (canBreakInvariant (function))
@@ -4447,7 +4451,14 @@ namespace levain
                     rest->lastChild = body->lastChild;
                     body->firstChild = nullptr;
                     body->lastChild = nullptr;
-                    addChild (body, makeClosing (function->node, rest, calls));
+                    // each has its own 'try', since closing the one before can end with an error
+                    for (std::size_t i = 0; i + 1 < calls.size (); ++i)
+                    {
+                        Node* around = makeNode (function->node, NodeKind::Block, "{");
+                        addChild (around, makeClosing (function->node, rest, {calls[i]}));
+                        rest = around;
+                    }
+                    addChild (body, makeClosing (function->node, rest, {calls.back ()}));
                     m_changed.insert (function->parameters[0]);
                 }
                 return calls;

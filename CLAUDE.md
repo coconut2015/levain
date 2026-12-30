@@ -69,6 +69,8 @@ is now. This file has what they do not: the rules for changes, and where the lan
 - **A block that catches errors changes nothing from outside** but singletons (`requireInside`), since an error can stop it
   halfway. So what held before the block still holds after it. How much memory is left decides about some errors, so the
   result of such a function depends on more than its arguments.
+- **A `return` cleans up before C++ returns** (`emitResult`), so an error in a `finally` or a `close ()` still finds the
+  result, which is then freed, and closed if somebody has to. C++ would lose it.
 - **New memory only goes into an object of the current context.** `Symbol::keepsMemory` says which parameters can get
   some, and the type checker looks at each call.
 - The parser uses `ecs` tables: the compressed ones of CookCC 1.0 make parsers from cookcc-cpp loop

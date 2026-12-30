@@ -1,0 +1,57 @@
+import system:Closeable
+import system:Error
+
+class Door : Closeable
+{
+    const int64 number
+    bool closed
+
+    const bool isClosed () const
+    {
+        return this.closed
+    }
+
+    void close ()
+    {
+        if (not this.closed)
+        {
+            print ("close", this.number)
+        }
+        this.closed = true
+    }
+}
+
+class House
+{
+    int64 doors
+    const int64 most
+
+    invariant this.doors <= this.most
+
+    // if there are too many, nobody gets the last one
+    Door build (const int64 number)
+    {
+        this.doors++
+        return Door (number: number, closed: false)
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        try
+        {
+            House house = House (doors: 0, most: 1)
+            for (int64 i = 1; i < 4; i++)
+            {
+                const Door door = house.build (i)
+                print ("built", door.number)
+            }
+        }
+        catch (const Error error)
+        {
+            print (error.message)
+        }
+    }
+}

@@ -933,8 +933,37 @@ namespace levain
             }
             bool isNew = !facts.looksAround;
             facts.looksAround = true;
+            facts.needsWhole = true;
             facts.mayNotEnd = true;
             return isNew;
+        }
+
+        /** Whether a piece of code calls a function that ends with an error if its object is
+         * broken. */
+        bool
+        needsWhole (const Node* code)
+        {
+            const Symbol* called = getCalled (code);
+            if (called != nullptr)
+            {
+                bool isOwn = isFunctionCall (code) && !called->node->isStatic &&
+                             code->firstChild->next != nullptr &&
+                             code->firstChild->next->kind == NodeKind::Name &&
+                             code->firstChild->next->symbol != nullptr &&
+                             code->firstChild->next->symbol->name == "this"; // that one is whole
+                if (called->facts.needsWhole || (checksWhole (called) && !isOwn))
+                {
+                    return true;
+                }
+            }
+            for (const Node* child = code->firstChild; child != nullptr; child = child->next)
+            {
+                if (needsWhole (child))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         bool
@@ -961,6 +990,11 @@ namespace levain
             if (!facts.looksAround && looksAround (function->node))
             {
                 facts.looksAround = true;
+                isNew = true;
+            }
+            if (!facts.needsWhole && needsWhole (function->node))
+            {
+                facts.needsWhole = true;
                 isNew = true;
             }
             return isNew;

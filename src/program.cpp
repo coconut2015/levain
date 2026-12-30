@@ -735,6 +735,16 @@ namespace levain
     }
 
     bool
+    checksWhole (const Symbol* function)
+    {
+        // closing an object has to work even then
+        return function->owner != nullptr && function->enclosing == nullptr &&
+               !function->node->isStatic && !isInvariant (function) &&
+               !function->owner->isInterface && !isClosing (function) &&
+               !getInvariants (function->owner).empty ();
+    }
+
+    bool
     catchesErrors (const Node* handler)
     {
         return handler->kind == NodeKind::Catch && handler->firstChild != nullptr &&

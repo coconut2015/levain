@@ -1,0 +1,1497 @@
+import system:Closeable
+import system:Error
+
+@exception
+class Bad
+{
+    const int64 id
+}
+
+class Door : Closeable
+{
+    const int64 id
+    bool closed
+
+    const bool isClosed () const
+    {
+        return this.closed
+    }
+
+    void close ()
+    {
+        if (not this.closed)
+        {
+            print ("close", this.id)
+        }
+        this.closed = true
+    }
+}
+
+class Main
+{
+    static const int64 divide (const int64 a, const int64 n)
+    {
+        return a / n
+    }
+
+    static const String f0 (const int64 n, const String name)
+    {
+        try
+        {
+            print (Main.divide (a: 2, n: n - 0))
+        }
+        catch (const Error e1)
+        {
+            print ("caught", 1, e1.line > 0)
+            if (n == 2)
+            {
+                throw Bad (id: 3)
+            }
+            try
+            {
+                print (5)
+                if (n == 3)
+                {
+                    return String.concat ("r6-", name)
+                }
+                if (n == 2)
+                {
+                    throw Bad (id: 7)
+                }
+            }
+            catch (const Error e4)
+            {
+                print ("caught", 4, e4.line > 0)
+                if (n == 2)
+                {
+                    return String.concat ("r8-", name)
+                }
+                print (9)
+                print (Main.divide (a: 10, n: n - 3))
+            }
+        }
+        return "end"
+    }
+
+    static void t0 (const int64 n)
+    {
+        try
+        {
+            const String result = Main.f0 (n, name: "ada")
+            print (result)
+        }
+        catch (const Bad bad)
+        {
+            print ("bad out", bad.id)
+        }
+        catch (const Error)
+        {
+            print ("error out")
+        }
+    }
+
+    static const String f1 (const int64 n, const String name)
+    {
+        try
+        {
+            for (int64 i2 = 0; i2 < 2; i2++)
+            {
+                print (2, i2)
+                if (n == 1)
+                {
+                    throw Bad (id: 3)
+                }
+                if (n == 0)
+                {
+                    continue
+                }
+                if (n == 2)
+                {
+                    throw Bad (id: 5)
+                }
+            }
+            if (n == 1)
+            {
+                throw Bad (id: 6)
+            }
+        }
+        catch (const Error e1)
+        {
+            print ("caught", 1, e1.line > 0)
+            try
+            {
+                if (n == 2)
+                {
+                    return String.concat ("r8-", name)
+                }
+                if (n == 2)
+                {
+                    return String.concat ("r9-", name)
+                }
+            }
+            catch (const Error e7)
+            {
+                print ("caught", 7, e7.line > 0)
+                if (n == 1)
+                {
+                    return String.concat ("r10-", name)
+                }
+                if (n == 3)
+                {
+                    return String.concat ("r11-", name)
+                }
+            }
+            finally
+            {
+                const String t7 = String.concat ("f7", name)
+                print (t7)
+                print (Main.divide (a: 12, n: n - 1))
+                check (n != 2)
+                print (Main.divide (a: 14, n: n - 2))
+            }
+            const Door d15 = Door (id: 15, closed: false)
+            print ("open", d15.id)
+            const Door d16 = Door (id: 16, closed: false)
+            print ("open", d16.id)
+            try
+            {
+                print (Main.divide (a: 18, n: n - 2))
+                if (n == 2)
+                {
+                    return String.concat ("r19-", name)
+                }
+                print (Main.divide (a: 20, n: n - 3))
+            }
+            finally
+            {
+                const String t17 = String.concat ("f17", name)
+                print (t17)
+                check (n != 1)
+                print (Main.divide (a: 22, n: n - 2))
+            }
+        }
+        return "end"
+    }
+
+    static void t1 (const int64 n)
+    {
+        try
+        {
+            const String result = Main.f1 (n, name: "ada")
+            print (result)
+        }
+        catch (const Bad bad)
+        {
+            print ("bad out", bad.id)
+        }
+        catch (const Error)
+        {
+            print ("error out")
+        }
+    }
+
+    static const String f2 (const int64 n, const String name)
+    {
+        try
+        {
+            print (Main.divide (a: 2, n: n - 0))
+        }
+        catch (const Error e1)
+        {
+            print ("caught", 1, e1.line > 0)
+            try
+            {
+                print (Main.divide (a: 4, n: n - 2))
+                check (n != 1)
+                print (6)
+            }
+            finally
+            {
+                const String t3 = String.concat ("f3", name)
+                print (t3)
+                print (7)
+                print (Main.divide (a: 8, n: n - 2))
+                print (9)
+            }
+            print (10)
+        }
+        return "end"
+    }
+
+    static void t2 (const int64 n)
+    {
+        try
+        {
+            const String result = Main.f2 (n, name: "ada")
+            print (result)
+        }
+        catch (const Error)
+        {
+            print ("error out")
+        }
+    }
+
+    static const String f3 (const int64 n, const String name)
+    {
+        try
+        {
+            @context
+            {
+                const String c2 = String.concat ("c2", name)
+                print (c2)
+                try
+                {
+                    try
+                    {
+                        if (n == 0)
+                        {
+                            return promote (String.concat ("r5-", name))
+                        }
+                        if (n == 1)
+                        {
+                            throw Bad (id: 6)
+                        }
+                        if (n == 0)
+                        {
+                            throw Bad (id: 7)
+                        }
+                    }
+                    catch (const Error e4)
+                    {
+                        print ("caught", 4, e4.line > 0)
+                        print (8)
+                        check (n != 1)
+                    }
+                    if (n == 3)
+                    {
+                        return promote (String.concat ("r10-", name))
+                    }
+                }
+                catch (const Bad b3)
+                {
+                    print ("bad", 3, b3.id)
+                    try
+                    {
+                        print (Main.divide (a: 12, n: n - 3))
+                    }
+                    finally
+                    {
+                        const String t11 = String.concat ("f11", name)
+                        print (t11)
+                        check (n != 0)
+                    }
+                    try
+                    {
+                        if (n == 3)
+                        {
+                            throw Bad (id: 15)
+                        }
+                        print (Main.divide (a: 16, n: n - 0))
+                    }
+                    finally
+                    {
+                        const String t14 = String.concat ("f14", name)
+                        print (t14)
+                        print (17)
+                    }
+                    for (int64 i18 = 0; i18 < 2; i18++)
+                    {
+                        print (18, i18)
+                        check (n != 1)
+                    }
+                }
+                if (n == 0)
+                {
+                    return promote (String.concat ("r20-", name))
+                }
+                print (21)
+            }
+        }
+        finally
+        {
+            const String t1 = String.concat ("f1", name)
+            print (t1)
+            try
+            {
+                print (Main.divide (a: 24, n: n - 3))
+                print (25)
+            }
+            catch (const Error e23)
+            {
+                print ("caught", 23, e23.line > 0)
+                print (Main.divide (a: 26, n: n - 3))
+                check (n != 0)
+                print (Main.divide (a: 28, n: n - 0))
+            }
+            finally
+            {
+                const String t23 = String.concat ("f23", name)
+                print (t23)
+                check (n != 1)
+                print (30)
+            }
+        }
+        return "end"
+    }
+
+    static void t3 (const int64 n)
+    {
+        try
+        {
+            const String result = Main.f3 (n, name: "ada")
+            print (result)
+        }
+        catch (const Bad bad)
+        {
+            print ("bad out", bad.id)
+        }
+        catch (const Error)
+        {
+            print ("error out")
+        }
+    }
+
+    static const String f4 (const int64 n, const String name)
+    {
+        try
+        {
+            if (n == 2)
+            {
+                return String.concat ("r2-", name)
+            }
+            try
+            {
+                print (4)
+                if (n == 0)
+                {
+                    return String.concat ("r5-", name)
+                }
+            }
+            catch (const Error e3)
+            {
+                print ("caught", 3, e3.line > 0)
+                try
+                {
+                    check (n != 3)
+                    if (n > 3)
+                    {
+                        if (n == 0)
+                        {
+                            return String.concat ("r9-", name)
+                        }
+                    }
+                    else
+                    {
+                        print (Main.divide (a: 10, n: n - 0))
+                    }
+                }
+                finally
+                {
+                    const String t6 = String.concat ("f6", name)
+                    print (t6)
+                    try
+                    {
+                        print (Main.divide (a: 12, n: n - 1))
+                    }
+                    finally
+                    {
+                        const String t11 = String.concat ("f11", name)
+                        print (t11)
+                        check (n != 2)
+                    }
+                    try
+                    {
+                        check (n != 3)
+                    }
+                    catch (const Error e14)
+                    {
+                        print ("caught", 14, e14.line > 0)
+                        print (Main.divide (a: 16, n: n - 0))
+                    }
+                }
+                if (n == 0)
+                {
+                    return String.concat ("r17-", name)
+                }
+            }
+            try
+            {
+                if (n == 3)
+                {
+                    throw Bad (id: 67)
+                }
+                if (n == 0)
+                {
+                    return String.concat ("r19-", name)
+                }
+            }
+            catch (const Bad b18)
+            {
+                print ("bad", 18, b18.id)
+                if (n > 0)
+                {
+                    if (n > 2)
+                    {
+                        if (n == 1)
+                        {
+                            return String.concat ("r22-", name)
+                        }
+                        check (n != 2)
+                    }
+                    else
+                    {
+                        if (n == 3)
+                        {
+                            return String.concat ("r24-", name)
+                        }
+                        if (n == 3)
+                        {
+                            throw Bad (id: 25)
+                        }
+                    }
+                    if (n > 2)
+                    {
+                        check (n != 1)
+                        if (n == 2)
+                        {
+                            return String.concat ("r28-", name)
+                        }
+                    }
+                    else
+                    {
+                        if (n == 0)
+                        {
+                            return String.concat ("r29-", name)
+                        }
+                        if (n == 0)
+                        {
+                            return String.concat ("r30-", name)
+                        }
+                        print (31)
+                    }
+                    if (n == 1)
+                    {
+                        throw Bad (id: 32)
+                    }
+                }
+                else
+                {
+                    check (n != 0)
+                    print (Main.divide (a: 34, n: n - 1))
+                }
+                try
+                {
+                    try
+                    {
+                        if (n == 0)
+                        {
+                            throw Bad (id: 65)
+                        }
+                        if (n == 2)
+                        {
+                            return String.concat ("r37-", name)
+                        }
+                    }
+                    catch (const Bad b36)
+                    {
+                        print ("bad", 36, b36.id)
+                        print (Main.divide (a: 38, n: n - 3))
+                    }
+                }
+                catch (const Error e35)
+                {
+                    print ("caught", 35, e35.line > 0)
+                    try
+                    {
+                        if (n == 3)
+                        {
+                            throw Bad (id: 66)
+                        }
+                        if (n == 2)
+                        {
+                            return String.concat ("r40-", name)
+                        }
+                        check (n != 1)
+                        if (n == 1)
+                        {
+                            return String.concat ("r42-", name)
+                        }
+                    }
+                    catch (const Bad b39)
+                    {
+                        print ("bad", 39, b39.id)
+                        check (n != 1)
+                        if (n == 3)
+                        {
+                            return String.concat ("r44-", name)
+                        }
+                    }
+                }
+                print (45)
+            }
+        }
+        finally
+        {
+            const String t1 = String.concat ("f1", name)
+            print (t1)
+            try
+            {
+                print (Main.divide (a: 54, n: n - 3))
+                check (n != 0)
+            }
+            finally
+            {
+                const String t53 = String.concat ("f53", name)
+                print (t53)
+                print (Main.divide (a: 56, n: n - 3))
+                check (n != 1)
+            }
+            print (Main.divide (a: 58, n: n - 0))
+            try
+            {
+                print (Main.divide (a: 60, n: n - 3))
+                print (61)
+                print (Main.divide (a: 62, n: n - 1))
+            }
+            catch (const Error e59)
+            {
+                print ("caught", 59, e59.line > 0)
+                check (n != 1)
+                print (Main.divide (a: 64, n: n - 1))
+            }
+        }
+        return "end"
+    }
+
+    static void t4 (const int64 n)
+    {
+        try
+        {
+            const String result = Main.f4 (n, name: "ada")
+            print (result)
+        }
+        catch (const Bad bad)
+        {
+            print ("bad out", bad.id)
+        }
+        catch (const Error)
+        {
+            print ("error out")
+        }
+    }
+
+    static const String f5 (const int64 n, const String name)
+    {
+        try
+        {
+            try
+            {
+                check (n != 2)
+                if (n == 0)
+                {
+                    return String.concat ("r4-", name)
+                }
+            }
+            finally
+            {
+                const String t2 = String.concat ("f2", name)
+                print (t2)
+                try
+                {
+                    print (6)
+                }
+                finally
+                {
+                    const String t5 = String.concat ("f5", name)
+                    print (t5)
+                    try
+                    {
+                        print (Main.divide (a: 8, n: n - 1))
+                        print (9)
+                        print (Main.divide (a: 10, n: n - 1))
+                    }
+                    catch (const Error e7)
+                    {
+                        print ("caught", 7, e7.line > 0)
+                        check (n != 1)
+                    }
+                    finally
+                    {
+                        const String t7 = String.concat ("f7", name)
+                        print (t7)
+                        print (Main.divide (a: 12, n: n - 2))
+                        print (13)
+                    }
+                }
+            }
+        }
+        finally
+        {
+            const String t1 = String.concat ("f1", name)
+            print (t1)
+            const Door d18 = Door (id: 18, closed: false)
+            print ("open", d18.id)
+            for (int64 i19 = 0; i19 < 2; i19++)
+            {
+                print (19, i19)
+                print (Main.divide (a: 20, n: n - 3))
+                if (n == 3)
+                {
+                    break
+                }
+                print (Main.divide (a: 22, n: n - 3))
+            }
+        }
+        return "end"
+    }
+
+    static void t5 (const int64 n)
+    {
+        try
+        {
+            const String result = Main.f5 (n, name: "ada")
+            print (result)
+        }
+        catch (const Error)
+        {
+            print ("error out")
+        }
+    }
+
+    static const String f6 (const int64 n, const String name)
+    {
+        try
+        {
+            const Door d2 = Door (id: 2, closed: false)
+            print ("open", d2.id)
+            const Door d3 = Door (id: 3, closed: false)
+            print ("open", d3.id)
+            if (n == 3)
+            {
+                return String.concat ("r4-", name)
+            }
+        }
+        finally
+        {
+            const String t1 = String.concat ("f1", name)
+            print (t1)
+            print (Main.divide (a: 8, n: n - 2))
+        }
+        return "end"
+    }
+
+    static void t6 (const int64 n)
+    {
+        try
+        {
+            const String result = Main.f6 (n, name: "ada")
+            print (result)
+        }
+        catch (const Error)
+        {
+            print ("error out")
+        }
+    }
+
+    static const String f7 (const int64 n, const String name)
+    {
+        try
+        {
+            print (Main.divide (a: 2, n: n - 2))
+        }
+        finally
+        {
+            const String t1 = String.concat ("f1", name)
+            print (t1)
+            try
+            {
+                print (11)
+                print (Main.divide (a: 12, n: n - 1))
+            }
+            catch (const Error e10)
+            {
+                print ("caught", 10, e10.line > 0)
+                check (n != 0)
+                print (14)
+            }
+            finally
+            {
+                const String t10 = String.concat ("f10", name)
+                print (t10)
+                print (15)
+                print (Main.divide (a: 16, n: n - 0))
+                print (17)
+            }
+        }
+        return "end"
+    }
+
+    static void t7 (const int64 n)
+    {
+        try
+        {
+            const String result = Main.f7 (n, name: "ada")
+            print (result)
+        }
+        catch (const Error)
+        {
+            print ("error out")
+        }
+    }
+
+    static const String f8 (const int64 n, const String name)
+    {
+        try
+        {
+            try
+            {
+                try
+                {
+                    if (n == 0)
+                    {
+                        return String.concat ("r4-", name)
+                    }
+                }
+                catch (const Error e3)
+                {
+                    print ("caught", 3, e3.line > 0)
+                    check (n != 1)
+                }
+                try
+                {
+                    if (n == 0)
+                    {
+                        return String.concat ("r7-", name)
+                    }
+                    try
+                    {
+                        print (9)
+                        if (n == 3)
+                        {
+                            throw Bad (id: 10)
+                        }
+                    }
+                    finally
+                    {
+                        const String t8 = String.concat ("f8", name)
+                        print (t8)
+                        check (n != 0)
+                    }
+                }
+                catch (const Error e6)
+                {
+                    print ("caught", 6, e6.line > 0)
+                    for (int64 i12 = 0; i12 < 2; i12++)
+                    {
+                        print (12, i12)
+                        if (n == 1)
+                        {
+                            throw Bad (id: 13)
+                        }
+                        print (Main.divide (a: 14, n: n - 0))
+                        check (n != 3)
+                    }
+                    if (n == 3)
+                    {
+                        return String.concat ("r16-", name)
+                    }
+                }
+                finally
+                {
+                    const String t6 = String.concat ("f6", name)
+                    print (t6)
+                    try
+                    {
+                        print (Main.divide (a: 18, n: n - 0))
+                        print (19)
+                        print (20)
+                    }
+                    finally
+                    {
+                        const String t17 = String.concat ("f17", name)
+                        print (t17)
+                        check (n != 1)
+                        print (Main.divide (a: 22, n: n - 1))
+                        print (23)
+                    }
+                    for (int64 i24 = 0; i24 < 2; i24++)
+                    {
+                        print (24, i24)
+                        print (25)
+                        print (Main.divide (a: 26, n: n - 0))
+                    }
+                    try
+                    {
+                        print (28)
+                        check (n != 2)
+                    }
+                    catch (const Error e27)
+                    {
+                        print ("caught", 27, e27.line > 0)
+                        print (Main.divide (a: 30, n: n - 1))
+                        check (n != 3)
+                    }
+                }
+                try
+                {
+                    if (n == 1)
+                    {
+                        throw Bad (id: 33)
+                    }
+                }
+                finally
+                {
+                    const String t32 = String.concat ("f32", name)
+                    print (t32)
+                    print (Main.divide (a: 34, n: n - 3))
+                    check (n != 0)
+                    for (int64 i36 = 0; i36 < 2; i36++)
+                    {
+                        print (36, i36)
+                        if (n == 0)
+                        {
+                            break
+                        }
+                        print (38)
+                    }
+                }
+            }
+            catch (const Error e2)
+            {
+                print ("caught", 2, e2.line > 0)
+                if (n == 0)
+                {
+                    return String.concat ("r39-", name)
+                }
+            }
+            finally
+            {
+                const String t2 = String.concat ("f2", name)
+                print (t2)
+                try
+                {
+                    if (n > 3)
+                    {
+                        print (42)
+                        check (n != 2)
+                    }
+                    else
+                    {
+                        print (Main.divide (a: 44, n: n - 1))
+                        check (n != 2)
+                    }
+                }
+                catch (const Error e40)
+                {
+                    print ("caught", 40, e40.line > 0)
+                    @context
+                    {
+                        const String c46 = String.concat ("c46", name)
+                        print (c46)
+                        check (n != 3)
+                        print (Main.divide (a: 48, n: n - 3))
+                    }
+                    check (n != 3)
+                }
+            }
+            try
+            {
+                for (int64 i51 = 0; i51 < 2; i51++)
+                {
+                    print (51, i51)
+                    print (Main.divide (a: 52, n: n - 0))
+                    try
+                    {
+                        if (n == 0)
+                        {
+                            continue
+                        }
+                        if (n == 2)
+                        {
+                            continue
+                        }
+                        print (Main.divide (a: 56, n: n - 1))
+                    }
+                    finally
+                    {
+                        const String t53 = String.concat ("f53", name)
+                        print (t53)
+                        print (57)
+                        print (58)
+                    }
+                    if (n == 1)
+                    {
+                        return String.concat ("r59-", name)
+                    }
+                }
+                @context
+                {
+                    const String c60 = String.concat ("c60", name)
+                    print (c60)
+                    try
+                    {
+                        if (n == 0)
+                        {
+                            return promote (String.concat ("r62-", name))
+                        }
+                    }
+                    catch (const Error e61)
+                    {
+                        print ("caught", 61, e61.line > 0)
+                        check (n != 1)
+                        print (Main.divide (a: 64, n: n - 0))
+                        if (n == 0)
+                        {
+                            return promote (String.concat ("r65-", name))
+                        }
+                    }
+                }
+                @context
+                {
+                    const String c66 = String.concat ("c66", name)
+                    print (c66)
+                    if (n == 3)
+                    {
+                        throw Bad (id: 67)
+                    }
+                }
+            }
+            catch (const Error e50)
+            {
+                print ("caught", 50, e50.line > 0)
+                try
+                {
+                    try
+                    {
+                        print (Main.divide (a: 70, n: n - 1))
+                        print (71)
+                        if (n == 0)
+                        {
+                            return String.concat ("r72-", name)
+                        }
+                    }
+                    catch (const Error e69)
+                    {
+                        print ("caught", 69, e69.line > 0)
+                        if (n == 1)
+                        {
+                            return String.concat ("r73-", name)
+                        }
+                    }
+                    try
+                    {
+                        if (n == 0)
+                        {
+                            throw Bad (id: 75)
+                        }
+                        if (n == 2)
+                        {
+                            return String.concat ("r76-", name)
+                        }
+                        check (n != 3)
+                    }
+                    catch (const Bad b74)
+                    {
+                        print ("bad", 74, b74.id)
+                        print (Main.divide (a: 78, n: n - 2))
+                    }
+                    try
+                    {
+                        if (n == 2)
+                        {
+                            throw Bad (id: 80)
+                        }
+                        print (81)
+                    }
+                    catch (const Error e79)
+                    {
+                        print ("caught", 79, e79.line > 0)
+                        if (n == 1)
+                        {
+                            return String.concat ("r82-", name)
+                        }
+                    }
+                }
+                finally
+                {
+                    const String t68 = String.concat ("f68", name)
+                    print (t68)
+                    try
+                    {
+                        print (Main.divide (a: 84, n: n - 2))
+                    }
+                    catch (const Error e83)
+                    {
+                        print ("caught", 83, e83.line > 0)
+                        check (n != 1)
+                    }
+                }
+            }
+            print (Main.divide (a: 86, n: n - 3))
+        }
+        catch (const Error e1)
+        {
+            print ("caught", 1, e1.line > 0)
+            if (n == 0)
+            {
+                return String.concat ("r87-", name)
+            }
+        }
+        return "end"
+    }
+
+    static void t8 (const int64 n)
+    {
+        try
+        {
+            const String result = Main.f8 (n, name: "ada")
+            print (result)
+        }
+        catch (const Bad bad)
+        {
+            print ("bad out", bad.id)
+        }
+        catch (const Error)
+        {
+            print ("error out")
+        }
+    }
+
+    static const String f9 (const int64 n, const String name)
+    {
+        try
+        {
+            if (n > 3)
+            {
+                try
+                {
+                    if (n == 1)
+                    {
+                        throw Bad (id: 40)
+                    }
+                    print (Main.divide (a: 4, n: n - 1))
+                }
+                catch (const Bad b3)
+                {
+                    print ("bad", 3, b3.id)
+                    print (5)
+                }
+                print (6)
+                try
+                {
+                    print (8)
+                }
+                catch (const Error e7)
+                {
+                    print ("caught", 7, e7.line > 0)
+                    if (n == 3)
+                    {
+                        return String.concat ("r9-", name)
+                    }
+                    if (n == 3)
+                    {
+                        throw Bad (id: 10)
+                    }
+                }
+            }
+            else
+            {
+                try
+                {
+                    for (int64 i12 = 0; i12 < 2; i12++)
+                    {
+                        print (12, i12)
+                        if (n == 0)
+                        {
+                            return String.concat ("r13-", name)
+                        }
+                        if (n == 1)
+                        {
+                            return String.concat ("r14-", name)
+                        }
+                        print (15)
+                    }
+                }
+                finally
+                {
+                    const String t11 = String.concat ("f11", name)
+                    print (t11)
+                    try
+                    {
+                        print (17)
+                        print (18)
+                        check (n != 1)
+                    }
+                    finally
+                    {
+                        const String t16 = String.concat ("f16", name)
+                        print (t16)
+                        print (Main.divide (a: 20, n: n - 0))
+                        check (n != 1)
+                    }
+                    for (int64 i22 = 0; i22 < 2; i22++)
+                    {
+                        print (22, i22)
+                        check (n != 0)
+                        print (Main.divide (a: 24, n: n - 3))
+                        check (n != 1)
+                    }
+                    try
+                    {
+                        print (27)
+                        print (28)
+                    }
+                    finally
+                    {
+                        const String t26 = String.concat ("f26", name)
+                        print (t26)
+                        check (n != 2)
+                        print (Main.divide (a: 30, n: n - 2))
+                        check (n != 0)
+                    }
+                }
+            }
+        }
+        finally
+        {
+            const String t1 = String.concat ("f1", name)
+            print (t1)
+            @context
+            {
+                const String c34 = String.concat ("c34", name)
+                print (c34)
+                check (n != 0)
+                print (Main.divide (a: 36, n: n - 1))
+                check (n != 1)
+            }
+            @context
+            {
+                const String c38 = String.concat ("c38", name)
+                print (c38)
+                check (n != 0)
+            }
+        }
+        return "end"
+    }
+
+    static void t9 (const int64 n)
+    {
+        try
+        {
+            const String result = Main.f9 (n, name: "ada")
+            print (result)
+        }
+        catch (const Bad bad)
+        {
+            print ("bad out", bad.id)
+        }
+        catch (const Error)
+        {
+            print ("error out")
+        }
+    }
+
+    static const String f10 (const int64 n, const String name)
+    {
+        try
+        {
+            @context
+            {
+                const String c2 = String.concat ("c2", name)
+                print (c2)
+                const Door d3 = Door (id: 3, closed: false)
+                print ("open", d3.id)
+                for (int64 i4 = 0; i4 < 2; i4++)
+                {
+                    print (4, i4)
+                    if (n == 1)
+                    {
+                        throw Bad (id: 5)
+                    }
+                    if (n == 0)
+                    {
+                        return promote (String.concat ("r6-", name))
+                    }
+                    try
+                    {
+                        if (n == 0)
+                        {
+                            break
+                        }
+                        check (n != 0)
+                    }
+                    finally
+                    {
+                        const String t7 = String.concat ("f7", name)
+                        print (t7)
+                        print (10)
+                    }
+                }
+                try
+                {
+                    if (n > 2)
+                    {
+                        print (13)
+                        if (n == 1)
+                        {
+                            return promote (String.concat ("r14-", name))
+                        }
+                        print (15)
+                    }
+                    else
+                    {
+                        print (Main.divide (a: 16, n: n - 0))
+                        if (n == 1)
+                        {
+                            throw Bad (id: 17)
+                        }
+                    }
+                }
+                catch (const Error e11)
+                {
+                    print ("caught", 11, e11.line > 0)
+                    print (Main.divide (a: 18, n: n - 1))
+                    try
+                    {
+                        if (n == 3)
+                        {
+                            throw Bad (id: 20)
+                        }
+                        if (n == 0)
+                        {
+                            return promote (String.concat ("r21-", name))
+                        }
+                        print (22)
+                    }
+                    finally
+                    {
+                        const String t19 = String.concat ("f19", name)
+                        print (t19)
+                        check (n != 1)
+                        print (Main.divide (a: 24, n: n - 0))
+                    }
+                }
+            }
+        }
+        catch (const Error e1)
+        {
+            print ("caught", 1, e1.line > 0)
+            const Door d25 = Door (id: 25, closed: false)
+            print ("open", d25.id)
+            if (n == 2)
+            {
+                throw Bad (id: 26)
+            }
+            if (n == 0)
+            {
+                return String.concat ("r27-", name)
+            }
+        }
+        return "end"
+    }
+
+    static void t10 (const int64 n)
+    {
+        try
+        {
+            const String result = Main.f10 (n, name: "ada")
+            print (result)
+        }
+        catch (const Bad bad)
+        {
+            print ("bad out", bad.id)
+        }
+        catch (const Error)
+        {
+            print ("error out")
+        }
+    }
+
+    static const String f11 (const int64 n, const String name)
+    {
+        try
+        {
+            try
+            {
+                if (n == 0)
+                {
+                    return String.concat ("r3-", name)
+                }
+                try
+                {
+                    try
+                    {
+                        if (n == 3)
+                        {
+                            throw Bad (id: 41)
+                        }
+                        print (Main.divide (a: 6, n: n - 0))
+                    }
+                    catch (const Bad b5)
+                    {
+                        print ("bad", 5, b5.id)
+                        check (n != 0)
+                    }
+                    print (8)
+                    @context
+                    {
+                        const String c9 = String.concat ("c9", name)
+                        print (c9)
+                        print (10)
+                        print (11)
+                        print (Main.divide (a: 12, n: n - 1))
+                    }
+                }
+                finally
+                {
+                    const String t4 = String.concat ("f4", name)
+                    print (t4)
+                    try
+                    {
+                        print (Main.divide (a: 14, n: n - 2))
+                        check (n != 1)
+                    }
+                    finally
+                    {
+                        const String t13 = String.concat ("f13", name)
+                        print (t13)
+                        print (Main.divide (a: 16, n: n - 0))
+                        check (n != 0)
+                    }
+                }
+            }
+            catch (const Error e2)
+            {
+                print ("caught", 2, e2.line > 0)
+                if (n == 3)
+                {
+                    return String.concat ("r18-", name)
+                }
+                for (int64 i19 = 0; i19 < 2; i19++)
+                {
+                    print (19, i19)
+                    @context
+                    {
+                        const String c20 = String.concat ("c20", name)
+                        print (c20)
+                        print (21)
+                        print (22)
+                    }
+                    if (n == 2)
+                    {
+                        throw Bad (id: 23)
+                    }
+                    if (n == 1)
+                    {
+                        break
+                    }
+                }
+                check (n != 2)
+            }
+        }
+        finally
+        {
+            const String t1 = String.concat ("f1", name)
+            print (t1)
+            try
+            {
+                print (Main.divide (a: 36, n: n - 3))
+            }
+            catch (const Error e35)
+            {
+                print ("caught", 35, e35.line > 0)
+                check (n != 0)
+                print (Main.divide (a: 38, n: n - 3))
+            }
+            finally
+            {
+                const String t35 = String.concat ("f35", name)
+                print (t35)
+                check (n != 2)
+                print (Main.divide (a: 40, n: n - 0))
+            }
+        }
+        return "end"
+    }
+
+    static void t11 (const int64 n)
+    {
+        try
+        {
+            const String result = Main.f11 (n, name: "ada")
+            print (result)
+        }
+        catch (const Bad bad)
+        {
+            print ("bad out", bad.id)
+        }
+        catch (const Error)
+        {
+            print ("error out")
+        }
+    }
+
+    static void main ()
+    {
+        for (int64 n = 0; n < 4; n++)
+        {
+            Main.t0 (n)
+            print ("--", 0, n)
+        }
+        for (int64 n = 0; n < 4; n++)
+        {
+            Main.t1 (n)
+            print ("--", 1, n)
+        }
+        for (int64 n = 0; n < 4; n++)
+        {
+            Main.t2 (n)
+            print ("--", 2, n)
+        }
+        for (int64 n = 0; n < 4; n++)
+        {
+            Main.t3 (n)
+            print ("--", 3, n)
+        }
+        for (int64 n = 0; n < 4; n++)
+        {
+            Main.t4 (n)
+            print ("--", 4, n)
+        }
+        for (int64 n = 0; n < 4; n++)
+        {
+            Main.t5 (n)
+            print ("--", 5, n)
+        }
+        for (int64 n = 0; n < 4; n++)
+        {
+            Main.t6 (n)
+            print ("--", 6, n)
+        }
+        for (int64 n = 0; n < 4; n++)
+        {
+            Main.t7 (n)
+            print ("--", 7, n)
+        }
+        for (int64 n = 0; n < 4; n++)
+        {
+            Main.t8 (n)
+            print ("--", 8, n)
+        }
+        for (int64 n = 0; n < 4; n++)
+        {
+            Main.t9 (n)
+            print ("--", 9, n)
+        }
+        for (int64 n = 0; n < 4; n++)
+        {
+            Main.t10 (n)
+            print ("--", 10, n)
+        }
+        for (int64 n = 0; n < 4; n++)
+        {
+            Main.t11 (n)
+            print ("--", 11, n)
+        }
+    }
+}

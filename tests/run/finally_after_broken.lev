@@ -1,0 +1,78 @@
+class Part
+{
+    int64 a
+    int64 b
+
+    invariant this.a <= this.b
+
+    void spoil (const int64 divisor)
+    {
+        this.a = 100
+        this.b = 200 / divisor
+    }
+
+    void touch ()
+    {
+        this.a = 1
+        this.b = 2
+    }
+
+    @singleton
+    static Part& getPart ()
+    {
+        return Part (a: 0, b: 0)
+    }
+}
+
+class Whole
+{
+    int64 position
+    const int64[] items
+
+    invariant this.position >= 0 and this.position < this.items.length
+
+    void move ()
+    {
+        this.position = 1000
+        Part.getPart ().touch ()
+        this.position = 0
+    }
+
+    const int64 get () const
+    {
+        return this.items[this.position]
+    }
+
+    @singleton
+    static Whole& getWhole ()
+    {
+        return Whole (position: 0, items: [42])
+    }
+}
+
+class Main
+{
+    static void later ()
+    {
+        try
+        {
+            Whole.getWhole ().move ()
+        }
+        finally
+        {
+            print (Whole.getWhole ().get ())
+        }
+    }
+
+    static void main ()
+    {
+        try
+        {
+            Part.getPart ().spoil (0)
+        }
+        finally
+        {
+            Main.later ()
+        }
+    }
+}

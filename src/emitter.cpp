@@ -131,7 +131,16 @@ namespace levain
             std::map<const Node*, std::string> m_old;
             int m_context = 0;
             bool m_isReference = false; // whether the function gives back a part of an object
-            int m_finallyCount = 0;     // how many try statements with one enclose a statement
+            const Type* m_result = nullptr; // of the function
+
+            /** What a 'return' has to leave, from the outside to the inside. */
+            struct Level
+            {
+                std::string cleanup; // that runs on the way out, or nothing
+                /** Where the result waits until a block has ended that cleaning up cannot be in. */
+                std::string slot;
+            };
+            std::vector<Level> m_levels;
             const Symbol* m_covered = nullptr; // the function that says where it comes by
             int m_nextPoint = 0;
             const Node* m_statement = nullptr; // the last one that was begun
@@ -1005,6 +1014,8 @@ namespace levain
                 m_isInClose = isClosing (function);
                 m_context = 0;
                 m_isReference = function->isReference;
+                m_result = function->type;
+                m_levels.clear ();
                 m_old.clear ();
                 line ("");
                 markLine (function->node);
@@ -1087,12 +1098,7 @@ namespace levain
             void
             emitWholeCheck (const Symbol* function)
             {
-                if (function->enclosing != nullptr || function->node->isStatic ||
-                    isInvariant (function) || function->owner->isInterface || isClosing (function))
-                {
-                    return;
-                }
-                if (!getInvariants (function->owner).empty ())
+                if (checksWhole (function))
                 {
                     line ("lv::checkWhole (lv::object (v_this).isBroken, " +
                           lineOf (function->node) + ", " + quote (function->owner->name) + ");");
@@ -1144,7 +1150,7 @@ namespace levain
             {
                 // that something is proved also says that the prover was there
                 return function->node->keepsInvariant && function->facts.error.empty () &&
-                       !function->allocates;
+                       !function->facts.needsWhole && !function->allocates;
             }
 
             /** The body of a function, which has to keep the invariants of its object. */
@@ -1163,12 +1169,16 @@ namespace levain
                     emitBody (function, first);
                     return;
                 }
+
+                std::string closing =
+                    function->isReference ? "" : closeOf (function->type, "result");
+                closing = closing.empty () ? "" : ", [&] (auto& result) { " + closing + " }";
                 line ("return lv::keep (v_this, [&] () -> " + typeOf (function));
                 open ();
                 emitBody (function, first);
                 close (", [&] { " + atEnd + (atEnd.empty () ? "" : "; ") + "}, [&] { " + ifThrown +
                        (ifThrown.empty () ? "" : "; ") + "}, [&] { " +
-                       checkInvariants (function->owner, false) + "; });");
+                       checkInvariants (function->owner, false) + "; }" + closing + ");");
             }
 
             /** The body of a function, with what it has to ensure around it. */
@@ -1197,14 +1207,30 @@ namespace levain
                     return;
                 }
                 bool hasResult = !function->type->is (TypeKind::Nothing);
+                std::string closing =
+                    function->isReference ? "" : closeOf (function->type, "v_result");
                 line (std::string (hasResult ? "decltype (auto) v_result = " : "") + "[&] () -> " +
                       typeOf (function));
                 open ();
                 emitKeeping (function, first);
                 close (" ();");
+                if (!closing.empty ())
+                {
+                    line ("try");
+                    open ();
+                }
                 for (const Node* node : checks)
                 {
                     writeCheck (node);
+                }
+                if (!closing.empty ())
+                {
+                    close ();
+                    line ("catch (...)");
+                    open ();
+                    line (closing); // the caller does not get it
+                    line ("throw;");
+                    close ();
                 }
                 if (hasResult)
                 {
@@ -1476,19 +1502,14 @@ namespace levain
                         line (value (node->firstChild) + ";");
                         break;
                     case NodeKind::Return:
-                        if (!getHandedOver (node).empty ())
+                        if (node->firstChild != nullptr && keepsResult ())
                         {
-                            emitHandOver (node);
+                            emitResult (node);
                             break;
                         }
                         line (node->firstChild == nullptr ? "return;"
                               : node->firstChild->isMarked
                                   ? "return " + place (node->firstChild) + ";"
-                              : m_finallyCount > 0 && !m_isReference &&
-                                      !node->firstChild->type->is (TypeKind::None)
-                                  // C++ would let the finally block change the result
-                                  ? "return " + typeOf (node->firstChild->type) + " (" +
-                                        value (node->firstChild) + ");"
                                   : "return " + value (node->firstChild) + ";");
                         break;
                     case NodeKind::Throw:
@@ -1707,19 +1728,128 @@ namespace levain
 
             std::map<const Symbol*, std::string> m_closing; // the C++ names that close each owner
 
-            /** Returns what the caller closes. Making it can still throw, so that comes first. */
-            void
-            emitHandOver (const Node* node)
+            /** Whether something runs between making a result and giving it to the caller. */
+            bool
+            keepsResult () const
             {
-                const Node* result = node->firstChild;
+                return !m_isReference && !m_result->is (TypeKind::Nothing) &&
+                       std::any_of (m_levels.begin (), m_levels.end (),
+                                    [] (const Level& level) { return !level.cleanup.empty (); });
+            }
+
+            static bool
+            hasReturn (const Node* node)
+            {
+                if (node->kind == NodeKind::Return)
+                {
+                    return true;
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    if (hasReturn (child))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            /** What closes an object that has no name yet, or nothing. */
+            static std::string
+            closeOf (const Type* type, const std::string& object)
+            {
+                return type->is (TypeKind::Class) && type->symbol->close != nullptr
+                           ? nameOf (type->symbol->close) + " (" + object + ");"
+                           : "";
+            }
+
+            /**
+             * Returns a value, after all that has to be cleaned up. If that ends with an error,
+             * the result is still a variable, which is freed, and closed if it has to be. Making
+             * it can throw too, so it comes before anything is handed over.
+             */
+            void
+            emitResult (const Node* node)
+            {
                 std::string name = unique ("result");
                 open ();
-                line (typeOf (result->type) + " " + name + " = " + value (result) + ";");
+                line (typeOf (m_result) + " " + name + " = " + value (node->firstChild) + ";");
                 for (const Node* owner : getHandedOver (node))
                 {
                     line (m_closing.at (owner->symbol) + ".dismiss ();");
                 }
-                line ("return " + name + ";");
+                emitLeaving (name);
+                close ();
+            }
+
+            /** Runs what is to clean up around a return, up to a block that has to end first. */
+            void
+            emitLeaving (const std::string& result)
+            {
+                std::vector<std::string> cleanups;
+                std::string slot;
+                for (auto level = m_levels.rbegin (); level != m_levels.rend () && slot.empty ();
+                     ++level)
+                {
+                    slot = level->slot;
+                    if (!level->cleanup.empty ())
+                    {
+                        cleanups.push_back (level->cleanup);
+                    }
+                }
+                std::string closing = closeOf (m_result, result);
+                bool canLose = !closing.empty () && !cleanups.empty ();
+                if (canLose)
+                {
+                    line ("try");
+                    open ();
+                }
+                for (const std::string& cleanup : cleanups)
+                {
+                    line (cleanup + ".run ();");
+                }
+                if (canLose)
+                {
+                    close ();
+                    line ("catch (...)");
+                    open ();
+                    line (closing);
+                    line ("throw;");
+                    close ();
+                }
+                if (slot.empty ())
+                {
+                    line ("return std::move (" + result + ");");
+                    return;
+                }
+                line (slot + ".emplace (std::move (" + result + "));");
+                line ("goto leave_" + slot + ";");
+            }
+
+            /**
+             * Writes a block that ends before anything around it is cleaned up: one with a context
+             * of its own, or one that catches errors, since it must not catch those of cleaning up.
+             */
+            template <class Write>
+            void
+            emitEnding (const Node* body, Write write)
+            {
+                if (!keepsResult () || !hasReturn (body))
+                {
+                    write ();
+                    return;
+                }
+                std::string slot = unique ("slot");
+                open ();
+                line ("std::optional<" + typeOf (m_result) + "> " + slot + ";");
+                m_levels.push_back (Level{"", slot});
+                write ();
+                m_levels.pop_back ();
+                line ("leave_" + slot + ":");
+                line ("if (" + slot + ".has_value ())");
+                open ();
+                emitLeaving ("(*" + slot + ")");
+                close ();
                 close ();
             }
 
@@ -1744,9 +1874,9 @@ namespace levain
                 close (");");
                 line ("try");
                 open ();
-                ++m_finallyCount;
+                m_levels.push_back (Level{cleanup, ""});
                 emitCatches (node);
-                --m_finallyCount;
+                m_levels.pop_back ();
                 close ();
                 // an exception or an error goes on after the finally block, unless that has an
                 // error
@@ -1769,6 +1899,18 @@ namespace levain
                     emitBlock (node->firstChild->firstChild);
                     return;
                 }
+                if (keepsErrors (node))
+                {
+                    emitEnding (node->firstChild, [&] { emitTryBlock (node); });
+                    return;
+                }
+                emitTryBlock (node);
+            }
+
+            void
+            emitTryBlock (const Node* node)
+            {
+                const Node* handler = node->firstChild->next;
                 line ("try");
                 open ();
                 if (keepsErrors (node))
@@ -1777,6 +1919,14 @@ namespace levain
                 }
                 emitStatements (node->firstChild->firstChild);
                 close ();
+                // a 'return' in a 'catch' is not in the block any more
+                std::string slot = m_levels.empty () ? "" : m_levels.back ().slot;
+                bool isOwn = keepsErrors (node) && !slot.empty () && hasReturn (node->firstChild) &&
+                             keepsResult ();
+                if (isOwn)
+                {
+                    m_levels.pop_back ();
+                }
                 for (; handler != nullptr && handler->kind == NodeKind::Catch;
                      handler = handler->next)
                 {
@@ -1794,6 +1944,10 @@ namespace levain
                     emitReach (handler, CoveragePoint::Statement);
                     emitStatements (exception->next->firstChild);
                     close ();
+                }
+                if (isOwn)
+                {
+                    m_levels.push_back (Level{"", slot});
                 }
             }
 
@@ -1830,6 +1984,18 @@ namespace levain
                         context = mark;
                     }
                 }
+                if (context != nullptr)
+                {
+                    emitEnding (node, [&] { emitContextBlock (node, context); });
+                    return;
+                }
+                emitContextBlock (node, nullptr);
+            }
+
+            void
+            emitContextBlock (const Node* node, const Node* context)
+            {
+                const Node* annotations = node->firstChild;
                 open ();
                 if (context != nullptr)
                 {
@@ -2565,7 +2731,8 @@ namespace levain
                 }
                 if (name == "copy" || name == "promote")
                 {
-                    return "lv::copy (" + context (node->context) + ", " + value (first) + ")";
+                    return "lv::copyAt (" + lineOf (node) + ", " + context (node->context) + ", " +
+                           value (first) + ")";
                 }
                 if (name == "slice")
                 {

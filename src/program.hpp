@@ -123,6 +123,8 @@ namespace levain
         std::set<const Symbol*> resultOrigins; // the parameters whose memory the result can use
         bool looksAround = false; // its result depends on more than its arguments
         bool mayNotEnd = false;
+        /** Whether it calls a function of another object that an error can have left broken. */
+        bool needsWhole = false;
         /**
          * What it returns, if it does nothing else and that is simple, as in 'return this.balance'.
          * Only its own module knows this.
@@ -619,6 +621,9 @@ namespace levain
 
     /** Whether the code after the last statement of a 'case' is never reached. */
     bool leavesCase (const Node* body);
+
+    /** Whether a function starts with a check that no error has left its object broken. */
+    bool checksWhole (const Symbol* function);
 
     /** Whether a part of a 'try' is a 'catch' for errors, and not for an exception. */
     bool catchesErrors (const Node* handler);
