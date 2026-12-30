@@ -1,6 +1,6 @@
 # Modules, builds and libraries
 
-**Status: decided.** Steps 1 to 5 are implemented. `docs_src/` describes the language as it is. The
+**Status: decided.** Steps 1 to 7 are implemented. `docs_src/` describes the language as it is. The
 examples use the syntax of [syntax.md](syntax.md).
 
 It covers modules, the build tool with its database, dependencies, and compiled libraries, also from
@@ -493,9 +493,8 @@ order.
 
 ## 5. The database
 
-`build/levain.db`, made by every check and every question. A build does not make it, since it does not read
-the tests. It is only a cache: deleting it loses time and nothing
-else, and it is never committed.
+`build/levain.db`, filled by every check and every question. A build only keeps its proofs there, since it does
+not read the tests. It is only a cache: deleting it loses time and nothing else, and it is never committed.
 
 | Table | What it has |
 |---|---|

@@ -115,6 +115,10 @@ class Main
     }
 }
 E2
+echo "oops" > src/Wrong.lev
+"$levain" check > "$work/output" 2>&1 && fail "there is a mistake"
+[ -e build ] && fail "nothing is known yet, so there is nothing to keep"
+rm src/Wrong.lev
 asks 4 "the first check"
 says "src/Cart.lev:10:"
 says "it could fail with price.cents = "
@@ -124,7 +128,8 @@ cmp "$work/first" "$work/output" || fail "the kept answers are different"
 "$levain" run > "$work/output" 2>&1 || fail "the program has no mistake"
 [ -s "$work/asked" ] && fail "'run' can use what 'check' proved"
 
-change Other "class Other" "/// It counts.\nclass Other"
+{ printf '/// It counts.\n'; cat src/Other.lev; } > "$work/changed"
+cp "$work/changed" src/Other.lev
 asks 0 "a comment, and other lines"
 change Other "return n + 1" "return n + 2"
 asks 1 "a change in one class"

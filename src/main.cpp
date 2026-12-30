@@ -791,17 +791,6 @@ namespace
                 }
             }
         }
-        else if (!sources.module.empty () && (command == "check" || options.hasProofs))
-        {
-            try
-            {
-                database = openDatabase (sources.directory);
-            }
-            catch (const std::exception& error)
-            {
-                std::cerr << "levain: note: " << error.what () << '\n';
-            }
-        }
 
         levain::Program program (pointers, sources.module, sources.dependencies,
                                  sources.testDependencies);
@@ -823,6 +812,18 @@ namespace
         if (report (program.diagnostics) != 0)
         {
             return 1;
+        }
+        if (command != "query" && !sources.module.empty () &&
+            (command == "check" || options.hasProofs))
+        {
+            try
+            {
+                database = openDatabase (sources.directory);
+            }
+            catch (const std::exception& error)
+            {
+                std::cerr << "levain: note: " << error.what () << '\n';
+            }
         }
         if (options.hasProofs)
         {
