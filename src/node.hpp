@@ -48,6 +48,8 @@ namespace levain
 
     /** The name of the function that has the invariants of a class. Nobody can write it. */
     inline constexpr std::string_view INVARIANT_NAME = "invariant";
+    /** The function that makes the object of a singleton. */
+    inline constexpr std::string_view INSTANCE_NAME = "getInstance";
 
     class SyntaxTree;
     struct Instance;

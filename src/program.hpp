@@ -212,7 +212,9 @@ namespace levain
         bool isElement = false;
         /** The functions of interfaces that call this one, if only the interface is known. */
         std::vector<Symbol*> callers;
-        bool isSingleton = false;    // it makes the one object of the whole program
+        /** A class that has one object in the whole program, or its 'getInstance', which makes it.
+         */
+        bool isSingleton = false;
         Symbol* singleton = nullptr; // the variable for that object
         /** The singletons that it uses, also through other functions. */
         std::set<const Symbol*, ByName> singletons;

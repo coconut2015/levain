@@ -1,40 +1,87 @@
-class Wrong
+/// A singleton gets its object from a function that everybody knows.
+@singleton
+class OfObject
 {
     const int64 value
 
-    @singleton
-    const Wrong& ofObject () const
+    const OfObject& getInstance () const
     {
-        return Wrong (value: 1)
+        return OfObject (value: 1)
     }
+}
 
-    @singleton
-    static const Wrong& withParameter (const int64 value)
+@singleton
+class WithParameter
+{
+    const int64 value
+
+    static const WithParameter& getInstance (const int64 value)
     {
-        return Wrong (value: value)
+        return WithParameter (value: value)
     }
+}
 
-    @singleton
-    static Wrong asCopy ()
+@singleton
+class AsCopy
+{
+    const int64 value
+
+    static AsCopy getInstance ()
     {
-        return Wrong (value: 1)
+        return AsCopy (value: 1)
     }
+}
 
-    @singleton
-    static const int64& number ()
+@singleton
+class OfNumber
+{
+    const int64 value
+
+    static const int64& getInstance ()
     {
         return 1
     }
+}
 
-    @singleton
-    static const Wrong& promising ()
+@singleton
+class OfOther
+{
+    const int64 value
+
+    static const AsCopy& getInstance ()
+    {
+        return AsCopy (value: 1)
+    }
+}
+
+@singleton
+class Promising
+{
+    const int64 value
+
+    static const Promising& getInstance ()
         ensures result.value == 1
     {
-        return Wrong (value: 1)
+        return Promising (value: 1)
     }
+}
 
-    @singleton
-    static void nothing ()
+@singleton
+class Nothing
+{
+    const int64 value
+
+    static void getInstance ()
     {
+    }
+}
+
+class Unmarked
+{
+    const int64 value
+
+    static const Unmarked& getInstance ()
+    {
+        return Unmarked (value: 1)
     }
 }

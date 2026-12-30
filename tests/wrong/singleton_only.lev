@@ -1,0 +1,46 @@
+/// There is one object of a singleton, and no other way to get another one.
+@singleton
+class Log
+{
+    int64 lines
+
+    static Log& getInstance ()
+    {
+        return Log (lines: 0)
+    }
+
+    static Log another ()
+    {
+        return Log (lines: 1)
+    }
+
+    void add ()
+    {
+        this.lines += 1
+    }
+}
+
+template <T>
+@singleton
+class Registry
+{
+    int64 count
+
+    static Registry<T>& getInstance ()
+    {
+        return Registry<T> (count: 0)
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        Log.getInstance ().add ()
+        const Log second = Log (lines: 2)
+        const Log copied = copy (Log.getInstance ())
+        const Registry<int64> numbers = Registry<int64> (count: 1)
+        Registry<bool>.getInstance ().count += 1
+        print (second.lines, copied.lines, numbers.count)
+    }
+}

@@ -1,3 +1,4 @@
+@singleton
 class Names
 {
     String[] all
@@ -12,8 +13,7 @@ class Names
         this.all.clear ()
     }
 
-    @singleton
-    static Names& get ()
+    static Names& getInstance ()
     {
         return Names (all: [])
     }
@@ -67,8 +67,8 @@ class Main
             names.clear ()
             shape.change ()
         }
-        Names.get ().add ("c")
-        Names.get ().clear ()
+        Names.getInstance ().add ("c")
+        Names.getInstance ().clear ()
         Keeper keeper = Keeper (names: &names)
         keeper.add ("a")
     }

@@ -1,10 +1,10 @@
-singletons.lev:41:25: error: 'Log.getFixed ()' cannot change, since it is 'const'
-singletons.lev:42:25: error: this value can be released before the singleton 'Log.getLog ()'; use 'promote' to keep it
-singletons.lev:43:37: error: this value can be released before the singleton 'Log.getLog ()'; use 'promote' to keep it
-singletons.lev:44:32: error: this value can be released before the singleton 'Log.getLog ()'; use 'promote' to keep it
-singletons.lev:45:45: error: 'Log.getLog ()' can change, so another name for its elements is not allowed; use 'copy'
-singletons.lev:46:32: error: 'Singletons.change' can change this, so write '&' in front of it
-singletons.lev:47:33: error: 'Log.getFixed ()' cannot change, since it is 'const'
-singletons.lev:49:23: error: this copies an object, so write 'copy (...)'
-singletons.lev:51:20: error: 'Log.getLog' takes 0 arguments, not 1
-singletons.lev:55:27: error: 'Log.getLog ()' cannot change in a loop over it
+singletons.lev:45:30: error: 'Fixed.getInstance ()' cannot change, since it is 'const'
+singletons.lev:46:30: error: 'Log' is a singleton, so only its 'getInstance' makes one; use 'Log.getInstance ()'
+singletons.lev:47:42: error: this value can be released before the singleton 'Log.getInstance ()'; use 'promote' to keep it
+singletons.lev:48:37: error: this value can be released before the singleton 'Log.getInstance ()'; use 'promote' to keep it
+singletons.lev:49:50: error: 'Log.getInstance ()' can change, so another name for its elements is not allowed; use 'copy'
+singletons.lev:50:32: error: 'Singletons.change' can change this, so write '&' in front of it
+singletons.lev:51:30: error: 'Fixed.getInstance ()' cannot change, since it is 'const'
+singletons.lev:52:23: error: this copies an object, so write 'copy (...)'
+singletons.lev:54:20: error: 'Log.getInstance' takes 0 arguments, not 1
+singletons.lev:58:32: error: 'Log.getInstance ()' cannot change in a loop over it

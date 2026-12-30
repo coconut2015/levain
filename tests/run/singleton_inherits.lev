@@ -1,0 +1,67 @@
+/// A singleton can inherit from another class and have interfaces. Its own fields are shared by all.
+interface Named
+{
+    const String getName () const
+        never throws
+}
+
+class Base
+{
+    int64 changes
+
+    virtual const int64 count () const
+        never throws
+    {
+        return this.changes
+    }
+
+    void change ()
+    {
+        this.changes += 1
+    }
+}
+
+class Part
+{
+    int64 value
+}
+
+@singleton
+class Log : Base, Named
+{
+    Part part
+
+    static Log& getInstance ()
+    {
+        return Log (changes: 5, part: Part (value: 1))
+    }
+
+    override const int64 count () const
+        never throws
+    {
+        return this.changes * 10
+    }
+
+    const String getName () const
+    {
+        return "log"
+    }
+}
+
+class Main
+{
+    static const String nameOf (const Named named)
+    {
+        return named.getName ()
+    }
+
+    static void main ()
+    {
+        Log.getInstance ().change ()
+        Log.getInstance ().part.value += 1
+        print (Log.getInstance ().count (), Main.nameOf (Log.getInstance ()))
+        Part mine = copy (Log.getInstance ().part)
+        mine.value += 5
+        print (Log.getInstance ().part.value, mine.value)
+    }
+}

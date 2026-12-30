@@ -59,13 +59,13 @@ class List : Node
     }
 }
 
+@singleton
 class Keeper
 {
     Node current
     Node[] all
 
-    @singleton
-    static Keeper& get ()
+    static Keeper& getInstance ()
     {
         return Keeper (current: Leaf (value: 1, few: []), all: [])
     }
@@ -120,10 +120,10 @@ class Main
         print (nodes[1].getNumbers ().length)
         const Node[][] deep = [copy (nodes), copy (nodes.slice (from: 0, to: 1))]
         print (deep.length)
-        Keeper.get ().current = promote (nodes[0])
-        Keeper.get ().all.append (promote (node))
-        print (Keeper.get ().current.describe ())
-        print (Keeper.get ().all[0].value)
+        Keeper.getInstance ().current = promote (nodes[0])
+        Keeper.getInstance ().all.append (promote (node))
+        print (Keeper.getInstance ().current.describe ())
+        print (Keeper.getInstance ().all[0].value)
         for (Node& each in nodes)
         {
             each.value += 100

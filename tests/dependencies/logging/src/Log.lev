@@ -1,9 +1,9 @@
+@singleton
 public class Log
 {
     int64 count
 
-    @singleton
-    public static Log& getLog ()
+    public static Log& getInstance ()
     {
         return Log (count: 0)
     }

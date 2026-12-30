@@ -2,16 +2,22 @@ import system:Closeable
 
 // What the 'close' at the end of a block changes is not known after it, though nobody wrote the call.
 
+@singleton
 class Counter
 {
     int64 count
     int64 other
 
-    @singleton
-    static Counter& getCounter ()
+    static Counter& getInstance ()
     {
         return Counter (count: 0, other: 0)
     }
+}
+
+class Amount
+{
+    int64 count
+    const int64 other
 }
 
 @implements (Closeable)
@@ -30,7 +36,7 @@ class Door
     {
         this.isOpen = false
         this.marks = 7
-        Counter.getCounter ().count = 100
+        Counter.getInstance ().count = 100
     }
 }
 
@@ -38,7 +44,7 @@ class Door
 @implements (Closeable)
 class Marker
 {
-    Counter& counter
+    Amount& counter
 
     const bool isClosed () const
     {
@@ -64,17 +70,17 @@ class Main
 
     static void changeSingleton ()
     {
-        Counter.getCounter ().count = 1
-        Counter.getCounter ().other = 1
+        Counter.getInstance ().count = 1
+        Counter.getInstance ().other = 1
         {
             const Door door = Door (marks: 1, isOpen: true)
             print (door.marks)
-            check (Counter.getCounter ().count == 1) // proved
+            check (Counter.getInstance ().count == 1) // proved
         }
-        check (Counter.getCounter ().count == 1) // wrong, it is 100
+        check (Counter.getInstance ().count == 1) // wrong, it is 100
     }
 
-    static void changeParameter (Counter counter)
+    static void changeParameter (Amount counter)
         ensures counter.count == 3 // wrong, it is -5
     {
         counter.count = 3
@@ -101,7 +107,7 @@ class Main
     {
         Main.stayOpen ()
         Main.changeSingleton ()
-        Counter counter = Counter (count: 0, other: 0)
+        Amount counter = Amount (count: 0, other: 0)
         Main.changeParameter (&counter)
         check (counter.count == 3) // proved, since the function checks it before it returns
         const int64 before = Main.returnBefore ()

@@ -13,12 +13,6 @@ class Door
         return Door (name: name, isOpen: true)
     }
 
-    @singleton
-    static Door& getShared ()
-    {
-        return Door.open ("shared")
-    }
-
     static Door again (const Door door)
     {
         return door
@@ -31,6 +25,33 @@ class Door
 
     void close ()
         ensures old (this).name == this.name
+    {
+        this.isOpen = false
+    }
+
+    void reopen ()
+    {
+        this.isOpen = true
+    }
+}
+
+@implements (Closeable)
+@singleton
+class Gate
+{
+    bool isOpen
+
+    static Gate& getInstance ()
+    {
+        return Gate (isOpen: true)
+    }
+
+    const bool isClosed () const
+    {
+        return not this.isOpen
+    }
+
+    void close ()
     {
         this.isOpen = false
     }
@@ -121,9 +142,9 @@ class Main
 
     static void main ()
     {
-        const Door shared = Door.getShared ()
+        const Gate shared = Gate.getInstance ()
         print (shared.isClosed ())
-        Door.getShared ().reopen ()
+        Gate.getInstance ().reopen ()
         print (Main.getNames (true).length)
         Main.handOver (false)
     }

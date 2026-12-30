@@ -2349,9 +2349,15 @@ namespace levain
                     {
                         checkImplements (node);
                     }
-                    else if (name == "singleton" && owner->kind == NodeKind::Function)
+                    else if (name == "singleton" && owner->kind == NodeKind::Class)
                     {
                         owner->symbol->isSingleton = true;
+                    }
+                    else if (name == "singleton" && owner->kind == NodeKind::Function)
+                    {
+                        fail (node,
+                              "'@singleton' stands before a class, whose object everybody gets "
+                              "from its 'getInstance'");
                     }
                     else if (name == "test")
                     {
@@ -2535,6 +2541,12 @@ namespace levain
                 {
                     addInterface (symbol, base, node, true);
                     return;
+                }
+                if (base->isSingleton)
+                {
+                    fail (node, "'" + base->name +
+                                    "' is a singleton, and an object of another class would be a "
+                                    "second one, so nothing inherits from it");
                 }
                 if (base->isException || symbol->isException)
                 {
@@ -3229,6 +3241,7 @@ namespace levain
                             member->isTemplate = line != nullptr;
                             (line != nullptr ? m_program.templates : m_program.functions)
                                 .push_back (member);
+                            member->isSingleton = symbol->isSingleton && name == INSTANCE_NAME;
                             member->isVirtual = node->isVirtual;
                             member->isAbstract = node->isAbstract;
                             if (!node->isStatic)
@@ -3241,6 +3254,27 @@ namespace levain
                                 checkFunctionTemplate (member, line);
                             }
                         });
+                }
+                attempt ([&] { checkSingletonClass (symbol); });
+            }
+
+            void
+            checkSingletonClass (const Symbol* symbol)
+            {
+                if (!symbol->isSingleton)
+                {
+                    return;
+                }
+                if (symbol->isException)
+                {
+                    fail (symbol->node, "each 'throw' makes an exception, so none is a singleton");
+                }
+                auto found = symbol->members.find (INSTANCE_NAME);
+                if (found == symbol->members.end () || !found->second->isSingleton)
+                {
+                    fail (symbol->node,
+                          "a singleton needs a function that makes its object: 'static " +
+                              symbol->name + "& getInstance ()'");
                 }
             }
 
@@ -3778,14 +3812,19 @@ namespace levain
                 const Node* node = function->node;
                 if (!node->isStatic || !function->parameters.empty ())
                 {
-                    fail (node, "a singleton is made by a 'static' function without parameters");
+                    fail (node, "'getInstance' of a singleton is 'static' and has no parameters");
                 }
                 if (!function->isReference)
                 {
                     fail (written == nullptr ? node : written,
                           "everybody gets the same singleton, so write '&' after its type");
                 }
-                if (!function->type->is (TypeKind::Class) || holdsReferences (function->type))
+                if (function->type != function->owner->type)
+                {
+                    fail (written, "'getInstance' gives the object of its own class, '" +
+                                       function->owner->name + "'");
+                }
+                if (holdsReferences (function->type))
                 {
                     fail (written, "a singleton is an object that does not refer to others");
                 }
@@ -3814,7 +3853,10 @@ namespace levain
                 if (function->node->isStatic)
                 {
                     fail (written, "a 'static' function has no object that it could hand out a "
-                                   "part of, so leave out '&'");
+                                   "part of, so leave out '&'" +
+                                       std::string (function->node->lexeme.text == INSTANCE_NAME
+                                                        ? ", or mark the class with '@singleton'"
+                                                        : ""));
                 }
                 if (!function->isMutable && isPlain (function->type))
                 {
@@ -7054,6 +7096,14 @@ namespace levain
                                       "' has no body; make one of a class that "
                                       "inherits from it");
                 }
+                if (found->isSingleton && !(m_function != nullptr && m_function->isSingleton &&
+                                            m_function->owner == found))
+                {
+                    fail (callee, "'" + found->name +
+                                      "' is a singleton, so only its 'getInstance' "
+                                      "makes one; use '" +
+                                      found->name + ".getInstance ()'");
+                }
                 setCallee (node, found);
                 checkArguments (node, found->fields, false);
                 return found->type;
@@ -7741,6 +7791,14 @@ namespace levain
                     {
                         fail (node, type->name + " is always copied, so '" + name +
                                         "' does nothing");
+                    }
+                    const Type* object = type->is (TypeKind::Optional) ? type->element : type;
+                    if (object->is (TypeKind::Class) && object->symbol->isSingleton)
+                    {
+                        fail (node,
+                              "'" + object->name +
+                                  "' is a singleton, so there is no second one; copy what you "
+                                  "need of it");
                     }
                     if (holdsMutableReferences (type))
                     {

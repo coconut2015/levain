@@ -57,12 +57,12 @@ class Copier
 
 // [singleton]
 @implements (Closeable)
+@singleton
 class Log
 {
     int64 lines
 
-    @singleton
-    static Log& getLog ()
+    static Log& getInstance ()
     {
         return Log (lines: 0)
     }
@@ -98,6 +98,6 @@ class Main
         // [use end]
         const Copier copier = Copier.open ()
         print (copier.isClosed ())
-        Log.getLog ().add ("done")
+        Log.getInstance ().add ("done")
     }
 }

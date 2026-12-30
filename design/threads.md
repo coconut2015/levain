@@ -193,7 +193,7 @@ says which one it is, so a program can change it later in one place, if the clas
 wait for each other's lock. `print` is allowed, although it writes to a file.
 
 **A call that gives a singleton can wait**, since another task may be making it at that moment. So it comes before the
-block: `const Settings& settings = Settings.getSettings ()`. In `lock (Statistics all in Main.getStatistics ())` it runs
+block: `const Settings& settings = Settings.getInstance ()`. In `lock (Statistics all in Shared.getInstance ().statistics)` it runs
 before the lock is taken, so that is fine.
 
 Who needs two objects takes both at once:
@@ -223,9 +223,14 @@ change, or one of the types above:**
 
 ```
 @singleton
-public static const Locked<Statistics>& getStatistics ()
+public class Shared
 {
-    return Locked<Statistics> (Statistics (requests: 0))
+    public const Locked<Statistics> statistics
+
+    public static const Shared& getInstance ()
+    {
+        return Shared (statistics: Locked<Statistics> (Statistics (requests: 0)))
+    }
 }
 ```
 

@@ -1,21 +1,21 @@
 /// None of these could ever be made.
+@singleton
 class First
 {
     const int64 value
 
-    @singleton
-    static const First& getFirst ()
+    static const First& getInstance ()
     {
-        return First (value: Second.getSecond ().value)
+        return First (value: Second.getInstance ().value)
     }
 }
 
+@singleton
 class Second
 {
     const int64 value
 
-    @singleton
-    static const Second& getSecond ()
+    static const Second& getInstance ()
     {
         return Second (value: Circle.useFirst ())
     }
@@ -25,7 +25,7 @@ class Circle
 {
     static const int64 useFirst ()
     {
-        return First.getFirst ().value
+        return First.getInstance ().value
     }
 
     static void main ()

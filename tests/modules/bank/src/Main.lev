@@ -27,7 +27,7 @@ class Main
         }
         print (Main.TWICE, Limits.LARGEST, OldLimits.LARGEST, Rates.NAME)
         print (Limits.isAllowed (10), OldLimits.isAllowed (10))
-        print (Totals.getTotals ().count)
+        print (Totals.getInstance ().count)
         const Limits now = Limits (value: 1)
         const OldLimits then = OldLimits (text: "one")
         print (now.value, then.text)

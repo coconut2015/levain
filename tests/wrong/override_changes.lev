@@ -1,9 +1,9 @@
+@singleton
 class Counter
 {
     int64 count
 
-    @singleton
-    static Counter& get ()
+    static Counter& getInstance ()
     {
         return Counter (count: 0)
     }
@@ -38,7 +38,7 @@ class Square : Shape
 {
     override const int64 getArea () const
     {
-        Counter.get ().count = 1
+        Counter.getInstance ().count = 1
         return this.width
     }
 }

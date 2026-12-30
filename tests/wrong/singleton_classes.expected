@@ -1,0 +1,4 @@
+singleton_classes.lev:3:7: error: a singleton needs a function that makes its object: 'static Without& getInstance ()'
+singleton_classes.lev:14:7: error: a singleton needs a function that makes its object: 'static AsField& getInstance ()'
+singleton_classes.lev:21:7: error: each 'throw' makes an exception, so none is a singleton
+singleton_classes.lev:35:6: error: '@singleton' stands before a class, whose object everybody gets from its 'getInstance'

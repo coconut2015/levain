@@ -4,12 +4,12 @@ class Problem
 {
 }
 
+@singleton
 class Counter
 {
     int64 count
 
-    @singleton
-    static Counter& getCounter ()
+    static Counter& getInstance ()
     {
         return Counter (count: 0)
     }
@@ -26,7 +26,7 @@ class Tests
     {
         check (1 + 1 == 2)
         print ("the program")
-        check (Counter.getCounter ().count == 1)
+        check (Counter.getInstance ().count == 1)
         print ("never")
     }
 
@@ -43,7 +43,7 @@ class Tests
     @test
     static void wrong ()
     {
-        const Counter counter = Counter (count: 3)
+        const Amount counter = Amount (count: 3)
         check (counter.count == 4 or
                counter.count > 5)
     }
@@ -77,15 +77,15 @@ class Tests
     @test
     static void firstCount ()
     {
-        Counter.getCounter ().add ()
-        check (Counter.getCounter ().count == 1)
+        Counter.getInstance ().add ()
+        check (Counter.getInstance ().count == 1)
     }
 
     @test
     static void secondCount ()
     {
-        Counter.getCounter ().add ()
-        check (Counter.getCounter ().count == 1)
+        Counter.getInstance ().add ()
+        check (Counter.getInstance ().count == 1)
     }
 
     static const int64 deep (const int64 n)
@@ -122,4 +122,9 @@ class Tests
     {
         check (not false)
     }
+}
+
+class Amount
+{
+    const int64 count
 }

@@ -1,6 +1,1 @@
-kept_memory.lev:28:14: error: 'Names.add' can keep memory of this context in this object, which belongs to somebody else
-kept_memory.lev:54:28: error: 'Main.through' can keep memory of this context in 'names', which is there for longer; call it after the '@context' block
-kept_memory.lev:65:13: error: 'Names.add' can keep memory of this context in 'names', which is there for longer; call it after the '@context' block
-kept_memory.lev:66:28: error: 'Main.through' can keep memory of this context in 'names', which is there for longer; call it after the '@context' block
-kept_memory.lev:68:13: error: 'Shape.change' can keep memory of this context in 'shape', which is there for longer; call it after the '@context' block
-kept_memory.lev:70:15: error: 'Names.add' can keep memory of this context in the singleton 'Names.get ()', which is there for longer
+kept_memory.lev:60:23: error: 'Names' is a singleton, so only its 'getInstance' makes one; use 'Names.getInstance ()'

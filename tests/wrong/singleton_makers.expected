@@ -1,6 +1,8 @@
-singleton_makers.lev:6:18: error: a singleton is made by a 'static' function without parameters
-singleton_makers.lev:12:25: error: a singleton is made by a 'static' function without parameters
-singleton_makers.lev:18:12: error: everybody gets the same singleton, so write '&' after its type
-singleton_makers.lev:24:18: error: a singleton is an object that does not refer to others
-singleton_makers.lev:31:9: error: a condition for a singleton is not supported yet
-singleton_makers.lev:37:17: error: everybody gets the same singleton, so write '&' after its type
+singleton_makers.lev:7:21: error: 'getInstance' of a singleton is 'static' and has no parameters
+singleton_makers.lev:18:33: error: 'getInstance' of a singleton is 'static' and has no parameters
+singleton_makers.lev:29:12: error: everybody gets the same singleton, so write '&' after its type
+singleton_makers.lev:40:18: error: 'getInstance' gives the object of its own class, 'OfNumber'
+singleton_makers.lev:51:18: error: 'getInstance' gives the object of its own class, 'OfOther'
+singleton_makers.lev:63:9: error: a condition for a singleton is not supported yet
+singleton_makers.lev:74:17: error: everybody gets the same singleton, so write '&' after its type
+singleton_makers.lev:83:18: error: a 'static' function has no object that it could hand out a part of, so leave out '&', or mark the class with '@singleton'

@@ -1,1 +1,1 @@
-shared_singleton.lev:18:16: error: a singleton that can change needs arrays of its own; use 'copy'
+shared_singleton.lev:20:16: error: a singleton that can change needs arrays of its own; use 'copy'

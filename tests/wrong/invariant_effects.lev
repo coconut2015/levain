@@ -1,10 +1,10 @@
 /// What an invariant calls cannot do anything either, nor look at anything else.
+@singleton
 class Limits
 {
     const int64 most
 
-    @singleton
-    static const Limits& get ()
+    static const Limits& getInstance ()
     {
         return Limits (1)
     }
@@ -15,7 +15,7 @@ class One
     const int64 size
     const String name
 
-    invariant this.size < Limits.get ().most
+    invariant this.size < Limits.getInstance ().most
 
     invariant String.concat (this.name, "x") == "ax"
 

@@ -1,4 +1,4 @@
-singleton_changes.lev:35:21: error: making this singleton changes 'A.getA ()', and its first use can be anywhere; change it in a function of its own
-singleton_changes.lev:42:21: error: making this singleton changes 'A.getA ()', and its first use can be anywhere; change it in a function of its own
-singleton_changes.lev:49:21: error: making this singleton changes 'A.getA ()', and its first use can be anywhere; change it in a function of its own
-singleton_changes.lev:56:21: error: making this singleton changes 'A.getA ()', and its first use can be anywhere; change it in a function of its own
+singleton_changes.lev:38:26: error: making this singleton changes 'A.getInstance ()', and its first use can be anywhere; change it in a function of its own
+singleton_changes.lev:50:31: error: making this singleton changes 'A.getInstance ()', and its first use can be anywhere; change it in a function of its own
+singleton_changes.lev:62:30: error: making this singleton changes 'A.getInstance ()', and its first use can be anywhere; change it in a function of its own
+singleton_changes.lev:74:32: error: making this singleton changes 'A.getInstance ()', and its first use can be anywhere; change it in a function of its own

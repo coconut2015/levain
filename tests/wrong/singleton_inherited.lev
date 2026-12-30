@@ -1,0 +1,26 @@
+/// An object of the other class would be a second one. A singleton itself can inherit.
+class Base
+{
+    virtual void add () = 0
+}
+
+@singleton
+class Log : Base
+{
+    int64 lines
+
+    static Log& getInstance ()
+    {
+        return Log (lines: 0)
+    }
+
+    override void add ()
+    {
+        this.lines += 1
+    }
+}
+
+class FileLog : Log
+{
+    const String name
+}

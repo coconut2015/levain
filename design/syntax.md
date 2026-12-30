@@ -588,16 +588,16 @@ public class File : Closeable
 
 ### Singletons
 
-**Decided:** a function marked `@singleton` gives the one object of the whole program. It is made by the first call, and
-how that is set up is the work of the compiler:
+**Decided:** a class marked `@singleton` has one object in the whole program, and everybody gets it from `getInstance`. It
+is made by the first call, and how that is set up is the work of the compiler:
 
 ```
+@singleton
 public class Global
 {
     int64 requests
 
-    @singleton
-    public static Global& getGlobal ()
+    public static Global& getInstance ()
     {
         return Global (requests: 0)
     }
@@ -605,6 +605,15 @@ public class Global
 ```
 
 The body runs once. Each later call gives the same object without running it.
+
+**Decided: there is no other object of the class.**
+
+- The mark belongs to the class and not to a function. The function always has the name `getInstance`, so whoever reads a
+  call knows what it is.
+- Only `getInstance` can write `Global (...)`, and `copy` of the object is an error. Its fields can be copied.
+- Nothing inherits from the class, since an object of the other class would be a second one. So what an object of the class
+  can do is always known. The class itself can inherit, and can have interfaces.
+- To share an object of another class, such as one from a library, a singleton has it as a field.
 
 **Decided: it is global.** There is one object for the whole program, and not one for each thread, task or `@context`. If
 several threads make the first call at once, one of them makes the object and the others wait for it.
@@ -648,7 +657,7 @@ It is an error if a `close ()` uses its own singleton, or two of them use each o
 - **It is a `static` function without parameters**, since only the first call would use them. Its result is a `Global&`,
   or a `const Global&` if nobody can change the object.
 - **It is a hidden parameter of each function that uses it**, also through other functions. The compiler finds them, as
-  it finds what a function changes. So `const int64 count = Global.getGlobal ().requests` is a copy, and a name for a part
+  it finds what a function changes. So `const int64 count = Global.getInstance ().requests` is a copy, and a name for a part
   of the object cannot be used after a call that changes it. Without this rule, two calls would give two names for one
   object that changes, and the proofs would be wrong.
 - `levain facts` shows which functions use and which change it. That keeps a global variable visible in a review.
@@ -657,7 +666,7 @@ It is an error if a `close ()` uses its own singleton, or two of them use each o
   contracts of others cannot use a singleton: a contract can be left out of a build, and then the object would be made
   at another moment.
 - **One that can change cannot throw while it is made.** Its uses are parts of other statements, where nobody could
-  catch the exception. A `const` one can: `const Settings settings = try Settings.getSettings ()`.
+  catch the exception. A `const` one can: `const Settings settings = try Settings.getInstance ()`.
 - `promote` puts a text or an array into the global context when a singleton keeps it, also outside of `@context`.
 - **Making one cannot change another one.** Any use can be the first, also in the middle of an expression, where nobody
   would expect a change of something else. It can look at others. A function of its own can fill a list of others.
