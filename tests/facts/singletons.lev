@@ -1,11 +1,11 @@
 /// Whoever calls a function can see which singletons it uses and changes.
+@singleton
 class Counter
 {
     int64 count
     int64[] values
 
-    @singleton
-    static Counter& getCounter ()
+    static Counter& getInstance ()
     {
         return Counter (count: 0, values: [])
     }
@@ -15,13 +15,13 @@ class Singletons
 {
     static void change ()
     {
-        Counter.getCounter ().count += 1
-        Counter.getCounter ().values.append (1)
+        Counter.getInstance ().count += 1
+        Counter.getInstance ().values.append (1)
     }
 
     static const int64 read ()
     {
-        return Counter.getCounter ().count
+        return Counter.getInstance ().count
     }
 
     static const int64 throughOthers ()

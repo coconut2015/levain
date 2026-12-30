@@ -9,13 +9,13 @@ class Failure
 }
 
 /// Its objects have memory of their own.
+@singleton
 class Database : Closeable
 {
     int64 queries
     bool isOpen
 
-    @singleton
-    static Database& getDatabase ()
+    static Database& getInstance ()
     {
         return Database (queries: 0, isOpen: true)
     }
@@ -34,19 +34,19 @@ class Database : Closeable
     void close ()
     {
         this.isOpen = false
-        Log.getLog ().add ("close the database")
+        Log.getInstance ().add ("close the database")
         print ("queries", this.queries)
     }
 }
 
 @implements (Closeable)
+@singleton
 class Log
 {
     int64 lines
     bool isOpen
 
-    @singleton
-    static Log& getLog ()
+    static Log& getInstance ()
     {
         return Log (lines: 0, isOpen: true)
     }
@@ -71,12 +71,12 @@ class Log
 
 /// Nobody uses it, so it is never made and never closed.
 @implements (Closeable)
+@singleton
 class Unused
 {
     bool isOpen
 
-    @singleton
-    static const Unused& getUnused ()
+    static const Unused& getInstance ()
     {
         return Unused (true)
     }
@@ -95,14 +95,14 @@ class Unused
 
 /// It can throw, so it needs a name, which does not close it.
 @implements (Closeable)
+@singleton
 class Settings
 {
     const int64 size
 
-    @singleton
-    static const Settings& getSettings ()
+    static const Settings& getInstance ()
     {
-        if (Log.getLog ().lines > 100)
+        if (Log.getInstance ().lines > 100)
         {
             throw Failure (1)
         }
@@ -124,18 +124,18 @@ class Main
 {
     static void useUnused ()
     {
-        print (Unused.getUnused ().isClosed ())
+        print (Unused.getInstance ().isClosed ())
     }
 
     static void main ()
     {
-        if (Database.getDatabase ().queries > 0)
+        if (Database.getInstance ().queries > 0)
         {
             Main.useUnused ()
         }
-        Database.getDatabase ().run ()
-        Log.getLog ().add ("in main")
-        const Settings settings = try Settings.getSettings ()
+        Database.getInstance ().run ()
+        Log.getInstance ().add ("in main")
+        const Settings settings = try Settings.getInstance ()
         print (settings.size)
         print ("main ends with an exception")
         throw Failure (3)

@@ -1,11 +1,11 @@
 // objects of classes that inherit, in all the places where values can be
 
+@singleton
 class Counter
 {
     int64 count
 
-    @singleton
-    static Counter& get ()
+    static Counter& getInstance ()
     {
         return Counter (count: 0)
     }
@@ -48,7 +48,7 @@ class Square : Shape
 
     override void draw () const
     {
-        Counter.get ().count += 1
+        Counter.getInstance ().count += 1
         print (this.name)
     }
 
@@ -116,7 +116,7 @@ class Main
         {
             Main.show (Main.find (i))
         }
-        print (Counter.get ().count)
+        print (Counter.getInstance ().count)
         Room room = Room (first: copy (square), second: null, name: "room")
         room.second = copy (square)
         Room other = copy (room)

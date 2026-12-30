@@ -4,30 +4,30 @@ class NotReady
 {
 }
 
+@singleton
 class Tries
 {
     int64 count
 
-    @singleton
-    static Tries& getTries ()
+    static Tries& getInstance ()
     {
         return Tries (count: 0)
     }
 }
 
+@singleton
 class Connection
 {
     const int64 number
 
-    @singleton
-    static const Connection& getConnection ()
+    static const Connection& getInstance ()
         throws only NotReady
     {
-        if (Tries.getTries ().count < 3)
+        if (Tries.getInstance ().count < 3)
         {
             throw NotReady ()
         }
-        return Connection (number: Tries.getTries ().count)
+        return Connection (number: Tries.getInstance ().count)
     }
 }
 
@@ -37,18 +37,18 @@ class SingletonException
     {
         for (int64 i = 0; i < 4; ++i)
         {
-            Tries.getTries ().count += 1
+            Tries.getInstance ().count += 1
             try
             {
-                const Connection connection = Connection.getConnection ()
+                const Connection connection = Connection.getInstance ()
                 print ("connected", connection.number)
             }
             catch (const NotReady exception)
             {
-                print ("not ready", Tries.getTries ().count)
+                print ("not ready", Tries.getInstance ().count)
             }
         }
-        const Connection connection = try Connection.getConnection ()
-        print (connection.number, Tries.getTries ().count)
+        const Connection connection = try Connection.getInstance ()
+        print (connection.number, Tries.getInstance ().count)
     }
 }

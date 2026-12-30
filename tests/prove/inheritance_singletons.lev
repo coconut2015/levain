@@ -1,9 +1,9 @@
+@singleton
 class Counter
 {
     int64 count
 
-    @singleton
-    static Counter& get ()
+    static Counter& getInstance ()
     {
         return Counter (count: 0)
     }
@@ -23,7 +23,7 @@ class Square : Shape
 {
     override void draw () const
     {
-        Counter.get ().count = 5
+        Counter.getInstance ().count = 5
     }
 }
 
@@ -31,9 +31,9 @@ class Main
 {
     static void look (const Shape shape)
     {
-        Counter.get ().count = 1
+        Counter.getInstance ().count = 1
         shape.draw ()
-        check (Counter.get ().count == 1)
+        check (Counter.getInstance ().count == 1)
     }
 
     static void main ()

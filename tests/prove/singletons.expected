@@ -1,7 +1,7 @@
 singletons.lev:37:9: note: not proved: this 'ensures' holds
 singletons.lev:55:9: note: not proved: this 'ensures' holds
-singletons.lev:76:44: note: not proved: the result of '+' fits into int64
-singletons.lev:96:31: note: not proved: 'Counter.add' requires this.count < 100
-singletons.lev:106:38: note: not proved: there is such an element
-singletons.lev:115:71: note: not proved: '/' does not divide by zero or overflow
+singletons.lev:76:45: note: not proved: the result of '+' fits into int64
+singletons.lev:96:32: note: not proved: 'Counter.add' requires this.count < 100
+singletons.lev:106:39: note: not proved: there is such an element
+singletons.lev:115:73: note: not proved: '/' does not divide by zero or overflow
 singletons.lev: proved 13 of 19 checks; the program makes the other 6 when it runs

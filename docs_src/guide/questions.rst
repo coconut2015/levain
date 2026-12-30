@@ -25,8 +25,8 @@ end, the answer lists them.
        void transferTo (Account to, const int64 amount)
            requires amount > 0
            throws only TooLittle
-         - changes this.balance, to.balance, bank:Totals.getTotals ().count
-         - uses the singleton bank:Totals.getTotals ()
+         - changes this.balance, to.balance, bank:Totals.getInstance ().count
+         - uses the singleton bank:Totals.getInstance ()
          - can throw bank:transfer/TooLittle, after changing nothing
          - depends on more than its arguments
          - can stop with an error: src/Account.lev:24, not proved: the result of '-' fits into int64

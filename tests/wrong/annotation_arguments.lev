@@ -4,10 +4,10 @@ class Problem
 {
 }
 
+@singleton (1)
 class Place
 {
-    @singleton (1)
-    static Place& getPlace ()
+    static Place& getInstance ()
     {
         return Place ()
     }

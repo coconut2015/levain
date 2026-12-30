@@ -89,7 +89,7 @@ files::FileSystem::readAt (lv::NativeHandle file, lv::Slice<std::uint8_t>& buffe
     ssize_t count = pread (file.asInt (), buffer.data (), buffer.length (), position);
     if (count < 0)
     {
-        throw files::IOException {errno};
+        throw files::IOException (LEVAIN_TEXT ("cannot read the file"), errno);
     }
     return count;
 }

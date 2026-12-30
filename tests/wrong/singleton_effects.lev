@@ -3,46 +3,56 @@ class Broken
 {
 }
 
+@singleton
 class A
 {
     int64 value
 
-    @singleton
-    static A& getA ()
+    static A& getInstance ()
     {
-        return A (value: B.getFine ().value)
-    }
-
-    @singleton
-    static A& getOther ()
-    {
-        if (B.getFine ().value > 0)
-        {
-            throw Broken ()
-        }
-        return A (value: 1)
+        return A (value: B.getInstance ().value)
     }
 }
 
+@singleton
+class Other
+{
+    int64 value
+
+    static Other& getInstance ()
+    {
+        if (B.getInstance ().value > 0)
+        {
+            throw Broken ()
+        }
+        return Other (value: 1)
+    }
+}
+
+@singleton
 class B
 {
     int64 value
 
-    @singleton
-    static B& getFine ()
+    static B& getInstance ()
     {
         const int64[] values = [1, 2]
         return B (value: values.length)
     }
+}
 
-    @singleton
-    static const B& getFailing ()
+@singleton
+class Failing
+{
+    const int64 value
+
+    static const Failing& getInstance ()
     {
-        if (B.getFine ().value > 0)
+        if (B.getInstance ().value > 0)
         {
             throw Broken ()
         }
-        return B (value: 1)
+        return Failing (value: 1)
     }
 }
 
@@ -50,17 +60,17 @@ class Effects
 {
     static const int64 next ()
     {
-        B.getFine ().value += 1
-        return B.getFine ().value
+        B.getInstance ().value += 1
+        return B.getInstance ().value
     }
 
     static const int64 read ()
     {
-        return B.getFine ().value
+        return B.getInstance ().value
     }
 
     static const int64 limited (const int64 x)
-        requires x < B.getFine ().value
+        requires x < B.getInstance ().value
         requires x < Effects.read ()
         ensures result == x
     {
@@ -70,17 +80,17 @@ class Effects
     @noAlloc
     static void quiet ()
     {
-        B.getFine ().value = 2
+        B.getInstance ().value = 2
     }
 
     static void main ()
     {
         print (Effects.next () + Effects.next ())
-        print (B.getFailing ().value)
-        const B failing = B.getFailing ()
+        print (Failing.getInstance ().value)
+        const Failing failing = Failing.getInstance ()
         print (failing.value, Effects.limited (1))
         Effects.quiet ()
-        A.getA ().value += 1
-        A.getOther ().value += 1
+        A.getInstance ().value += 1
+        Other.getInstance ().value += 1
     }
 }

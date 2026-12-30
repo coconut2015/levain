@@ -4,14 +4,14 @@ class Item
     int64 value
 }
 
+@singleton
 class Store
 {
     int64[] numbers
     Item[] items
     String name
 
-    @singleton
-    static Store& getStore ()
+    static Store& getInstance ()
     {
         return Store (numbers: [1], items: [Item (value: 1)], name: "store")
     }
@@ -19,7 +19,7 @@ class Store
     void addToBoth ()
     {
         this.numbers.append (1)
-        Store.getStore ().numbers.append (2)
+        Store.getInstance ().numbers.append (2)
     }
 }
 
@@ -32,14 +32,14 @@ class References
 {
     static void grow ()
     {
-        Store.getStore ().numbers.append (1)
-        Store.getStore ().items.append (Item (value: 2))
-        Store.getStore ().name = "other"
+        Store.getInstance ().numbers.append (1)
+        Store.getInstance ().items.append (Item (value: 2))
+        Store.getInstance ().name = "other"
     }
 
     static const int64 count ()
     {
-        return Store.getStore ().items.length
+        return Store.getInstance ().items.length
     }
 
     static const int64 firstAfter (const int64[] numbers)
@@ -56,30 +56,30 @@ class References
 
     static View view ()
     {
-        return View (numbers: Store.getStore ().numbers)
+        return View (numbers: Store.getInstance ().numbers)
     }
 
     static void main ()
     {
-        const View view = View (numbers: Store.getStore ().numbers)
+        const View view = View (numbers: Store.getInstance ().numbers)
         References.grow ()
         print (view.numbers.length)
 
-        for (const int64 number in Store.getStore ().numbers)
+        for (const int64 number in Store.getInstance ().numbers)
         {
             References.grow ()
             print (number)
         }
-        for (Item& item in Store.getStore ().items)
+        for (Item& item in Store.getInstance ().items)
         {
             item.value = References.count ()
         }
 
-        const int64 whole = References.firstAfter (Store.getStore ().numbers)
-        const int64[] part = Store.getStore ().numbers.slice (from: 0, to: 1)
+        const int64 whole = References.firstAfter (Store.getInstance ().numbers)
+        const int64[] part = Store.getInstance ().numbers.slice (from: 0, to: 1)
         const int64 after = References.firstAfter (part)
         print (after, whole)
-        References.change (&Store.getStore ().items[0])
-        Store.getStore ().addToBoth ()
+        References.change (&Store.getInstance ().items[0])
+        Store.getInstance ().addToBoth ()
     }
 }
