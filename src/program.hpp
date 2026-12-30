@@ -233,6 +233,8 @@ namespace levain
         std::vector<Symbol*> open;
         /** Whether values can have this interface as their type, so that it is in the C++ too. */
         bool isUsed = false;
+        /** The function with the invariants that the class has itself, or nothing. */
+        Symbol* invariant = nullptr;
         /** What closes an object of this class, if somebody has to. */
         Symbol* close = nullptr;
         /** For each function of these interfaces, also of theirs, the one of this class. */
@@ -493,6 +495,21 @@ namespace levain
 
     /** The fields of a class without those that it inherits. */
     std::vector<Symbol*> getOwnFields (const Symbol* symbol);
+
+    /** The functions with the invariants of a class: first those of its base classes. */
+    std::vector<const Symbol*> getInvariants (const Symbol* symbol);
+
+    /** Whether a function only has the invariants of its class, so that nobody wrote it. */
+    bool isInvariant (const Symbol* function);
+
+    /**
+     * Whether a function can break the invariants of its object while it runs. They hold when it
+     * starts and have to hold when it ends.
+     */
+    bool canBreakInvariant (const Symbol* function);
+
+    /** Whether a function closes its object, which has to work even after an error. */
+    bool isClosing (const Symbol* function);
 
     /** Whether a value of the type has an object in it for which isOpen () holds. */
     bool holdsOpen (const Type* type);

@@ -726,6 +726,7 @@ namespace levain
                 fail (name, "a class cannot be 'static'");
             }
             requireNoVirtual (name, modifiers);
+            collectInvariants (members);
             for (Node* member = members->firstChild; member != nullptr; member = member->next)
             {
                 if (member->kind == NodeKind::Function && !member->isStatic)
@@ -752,6 +753,46 @@ namespace levain
             result->declaredType = base;
             result->isPublic = modifiers->isPublic;
             return result;
+        }
+
+        /**
+         * Puts the invariants of a class into the contract of a function that nobody can call,
+         * since its name is a word of the language.
+         */
+        void
+        collectInvariants (Node* members)
+        {
+            Node* invariants = node (NodeKind::Contracts);
+            Node* comments = node (NodeKind::Annotations); // of all of them
+            Node* previous = nullptr;
+            for (Node* member = members->firstChild; member != nullptr;)
+            {
+                Node* next = member->next;
+                if (member->kind != NodeKind::Invariant)
+                {
+                    previous = member;
+                    member = next;
+                    continue;
+                }
+                (previous == nullptr ? members->firstChild : previous->next) = next;
+                members->lastChild = next == nullptr ? previous : members->lastChild;
+                member->next = nullptr;
+                adopt (comments, std::exchange (member->firstChild->next, nullptr));
+                member->lastChild = member->firstChild;
+                add (invariants, member);
+                member = next;
+            }
+            if (invariants->firstChild == nullptr)
+            {
+                return;
+            }
+            Lexeme name = at (invariants->firstChild->lexeme);
+            name.text = INVARIANT_NAME;
+            Node* function = node (NodeKind::Function, name,
+                                   {comments, node (NodeKind::Parameters), node (NodeKind::Result),
+                                    invariants, node (NodeKind::Block)});
+            function->isConst = true;
+            add (members, function);
         }
 
         [[cookcc::rule (other_interfaces, "")]]
@@ -920,6 +961,25 @@ namespace levain
         noMembers ()
         {
             return node (NodeKind::Block);
+        }
+
+        // what holds for each object of the class, but not while one of its functions changes it
+        [[cookcc::rule (member, "prefix modifiers INVARIANT expr NEWLINE", args = (1, 2, 3, 4))]]
+        Node*
+        classInvariant (Node* prefix, Node* modifiers, Lexeme word, Node* condition)
+        {
+            for (const Node* mark = prefix->firstChild; mark != nullptr; mark = mark->next)
+            {
+                if (mark->kind != NodeKind::Doc)
+                {
+                    fail (mark->lexeme, "an invariant has no annotations");
+                }
+            }
+            if (modifiers->isPublic || modifiers->isStatic || modifiers->isVirtual)
+            {
+                fail (word, "nothing goes in front of 'invariant'");
+            }
+            return node (NodeKind::Invariant, at (word), {condition, prefix});
         }
 
         [[cookcc::rule (member, "prefix modifiers type NAME NEWLINE", args = (1, 2, 3, 4))]]

@@ -1,0 +1,6 @@
+class Pair
+{
+    const int64 left
+
+        invariant this.left > 0
+}

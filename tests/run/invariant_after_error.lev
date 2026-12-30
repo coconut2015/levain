@@ -1,0 +1,56 @@
+/// After an error nobody can rely on an object that it left in the middle of a change.
+class Table
+{
+    int64[] values
+    int64 count
+
+    invariant this.count == this.values.length
+
+    void add (const int64 value)
+    {
+        this.count++
+        this.values.append (100 / value)
+    }
+
+    const int64 last () const
+        requires this.count > 0
+    {
+        return this.values[this.count - 1]
+    }
+
+    void failLater (const int64 value)
+    {
+        this.values.append (value)
+        this.count++
+        this.values[0] = 100 / value
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        Table whole = Table (values: [], count: 0)
+        Table broken = Table (values: [], count: 0)
+        whole.add (5)
+        broken.add (5)
+        try
+        {
+            try
+            {
+                whole.failLater (0)
+            }
+            finally
+            {
+                print ("still whole:", whole.last ())
+                broken.add (0)
+            }
+        }
+        finally
+        {
+            const Table other = copy (broken)
+            print ("the fields are there:", other.count, other.values.length)
+            print (other.last ())
+        }
+    }
+}

@@ -1,0 +1,3 @@
+invariant_effects.lev:18:34: error: a contract cannot use a singleton
+invariant_effects.lev:22:19: error: a contract cannot print
+invariant_effects.lev:20:22: error: this allocates memory, which is not allowed here

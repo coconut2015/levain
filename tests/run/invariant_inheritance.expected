@@ -1,0 +1,8 @@
+4
+4
+4 5 2
+2 3
+invariant_inheritance.lev:46: error: there is no such element: index 17, length 2
+99
+invariant_inheritance.lev:23: error: an error has left this object in the middle of a change: Base
+exit code 1

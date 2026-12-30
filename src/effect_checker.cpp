@@ -112,6 +112,13 @@ namespace levain
                             continue;
                         }
                     }
+                    if (isInvariant (function))
+                    {
+                        for (const Node* node : getContracts (function))
+                        {
+                            requireNoAllocation (node->firstChild);
+                        }
+                    }
                     Node* body = getBody (function);
                     for (Node* node = body->firstChild; node != nullptr; node = node->next)
                     {

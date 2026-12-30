@@ -930,4 +930,45 @@ E2
 "$levain" check --no-proof > "$work/output" 2>&1 || fail "the program has no mistake"
 chmod u+w .
 [ "$(id -u)" -ne 0 ] && [ -e build ] && fail "nothing should be there"
+
+# the invariants of a class, which can speak of what is not public
+mkdir -p "$work/kept/src"
+cd "$work/kept"
+cat > module.toml <<'E2'
+name = "kept"
+version = "1.0.0"
+source = ["src"]
+E2
+cat > src/Range.lev <<'E2'
+public class Range
+{
+    int64 low
+    int64 high
+
+    /// It is never empty.
+    invariant this.low < this.high
+
+    /// There are no days before the first.
+    invariant this.low >= 0
+
+    public void set (const int64 low)
+        requires low >= 0 and low < 100
+    {
+        this.low = low
+        this.high = low + 1
+    }
+}
+E2
+expect show Range.invariant --no-proof <<'E2'
+src/Range.lev:7: invariant kept:Range.invariant
+    /// It is never empty.
+    invariant this.low < this.high
+    /// There are no days before the first.
+    invariant this.low >= 0
+      - changes nothing
+E2
+expect callers Range.high --no-proof <<'E2'
+src/Range.lev:7: kept:Range.invariant reads kept:Range.high
+src/Range.lev:16: kept:Range.set changes kept:Range.high
+E2
 exit 0

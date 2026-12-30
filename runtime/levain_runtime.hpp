@@ -76,9 +76,21 @@ namespace lv
     {
     };
 
+    /** Whether an error is only an answer, and not worth a message. */
+    inline bool&
+    isQuiet ()
+    {
+        thread_local bool quiet = false;
+        return quiet;
+    }
+
     [[noreturn]] inline void
     error (Place line, const char* message, const char* detail = nullptr)
     {
+        if (isQuiet ())
+        {
+            throw Unwind ();
+        }
         std::fflush (stdout);
         std::fprintf (stderr, "%s:%d: error: %s", line.getFile (), line.line, message);
         if (detail != nullptr)
@@ -2045,6 +2057,100 @@ namespace lv
         return Finally<Action> (std::move (action));
     }
 
+    /** Checks that no error has left an object in the middle of a change. */
+    inline void
+    checkWhole (bool isBroken, Place line, const char* name)
+    {
+        if (isBroken)
+        {
+            error (line, "an error has left this object in the middle of a change", name);
+        }
+    }
+
+    /** Whether all of the checks hold. */
+    template <class Check>
+    bool
+    holds (Check check)
+    {
+        bool before = isQuiet ();
+        isQuiet () = true;
+        bool result = true;
+        try
+        {
+            check ();
+        }
+        catch (const Unwind&)
+        {
+            result = false;
+        }
+        isQuiet () = before;
+        return result;
+    }
+
+    /**
+     * Runs the body of a function that can change its object, and checks the invariants when it
+     * ends and when an exception leaves it. If an error leaves it, nobody can use an object any
+     * more whose invariants do not hold.
+     */
+    template <class Object, class Body, class AtEnd, class IfThrown, class Check>
+    decltype (auto)
+    keep (Object& object, Body body, AtEnd atEnd, IfThrown ifThrown, Check check)
+    {
+        try
+        {
+            auto run = [&] () -> decltype (auto)
+            {
+                try
+                {
+                    return body ();
+                }
+                catch (const Unwind&)
+                {
+                    throw;
+                }
+                catch (...)
+                {
+                    if (!object.isBroken) // closing one that was broken before
+                    {
+                        ifThrown ();
+                    }
+                    throw;
+                }
+            };
+            if constexpr (std::is_void_v<decltype (body ())>)
+            {
+                run ();
+                if (!object.isBroken)
+                {
+                    atEnd ();
+                }
+            }
+            else
+            {
+                decltype (auto) result = run ();
+                if (!object.isBroken)
+                {
+                    atEnd ();
+                }
+                return result;
+            }
+        }
+        catch (const Unwind&)
+        {
+            object.isBroken = object.isBroken || !holds (check);
+            throw;
+        }
+    }
+
+    /** A new object, after a check of its invariants. */
+    template <class T, class Check>
+    T
+    whole (T value, Check check)
+    {
+        check (object (value));
+        return value;
+    }
+
     /** Writes a character in UTF-8. */
     inline void
     writeCharacter (char32_t c, std::FILE* file)
@@ -2176,6 +2282,10 @@ namespace lv
     {
         if (!condition)
         {
+            if (isQuiet ())
+            {
+                throw Unwind ();
+            }
             std::fflush (stdout);
             std::fprintf (stderr,
                           "%s:%d: error: this does not hold: %s\n    left:  ", line.getFile (),

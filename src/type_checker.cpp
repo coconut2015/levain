@@ -2587,6 +2587,10 @@ namespace levain
                 std::string name (node->lexeme.text);
                 bool isFunction = node->kind == NodeKind::Function;
                 Symbol* other = findInherited (owner->base, name);
+                if (name == INVARIANT_NAME)
+                {
+                    return; // each class has its own, and all of them hold
+                }
                 if (node->isOverride)
                 {
                     if (other == nullptr)
@@ -3212,6 +3216,10 @@ namespace levain
                                 return;
                             }
                             Symbol* member = addMember (symbol, node);
+                            if (name == INVARIANT_NAME)
+                            {
+                                symbol->invariant = member;
+                            }
                             if (node->instance != nullptr && node->instance->symbol == nullptr)
                             {
                                 const_cast<Instance*> (node->instance)->symbol = member;
@@ -3849,6 +3857,18 @@ namespace levain
                     attempt ([&] { checkContract (node); });
                     m_inContract = false;
                 }
+                if (isInvariant (function))
+                {
+                    for (const Node* node = contracts->firstChild; node != nullptr;
+                         node = node->next)
+                    {
+                        if (node->firstChild->type != nullptr) // others are reported already
+                        {
+                            attempt ([&] { checkClassInvariants (node); });
+                        }
+                    }
+                    return;
+                }
                 if (function->isAbstract)
                 {
                     return;
@@ -3859,6 +3879,10 @@ namespace levain
                 Node* written = closing.empty () ? body : body->firstChild->firstChild;
                 bool ends = checkBlock (written, written->firstChild);
                 checkClosing (closing);
+                if (canBreakInvariant (function))
+                {
+                    markWholeObjects (body);
+                }
                 // a statement with a mistake may be the one that returns
                 if (!ends && function->type != m_nothing &&
                     m_program.diagnostics.size () == mistakes)
@@ -3869,6 +3893,168 @@ namespace levain
                 if (m_program.diagnostics.size () == mistakes)
                 {
                     requireConst (function);
+                }
+            }
+
+            ////////////////////////////////////////////////////////////////////
+            // Invariants of classes
+            ////////////////////////////////////////////////////////////////////
+
+            /**
+             * The fields that the invariants of each class read, and whether they read more of them
+             * than the length. Changing an element does not matter to those that do not.
+             */
+            std::map<const Symbol*, std::map<std::string_view, bool>> m_guarded;
+
+            static bool
+            isThis (const Node* node)
+            {
+                return node->kind == NodeKind::Name && node->lexeme.text == "this";
+            }
+
+            /**
+             * Checks that an invariant is only about the object itself. Whatever else it could read
+             * would change without anybody looking at the invariant.
+             */
+            void
+            checkClassInvariants (const Node* node)
+            {
+                if (isThis (node))
+                {
+                    fail (node, "an invariant is what the functions of the object rely on, so it "
+                                "can only read the fields of 'this'");
+                }
+                if (node->kind == NodeKind::Member && node->firstChild->type != nullptr &&
+                    getField (node) != nullptr)
+                {
+                    const Symbol* field = getField (node);
+                    if (field->isReference)
+                    {
+                        fail (node, "'" + field->name +
+                                        "' refers to somebody else's object, which can change at "
+                                        "any time, so no invariant can be about it");
+                    }
+                    if (isThis (node->firstChild))
+                    {
+                        const Symbol* base = m_class->base;
+                        if (field->isMutable && base != nullptr &&
+                            base->findField (field->name) != nullptr)
+                        {
+                            fail (node, "the functions of '" + base->name + "' can change '" +
+                                            field->name +
+                                            "' and do not know this invariant, so it has to be "
+                                            "there");
+                        }
+                        return;
+                    }
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    checkClassInvariants (child);
+                }
+            }
+
+            static void
+            collectGuarded (const Node* node, std::map<std::string_view, bool>& fields)
+            {
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    if (child->kind == NodeKind::Member && isThis (child->firstChild))
+                    {
+                        bool isLength =
+                            node->kind == NodeKind::Member &&
+                            (node->lexeme.text == "length" || node->lexeme.text == "maxLength");
+                        bool& isMore = fields[child->lexeme.text];
+                        isMore = isMore || !isLength;
+                    }
+                    collectGuarded (child, fields);
+                }
+            }
+
+            /** The fields on the way to a place that invariants read. */
+            std::vector<const Node*>
+            findGuarded (const Node* place)
+            {
+                std::vector<const Node*> found;
+                const Node* part = nullptr; // of what 'node' is
+                for (const Node* node = place; node != nullptr;)
+                {
+                    bool isElement = part != nullptr && part->kind == NodeKind::Index;
+                    if (node->kind == NodeKind::Member && node->firstChild->type != nullptr &&
+                        node->firstChild->type->is (TypeKind::Class) &&
+                        isGuarded (node->firstChild->type->symbol, node->lexeme.text, isElement))
+                    {
+                        found.push_back (node);
+                    }
+                    part = node;
+                    node = node->kind == NodeKind::Member || node->kind == NodeKind::Index ||
+                                   node->kind == NodeKind::TryCall
+                               ? node->firstChild
+                           : isReferenceCall (node) ? node->firstChild->next
+                                                    : nullptr;
+                }
+                return found;
+            }
+
+            bool
+            isGuarded (const Symbol* symbol, std::string_view field, bool isElement)
+            {
+                for (const Symbol* other : getInvariants (symbol))
+                {
+                    auto [fields, isNew] = m_guarded.try_emplace (other);
+                    if (isNew)
+                    {
+                        collectGuarded (other->node, fields->second);
+                    }
+                    auto guarded = fields->second.find (field);
+                    if (guarded != fields->second.end () && (guarded->second || !isElement))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            /** Checks that only the functions of a class change what its invariants are about. */
+            void
+            requireOwnChange (const Node* place)
+            {
+                for (const Node* node : findGuarded (place))
+                {
+                    if (!isThis (node->firstChild) || m_function->enclosing != nullptr ||
+                        m_function->node->isStatic)
+                    {
+                        fail (place, "'" + node->firstChild->type->name +
+                                         "' has an invariant about '" +
+                                         std::string (node->lexeme.text) +
+                                         "', so only its own functions can change that");
+                    }
+                }
+            }
+
+            /** Checks that nobody gets a part to change of which an invariant speaks. */
+            void
+            requireNoGuarded (const Node* place)
+            {
+                for (const Node* node : findGuarded (place))
+                {
+                    fail (place, "'" + node->firstChild->type->name + "' has an invariant about '" +
+                                     std::string (node->lexeme.text) +
+                                     "', so nobody else can get it to change it");
+                }
+            }
+
+            /** Marks where a function uses its whole object, and not only a field. */
+            static void
+            markWholeObjects (Node* node)
+            {
+                for (Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    if (isThis (child) && node->kind != NodeKind::Member)
+                    {
+                        child->isWholeObject = true;
+                    }
+                    markWholeObjects (child);
                 }
             }
 
@@ -3918,7 +4104,7 @@ namespace levain
             void
             checkContract (Node* node)
             {
-                if (node->kind == NodeKind::Requires)
+                if (node->kind == NodeKind::Requires || node->kind == NodeKind::Invariant)
                 {
                     expect (node->firstChild, m_bool);
                 }
@@ -5008,6 +5194,7 @@ namespace levain
                 if (isMutable)
                 {
                     requireMutable (value);
+                    requireNoGuarded (value);
                 }
                 m_returned.emplace_back (value, root->symbol);
             }
@@ -5974,6 +6161,7 @@ namespace levain
                                      : "'" + node->symbol->name +
                                            "' cannot change, since it is 'const'");
                 }
+                requireOwnChange (place);
                 // what only tests change is still 'const' in the program
                 path.push_back (node->symbol);
                 for (const Symbol* changed : path)
@@ -7404,6 +7592,7 @@ namespace levain
                 if (field->isMutable)
                 {
                     requireMutable (value);
+                    requireNoGuarded (value);
                     requireMark (value, name);
                 }
                 else

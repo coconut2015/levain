@@ -1,0 +1,111 @@
+import system:MutableIterator
+
+class Base
+{
+    int64 low
+
+    invariant this.low >= 0
+
+    // the class that inherits is not whole when this calls 'hook'
+    void run (const int64 n)
+    {
+        this.low = n
+        this.hook ()
+        this.low = this.low + 1
+    }
+
+    virtual void hook ()
+        never throws
+    {
+        this.low++
+    }
+
+    const int64 getLow () const
+    {
+        return this.low
+    }
+}
+
+class Derived : Base
+{
+    int64[] values
+    int64 index
+
+    invariant this.index >= 0 and this.index < this.values.length
+
+    override void hook ()
+    {
+        this.index = -1
+        this.values.append (this.low)
+        this.index = 0
+    }
+
+    void breakIt (const int64 n)
+    {
+        this.index = 99
+        this.index = this.values[n]
+    }
+
+    const int64 current () const
+    {
+        return this.values[this.index]
+    }
+}
+
+class Steps : MutableIterator<int64>
+{
+    int64[] values
+    int64 position
+
+    invariant this.position >= 0 and this.position <= this.values.length
+
+    const bool hasNext () const
+    {
+        return this.position < this.values.length
+    }
+
+    int64& next ()
+    {
+        this.position++
+        return &this.values[this.position - 1]
+    }
+}
+
+class Main
+{
+    static void scoped (const Derived derived)
+    {
+        @context
+        {
+            int64[] more = [1, 2, 3]
+            more.append (4)
+            const Derived inner = Derived (low: 1, values: copy (more), index: 3)
+            print (inner.current ())
+            print (derived.getLow ())
+        }
+    }
+
+    static void main ()
+    {
+        Derived derived = Derived (low: 0, values: [5], index: 0)
+        derived.run (3)
+        Main.scoped (derived)
+        print (derived.getLow (), derived.current (), derived.values.length)
+        Base[] all = [copy (derived), Base (low: 4)]
+        for (Base& one in all)
+        {
+            one.run (1)
+        }
+        print (all[0].getLow (), all[1].getLow ())
+        try
+        {
+            derived.breakIt (17)
+        }
+        finally
+        {
+            const Derived other = copy (derived)
+            print (other.index)
+            print (other.getLow ())
+        }
+    }
+}

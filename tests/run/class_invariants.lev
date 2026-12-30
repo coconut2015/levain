@@ -1,0 +1,204 @@
+/// The invariants of a class hold for each object, but not while one of its functions changes it.
+@exception
+class TooMuch
+{
+    const int64 price
+}
+
+class Prices
+{
+    String[] names
+    int64[] prices
+
+    /// Each name has a price.
+    invariant this.names.length == this.prices.length
+
+    void add (const String name, const int64 price)
+        ensures this.names.length == old (this.names.length) + 1
+    {
+        if (price > 1000)
+        {
+            throw TooMuch (price)
+        }
+        this.names.append (name)
+        this.prices.append (price)
+    }
+
+    const int64 find (const String name) const
+    {
+        for (int64 i = 0; i < this.names.length; i++)
+        {
+            if (this.names[i] == name)
+            {
+                return this.prices[i]
+            }
+        }
+        return -1
+    }
+
+    // others get the object only when it is whole again
+    void addTwice (const String name)
+    {
+        this.names.append (name)
+        this.prices.append (1)
+        const int64 price = this.find (name)
+        this.names.append (name)
+        this.prices.append (price + 1)
+        Main.show (this)
+        const int64 sum = Main.sum ([1, 2], (const int64 i) => i * this.find (name))
+        this.prices[0] = sum
+    }
+
+    // caught before it leaves
+    void addAll (const String[] names)
+    {
+        for (const String name in names)
+        {
+            this.names.append (name)
+            try
+            {
+                throw TooMuch (2000)
+            }
+            catch (const TooMuch exception)
+            {
+                this.prices.append (exception.price)
+            }
+        }
+    }
+}
+
+template <T>
+class Stack
+{
+    T[] values
+    int64 count
+
+    invariant this.count >= 0 and this.count <= this.values.length
+
+    void push (const T value)
+    {
+        this.values.truncate (this.count)
+        this.values.append (value)
+        this.count = this.values.length
+    }
+
+    void pop ()
+        requires this.count > 0
+    {
+        this.count--
+    }
+
+    const T last () const
+        requires this.count > 0
+    {
+        return this.values[this.count - 1]
+    }
+}
+
+class Shape
+{
+    int64 width
+
+    invariant this.width >= 0
+
+    virtual void grow (const int64 by)
+        requires by >= 0 and by < 100
+        never throws
+    {
+        this.width = -1
+        this.width = by
+    }
+
+    const int64 getWidth () const
+        ensures result >= 0
+    {
+        return this.width
+    }
+}
+
+class Square : Shape
+{
+    int64 half
+
+    invariant this.half >= 5
+
+    override void grow (const int64 by)
+    {
+        this.half = 0
+        this.width = by
+        this.half = by + 5
+    }
+
+    const int64 divide (const int64 n) const
+    {
+        return n / this.half
+    }
+}
+
+/// An object in another one, whose own invariant says more about it.
+class Shop
+{
+    Prices prices
+    int64 limit
+
+    invariant this.prices.names.length <= this.limit
+
+    void sell (const String name)
+        requires this.limit < 100
+    {
+        this.limit = this.limit + 1
+        try this.prices.add (name, price: 7)
+    }
+}
+
+class Main
+{
+    static void show (const Prices prices)
+    {
+        print (prices.names.length, prices.prices.length)
+    }
+
+    static const int64 sum (const int64[] values, const int64 (const int64) get)
+    {
+        int64 total = 0
+        for (const int64 value in values)
+        {
+            total += get (value)
+        }
+        return total
+    }
+
+    static void main ()
+    {
+        Prices prices = Prices (names: [], prices: [])
+        try prices.add ("tin", price: 5)
+        try
+        {
+            prices.add ("gold", price: 5000)
+        }
+        catch (const TooMuch exception)
+        {
+            print ("too much:", exception.price)
+        }
+        Main.show (prices)
+        prices.addTwice ("iron")
+        print (prices.find ("tin"), prices.find ("iron"), prices.find ("gold"))
+        prices.addAll (["a", "b"])
+        Main.show (copy (prices))
+        Stack<String> stack = Stack<String> (values: [], count: 0)
+        stack.push ("one")
+        stack.push ("two")
+        stack.pop ()
+        print (stack.last ())
+        Shape[] shapes = [Square (width: 1, half: 5), Shape (width: 3)]
+        shapes[0].grow (7)
+        shapes[1].grow (8)
+        print (shapes[0].getWidth (), shapes[1].getWidth ())
+        Square square = Square (width: 1, half: 5)
+        square.grow (5)
+        print (square.divide (100))
+        Shop shop = Shop (prices: Prices (names: [], prices: []), limit: 0)
+        try shop.sell ("apple")
+        print (shop.prices.find ("apple"))
+    }
+}

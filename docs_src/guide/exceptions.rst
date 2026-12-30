@@ -48,6 +48,8 @@ with the exit code 1. An error in a ``finally`` block does the same:
 
    example.lev:8: error: there is no such element: index 3, length 3
 
+An error can leave an object in the middle of a change. See :ref:`invariants of a class <class-invariants>`.
+
 ``never errors`` promises that a function has none, and the compiler proves it.
 The mistakes that the compiler finds are errors too, but they show before the
 program runs, and also have a column.

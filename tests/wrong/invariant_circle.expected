@@ -1,0 +1,2 @@
+invariant_circle.lev:6:5: error: an invariant has to come to an end, and this one may need itself or run forever
+invariant_circle.lev:19:5: error: an invariant can only depend on the object, and this depends on more

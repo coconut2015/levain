@@ -1,0 +1,6 @@
+invariant_after_error.lev:25: error: division by zero
+still whole: 0
+invariant_after_error.lev:12: error: division by zero
+the fields are there: 2 1
+invariant_after_error.lev:15: error: an error has left this object in the middle of a change: Table
+exit code 1

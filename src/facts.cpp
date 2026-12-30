@@ -677,6 +677,16 @@ namespace levain
             {
                 functions.insert (called);
             }
+            bool isNew = node->kind == NodeKind::Call && node->symbol != nullptr &&
+                         node->symbol->kind == SymbolKind::Class;
+            if (isNew || node->isWholeObject)
+            {
+                for (const Symbol* invariant :
+                     getInvariants (isNew ? node->symbol : node->type->symbol))
+                {
+                    functions.insert (invariant);
+                }
+            }
             for (const Node* child = node->firstChild; child != nullptr; child = child->next)
             {
                 collectCalls (child, functions);
@@ -691,6 +701,13 @@ namespace levain
             for (const Symbol* function : program.functions)
             {
                 collectCalls (function->node, calls[function]);
+                if (canBreakInvariant (function))
+                {
+                    for (const Symbol* invariant : getInvariants (function->owner))
+                    {
+                        calls[function].insert (invariant);
+                    }
+                }
             }
             for (Symbol* function : program.functions)
             {

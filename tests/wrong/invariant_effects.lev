@@ -1,0 +1,29 @@
+/// What an invariant calls cannot do anything either, nor look at anything else.
+class Limits
+{
+    const int64 most
+
+    @singleton
+    static const Limits& get ()
+    {
+        return Limits (1)
+    }
+}
+
+class One
+{
+    const int64 size
+    const String name
+
+    invariant this.size < Limits.get ().most
+
+    invariant String.concat (this.name, "x") == "ax"
+
+    invariant One.isGood (this.size)
+
+    static const bool isGood (const int64 size)
+    {
+        print (size)
+        return true
+    }
+}

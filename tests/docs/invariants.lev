@@ -1,0 +1,45 @@
+@exception
+class TooMuch
+{
+}
+
+class Prices
+{
+    String[] names
+    int64[] prices
+
+    /// Each name has a price.
+    invariant this.names.length == this.prices.length
+
+    void add (const String name, const int64 price)
+    {
+        if (price > 1000)
+        {
+            throw TooMuch ()
+        }
+        this.names.append (name)
+        this.prices.append (price)
+    }
+
+    const int64 find (const String name) const
+    {
+        for (int64 i = 0; i < this.names.length; i++)
+        {
+            if (this.names[i] == name)
+            {
+                return this.prices[i]
+            }
+        }
+        return -1
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        Prices prices = Prices (names: [], prices: [])
+        try prices.add ("tin", price: 5)
+        print (prices.find ("tin"))
+    }
+}
