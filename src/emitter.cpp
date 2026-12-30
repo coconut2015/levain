@@ -545,6 +545,8 @@ namespace levain
                     case TypeKind::Enum:
                         return std::string (type->isSigned ? "std::int" : "std::uint") +
                                std::to_string (type->bits) + "_t";
+                    case TypeKind::Char:
+                        return "char32_t";
                     case TypeKind::Float:
                         return type->name == "bfloat16" ? "lv::BFloat16"
                                : type->bits == 16       ? "lv::Float16"
@@ -1739,6 +1741,7 @@ namespace levain
                 switch (node->kind)
                 {
                     case NodeKind::Number:
+                    case NodeKind::Character:
                     case NodeKind::String:
                     case NodeKind::True:
                     case NodeKind::False:
@@ -1822,6 +1825,9 @@ namespace levain
                 {
                     case NodeKind::Number:
                         return number (node, false);
+                    case NodeKind::Character:
+                        return typeOf (node->type) + " (" +
+                               std::to_string (*getCharacter (node->lexeme.text)) + ")";
                     case NodeKind::String:
                         return string (node);
                     case NodeKind::True:
@@ -2230,7 +2236,8 @@ namespace levain
             {
                 const Type* type = node->type;
                 return type->is (TypeKind::Int) || type->is (TypeKind::Float) ||
-                       type->is (TypeKind::Bool) || type->is (TypeKind::Str);
+                       type->is (TypeKind::Bool) || type->is (TypeKind::Char) ||
+                       type->is (TypeKind::Str);
             }
 
             std::string
@@ -2355,6 +2362,15 @@ namespace levain
                                    lineOf (node) + ")";
                         });
                 }
+                if (name == "characterAt")
+                {
+                    return inOrder ({{first, value (first)}, {first->next, value (first->next)}},
+                                    [&] (const std::vector<std::string>& texts)
+                                    {
+                                        return "lv::characterAt (" + join (texts) + ", " +
+                                               lineOf (node) + ")";
+                                    });
+                }
                 std::string type = typeOf (node->type);
                 if (name == "fromNumber")
                 {
@@ -2364,6 +2380,10 @@ namespace levain
                 if (name == "convert" || name == "truncate")
                 {
                     bool isTruncated = name == "truncate" || node->isProved;
+                    if (!isTruncated && node->type->is (TypeKind::Char))
+                    {
+                        return "lv::toCharacter (" + value (first) + ", " + lineOf (node) + ")";
+                    }
                     return isTruncated ? "static_cast<" + type + "> (" + value (first) + ")"
                                        : "lv::convert<" + type + "> (" + value (first) + ", " +
                                              lineOf (node) + ")";

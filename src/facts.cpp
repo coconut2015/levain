@@ -480,6 +480,7 @@ namespace levain
             switch (node->kind)
             {
                 case NodeKind::Number:
+                case NodeKind::Character:
                     return true;
                 case NodeKind::Name:
                     return changes.count (node->symbol) == 0;
@@ -793,6 +794,7 @@ namespace levain
                             (symbol->kind == SymbolKind::Constant &&
                              (!symbol->number.empty () || isSimple (symbol->node->lastChild))));
                 case NodeKind::Number:
+                case NodeKind::Character:
                 case NodeKind::String:
                 case NodeKind::True:
                 case NodeKind::False:

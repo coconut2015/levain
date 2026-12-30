@@ -225,6 +225,12 @@ namespace levain
             static std::string
             isInRange (const std::string& term, const Type* type)
             {
+                if (type->is (TypeKind::Char))
+                {
+                    // all but the halves of a pair in UTF-16
+                    return "(and (<= 0 " + term + ") (<= " + term + " 1114111) (or (< " + term +
+                           " 55296) (< 57343 " + term + ")))";
+                }
                 std::string low = type->isSigned ? "(- " + power (type->bits - 1) + ")" : "0";
                 std::string end = power (type->isSigned ? type->bits - 1 : type->bits);
                 return "(and (<= " + low + " " + term + ") (< " + term + " " + end + "))";
@@ -256,6 +262,7 @@ namespace levain
                     case TypeKind::Bool:
                         return "Bool";
                     case TypeKind::Int:
+                    case TypeKind::Char:
                     case TypeKind::Enum:
                         return "Int";
                     case TypeKind::Float:
@@ -560,7 +567,7 @@ namespace levain
                 {
                     return;
                 }
-                if (type->is (TypeKind::Int))
+                if (type->is (TypeKind::Int) || type->is (TypeKind::Char))
                 {
                     addFact (isInRange (term, type));
                 }
@@ -1700,6 +1707,8 @@ namespace levain
                 {
                     case NodeKind::Number:
                         return evaluateNumber (node, false);
+                    case NodeKind::Character:
+                        return std::to_string (*getCharacter (node->lexeme.text));
                     case NodeKind::String:
                         return evaluateString (node);
                     case NodeKind::True:
@@ -2609,6 +2618,18 @@ namespace levain
                     addTypeFacts (term, node->type);
                     return term;
                 }
+                if (name == "characterAt")
+                {
+                    std::string text = evaluate (first);
+                    std::string position = evaluate (first->next);
+                    addTypeFacts (text, first->type);
+                    require (node, "(and (<= 0 " + position + ") (< " + position + " (length " +
+                                       text + ")))");
+                    std::string term =
+                        call ("|character|", {"Str", "Int"}, "Int", {text, position});
+                    addTypeFacts (term, node->type);
+                    return term;
+                }
                 if (name == "append")
                 {
                     std::string slice = evaluate (first);
@@ -2844,8 +2865,9 @@ namespace levain
                 const Type* from = argument->type;
                 const Type* to = node->type;
                 std::string term = evaluate (argument);
-                if ((from->is (TypeKind::Int) || from->is (TypeKind::Enum)) &&
-                    to->is (TypeKind::Int))
+                if ((from->is (TypeKind::Int) || from->is (TypeKind::Enum) ||
+                     from->is (TypeKind::Char)) &&
+                    (to->is (TypeKind::Int) || to->is (TypeKind::Char)))
                 {
                     if (node->symbol->name == "truncate")
                     {
@@ -3477,9 +3499,11 @@ namespace levain
                                node->firstChild->kind != NodeKind::Number;
                     case NodeKind::Call:
                         return changesSeveralElements (node) || isBuiltin (node, "array") ||
-                               isBuiltin (node, "check") || isSliceCall (node) ||
+                               isBuiltin (node, "check") || isBuiltin (node, "characterAt") ||
+                               isSliceCall (node) ||
                                (getChangedArray (node) != nullptr && canFailToChange (node)) ||
-                               (isBuiltin (node, "convert") && node->type->is (TypeKind::Int));
+                               (isBuiltin (node, "convert") && (node->type->is (TypeKind::Int) ||
+                                                                node->type->is (TypeKind::Char)));
                     default:
                         return false;
                 }
@@ -3534,9 +3558,15 @@ namespace levain
                                        : "not proved: '" + node->symbol->name +
                                              "' stays inside of the array";
                         }
+                        if (isBuiltin (node, "characterAt"))
+                        {
+                            return "not proved: there is such a character";
+                        }
                         if (isBuiltin (node, "convert"))
                         {
-                            return "not proved: the number fits into " + node->type->name;
+                            return node->type->is (TypeKind::Char)
+                                       ? "not proved: there is a character with this number"
+                                       : "not proved: the number fits into " + node->type->name;
                         }
                         return "not proved: these are different elements";
                     default:

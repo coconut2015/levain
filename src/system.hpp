@@ -33,4 +33,7 @@ namespace levain
 
     /** Whether 'values.sort (...)' and the like is one of the functions of system:Arrays. */
     bool isSystemArrayFunction (std::string_view name);
+
+    /** Whether a function of a String is written in Levain, in system:Characters. */
+    bool isSystemTextFunction (std::string_view name);
 }

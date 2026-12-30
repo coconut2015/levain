@@ -1,0 +1,42 @@
+/// What characters cannot do.
+class Main
+{
+    static void main ()
+    {
+        const String text = "abc"
+        const char c = 'x'
+        const char first = text[0]
+        print (c + 1)
+        print (c < 'b')
+        print ('a' < 'b')
+        print (text[0] == 'é')
+        const int64 number = 'a'
+        const uint8 byte = 'é'
+        print (char ('a'))
+        print (char (1.5))
+        print (char ("a"))
+        print (bool ('a'))
+        print (char.truncate (65))
+        print (int8.truncate ('a'))
+        print (c == 97)
+        print (c == "a")
+        print ('a' + 1)
+        print (-c)
+        print (text.characterAt (0))
+        print (text.chars (1))
+        print (text.charLength)
+        switch (c)
+        {
+            case 'a':
+                print (1)
+            case '\u{61}':
+                print (2)
+            case 98:
+                print (3)
+            default:
+                print (4)
+        }
+        char d = 'a'
+        d += 1
+    }
+}

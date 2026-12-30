@@ -16,7 +16,7 @@ WORDS = (
 VALUES = ('true', 'false', 'null')
 
 TYPES = (
-    'void', 'bool', 'String', 'int8', 'int16', 'int32', 'int64', 'uint8', 'uint16', 'uint32',
+    'void', 'bool', 'char', 'String', 'int8', 'int16', 'int32', 'int64', 'uint8', 'uint16', 'uint32',
     'uint64', 'float16', 'bfloat16', 'float32', 'float64',
 )
 
@@ -37,6 +37,7 @@ class LevainLexer(RegexLexer):
             (r'@[ \t]*\w+', Name.Decorator),
             (r'@', Punctuation),
             (r'"(\\.|[^"\\\n])*"', String),
+            (r"'(\\.|[^'\\\n])*'", String.Char),
             (r'(import)([ \t]+)([\w:/]+)', bygroups(Keyword, Text, Name.Namespace)),
             (words(CONTRACT_WORDS, prefix=r'\b', suffix=r'\b'), Keyword.Declaration),
             (words(WORDS, prefix=r'\b', suffix=r'\b'), Keyword),

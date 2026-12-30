@@ -208,15 +208,15 @@ namespace levain
             std::size_t end = std::min (source.find ('\n', begin), source.size ());
             std::string_view text = source.substr (begin, end - begin);
             text.remove_prefix (std::min (text.find_first_not_of (" \t"), text.size ()));
-            bool isText = false;
+            char quote = 0; // the one that ends the text or character that this is in
             std::size_t length = 0;
             for (; length < text.size (); ++length)
             {
                 char c = text[length];
-                if (isText)
+                if (quote != 0)
                 {
                     length += c == '\\' ? 1 : 0;
-                    isText = c != '"';
+                    quote = c == quote ? 0 : quote;
                 }
                 else if (c == '/' && text.substr (length, 2) == "//")
                 {
@@ -224,7 +224,7 @@ namespace levain
                 }
                 else
                 {
-                    isText = c == '"';
+                    quote = c == '"' || c == '\'' ? c : 0;
                     depth += c == '(' || c == '[' || c == '{' ? 1 : 0;
                     depth -= c == ')' || c == ']' || c == '}' ? 1 : 0;
                 }
@@ -259,7 +259,8 @@ namespace levain
             return last;
         }
 
-        /** The position after a text or a comment that starts here, or the same position. */
+        /** The position after a text, a character or a comment that starts here, or the same
+         * position. */
         std::size_t
         skipText (std::string_view source, std::size_t position)
         {
@@ -267,11 +268,12 @@ namespace levain
             {
                 return std::min (source.find ('\n', position), source.size ());
             }
-            if (source[position] != '"')
+            char quote = source[position];
+            if (quote != '"' && quote != '\'')
             {
                 return position;
             }
-            for (++position; position < source.size () && source[position] != '"'; ++position)
+            for (++position; position < source.size () && source[position] != quote; ++position)
             {
                 position += source[position] == '\\' ? 1 : 0;
             }
@@ -335,7 +337,7 @@ namespace levain
                 ++begin;
                 continue;
             }
-            text += source[begin] == '"' ? source.substr (begin, next - begin) : "";
+            text += source[begin] == '/' ? "" : source.substr (begin, next - begin);
             begin = next;
         }
         return text.substr (0, text.find_last_not_of (' ') + 1);
@@ -355,6 +357,7 @@ namespace levain
             {TypeKind::Nothing, "nothing"},
             {TypeKind::None, "null"},
             {TypeKind::Bool, "bool"},
+            {TypeKind::Char, "char", 32, false},
             {TypeKind::Str, "String"},
             {TypeKind::Int, "int8", 8, true},
             {TypeKind::Int, "int16", 16, true},
@@ -613,6 +616,11 @@ namespace levain
             return node->symbol->kind == SymbolKind::Constant &&
                    findNumber (node->symbol->node->lastChild, number);
         }
+        if (node->kind == NodeKind::Character)
+        {
+            number = std::to_string (*getCharacter (node->lexeme.text));
+            return true;
+        }
         bool isNegative = node->kind == NodeKind::Unary && node->lexeme.text == "-";
         const Node* literal = isNegative ? node->firstChild : node;
         if (literal->kind != NodeKind::Number ||
@@ -721,7 +729,7 @@ namespace levain
             type = type->element;
         }
         return type->is (TypeKind::Bool) || type->is (TypeKind::Int) || type->is (TypeKind::Enum) ||
-               type->is (TypeKind::Float) || type->is (TypeKind::Str);
+               type->is (TypeKind::Float) || type->is (TypeKind::Char) || type->is (TypeKind::Str);
     }
 
     bool

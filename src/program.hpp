@@ -35,6 +35,7 @@ namespace levain
         Bool,
         Int,
         Float,
+        Char, // of Unicode, but for the halves of a pair in UTF-16
         Str,
         Enum, // with the bits of what it is stored in
         Class,

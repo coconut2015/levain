@@ -1821,6 +1821,47 @@ namespace lv
                    : result;
     }
 
+    /** The character whose 1 to 4 bytes of UTF-8 start at a position. */
+    inline char32_t
+    characterAt (const Str& text, std::int64_t position, Place line)
+    {
+        const std::uint8_t first = byteAt (text, position, line);
+        if (first < 0x80)
+        {
+            return first;
+        }
+        const int more = first < 0xe0 ? 1 : first < 0xf0 ? 2 : 3; // the bytes after the first
+        const std::uint8_t* bytes =
+            reinterpret_cast<const std::uint8_t*> (text.data ()) + std::size_t (position);
+        bool isValid = first >= 0xc2 && first < 0xf5 && more < text.size () - position;
+        char32_t number = first & (0x3f >> more);
+        for (int i = 1; isValid && i <= more; ++i)
+        {
+            isValid = (bytes[i] & 0xc0) == 0x80;
+            number = number << 6 | (bytes[i] & 0x3f);
+        }
+        bool isTooShort = number < (more == 1 ? 0x80u : more == 2 ? 0x800u : 0x10000u);
+        if (!isValid || isTooShort || number > 0x10ffff || (number >= 0xd800 && number < 0xe000))
+        {
+            fault (line, "this text is not UTF-8"); // each text should be
+        }
+        return number;
+    }
+
+    /** The character with a number. The halves of a pair in UTF-16 are none. */
+    template <class From>
+    char32_t
+    toCharacter (From value, Place line)
+    {
+        std::uint32_t number;
+        bool isTooLong = __builtin_add_overflow (value, From (0), &number);
+        if (isTooLong || number > 0x10ffff || (number >= 0xd800 && number < 0xe000))
+        {
+            fault (line, "there is no character with this number");
+        }
+        return char32_t (number);
+    }
+
     template <class To, class From>
     To
     convert (From value, Place line)
@@ -1943,6 +1984,24 @@ namespace lv
         return Finally<Action> (std::move (action));
     }
 
+    /** Writes a character in UTF-8. */
+    inline void
+    writeCharacter (char32_t c, std::FILE* file)
+    {
+        if (c < 0x80)
+        {
+            std::fputc (int (c), file);
+            return;
+        }
+        int more = c < 0x800 ? 1 : c < 0x10000 ? 2 : 3; // the bytes after the first
+        std::fputc (int ((0xff00 >> (more + 1) & 0xff) | c >> (6 * more)), file);
+        while (more > 0)
+        {
+            --more;
+            std::fputc (int (0x80 | (c >> (6 * more) & 0x3f)), file);
+        }
+    }
+
     template <class T>
     void
     printOne (const T& value)
@@ -1950,6 +2009,10 @@ namespace lv
         if constexpr (std::is_same<T, bool>::value)
         {
             std::fputs (value ? "true" : "false", stdout);
+        }
+        else if constexpr (std::is_same<T, char32_t>::value)
+        {
+            writeCharacter (value, stdout);
         }
         else if constexpr (std::is_same<T, Str>::value)
         {
@@ -2002,6 +2065,23 @@ namespace lv
         else if constexpr (std::is_same<T, bool>::value)
         {
             std::fputs (value ? "true" : "false", stderr);
+        }
+        else if constexpr (std::is_same<T, char32_t>::value)
+        {
+            if (value == '\n')
+            {
+                std::fputs ("'\\n'", stderr);
+            }
+            else if (value < 32 || value == 127)
+            {
+                std::fprintf (stderr, "char (%u)", unsigned (value));
+            }
+            else
+            {
+                std::fputs (value == '\'' || value == '\\' ? "'\\" : "'", stderr);
+                writeCharacter (value, stderr);
+                std::fputc ('\'', stderr);
+            }
         }
         else if constexpr (IsFloat<T>::value)
         {

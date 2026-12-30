@@ -50,6 +50,7 @@ namespace levain
             SIZE [[cookcc::token_name ("a size")]],
             DURATION [[cookcc::token_name ("a time")]],
             STRING [[cookcc::token_name ("a string")]],
+            CHARACTER [[cookcc::token_name ("a character")]],
             ASM [[cookcc::token_name ("'@asm'")]],
             ASM_LINE [[cookcc::token_name ("an instruction")]],
             IMPORT [[cookcc::token_name ("'import'")]],
@@ -278,7 +279,7 @@ namespace levain
         [[cookcc::lex ("'^='", token = XOR_ASSIGN, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("'<<='", token = LEFT_ASSIGN, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("'>>='", token = RIGHT_ASSIGN, state = "INITIAL,NESTED")]]
-        [[cookcc::lex (R"("bool"|"int8"|"int16"|"int32"|"int64"|"uint8"|"uint16"|"uint32"|"uint64"|)"
+        [[cookcc::lex (R"("bool"|"char"|"int8"|"int16"|"int32"|"int64"|"uint8"|"uint16"|"uint32"|"uint64"|)"
                        R"("float16"|"bfloat16"|"float32"|"float64")", token = BASIC, state = "INITIAL,NESTED")]]
         // the letters of a name tell what it is, so that a type can stand in front of a name
         [[cookcc::lex (R"([a-z][a-zA-Z0-9]*)", token = NAME, state = "INITIAL,NESTED")]]
@@ -290,6 +291,7 @@ namespace levain
         [[cookcc::lex (R"([0-9]+(KB|MB|GB))", token = SIZE, state = "INITIAL,NESTED")]]
         [[cookcc::lex (R"([0-9]+(ms|s))", token = DURATION, state = "INITIAL,NESTED")]]
         [[cookcc::lex (R"(\"([^\"\\\n]|\\[^\n])*\")", token = STRING, state = "INITIAL,NESTED")]]
+        [[cookcc::lex (R"(\'([^\'\\\n]|\\[^\n])*\')", token = CHARACTER, state = "INITIAL,NESTED")]]
         Lexeme
         lexeme ()
         {
@@ -2040,6 +2042,17 @@ namespace levain
         size (Lexeme text)
         {
             return node (NodeKind::Size, text);
+        }
+
+        [[cookcc::rule (primary, "CHARACTER")]]
+        Node*
+        character (Lexeme text)
+        {
+            if (!getCharacter (text.text).has_value ())
+            {
+                fail (text, "this is not one character; a text is written with \"");
+            }
+            return node (NodeKind::Character, text);
         }
 
         [[cookcc::rule (primary, "STRING")]]

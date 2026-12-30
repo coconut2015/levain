@@ -156,6 +156,7 @@ for (const char c in text.chars ())
   nothing, and since the text is valid, there is no error to handle.
 - `'A'` fits its place, as the number 5 does. Where a `char` is expected, it can be any character. Where a
   `uint8` is expected, it has to be ASCII: `text[0] == 'A'` is right, and `text[0] == 'é'` is an error.
+- `==` and `!=` compare two characters, and `<` is only for numbers, as for texts: `uint32 (a) < uint32 (b)`.
 - `char (x)` for a number is a fault if there is no such character, as for the halves of a pair in UTF-16. So each
   `char` can be put into a `String`. `uint32 (c)` gives the number.
 - UTF-8 and UTF-16 are built in. Other encodings come with a library, which can use `iconv`. It also has to
@@ -1648,7 +1649,7 @@ has its own tables, so its parser has to show it again before any program is cha
 6. **Modules**, steps 3 to 8 of [modules.md](modules.md). A program in a single file can have several classes until
    then and after.
 7. **Inheritance** (done)
-8. **Templates** (done for types and constants), `T[SIZE]` (done), lambdas (done), `sort` and the like (done), interfaces with `@implements` and after a `:` (done), loops through iterators (done), then `text.chars ()`, and `Closeable`
+8. **Templates** (done for types and constants), `T[SIZE]` (done), lambdas (done), `sort` and the like (done), interfaces with `@implements` and after a `:` (done), loops through iterators (done), `char` and `text.chars ()` (done), then `Closeable`
 9. **Libraries**, steps 9 and 10 of [modules.md](modules.md), since they need the tables of virtual functions
 10. **Constants computed by the compiler, and `if const`**
 11. **Processing annotations**, with a design of its own, and the calculator as the test

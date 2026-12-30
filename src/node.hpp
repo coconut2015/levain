@@ -15,6 +15,8 @@
  */
 #pragma once
 
+#include <cstdint>
+#include <optional>
 #include <ostream>
 #include <string_view>
 
@@ -41,7 +43,7 @@ namespace levain
     X (Lambda) X (ForAll) X (Exists) X (Binary) X (Unary) X (Compare) X (Conditional)              \
     X (Range) X (TryCall) X (Assembly) X (Operands) X (Instruction)                                \
     X (Call) X (Argument) X (Operator) X (Index) X (Member) X (Array)                              \
-    X (Name) X (Number) X (Size) X (Duration) X (String) X (True) X (False) X (None)
+    X (Name) X (Number) X (Character) X (Size) X (Duration) X (String) X (True) X (False) X (None)
     // clang-format on
 
     class SyntaxTree;
@@ -116,6 +118,9 @@ namespace levain
     };
 
     std::string_view getKindName (NodeKind kind);
+
+    /** The number of a character that is written as in 'A', or nothing if it is not one. */
+    std::optional<std::uint32_t> getCharacter (std::string_view literal);
 
     /** Whether an operator with two sides works on bits: '&', '|', '^', '<<' or '>>'. */
     bool isBitOperator (std::string_view op);

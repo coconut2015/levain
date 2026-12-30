@@ -1,0 +1,63 @@
+import system:Iterator
+
+/// Goes through the characters of a text without changing or copying it. The compiler makes one for 'text.chars ()'.
+///
+/// Only this file knows 'text.characterAt (position)', which reads the 1 to 4 bytes of one character. A text is always
+/// UTF-8, so there is one wherever another one ends.
+public class Characters : Iterator<char>
+{
+    const String text
+    int64 position
+
+    /// The characters of a text.
+    public static Characters chars (const String text)
+        never fails
+    {
+        return Characters (text: text, position: 0)
+    }
+
+    /// The number of characters. It goes through the whole text.
+    public static const int64 charLength (const String text)
+        never fails
+    {
+        int64 count = 0
+        for (int64 i = 0; i < text.byteLength; ++i)
+            invariant count >= 0 and count <= i
+        {
+            // all bytes of a character but the first are 10xxxxxx
+            if ((text[i] & 0xc0) != 0x80)
+            {
+                ++count
+            }
+        }
+        return count
+    }
+
+    public const bool hasNext () const
+    {
+        return this.position >= 0 and this.position < this.text.byteLength
+    }
+
+    public const char next ()
+    {
+        const char c = this.text.characterAt (this.position)
+        this.position = int64.saturatingAdd (this.position, Characters.getSize (uint32 (c)))
+        return c
+    }
+
+    /// The number of bytes of a character in UTF-8.
+    static const int64 getSize (const uint32 number)
+        never fails
+        ensures result >= 1 and result <= 4
+    {
+        if (number < 0x80)
+        {
+            return 1
+        }
+        if (number < 0x800)
+        {
+            return 2
+        }
+        return number < 0x10000 ? 3 : 4
+    }
+}

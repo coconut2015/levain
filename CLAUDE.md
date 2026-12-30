@@ -89,13 +89,12 @@ Look at the difference after `LEVAIN_UPDATE_GOLDEN=1`; do not just accept it.
 The steps at the end of `design/syntax.md`, and those of `design/modules.md` within them. The first
 five are done: the new form of what exists, facts in place of bodies, passing without copies, freeing
 single objects with counted references, and `?:`, bit operations, `enum`, `switch` and what arrays can do.
-Singletons are done too, but for closing them, which comes with `Closeable`, and so are `float16` and `bfloat16`.
-So are modules with `import`, `public` and dependencies with `path`,
-tests with `@test`, `check` and `levain test`, also with coverage, debug builds that compile only what changed,
-the database with `levain query`, kept proofs, dependencies from Git, inheritance, templates with types and
-constants, `T[SIZE]`, lambdas, what arrays can do with them, interfaces with `@implements` or after the `:` of a
-class, and loops through iterators. Next are the other parts of step 8 of `design/syntax.md`: `char` and
-`text.chars ()`, and `Closeable`.
+Singletons are done too, but for closing them, which comes with `Closeable`, and so are `float16` and
+`bfloat16`. So are modules with `import`, `public` and dependencies with `path`, tests with `@test`, `check` and
+`levain test`, also with coverage, debug builds that compile only what changed, the database with `levain
+query`, kept proofs, dependencies from Git, inheritance, templates with types and constants, `T[SIZE]`, lambdas,
+what arrays can do with them, interfaces with `@implements` or after the `:` of a class, loops through
+iterators, and `char` with `text.chars ()`. Next is the last part of step 8 of `design/syntax.md`: `Closeable`.
 
 After them:
 
