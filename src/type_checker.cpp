@@ -4815,6 +4815,12 @@ namespace levain
                                      "' changes an object that nobody keeps, so "
                                      "the change is lost; give it a name first");
                 }
+                if (!isFresh (object))
+                {
+                    fail (value, "'" + function->name +
+                                     "' changes this object, which can share its arrays with "
+                                     "others; give it a name first, with 'copy'");
+                }
             }
 
             /** Checks what a field with '&' gets: an object that has a name. */

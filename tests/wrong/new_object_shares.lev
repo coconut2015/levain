@@ -1,0 +1,46 @@
+// an object without a name can share its arrays with a name that is 'const'
+class Shape
+{
+    int64[] marks
+
+    const int64 change ()
+    {
+        if (this.marks.length > 0)
+        {
+            this.marks[0] = 9
+        }
+        return this.marks.length
+    }
+
+    static Shape wrap (const int64[] marks)
+    {
+        return Shape (marks: marks)
+    }
+
+    static Shape tryWrap (const int64[] marks)
+    {
+        if (marks.length == 0)
+        {
+            fail Empty ()
+        }
+        return Shape (marks: marks)
+    }
+}
+
+@error
+class Empty
+{
+}
+
+class Main
+{
+    static void main ()
+    {
+        const int64[] marks = [1, 2]
+        print (Shape.wrap (marks).change ())
+        print (Shape (marks: marks).change ())
+        const int64 count = try Shape.tryWrap (marks).change ()
+        const Shape[] shapes = [Shape (marks: marks)]
+        print (shapes[0].change (), count)
+    }
+}

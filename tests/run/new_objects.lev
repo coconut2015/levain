@@ -1,0 +1,34 @@
+// an object without a name can change if its arrays are its own
+class Shape
+{
+    int64[] marks
+
+    const int64 change ()
+    {
+        if (this.marks.length > 0)
+        {
+            this.marks[0] = 9
+        }
+        return this.marks.length
+    }
+
+    static Shape wrap (const int64[] marks)
+    {
+        return Shape (marks: marks)
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        const int64[] marks = [1, 2]
+        const int64 one = Shape (marks: [3]).change ()
+        const int64 two = Shape (marks: copy (marks)).change ()
+        print (one, two)
+        Shape shape = copy (Shape.wrap (marks))
+        const int64 three = shape.change ()
+        print (three)
+        print (marks[0], shape.marks[0])
+    }
+}

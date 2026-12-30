@@ -263,6 +263,9 @@ does not need it, since `const` says everything there.
   `bank.createAccount (3).deposit (5)` changes an account that nobody keeps. This is only so if the function
   returns nothing: in `Parser (text).parse ()` the result is what matters. A result that refers to the
   object is an error too, since the object is gone at the end of the line.
+- **Such an object changes only if its arrays are its own.** `Shape.wrap (marks).change ()` is an error, since the
+  new object can share `marks` with others. `Shape (marks: [3]).change ()` is fine. Otherwise it gets a name first,
+  with `copy`.
 - **It holds the whole object until the statement ends.** Nothing else in the statement can use `bank`,
   so `Payment.pay (from: &bank.accountAt (i), to: &bank.accountAt (j), amount: 5)` is an error: `i` and
   `j` can be equal. The compiler goes by the variable, `bank`, so this also works for a library without
