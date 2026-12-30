@@ -250,12 +250,28 @@ namespace
         return diagnostics.empty () ? 0 : 1;
     }
 
+    /** That proofs cannot be kept is no mistake of the program. */
+    void
+    keepProofs (levain::Database& database, const std::map<std::string, std::string>& answers)
+    {
+        try
+        {
+            database.keepProofs (answers);
+        }
+        catch (const std::exception& error)
+        {
+            std::cerr << "levain: note: " << error.what () << '\n';
+        }
+    }
+
     /** Runs the prover, and tells what it could not prove. */
     int
-    prove (levain::Program& program, const Options& options, const std::string& name)
+    prove (levain::Program& program, const Options& options, const std::string& name,
+           levain::Database* database)
     {
         std::string solver = levain::getSetting ("LEVAIN_Z3", "z3");
-        if (levain::runCommand (solver + " --version >/dev/null 2>&1") != 0)
+        std::string version;
+        if (levain::readCommand (solver + " --version 2>&1", version) != 0)
         {
             std::cerr << "levain: proofs need the solver Z3, and '" << solver
                       << "' does not start. Install it, or use --no-proof.\n";
@@ -263,7 +279,12 @@ namespace
         }
         try
         {
-            levain::prove (program, solver);
+            std::map<std::string, std::string> answers =
+                levain::prove (program, solver, version, database);
+            if (database != nullptr)
+            {
+                keepProofs (*database, answers);
+            }
         }
         catch (const std::exception& error)
         {
@@ -792,9 +813,21 @@ namespace
         {
             return 1;
         }
+        if (command != "query" && !sources.module.empty () &&
+            (command == "check" || options.hasProofs))
+        {
+            try
+            {
+                database = openDatabase (sources.directory);
+            }
+            catch (const std::exception& error)
+            {
+                std::cerr << "levain: note: " << error.what () << '\n';
+            }
+        }
         if (options.hasProofs)
         {
-            int status = prove (program, options, sources.name);
+            int status = prove (program, options, sources.name, database ? &*database : nullptr);
             if (status != 0)
             {
                 return status;
@@ -829,17 +862,9 @@ namespace
         }
         if (command == "check")
         {
-            if (!sources.module.empty () && getDatabasePlace (sources.directory).isWritable)
+            if (database && getDatabasePlace (sources.directory).isWritable)
             {
-                try
-                {
-                    database = openDatabase (sources.directory);
-                    keep (*database, program, sources, getStamp (sources, trees), options);
-                }
-                catch (const std::exception& error)
-                {
-                    std::cerr << "levain: note: " << error.what () << '\n';
-                }
+                keep (*database, program, sources, getStamp (sources, trees), options);
             }
             return 0;
         }

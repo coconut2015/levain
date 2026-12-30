@@ -54,6 +54,26 @@ They stand on classes and functions, and also on **blocks and loops**:
 - *Planned:* inheritance is possible too, for the cases that need it, such as the
   widgets of a user interface.
 
+No private or protected
+-----------------------
+
+There is only ``public``, and it is about the module and not about the class. Without it, a name can
+be used in the whole module and nowhere else.
+
+- **Inside a module, there is nobody to hide from.** Other languages hide the fields of a class because
+  nobody can keep track of who uses them. The compiler knows every use in the module, and so does AI with
+  ``levain query``. A field can change together with all code that uses it. So how the classes of a module
+  work together is up to AI.
+- **No getters and setters just in case.** A function around a field is written if it does something, and
+  not because it may do something one day.
+- **What leaves the module is a promise.** Others come to depend on it, and they cannot be changed
+  together with it. AI can propose what is ``public``, but this is one of the decisions that people should
+  review.
+- **Rules about values belong into contracts.** Elsewhere, fields are also hidden to protect a rule, such
+  as that a balance is never negative. Hiding only makes the places fewer that can break it. A contract
+  says what the rule is, where everybody can read it: ``requires`` for who calls a function, ``ensures`` for
+  what it promises. It is proved, or checked when the program runs.
+
 No reflection
 -------------
 
@@ -108,10 +128,27 @@ Levain is compiled to C++, and nothing should cost more than it does there.
 Code as a database
 ------------------
 
-*Planned:* the compiler keeps what it knows about a program in a database: each
-class and function with its place in the source, its contract, who calls it, which
-errors it can raise and what is not proved. AI asks it with ``levain query`` and gets
-the exact place, in place of searching through text:
+AI can already search through source code, and finds texts, names and comments that way.
+What it cannot find by searching is what somebody has to work out first, by reading and
+combining many places. That is invaluable, and it is what code as a database strives to
+provide. The compiler works it out anyway:
+
+- **what is proved**: the contracts and checks that hold whenever they are reached, and
+  each one that is not proved,
+- **call graphs**: who calls a function, also through others,
+- **uses**: who reads, changes, makes or only names something, and on which line,
+- **errors**: which ones a function can raise, and the way each one takes,
+- **facts** that nobody wrote down: what a function changes, whether it allocates, whether
+  it can stop with a fault, and which singletons it uses,
+- **each** ``switch`` **over an enum**, and what it does with each value,
+- **impact**: what a change of a contract touches.
+
+*Planned:* which tests reach a function, and whether each call is proved to keep what is
+required.
+
+All of this is in a database next to the program, which nobody has to maintain:
+``levain query`` brings it up to date before it answers, or says that it cannot because of
+a mistake in the source. AI gets the exact place:
 
 .. code-block:: text
 

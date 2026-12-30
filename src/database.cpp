@@ -16,9 +16,11 @@
 #include "database.hpp"
 
 #include "facts.hpp"
+#include "hash.hpp"
 #include "test_runner.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <cstring>
 #include <optional>
@@ -36,9 +38,16 @@ namespace levain
         // says that a file is one of these databases, and no other one of SQLite
         constexpr int APPLICATION = 0x4C65764E;
         // another number for each change of the tables
-        constexpr int FORMAT = 1;
+        constexpr int FORMAT = 3;
 
         /** 'user' uses 'target' at a line of its own file. */
+        // these belong to no source, so they stay when the rest is replaced
+        constexpr const char* PROOFS = R"(
+            CREATE TABLE IF NOT EXISTS proofs (question TEXT PRIMARY KEY, answer TEXT NOT NULL,
+                hash TEXT NOT NULL, lastDay INTEGER NOT NULL) WITHOUT ROWID;
+        )";
+        constexpr int KEPT_DAYS = 30; // for a proof that nobody needs
+
         constexpr const char* TABLES = R"(
             CREATE TABLE facts_of_all (name TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
             CREATE TABLE modules (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE,
@@ -217,6 +226,22 @@ namespace levain
             sqlite3* m_database;
             bool m_isDone = false;
         };
+
+        /** A damaged answer, or one of another question, would be a wrong proof. */
+        std::string
+        getProofHash (const std::string& question, const std::string& answer)
+        {
+            return getHash (question + '\n' + answer);
+        }
+
+        std::int64_t
+        getDay ()
+        {
+            return std::chrono::duration_cast<std::chrono::hours> (
+                       std::chrono::system_clock::now ().time_since_epoch ())
+                       .count () /
+                   24;
+        }
 
         ////////////////////////////////////////////////////////////////////
         // What is entered
@@ -1198,6 +1223,7 @@ namespace levain
     }
 
     Database::Database (const std::filesystem::path& path, bool isReadOnly)
+        : m_isReadOnly (isReadOnly)
     {
         std::string name = path.empty () ? ":memory:" : path.string ();
         std::error_code error;
@@ -1220,6 +1246,8 @@ namespace levain
         sqlite3_busy_timeout (database, 10000); // another command may be writing
         try
         {
+            // both at one time, since another command can be making the tables now
+            Transaction transaction (database, false);
             std::int64_t application = getPragma ("application_id");
             Statement tables (database, "SELECT count (*) FROM sqlite_schema");
             if (application != APPLICATION &&
@@ -1250,7 +1278,104 @@ namespace levain
     bool
     Database::isEmpty () const
     {
-        return getPragma ("user_version") != FORMAT; // or an older levain made it
+        if (!hasTables ())
+        {
+            return true;
+        }
+        Statement query (m_database.get (), "SELECT 1 FROM facts_of_all");
+        return !query.next (); // it may only have proofs
+    }
+
+    bool
+    Database::hasTables () const
+    {
+        return getPragma ("user_version") == FORMAT; // otherwise it is new, or of another levain
+    }
+
+    void
+    Database::makeTables ()
+    {
+        sqlite3* database = m_database.get ();
+        std::vector<std::string> tables;
+        {
+            Statement names (database, "SELECT name FROM sqlite_schema WHERE type = 'table' "
+                                       "AND name NOT LIKE 'sqlite!_%' ESCAPE '!'");
+            while (names.next ())
+            {
+                tables.push_back (names.getText (0));
+            }
+        }
+        bool hasProofs = hasTables ();
+        for (const std::string& name : tables)
+        {
+            if (!hasProofs || name != "proofs")
+            {
+                execute (database, ("DROP TABLE \"" + name + "\"").c_str ());
+            }
+        }
+        execute (database, TABLES);
+        execute (database, PROOFS);
+        execute (database, ("PRAGMA application_id = " + std::to_string (APPLICATION)).c_str ());
+        execute (database, ("PRAGMA user_version = " + std::to_string (FORMAT)).c_str ());
+    }
+
+    std::optional<std::string>
+    Database::findProof (const std::string& question)
+    {
+        try
+        {
+            if (!hasTables ())
+            {
+                return std::nullopt;
+            }
+            Statement query (m_database.get (),
+                             "SELECT answer, hash, lastDay FROM proofs WHERE question = ?");
+            if (!query.with (question).next () ||
+                query.getText (1) != getProofHash (question, query.getText (0)))
+            {
+                return std::nullopt;
+            }
+            if (query.getNumber (2) != getDay ())
+            {
+                m_usedProofs.push_back (question);
+            }
+            return query.getText (0);
+        }
+        catch (const std::exception&)
+        {
+            return std::nullopt; // then it is proved again
+        }
+    }
+
+    void
+    Database::keepProofs (const std::map<std::string, std::string>& answers)
+    {
+        if (m_isReadOnly || (answers.empty () && m_usedProofs.empty ()))
+        {
+            return; // so others do not have to wait
+        }
+        sqlite3* database = m_database.get ();
+        Transaction transaction (database, true);
+        if (!hasTables ())
+        {
+            makeTables ();
+        }
+        execute (database, PROOFS);
+        std::int64_t day = getDay ();
+        Statement add (database, "INSERT OR REPLACE INTO proofs VALUES (?,?,?,?)");
+        for (const auto& [question, answer] : answers)
+        {
+            add.with (question, answer, getProofHash (question, answer), day).run ();
+        }
+        Statement use (database, "UPDATE proofs SET lastDay = ? WHERE question = ?");
+        for (const std::string& question : m_usedProofs)
+        {
+            use.with (day, question).run ();
+        }
+        Statement remove (database, "DELETE FROM proofs WHERE lastDay < ?");
+        remove.with (day - KEPT_DAYS).run ();
+        transaction.commit ();
+        m_usedProofs.clear ();
     }
 
     bool
@@ -1286,22 +1411,7 @@ namespace levain
                 before[values.getText (0)].insert (values.getText (1));
             }
         }
-        std::vector<std::string> tables;
-        {
-            Statement names (database, "SELECT name FROM sqlite_schema WHERE type = 'table' "
-                                       "AND name NOT LIKE 'sqlite!_%' ESCAPE '!'");
-            while (names.next ())
-            {
-                tables.push_back (names.getText (0));
-            }
-        }
-        for (const std::string& name : tables)
-        {
-            execute (database, ("DROP TABLE \"" + name + "\"").c_str ());
-        }
-        execute (database, TABLES);
-        execute (database, ("PRAGMA application_id = " + std::to_string (APPLICATION)).c_str ());
-        execute (database, ("PRAGMA user_version = " + std::to_string (FORMAT)).c_str ());
+        makeTables ();
         Statement add (database, "INSERT INTO facts_of_all VALUES (?,?)");
         add.with (std::string ("stamp"), stamp).run ();
         add.with (std::string ("hasProofs"), std::string (hasProofs ? "1" : "0")).run ();

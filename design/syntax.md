@@ -1502,6 +1502,21 @@ public class Calculator
 Annotations of the language are lower case: `@context (limit: 64MB)`, `@test`, `@error`, `@noAlloc`,
 `@unproven ("reason")`.
 
+### The module `system`
+
+**Decided: there is a module `system`**, and `print` and `String` are in it. So they have one clear home, and
+`levain query` shows them like all other code. Files, the clock and whatever else a program gets from its
+computer follow with the standard library.
+
+**Decided: `String` and `print` need no `import`**, as with `java.lang`. Each text in quotes is a `String`, so the
+compiler has to know it anyway. Everything else in `system` is imported like the classes of any other module.
+
+Proposed, and not decided:
+
+- `copy`, `promote`, `array`, `check`, `old` and `visited` stay a part of the language. They are no functions that somebody
+  could write in Levain, since they work with any type or only have a meaning for the prover.
+- No other module can be named `system`.
+
 ## Can it be parsed?
 
 A prototype of this grammar for Bison has no conflicts. It has types first, `T[]`, `T[SIZE]`, `T?`,

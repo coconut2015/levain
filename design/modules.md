@@ -1,6 +1,6 @@
 # Modules, builds and libraries
 
-**Status: decided.** Steps 1 to 5 are implemented. `docs_src/` describes the language as it is. The
+**Status: decided.** Steps 1 to 7 are implemented. `docs_src/` describes the language as it is. The
 examples use the syntax of [syntax.md](syntax.md).
 
 It covers modules, the build tool with its database, dependencies, and compiled libraries, also from
@@ -365,7 +365,7 @@ Inside a module:
 |---|---|
 | Parse | the file |
 | Check | a file of the module, the interface of a dependency, the compiler |
-| Prove one function | its questions to Z3, or the version of Z3 |
+| Prove the functions of a class | their questions to Z3, or the version of Z3 |
 | Compile a few files | their C++, the runtime, the C++ compiler or its options |
 
 So a change in one file checks its module again, which is fast, but proves and compiles only what is
@@ -373,13 +373,28 @@ different afterwards. If the interface is the same, no other module is touched a
 
 The time of a file is never used, only hashes. Git changes times without changing files.
 
-**Proofs are kept by the text of the question.** The key is a hash of exactly what Z3 is asked. If the
-rest of the build forgets a dependency by mistake, the question is another one, so an old proof cannot
-be used wrongly. For that, each function needs a question of its own whose text does not depend on other
-functions. Today one file has all questions, with names numbered through the whole program.
+**Proofs are kept by the text of the question.** The key is a hash of exactly what Z3 is asked, with its version.
+If the rest of the build forgets a dependency by mistake, the question is another one, so an old proof cannot
+be used wrongly. All functions of a class are asked about together, and the text does not depend on other
+classes: names are numbered in each function, and only the types that it uses are declared. Then Z3 starts again
+from nothing, so an answer does not depend on what was asked before. Each answer has a hash together with its
+question, so a damaged one is asked again.
 
-**The limit for a proof becomes a number of steps.** Today it is 2 seconds, so a slow computer can prove
-less than a fast one. Z3 has `rlimit` for this, which stopped at the same step each time when tried.
+The first plan was to start again for each function. That takes Z3 longer than most functions do, and
+hardly gets faster when several run at once. Measured with 400 files and 52,000 lines, 6000 functions and 17,572
+checks:
+
+| | Everything | Nothing or one class changed |
+|---|---|---|
+| All in one question, nothing kept | 1.14 s | 1.14 s |
+| A question for each function | 1.74 s | 0.21 s |
+| A question for each class | 0.46 s | 0.17 s |
+
+Without proofs it takes 0.12 seconds.
+
+**The limit for a proof is a number of steps**, 3 million, so a slow computer proves the same as a fast one.
+That is about 2 seconds. In all tests, what can be proved took less than half a million. There is also a limit of
+a minute, for steps that take long. If it could be the reason that Z3 gives up, the answer is not kept.
 
 **`--release` stays one C++ file** for the whole program, as today, so that functions of different
 modules can still be inlined.
@@ -478,9 +493,8 @@ order.
 
 ## 5. The database
 
-`build/levain.db`, made by every check and every question. A build does not make it, since it does not read
-the tests. It is only a cache: deleting it loses time and nothing
-else, and it is never committed.
+`build/levain.db`, filled by every check and every question. A build only keeps its proofs there, since it does
+not read the tests. It is only a cache: deleting it loses time and nothing else, and it is never committed.
 
 | Table | What it has |
 |---|---|
@@ -492,8 +506,8 @@ else, and it is never committed.
 | switches, cases | each `switch` over an enum: which enum, on which line, its cases, and its `default` |
 | unproved | each check that is not proved, with the example |
 
-Later steps add the proofs, by the hash of the question, and the constants, by the hash of the code and values
-that they were computed from. These do not belong to a file, and stay when everything else is replaced.
+It also has the proofs, by the hash of the question. A later step adds the constants, by the hash of the code and
+values that they were computed from. These do not belong to a file, and stay when everything else is replaced.
 
 **Decided: it has whatever is useful to an AI, as long as that is no burden**: it does not make a check slow, and
 nobody has to keep it up to date by hand. Most useful is what a search in the text cannot find: who uses what, also
@@ -510,7 +524,7 @@ files and the compiler tells whether anything changed. If the sources have a mis
 
 This was meant to happen for each file alone. But the compiler reads the whole program each time anyway, and
 entering is the smallest part of it: for 400 files with 52,000 lines, a question took 0.13 seconds after a change
-without proofs, 0.01 of them for the database, and 0.03 seconds without a change. Kept proofs save more.
+without proofs, 0.01 of them for the database, and 0.03 seconds without a change.
 
 **When an enum gets a new value, every `switch` over it is listed**, in all files and modules of the program,
 also if it has a `default`. The compiler cannot know why a `switch` is there, and whether its `default` is
@@ -722,7 +736,7 @@ a reviewer finds all of it in one place. The border of section 6 is already plai
 | A fact is missing from the interface, and a proof is wrong after a change elsewhere | The prover gets facts and never the body of another function, so a missing one is noticed when the compiler is built. The tests change programs step by step, and compare each build with one from nothing |
 | An old result is used | Everything is found by the hash of what it depends on |
 | Inferred facts make interfaces unstable: a body that now allocates touches all callers | Right, since callers can depend on it. `query impact` shows it before, and `never allocates` keeps it from happening |
-| A large module is checked as a whole after each change | Checking is the fast part; proofs and C++ are kept for each function and file. If it is still slow, the module is too large |
+| A large module is checked as a whole after each change | Checking is the fast part; proofs are kept for each class, and C++ for a few files. If it is still slow, the module is too large |
 
 ## Steps
 
@@ -736,7 +750,7 @@ Each is a pull request with its tests, and useful alone.
 4. **Tests** (done): the test directories, `@test` and `levain test`.
 5. **Incremental builds** (done): hashes, and an object for each few files in debug builds.
 6. **The database and `levain query`** (done).
-7. **Kept proofs**: a question for each function, and steps in place of seconds.
+7. **Kept proofs** (done): a question for each class, and steps in place of seconds.
 8. **Dependencies from Git.**
 9. **Libraries**: the border in C, the hashes, and the description inside.
 10. **Libraries without source**: the checks at the border, faults with numbers.

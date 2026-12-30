@@ -31,6 +31,7 @@ namespace levain
         m_symbols.push_back (Symbol{});
         Symbol* symbol = &m_symbols.back ();
         symbol->kind = kind;
+        symbol->order = m_symbols.size ();
         symbol->name = std::move (name);
         symbol->node = node;
         return symbol;
@@ -454,6 +455,12 @@ namespace levain
     ByName::operator() (const Symbol* left, const Symbol* right) const
     {
         return left->name < right->name;
+    }
+
+    bool
+    ByOrder::operator() (const Symbol* left, const Symbol* right) const
+    {
+        return left->order < right->order;
     }
 
     const Symbol*
