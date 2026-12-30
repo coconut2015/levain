@@ -427,7 +427,8 @@ namespace levain
             void
             checkHandsOut (Symbol* function)
             {
-                const Node* change = findChange (getBody (function), isOfParameter);
+                const Node* change =
+                    function->isStep ? nullptr : findChange (getBody (function), isOfParameter);
                 std::string what = "'" + function->name +
                                    "' hands out a part that can change, so it "
                                    "cannot ";

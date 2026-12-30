@@ -49,7 +49,8 @@ namespace levain
                     {
                         m_values[child->symbol] = child->lastChild;
                         // the start of a loop comes before parts that are repeated
-                        if (isText (child->symbol->type) && node->kind != NodeKind::Count)
+                        if (isText (child->symbol->type) && node->kind != NodeKind::Count &&
+                            !child->symbol->isElement)
                         {
                             visitText (child);
                         }

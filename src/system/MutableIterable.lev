@@ -1,0 +1,10 @@
+import system:MutableIterator
+
+/// Has elements that a loop can change, as in 'for (T& element in elements)'.
+template <T>
+public interface MutableIterable
+{
+    /// An iterator that is in front of the first element.
+    MutableIterator<T> getMutableIterator ()
+        never fails
+}

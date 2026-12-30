@@ -1,0 +1,111 @@
+import system:Iterable
+import system:Iterator
+import system:MutableIterable
+import system:MutableIterator
+
+/// Nothing is known about the elements after a loop that can change them. None of what is ensured is proved.
+class Account
+{
+    const int64 id
+    const String name
+    int64 balance
+
+    void deposit (const int64 amount)
+    {
+        if (this.balance < 1000)
+        {
+            this.balance += amount
+        }
+    }
+}
+
+@implements (Iterator<T>)
+template <T>
+class QueueIterator
+{
+    const Queue<T>& queue
+    int64 position
+
+    const bool hasNext () const
+    {
+        return this.position < this.queue.items.length
+    }
+
+    const T& next ()
+    {
+        const int64 current = this.position
+        ++this.position
+        return this.queue.items[current]
+    }
+}
+
+@implements (MutableIterator<T>)
+template <T>
+class MutableQueueIterator
+{
+    Queue<T>& queue
+    int64 position
+
+    const bool hasNext () const
+    {
+        return this.position < this.queue.items.length
+    }
+
+    T& next ()
+    {
+        const int64 current = this.position
+        ++this.position
+        return &this.queue.items[current]
+    }
+}
+
+@implements (Iterable<T>, MutableIterable<T>)
+template <T>
+class Queue
+{
+    T[] items
+
+    QueueIterator<T> getReadIterator () const
+    {
+        return QueueIterator<T> (queue: this, position: 0)
+    }
+
+    MutableQueueIterator<T> getMutableIterator ()
+    {
+        return MutableQueueIterator<T> (queue: &this, position: 0)
+    }
+}
+
+class Main
+{
+    static const int64 total (Queue<Account> accounts)
+        ensures result == accounts.items[0].balance
+    {
+        const int64 before = accounts.items[0].balance
+        for (Account& account in accounts)
+        {
+            account.balance = 7
+        }
+        return before
+    }
+
+    static const int64 kept (Queue<Account> accounts)
+        requires accounts.items.length == 1
+        ensures result == 7
+        ensures accounts.items.length == 1
+    {
+        for (Account& account in accounts)
+        {
+            account.balance = 7
+        }
+        return accounts.items[0].balance
+    }
+
+    static void main ()
+    {
+        Queue<Account> accounts = Queue<Account> ([Account (id: 1, name: "ann", balance: 1)])
+        const int64 kept = Main.kept (&accounts)
+        const int64 total = Main.total (&accounts)
+        print (kept, total)
+    }
+}

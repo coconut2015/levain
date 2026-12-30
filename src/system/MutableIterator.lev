@@ -1,0 +1,14 @@
+/// Goes through elements that can change. Only a loop with '&' calls 'next', as in 'for (T& element in elements)',
+/// so that there are never two names for the same element.
+template <T>
+public interface MutableIterator
+{
+    /// Whether 'next' has another element.
+    const bool hasNext () const
+        never fails
+
+    /// The next element itself.
+    T& next ()
+        requires this.hasNext ()
+        never fails
+}

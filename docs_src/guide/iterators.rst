@@ -47,5 +47,31 @@ The iterator refers to the container with a field that has a ``&``, so nothing i
 - For an array, there is no iterator. The prover knows that such a loop ends, and that each index exists. For all others it
   only knows what ``hasNext`` and ``next`` say.
 
-*Planned:* ``for (Account& account in queue)``, which changes the elements, and ``text.chars ()`` for the characters of a
-text.
+Changing the elements
+---------------------
+
+With ``&``, the loop goes through the elements themselves, as for an array:
+
+.. literalinclude:: ../../tests/docs/mutable_iterators.lev
+   :start-after: // [loop]
+   :end-before: // [loop end]
+   :dedent: 8
+
+For that, the class has the interface ``MutableIterable``. Its iterator can change the container, and hands out elements that
+can change:
+
+.. literalinclude:: ../../tests/docs/mutable_iterators.lev
+   :start-after: // [get]
+   :end-before: // [get end]
+   :dedent: 4
+
+.. literalinclude:: ../../tests/docs/mutable_iterators.lev
+   :start-after: // [iterator]
+   :end-before: // [iterator end]
+
+- **Nothing else can use the container inside of this loop**, not even to read it. So an element never has two names.
+- **Only such a loop calls** ``next``. By hand, ``iterator.next ().balance = 0`` would change two things in one statement.
+- A class can be both ``Iterable`` and ``MutableIterable``. A loop without ``&`` uses the first, also for a ``const`` queue.
+- After the loop, the prover knows nothing about the elements, and nothing else about the container.
+
+*Planned:* ``text.chars ()`` for the characters of a text.

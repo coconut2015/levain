@@ -202,6 +202,10 @@ namespace levain
         bool isAbstract = false;             // and have to, since it has no body
         Symbol* overridden = nullptr;        // the function of the base class that it replaces
         bool isPromised = false;             // an interface asks for it
+        /** Whether it is 'next' of a MutableIterator, which only a loop calls. */
+        bool isStep = false;
+        /** Whether a variable is an element itself, which 'next' of an iterator has handed out. */
+        bool isElement = false;
         /** The functions of interfaces that call this one, if only the interface is known. */
         std::vector<Symbol*> callers;
         bool isSingleton = false;    // it makes the one object of the whole program
@@ -256,11 +260,11 @@ namespace levain
             return kind == SymbolKind::Function && isReference && isMutable;
         }
 
-        // one that hands out a part changes nothing itself
+        // one that hands out a part changes nothing itself, but for an iterator that moves on
         bool
         changesArguments () const
         {
-            if (handsOut ())
+            if (handsOut () && !isStep)
             {
                 return false;
             }

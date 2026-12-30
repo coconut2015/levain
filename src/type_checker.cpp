@@ -3617,6 +3617,8 @@ namespace levain
                 function->isReference =
                     written != nullptr && written->kind == NodeKind::ReferenceType;
                 function->isMutable = function->isReference && !result->isConst;
+                function->isStep = function->isMutable && function->node->lexeme.text == "next" &&
+                                   hasSystemInterface (function->owner, "MutableIterator");
                 Node* type = function->isReference ? written->firstChild : written;
                 m_allowsInterface = function->owner->isInterface && type != nullptr &&
                                     type->kind == NodeKind::TypeName;
@@ -4025,9 +4027,34 @@ namespace levain
                 }
             }
 
+            /** The names of loops for elements that they change, and what has the elements. */
+            std::map<const Node*, Node*> m_steps;
+
+            /** An element itself, and not a value of its own. */
+            void
+            checkElement (Node* node, Node* owner)
+            {
+                const Type* type = resolveType (node->firstChild);
+                m_step = node->lastChild;
+                expect (node->lastChild, type);
+                m_step = nullptr;
+                Symbol* element = addVariable (node, type, true, m_context);
+                element->isElement = true;
+                element->source = owner;
+                m_locals.push_back (element);
+            }
+
+            const Node* m_step = nullptr; // the only call of 'next' that can change its result
+
             void
             checkLet (Node* node)
             {
+                auto step = m_steps.find (node);
+                if (step != m_steps.end ())
+                {
+                    checkElement (node, step->second);
+                    return;
+                }
                 Node* child = node->firstChild->next;
                 bool isMutable = !node->isConst;
                 const Type* type = nullptr;
@@ -4124,8 +4151,9 @@ namespace levain
                 {
                     fail (target, "an object cannot be replaced from inside; change its fields");
                 }
-                bool isOther = target->kind == NodeKind::Name &&
-                               (root->isParameter || root->node->kind == NodeKind::For);
+                bool isOther =
+                    target->kind == NodeKind::Name &&
+                    (root->isParameter || root->isElement || root->node->kind == NodeKind::For);
                 if (isOpen (type) && (isOther || isReferenceCall (target)))
                 {
                     fail (target, type->symbol->isInterface
@@ -4838,22 +4866,25 @@ namespace levain
                 Node* body = invariants->next;
                 const Type* type = values->type;
                 const Symbol* symbol = getClass (type);
+                bool isMutable = node->declaredType->kind == NodeKind::ReferenceType;
+                std::string start = isMutable ? "Mutable" : "";
                 // the elements of what is both are those of a new iterator
-                bool isIterator = !hasSystemInterface (symbol, "Iterable");
-                if (isIterator && !hasSystemInterface (symbol, "Iterator"))
+                bool isIterator = !hasSystemInterface (symbol, start + "Iterable");
+                if (isIterator && !hasSystemInterface (symbol, start + "Iterator"))
                 {
-                    fail (values, "this loop needs an array or an object with the interface "
-                                  "'Iterable', and this is " +
-                                      type->name);
+                    fail (values, "this loop needs an array or an object with the interface '" +
+                                      start + "Iterable', and this is " + type->name);
                 }
-                if (node->declaredType->kind == NodeKind::ReferenceType)
+                if (isMutable && getRoot (values) != nullptr)
                 {
-                    unsupported (values, "changing elements through an iterator");
+                    requireMutable (values);
                 }
                 if (isIterator && getRoot (values) != nullptr)
                 {
-                    fail (values, "the loop would change this iterator; use 'while' with 'hasNext' "
-                                  "and 'next', or give the loop what the iterator goes through");
+                    fail (values,
+                          std::string ("the loop would change this iterator; ") +
+                              (isMutable ? "" : "use 'while' with 'hasNext' and 'next', or ") +
+                              "give the loop what the iterator goes through");
                 }
                 if (find (std::string (node->lexeme.text)) != nullptr)
                 {
@@ -4865,13 +4896,17 @@ namespace levain
                 m_known.insert (values); // a lambda in it is only made once
                 if (!isIterator)
                 {
-                    type = findInherited (symbol, "getReadIterator")->type;
-                    written = makeNode (
-                        values, NodeKind::Call, "(",
-                        {makeNode (values, NodeKind::Member, "getReadIterator", {written})});
+                    std::string_view get = isMutable ? "getMutableIterator" : "getReadIterator";
+                    type = findInherited (symbol, std::string (get))->type;
+                    written = makeNode (values, NodeKind::Call, "(",
+                                        {makeNode (values, NodeKind::Member, get, {written})});
                 }
                 const Symbol* next = findInherited (getClass (type), "next");
                 requireElementType (node, next->type);
+                if (isMutable && holdsSlices (next->type) && !isOpen (next->type))
+                {
+                    unsupported (values, "changing an array inside an array");
+                }
 
                 // no name in a program has a '_', and that of the element is there only once
                 static std::set<std::string> names;
@@ -4887,7 +4922,13 @@ namespace levain
                     makeNode (values, NodeKind::Let, name, {makeType (values, type), written});
                 Node* element = makeNode (node, NodeKind::Let, node->lexeme.text,
                                           {makeType (node, next->type), makeCall ("next")});
-                element->isConst = true;
+                element->isConst = !isMutable;
+                if (isMutable)
+                {
+                    // the elements are in the memory of the container, if it has all of them itself
+                    bool isOwner = getRoot (values) != nullptr && !holdsReferences (values->type);
+                    m_steps[element] = isOwner ? values : element->lastChild;
+                }
                 element->next = body->firstChild;
                 body->firstChild = element;
                 body->lastChild = body->lastChild == nullptr ? element : body->lastChild;
@@ -6515,6 +6556,13 @@ namespace levain
                 if (function->node->isStatic)
                 {
                     fail (callee, "'" + function->name + "' is static, so call it with its class");
+                }
+                if (function->isStep && node != m_step)
+                {
+                    fail (callee, "'" + function->name +
+                                      "' moves on and hands out a part that can change, so only a "
+                                      "loop calls it, as in 'for (" +
+                                      function->type->name + "& element in elements)'");
                 }
                 function = chooseInstance (node, function);
                 setCallee (node, function, object);
