@@ -650,6 +650,40 @@ expect errors Main.show --no-proof <<'E2'
 shapes:Broken comes from 'shapes:Shape.draw'
 E2
 refuse 2 "usage" inherits Shape
+
+# what a public class inherits from one that is not public belongs to it
+cat > src/Hidden.lev <<'E2'
+/// Others do not see this one.
+class Hidden
+{
+    public virtual const int64 get () const
+        never fails
+    {
+        return 1
+    }
+
+    public virtual const int64 other () const
+        never fails
+    {
+        return 2
+    }
+}
+E2
+cat > src/Shown.lev <<'E2'
+import shapes:Hidden
+
+public class Shown : Hidden
+{
+    public override const int64 other () const
+    {
+        return 3
+    }
+}
+E2
+"$levain" query module shapes --no-proof > "$work/output" 2>&1 || fail "it should have an answer"
+[ "$(grep -c "function shapes:Shown.get" "$work/output")" -eq 1 ] || fail "'get' is missing"
+[ "$(grep -c "function shapes:Shown.other" "$work/output")" -eq 1 ] || fail "'other' is there once"
+grep -q ": *Hidden" "$work/output" && fail "nobody can use 'Hidden'"
 cd "$work/paint"
 
 # it works without a place for the database

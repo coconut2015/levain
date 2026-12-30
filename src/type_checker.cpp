@@ -1989,7 +1989,7 @@ namespace levain
                     root = getRoot (root->symbol->source);
                 }
                 if (root == nullptr || root->symbol->name != "this" ||
-                    value->type != m_function->type)
+                    !isA (value->type, m_function->type))
                 {
                     fail (value, "only a part of 'this' can be handed out; without the '&' after "
                                  "the type, this is a new value");
@@ -2437,7 +2437,7 @@ namespace levain
                 {
                     return areFresh (node, node->firstChild->next);
                 }
-                if (isOpen (node->type) && !isReferenceCall (node))
+                if (canBeOpen (node->type) && !isReferenceCall (node))
                 {
                     return true; // only what cannot change has other names, and is never returned
                 }
@@ -2484,7 +2484,8 @@ namespace levain
                 {
                     return {};
                 }
-                if (node->kind == NodeKind::Call && isOpen (node->type) && !isReferenceCall (node))
+                if (node->kind == NodeKind::Call && canBeOpen (node->type) &&
+                    !isReferenceCall (node))
                 {
                     return {}; // such an object only has arrays of its own
                 }
@@ -4362,7 +4363,10 @@ namespace levain
                 }
                 if (holdsSlices (type))
                 {
-                    fail (node, "'old' cannot keep the elements of an array; use single values");
+                    fail (node, std::string ("'old' cannot keep ") +
+                                    (isOpen (type) ? "an object that others inherit from"
+                                                   : "the elements of an array") +
+                                    "; use single values");
                 }
                 return type;
             }

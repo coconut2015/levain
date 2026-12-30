@@ -100,7 +100,7 @@ namespace levain
                 }
                 return symbol->node->isPublic &&
                        (symbol->owner == nullptr || symbol->owner->node->isPublic ||
-                        m_shown.count (symbol->owner) != 0);
+                        (!symbol->node->isStatic && m_shown.count (symbol->owner) != 0));
             }
 
             /** Classes that are not public, but a public one inherits what is public in them. */
@@ -291,7 +291,7 @@ namespace levain
                     {
                         continue;
                     }
-                    if (!symbol->node->isPublic && m_shown.count (symbol) == 0)
+                    if (!symbol->node->isPublic && (node->isStatic || m_shown.count (symbol) == 0))
                     {
                         report (node,
                                 "'" + symbol->name + "' is not public, so nobody could reach this");

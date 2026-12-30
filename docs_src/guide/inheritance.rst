@@ -54,5 +54,5 @@ In other modules
 ----------------
 
 A class can inherit from one of another module if that is public, and replace its public functions. If a public class
-inherits from one that is not public, its public functions still belong to the class for others, and nothing
-shows where they come from.
+inherits from one that is not public, its public functions still belong to the class for others, and
+``levain query module`` lists them there. Others cannot use the name of the base class.

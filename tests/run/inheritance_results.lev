@@ -1,0 +1,81 @@
+// what functions give back: parts of objects, and objects that may be missing
+
+class Base
+{
+    int64 x
+
+    virtual int64& getPart ()
+        never fails
+    {
+        return &this.x
+    }
+
+    virtual const int64 get () const
+        never fails
+    {
+        return this.x
+    }
+}
+
+class Derived : Base
+{
+    int64 y
+
+    override int64& getPart ()
+    {
+        return &this.y
+    }
+
+    override const int64 get () const
+    {
+        return this.x + this.y
+    }
+}
+
+class Holder
+{
+    Derived derived
+
+    Base& getBase ()
+    {
+        return &this.derived
+    }
+
+    const Base& readBase () const
+    {
+        return this.derived
+    }
+}
+
+class Main
+{
+    static Base? make (const bool isThere)
+    {
+        if (isThere)
+        {
+            return Derived (x: 1, y: 2)
+        }
+        return null
+    }
+
+    static void main ()
+    {
+        Holder holder = Holder (derived: Derived (x: 1, y: 2))
+        holder.getBase ().x = 10
+        print (holder.readBase ().get ())
+        holder.derived.getPart () = 30
+        print (holder.readBase ().get ())
+        Base base = copy (holder.derived)
+        base.getPart () = 5
+        print (base.get ())
+        Base? maybe = Main.make (true)
+        print (maybe == null)
+        maybe = Main.make (false)
+        print (maybe == null)
+        const Base? found = Main.make (true)
+        if (found != null)
+        {
+            print (found.get ())
+        }
+    }
+}

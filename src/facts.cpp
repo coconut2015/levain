@@ -895,7 +895,7 @@ namespace levain
             facts.changes = changes;
             facts.changesBeforeError = function->errors.empty () ? Changes () : changes;
             // a new object that others can inherit from shares nothing
-            bool isNewObject = isOpen (function->type) && !function->isReference;
+            bool isNewObject = canBeOpen (function->type) && !function->isReference;
             if (!isNewObject && (function->isReference || !isPlain (function->type) ||
                                  holdsPointers (function->type)))
             {

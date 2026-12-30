@@ -1,0 +1,45 @@
+@error
+class Broken
+{
+    const int64 code
+}
+
+class Base
+{
+    int64 x
+
+    virtual const int64 get () const
+        never fails
+    {
+        return 1
+    }
+
+    virtual int64& getPart ()
+    {
+        return &this.x
+    }
+}
+
+class Derived : Base
+{
+    override const int64 get () const
+        fails only Broken
+    {
+        return 2
+    }
+
+    override int64& getPart ()
+        never fails
+    {
+        print (1)
+        return &this.x
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        print (1)
+    }
+}

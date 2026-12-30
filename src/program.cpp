@@ -562,6 +562,12 @@ namespace levain
     }
 
     bool
+    canBeOpen (const Type* type)
+    {
+        return isOpen (type->is (TypeKind::Optional) ? type->element : type);
+    }
+
+    bool
     isA (const Type* type, const Type* base)
     {
         if (type == base)

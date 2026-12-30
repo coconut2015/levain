@@ -370,6 +370,9 @@ namespace levain
     /** Whether an object of the type can be one of a class that inherits from it. */
     bool isOpen (const Type* type);
 
+    /** The same for an object that may be missing. */
+    bool canBeOpen (const Type* type);
+
     /** Whether a type is a class that inherits from another one, or that class itself. */
     bool isA (const Type* type, const Type* base);
 

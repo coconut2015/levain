@@ -143,16 +143,17 @@ namespace levain
             {
                 function->allocates =
                     !isLimited (function, "allocates") && !hasMark (function, "noAlloc");
-                function->prints = !isQuestion (function);
-                if (isLimited (function, "fails"))
-                {
-                    return;
-                }
+                function->prints = !isQuestion (function) && !function->handsOut ();
                 const Node* limit = nullptr;
                 for (const Node* node : getContracts (function))
                 {
                     // the last one is that of the function itself, which can allow less
-                    limit = node->kind == NodeKind::FailsOnly ? node : limit;
+                    bool isNever = node->kind == NodeKind::Never && node->lexeme.text == "fails";
+                    limit = isNever || node->kind == NodeKind::FailsOnly ? node : limit;
+                }
+                if (limit != nullptr && limit->kind == NodeKind::Never)
+                {
+                    return;
                 }
                 if (limit == nullptr)
                 {
@@ -391,9 +392,11 @@ namespace levain
                 }
                 if (!function->errors.empty ())
                 {
-                    report (function->node, what + "fail; use 'requires'");
+                    bool isAny = function->errors.count (m_program.anyError) != 0;
+                    report (function->node,
+                            what + (isAny ? "fail; write 'never fails'" : "fail; use 'requires'"));
                 }
-                if (function->prints)
+                if (function->prints || doesPrint (function->node))
                 {
                     report (function->node, what + "print");
                 }

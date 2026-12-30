@@ -1,0 +1,21 @@
+class Base
+{
+    int64 x
+
+    virtual void next ()
+        never fails
+        ensures this.x == old (this).x + 1
+    {
+        this.x += 1
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        Base base = Base (x: 1)
+        base.next ()
+        print (base.x)
+    }
+}

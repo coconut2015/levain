@@ -963,15 +963,135 @@ namespace levain
                     entry.text += "    uses the module " + dependency + "\n";
                 }
                 std::vector<Entry> result{entry};
-                for (const Entry& symbol :
-                     readSymbols ("s.isPublic AND f.module = ?1 AND NOT f.isTest "
-                                  "ORDER BY f.path, coalesce (s.owner, s.id), s.owner IS NOT NULL, "
-                                  "s.line, s.id",
-                                  module.getNumber (0), false))
+                for (const Entry& symbol : readSymbols (
+                         "s.isPublic AND f.module = ?1 AND NOT f.isTest AND (s.owner IS NULL "
+                         "OR (SELECT o.isPublic FROM symbols o WHERE o.id = s.owner)) "
+                         "ORDER BY f.path, coalesce (s.owner, s.id), s.owner IS NOT NULL, "
+                         "s.line, s.id",
+                         module.getNumber (0), false))
                 {
                     result.push_back (symbol);
                 }
+                addInherited (module.getNumber (0), result);
                 return result;
+            }
+
+            /**
+             * What the public classes of a module inherit from classes that are not public. For
+             * others it belongs to the public ones, and they never see the names of these.
+             */
+            void
+            addInherited (std::int64_t module, std::vector<Entry>& entries) const
+            {
+                Statement classes (m_database, R"(
+                    SELECT s.id, s.name FROM symbols s JOIN files f ON f.id = s.file
+                    WHERE s.kind = 'class' AND s.isPublic AND f.module = ? AND NOT f.isTest
+                    ORDER BY f.path, s.id)");
+                Statement bases (m_database, R"(
+                    SELECT t.id, t.name, t.isPublic FROM uses u JOIN symbols t ON t.id = u.target
+                    WHERE u.user = ? AND u.kind = 'inherits from')");
+                Statement members (m_database, "SELECT name FROM symbols WHERE owner = ?");
+                for (classes.with (module); classes.next ();)
+                {
+                    std::string name = classes.getText (1);
+                    std::int64_t id = classes.getNumber (0);
+                    std::set<std::string> known; // a nearer class replaces them
+                    while (true)
+                    {
+                        for (members.with (id); members.next ();)
+                        {
+                            known.insert (getLastName (members.getText (0)));
+                        }
+                        if (!bases.with (id).next () || bases.getNumber (2) != 0)
+                        {
+                            break;
+                        }
+                        id = bases.getNumber (0);
+                        std::string base = bases.getText (1);
+                        std::string head = " : " + base.substr (base.find_last_of (":/") + 1);
+                        for (Entry& entry : entries)
+                        {
+                            if (std::get<std::string> (entry.values[0].second) == name)
+                            {
+                                replace (entry, head, "");
+                            }
+                            removeFact (entry, "replaces " + base + ".");
+                        }
+                        for (Entry& entry :
+                             readSymbols ("s.owner = ?1 AND s.isPublic AND "
+                                          "s.kind IN ('function', 'field') ORDER BY s.id",
+                                          id, false))
+                        {
+                            std::string full = std::get<std::string> (entry.values[0].second);
+                            if (known.count (getLastName (full)) == 0)
+                            {
+                                replace (entry, base + ".", name + ".");
+                                entries.push_back (entry);
+                            }
+                        }
+                    }
+                }
+            }
+
+            static std::string
+            getLastName (const std::string& name)
+            {
+                return name.substr (name.rfind ('.') + 1);
+            }
+
+            /** Leaves out the facts that start with a text. */
+            static void
+            removeFact (Entry& entry, const std::string& start)
+            {
+                for (auto& [name, value] : entry.values)
+                {
+                    auto* facts = std::get_if<std::vector<std::string>> (&value);
+                    for (std::size_t i = 0; facts != nullptr && i < facts->size ();)
+                    {
+                        if ((*facts)[i].compare (0, start.size (), start) != 0)
+                        {
+                            ++i;
+                            continue;
+                        }
+                        std::string line = "      - " + (*facts)[i] + "\n";
+                        std::size_t found = entry.text.find (line);
+                        if (found != std::string::npos)
+                        {
+                            entry.text.erase (found, line.size ());
+                        }
+                        facts->erase (facts->begin () + std::ptrdiff_t (i));
+                    }
+                }
+            }
+
+            /** Replaces a text in all that is told about something. */
+            static void
+            replace (Entry& entry, const std::string& before, const std::string& after)
+            {
+                auto change = [&] (std::string& text)
+                {
+                    std::size_t found = text.find (before);
+                    while (found != std::string::npos)
+                    {
+                        text.replace (found, before.size (), after);
+                        found = text.find (before, found + after.size ());
+                    }
+                };
+                change (entry.text);
+                for (auto& [name, value] : entry.values)
+                {
+                    if (std::string* text = std::get_if<std::string> (&value))
+                    {
+                        change (*text);
+                    }
+                    else if (auto* lines = std::get_if<std::vector<std::string>> (&value))
+                    {
+                        for (std::string& line : *lines)
+                        {
+                            change (line);
+                        }
+                    }
+                }
             }
 
             std::vector<Entry>

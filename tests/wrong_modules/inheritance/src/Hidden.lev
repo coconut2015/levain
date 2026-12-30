@@ -11,4 +11,9 @@ class Hidden
     {
         return Kind.ONE
     }
+
+    public static const int64 getNumber ()
+    {
+        return 1
+    }
 }
