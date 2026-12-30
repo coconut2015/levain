@@ -104,22 +104,26 @@ The errors, and what makes them
 
 **Nobody throws an error. A check that fails makes it.** Some checks are written by somebody, and the compiler adds the
 others where an operation can fail. If a check is proved, it cannot fail, and that path is gone. The compiler then leaves it
-out where that changes nothing else.
+out where that changes nothing else. Each kind has a class in the module ``system`` that inherits from ``Error``, and a
+``catch`` can be for one of them.
 
 .. list-table::
    :header-rows: 1
-   :widths: 22 40 38
+   :widths: 24 40 36
 
-   * - Kind
+   * - Class
      - What makes it
      - Message
-   * - Check
+   * - ``CheckError``
      - ``check (...)``
      - ``this does not hold: check (n > 0)``
-   * - Contract
+   * - ``ContractError``
      - A ``requires``, ``ensures`` or ``invariant`` that does not hold
      - ``this does not hold: requires n < 10``
-   * - Index
+   * -
+     - One element for two parameters that change
+     - ``the same element is changed through two parameters``
+   * - ``IndexError``
      - ``values[i]`` that is not there
      - ``there is no such element: index 7, length 2``
    * -
@@ -143,7 +147,7 @@ out where that changes nothing else.
    * -
      - ``setMaxLength (...)`` with less than the length
      - ``'setMaxLength' cannot make an array shorter``
-   * - Arithmetic
+   * - ``ArithmeticError``
      - ``+``, ``-`` or ``*`` of integers with a result that is too large or too small
      - ``the result of '+' does not fit``
    * -
@@ -158,13 +162,10 @@ out where that changes nothing else.
    * -
      - ``char (n)`` with a number that no character has
      - ``there is no character with this number``
-   * - Same element
-     - One element for two parameters that change
-     - ``the same element is changed through two parameters``
-   * - Broken object
+   * - ``BrokenObjectError``
      - A call on an object that an earlier error has left in the middle of a change
      - ``an error has left this object in the middle of a change: Box``
-   * - Memory
+   * - ``OutOfMemoryError``
      - A ``@context`` that has reached its limit
      - ``the context reached its limit``
    * -
@@ -232,8 +233,6 @@ it is an error. Memory that is used up is the one error that needs no mistake.
 
    Decided, but not built yet:
 
-   - Each kind of error has a class: ``CheckError``, ``ContractError``, ``IndexError``, ``ArithmeticError``,
-     ``BrokenObjectError`` and ``OutOfMemoryError``. They inherit from ``Error``, and a ``catch`` can get them.
    - Only the library ``system`` can choose the kind of a check that it writes. It cannot throw an error either.
 
    `The design <https://github.com/coconut2015/levain/pull/55>`__ has the details.

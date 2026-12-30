@@ -86,36 +86,13 @@ with the exit code 1, unless somebody catches it. An error in a ``finally`` bloc
 
 **No code throws an error. A check that fails makes it.** Some checks are written, such as a ``requires``. The
 compiler adds the others, such as the one for ``values[i]``, unless it is proved that they cannot fail. Each
-kind has a class in the module ``system`` that inherits from ``Error``:
-
-.. list-table::
-   :header-rows: 1
-   :widths: 26 74
-
-   * - Class
-     - Made by
-   * - ``CheckError``
-     - ``check (...)``
-   * - ``ContractError``
-     - A ``requires``, ``ensures`` or ``invariant`` that does not hold, the same element for two parameters
-       that change, and a text that is not UTF-8
-   * - ``IndexError``
-     - An index, a range or a length that an array or a text cannot have. That includes ``removeLast``
-       without elements, a negative length, and a ``T[max]`` that is full.
-   * - ``ArithmeticError``
-     - A result that does not fit, a division by zero, too many bits to shift, and a conversion to a type
-       that does not have this value
-   * - ``BrokenObjectError``
-     - A call on an object that an earlier error has left in the middle of a change
-   * - ``OutOfMemoryError``
-     - A context that has reached its limit, or a computer without memory
+kind has a class that inherits from ``Error``: ``CheckError``, ``ContractError``, ``IndexError``,
+``ArithmeticError``, ``BrokenObjectError`` and ``OutOfMemoryError``. :ref:`This list <kinds-of-errors>` has what makes each.
 
 A program cannot make one, and nothing in it inherits from one. Whoever finds a mistake writes a ``check``.
 
-An exception and an error both leave a function on another way than its ``return``. **Each of these ways needs the
-same care as a result that says that something went wrong**: what is changed halfway, what has to be closed, and what
-the caller believes afterwards. A result is still a good way to say it, such as a ``T?`` for something that may be
-missing. Whoever writes the function decides.
+An exception and an error both leave a function on another way than its ``return``. :doc:`every-path` shows why each of
+these ways needs the same care as a result that says that something went wrong.
 
 An error can leave an object in the middle of a change. See :ref:`invariants of a class <class-invariants>`.
 
