@@ -1,0 +1,110 @@
+import system:Iterable
+import system:Iterator
+import system:MutableIterable
+import system:MutableIterator
+
+/// Loops that cannot change elements.
+class Account
+{
+    const int64 id
+    String name
+    int64 balance
+
+    void deposit (const int64 amount)
+    {
+        if (this.balance < 1000)
+        {
+            this.balance += amount
+        }
+    }
+}
+
+@implements (Iterator<T>)
+template <T>
+class QueueIterator
+{
+    const Queue<T>& queue
+    int64 position
+
+    const bool hasNext () const
+    {
+        return this.position < this.queue.items.length
+    }
+
+    const T& next ()
+    {
+        const int64 current = this.position
+        ++this.position
+        return this.queue.items[current]
+    }
+}
+
+@implements (MutableIterator<T>)
+template <T>
+class MutableQueueIterator
+{
+    Queue<T>& queue
+    int64 position
+
+    const bool hasNext () const
+    {
+        return this.position < this.queue.items.length
+    }
+
+    T& next ()
+    {
+        const int64 current = this.position
+        ++this.position
+        return &this.queue.items[current]
+    }
+}
+
+@implements (Iterable<T>, MutableIterable<T>)
+template <T>
+class Queue
+{
+    T[] items
+
+    QueueIterator<T> getReadIterator () const
+    {
+        return QueueIterator<T> (queue: this, position: 0)
+    }
+
+    MutableQueueIterator<T> getMutableIterator ()
+    {
+        return MutableQueueIterator<T> (queue: &this, position: 0)
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        Queue<Account> accounts = Queue<Account> ([Account (id: 1, name: "ann", balance: 1)])
+        const Queue<Account> fixed = Queue<Account> ([])
+        for (Account& account in fixed)
+        {
+            account.deposit (5)
+        }
+        for (Account& account in accounts.items)
+        {
+            account.deposit (5)
+        }
+        MutableQueueIterator<Account> iterator = accounts.getMutableIterator ()
+        const Account first = iterator.next ()
+        iterator.next ().deposit (5)
+        for (Account& account in iterator)
+        {
+            account.deposit (5)
+        }
+        for (Account& account in accounts.getReadIterator ())
+        {
+            account.deposit (5)
+        }
+        for (int64& account in accounts)
+        {
+            account = 5
+        }
+        print (first.id)
+    }
+}

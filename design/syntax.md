@@ -1648,7 +1648,7 @@ has its own tables, so its parser has to show it again before any program is cha
 6. **Modules**, steps 3 to 8 of [modules.md](modules.md). A program in a single file can have several classes until
    then and after.
 7. **Inheritance** (done)
-8. **Templates** (done for types and constants), `T[SIZE]` (done), lambdas (done), `sort` and the like (done), interfaces with `@implements` and after a `:` (done), loops through iterators (done for reading), then those with `&`, `text.chars ()`, and `Closeable`
+8. **Templates** (done for types and constants), `T[SIZE]` (done), lambdas (done), `sort` and the like (done), interfaces with `@implements` and after a `:` (done), loops through iterators (done), then `text.chars ()`, and `Closeable`
 9. **Libraries**, steps 9 and 10 of [modules.md](modules.md), since they need the tables of virtual functions
 10. **Constants computed by the compiler, and `if const`**
 11. **Processing annotations**, with a design of its own, and the calculator as the test

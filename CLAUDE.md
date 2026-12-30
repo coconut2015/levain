@@ -55,8 +55,10 @@ is now. This file has what they do not: the rules for changes, and where the lan
   has (`checkInterfaces`), and they are its own from then on. The functions of the interface itself are only in the C++ if
   values have it as their type (`Symbol::isUsed`). Then `Symbol::entries` says where each class goes on, and calls
   through the interface follow the rule above.
-- **A loop through an iterator is the `while` that somebody could write** (`checkIteratorLoop`). The type checker rewrites
-  it, so nothing after it knows such loops. The iterator has a name with `_`, which no program can have.
+- **A loop through an iterator is the `while` that somebody could write** (`checkIteratorLoop`). The type checker
+  rewrites it, so nothing after it knows such loops. The iterator has a name with `_`, which no program can have. With
+  `&`, the name of the element is the element itself (`Symbol::isElement`), and only there can `next` move on and hand
+  out a part (`Symbol::isStep`).
 - **New memory only goes into an object of the current context.** `Symbol::keepsMemory` says which parameters can get
   some, and the type checker looks at each call.
 - The parser uses `ecs` tables: the compressed ones of CookCC 1.0 make parsers from cookcc-cpp loop
@@ -92,8 +94,8 @@ So are modules with `import`, `public` and dependencies with `path`,
 tests with `@test`, `check` and `levain test`, also with coverage, debug builds that compile only what changed,
 the database with `levain query`, kept proofs, dependencies from Git, inheritance, templates with types and
 constants, `T[SIZE]`, lambdas, what arrays can do with them, interfaces with `@implements` or after the `:` of a
-class, and loops through iterators. Next are the other parts of step 8 of `design/syntax.md`: `for` with `&`
-through iterators, `char` and `text.chars ()`, and `Closeable`.
+class, and loops through iterators. Next are the other parts of step 8 of `design/syntax.md`: `char` and
+`text.chars ()`, and `Closeable`.
 
 After them:
 

@@ -1,0 +1,118 @@
+import system:Iterable
+import system:Iterator
+import system:MutableIterable
+import system:MutableIterator
+
+/// Nothing else can use what a loop can change.
+class Account
+{
+    const int64 id
+    String name
+    int64 balance
+
+    void deposit (const int64 amount)
+    {
+        if (this.balance < 1000)
+        {
+            this.balance += amount
+        }
+    }
+}
+
+@implements (Iterator<T>)
+template <T>
+class QueueIterator
+{
+    const Queue<T>& queue
+    int64 position
+
+    const bool hasNext () const
+    {
+        return this.position < this.queue.items.length
+    }
+
+    const T& next ()
+    {
+        const int64 current = this.position
+        ++this.position
+        return this.queue.items[current]
+    }
+}
+
+@implements (MutableIterator<T>)
+template <T>
+class MutableQueueIterator
+{
+    Queue<T>& queue
+    int64 position
+
+    const bool hasNext () const
+    {
+        return this.position < this.queue.items.length
+    }
+
+    T& next ()
+    {
+        const int64 current = this.position
+        ++this.position
+        return &this.queue.items[current]
+    }
+}
+
+@implements (Iterable<T>, MutableIterable<T>)
+template <T>
+class Queue
+{
+    T[] items
+
+    QueueIterator<T> getReadIterator () const
+    {
+        return QueueIterator<T> (queue: this, position: 0)
+    }
+
+    MutableQueueIterator<T> getMutableIterator ()
+    {
+        return MutableQueueIterator<T> (queue: &this, position: 0)
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        Queue<Account> accounts = Queue<Account> ([Account (id: 1, name: "ann", balance: 1)])
+        const String before = accounts.items[0].name
+        const String name = accounts.items[0].name
+        for (Account& account in accounts)
+        {
+            account.deposit (accounts.items[0].id)
+        }
+        print (before, name)
+        for (Account& account in accounts)
+        {
+            for (Account& other in accounts)
+            {
+                other.deposit (5)
+            }
+            account.deposit (6)
+        }
+        for (Account& account in accounts)
+        {
+            for (const Account other in accounts)
+            {
+                account.deposit (other.id)
+            }
+        }
+        for (Account& account in accounts.getMutableIterator ())
+        {
+            account.deposit (7)
+            accounts.items.clear ()
+        }
+        const String later = accounts.items[0].name
+        for (Account& account in accounts)
+        {
+            account.name = "z"
+        }
+        print (later)
+    }
+}

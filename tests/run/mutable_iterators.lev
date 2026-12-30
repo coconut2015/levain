@@ -1,0 +1,211 @@
+import system:Iterable
+import system:Iterator
+import system:MutableIterable
+import system:MutableIterator
+
+/// Loops that change elements through an iterator.
+class Account
+{
+    const int64 id
+    String name
+    int64 balance
+
+    void deposit (const int64 amount)
+    {
+        if (this.balance < 1000)
+        {
+            this.balance += amount
+        }
+    }
+}
+
+@implements (Iterator<T>)
+template <T>
+class QueueIterator
+{
+    const Queue<T>& queue
+    int64 position
+
+    const bool hasNext () const
+    {
+        return this.position < this.queue.items.length
+    }
+
+    const T& next ()
+    {
+        const int64 current = this.position
+        ++this.position
+        return this.queue.items[current]
+    }
+}
+
+@implements (MutableIterator<T>)
+template <T>
+class MutableQueueIterator
+{
+    Queue<T>& queue
+    int64 position
+
+    const bool hasNext () const
+    {
+        return this.position < this.queue.items.length
+    }
+
+    T& next ()
+    {
+        const int64 current = this.position
+        ++this.position
+        return &this.queue.items[current]
+    }
+}
+
+@implements (Iterable<T>, MutableIterable<T>)
+template <T>
+class Queue
+{
+    T[] items
+
+    QueueIterator<T> getReadIterator () const
+    {
+        return QueueIterator<T> (queue: this, position: 0)
+    }
+
+    MutableQueueIterator<T> getMutableIterator ()
+    {
+        return MutableQueueIterator<T> (queue: &this, position: 0)
+    }
+}
+
+class Main
+{
+    static void rename (Queue<Account> accounts, const String name)
+    {
+        for (Account& account in accounts)
+        {
+            account.name = String.concat (name, account.name)
+        }
+    }
+
+    static void main ()
+    {
+        Queue<int64> numbers = Queue<int64> ([1, 2, 3])
+        for (int64& number in numbers)
+        {
+            if (number == 2)
+            {
+                continue
+            }
+            number *= 10
+        }
+        for (const int64 number in numbers)
+        {
+            print (number)
+        }
+        Queue<Account> accounts = Queue<Account> ([Account (id: 1, name: "ann", balance: 1), Account (id: 2, name: "bob", balance: 2)])
+        for (Account& account in accounts)
+        {
+            account.deposit (5)
+            const String old = account.name
+            account.name = String.concat (old, "!")
+            print (old, account.name)
+        }
+        Main.rename (&accounts, name: "x")
+        for (Account& account in accounts)
+        {
+            if (account.id == 1)
+            {
+                account = Account (id: 7, name: "new", balance: 0)
+            }
+        }
+        for (const Account account in accounts)
+        {
+            print (account.id, account.name, account.balance)
+        }
+        Queue<String> texts = Queue<String> ([String.concat ("a", "b"), "c"])
+        String kept = ""
+        for (String& text in texts)
+        {
+            kept = text
+            text = String.concat (text, text)
+        }
+        String last = ""
+        for (String& text in texts)
+        {
+            text = String.concat (text, "?")
+            last = text
+        }
+        print (kept, last, texts.items[0], texts.items[1])
+        const String before = accounts.items[1].name
+        for (Account& account in accounts)
+        {
+            account.name = String.concat (account.name, "?")
+            @context
+            {
+                account.name = promote (String.concat (account.name, "."))
+            }
+        }
+        print (before, accounts.items[1].name)
+        for (int64& number in Own (values: [1, 2], position: 0))
+        {
+            ++number
+            print (number)
+        }
+        const MutableIterator<String> own = OwnTexts (values: [String.concat ("a", "b")], position: 0)
+        print (own.hasNext ())
+        for (String& text in Main.make ())
+        {
+            text = String.concat (text, "!")
+            print (text)
+        }
+        for (Account& account in accounts)
+        {
+            if (account.id == 7)
+            {
+                break
+            }
+            account.deposit (1)
+        }
+    }
+
+    static OwnTexts make ()
+        never fails
+    {
+        return OwnTexts (values: [String.concat ("c", "d"), "e"], position: 0)
+    }
+}
+
+/// Has its elements itself.
+@implements (MutableIterator<int64>)
+class Own
+{
+    int64[] values
+    int64 position
+
+    const bool hasNext () const
+    {
+        return this.position < this.values.length
+    }
+
+    int64& next ()
+    {
+        ++this.position
+        return &this.values[this.position - 1]
+    }
+}
+
+class OwnTexts : MutableIterator<String>
+{
+    String[] values
+    int64 position
+
+    const bool hasNext () const
+    {
+        return this.position < this.values.length
+    }
+
+    String& next ()
+    {
+        ++this.position
+        return &this.values[this.position - 1]
+    }
+}

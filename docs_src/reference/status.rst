@@ -27,7 +27,7 @@ critical sections, ``char`` and ``StringBuilder``, tasks, files and a standard l
 - An override cannot call the function that it replaces, and a class with ``virtual`` functions cannot have
   a field with ``&``, or one of its own type outside an array. The same holds for a class with an interface after its ``:``,
   so an iterator that refers to a container has ``@implements (Iterator<T>)``.
-- A loop cannot change elements through an iterator.
+- ``for (T& element in elements)`` does not work for elements that hold arrays, neither for an array nor for an iterator.
 - A function that hands out a part that can change cannot do anything else, such as
   counting its calls.
 - A stack that is too deep crashes the program instead of ending it with a fault.

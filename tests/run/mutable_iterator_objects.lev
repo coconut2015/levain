@@ -1,0 +1,95 @@
+import system:MutableIterable
+import system:MutableIterator
+
+/// The elements are objects of which only an interface is known.
+interface Shape
+{
+    const int64 getArea () const
+        never fails
+
+    void grow (const int64 by)
+        never fails
+}
+
+class Square : Shape
+{
+    int64 side
+
+    const int64 getArea () const
+    {
+        return this.side < 1000 ? this.side * this.side : 0
+    }
+
+    void grow (const int64 by)
+    {
+        this.side = by
+    }
+}
+
+class Line : Shape
+{
+    int64 length
+
+    const int64 getArea () const
+    {
+        return 0
+    }
+
+    void grow (const int64 by)
+    {
+        this.length = by
+    }
+}
+
+@implements (MutableIterator<T>)
+template <T>
+class MutableQueueIterator
+{
+    Queue<T>& queue
+    int64 position
+
+    const bool hasNext () const
+    {
+        return this.position < this.queue.items.length
+    }
+
+    T& next ()
+    {
+        const int64 current = this.position
+        ++this.position
+        return &this.queue.items[current]
+    }
+}
+
+@implements (MutableIterable<T>)
+template <T>
+class Queue
+{
+    T[] items
+
+    MutableQueueIterator<T> getMutableIterator ()
+    {
+        return MutableQueueIterator<T> (queue: &this, position: 0)
+    }
+}
+
+class Main
+{
+    static void growAll (const int64 by, Queue<Shape> shapes)
+    {
+        for (Shape& shape in shapes)
+        {
+            shape.grow (by)
+        }
+    }
+
+    static void main ()
+    {
+        Queue<Shape> shapes = Queue<Shape> ([Square (1), Line (2), Square (3)])
+        Main.growAll (by: 4, &shapes)
+        for (const Shape shape in shapes.items)
+        {
+            print (shape.getArea ())
+        }
+    }
+}

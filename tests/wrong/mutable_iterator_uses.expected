@@ -1,0 +1,5 @@
+mutable_iterator_uses.lev:88:30: error: 'accounts.items' cannot be used here, since the loop with 'account' can change it
+mutable_iterator_uses.lev:93:36: error: 'accounts' cannot be used here, since the loop with 'account' can change it
+mutable_iterator_uses.lev:101:41: error: 'accounts' cannot be used here, since the loop with 'account' can change it
+mutable_iterator_uses.lev:109:13: error: 'accounts.items' cannot be used here, since the loop with 'account' can change it
+mutable_iterator_uses.lev:109:22: error: 'accounts.items' cannot be used here, since the loop with 'account' can change it

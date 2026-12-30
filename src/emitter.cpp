@@ -1370,6 +1370,13 @@ namespace levain
             emitLet (const Node* node)
             {
                 const Symbol* symbol = node->symbol;
+                if (symbol->isElement)
+                {
+                    line (placeTypeOf (symbol->type) + "& v_" + symbol->name + " = " +
+                          value (node->lastChild) + ";");
+                    line ("(void)v_" + symbol->name + ";");
+                    return;
+                }
                 // an object is not copied, unless it is a part of something without a name
                 bool isPart = !symbol->isMutable && getRoot (node->lastChild) != nullptr;
                 bool isReference = (isPart && isLarge (symbol->type)) || symbol->isBorrowed;

@@ -930,9 +930,12 @@ namespace levain
                                                                  : name.symbol->name.find ('_');
                         if (end != std::string::npos)
                         {
+                            std::string loop = " here, since the loop with '" +
+                                               name.symbol->name.substr (end + 1) + "' ";
                             report (event.node,
-                                    what + " cannot change here, since the loop with '" +
-                                        name.symbol->name.substr (end + 1) + "' goes through it");
+                                    what + (reference.canChange
+                                                ? " cannot be used" + loop + "can change it"
+                                                : " cannot change" + loop + "goes through it"));
                             continue;
                         }
                         std::string who =
