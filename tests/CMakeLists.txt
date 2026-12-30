@@ -39,7 +39,9 @@ endforeach ()
 # These are whole modules, each with a module.toml:
 #   modules/        is built and run, also with proofs
 #   wrong_modules/  has mistakes that "levain check" finds
-foreach (kind modules wrong_modules)
+#   prove_modules/  is given to the prover, which tells what it cannot prove
+# They use those in dependencies/, which are tested with them.
+foreach (kind modules wrong_modules prove_modules)
     file (GLOB files CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/${kind}/*/module.toml")
     foreach (file ${files})
         get_filename_component (directory "${file}" DIRECTORY)
@@ -47,6 +49,8 @@ foreach (kind modules wrong_modules)
         if (kind STREQUAL "modules")
             add_golden_test (${kind}/${name} ${kind} ${name} run --no-proof --debug)
             add_golden_test (${kind}_proved/${name} ${kind} ${name} run --proof --release)
+        elseif (kind STREQUAL "prove_modules")
+            add_golden_test (${kind}/${name} ${kind} ${name} check --proof)
         else ()
             add_golden_test (${kind}/${name} ${kind} ${name} check --no-proof)
         endif ()

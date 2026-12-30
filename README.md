@@ -37,7 +37,7 @@ function that is proved completely, so it runs without a single check.
 - **Memory** that is freed as soon as nothing refers to it, in contexts, with
   [CookMem](https://github.com/coconut2015/cookmem) built in
 
-Generics, tasks and a standard library do not exist yet, and a program is one module. The documentation has the
+Generics, tasks and a standard library do not exist yet, and modules only find each other by their path. The documentation has the
 [full list](https://coconut2015.github.io/levain/reference/status.html).
 
 ## Using it

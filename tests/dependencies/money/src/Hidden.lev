@@ -1,0 +1,10 @@
+public class Hidden
+{
+    public const int64 shown
+    const int64 secret
+
+    static const int64 look (const Hidden hidden)
+    {
+        return hidden.secret
+    }
+}

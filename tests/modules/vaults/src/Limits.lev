@@ -1,0 +1,5 @@
+/// The same name as a class of another module.
+class Limits
+{
+    static const int64 LARGEST = 3
+}

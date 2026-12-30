@@ -1,0 +1,18 @@
+/// Only what can be imported is proposed.
+class Main
+{
+    static void main ()
+    {
+        print (Limits.LARGEST)
+    }
+
+    static void kind ()
+    {
+        print (Kind.PLAIN)
+    }
+
+    static void log ()
+    {
+        Log.getLog ().add ()
+    }
+}

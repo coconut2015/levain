@@ -1,0 +1,127 @@
+/// What a function returns is known if it does nothing else, and if that is simple.
+class Box
+{
+    int64 size
+    const int64[] values
+
+    const int64 getSize () const
+    {
+        return this.size
+    }
+
+    const bool isLarge () const
+    {
+        return this.size > 10 and not (this.size == 20)
+    }
+
+    static const int64 orZero (const int64? value)
+    {
+        return value != null ? value : 0
+    }
+
+    const int64 getCount () const
+    {
+        return this.values.length
+    }
+
+    const int64 next () const
+    {
+        return this.size + 1
+    }
+
+    const int64 first () const
+        requires this.values.length > 0
+    {
+        return this.values[0]
+    }
+
+    const int64 getTwice () const
+    {
+        const int64 twice = this.size
+        return twice
+    }
+
+    void grow ()
+        requires this.getSize () < 100
+        ensures this.getSize () == old (this.getSize ()) + 1
+        ensures this.getCount () == old (this.getCount ())
+    {
+        this.size += 1
+    }
+
+    /// Wrong: it adds 2.
+    void growWrong ()
+        requires this.getSize () >= 0 and this.getSize () < 100
+        ensures this.getSize () == old (this.getSize ()) + 1
+    {
+        this.size += 2
+    }
+}
+
+class KnownValues
+{
+    static const bool isLarge (const Box box)
+        ensures result == (box.size > 10 and box.size != 20)
+    {
+        return box.isLarge ()
+    }
+
+    /// Wrong for 20.
+    static const bool isLargeWrong (const Box box)
+        ensures result == (box.size > 10)
+    {
+        return box.isLarge ()
+    }
+
+    static const int64 orZero (const int64 value)
+        ensures result == value
+    {
+        const int64 zero = Box.orZero (null)
+        return zero == 0 ? Box.orZero (value) : 1
+    }
+
+    /// Not known, since '+' can fault. Nothing follows from a call that may not happen.
+    static const bool next (const Box box, const bool isAsked)
+        ensures box.size < 9223372036854775807
+    {
+        return isAsked and box.next () > 0
+    }
+
+    /// Not known, since an element may not exist.
+    static const int64 first (const Box box)
+        requires box.values.length > 0
+        ensures result == box.values[0]
+    {
+        return box.first ()
+    }
+
+    /// Not known, since the function does more than to return something.
+    static const int64 twice (const Box box)
+        ensures result == box.size
+    {
+        return box.getTwice ()
+    }
+
+    static void requireMore (const Box box, const int64 before)
+        requires box.size == before + 1
+    {
+    }
+
+    static void later (Box box)
+    {
+        const int64 before = box.getSize ()
+        if (before < 50)
+        {
+            box.grow ()
+            KnownValues.requireMore (box: box, before: before)
+        }
+    }
+
+    static const bool all (const Box[] boxes)
+        requires forall (const Box box in boxes) (box.getSize () > 0)
+        requires boxes.length > 0
+        ensures result
+    {
+        return boxes[0].size > 0
+    }
+}

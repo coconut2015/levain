@@ -770,10 +770,76 @@ namespace levain
             return changes;
         }
 
+        /**
+         * Whether a value only looks at parameters and constants. Nothing in it can fault or call
+         * something, so what the prover knows about it holds wherever the function is called.
+         */
+        bool
+        isSimple (const Node* node)
+        {
+            const Symbol* symbol = node->symbol;
+            std::string_view text = node->lexeme.text;
+            switch (node->kind)
+            {
+                case NodeKind::Name:
+                    return symbol != nullptr && symbol->maker == nullptr &&
+                           (symbol->isParameter || symbol->kind == SymbolKind::Constant ||
+                            symbol->kind == SymbolKind::EnumValue);
+                case NodeKind::Number:
+                case NodeKind::String:
+                case NodeKind::True:
+                case NodeKind::False:
+                case NodeKind::None:
+                    return true;
+                case NodeKind::Binary:
+                    if (text != "and" && text != "or")
+                    {
+                        return false;
+                    }
+                    break;
+                case NodeKind::Unary:
+                    if (text != "not")
+                    {
+                        return false;
+                    }
+                    break;
+                case NodeKind::Member:
+                case NodeKind::Compare:
+                case NodeKind::Conditional:
+                    break;
+                default:
+                    return false;
+            }
+            for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+            {
+                if (!isSimple (child))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /** The value that a function returns if it does nothing else, and that is simple. */
+        const Node*
+        findValue (const Symbol* function)
+        {
+            const Node* statement = getBody (function)->firstChild;
+            if (statement == nullptr || statement->next != nullptr ||
+                statement->kind != NodeKind::Return || statement->firstChild == nullptr ||
+                function->handsOut () || function->isSingleton)
+            {
+                return nullptr;
+            }
+            const Node* value = statement->firstChild;
+            return value->type == function->type && isSimple (value) ? value : nullptr;
+        }
+
         bool
         updateFacts (Symbol* function)
         {
             Facts& facts = function->facts;
+            facts.value = findValue (function);
             Changes changes;
             collectChanges (getBody (function), changes);
             bool isNew = addParameters (function, changes, facts.changes);
@@ -915,6 +981,11 @@ namespace levain
                 << (function->prints ? "    prints\n" : "")
                 << (facts.looksAround ? "    depends on more than its arguments\n" : "")
                 << (facts.mayNotEnd ? "    may run forever\n" : "");
+            if (facts.value != nullptr)
+            {
+                out << "    is known in its module to be: " << Program::getSourceLine (facts.value)
+                    << '\n';
+            }
             if (hasProofs && !facts.fault.empty ())
             {
                 out << "    can stop with a fault: " << facts.fault << '\n';

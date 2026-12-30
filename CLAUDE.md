@@ -12,6 +12,7 @@ is now. This file has what they do not: the rules for changes, and where the lan
 | `src/module.cpp` | Module files, and the source files of a module |
 | `src/style.cpp` | The spaces, after the parser |
 | `src/type_checker.cpp` | Names, types, `const`, one owner for arrays that change, and the escape check |
+| `src/public_checker.cpp` | What other modules can use, and what a public contract can speak of |
 | `src/effect_checker.cpp` | Which errors a function can raise, `fails only`, `never` |
 | `src/facts.cpp` | What callers know about a function besides its contract. Nothing after it looks into the body of a called function. |
 | `src/reference_checker.cpp` | Nothing changes or goes away while another name still refers to it |
@@ -63,7 +64,7 @@ The steps at the end of `design/syntax.md`, and those of `design/modules.md` wit
 five are done: the new form of what exists, facts in place of bodies, passing without copies, freeing
 single objects with counted references, and `?:`, bit operations, `enum`, `switch` and what arrays can do.
 Singletons are done too, but for closing them, which comes with `Closeable`, and so are `float16` and `bfloat16`.
-Next are modules: a module can have many files, and `public` and dependencies come next.
+So are modules with `import`, `public` and dependencies with `path`. Next are the tests of a module.
 
 After them:
 

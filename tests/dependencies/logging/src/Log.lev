@@ -1,0 +1,21 @@
+public class Log
+{
+    int64 count
+
+    @singleton
+    public static Log& getLog ()
+    {
+        return Log (count: 0)
+    }
+
+    public void add ()
+        requires this.getCount () < 1000
+    {
+        this.count += 1
+    }
+
+    public const int64 getCount () const
+    {
+        return this.count
+    }
+}

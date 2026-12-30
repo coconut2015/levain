@@ -1,0 +1,8 @@
+known_values.lev:29:26: note: not proved: the result of '+' fits into int64
+known_values.lev:55:9: note: not proved: this 'ensures' holds
+known_values.lev:71:9: note: not proved: this 'ensures' holds
+known_values.lev:85:9: note: not proved: this 'ensures' holds
+known_values.lev:93:9: note: not proved: this 'ensures' holds
+known_values.lev:100:9: note: not proved: this 'ensures' holds
+known_values.lev:106:37: note: not proved: the result of '+' fits into int64
+known_values.lev: proved 15 of 22 checks; the program makes the other 7 when it runs

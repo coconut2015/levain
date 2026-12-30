@@ -1,6 +1,6 @@
 # Modules, builds and libraries
 
-**Status: decided.** Steps 1 and 2 are implemented, and of step 3 modules with several files and `import`. `docs_src/` describes the language as it is. The
+**Status: decided.** Steps 1 to 3 are implemented. `docs_src/` describes the language as it is. The
 examples use the syntax of [syntax.md](syntax.md).
 
 It covers modules, the build tool with its database, dependencies, and compiled libraries, also from
@@ -189,6 +189,7 @@ public class Vault
 - A public contract cannot name `coins`, so it speaks through functions such as `total`. Inside the
   module the prover knows the fact that `total ()` is `this.coins`, and needs it to prove `put`. Others
   only know that `total ()` has the same result as long as the vault does not change.
+- All of this holds in a single file too, so that it stays right when the file moves into a module.
 - Something public in a class that is not public is an error, since nobody could reach it. The exception is a
   class with `virtual` functions: a public class can inherit from it, and then has its public functions.
 - A public class without anything public in it can still be kept, passed and given back.
@@ -245,6 +246,9 @@ The compiler also works out facts that nobody wrote:
 |---|---|
 | About the result | never `null`, one of the parameters, greater than 0 |
 | About what changes | only `account.balance`, so `account.id` is the same after a call |
+
+One is implemented: what a function returns, if it does nothing else and only looks at fields, constants and
+comparisons. Nothing in that can fault, so it holds wherever the function is called. `levain facts` shows it.
 
 They are proved like a written contract, and left out when that does not work. One that names something
 private stays inside the module. They say what a function does, not what it should do, so `ensures`
@@ -593,8 +597,8 @@ Each is a pull request with its tests, and useful alone.
 1. **`requires` for each call** (done), with two entries. It needs no modules, and the proofs get better.
 2. **Facts in place of bodies** (done). The prover asks the facts of a function. More is proved, since it knows
    which fields stay the same, and `levain facts` shows them.
-3. **Modules**: the module file, several source directories, `import`, names in C++ and faults that name the right
-   file (done). `public` and dependencies with `path` are next.
+3. **Modules** (done): the module file, several source directories, `import` and `public`, dependencies with
+   `path`, names in C++, faults that name the right file.
 4. **Tests**: the test directories, `@test` and `levain test`.
 5. **Incremental builds**: hashes, and an object file for each source file.
 6. **The database and `levain query`.**

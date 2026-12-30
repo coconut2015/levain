@@ -1,0 +1,15 @@
+public class Limits
+{
+    public static const int64 LARGEST = 1000
+    static const int64 HIDDEN = 5
+
+    public static const int64 get ()
+    {
+        return Limits.HIDDEN
+    }
+
+    static const int64 getHidden ()
+    {
+        return 5
+    }
+}

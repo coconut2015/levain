@@ -110,6 +110,11 @@ namespace levain
         std::set<const Symbol*> resultOrigins; // the parameters whose memory the result can use
         bool looksAround = false; // its result depends on more than its arguments
         bool mayNotEnd = false;
+        /**
+         * What it returns, if it does nothing else and that is simple, as in 'return this.balance'.
+         * Only its own module knows this.
+         */
+        const Node* value = nullptr;
         std::string fault; // the first check that is not proved, set by the prover
     };
 
@@ -216,9 +221,18 @@ namespace levain
     class Program
     {
     public:
-        /** Without a name, it is only one file. */
-        explicit Program (const std::vector<SyntaxTree*>& trees)
+        /** The modules that each module can use, by their names. */
+        typedef std::map<std::string, std::set<std::string>> Dependencies;
+
+        /**
+         * @param   module
+         *          the module that has the 'main' of the program, or nothing if it is only one file
+         */
+        Program (const std::vector<SyntaxTree*>& trees, std::string module,
+                 Dependencies dependencies)
             : m_trees (trees)
+            , m_module (std::move (module))
+            , m_dependencies (std::move (dependencies))
         {
         }
 
@@ -230,6 +244,21 @@ namespace levain
         getTrees () const
         {
             return m_trees;
+        }
+
+        const std::string&
+        getModule () const
+        {
+            return m_module;
+        }
+
+        /** Whether the files of a module can import those of another one. */
+        bool
+        canUse (const std::string& module, const std::string& other) const
+        {
+            auto found = m_dependencies.find (module);
+            return module == other ||
+                   (found != m_dependencies.end () && found->second.count (other) != 0);
         }
 
         /** Where something is, for the middle of a message. */
@@ -263,6 +292,8 @@ namespace levain
 
     private:
         std::vector<SyntaxTree*> m_trees;
+        std::string m_module;
+        Dependencies m_dependencies;
         std::deque<Symbol> m_symbols;
         std::map<std::string, Type> m_types;
     };
@@ -370,6 +401,12 @@ namespace levain
 
     /** Finds the errors that each function can raise and checks the limits on them. */
     void checkEffects (Program& program);
+
+    /**
+     * Checks that modules use only what is public of each other, and that what is public only
+     * speaks of what is public. This needs the errors of all functions.
+     */
+    void checkPublic (Program& program);
 
     /**
      * Proves that checks can never fail, so that the program does not have to make them.

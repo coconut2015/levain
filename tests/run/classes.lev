@@ -1,6 +1,6 @@
 /// Objects with functions, and what belongs to a class.
 @error
-class TooLittle
+public class TooLittle
 {
     const int64 missing
 }
@@ -25,16 +25,16 @@ public class Account
     public void deposit (const int64 amount)
         requires amount > 0
         requires this.getBalance () <= MAX_BALANCE - amount
-        ensures  this.balance == old (this.balance) + amount
+        ensures  this.getBalance () == old (this.getBalance ()) + amount
     {
         this.balance += amount
     }
 
     public void transferTo (Account other, const int64 amount)
         requires amount > 0
-        requires other.balance <= MAX_BALANCE - amount
-        ensures  this.balance == old (this.balance) - amount
-        ensures  other.balance == old (other.balance) + amount
+        requires other.getBalance () <= MAX_BALANCE - amount
+        ensures  this.getBalance () == old (this.getBalance ()) - amount
+        ensures  other.getBalance () == old (other.getBalance ()) + amount
         fails only TooLittle
     {
         if (amount > this.balance)

@@ -1,0 +1,82 @@
+/// What is public only speaks of what is public.
+@error
+class Problem
+{
+}
+
+class Part
+{
+    public const int64 size
+
+    public static const int64 get ()
+    {
+        return 1
+    }
+}
+
+enum Kind
+{
+    ONE
+}
+
+public class Public
+{
+    int64 coins
+    static const int64 HIDDEN = 5
+    public static const int64 SHOWN = Public.HIDDEN
+    public const Part[] parts
+    public static const Kind FIRST = Kind.ONE
+
+    const int64 secret () const
+    {
+        return this.coins
+    }
+
+    public static Part? make (const Part part, const Kind kind)
+    {
+        return null
+    }
+
+    public void add (const int64 amount)
+        requires amount < Public.HIDDEN
+        requires this.coins > 0
+        ensures this.secret () > old (this.secret ())
+        ensures Kind.ONE == Kind.ONE
+        ensures Part (size: amount).size > 0
+    {
+        this.coins += amount
+    }
+
+    public static void stops ()
+    {
+        fail Problem ()
+    }
+
+    public static void stopsLater ()
+    {
+        try Public.stops ()
+    }
+
+    public static void promises ()
+        fails only Problem
+    {
+    }
+
+    /// The body can use everything, and so can what is not public.
+    public const int64 body () const
+        fails only Fine
+        ensures result == this.shown ()
+    {
+        return this.secret ()
+    }
+
+    public const int64 shown () const
+    {
+        return this.coins
+    }
+}
+
+@error
+public class Fine
+{
+}

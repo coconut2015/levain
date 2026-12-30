@@ -1,0 +1,37 @@
+import logging:Log
+import money:Currency
+import money:Limits as MoneyLimits
+import money:Pair
+import money:TooLittle
+import money:Vault
+import vaults:Limits
+
+/// Uses all kinds of public things of two other modules.
+class Main
+{
+    static void main ()
+    {
+        Vault vault = Vault.open (7)
+        vault.put (30)
+        try
+        {
+            try vault.take (50)
+        }
+        catch (const TooLittle error)
+        {
+            print ("missing", error.missing)
+        }
+        try vault.take (10)
+        print (vault.id, vault.total (), Vault.LARGEST, vault.isFull ())
+        const Pair pair = Pair (first: 1, second: 2)
+        print (pair.first + pair.second)
+        print (Currency.EURO == Currency.DOLLAR, Currency.EURO.index)
+        print (Limits.LARGEST, MoneyLimits.LARGEST)
+        Log.getLog ().add ()
+        print ("lines", Log.getLog ().getCount ())
+        Vault second = copy (vault)
+        second.label = "second"
+        second.put (0 - vault.total ())
+        print ("never")
+    }
+}
