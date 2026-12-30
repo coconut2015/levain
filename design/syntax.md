@@ -583,6 +583,61 @@ public class File : Closeable
   in the block of `file`. The name is gone then. `Holder (file: File.open (path))` is an error, since nobody would
   close the file if a later argument fails.
 - The arrays of such an object are its own, as for a class with `virtual` functions, and a result needs a name.
+
+#### A class that only contains such objects
+
+**Proposed, and not implemented:** only what holds something from outside, such as a file, has to say how it is closed. A class
+that only *contains* such objects gets both functions from the compiler:
+
+```
+public class Copier : Closeable
+{
+    const File source
+    const File target
+}
+```
+
+This is the same as if somebody had written:
+
+```
+    public const bool isClosed () const
+    {
+        return this.source.isClosed () and this.target.isClosed ()
+    }
+
+    public void close ()
+    {
+    }
+```
+
+The body is empty since the fields are closed after it in any case, the last one first, as said above.
+
+- **`Closeable` is still written at the class.** So everybody sees that its objects have one owner and are never copied. The
+  message for a class without it says that nothing more is needed.
+- **All ways out are covered as for a `close ()` that somebody wrote.** It runs after a `return`, an exception and an error, and
+  if closing one field has an error, the others are closed all the same.
+- **Whoever writes `close ()` can still leave out `isClosed ()`**, for example to print something first. The other way round is a
+  mistake: a class with an `isClosed ()` of its own has something else that has to be closed, and only its own `close ()` can
+  do that.
+
+**There is no default where it would hide that something stays open.** These are mistakes:
+
+| Class | What the message says |
+|---|---|
+| It has no field that is `Closeable` | write `close ()` and `isClosed ()`, since the compiler cannot know what has to be closed |
+| It has a `NativeHandle` ([unsafe.md](unsafe.md)), also next to fields that are `Closeable` | the same, since nobody would close the handle |
+| It inherits from a class whose `close ()` somebody wrote, and has a field to close of its own | write `close ()`, since this one would replace the other. That is so today. A default of the base class is no problem |
+
+A number that stands for something open, such as a port, looks like each other number. The compiler cannot warn about it,
+and `NativeHandle` is there for that.
+
+- An interface and a class with functions that have no body get none. The class that implements them does.
+- The functions belong to the interface, so they are public if `Closeable` is known outside. Callers and the prover know the
+  value of `isClosed ()`, as for each function that only has a `return`. So `requires not this.isClosed ()` can be proved.
+- `close ()` never throws, and never has an error if closing the fields has none.
+- `levain query` shows that the compiler wrote them, and coverage does not count them.
+
+It changes no program that is right today.
 - `close ()` cannot throw, since nobody could catch the exception. What can throw comes before, such as
   `try file.flush ()`.
 
