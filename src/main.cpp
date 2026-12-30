@@ -66,8 +66,8 @@ namespace
         "  --report <file>  write the results as JUnit XML\n"
         "  --coverage       list what no test reaches\n"
         "  --coverage-file <file>  write what the tests reach in the format of LCOV\n"
-        "  --covers <place>        list the tests that reach a function, or a line such as\n"
-        "                          src/Safe.lev:20; can be repeated\n";
+        "  --covers <place>        list the tests that reach a function, a class or a line,\n"
+        "                          such as src/Safe.lev:20; can be repeated\n";
 
     struct Options
     {

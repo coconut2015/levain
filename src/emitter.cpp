@@ -1295,7 +1295,10 @@ namespace levain
                                            ? ""
                                            : " v_" + handler->symbol->name;
                     line ("catch (const S_" + getId (error->symbol->name) + "&" + name + ")");
-                    emitBlock (error->next->firstChild);
+                    open ();
+                    emitReach (handler, CoveragePoint::Statement);
+                    emitStatements (error->next->firstChild);
+                    close ();
                 }
             }
 

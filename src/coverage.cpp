@@ -201,7 +201,7 @@ namespace levain
                 {
                     bool isFunction = point.kind == CoveragePoint::Function;
                     if (line == 0 ? isFunction && fits (point.function->name, place)
-                                  : isFile && !isBranch (point) && lineOf (point) == line)
+                                  : isFile && lineOf (point) == line)
                     {
                         result.push_back (&point);
                     }
@@ -273,7 +273,7 @@ namespace levain
             return;
         }
         std::set<const Node*> reached;
-        std::set<const Node*> skipped;   // a '?:' that is in the list already
+        std::set<const Node*> skipped;   // decisions that are in the list already
         std::set<const Node*> evaluated; // whose condition some test came to
         for (const Point& point : points)
         {
@@ -298,12 +298,17 @@ namespace levain
                     out << path << ':' << lineOf (point) << ": " << describe (point) << proof
                         << '\n';
                 }
-                if (!isEvaluated && point.node->kind == NodeKind::Conditional &&
-                    reached.count (point.statement) != 0 && skipped.insert (decision).second)
+                // what is no statement itself is in one, such as in 'a and (b ? c : d)'
+                bool isConditional = point.node->kind == NodeKind::Conditional;
+                bool isBegun = reached.count (isConditional ? point.statement : decision) != 0;
+                if (!isEvaluated && isBegun && skipped.insert (decision).second)
                 {
-                    // such as in 'a and (b ? c : d)'
-                    out << path << ':' << lineOf (point) << ": no test evaluates this '?:'" << proof
-                        << '\n';
+                    out << path << ':' << decision->lexeme.line << ": no test "
+                        << (isConditional ? "evaluates this '?:'"
+                            : decision->kind == NodeKind::If
+                                ? "gets past the condition of this 'if'"
+                                : "gets past the value of this 'switch'")
+                        << proof << '\n';
                 }
                 continue;
             }

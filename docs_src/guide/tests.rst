@@ -76,6 +76,7 @@ the file and the line, it is made for AI that writes the missing tests:
   ``else`` that was never false, or a value of ``?:``.
 - A function is reached if a test calls it, also if that breaks a ``requires``. A part of a ``switch`` is
   reached from its ``case`` or from the part before it.
+- A ``catch`` is a place too, also if it is empty.
 - **What is proved is marked**, since a proof holds for each value and a test only for some. So what is
   neither reached nor marked needs a test most. A function that never faults can still do something
   else than somebody wanted, unless an ``ensures`` says what that is.
@@ -91,8 +92,8 @@ or a line:
    levain test --covers Safe.put --covers src/Safe.lev:20
 
 ``--coverage-file coverage.info`` writes the format of LCOV, which editors and other tools show next to the
-source. Its numbers are how many tests came by, and not how often. The paths begin at the current
-directory.
+source. Its numbers are how many tests came by, and not how often. The paths are written
+as in the list above.
 
 ``check``
 ---------

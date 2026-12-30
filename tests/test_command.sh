@@ -57,6 +57,10 @@ grep -q "passed" "$work/output" && fail "nothing should run"
     fail "it passes"
 tail -2 "$work/output" | tr -d '\n' | grep -q "^Safe.lev:22: reached by    safe:SafeTest.putAdds\$" ||
     fail "the line is known"
+# also one that has only a branch
+"$levain" test --no-proof --only some --covers ../../coverage/places.lev:58 ../../coverage/places.lev \
+    > "$work/output" 2>&1 || fail "it passes"
+grep -q "places.lev:58: reached by" "$work/output" || fail "a 'case' is a place"
 "$levain" test --no-proof --only putNeedsCoins --covers Safe.put > "$work/output" 2>&1
 grep -q "^    safe:SafeTest.putNeedsCoins" "$work/output" || fail "a call that breaks a contract counts"
 "$levain" test --no-proof --coverage --coverage-file "$work/safe.info" > "$work/output" 2>&1 && fail "some of them fail"

@@ -143,6 +143,41 @@ class Places
         print (n)
     }
 
+    static void beginsIf (const int64[] values)
+    {
+        if (values[0] > 0)
+        {
+        }
+    }
+
+    static void beginsSwitch (const int64[] values)
+    {
+        switch (values[0])
+        {
+            case 1:
+                print ("one")
+        }
+    }
+
+    static void catches (const int64 n)
+    {
+        try
+        {
+            Places.raises (n)
+        }
+        catch (const Problem problem)
+        {
+        }
+    }
+
+    static void raises (const int64 n)
+    {
+        if (n > 0)
+        {
+            fail Problem ()
+        }
+    }
+
     static void stops (const int64 n)
     {
         print ("before")
@@ -180,6 +215,7 @@ class Places
         Places.inside (isFirst: false, isSecond: true)
         Places.through (1)
         Places.unfit (2)
+        Places.catches (0)
     }
 
     @test
@@ -201,6 +237,18 @@ class Places
     static void broken ()
     {
         Places.needs (0)
+    }
+
+    @test (faults: true)
+    static void insideIf ()
+    {
+        Places.beginsIf ([])
+    }
+
+    @test (faults: true)
+    static void insideSwitch ()
+    {
+        Places.beginsSwitch ([])
     }
 
     @test (limit: 300ms)
