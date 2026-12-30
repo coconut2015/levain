@@ -1,6 +1,6 @@
 # Modules, builds and libraries
 
-**Status: decided.** Steps 1 to 4 are implemented. `docs_src/` describes the language as it is. The
+**Status: decided.** Steps 1 to 5 are implemented. `docs_src/` describes the language as it is. The
 examples use the syntax of [syntax.md](syntax.md).
 
 It covers modules, the build tool with its database, dependencies, and compiled libraries, also from
@@ -349,14 +349,14 @@ Inside a module:
    know only the written contracts of each other. At the end come the limits that depend on all of it,
    such as `never faults`.
 4. **Write its interface.**
-5. **Compile** the C++ of each file, several at once.
+5. **Compile** the C++ of each few files, several at once.
 
 | Step | Is done again when this changed |
 |---|---|
 | Parse | the file |
 | Check | a file of the module, the interface of a dependency, the compiler |
 | Prove one function | its questions to Z3, or the version of Z3 |
-| Compile one file | its C++, the runtime, the C++ compiler or its options |
+| Compile a few files | their C++, the runtime, the C++ compiler or its options |
 
 So a change in one file checks its module again, which is fast, but proves and compiles only what is
 different afterwards. If the interface is the same, no other module is touched at all.
@@ -372,7 +372,24 @@ functions. Today one file has all questions, with names numbered through the who
 less than a fast one. Z3 has `rlimit` for this, which stopped at the same step each time when tried.
 
 **`--release` stays one C++ file** for the whole program, as today, so that functions of different
-modules can still be inlined. `--debug` compiles each file alone.
+modules can still be inlined.
+
+**`--debug` compiles groups of files.** The first plan was an object for each file, but starting the C++
+compiler takes as long as some thousand lines. Measured with a module of 400 files and 46,000 lines, with the
+check but without proofs:
+
+| | From nothing | After a change in one file |
+|---|---|---|
+| One C++ file for everything | 0.96 s | 0.96 s |
+| An object for each file | 3.4 s | 0.22 s |
+| Groups | 0.7 s | 0.29 s |
+
+- A group is about 16 files that follow each other. Only the hash of a file's name decides whether a
+  group ends there, so a change never moves a file to another group.
+- The C++ of a group has only the declarations that it needs, and no numbers that go through the whole
+  program. So it stays the same when something else changes.
+- The runtime is compiled once, as a precompiled header. Without it each group would take twice as long.
+- Objects are in `build/objects`, with a hash in their names. Two builds at once do not disturb each other.
 
 ### How much this saves
 
@@ -609,7 +626,7 @@ Each is a pull request with its tests, and useful alone.
 3. **Modules** (done): the module file, several source directories, `import` and `public`, dependencies with
    `path`, names in C++, faults that name the right file.
 4. **Tests** (done): the test directories, `@test` and `levain test`.
-5. **Incremental builds**: hashes, and an object file for each source file.
+5. **Incremental builds** (done): hashes, and an object for each few files in debug builds.
 6. **The database and `levain query`.**
 7. **Kept proofs**: a question for each function, and steps in place of seconds.
 8. **Dependencies from Git.**

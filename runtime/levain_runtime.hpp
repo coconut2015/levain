@@ -45,20 +45,26 @@
 
 namespace lv
 {
-    /** The Levain files, for messages. */
-    extern const char* const fileNames[];
+    /** The Levain file of a program that is only one, for messages. */
+    extern const char* const fileName;
 
-    /** A line of one of the files. A program that is only one file just has the number. */
+    /** A line of a file. A program that is only one file just has the number. */
     struct Place
     {
-        constexpr Place (int line, int file = 0)
+        constexpr Place (int line, const char* file = nullptr)
             : line (line)
             , file (file)
         {
         }
 
+        const char*
+        getFile () const
+        {
+            return file == nullptr ? fileName : file;
+        }
+
         int line;
-        int file;
+        const char* file;
     };
 
     ////////////////////////////////////////////////////////////////////////////
@@ -74,7 +80,7 @@ namespace lv
     fault (Place line, const char* message, const char* detail = nullptr)
     {
         std::fflush (stdout);
-        std::fprintf (stderr, "%s:%d: fault: %s", fileNames[line.file], line.line, message);
+        std::fprintf (stderr, "%s:%d: fault: %s", line.getFile (), line.line, message);
         if (detail != nullptr)
         {
             std::fprintf (stderr, ": %s", detail);
@@ -101,8 +107,7 @@ namespace lv
     uncaught (const char* error, Place place, const char* function)
     {
         std::fflush (stdout);
-        std::fprintf (stderr, "%s: '%s' failed with '%s'\n", fileNames[place.file], function,
-                      error);
+        std::fprintf (stderr, "%s: '%s' failed with '%s'\n", place.getFile (), function, error);
         throw UncaughtError ();
     }
 

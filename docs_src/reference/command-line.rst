@@ -21,7 +21,8 @@ Without a file, the command is about the module that the current directory is in
    * - ``test``
      - Runs the functions with ``@test``; see :doc:`../guide/tests`
    * - ``build``
-     - Makes an executable, and keeps the C++ next to it
+     - Makes an executable. The C++ is next to it, or in ``build/objects`` for a debug build of a
+       module
    * - ``emit``
      - Prints the program as C++
    * - ``facts``

@@ -2,6 +2,11 @@ cmake_minimum_required (VERSION 3.20)
 
 project (levain VERSION 0.1.0 LANGUAGES CXX)
 
+# without optimization, levain takes several times as long
+if (NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set (CMAKE_BUILD_TYPE Release CACHE STRING "Debug, Release or RelWithDebInfo" FORCE)
+endif ()
+
 set (CMAKE_CXX_STANDARD 17)
 set (CMAKE_CXX_STANDARD_REQUIRED ON)
 set (CMAKE_CXX_EXTENSIONS OFF)
@@ -22,9 +27,11 @@ endif ()
 FetchContent_MakeAvailable (cookmem)
 
 add_executable (levain
+    src/builder.cpp
     src/effect_checker.cpp
     src/emitter.cpp
     src/facts.cpp
+    src/hash.cpp
     src/main.cpp
     src/module.cpp
     src/node.cpp

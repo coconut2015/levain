@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include "builder.hpp"
 #include "facts.hpp"
 #include "module.hpp"
 #include "parser.hpp"
@@ -20,7 +21,6 @@
 
 #include <algorithm>
 #include <csignal>
-#include <cstdint>
 #include <cstdlib>
 #include <deque>
 #include <filesystem>
@@ -30,10 +30,6 @@
 #include <sstream>
 #include <sys/wait.h>
 #include <unistd.h>
-
-#if defined(__APPLE__)
-#include <mach-o/dyld.h>
-#endif
 
 namespace
 {
@@ -126,92 +122,6 @@ namespace
         return false;
     }
 
-    std::string
-    quote (const std::string& text)
-    {
-        std::string result = "'";
-        for (char c : text)
-        {
-            result += c == '\'' ? "'\\''" : std::string (1, c);
-        }
-        return result + "'";
-    }
-
-    std::string
-    getSetting (const char* name, const char* fallback)
-    {
-        const char* value = std::getenv (name);
-        return value != nullptr && *value != 0 ? value : fallback;
-    }
-
-    int
-    runCommand (const std::string& command)
-    {
-        int status = std::system (command.c_str ());
-        if (WIFSIGNALED (status))
-        {
-            return 128 + WTERMSIG (status); // as a shell says it
-        }
-        return WIFEXITED (status) ? WEXITSTATUS (status) : 2;
-    }
-
-    /** The runtime, with CookMem, which comes with levain. */
-    std::filesystem::path
-    getIncludeDirectory ()
-    {
-        std::filesystem::path executable;
-#if defined(__APPLE__)
-        char buffer[4096];
-        std::uint32_t size = sizeof (buffer);
-        if (_NSGetExecutablePath (buffer, &size) == 0)
-        {
-            executable = std::filesystem::canonical (buffer);
-        }
-#else
-        executable = std::filesystem::canonical ("/proc/self/exe");
-#endif
-        for (const char* place : {"include/levain", "../include/levain"})
-        {
-            std::filesystem::path directory = executable.parent_path () / place;
-            if (std::filesystem::exists (directory / "levain_runtime.hpp"))
-            {
-                return directory;
-            }
-        }
-        throw std::runtime_error ("the directory include/levain is missing next to levain");
-    }
-
-    /** Compiles the C++ of a program. */
-    int
-    compile (const std::string& code, const std::filesystem::path& output, bool isRelease)
-    {
-        std::filesystem::path source = output;
-        source += ".cpp";
-        {
-            std::ofstream file (source, std::ios::binary);
-            file << code;
-            if (!file.flush ())
-            {
-                std::cerr << source.string () << ": cannot write the file\n";
-                return 2;
-            }
-        }
-        std::string command = getSetting ("CXX", LEVAIN_CXX);
-        command += isRelease ? " -O2" : " -O0 -g";
-        command += " -std=c++17 -fno-strict-aliasing -w";
-        // a * b + c is rounded twice everywhere, and a loop that never ends really does not end
-        command += " -ffp-contract=off -fno-finite-loops";
-        command += " -I" + quote (getIncludeDirectory ().string ());
-        command += " " + quote (source.string ()) + " -o " + quote (output.string ());
-        int status = runCommand (command);
-        if (status != 0)
-        {
-            std::cerr << "levain: the C++ compiler failed; this is a bug in levain\n";
-            return 2;
-        }
-        return 0;
-    }
-
     /** A directory that is removed with what is in it. */
     class TemporaryDirectory
     {
@@ -253,8 +163,8 @@ namespace
     int
     prove (levain::Program& program, const Options& options, const std::string& name)
     {
-        std::string solver = getSetting ("LEVAIN_Z3", "z3");
-        if (runCommand (solver + " --version >/dev/null 2>&1") != 0)
+        std::string solver = levain::getSetting ("LEVAIN_Z3", "z3");
+        if (levain::runCommand (solver + " --version >/dev/null 2>&1") != 0)
         {
             std::cerr << "levain: proofs need the solver Z3, and '" << solver
                       << "' does not start. Install it, or use --no-proof.\n";
@@ -325,6 +235,7 @@ namespace
         std::string name;   // for messages
         std::string output; // what the executable is called
         std::string module; // or nothing for one file
+        std::filesystem::path directory; // of the module
         levain::Program::Dependencies dependencies;
         std::set<std::string> testDependencies;
         std::vector<levain::SourceFile> files;
@@ -411,9 +322,55 @@ namespace
             result.testDependencies.insert (dependency.name);
         }
         result.module = modules.back ().name;
+        result.directory = modules.back ().directory;
         result.name = result.module;
         result.output = result.module;
         return result;
+    }
+
+    /**
+     * Makes the directory where a module keeps its objects, 'build/objects' next to its file.
+     *
+     * @return  nothing if that does not work, as in a directory that cannot change
+     */
+    std::optional<std::filesystem::path>
+    makeObjectDirectory (const std::filesystem::path& module)
+    {
+        std::error_code error;
+        std::filesystem::path build = module / "build";
+        bool isNew = std::filesystem::create_directory (build, error);
+        if (isNew)
+        {
+            std::ofstream (build / ".gitignore") << "# levain can make all of this again\n*\n";
+        }
+        std::filesystem::path objects = build / "objects";
+        std::filesystem::create_directory (objects, error);
+        if (!std::filesystem::is_directory (objects, error) || access (objects.c_str (), W_OK) != 0)
+        {
+            return std::nullopt;
+        }
+        return objects;
+    }
+
+    /**
+     * Compiles a program. In a debug build of a module, only what changed is compiled again. A
+     * release build is one C++ file, so that the compiler can put any function into its caller.
+     */
+    int
+    compileProgram (levain::Program& program, const Sources& sources, const Options& options,
+                    const std::filesystem::path& output)
+    {
+        bool isForTests = options.command == "test";
+        if (!sources.module.empty () && !options.isRelease)
+        {
+            if (std::optional<std::filesystem::path> objects =
+                    makeObjectDirectory (sources.directory))
+            {
+                return levain::compile (levain::emitFiles (program, isForTests), *objects, output);
+            }
+        }
+        return levain::compile (levain::emit (program, !options.isRelease, isForTests), output,
+                                options.isRelease);
     }
 
     /** What is wrong with how a test ended, or nothing. The runtime chooses the numbers. */
@@ -437,9 +394,9 @@ namespace
      * @return  0 if none failed
      */
     int
-    runTests (const levain::Program& program, const std::string& code, const std::string& name,
-              const Options& options)
+    runTests (levain::Program& program, const Sources& sources, const Options& options)
     {
+        const std::string& name = sources.name;
         std::vector<const levain::Symbol*> tests;
         for (const levain::Symbol* function : program.functions)
         {
@@ -455,7 +412,7 @@ namespace
         }
         TemporaryDirectory directory;
         std::filesystem::path executable = directory.path / "tests";
-        int status = compile (code, executable, options.isRelease);
+        int status = compileProgram (program, sources, options, executable);
         if (status != 0)
         {
             return status;
@@ -465,8 +422,9 @@ namespace
         for (std::size_t i = 0; i < tests.size (); ++i)
         {
             const levain::Symbol* test = tests[i];
-            status = runCommand ("exec " + quote (executable.string ()) + " " + std::to_string (i) +
-                                 " >" + quote (output.string ()) + " 2>&1");
+            status = levain::runCommand ("exec " + levain::quote (executable.string ()) + " " +
+                                         std::to_string (i) + " >" +
+                                         levain::quote (output.string ()) + " 2>&1");
             bool isStopped = status == 128 + SIGINT || status == 128 + SIGQUIT;
             std::string failure = findFailure (test, status);
             // nobody needs to read what the others write, or about a fault that has to be there
@@ -575,15 +533,14 @@ namespace
         }
 
         levain::findBorrows (program);
-        std::string code = levain::emit (program, !options.isRelease, command == "test");
         if (command == "emit")
         {
-            std::cout << code;
+            std::cout << levain::emit (program, !options.isRelease, false);
             return 0;
         }
         if (command == "test")
         {
-            return runTests (program, code, sources.name, options);
+            return runTests (program, sources, options);
         }
         bool hasMain = false;
         for (const levain::Symbol* function : program.functions)
@@ -603,12 +560,18 @@ namespace
             {
                 output = sources.output;
             }
-            return compile (code, output, options.isRelease);
+            if (std::filesystem::is_directory (output))
+            {
+                std::cerr << output << ": error: this is a directory; write where to put the "
+                          << "executable with -o\n";
+                return 1;
+            }
+            return compileProgram (program, sources, options, output);
         }
         TemporaryDirectory directory;
         std::filesystem::path executable = directory.path / "program";
-        int status = compile (code, executable, options.isRelease);
-        return status != 0 ? status : runCommand (quote (executable.string ()));
+        int status = compileProgram (program, sources, options, executable);
+        return status != 0 ? status : levain::runCommand (levain::quote (executable.string ()));
     }
 }
 
