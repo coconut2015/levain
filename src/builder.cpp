@@ -197,10 +197,15 @@ namespace levain
                 // where levain runs does not matter, since all paths are absolute
                 static const std::regex PLACE (
                     "\"-f(debug|coverage)-compilation-dir(=|\" \")[^\"]*\"");
+                // GCC hands over options from a file in a file with a random name, and writes them
+                // too
+                static const std::regex HANDED_OVER ("@[^\\s\"']*/cc[0-9A-Za-z]{6}");
+                *steps =
+                    std::regex_replace (std::regex_replace (*steps, PLACE, ""), HANDED_OVER, "@");
                 std::string key;
                 for (const std::string& text :
-                     {m_directory.string (), m_compiler, std::regex_replace (*steps, PLACE, ""),
-                      getStamp (findProgram (*steps)), withoutPlace (*runtime)})
+                     {m_directory.string (), m_compiler, *steps, getStamp (findProgram (*steps)),
+                      withoutPlace (*runtime)})
                 {
                     key += std::to_string (text.size ()) + ":" + text;
                 }
