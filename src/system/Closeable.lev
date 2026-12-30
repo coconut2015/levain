@@ -1,0 +1,14 @@
+/// An object that has to be closed, such as a file. The compiler calls 'close' at the end of the block that has the
+/// object, whatever happens in it.
+///
+/// Each object has one owner. It is never copied, and 'return' or a new object with it as a field hands it over.
+public interface Closeable
+{
+    const bool isClosed () const
+        never fails
+
+    /// Does nothing if the object is closed already.
+    void close ()
+        never fails
+        ensures this.isClosed ()
+}

@@ -579,6 +579,10 @@ public class File : Closeable
   `FileWidget` could be used as a `Widget`, which can be copied and is never closed. So a GUI has a `Widget` that
   is `Closeable`. An interface can have others after a `:`, as in `interface Clickable : Closeable`.
 - `promote` of such an object is an error, like `copy`. The same holds for each class that has one as a field.
+- **An object is handed over to a field by its name**: `return Holder (file: file)`, or `Holder holder = Holder (file: file)`
+  in the block of `file`. The name is gone then. `Holder (file: File.open (path))` is an error, since nobody would
+  close the file if a later argument fails.
+- The arrays of such an object are its own, as for a class with `virtual` functions, and a result needs a name.
 - `close ()` cannot fail, since nobody could catch the error. What can fail comes before, such as
   `try file.flush ()`.
 
@@ -632,11 +636,12 @@ used another while it was made is closed before that one.
   the libraries that it uses. Levain calls a function of the library for that, and not a hook of the operating system.
   A C program calls it by itself. A library is still never unloaded, see [modules.md](modules.md).
 
-**Proposed: whatever the `close ()` of a singleton uses is made before it.** Otherwise a `Log` that was first used after a
+**Whatever the `close ()` of a singleton uses is made before it.** Otherwise a `Log` that was first used after a
 `Database` was made would be closed first, and could not be used in `Database.close ()`. The compiler knows what a
 `close ()` uses, also through other functions. So no singleton is made while the program ends.
 
-Closing comes with `Closeable` in step 8. Until then a singleton only has memory.
+It is an error if a `close ()` uses its own singleton, or two of them use each other. If making the `Log` can fail, making the
+`Database` can fail too. There is one list for now, and one for each library comes with the libraries in step 9.
 
 **Decided:** the rules for using one:
 
@@ -1601,7 +1606,7 @@ has its own tables, so its parser has to show it again before any program is cha
 
 - Giving a `T[max]` or a `T[SIZE]` to a function that only reads a `const T[]` without writing more. For now
   `values.slice (from: 0, to: values.length)` does it, without a copy.
-- Arrays of objects that have to be closed, and handing such an object over to a field
+- Arrays of objects that have to be closed, and `T?` for them
 - What a GUI needs beyond inheritance: how an override calls the function that it replaces, whether there is
   `protected`, and how a widget refers to its parent, which is a case for handles
 - How a template asks for an interface, such as a `T` that is `Comparable`
@@ -1649,7 +1654,7 @@ has its own tables, so its parser has to show it again before any program is cha
 6. **Modules**, steps 3 to 8 of [modules.md](modules.md). A program in a single file can have several classes until
    then and after.
 7. **Inheritance** (done)
-8. **Templates** (done for types and constants), `T[SIZE]` (done), lambdas (done), `sort` and the like (done), interfaces with `@implements` and after a `:` (done), loops through iterators (done), `char` and `text.chars ()` (done), then `Closeable`
+8. **Templates** (done for types and constants), `T[SIZE]` (done), lambdas (done), `sort` and the like (done), interfaces with `@implements` and after a `:` (done), loops through iterators (done), `char` and `text.chars ()` (done), `Closeable`, also for singletons (done)
 9. **Libraries**, steps 9 and 10 of [modules.md](modules.md), since they need the tables of virtual functions
 10. **Constants computed by the compiler, and `if const`**
 11. **Processing annotations**, with a design of its own, and the calculator as the test

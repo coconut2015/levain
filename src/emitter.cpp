@@ -339,6 +339,15 @@ namespace levain
                 }
                 for (const Symbol* symbol : m_program.functions)
                 {
+                    if (symbol->isSingleton && !m_isSplit && symbol->type->symbol->close != nullptr)
+                    {
+                        // it can use one that comes later
+                        declare ({nameOfSingleton (symbol)},
+                                 [&] { line (getSingletonSignature (symbol) + ";"); });
+                    }
+                }
+                for (const Symbol* symbol : m_program.functions)
+                {
                     if (symbol->isSingleton)
                     {
                         declare ({nameOfSingleton (symbol)},
@@ -941,7 +950,22 @@ namespace levain
                 line ("");
                 line (getSingletonSignature (function));
                 open ();
-                line ("return " + name + "_place.get (" + nameOf (function) + ");");
+                const Symbol* closing = function->type->symbol->close;
+                if (closing == nullptr)
+                {
+                    line ("return " + name + "_place.get (" + nameOf (function) + ");");
+                    close ();
+                    return;
+                }
+                std::string others; // it needs them when the program ends
+                for (const Symbol* singleton : closing->singletons)
+                {
+                    others += nameOfSingleton (singleton->maker) + " (); ";
+                }
+                line ("return " + name + "_place.get ([] { " + others + "return " +
+                      nameOf (function) + " (); }, [] (" + type + "& object) { " +
+                      nameOf (closing) + " (" + (isOpen (function->type) ? "*" : "") +
+                      "object); });");
                 close ();
             }
 
@@ -1315,6 +1339,10 @@ namespace levain
                 {
                     case NodeKind::Let:
                         emitLet (node);
+                        for (const Node* name : getHandedOver (node))
+                        {
+                            line (m_closing.at (name->symbol) + ".dismiss ();");
+                        }
                         break;
                     case NodeKind::Assign:
                         emitAssign (node);
@@ -1323,6 +1351,11 @@ namespace levain
                         line (value (node->firstChild) + ";");
                         break;
                     case NodeKind::Return:
+                        if (!getHandedOver (node).empty ())
+                        {
+                            emitHandOver (node);
+                            break;
+                        }
                         line (node->firstChild == nullptr ? "return;"
                               : node->firstChild->isMarked
                                   ? "return " + place (node->firstChild) + ";"
@@ -1386,10 +1419,11 @@ namespace levain
                 {
                     isReference = false; // the name keeps the object itself
                 }
-                line ((symbol->isMutable || symbol->isHandedOver ? "" : "const ") +
-                      (isReference ? placeTypeOf (symbol->type) : typeOf (symbol->type)) +
-                      (isReference ? "&" : "") + " v_" + symbol->name + " = " +
-                      value (node->lastChild, symbol->type) + ";");
+                line (
+                    (symbol->isMutable || symbol->isHandedOver || symbol->isOwner ? "" : "const ") +
+                    (isReference ? placeTypeOf (symbol->type) : typeOf (symbol->type)) +
+                    (isReference ? "&" : "") + " v_" + symbol->name + " = " +
+                    value (node->lastChild, symbol->type) + ";");
             }
 
             void
@@ -1546,6 +1580,24 @@ namespace levain
                 close ();
             }
 
+            std::map<const Symbol*, std::string> m_closing; // the C++ names that close each owner
+
+            /** Returns what the caller closes. Making it can still fail, so that comes first. */
+            void
+            emitHandOver (const Node* node)
+            {
+                const Node* result = node->firstChild;
+                std::string name = unique ("result");
+                open ();
+                line (typeOf (result->type) + " " + name + " = " + value (result) + ";");
+                for (const Node* owner : getHandedOver (node))
+                {
+                    line (m_closing.at (owner->symbol) + ".dismiss ();");
+                }
+                line ("return " + name + ";");
+                close ();
+            }
+
             void
             emitTry (const Node* node)
             {
@@ -1557,6 +1609,10 @@ namespace levain
                 }
                 open ();
                 std::string cleanup = unique ("cleanup");
+                if (node->symbol != nullptr)
+                {
+                    m_closing[node->symbol] = cleanup;
+                }
                 line ("auto " + cleanup + " = lv::finally ([&] ()");
                 open ();
                 emitStatements (last->firstChild->firstChild);

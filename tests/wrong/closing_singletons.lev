@@ -1,0 +1,130 @@
+import system:Closeable
+
+// What closing a singleton cannot use.
+
+@error
+class Failure
+{
+    const int64 code
+}
+
+@implements (Closeable)
+class Own
+{
+    int64 count
+
+    @singleton
+    static Own& getOwn ()
+    {
+        return Own (0)
+    }
+
+    const bool isClosed () const
+    {
+        return true
+    }
+
+    void close ()
+    {
+        Own.getOwn ().count += 1
+    }
+}
+
+@implements (Closeable)
+class First
+{
+    int64 count
+
+    @singleton
+    static First& getFirst ()
+    {
+        return First (0)
+    }
+
+    const bool isClosed () const
+    {
+        return true
+    }
+
+    void close ()
+    {
+        Second.getSecond ().count += 1
+    }
+}
+
+@implements (Closeable)
+class Second
+{
+    int64 count
+
+    @singleton
+    static Second& getSecond ()
+    {
+        return Second (0)
+    }
+
+    const bool isClosed () const
+    {
+        return true
+    }
+
+    void close ()
+    {
+        First.getFirst ().count += 1
+    }
+}
+
+class Settings
+{
+    const int64 size
+
+    @singleton
+    static const Settings& getSettings ()
+    {
+        if (Own.getOwn ().count == 0)
+        {
+            fail Failure (1)
+        }
+        return Settings (1)
+    }
+}
+
+@implements (Closeable)
+class Cache
+{
+    int64 count
+
+    @singleton
+    static Cache& getCache ()
+        never fails
+    {
+        return Cache (0)
+    }
+
+    const bool isClosed () const
+    {
+        return true
+    }
+
+    void close ()
+    {
+        try
+        {
+            const Settings settings = try Settings.getSettings ()
+            this.count = settings.size
+        }
+        catch (const Failure error)
+        {
+            this.count = error.code
+        }
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        Cache.getCache ().count += 1
+        print (Own.getOwn ().count)
+    }
+}

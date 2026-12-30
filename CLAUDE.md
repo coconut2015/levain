@@ -59,6 +59,9 @@ is now. This file has what they do not: the rules for changes, and where the lan
   rewrites it, so nothing after it knows such loops. The iterator has a name with `_`, which no program can have. With
   `&`, the name of the element is the element itself (`Symbol::isElement`), and only there can `next` move on and hand
   out a part (`Symbol::isStep`).
+- **Closing is a `try` with a `finally` that nobody wrote** (`checkRest`), around the rest of the block, and in `close ()` around
+  its body for the fields. The variable is a `Symbol::isOwner`: it can be `const` and still changes at the end. An object has one
+  owner, and `getHandedOver` says where it gets another one. Only there the emitter turns the closing off.
 - **New memory only goes into an object of the current context.** `Symbol::keepsMemory` says which parameters can get
   some, and the type checker looks at each call.
 - The parser uses `ecs` tables: the compressed ones of CookCC 1.0 make parsers from cookcc-cpp loop
@@ -89,12 +92,12 @@ Look at the difference after `LEVAIN_UPDATE_GOLDEN=1`; do not just accept it.
 The steps at the end of `design/syntax.md`, and those of `design/modules.md` within them. The first
 five are done: the new form of what exists, facts in place of bodies, passing without copies, freeing
 single objects with counted references, and `?:`, bit operations, `enum`, `switch` and what arrays can do.
-Singletons are done too, but for closing them, which comes with `Closeable`, and so are `float16` and
+Singletons are done too, and so are `float16` and
 `bfloat16`. So are modules with `import`, `public` and dependencies with `path`, tests with `@test`, `check` and
 `levain test`, also with coverage, debug builds that compile only what changed, the database with `levain
 query`, kept proofs, dependencies from Git, inheritance, templates with types and constants, `T[SIZE]`, lambdas,
 what arrays can do with them, interfaces with `@implements` or after the `:` of a class, loops through
-iterators, and `char` with `text.chars ()`. Next is the last part of step 8 of `design/syntax.md`: `Closeable`.
+iterators, `char` with `text.chars ()`, and `Closeable`. Next is step 9 of `design/syntax.md`: libraries.
 
 After them:
 

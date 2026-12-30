@@ -1,0 +1,3 @@
+closeable.lev:74:9: note: not proved: this 'check' holds
+closeable.lev:78:9: note: not proved: this 'ensures' holds
+closeable.lev: proved 11 of 13 checks; the program makes the other 2 when it runs

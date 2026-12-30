@@ -1,0 +1,143 @@
+import system:Closeable
+
+// Singletons are closed when the program ends, the last one first, and also after an error.
+
+@error
+class Failure
+{
+    const int64 code
+}
+
+/// Its objects have memory of their own.
+class Database : Closeable
+{
+    int64 queries
+    bool isOpen
+
+    @singleton
+    static Database& getDatabase ()
+    {
+        return Database (queries: 0, isOpen: true)
+    }
+
+    void run ()
+    {
+        this.queries += 1
+    }
+
+    const bool isClosed () const
+    {
+        return not this.isOpen
+    }
+
+    /// It writes to the log, so that is made before the database, and closed after it.
+    void close ()
+    {
+        this.isOpen = false
+        Log.getLog ().add ("close the database")
+        print ("queries", this.queries)
+    }
+}
+
+@implements (Closeable)
+class Log
+{
+    int64 lines
+    bool isOpen
+
+    @singleton
+    static Log& getLog ()
+    {
+        return Log (lines: 0, isOpen: true)
+    }
+
+    void add (const String line)
+    {
+        this.lines += 1
+        print ("log:", line)
+    }
+
+    const bool isClosed () const
+    {
+        return not this.isOpen
+    }
+
+    void close ()
+    {
+        this.isOpen = false
+        print ("lines in the log", this.lines)
+    }
+}
+
+/// Nobody uses it, so it is never made and never closed.
+@implements (Closeable)
+class Unused
+{
+    bool isOpen
+
+    @singleton
+    static const Unused& getUnused ()
+    {
+        return Unused (true)
+    }
+
+    const bool isClosed () const
+    {
+        return not this.isOpen
+    }
+
+    void close ()
+    {
+        print ("never closed")
+        this.isOpen = false
+    }
+}
+
+/// It can fail, so it needs a name, which does not close it.
+@implements (Closeable)
+class Settings
+{
+    const int64 size
+
+    @singleton
+    static const Settings& getSettings ()
+    {
+        if (Log.getLog ().lines > 100)
+        {
+            fail Failure (1)
+        }
+        return Settings (5)
+    }
+
+    const bool isClosed () const
+    {
+        return true
+    }
+
+    void close ()
+    {
+        print ("close the settings")
+    }
+}
+
+class Main
+{
+    static void useUnused ()
+    {
+        print (Unused.getUnused ().isClosed ())
+    }
+
+    static void main ()
+    {
+        if (Database.getDatabase ().queries > 0)
+        {
+            Main.useUnused ()
+        }
+        Database.getDatabase ().run ()
+        Log.getLog ().add ("in main")
+        const Settings settings = try Settings.getSettings ()
+        print (settings.size)
+        print ("main ends with an error")
+        fail Failure (3)
+    }
+}

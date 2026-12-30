@@ -514,6 +514,7 @@ namespace levain
                             }
                         }
                         checkInterfaces (symbol);
+                        attempt ([&] { checkCloseable (symbol); });
                 }
                 m_stage = before;
                 m_classesAreKnown = wereKnown;
@@ -3297,9 +3298,26 @@ namespace levain
 
             // what refers to others stays where it was made, so that nobody loses sight of it
             void
+            requireNoCloseable (const Node* node, const Type* type)
+            {
+                while (type->element != nullptr)
+                {
+                    type = type->element;
+                    if (isCloseable (type))
+                    {
+                        unsupported (node, "an array or a '?' with objects that are closed");
+                    }
+                }
+            }
+
+            void
             requireNoReferences (const Node* node, const Type* type)
             {
                 bool isInside = type->is (TypeKind::Slice) || type->is (TypeKind::Optional);
+                if (m_classesAreKnown)
+                {
+                    requireNoCloseable (node, type);
+                }
                 if (m_classesAreKnown && isInside && holdsReferences (type))
                 {
                     fail (node, "'" + type->element->name +
@@ -3353,6 +3371,10 @@ namespace levain
                 for (const Symbol* field : symbol->fields)
                 {
                     const Type* type = field->type;
+                    if (type != nullptr)
+                    {
+                        requireNoCloseable (field->node, type);
+                    }
                     bool isInFixed = false;
                     while (type != nullptr && (type->is (TypeKind::Optional) || isFixed (type)))
                     {
@@ -3799,6 +3821,9 @@ namespace levain
                 m_class = function->owner;
                 m_locals.clear ();
                 m_sharing.clear ();
+                m_blocks.assign (1, 0);
+                m_ownerBlocks.clear ();
+                m_gone.clear ();
                 m_context = 0;
                 m_loopDepth = 0;
                 m_present.clear ();
@@ -3824,7 +3849,11 @@ namespace levain
                     return;
                 }
                 Node* body = contracts->next;
-                bool ends = checkBlock (body, body->firstChild);
+                std::vector<Node*> closing = closeFields (function, body);
+                // the 'try' that closes the fields is right by itself
+                Node* written = closing.empty () ? body : body->firstChild->firstChild;
+                bool ends = checkBlock (written, written->firstChild);
+                checkClosing (closing);
                 // a statement with a mistake may be the one that returns
                 if (!ends && function->type != m_nothing &&
                     m_program.diagnostics.size () == mistakes)
@@ -3985,7 +4014,15 @@ namespace levain
             bool
             checkBlock (Node* block, Node* first)
             {
-                (void)block;
+                m_blocks.push_back (++m_blockCount);
+                bool ends = checkStatements (block, first);
+                m_blocks.pop_back ();
+                return ends;
+            }
+
+            bool
+            checkStatements (Node* block, Node* first)
+            {
                 m_scopes.emplace_back ();
                 std::set<Symbol*> present = m_present;
                 bool ends = false;
@@ -3997,6 +4034,12 @@ namespace levain
                         break;
                     }
                     attempt ([&] { ends = checkStatement (node); });
+                    if (node->kind == NodeKind::Let && node->symbol != nullptr &&
+                        node->symbol->isOwner)
+                    {
+                        ends = checkRest (block, node);
+                        break;
+                    }
                 }
                 m_present = present;
                 m_scopes.pop_back ();
@@ -4074,6 +4117,308 @@ namespace levain
                 }
             }
 
+            ////////////////////////////////////////////////////////////////////
+            // Closing
+            ////////////////////////////////////////////////////////////////////
+
+            std::vector<int> m_blocks{0}; // those around a statement, by their numbers
+            int m_blockCount = 0;
+            std::map<const Symbol*, int> m_ownerBlocks; // where each owner is declared
+            std::set<const Symbol*> m_gone;             // the owners that have handed over
+            const Node* m_keeper = nullptr; // the new object that can get what others own
+            bool m_isClosing = false;       // in a call of 'close' that nobody wrote
+
+            /** Whether an object has to be closed, and so has one owner. */
+            static bool
+            isCloseable (const Type* type)
+            {
+                return type != nullptr && type->is (TypeKind::Class) &&
+                       hasSystemInterface (type->symbol, "Closeable");
+            }
+
+            /** Whether a new object of a type, such as a result, only has arrays of its own. */
+            static bool
+            hasOwnArrays (const Type* type)
+            {
+                return canBeOpen (type) || isCloseable (type);
+            }
+
+            /** A 'try' that closes something at its end, which goes around some statements. */
+            Node*
+            makeClosing (const Node* place, Node* body, std::initializer_list<Node*> calls)
+            {
+                return makeClosing (place, body, std::vector<Node*> (calls));
+            }
+
+            Node*
+            makeClosing (const Node* place, Node* body, const std::vector<Node*>& calls)
+            {
+                Node* cleanup = makeNode (place, NodeKind::Block, "{");
+                for (Node* call : calls)
+                {
+                    addChild (cleanup, call);
+                }
+                Node* result =
+                    makeNode (place, NodeKind::Try, "try",
+                              {body, makeNode (place, NodeKind::Finally, "finally", {cleanup})});
+                result->isAdded = true;
+                return result;
+            }
+
+            /** The statement 'object.close ()'. */
+            Node*
+            makeClose (const Node* place, Node* object)
+            {
+                Node* call = makeNode (place, NodeKind::Call, "(",
+                                       {makeNode (place, NodeKind::Member, "close", {object})});
+                Node* statement = makeNode (place, NodeKind::CallStatement, "(", {call});
+                statement->isAdded = true;
+                return statement;
+            }
+
+            void
+            checkClosing (const std::vector<Node*>& calls)
+            {
+                m_isClosing = true;
+                for (Node* call : calls)
+                {
+                    attempt ([&] { checkStatement (call); });
+                }
+                m_isClosing = false;
+            }
+
+            /** Closes the object of a new variable after the rest of its block. */
+            bool
+            checkRest (Node* block, Node* variable)
+            {
+                Symbol* symbol = variable->symbol;
+                Node* rest = makeNode (variable, NodeKind::Block, "{");
+                rest->firstChild = variable->next;
+                rest->lastChild = variable->next == nullptr ? nullptr : block->lastChild;
+                variable->next = nullptr;
+                block->lastChild = variable;
+                Node* object = makeNode (variable, NodeKind::Name, variable->lexeme.text);
+                object->symbol = symbol;
+                object->type = symbol->type;
+                Node* close = makeClose (variable, object);
+                Node* closing = makeClosing (variable, rest, {close});
+                closing->symbol = symbol;
+                addChild (block, closing);
+
+                std::size_t returned = m_returned.size ();
+                bool ends = checkStatements (rest, rest->firstChild);
+                checkClosing ({close});
+                for (std::size_t i = returned; i < m_returned.size (); ++i)
+                {
+                    const auto& [value, other] = m_returned[i];
+                    if (other == symbol && !isCloseable (value->type))
+                    {
+                        report (value, "'" + symbol->name +
+                                           "' is closed after this is returned, which can change "
+                                           "it; use 'copy'");
+                    }
+                }
+                return ends;
+            }
+
+            /** Lets the 'close' of a class also close its fields, in the reverse order. */
+            std::vector<Node*>
+            closeFields (const Symbol* function, Node* body)
+            {
+                std::vector<Node*> calls;
+                if (function->node->lexeme.text != "close" || function->node->isStatic ||
+                    function->enclosing != nullptr || !function->parameters[0]->isMutable ||
+                    !isCloseable (function->owner->type))
+                {
+                    return calls;
+                }
+                const std::vector<Symbol*>& fields = function->owner->fields;
+                for (auto field = fields.rbegin (); field != fields.rend (); ++field)
+                {
+                    if ((*field)->isReference || !isCloseable ((*field)->type))
+                    {
+                        continue;
+                    }
+                    Node* object = makeNode (function->node, NodeKind::Name, "this");
+                    calls.push_back (makeClose (
+                        function->node, makeNode (function->node, NodeKind::Member,
+                                                  m_program.keepName ((*field)->name), {object})));
+                }
+                if (!calls.empty ())
+                {
+                    Node* rest = makeNode (function->node, NodeKind::Block, "{");
+                    rest->firstChild = body->firstChild;
+                    rest->lastChild = body->lastChild;
+                    body->firstChild = nullptr;
+                    body->lastChild = nullptr;
+                    addChild (body, makeClosing (function->node, rest, calls));
+                    m_changed.insert (function->parameters[0]);
+                }
+                return calls;
+            }
+
+            /** Checks that no object of a class can lose its 'close'. */
+            void
+            checkCloseable (Symbol* symbol)
+            {
+                bool isOne = isCloseable (symbol->type);
+                bool hasFields = false;
+                const Node* field = nullptr; // the first own one that has to be closed
+                for (const Symbol* other : symbol->fields)
+                {
+                    if (other->isReference || !isCloseable (other->type))
+                    {
+                        continue;
+                    }
+                    hasFields = true;
+                    bool isOwn =
+                        symbol->base == nullptr || symbol->base->findField (other->name) == nullptr;
+                    field = field == nullptr && isOwn ? other->node : field;
+                }
+                if (hasFields && !isOne)
+                {
+                    fail (field == nullptr ? symbol->node : field,
+                          "this has to be closed, so '" + symbol->name +
+                              "' needs the interface 'Closeable'");
+                }
+                if (!isOne)
+                {
+                    return;
+                }
+                if (symbol->isError)
+                {
+                    fail (symbol->node, "nobody owns an error, so it cannot be 'Closeable'");
+                }
+                std::vector<const Symbol*> others (symbol->open.begin (), symbol->open.end ());
+                if (symbol->base != nullptr)
+                {
+                    others.push_back (symbol->base);
+                }
+                for (const Symbol* other : others)
+                {
+                    if (!isCloseable (other->type))
+                    {
+                        fail (symbol->node, "'" + symbol->name + "' is 'Closeable' and '" +
+                                                other->name +
+                                                "' is not, so nobody would close it under that "
+                                                "name; '" +
+                                                other->name + "' needs the interface too");
+                    }
+                }
+                Symbol* close = findInherited (symbol, "close");
+                symbol->close = close;
+                if (close == nullptr || symbol->isInterface)
+                {
+                    return; // the first one is reported
+                }
+                if (field != nullptr && close->owner != symbol)
+                {
+                    fail (field, "this has to be closed, so '" + symbol->name +
+                                     "' needs a 'close' of its own");
+                }
+                if (hasFields && close->owner == symbol && !close->parameters.empty () &&
+                    !close->parameters[0]->isMutable)
+                {
+                    fail (close->node, "this also closes the fields, so leave out 'const' after "
+                                       "the ')'");
+                }
+            }
+
+            /** Whether a value is a singleton that never changes, so it can have other names. */
+            static bool
+            isConstSingleton (const Node* value)
+            {
+                while (value->kind == NodeKind::TryCall)
+                {
+                    value = value->firstChild;
+                }
+                return value->kind == NodeKind::Name && value->symbol->maker != nullptr &&
+                       !value->symbol->isMutable;
+            }
+
+            /** Checks that a variable or a caller becomes the only owner of an object. */
+            void
+            requireOwner (const Node* value)
+            {
+                value = valueOf (value);
+                while (value->kind == NodeKind::TryCall)
+                {
+                    value = value->firstChild;
+                }
+                if (value->kind != NodeKind::Call || isReferenceCall (value) ||
+                    value->symbol->kind == SymbolKind::Builtin)
+                {
+                    fail (value, "this is closed by somebody else, and has one owner, so nobody "
+                                 "else can keep it; a function can get it as an argument");
+                }
+            }
+
+            /** Checks that somebody closes an object that is only used here. */
+            void
+            requireName (const Node* value)
+            {
+                if (getRoot (value) == nullptr)
+                {
+                    fail (value, "nobody closes this object; give it a name first");
+                }
+            }
+
+            /** An argument for a field, which takes over the object. */
+            void
+            takeOver (const Node* value, const Node* call)
+            {
+                if (getRoot (value) == nullptr)
+                {
+                    fail (value, "give this a name first, so that it is closed if something fails");
+                }
+                if (value->kind != NodeKind::Name || !value->symbol->isOwner)
+                {
+                    requireOwner (value);
+                }
+                if (call != m_keeper)
+                {
+                    fail (value, "an object is only handed over to a new object that gets a name "
+                                 "or is returned");
+                }
+                if (m_ownerBlocks.at (value->symbol) != m_blocks.back () && !m_isReturning)
+                {
+                    fail (value, "'" + value->symbol->name +
+                                     "' can only be handed over in the block that it is declared "
+                                     "in");
+                }
+                m_gone.insert (value->symbol);
+            }
+
+            bool m_isReturning = false;
+
+            /** What a new variable gets, or a caller, where a new object can take over others. */
+            void
+            expectKept (Node* value, const Type* type, bool isReturning)
+            {
+                Node* keeper = valueOf (value);
+                while (keeper->kind == NodeKind::TryCall)
+                {
+                    keeper = keeper->firstChild;
+                }
+                const Node* before = std::exchange (m_keeper, keeper);
+                bool wasReturning = std::exchange (m_isReturning, isReturning);
+                auto reset = [&]
+                {
+                    m_keeper = before;
+                    m_isReturning = wasReturning;
+                };
+                try
+                {
+                    expect (value, type);
+                }
+                catch (const Mistake&)
+                {
+                    reset ();
+                    throw;
+                }
+                reset ();
+            }
+
             /** The names of loops for elements that they change, and what has the elements. */
             std::map<const Node*, Node*> m_steps;
 
@@ -4105,10 +4450,16 @@ namespace levain
                 Node* child = node->firstChild->next;
                 bool isMutable = !node->isConst;
                 const Type* type = nullptr;
+                bool isOwner = false;
                 try
                 {
                     type = resolveType (node->firstChild);
-                    expect (child, type);
+                    expectKept (child, type, false);
+                    isOwner = isCloseable (type) && (isMutable || !isConstSingleton (child));
+                    if (isOwner)
+                    {
+                        requireOwner (child);
+                    }
                     if (isMutable || !isReferencePlace (child) || child->type != type)
                     {
                         requireCopy (child, isMutable);
@@ -4139,6 +4490,11 @@ namespace levain
                 if (findShared (child, true) != nullptr)
                 {
                     m_sharing.insert (m_locals.back ());
+                }
+                if (isOwner)
+                {
+                    m_locals.back ()->isOwner = true;
+                    m_ownerBlocks[m_locals.back ()] = m_blocks.back ();
                 }
             }
 
@@ -4181,6 +4537,11 @@ namespace levain
                     fail (target, "this is a new value, so nobody would see that it changes");
                 }
                 const Symbol* root = requireMutable (target);
+                if (isCloseable (type))
+                {
+                    fail (target, "nobody would close the object that is here now, so it cannot "
+                                  "be replaced");
+                }
                 if (target->kind == NodeKind::Member && getField (target) != nullptr &&
                     getField (target)->isReference && !isPlain (type))
                 {
@@ -4392,6 +4753,10 @@ namespace levain
             findShared (const Node* node, bool targetChanges) const
             {
                 node = valueOf (node);
+                if (node->kind == NodeKind::Name && node->symbol->isOwner)
+                {
+                    return nullptr; // it is handed over
+                }
                 const Node* child = nullptr;
                 if (node->kind == NodeKind::Array)
                 {
@@ -4446,7 +4811,10 @@ namespace levain
                     //                    // the object that it is a part of can change once nobody
                     //                    uses this name
                     bool isPart = isReferencePlace (node);
-                    return targetChanges || root->symbol->isMutable || isPart ? node : nullptr;
+                    return targetChanges || root->symbol->isMutable || root->symbol->isOwner ||
+                                   isPart
+                               ? node
+                               : nullptr;
                 }
                 // a part of a new object has no other name, but the array that a function returns
                 // can be that of an argument
@@ -4669,9 +5037,11 @@ namespace levain
                 }
                 m_target = nullptr;
                 m_hasTarget = true;
+                std::set<const Symbol*> gone = m_gone; // other ways through the function go on
                 try
                 {
-                    expect (value, m_function->type);
+                    expectKept (value, m_function->type, true);
+                    m_gone = gone;
                 }
                 catch (const Mistake&)
                 {
@@ -4682,11 +5052,23 @@ namespace levain
                 requireNoSlice (value);
                 if (holdsPointers (m_function->type) && regionOf (value) > 0)
                 {
-                    fail (value, "this value is released at the end of its context, before the "
-                                 "caller gets it; use 'promote' to keep it");
+                    fail (value,
+                          std::string ("this value is released at the end of its context, "
+                                       "before the caller gets it; ") +
+                              (isCloseable (value->type) ? "make it outside of the '@context' block"
+                                                         : "use 'promote' to keep it"));
                 }
                 // a variable of this function is handed over, and anything else stays where it is
                 const Node* place = valueOf (value);
+                if (isCloseable (value->type) &&
+                    (place->kind != NodeKind::Name || !place->symbol->isOwner))
+                {
+                    requireOwner (place);
+                }
+                for (const Node* name : getHandedOver (node))
+                {
+                    m_returned.emplace_back (name, name->symbol); // no 'finally' can change it
+                }
                 if (place->kind != NodeKind::Name ||
                     std::find (m_locals.begin (), m_locals.end (), place->symbol) ==
                         m_locals.end () ||
@@ -4703,6 +5085,10 @@ namespace levain
                 {
                     for (const Symbol* alias : findMutableSlices (value))
                     {
+                        if (alias->isOwner && isCloseable (value->type))
+                        {
+                            continue; // it is handed over
+                        }
                         if (alias->isParameter)
                         {
                             fail (value, "'" + alias->name + "' belongs to the caller, who can "
@@ -4886,10 +5272,12 @@ namespace levain
             hasSystemInterface (const Symbol* symbol, const std::string& name,
                                 std::set<const Symbol*>& seen)
             {
-                std::string start = std::string (SYSTEM_MODULE) + ":" + name + "<";
+                std::string full = std::string (SYSTEM_MODULE) + ":" + name;
+                std::string start = full + "<";
                 for (; symbol != nullptr && seen.insert (symbol).second; symbol = symbol->base)
                 {
-                    if (symbol->name.compare (0, start.size (), start) == 0 ||
+                    if (symbol->name == full ||
+                        symbol->name.compare (0, start.size (), start) == 0 ||
                         std::any_of (symbol->interfaces.begin (), symbol->interfaces.end (),
                                      [&] (const Symbol* other)
                                      { return hasSystemInterface (other, name, seen); }))
@@ -5098,7 +5486,9 @@ namespace levain
                             if (changes (cleanup, symbol))
                             {
                                 report (value, "the 'finally' block changes '" + symbol->name +
-                                                   "' after it is returned; use 'copy'");
+                                                   (isCloseable (value->type)
+                                                        ? "' after it is handed over"
+                                                        : "' after it is returned; use 'copy'"));
                             }
                         }
                         continue;
@@ -5221,6 +5611,10 @@ namespace levain
             bool
             isFresh (const Node* node)
             {
+                if (node->kind == NodeKind::Name && node->symbol->isOwner)
+                {
+                    return true; // it is handed over
+                }
                 if (!holdsSlices (node->type) || node->kind == NodeKind::None)
                 {
                     return true;
@@ -5241,7 +5635,7 @@ namespace levain
                 {
                     return areFresh (node, node->firstChild->next);
                 }
-                if (canBeOpen (node->type) && !isReferenceCall (node))
+                if (hasOwnArrays (node->type) && !isReferenceCall (node))
                 {
                     return true; // only what cannot change has other names, and is never returned
                 }
@@ -5290,7 +5684,8 @@ namespace levain
                 if (node->kind == NodeKind::Name)
                 {
                     // the arrays of a variable that can change are its own
-                    return !node->symbol->isMutable || node->symbol->isParameter;
+                    return (!node->symbol->isMutable && !node->symbol->isOwner) ||
+                           node->symbol->isParameter;
                 }
                 bool isObject =
                     node->kind == NodeKind::Call && node->symbol->kind == SymbolKind::Class;
@@ -5341,15 +5736,17 @@ namespace levain
                     {
                         return findMutableSlices (node->symbol->source);
                     }
-                    return node->symbol->isMutable ? std::vector<const Symbol*>{node->symbol}
-                                                   : std::vector<const Symbol*> ();
+                    // closing it can change it too
+                    return node->symbol->isMutable || node->symbol->isOwner
+                               ? std::vector<const Symbol*>{node->symbol}
+                               : std::vector<const Symbol*> ();
                 }
                 if (node->kind == NodeKind::Call && node->symbol->kind == SymbolKind::Builtin &&
                     !isSliceCall (node))
                 {
                     return {};
                 }
-                if (node->kind == NodeKind::Call && canBeOpen (node->type) &&
+                if (node->kind == NodeKind::Call && hasOwnArrays (node->type) &&
                     !isReferenceCall (node))
                 {
                     return {}; // such an object only has arrays of its own
@@ -5467,7 +5864,10 @@ namespace levain
                 for (const Symbol* symbol : findMutableSlices (value))
                 {
                     fail (value, "'" + symbol->name +
-                                     (symbol->isMutable || !hasSlice (value)
+                                     (symbol->isOwner && !symbol->isMutable
+                                          ? "' changes when it is closed, so another name for its "
+                                            "elements is not allowed; use 'copy'"
+                                      : symbol->isMutable || !hasSlice (value)
                                           ? "' can change, so another name for its elements is not "
                                             "allowed; use 'copy'"
                                           : "' has these elements, and nothing else can keep a "
@@ -5491,6 +5891,10 @@ namespace levain
             Symbol*
             requireMutable (const Node* place)
             {
+                if (m_isClosing)
+                {
+                    return getRoot (place)->symbol; // 'const' is for what somebody writes
+                }
                 const Node* node = place;
                 bool isElement = false;
                 std::vector<const Symbol*> path;
@@ -5892,6 +6296,11 @@ namespace levain
                                     "' is a function, so it can only be called or handed on");
                 }
                 node->symbol = symbol;
+                if (m_gone.count (symbol) != 0)
+                {
+                    fail (node, "'" + symbol->name +
+                                    "' is handed over to another object above, so it is gone");
+                }
                 if (symbol->kind == SymbolKind::Constant)
                 {
                     requireKnownConstant (node, symbol);
@@ -5972,6 +6381,10 @@ namespace levain
                     return inferConstant (node, object, name);
                 }
                 const Type* type = infer (object, nullptr);
+                if (isCloseable (type))
+                {
+                    requireName (object);
+                }
                 if (type->is (TypeKind::Optional))
                 {
                     fail (object, "this may be null; check that it is not before using '." +
@@ -6566,6 +6979,10 @@ namespace levain
             {
                 Node* object = callee->firstChild;
                 const Type* type = infer (object, nullptr);
+                if (isCloseable (type))
+                {
+                    requireName (object);
+                }
                 if (type->is (TypeKind::Optional))
                 {
                     fail (object, "this may be null; check that it is not before using '." + name +
@@ -6833,6 +7250,18 @@ namespace levain
                     }
                     Node* value = valueOf (child);
                     expect (value, parameter->type);
+                    if (isCloseable (value->type) && !isFunction && !parameter->isReference)
+                    {
+                        requireNoMark (value, name);
+                        takeOver (value, node);
+                        child->type = value->type;
+                        child = child->next;
+                        continue;
+                    }
+                    if (isCloseable (value->type))
+                    {
+                        requireName (value);
+                    }
                     if (parameter->name == "this" && isFunction && getRoot (value) == nullptr)
                     {
                         checkNewObject (value, node->symbol);
@@ -6895,7 +7324,7 @@ namespace levain
             void
             requireOwn (const Node* value, const Symbol* symbol, const Type* type)
             {
-                bool isInOpen = symbol->isOpen && holdsSlices (type);
+                bool isInOpen = hasOwnArrays (symbol->type) && holdsSlices (type);
                 if ((isInOpen || holdsOpen (type)) && !isFresh (value))
                 {
                     fail (value, isInOpen ? "a '" + symbol->name +
@@ -7099,7 +7528,8 @@ namespace levain
                     const Type* type = infer (argument, hint);
                     bool isObject =
                         isInPlace (type->is (TypeKind::Optional) ? type->element : type);
-                    if (!holdsPointers (type) && !isObject && node->instance != nullptr)
+                    if (!holdsPointers (type) && !isObject && node->instance != nullptr &&
+                        !isCloseable (type))
                     {
                         // other types need it, and here it is the value itself
                         Node* next = node->next;
@@ -7117,6 +7547,12 @@ namespace levain
                         fail (node, "'" + type->name +
                                         "' can change what it refers to, and only "
                                         "one object may do that, so it cannot be copied");
+                    }
+                    if (isCloseable (type))
+                    {
+                        fail (node, "'" + type->name +
+                                        "' is closed by its owner, and each copy would close the "
+                                        "same thing");
                     }
                     if (name == "promote" && holdsReferences (type))
                     {
@@ -7428,6 +7864,10 @@ namespace levain
                 }
                 m_inOld = false;
                 requireBeforeCall (argument);
+                if (isCloseable (type))
+                {
+                    fail (node, "'old' cannot keep an object that is closed; use single values");
+                }
                 if (holdsReferences (type))
                 {
                     fail (node, "'old' cannot keep what an object refers to; use single values");

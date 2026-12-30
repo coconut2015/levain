@@ -98,11 +98,11 @@ their functions. Whoever needs plugins like that would have to agree on an inter
 Closing without destructors
 ---------------------------
 
-*Planned:* C++ releases files and locks in destructors (RAII). In Levain, a class
+C++ releases files and locks in destructors (RAII). In Levain, a class
 that is ``Closeable`` has a function ``close ()``, which is called by itself at the end
 of the block that the object belongs to, also after an error. There are no
 destructors: memory goes away with its context, all at once, and only what really
-has to be closed costs anything.
+has to be closed costs anything. See :doc:`../guide/closing`.
 
 Proofs
 ------

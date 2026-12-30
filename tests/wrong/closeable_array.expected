@@ -1,0 +1,1 @@
+closeable_array.lev:24:18: error: an array or a '?' with objects that are closed is not supported yet
