@@ -1091,6 +1091,7 @@ namespace levain
         Node*
         sliceType (Node* element)
         {
+            requireNoFixed (element);
             return node (NodeKind::SliceType, {}, {element});
         }
 
@@ -1101,9 +1102,59 @@ namespace levain
         {
             if (max.text != "max")
             {
-                fail (max, "the type of an array is 'T[]' or 'T[max]'");
+                fail (max, "the type of an array is 'T[]', 'T[max]' or 'T[SIZE]'");
             }
+            requireNoFixed (element);
             return node (NodeKind::SliceType, max, {element});
+        }
+
+        // the length is a part of the type
+        [[cookcc::rule (type, "type '[' NUMBER ']'", args = (1, 3))]]
+        Node*
+        fixedType (Node* element, Lexeme length)
+        {
+            return fixedType (element, node (NodeKind::Number, length));
+        }
+
+        [[cookcc::rule (type, "type '[' CONSTANT ']'", args = (1, 3))]]
+        Node*
+        fixedTypeOfConstant (Node* element, Lexeme length)
+        {
+            return fixedType (element, node (NodeKind::Name, length));
+        }
+
+        [[cookcc::rule (type, "type '[' type_name '.' CONSTANT ']'", args = (1, 3, 5))]]
+        Node*
+        fixedTypeOfClass (Node* element, Node* type, Lexeme length)
+        {
+            return fixedType (element, node (NodeKind::Member, length, {type}));
+        }
+
+        Node*
+        fixedType (Node* element, Node* length)
+        {
+            if (element->kind == NodeKind::SliceType)
+            {
+                failInside (length->lexeme);
+            }
+            return node (NodeKind::SliceType, {}, {element, length});
+        }
+
+        // which of the two lengths comes first is not decided yet
+        void
+        requireNoFixed (const Node* element)
+        {
+            if (element->kind == NodeKind::SliceType && element->lastChild != element->firstChild)
+            {
+                failInside (element->lastChild->lexeme);
+            }
+        }
+
+        [[noreturn]] void
+        failInside (const Lexeme& place)
+        {
+            fail (place, "an array with a fixed length cannot be written inside another array, or "
+                         "around one, yet; use a class for the inner one");
         }
 
         // a part of an object that somebody else has

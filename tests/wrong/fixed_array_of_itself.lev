@@ -1,0 +1,5 @@
+/// Its elements are in the object, so it would have no end.
+class Self
+{
+    const Self[2] others
+}

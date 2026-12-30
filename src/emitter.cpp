@@ -531,6 +531,11 @@ namespace levain
                         return isOpen (type) ? "lv::Box<S_" + getId (type->name) + ">"
                                              : "S_" + getId (type->name);
                     case TypeKind::Slice:
+                        if (isFixed (type))
+                        {
+                            return "lv::Fixed<" + typeOf (type->element) + ", " +
+                                   std::to_string (type->length) + ">";
+                        }
                         return (type->isCapped ? "lv::Capped<" : "lv::Slice<") +
                                typeOf (type->element) + ">";
                     case TypeKind::Optional:
@@ -1830,6 +1835,17 @@ namespace levain
             array (const Node* node)
             {
                 std::string element = typeOf (node->type->element);
+                if (isFixed (node->type))
+                {
+                    std::string elements;
+                    for (const Node* child = node->firstChild; child != nullptr;
+                         child = child->next)
+                    {
+                        elements +=
+                            (elements.empty () ? "" : ", ") + value (child, node->type->element);
+                    }
+                    return typeOf (node->type) + "{{" + elements + "}}"; // braces keep the order
+                }
                 if (node->type->isCapped && node->firstChild == nullptr)
                 {
                     return "lv::Capped<" + element + "> (" + context (node->context) + ", 0, 0)";
@@ -2208,6 +2224,11 @@ namespace levain
                 {
                     return typeOf (node->type) + " (" + context (node->context) + ", " +
                            value (first) + ", " + lineOf (node) + ")";
+                }
+                if (name == "array" && isFixed (node->type))
+                {
+                    return typeOf (node->type) + "::of (" +
+                           value (first->next, node->type->element) + ")";
                 }
                 if (name == "array")
                 {

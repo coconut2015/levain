@@ -365,9 +365,9 @@ namespace levain
                 }
                 m_angles += opensTypes ? 1 : closesTypes ? -int (word.size ()) : 0;
                 bool endsType = isReference || closesTypes || (word == "?" && !isQuestion) ||
-                                (word == "]" ? m_last == "[" || (m_last == "max" && m_isArrayType)
+                                (word == "]" ? m_last == "[" || m_isArrayType
                                              : isType (word));
-                m_isArrayType = word == "[" ? m_lastIsType : m_isArrayType && word == "max";
+                m_isArrayType = word == "[" ? m_lastIsType : m_isArrayType && word != "]";
                 m_questions.back () += isQuestion ? 1 : isChoiceEnd ? -1 : 0;
                 remember (word, isUnary);
                 m_lastIsType = endsType;

@@ -542,6 +542,13 @@ namespace levain
                 }
             }
 
+            /** The length of an array. That of a T[SIZE] is known. */
+            static std::string
+            lengthOf (const std::string& term, const Type* type)
+            {
+                return isFixed (type) ? std::to_string (type->length) : "(len " + term + ")";
+            }
+
             void
             addTypeFacts (const std::string& term, const Type* type)
             {
@@ -556,6 +563,10 @@ namespace levain
                 else if (type->is (TypeKind::Enum))
                 {
                     addFact (isValue (term, type));
+                }
+                else if (isFixed (type))
+                {
+                    addFact ("(= (len " + term + ") " + lengthOf (term, type) + ")");
                 }
                 else if (type->is (TypeKind::Slice))
                 {
@@ -651,7 +662,7 @@ namespace levain
                     {
                         watched.emplace_back (symbol->name, term);
                     }
-                    else if (symbol->type->is (TypeKind::Slice))
+                    else if (symbol->type->is (TypeKind::Slice) && !isFixed (symbol->type))
                     {
                         watched.emplace_back (symbol->name + ".length", "(len " + term + ")");
                     }
@@ -1466,7 +1477,7 @@ namespace levain
                 {
                     slice = makeUnknown ("values", type);
                 }
-                std::string count = "(len " + slice + ")";
+                std::string count = lengthOf (slice, type);
                 const Symbol* source = values->kind == NodeKind::Name ? values->symbol : nullptr;
                 std::string outerVisited;
                 if (source != nullptr && m_visited.count (source) != 0)
@@ -1712,8 +1723,8 @@ namespace levain
                             addTypeFacts (byte, node->type);
                             return byte;
                         }
-                        require (node, "(and (<= 0 " + index + ") (< " + index + " (len " + slice +
-                                           ")))");
+                        require (node, "(and (<= 0 " + index + ") (< " + index + " " +
+                                           lengthOf (slice, node->firstChild->type) + "))");
                         std::string term = select (slice, index, node->type);
                         addTypeFacts (term, node->type);
                         return term;
@@ -1871,6 +1882,10 @@ namespace levain
                     std::string capacity = makeUnknown ("capacity", node->type);
                     addFact ("(<= (len " + term + ") " + capacity + ")");
                     return capacity;
+                }
+                if (isFixed (object->type))
+                {
+                    return lengthOf (term, object->type);
                 }
                 addTypeFacts (term, object->type);
                 if (object->type->is (TypeKind::Slice) && node->lexeme.text == "maxLength")
@@ -2139,11 +2154,11 @@ namespace levain
                 }
                 auto getRange = [&] (const std::string& index)
                 {
-                    return slice.empty ()
-                               ? "(and (<= " + begin + " " + index + ") (" +
-                                     std::string (values->lexeme.text) + " " + index + " " + end +
-                                     "))"
-                               : "(and (<= 0 " + index + ") (< " + index + " (len " + slice + ")))";
+                    return slice.empty () ? "(and (<= " + begin + " " + index + ") (" +
+                                                std::string (values->lexeme.text) + " " + index +
+                                                " " + end + "))"
+                                          : "(and (<= 0 " + index + ") (< " + index + " " +
+                                                lengthOf (slice, type) + "))";
                 };
                 auto getValue = [&] (const std::string& index)
                 { return slice.empty () ? index : select (slice, index, type->element); };
@@ -2553,7 +2568,7 @@ namespace levain
                     std::string to = evaluate (first->next->next);
                     addTypeFacts (slice, first->type);
                     require (node, "(and (<= 0 " + from + ") (<= " + from + " " + to +
-                                       ") (<= " + to + " (len " + slice + ")))");
+                                       ") (<= " + to + " " + lengthOf (slice, first->type) + "))");
                     std::string k = "k" + std::to_string (++m_unique);
                     return nameTerm ("((as slice " + sortOf (node->type) + ") (lambda ((" + k +
                                          " Int)) (select (data " + slice + ") (+ " + k + " " +
@@ -2590,7 +2605,7 @@ namespace levain
                     std::string value = evaluate (first->next);
                     std::string index = "k" + std::to_string (++m_unique);
                     return "(exists ((" + index + " Int)) (and (<= 0 " + index + ") (< " + index +
-                           " (len " + slice + ")) " +
+                           " " + lengthOf (slice, first->type) + ") " +
                            compare ("==", first->type->element,
                                     "(select (data " + slice + ") " + index + ")", value) +
                            "))";
@@ -2672,6 +2687,7 @@ namespace levain
                 }
                 std::string result = makeUnknown ("index", node->type);
                 std::string index = "k" + std::to_string (++m_unique);
+                std::string length = lengthOf (slice, first->type);
                 std::string isBefore =
                     "(forall ((" + index + " Int)) (=> (and (<= 0 " + index + ") (< " + index + " ";
                 std::string isOther =
@@ -2681,8 +2697,8 @@ namespace levain
                     ")))";
                 std::string found = "(val " + result + ")";
                 addFact ("(ite (= " + result + " (as missing " + sortOf (node->type) + ")) " +
-                         isBefore + "(len " + slice + ")" + isOther + " (and (<= 0 " + found +
-                         ") (< " + found + " (len " + slice + ")) " +
+                         isBefore + length + isOther + " (and (<= 0 " + found + ") (< " + found +
+                         " " + length + ") " +
                          compare ("==", first->type->element,
                                   "(select (data " + slice + ") " + found + ")", value) +
                          " " + isBefore + found + isOther + "))");
@@ -2695,7 +2711,7 @@ namespace levain
             {
                 const Type* element = first->type->element;
                 std::string slice = evaluate (first);
-                std::string length = "(len " + slice + ")";
+                std::string length = lengthOf (slice, first->type);
                 std::string data = "(data " + slice + ")";
                 std::string cap = "(cap " + slice + ")";
                 addTypeFacts (slice, first->type);

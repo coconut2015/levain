@@ -1,0 +1,24 @@
+/// Objects of classes that others inherit from are in memory of their own, and not in an array of this kind yet.
+class Shape
+{
+    const int64 id
+
+    virtual const int64 area () const
+    {
+        return this.id
+    }
+}
+
+class Main
+{
+    static const int64 count (const Shape[2] shapes)
+    {
+        return shapes.length
+    }
+
+    static void main ()
+    {
+        const Shape[2] shapes = [Shape (1), Shape (2)]
+        print (Main.count (shapes))
+    }
+}

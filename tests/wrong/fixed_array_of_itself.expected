@@ -1,0 +1,1 @@
+fixed_array_of_itself.lev:2:7: error: 'Self' contains itself; use an array for the inner ones

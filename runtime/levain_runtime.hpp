@@ -810,6 +810,17 @@ namespace lv
             return part;
         }
 
+        /** Elements that somebody else has, for as long as they are there. */
+        static Slice
+        ofPart (T* data, std::int64_t length)
+        {
+            Slice part;
+            part.m_data = data;
+            part.m_length = length;
+            part.m_capacity = PART;
+            return part;
+        }
+
         /** The same elements up to one of them. It must not be the last slice of them. */
         Slice
         first (std::int64_t count) const
@@ -1076,6 +1087,121 @@ namespace lv
         }
     };
 
+    /**
+     * An array whose length is a part of its type, in the variable itself. As in a Slice, 'const'
+     * is not about the elements, since the checker knows who can change them.
+     */
+    template <class T, std::int64_t LENGTH> struct Fixed
+    {
+        mutable T data[LENGTH];
+
+        static Fixed
+        of (const T& value)
+        {
+            Fixed result;
+            for (T& element : result.data)
+            {
+                element = value;
+            }
+            return result;
+        }
+
+        /** All elements, for as long as this array is there. */
+        Slice<T>
+        all () const
+        {
+            return Slice<T>::ofPart (data, LENGTH);
+        }
+
+        operator Slice<T> () const
+        {
+            return all ();
+        }
+
+        std::int64_t
+        length () const
+        {
+            return LENGTH;
+        }
+
+        T&
+        at (std::int64_t index, Place line) const
+        {
+            return index >= 0 && index < LENGTH ? data[index] : all ().at (index, line);
+        }
+
+        T&
+        proved (std::int64_t index) const
+        {
+            return data[index];
+        }
+
+        const T&
+        get (std::int64_t index) const
+        {
+            return data[index];
+        }
+
+        bool
+        isEnd (std::int64_t index) const
+        {
+            return index >= LENGTH;
+        }
+
+        Slice<T>
+        slice (std::int64_t from, std::int64_t to, Place line) const
+        {
+            return all ().slice (from, to, line);
+        }
+
+        Slice<T>
+        first (std::int64_t count) const
+        {
+            return all ().first (count);
+        }
+
+        void
+        fill (T value, int)
+        {
+            all ().fill (std::move (value), 0);
+        }
+
+        void
+        swap (std::int64_t i, std::int64_t j, Place line)
+        {
+            all ().swap (i, j, line);
+        }
+
+        void
+        reverse (int)
+        {
+            all ().reverse (0);
+        }
+
+        bool
+        contains (const T& value) const
+        {
+            return all ().contains (value);
+        }
+
+        std::optional<std::int64_t>
+        indexOf (const T& value) const
+        {
+            return all ().indexOf (value);
+        }
+
+        Fixed
+        copyTo (Context& context) const
+        {
+            Fixed result;
+            for (std::int64_t i = 0; i < LENGTH; ++i)
+            {
+                result.data[i] = copy (context, data[i]);
+            }
+            return result;
+        }
+    };
+
     /** The integers from begin up to end, for forall and exists. */
     template <class T>
     struct Range
@@ -1101,6 +1227,13 @@ namespace lv
             return static_cast<T> (std::uint64_t (begin) + std::uint64_t (index));
         }
     };
+
+    template <class T, std::int64_t LENGTH>
+    std::int64_t
+    length (const Fixed<T, LENGTH>&)
+    {
+        return LENGTH;
+    }
 
     template <class T>
     std::int64_t

@@ -1,0 +1,1 @@
+array_in_fixed_array.lev:3:20: error: an array with a fixed length cannot be written inside another array, or around one, yet; use a class for the inner one

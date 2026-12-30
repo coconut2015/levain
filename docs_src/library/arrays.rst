@@ -189,4 +189,25 @@ It has all other functions of a ``T[]`` but ``capacity``, ``reserve`` and ``shri
 The two types never change into each other. A function that takes a ``const T[]`` can read a
 ``T[max]`` with ``values.slice (from: 0, to: values.length)``, and ``appendAll`` takes both.
 
+Arrays with a fixed length
+--------------------------
+
+The length of a ``T[SIZE]`` is a part of its type, so it has to be known when compiling:
+
+.. literalinclude:: ../../tests/docs/arrays.lev
+   :start-after: // [fixed]
+   :end-before: // [fixed end]
+   :dedent: 4
+
+- **It is in the variable or the object itself**, so making one never allocates. Its length is from 1 to 65536.
+- The compiler knows the length. So ``a[2]`` needs no check here, and ``a[3]`` stops the program with a fault.
+- It is made with as many values as it has elements, as in ``[1, 2, 3]``, or with ``array (3, 0)``.
+- The length is a number or the name of a constant, as in ``int64[8]`` and ``int64[Limits.SIZE]``. In a function that is
+  a template, it can follow from the argument, as in ``addUp`` above.
+- Another place for all of its elements needs ``copy``, as for an object. An array of ``T[]`` is shared instead.
+- The elements can change, also with ``fill``, ``swap`` and ``reverse``, but nothing can be added or taken out.
+- A function that takes a ``const T[]`` can read it with ``values.slice (from: 0, to: values.length)``.
+- It cannot be written inside another array or around one yet, as in ``int64[3][]``. An array of objects that have
+  one works.
+
 *Planned:* sorting, and changing an array inside an array.

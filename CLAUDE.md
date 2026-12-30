@@ -79,9 +79,9 @@ single objects with counted references, and `?:`, bit operations, `enum`, `switc
 Singletons are done too, but for closing them, which comes with `Closeable`, and so are `float16` and `bfloat16`.
 So are modules with `import`, `public` and dependencies with `path`,
 tests with `@test`, `check` and `levain test`, also with coverage, debug builds that compile only what changed,
-the database with `levain query`, kept proofs, dependencies from Git, inheritance, and templates with types and
-constants. Next are
-the other parts of step 8 of `design/syntax.md`: `T[SIZE]`, lambdas, interfaces, iterators
+the database with `levain query`, kept proofs, dependencies from Git, inheritance, templates with types and
+constants, and `T[SIZE]`. Next are
+the other parts of step 8 of `design/syntax.md`: lambdas, interfaces, iterators
 and `Closeable`.
 
 After them:

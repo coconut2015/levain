@@ -52,6 +52,7 @@ namespace levain
         int bits = 0;
         bool isSigned = false;
         bool isCapped = false;         // of a slice: a T[max], which never gets longer than that
+        std::int64_t length = -1;      // of a slice: that of a T[SIZE], which is kept in place
         // of a slice, an optional, a range or a constant; the numbers of an enum
         const Type* element = nullptr;
         Symbol* symbol = nullptr; // of a class, an enum or a constant
@@ -390,6 +391,7 @@ namespace levain
         const Type* getBasicType (std::string_view name);
         const Type* getSlice (const Type* element);
         const Type* getCapped (const Type* element);
+        const Type* getFixed (const Type* element, std::int64_t length);
 
         /**
          * A constant that a template gets.
@@ -446,6 +448,12 @@ namespace levain
 
     /** Whether a value of the type contains a slice, whose elements can change. */
     bool holdsSlices (const Type* type);
+
+    /** Whether it is an array with a length that is a part of its type, a T[SIZE]. */
+    bool isFixed (const Type* type);
+
+    /** Whether another place for a value needs a copy: an object, or a T[SIZE]. */
+    bool isInPlace (const Type* type);
 
     /** Whether a type has no parts that could change, such as a number or a text. */
     bool isPlain (const Type* type);

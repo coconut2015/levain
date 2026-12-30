@@ -1,0 +1,5 @@
+fixed_array_lengths.lev:8:42: error: the length of such an array is from 1 to 65536, since it is in the variable itself; use a T[] or a T[max]
+fixed_array_lengths.lev:13:42: error: the length of such an array is from 1 to 65536, since it is in the variable itself; use a T[] or a T[max]
+fixed_array_lengths.lev:18:42: error: expected int64, but this is float64; convert it with 'int64 (...)'
+fixed_array_lengths.lev:6:33: error: a type needs this constant, and the compiler can only compute numbers with '+', '-', '*', '/' and '%' yet
+fixed_array_lengths.lev:28:45: error: there is nothing named 'MISSING'

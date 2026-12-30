@@ -827,7 +827,9 @@ namespace levain
     const Node*
     findAllocation (const Node* node)
     {
-        bool allocates = node->kind == NodeKind::Array && node->firstChild != nullptr;
+        // a T[SIZE] is in the variable itself
+        bool isInside = node->type != nullptr && isFixed (node->type);
+        bool allocates = node->kind == NodeKind::Array && node->firstChild != nullptr && !isInside;
         if (isCallOf (node, SymbolKind::Builtin))
         {
             const std::string& name = node->symbol->name;
@@ -835,8 +837,8 @@ namespace levain
             const Node* values = getChangedArray (node);
             bool isCapped = values != nullptr && values->type->isCapped;
             allocates = ((name == "copy" || name == "promote") && holdsPointers (node->type)) ||
-                        name == "array" || name == "concat" || name == "setMaxLength" ||
-                        name == "reserve" || name == "shrinkToFit" ||
+                        (name == "array" && !isInside) || name == "concat" ||
+                        name == "setMaxLength" || name == "reserve" || name == "shrinkToFit" ||
                         (!isCapped && (name == "append" || name == "appendAll" ||
                                        name == "insert" || name == "resize"));
         }

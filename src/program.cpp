@@ -133,8 +133,8 @@ namespace levain
         }
         // nor does one start with a digit, but for the numbers of a template, which follow a sign
         static const std::pair<const char*, const char*> SIGNS[] = {
-            {"<", "_0"},  {">", "_1"}, {", ", "_2"}, {"[max]", "_3"},
-            {"[]", "_4"}, {"?", "_5"}, {"-", "_6"}};
+            {"<", "_0"}, {">", "_1"}, {", ", "_2"}, {"[max]", "_3"}, {"[]", "_4"},
+            {"?", "_5"}, {"-", "_6"}, {"[", "_9"},  {"]", "_a"}};
         for (const auto& [sign, replacement] : SIGNS)
         {
             std::size_t found = name.find (sign);
@@ -248,6 +248,15 @@ namespace levain
         Type type{TypeKind::Slice, element->name + "[max]"};
         type.element = element;
         type.isCapped = true;
+        return getType (type);
+    }
+
+    const Type*
+    Program::getFixed (const Type* element, std::int64_t length)
+    {
+        Type type{TypeKind::Slice, element->name + "[" + std::to_string (length) + "]"};
+        type.element = element;
+        type.length = length;
         return getType (type);
     }
 
@@ -789,7 +798,8 @@ namespace levain
     holdsPointers (const Type* type)
     {
         return type->is (TypeKind::Str) || holdsSlices (type) ||
-               (type->is (TypeKind::Optional) && holdsPointers (type->element)) ||
+               ((type->is (TypeKind::Optional) || isFixed (type)) &&
+                holdsPointers (type->element)) ||
                (type->is (TypeKind::Class) &&
                 [type] ()
                 {
@@ -805,13 +815,25 @@ namespace levain
     }
 
     bool
+    isFixed (const Type* type)
+    {
+        return type->is (TypeKind::Slice) && type->length >= 0;
+    }
+
+    bool
+    isInPlace (const Type* type)
+    {
+        return type->is (TypeKind::Class) || isFixed (type);
+    }
+
+    bool
     holdsSlices (const Type* type)
     {
-        if (type->is (TypeKind::Slice))
+        if (type->is (TypeKind::Slice) && !isFixed (type))
         {
-            return true;
+            return true; // several names can share its elements
         }
-        if (type->is (TypeKind::Optional))
+        if (type->is (TypeKind::Optional) || isFixed (type))
         {
             return holdsSlices (type->element);
         }

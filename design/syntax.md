@@ -389,6 +389,17 @@ found.reserve (limit / 2)
   compiler does not keep track of the room.
 - Without it, a full array doubles its room, starting with 8 elements, or grows in place if it can.
 
+### Arrays with a fixed length
+
+**Decided:** the elements of a `T[SIZE]` are in the variable or the object itself, so it follows the rules for objects and
+not those for a `T[]`, whose elements can have several names:
+
+- Another place for it needs `copy`, unless neither of the two can change.
+- It never allocates, and lives as long as the variable. So a part made with `slice` cannot leave the function.
+- `[a, b, c]` needs as many values as the length, and `array (SIZE, value)` makes all the same.
+- The length is from 1 to 65536, since a stack only has a few megabytes.
+- It can do what does not change the length: `fill`, `swap`, `reverse`, `contains`, `indexOf` and `slice`.
+
 ### Arrays with a cap
 
 **Decided:** a `T[max]` never gets longer than its cap, which can be any value, also one that is only known when the
@@ -1175,7 +1186,7 @@ template <T, const int64 SIZE>
 public static T sum (const T[SIZE] values)
 ```
 
-`T[SIZE]` is new, and not built yet: an array whose length is a part of its type. So it needs no memory of a context, and
+`T[SIZE]` is an array whose length is a part of its type. So it needs no memory of a context, and
 `SIZE` follows from the argument. The length of a `T[]` is only known when the program runs.
 
 - Each type that is used gets its own code, as in C++.
@@ -1544,6 +1555,9 @@ has its own tables, so its parser has to show it again before any program is cha
 
 ## Not designed yet
 
+- Which length comes first in `int64[ROWS][COLUMNS]`. In C it is that of the outer array, but a type here is read from
+  the left, where it would be that of the inner one. Until then, a `T[SIZE]` cannot be written inside another array or
+  around one.
 - Giving a `T[max]` or a `T[SIZE]` to a function that only reads a `const T[]` without writing more. For now
   `values.slice (from: 0, to: values.length)` does it, without a copy.
 - Arrays of objects that have to be closed, and handing such an object over to a field
@@ -1594,7 +1608,7 @@ has its own tables, so its parser has to show it again before any program is cha
 6. **Modules**, steps 3 to 8 of [modules.md](modules.md). A program in a single file can have several classes until
    then and after.
 7. **Inheritance** (done)
-8. **Templates** (done for types and constants), then `T[SIZE]`, lambdas, interfaces, iterators with `text.chars ()`, and `Closeable`
+8. **Templates** (done for types and constants), `T[SIZE]` (done), then lambdas, interfaces, iterators with `text.chars ()`, and `Closeable`
 9. **Libraries**, steps 9 and 10 of [modules.md](modules.md), since they need the tables of virtual functions
 10. **Constants computed by the compiler, and `if const`**
 11. **Processing annotations**, with a design of its own, and the calculator as the test

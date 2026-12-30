@@ -1,0 +1,4 @@
+class Grid
+{
+    const int64[count] cells
+}

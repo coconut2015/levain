@@ -1,0 +1,100 @@
+/// What the prover knows about arrays with a length that is known when compiling.
+class Grid
+{
+    int64[4] cells
+
+    /// Proved: the length is a part of the type, also after a change.
+    static void setLast (Grid grid)
+        ensures grid.cells[3] == 1
+        ensures grid.cells.length == 4
+        never faults
+    {
+        grid.cells.reverse ()
+        grid.cells[3] = 1
+    }
+
+    /// Not proved: the last index is 3.
+    static const int64 getEnd (const int64[4] values)
+    {
+        return values[4]
+    }
+
+    static const int64 getAny (const int64[4] values, const int64 index)
+        requires index >= 0
+    {
+        return values[index]
+    }
+
+    /// Proved: the copy stays as it is.
+    static const int64 changeCopy (int64[2] values)
+        requires values[0] == 1
+        ensures result == 1
+        ensures values[0] == 2
+        ensures values[1] == old (values)[1]
+    {
+        const int64[2] before = copy (values)
+        values[0] = 2
+        return before[0]
+    }
+
+    /// Not proved: a function changes the elements, and only the length stays.
+    static void changeLater (Grid grid)
+        requires grid.cells[0] == 1
+        ensures grid.cells.length == 4
+        ensures grid.cells[0] == 1
+    {
+        Grid.setLast (&grid)
+    }
+
+    /// Not proved: the loop can change what it goes through.
+    static void changeInLoop (int64[4] values)
+        requires values[1] == 5
+        ensures values.length == 4
+        ensures values[1] == 5
+    {
+        for (int64& value in values)
+        {
+            value = 0
+        }
+    }
+
+    static const int64 countSmall (const int64[4] values)
+        ensures 0 <= result and result <= 4
+    {
+        int64 count = 0
+        for (const int64 value in values)
+            invariant count <= visited (values).length and count >= 0
+        {
+            count += value < 10 ? 1 : 0
+        }
+        return count
+    }
+
+    static const bool hasOne (const int64[4] values)
+        ensures result == (exists (const int64 v in values) v == 1)
+    {
+        return values.contains (1)
+    }
+
+    /// Proved, and not proved: the array of an array.
+    static void changeInner (Grid[] grids)
+        requires grids.length == 2
+        ensures grids[0].cells[3] == 7
+        ensures grids[1].cells[3] == 7
+    {
+        grids[0].cells[3] = 7
+    }
+
+    /// Not proved: the part is from another place.
+    static const int64 getPart (const int64[4] values)
+        ensures result == values[1]
+    {
+        const int64[] part = values.slice (from: 2, to: 4)
+        return part[0]
+    }
+
+    static void main ()
+    {
+        print (0)
+    }
+}

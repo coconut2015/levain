@@ -8,7 +8,7 @@ What works is described in the guide. This is what does not work yet.
 one.
 
 **Not there yet:** constructors, ``@implements``, ``Closeable``,
-critical sections, ``char`` and ``StringBuilder``, arrays with a length that is known when compiling (``T[SIZE]``), interfaces, tasks, files and a standard library.
+critical sections, ``char`` and ``StringBuilder``, interfaces, tasks, files and a standard library.
 
 **Limits of what is there:**
 
@@ -19,7 +19,9 @@ critical sections, ``char`` and ``StringBuilder``, arrays with a length that is 
 - An element of an array can only change through a variable or a field,
   as in ``values[i].name = x`` and ``this.values[i] = x``, and not when it holds arrays itself, unless its class
   has ``virtual`` functions.
-- An array that a function returns has to be copied before it can change, or be kept for the caller.
+- A ``T[SIZE]`` cannot be written inside another array or around one, and cannot have objects of classes with
+  ``virtual`` functions.
+- A ``T[]`` that a function returns has to be copied before it can change, or be kept for the caller.
 - An override cannot call the function that it replaces, and a class with ``virtual`` functions cannot have
   a field with ``&``, or one of its own type outside an array.
 - A function that hands out a part that can change cannot do anything else, such as
