@@ -1,5 +1,7 @@
 // before the imports
 import bank:Account // why it is needed
+import bank:Bank //short
+import bank:Cash //
 
 // between them
 import bank:transfer/old/Limits as OldLimits

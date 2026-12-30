@@ -337,7 +337,7 @@ namespace
             }
         }
         std::optional<fs::path> file =
-            levain::findModuleFile (isModule ? "." : fs::path (options.path).parent_path ());
+            levain::findModuleFile (isModule ? "." : fs::canonical (options.path).parent_path ());
         if (!file)
         {
             if (isModule)

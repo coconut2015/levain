@@ -1,0 +1,7 @@
+/// 'LATER' is known by now, but it still comes later in this file.
+class Order
+{
+    static const int64 FIRST = Order.LATER
+    static const int64 LATER = 2
+    static const int64 LAST = Order.LATER
+}

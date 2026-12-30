@@ -486,7 +486,7 @@ namespace levain
                         fail (number, "'" + symbol->name +
                                           "' has no type for its numbers; write "
                                           "'enum " +
-                                          symbol->name + " : int32'");
+                                          std::string (node->lexeme.text) + " : int32'");
                     }
                     if (type->element != nullptr && number == nullptr)
                     {
@@ -797,17 +797,16 @@ namespace levain
             void
             requireKnownConstant (const Node* node, Symbol* constant)
             {
+                if (constant->kind == SymbolKind::Constant && !m_beingChecked.empty () &&
+                    constant->node->tree == node->tree &&
+                    std::tie (constant->node->lexeme.line, constant->node->lexeme.column) >
+                        std::tie (node->lexeme.line, node->lexeme.column))
+                {
+                    fail (node, "a constant can only use those before it");
+                }
                 if (constant->type != nullptr)
                 {
                     return;
-                }
-                const Lexeme& declared = constant->node->lexeme;
-                bool isBefore = constant->node->tree != node->tree ||
-                                std::tie (declared.line, declared.column) <
-                                    std::tie (node->lexeme.line, node->lexeme.column);
-                if (!isBefore)
-                {
-                    fail (node, "a constant can only use those before it");
                 }
                 if (m_constants.count (constant) == 0)
                 {
@@ -3032,8 +3031,10 @@ namespace levain
                         member->second->kind == SymbolKind::Function)
                     {
                         hint = "; write '" +
-                               (member->second->node->isStatic ? m_class->name : "this") + "." +
-                               name + " (...)'";
+                               (member->second->node->isStatic
+                                    ? std::string (m_class->node->lexeme.text)
+                                    : "this") +
+                               "." + name + " (...)'";
                     }
                     fail (callee, "there is no function named '" + name + "'" + hint);
                 }

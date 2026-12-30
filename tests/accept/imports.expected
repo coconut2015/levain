@@ -1,5 +1,7 @@
 File
   Import bank:Account
+  Import bank:Bank
+  Import bank:Cash
   Import bank:transfer/old/Limits
     Name OldLimits
   Class Imports

@@ -62,6 +62,15 @@ add_test (NAME module/below COMMAND levain check --strict
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/modules/bank/src/transfer")
 set_tests_properties (module/below PROPERTIES TIMEOUT 200
     PASS_REGULAR_EXPRESSION "[.][.]/[.][.]/src/Main[.]lev:36:23: error: not proved")
+
+# links, pipes and hidden files are made when the test runs
+add_test (NAME module/files COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/module_files.sh" $<TARGET_FILE:levain>)
+set_tests_properties (module/files PROPERTIES TIMEOUT 60)
+# a debugger finds the contracts in the right file too
+add_test (NAME module/lines COMMAND levain emit --no-proof
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/modules/shop")
+set_tests_properties (module/lines PROPERTIES
+    PASS_REGULAR_EXPRESSION "#line 6 .src/prices/Discount.lev.\n[^\n]*requires price")
 add_test (NAME module/none COMMAND levain check WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
 set_tests_properties (module/none PROPERTIES
     PASS_REGULAR_EXPRESSION "there is no module.toml in this directory or above it")

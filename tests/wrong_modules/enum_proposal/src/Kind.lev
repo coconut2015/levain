@@ -1,0 +1,4 @@
+enum Kind
+{
+    FIRST = 1
+}

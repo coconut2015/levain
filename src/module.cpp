@@ -281,6 +281,13 @@ namespace levain
                     report (place, "there is no directory '" + text + "'");
                     return;
                 }
+                fs::path real = fs::canonical (m_module.directory);
+                if (fs::canonical (m_module.directory / path) != real / path)
+                {
+                    report (place, "'" + text +
+                                       "' is a link, and a file is only at one place in a module");
+                    return;
+                }
                 for (const auto& [other, otherKey] : m_directories)
                 {
                     if (isBelow (path, other) || isBelow (other, path))
@@ -356,7 +363,12 @@ namespace levain
                                                    m_module.name +
                                                    "', and a file belongs to only one module");
                     }
-                    else if (entry.is_directory () && !entry.is_symlink ())
+                    else if (entry.is_symlink ())
+                    {
+                        report (entry.path (),
+                                "this is a link, and a file is only at one place in a module");
+                    }
+                    else if (entry.is_directory ())
                     {
                         if (search (entry.path (), prefix + name + "/"))
                         {
@@ -366,8 +378,15 @@ namespace levain
                     }
                     else if (entry.path ().extension () == ".lev")
                     {
-                        hasSource = true;
-                        addFile (entry.path (), prefix);
+                        if (entry.is_regular_file ())
+                        {
+                            hasSource = true;
+                            addFile (entry.path (), prefix);
+                        }
+                        else
+                        {
+                            report (entry.path (), "this is not a file");
+                        }
                     }
                 }
                 return hasSource;
@@ -425,20 +444,20 @@ namespace levain
     std::optional<fs::path>
     findModuleFile (const fs::path& directory)
     {
-        fs::path place = directory.empty () ? fs::path (".") : directory;
-        fs::path top = fs::canonical (place).root_path ();
+        fs::path place = fs::canonical (directory.empty () ? fs::path (".") : directory);
         while (true)
         {
-            fs::path file = (place / MODULE_FILE).lexically_normal ();
+            fs::path file = place / MODULE_FILE;
             if (fs::is_regular_file (file))
             {
-                return file;
+                // short, for messages
+                return fs::proximate (file, fs::canonical (fs::current_path ()));
             }
-            if (fs::canonical (place) == top)
+            if (place == place.root_path ())
             {
                 return std::nullopt;
             }
-            place /= "..";
+            place = place.parent_path ();
         }
     }
 
@@ -462,9 +481,13 @@ namespace levain
         {
             for (const std::string& directory : *directories)
             {
-                if (isBelow (path, fs::canonical (module.directory / directory)))
+                fs::path top = fs::canonical (module.directory / directory);
+                if (isBelow (path, top))
                 {
-                    return true;
+                    // what starts with a dot is skipped, so it can stand for itself
+                    fs::path below = path.lexically_relative (top);
+                    return std::none_of (below.begin (), below.end (), [] (const fs::path& part)
+                                         { return part.string ()[0] == '.'; });
                 }
             }
         }

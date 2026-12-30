@@ -53,7 +53,7 @@ money = { path = "../money" }
 `test`.
 
 A source directory is below the module file, and none is inside another one, so each file has one name. What
-starts with a dot is skipped.
+starts with a dot is skipped, and links are errors.
 
 A module is the only unit there is. It is what gets built, has a version, is depended on and is shipped
 as a library. There is no package or project besides it.

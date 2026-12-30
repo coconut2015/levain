@@ -404,6 +404,7 @@ namespace levain
                 line ("");
                 line ("inline " + typeOf (symbol->type) + " " + nameOf (symbol) + " ()");
                 open ();
+                markLine (symbol->node);
                 line ("return " + value (symbol->node->lastChild, symbol->type) + ";");
                 close ();
             }
@@ -454,6 +455,7 @@ namespace levain
                 m_isReference = function->isReference;
                 m_old.clear ();
                 line ("");
+                markLine (function->node);
                 line (getSignature (function));
                 open ();
                 line ("lv::Context& context0 = lv::current ();");
@@ -554,6 +556,7 @@ namespace levain
                 {
                     return;
                 }
+                markLine (node);
                 line ("lv::check (" + value (node->firstChild) + ", " + lineOf (node) + ", " +
                       quote (m_program.getSourceLine (node)) + ");");
             }

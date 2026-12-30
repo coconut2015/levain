@@ -1,0 +1,7 @@
+import bank:Order
+
+/// Uses a constant before the file that has it is checked.
+class Earlier
+{
+    static const int64 VALUE = Order.LATER
+}

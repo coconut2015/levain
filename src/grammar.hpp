@@ -181,14 +181,6 @@ namespace levain
             return take ();
         }
 
-        [[cookcc::lex (R"([^ \t\r\n]+)", state = "IN_IMPORT")]]
-        void
-        badImport ()
-        {
-            fail (take (), "write an import as 'import bank:transfer/Limits', and 'as OldLimits' "
-                           "after it for another name");
-        }
-
         [[cookcc::lex ("as", state = "INITIAL,NESTED")]]
         void
         badAs ()
@@ -320,6 +312,15 @@ namespace levain
         skip ()
         {
             take ();
+        }
+
+        // after the comments, which can be as long
+        [[cookcc::lex (R"([^ \t\r\n]+)", state = "IN_IMPORT")]]
+        void
+        badImport ()
+        {
+            fail (take (), "write an import as 'import bank:transfer/Limits', and 'as OldLimits' "
+                           "after it for another name");
         }
 
         [[cookcc::lex (R"([(\[])", state = "INITIAL,NESTED")]]

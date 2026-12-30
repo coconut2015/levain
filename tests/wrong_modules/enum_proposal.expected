@@ -1,0 +1,1 @@
+src/Kind.lev:3:13: error: 'bank:Kind' has no type for its numbers; write 'enum Kind : int32'

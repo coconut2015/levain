@@ -1,0 +1,12 @@
+/// What a message proposes can be written like that, so it has no full names.
+class Main
+{
+    static void work ()
+    {
+    }
+
+    static void main ()
+    {
+        work ()
+    }
+}
