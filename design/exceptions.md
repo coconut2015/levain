@@ -19,18 +19,28 @@ There are two kinds of things that can go wrong, and each has a class in the mod
 **Neither inherits from the other.** So `catch (const Exception exception)` never hides a mistake such as a wrong index. In
 Java, a `RuntimeException` is an `Exception`, and that is what happens there.
 
+In `src/BankException.lev` of the module `bank`:
+
 ```
 import system:Exception
 
 public class BankException : Exception
 {
 }
+```
+
+In `src/NoMoneyException.lev`:
+
+```
+import bank:BankException
 
 public class NoMoneyException : BankException
 {
     public const int64 missing
 }
 ```
+
+And where somebody uses them:
 
 ```
 try
@@ -69,10 +79,13 @@ public class Exception
   need it.
 - No `virtual` function is needed to inherit from an exception, and none is allowed in one. An exception is data. It can have
   other functions, and interfaces with `@implements`, as today.
+- **An exception is never copied or stored.** It is made, thrown and caught, and a function can get it as a `const` argument.
+  `copy` of one is an error, also of `this`, and no field, array, `?` or result has such a type. So no object can lose the
+  part that a wider name does not show, whatever way it takes.
 
 ## Names
 
-**Each exception has a name that ends in `Exception`, and each error one that ends in `Error`.** So a `throw`, a `catch` and
+**Decided: each exception has a name that ends in `Exception`, each error one that ends in `Error`, and nothing else does.** So a `throw`, a `catch` and
 a contract can be read without looking anything up. The compiler enforces it in both directions:
 
 | Mistake | Message |
@@ -94,32 +107,69 @@ bottom.
 - **One that can never get anything is a mistake.** Either nothing in the block throws such an exception, as today, or those
   before it get them all. So the wider class always comes last.
 - That is so too for a `catch (const Exception exception)`, if each exception that can come has its own. When a new one comes
-  later, the compiler says so at the call. In a template it is only a mistake if it is one for all types that are used.
+  later, the compiler says so at the call. In a template it is never a mistake, since it depends on the types, and those that
+  only tests use must not decide whether a program is right.
 - **The caught object is whole.** The name only shows the fields of the class that is written, but it refers to the
   object itself, and nothing is cut off.
-- **It can be passed on as an argument**, such as `Main.log (exception)` for a `const Exception`. It cannot be copied or stored
-  under the wider name.
-- **`throw exception` in its `catch` throws the same object again**, and it counts as each exception that this `catch` can get.
-  Elsewhere, an object that is only known by a class that others inherit from cannot be thrown, since the compiler would
-  not know which one it is.
+- **It can be passed on as an argument**, such as `Main.log (exception)` for a `const Exception`.
+
+**`throw` takes one of two things:**
+
+- **A new object**: `throw NoMoneyException (...)`, or a variable that got a new object in this function. There the exact
+  class is known.
+- **What the innermost `catch` around it has caught.** This throws the same object again, and counts as each exception that
+  this `catch` can get. The object of an outer `catch` cannot be thrown from an inner one, also not from one for errors. C++
+  would throw the inner one again, and the compiler would believe something else. A flag, or a `throw` after the inner
+  `try`, does it. Today `throw copy (exception)` works, and `throw exception` takes its place.
+
+A parameter cannot be thrown, since only the caller knows what it is.
 
 ## What the compiler knows
 
-**It still tracks the exact exceptions**, and not only the classes that somebody writes:
+**It still tracks the exact exceptions**, and not only the classes that somebody writes. For each function it knows a list,
+and an entry is one of these:
 
-- `levain query exceptions` and the messages name each one, and the way it takes. A `catch` takes away those that fit.
+| Entry | Where it is from |
+|---|---|
+| Exactly `NoMoneyException` | a `throw` of a new object, also in a function that is called |
+| `BankException`, or any that inherits from it | a function that others can replace, with `throws only BankException` |
+| The same without `NoMoneyException` and what inherits from it | the second one after a `catch (const NoMoneyException exception)` |
+
+A `catch` takes away each exact entry that fits. From one that is open, it takes away only its own part, and the rest stays.
+So after a `catch` of `NoMoneyException`, a call that can throw any `BankException` still breaks a `never throws`. Without a
+limit, the open entry is `Exception`.
+
+- `levain query exceptions` and the messages name each entry, and the way it takes.
 - **`throws only BankException` allows all that inherit from it.** So a public function can promise little, and get another
-  exception later without a change of its contract. Whoever wants the exact list writes the exact names.
+  exception later without a change of its contract. More names are a narrower limit, but none of them is exact, since
+  another class can always inherit from it.
 - `throws only Exception` says nothing, and is a mistake. Leaving it out means the same.
 - A function that others can replace, and that has no limit, can throw `Exception`, which is any. A function that replaces
   another one can throw what that one allows, and less.
 - `@test (throws: BankException)` passes for all that inherit from it.
-- **What is public can only throw what is public**, as today. That a base class is public is not enough. Otherwise a caller
-  could not find out what the exact one is.
-- The prover knows after a `catch` what holds for every exception that it can get, and the fields only of the class that is
+- **An exception that is not public never leaves its module**, and that its base class is public is not enough. What counts
+  is the exact class, and not the limit. This is checked for each public function, and for each one that replaces a function
+  of another module or belongs to an interface of one. If a public function calls one that only its own module can
+  replace, those that replace it are all known, and what they throw counts there.
+- At the border to C++ and of a compiled library, an exception that is not public is an error, like one that the contract
+  does not allow.
+- The prover knows in a `catch` what holds for every exception that it can get, and the fields only of the class that is
   written.
+- **What a contract says about an exception is about the moment when it leaves that function**, and does not travel with the
+  object. What a `catch`, a `finally` or a `close ()` changes afterwards has changed, also if the same object is thrown
+  again.
 - In [ways-out.md](ways-out.md), `ensures (throws BankException)` covers all that inherit from it, and `ensures (throws)` is the
   same as `ensures (throws Exception)`.
+
+## Tasks and libraries
+
+- **`get ()` throws the whole object** that the task has thrown, with its exact class. C++ keeps it with
+  `std::exception_ptr` until somebody has it, also if the task has ended. Its texts are literals, so it needs nothing from
+  the context of the task. `get ()` has the same entries as the function of the task, also the open ones. `@parallel` does
+  the same with the exception that it chooses.
+- **A compiled library** hands over which class it was and all of its fields, and the caller makes the object again.
+- **C++ makes one with its message first**: `throw files::IOException ("cannot read the file", errno)`. The message has to be a
+  literal there too, and anything else does not compile.
 
 ## Why a `catch` for all is not only good
 
@@ -146,7 +196,8 @@ these are the places to look at.
 - **Effects:** `catch`, `throws only` and the comparison with a replaced function look at base classes.
 - **Prover:** a `catch` joins what is known for each exception that fits.
 - **Emitter:** the C++ classes inherit too, so C++ finds the `catch`. A `throw` of a caught object is a `throw;`, since C++
-  would copy only the part that the name shows.
+  would copy only the part that the name shows. That is right only for the innermost `catch`, which is why nothing else is
+  allowed.
 - **All programs with exceptions.** In our tests these are 64 classes in 57 files, and a tool can do most of it.
 
 ## Steps
@@ -159,8 +210,7 @@ Then [ways-out.md](ways-out.md), and the threads.
 ## To decide
 
 1. **`Exception` in place of `@exception`.** Decided by the owner of the language.
-2. **The suffixes `Exception` and `Error`.** Decided too. That nothing else can have such a name is recommended, since the name
-   would promise something wrong.
+2. **The suffixes `Exception` and `Error`, and that nothing else can have such a name.** Decided too.
 3. **A `message` in each exception.** Recommended. Without it, a `catch` for all would only know the name of the class.
 4. **`Error` and `Exception` have no common base class.** Recommended. A service that wants both writes two `catch`.
 5. **`Exception` itself cannot be thrown.** Recommended.
