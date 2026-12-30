@@ -1,0 +1,4 @@
+template <T, T1>
+class Box
+{
+}

@@ -91,6 +91,17 @@ class Tools
 
 class Main
 {
+    template <T>
+    static T pick (const T[] items, const T first, const T second)
+    {
+        return items.length > 0 ? copy (first) : copy (second)
+    }
+
+    static const int64 countDeep (const Cell<int64[][][][][][][][][][][][][]> deep)
+    {
+        return deep.value.length
+    }
+
     static void main ()
     {
         Counter counter = Counter (count: 0)
@@ -110,5 +121,7 @@ class Main
         print (Tools.last (bytes), Tools.last ([4, 5]))
         const Cell<Cell<int64>> inner = Cell<Cell<int64>> (value: Cell<int64> (value: 5))
         print (Tools.depth (cell: inner, value: 5))
+        print (Main.pick (items: [], first: true ? 1 : 2, second: int8 (3)))
+        print (Main.countDeep (Cell<int64[][][][][][][][][][][][][]> (value: [])))
     }
 }

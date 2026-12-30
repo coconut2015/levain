@@ -568,6 +568,12 @@ namespace levain
                                   : node->kind == NodeKind::Const ? SymbolKind::Constant
                                                                   : SymbolKind::Variable;
                     member.node = const_cast<Node*> (node);
+                    const Node* annotations = getAnnotations (node);
+                    for (const Node* child = annotations->firstChild; child != nullptr;
+                         child = child->next)
+                    {
+                        member.isTemplate = member.isTemplate || child->kind == NodeKind::Template;
+                    }
                     m_addSymbol
                         .with (++m_count, symbol->name + "." + std::string (node->lexeme.text),
                                std::string (getKind (&member)), m_files.at (node->tree),

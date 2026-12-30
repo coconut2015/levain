@@ -104,6 +104,26 @@ namespace levain
                 return false;
             }
 
+            /**
+             * Whether the code of a template uses what is private to the module that gave it a
+             * type. So it can do with an object what those can who gave it, and no more.
+             */
+            static bool
+            isLentBy (const Node* node, const Symbol* symbol)
+            {
+                const Symbol* type = symbol->owner != nullptr ? symbol->owner : symbol;
+                for (const Instance* instance = node->instance; instance != nullptr;
+                     instance = instance->use->instance)
+                {
+                    if (instance->has (type) &&
+                        instance->use->tree->getModule () == type->node->tree->getModule ())
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
             void
             report (const Node* node, const std::string& message)
             {
@@ -192,9 +212,9 @@ namespace levain
             findSecret (const Node* node) const
             {
                 const Symbol* used = getUsed (node);
-                if (used == nullptr || isHandedIn (node, used) ||
+                if (used == nullptr || isLentBy (node, used) ||
                     (node->kind == NodeKind::Member &&
-                     isHandedIn (node, node->firstChild->type->symbol)))
+                     isLentBy (node, node->firstChild->type->symbol)))
                 {
                     return "";
                 }

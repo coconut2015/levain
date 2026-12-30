@@ -34,6 +34,11 @@ class Main
         }
     }
 
+    static void addNames (String[] all, const String[] names)
+    {
+        all.appendAll (names)
+    }
+
     static void main ()
     {
         Person[] people = []
@@ -52,5 +57,8 @@ class Main
             person.rename (person.name)
         }
         print (people[0].name, people[1].name)
+        String[] all = []
+        Main.addNames (&all, names: [String.concat ("c", "d")])
+        print (all[0])
     }
 }

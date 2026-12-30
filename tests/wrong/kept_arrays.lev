@@ -11,6 +11,7 @@ class Main
         lists.append (copy (values))
         const int64[] own = [1]
         lists.append (own)
+        lists.appendAll ([values])
         lists.append ([1])
         lists[0] = values
         lists[0] = Main.make ()

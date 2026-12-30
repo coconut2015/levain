@@ -534,7 +534,34 @@ namespace levain
                         }
                     }
                 }
+                for (const Node* node = declaration->firstChild->next;
+                     declaration->kind == NodeKind::Class && node != nullptr; node = node->next)
+                {
+                    if (node->kind == NodeKind::Function)
+                    {
+                        requireNoStart (node);
+                    }
+                }
                 checkTypeNames (declaration, names);
+            }
+
+            /** Checks that nothing in a template class has to run without anybody using it. */
+            void
+            requireNoStart (const Node* function)
+            {
+                bool isStart = function->isStatic && function->lexeme.text == "main";
+                for (const Node* node = function->firstChild->firstChild; node != nullptr;
+                     node = node->next)
+                {
+                    isStart = isStart ||
+                              (node->kind == NodeKind::Annotation && node->lexeme.text == "test");
+                }
+                if (isStart)
+                {
+                    fail (function, "nobody says which types this class has here, so put '" +
+                                        std::string (function->lexeme.text) +
+                                        "' into a class that is no template");
+                }
             }
 
             static bool
@@ -649,26 +676,6 @@ namespace levain
                 return count;
             }
 
-            static int
-            getDepth (const Type* type)
-            {
-                int depth = 1;
-                while (type->is (TypeKind::Slice) || type->is (TypeKind::Optional))
-                {
-                    type = type->element;
-                    ++depth;
-                }
-                int inner = 0;
-                if (type->symbol != nullptr && type->symbol->instance != nullptr)
-                {
-                    for (const Type* other : type->symbol->instance->types)
-                    {
-                        inner = std::max (inner, getDepth (other));
-                    }
-                }
-                return depth + inner;
-            }
-
             /**
              * The class or function that a template is with its types. It has nodes of its own,
              * since the checker writes down what they mean, and that is not the same for each type.
@@ -689,18 +696,7 @@ namespace levain
                     }
                     return known;
                 }
-                for (const Type* type : types)
-                {
-                    if (getDepth (type) > 12)
-                    {
-                        while (use->instance != nullptr)
-                        {
-                            use = use->instance->use;
-                        }
-                        fail (use, "'" + source->name +
-                                       "' needs itself with other types, and that never ends");
-                    }
-                }
+                requireEnd (source, use);
                 Instance* instance = m_program.addInstance (Instance{source, types, nullptr, use});
                 Bindings bindings;
                 std::string name = source->name + "<";
@@ -749,6 +745,25 @@ namespace levain
                     m_program.functions.push_back (symbol); // its body comes later
                 }
                 return symbol;
+            }
+
+            /** Checks that a template does not need itself with other types again and again. */
+            void
+            requireEnd (const Symbol* source, const Node* use)
+            {
+                int count = 0;
+                const Node* first = use;
+                while (first->instance != nullptr)
+                {
+                    count += first->instance->source->node->lexeme.text.data () ==
+                             source->node->lexeme.text.data ();
+                    first = first->instance->use;
+                }
+                if (count > 10)
+                {
+                    fail (first, "'" + source->name +
+                                     "' needs itself with other types, and that never ends");
+                }
             }
 
             // the name of the class alone is no type, and nobody wrote it
@@ -816,14 +831,14 @@ namespace levain
                 Bindings bindings;
                 // a number has the type that it needs, so it says something only if nothing else
                 // does
-                for (bool takesLiterals : {false, true})
+                for (bool takesFlexible : {false, true})
                 {
                     Node* argument = call->firstChild->next;
                     for (const Node* parameter = first; parameter != nullptr;
                          parameter = parameter->next, argument = argument->next)
                     {
                         const Node* pattern = parameter->firstChild->next;
-                        if (isNumber (argument) == takesLiterals &&
+                        if (isFlexible (argument) == takesFlexible && !isEmptyArray (argument) &&
                             isOpenFor (function->node, pattern, bindings))
                         {
                             bind (pattern, infer (valueOf (argument), nullptr), function->node,
@@ -847,12 +862,17 @@ namespace levain
                 return instantiate (function, types, call);
             }
 
+            /** Whether a value has the type that it needs: a number that is written, or '[]'. */
             static bool
-            isNumber (const Node* node)
+            isFlexible (const Node* node)
             {
-                if (node->kind == NodeKind::Number)
+                if (node->kind == NodeKind::Number || isEmptyArray (node))
                 {
                     return true;
+                }
+                if (node->kind == NodeKind::Conditional)
+                {
+                    return isFlexible (node->firstChild->next) && isFlexible (node->lastChild);
                 }
                 if ((node->kind != NodeKind::Argument && node->kind != NodeKind::Unary &&
                      node->kind != NodeKind::Binary && node->kind != NodeKind::Array) ||
@@ -862,12 +882,23 @@ namespace levain
                 }
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
-                    if (child->kind != NodeKind::Operator && !isNumber (child))
+                    if (child->kind != NodeKind::Operator && !isFlexible (child))
                     {
                         return false;
                     }
                 }
                 return true;
+            }
+
+            static bool
+            isEmptyArray (const Node* node)
+            {
+                node = valueOf (node);
+                while (node->kind == NodeKind::Array && node->firstChild != nullptr)
+                {
+                    node = node->firstChild;
+                }
+                return node->kind == NodeKind::Array;
             }
 
             static bool
@@ -2484,7 +2515,7 @@ namespace levain
                     fail (value,
                           "a variable that can change needs elements of its own; use 'copy'");
                 }
-                requireOutlives (value, target);
+                requireOutlives (value, target, type);
             }
 
             static const Symbol*
@@ -2642,9 +2673,14 @@ namespace levain
                 return isNew ? findShared (root, targetChanges) : node;
             }
 
-            /** Checks that the memory of a value is not released before the place where it goes. */
+            /**
+             * Checks that the memory of a value is not released before the place where it goes.
+             *
+             * @param   kept
+             *          the type of what goes there: the value, or each of its elements
+             */
             void
-            requireOutlives (const Node* value, const Node* place)
+            requireOutlives (const Node* value, const Node* place, const Type* kept)
             {
                 int region = regionOf (value);
                 const Symbol* owner = getOwner (place);
@@ -2662,7 +2698,7 @@ namespace levain
                 if (owner != nullptr && owner->isParameter && region == 0)
                 {
                     // the caller knows whether the object lives in the same context
-                    if (!isFresh (value))
+                    if (holdsSlices (kept) && !isFresh (value))
                     {
                         fail (value, "'" + owner->name +
                                          "' belongs to the caller, and others can "
@@ -5083,7 +5119,7 @@ namespace levain
                 if (holdsPointers (element))
                 {
                     requireLiteralInError (slice, value);
-                    requireOutlives (value, slice);
+                    requireOutlives (value, slice, element);
                 }
             }
 

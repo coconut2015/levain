@@ -536,6 +536,7 @@ namespace levain
         }
 
         [[cookcc::rule (template_parameters, "CONSTANT")]]
+        [[cookcc::rule (template_parameters, "template_parameters ',' CONSTANT", args = 3)]]
         Node*
         constantTemplateParameter (Lexeme name)
         {

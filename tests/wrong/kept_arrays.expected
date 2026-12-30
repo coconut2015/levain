@@ -1,4 +1,5 @@
 kept_arrays.lev:10:23: error: 'lists' belongs to the caller, and others can still change this array; use 'copy'
 kept_arrays.lev:13:23: error: 'lists' belongs to the caller, and others can still change this array; use 'copy'
-kept_arrays.lev:15:9: error: changing an array inside an array is not supported yet
+kept_arrays.lev:14:27: error: 'lists' belongs to the caller, and others can still change this array; use 'copy'
 kept_arrays.lev:16:9: error: changing an array inside an array is not supported yet
+kept_arrays.lev:17:9: error: changing an array inside an array is not supported yet

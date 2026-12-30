@@ -26,7 +26,8 @@ code, so a template is as fast as code that is written for the type.
 - **For a class, the types are written**, as in ``Stack<String>``.
 - **For a function, they follow from its arguments**, and are never written. So each of them has to be in the type of a
   parameter. A number that is written, such as ``3``, has whatever type the other arguments ask for.
-- The functions of a template class can be templates themselves, unless they are ``virtual``. An error is no template
+- The functions of a template class can be templates themselves, unless they are ``virtual``. It has no ``main`` and no tests,
+  since nobody says with which types these would run. An error is no template
   yet, and neither is an ``enum``.
 
 What is checked
@@ -66,4 +67,4 @@ In other modules
 
 The code of a public template belongs to what others see of a module, since the compiler needs it for their
 types. It can still use what is not public in its own module. It can also use the types that somebody gives it, even if these are
-not public. ``levain query callers`` finds the uses of a template with all of its types.
+not public, but no more of them than who gave them can. ``levain query callers`` finds the uses of a template with all of its types.
