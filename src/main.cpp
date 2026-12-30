@@ -107,6 +107,7 @@ namespace
         levain::Question question; // of 'query'
         bool isJson = false;
         bool hasBuildOptions = false;
+        bool hasProofOption = false;
         std::string version; // of 'add' and 'update'
         std::string directory;
         bool isForTests = false;
@@ -169,6 +170,7 @@ namespace
             else if (word == "--proof" || word == "--no-proof")
             {
                 options.hasProofs = word == "--proof";
+                options.hasProofOption = true;
             }
             else if (word == "--json")
             {
@@ -178,7 +180,7 @@ namespace
             {
                 ++i;
                 options.directory = argv[i];
-                if (options.directory.empty ())
+                if (!levain::isInRepository (options.directory))
                 {
                     return false;
                 }
@@ -213,7 +215,7 @@ namespace
             options.version = words.size () > 2 ? words[2] : "";
             // only what these commands know, so nobody waits for something else
             bool hasOthers = options.hasBuildOptions || options.isJson || options.isStrict ||
-                             !options.hasProofs || hasTestOptions (options);
+                             options.hasProofOption || hasTestOptions (options);
             bool isInGit = levain::isGitUrl (options.path);
             return !options.path.empty () && words.size () <= 3 &&
                    !(words.size () == 3 && words[2].empty ()) && !hasOthers &&
@@ -785,8 +787,7 @@ namespace
         std::filesystem::path file = directory / "module.toml";
         if (!std::filesystem::is_regular_file (file))
         {
-            std::cerr << "levain: there is no " << file.string () << '\n';
-            return std::nullopt;
+            throw std::runtime_error ("there is no " + file.string ());
         }
         std::vector<levain::Diagnostic> diagnostics;
         levain::Module module = levain::readModule (file, diagnostics);
@@ -809,19 +810,64 @@ namespace
         return nullptr;
     }
 
-    /** Checks a module file after a change, and takes the change back if it is wrong. */
-    int
-    checkChange (const std::filesystem::path& file, const std::string& before)
+    void
+    writeFile (const std::filesystem::path& file, const std::string& text)
     {
-        std::vector<levain::Diagnostic> diagnostics;
-        levain::readModules (file, true, diagnostics);
-        if (report (diagnostics) == 0)
+        std::ofstream out (file, std::ios::binary);
+        out << text;
+        if (!out.flush ())
         {
-            return 0;
+            throw std::runtime_error (file.string () + ": cannot write this");
         }
-        std::ofstream (file, std::ios::binary) << before;
-        std::cerr << "levain: so " << file.string () << " stays as it was\n";
-        return 1;
+    }
+
+    /**
+     * Replaces a module file, if all modules can be read with the new one. It is written next to
+     * the old one first, so there is never half of it, and nothing has to be taken back.
+     */
+    int
+    replaceModuleFile (const std::filesystem::path& file, const std::string& text)
+    {
+        namespace fs = std::filesystem;
+        struct Temporary
+        {
+            fs::path path;
+
+            ~Temporary ()
+            {
+                std::error_code error;
+                fs::remove (path, error);
+            }
+        };
+        fs::path place = fs::canonical (file); // a link stays a link
+        // the paths in it start at the directory of the file that is named, also if that is a link
+        std::string end = ".tmp-" + std::to_string (getpid ());
+        Temporary candidate{file.string () + end};
+        std::vector<levain::Diagnostic> diagnostics;
+        writeFile (candidate.path, text);
+        levain::readModules (candidate.path, true, diagnostics);
+        if (!diagnostics.empty ())
+        {
+            for (levain::Diagnostic& diagnostic : diagnostics)
+            {
+                for (std::string* words : {&diagnostic.path, &diagnostic.message})
+                {
+                    std::size_t found = words->find (end);
+                    if (found != std::string::npos)
+                    {
+                        words->erase (found, end.size ());
+                    }
+                }
+            }
+            report (diagnostics);
+            std::cerr << "levain: so " << file.string () << " stays as it was\n";
+            return 1;
+        }
+        Temporary written{place.string () + end};
+        writeFile (written.path, text);
+        fs::permissions (written.path, fs::status (place).permissions ());
+        fs::rename (written.path, place);
+        return 0;
     }
 
     int
@@ -854,9 +900,9 @@ namespace
                       << (added.git ? "; use 'levain update' for another version" : "") << '\n';
             return 1;
         }
-        std::string before = readFile (file.string ()).value ();
-        levain::addDependency (file, added, options.isForTests);
-        int status = checkChange (file, before);
+        int status =
+            replaceModuleFile (file, levain::addDependency (readFile (file.string ()).value (),
+                                                            added, options.isForTests));
         if (status == 0)
         {
             std::cout << "added " << added.name << ' ' << other->version;
@@ -893,9 +939,8 @@ namespace
             std::cout << old->name << ' ' << other->version << " is that version already\n";
             return 0;
         }
-        std::string before = readFile (file.string ()).value ();
-        levain::updateDependency (file, *old, source);
-        int status = checkChange (file, before);
+        int status = replaceModuleFile (
+            file, levain::updateDependency (readFile (file.string ()).value (), *old, source));
         if (status == 0)
         {
             std::cout << "updated " << old->name << " to " << other->version << ", commit "

@@ -15,8 +15,7 @@
  */
 #include "hash.hpp"
 
-#include <array>
-#include <cstdint>
+#include <algorithm>
 
 namespace levain
 {
@@ -87,32 +86,43 @@ namespace levain
         }
     }
 
-    std::string
-    getHash (std::string_view text)
+    void
+    Hasher::add (std::string_view text)
     {
-        // the same of the square roots of the first 8 primes
-        State state = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
-                       0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
-        std::size_t whole = text.size () / 64 * 64;
-        for (std::size_t i = 0; i < whole; i += 64)
+        m_size += text.size ();
+        if (!m_rest.empty ())
         {
-            addBlock (state, text.substr (i, 64));
+            std::size_t missing = std::min (64 - m_rest.size (), text.size ());
+            m_rest += text.substr (0, missing);
+            text.remove_prefix (missing);
+            if (m_rest.size () < 64)
+            {
+                return;
+            }
+            addBlock (m_state, m_rest);
+            m_rest.clear ();
         }
-        // the rest ends with a one, zeros, and the number of bits
-        std::string rest (text.substr (whole));
-        rest += '\x80';
-        rest.append ((120 - rest.size () % 64) % 64, '\0');
-        std::uint64_t bits = std::uint64_t (text.size ()) * 8;
+        for (; text.size () >= 64; text.remove_prefix (64))
+        {
+            addBlock (m_state, text.substr (0, 64));
+        }
+        m_rest = text;
+    }
+
+    std::string
+    Hasher::finish ()
+    {
+        // it ends with a one, zeros, and the number of bits
+        std::uint64_t bits = m_size * 8;
+        std::string end = "\x80";
+        end.append ((119 - m_size % 64) % 64, '\0');
         for (int shift = 56; shift >= 0; shift -= 8)
         {
-            rest += static_cast<char> (bits >> shift);
+            end += static_cast<char> (bits >> shift);
         }
-        for (std::size_t i = 0; i < rest.size (); i += 64)
-        {
-            addBlock (state, std::string_view (rest).substr (i, 64));
-        }
+        add (end);
         std::string result;
-        for (std::uint32_t word : state)
+        for (std::uint32_t word : m_state)
         {
             for (int shift = 28; shift >= 0; shift -= 4)
             {
@@ -120,5 +130,13 @@ namespace levain
             }
         }
         return result;
+    }
+
+    std::string
+    getHash (std::string_view text)
+    {
+        Hasher hasher;
+        hasher.add (text);
+        return hasher.finish ();
     }
 }

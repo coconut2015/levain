@@ -335,7 +335,8 @@ C++17 and only headers.
 
 - **The hash is over the paths, sizes and texts of all files**, sorted by path. The commit alone would not be
   enough, since Git still uses SHA-1. The files come as they are in the repository. A checkout could change them, and could run
-  filters. Links and submodules are left out, since they could lead anywhere.
+  filters. Links and submodules are left out, since they could lead anywhere, and so is
+  each `.DS_Store`, which macOS writes by itself.
 - **`path` next to `git` is a directory of the repository**, for one with several modules. A module from Git can
   only name others with `path` that are in the same repository.
 - **They are kept in `build/modules` of the module that is built**, and each build checks the hash again. A place

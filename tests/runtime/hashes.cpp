@@ -47,6 +47,19 @@ main ()
             std::printf ("wrong for %zu bytes\n", example.length);
             ++failed;
         }
+        for (std::size_t piece : {1, 7, 63, 64, 65, 1000})
+        {
+            levain::Hasher hasher;
+            for (std::size_t i = 0; i < example.length; i += piece)
+            {
+                hasher.add (std::string (std::min<std::size_t> (piece, example.length - i), 'a'));
+            }
+            if (hasher.finish () != example.hash)
+            {
+                std::printf ("wrong for %zu bytes in pieces of %zu\n", example.length, piece);
+                ++failed;
+            }
+        }
     }
     // from FIPS 180-2
     if (levain::getHash ("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq") !=

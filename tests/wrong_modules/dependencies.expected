@@ -1,13 +1,13 @@
 module.toml:8:1: error: write where 'nowhere' is, as in nowhere = { path = "../nowhere" }
 module.toml:9:1: error: write where 'text' is, as in text = { path = "../text" }
-module.toml:10:19: error: 'path' is a text
+module.toml:10:19: error: write 'path' as a text in quotes
 module.toml:11:21: error: the path of a dependency starts at this file, as in "../absolute"
 module.toml:13:1: error: 'remote' needs a 'hash', so that it is the same next year; 'levain add' writes it
 module.toml:14:14: error: a dependency with 'library' is not supported yet
 module.toml:15:32: error: a dependency has no 'version'
 other/round/module.toml:5:1: error: modules cannot depend on each other in a circle: 'circle' needs 'round' needs 'circle'
 module.toml:7:1: error: there is no other/missing/module.toml
-other/money/module.toml:1:1: error: there is another module named 'money' in ../../dependencies/money
+other/money/module.toml:1:1: error: there is another module named 'money' in ../../dependencies/money; 'money' needs that one, and 'cash' this one
 module.toml:6:1: error: this module is named 'cash', and not 'money'
 module.toml:12:1: error: this module is named 'money', and not 'same'
 module.toml:16:1: error: there is no missing/../../../dependencies/logging/module.toml

@@ -10,6 +10,7 @@ work=$(cd "$(mktemp -d)" && pwd -P)
 trap 'chmod -R u+w "$work"; rm -rf "$work"' EXIT
 
 # nothing depends on the settings of whoever runs this
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY
 export GIT_CONFIG_GLOBAL="$work/settings" GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test
 echo "[init]
@@ -49,6 +50,12 @@ says ()
 commit ()
 {
     git add -A > "$work/log" 2>&1
+    if [ -d table ]
+    then
+        # a submodule, which is only the number of a commit
+        git update-index --add --cacheinfo \
+            160000,1111111111111111111111111111111111111111,table/other
+    fi
     git commit -q -m "$1" > "$work/log" 2>&1
     git rev-parse HEAD
 }
@@ -144,6 +151,11 @@ works run
 [ "$(cat "$work/output")" = "42" ] || fail "this is the first version"
 files=$(ls -d build/modules/*)
 [ -e "$files/table/secret" ] && fail "a link could go anywhere"
+[ -L "$files/table/secret" ] && fail "a link could go anywhere"
+git -C "$work/tables" ls-files -s table/other | grep -q "^160000" || fail "there is a submodule"
+[ -e "$files/table/other" ] && fail "a submodule is left out"
+touch "$files/table/.DS_Store"
+works check
 printf 'text\n' | cmp - "$files/table/windows.txt" || fail "the files are as they are in Git"
 [ "$(cat "$files/ident.txt")" = '$Id$' ] || fail "the files are as they are in Git"
 [ -e "$work/ran" ] && fail "nothing of the repository runs"
@@ -197,8 +209,17 @@ works check
 touch "$(ls -d build/modules/*/table)/src/New.lev"
 refuse 1 "somebody changed the files in build/modules/" check
 rm -rf build
+works check
+file=$(ls build/modules/*/table/src/Table.lev)
+cp "$file" "$work/same"
+rm -f "$file"
+ln -s "$work/same" "$file"
+refuse 1 "somebody changed the files in build/modules/" check
+rm -rf build
 cp module.toml "$work/right.toml"
-sed 's/sha256:[0-9a-f]\{4\}/sha256:0000/' "$work/right.toml" > module.toml
+wrongHash="sha256:$(echo "${hash#sha256:}" | tr '0-9a-f' '1-9a-f0')"
+sed "s/$hash/$wrongHash/" "$work/right.toml" > module.toml
+cmp -s module.toml "$work/right.toml" && fail "the hash should be another one"
 refuse 1 "these are not the files that the hash stands for; theirs is $hash" check
 [ -z "$(ls build/modules)" ] || fail "wrong files are not kept"
 sed "s/$first/$(echo "$first" | tr '0-9a-f' 'a-f0-9')/" "$work/right.toml" > module.toml
@@ -219,7 +240,7 @@ wrong "{ git = \"$url\", commit = \"$first\", hash = \"$hash\", path = \"../x\" 
 wrong "{ git = \"$url\", commit = \"$first\", hash = \"$hash\" }" "there is no build/modules/.*/module.toml"
 wrong "{ git = \"$url\", commit = \"$first\", hash = \"$hash\", path = \"numbers\" }" "is named 'numbers'"
 wrong "{ git = \"$url\", branch = \"main\" }" "a dependency has no 'branch'"
-wrong "{ git = 1 }" "'git' is a text"
+wrong "{ git = 1 }" "write 'git' as a text"
 wrong "{ path = \"../table\", hash = \"$hash\" }" "only a dependency with 'git' has a 'hash'"
 wrong "{ library = \"x.so\" }" "'library' is not supported yet"
 for address in "ext::sh -c true" "--upload-pack=true" "../tables" "" "x@y::z/a"
@@ -236,6 +257,7 @@ E2
 cp "$work/right.toml" module.toml
 refuse 1 "there is another module named 'numbers' in build/modules/" add "$url" --path numbers
 says "so module.toml stays as it was"
+says "needs that one, and"
 cmp module.toml "$work/right.toml" || fail "it should not change"
 
 # a module that needs something outside of its repository
@@ -269,14 +291,82 @@ printf '[test_dependencies]\noutside = { path = "../outside" }\n' | cmp - "$work
 refuse 1 "'outside' is there already" add ../outside
 refuse 1 "'outside' is not from Git" update outside
 refuse 1 "'other' is not in this file" update other
-refuse 1 "there is no ../nowhere/module.toml" add ../nowhere
+refuse 2 "there is no ../nowhere/module.toml" add ../nowhere
 refuse 1 "modules cannot depend on each other in a circle" add .
 refuse 2 "nosuchbranch" add "$url" nosuchbranch
 refuse 2 "usage" add
 refuse 2 "usage" add ../outside v1
 refuse 2 "usage" add ../outside --release
+refuse 2 "usage" add "$url" --path ../table
+refuse 2 "usage" add "$url" --path "$work/outside"
+refuse 2 "usage" add ../outside --proof
+refuse 2 "usage" update outside --no-proof --proof
+refuse 2 "has no commit" add "$url" 1111111111111111111111111111111111111111
 refuse 2 "usage" update table --for-tests
 refuse 2 "usage" check --for-tests
+
+# a wrong change of a file that only its directory lets one replace
+chmod a-w module.toml
+cp module.toml "$work/before"
+refuse 1 "so module.toml stays as it was" add .
+cmp module.toml "$work/before" || fail "nothing should change"
+[ "$(ls -A | tr '\n' ' ')" = "build module.toml src " ] || fail "nothing else should be there"
+chmod u+w module.toml "$work/before"
+
+# ways to write the same
+echo "class Main
+{
+    static void main ()
+    {
+        print (1)
+    }
+}" > src/Main.lev
+head='name = "app"\nversion = "1.0.0"\n'
+# adds <file> <file afterwards>
+adds ()
+{
+    printf "$1" > module.toml
+    works add ../outside
+    printf "$2" | cmp - module.toml || { cat module.toml; fail "only one line is new"; }
+    works check --no-proof
+}
+line='outside = { path = "../outside" }'
+near='"../tables/numbers"'
+adds "$head" "$head\n[dependencies]\n$line\n"
+adds 'name = "app"\r\nversion = "1.0.0"' \
+    "name = \"app\"\r\nversion = \"1.0.0\"\r\n\r\n[dependencies]\r\n$line\r\n"
+adds "$head[dependencies.numbers]\npath = $near" \
+    "$head[dependencies.numbers]\npath = $near\n\n[dependencies]\n$line\n"
+adds "$head[dependencies]\n[dependencies.numbers]\npath = $near\n" \
+    "$head[dependencies]\n$line\n[dependencies.numbers]\npath = $near\n"
+adds "$head[ dependencies ] # é\nnumbers.path = $near\n\n# end" \
+    "$head[ dependencies ] # é\n$line\nnumbers.path = $near\n\n# end"
+for other in "dependencies = {}" "dependencies.numbers.path = $near" "dependencies = { numbers = { path = $near } }"
+do
+    printf "$head$other\n" > module.toml
+    cp module.toml "$work/before"
+    refuse 2 "add this yourself: outside = { path = \"../outside\" }" add ../outside
+    cmp module.toml "$work/before" || fail "nothing should change"
+done
+
+# an update changes two values, and no comment that speaks of them
+cat > module.toml <<E2
+name = "app"
+version = "1.0.0"
+[dependencies.table] # "é" $first
+hash = '$hash' # $hash
+# $first was right
+path = "table"
+commit = "$first"
+git = "$url"
+E2
+printf '# é' >> module.toml
+cp module.toml "$work/before"
+works update table "$second"
+[ "$(diff "$work/before" module.toml | grep -c '^>')" -eq 2 ] || fail "two lines are different"
+grep -q "^# $first was right$" module.toml || fail "a comment stays"
+[ "$(tail -c 3 module.toml)" = " é" ] || fail "the end stays"
+works check --no-proof
 
 # more than one, and a file without an end of the last line
 printf 'name = "app"\nversion = "1.0.0"\n[dependencies] # mine\noutside = { path = "../outside" }' > module.toml

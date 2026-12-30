@@ -20,8 +20,9 @@
 #include "hash.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <fstream>
-#include <map>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 #include <unistd.h>
@@ -34,8 +35,6 @@ namespace levain
     namespace
     {
         constexpr const char* HASH_START = "sha256:";
-
-        typedef std::map<std::string, std::string> Files; // the text of each, by its path
 
         bool
         isHex (const std::string& text, std::size_t length)
@@ -86,6 +85,8 @@ namespace levain
             std::string output;
             int status = readCommand (
                 "env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_OBJECT_DIRECTORY "
+                "-u GIT_COMMON_DIR -u GIT_ALTERNATE_OBJECT_DIRECTORIES -u GIT_SHALLOW_FILE "
+                "-u GIT_NAMESPACE "
                 "GIT_TERMINAL_PROMPT=0 GIT_ALLOW_PROTOCOL=https:http:ssh:git:file git --git-dir=" +
                     quote (repository.string ()) + " " + arguments + " 2>" +
                     quote (mistakes.string ()),
@@ -122,8 +123,17 @@ namespace levain
                 {
                     throw;
                 }
-                // some servers only give what has a name
+                // some servers only give what has a name. If this one gives nothing, that says why
+                runGit (repository, "ls-remote -q -- " + quote (url) + " HEAD");
                 runGit (repository, command + "-- " + quote (url) + " '+refs/*:refs/levain/*'");
+                try
+                {
+                    runGit (repository, "cat-file -e " + quote (wanted + "^{commit}"));
+                }
+                catch (const std::exception&)
+                {
+                    throw std::runtime_error ("this repository has no commit " + wanted);
+                }
                 return wanted;
             }
             std::string commit = runGit (repository, "rev-parse --verify 'FETCH_HEAD^{commit}'");
@@ -153,14 +163,56 @@ namespace levain
             return fs::path (path).filename () == ".DS_Store";
         }
 
-        /** Reads files as they are in the repository. A checkout could change them. */
-        Files
-        readCommit (const fs::path& repository, const std::string& commit)
+        /** Copies a part of a stream without having all of it at once. */
+        void
+        copy (std::istream& in, std::ostream& out, std::uintmax_t size)
+        {
+            std::vector<char> buffer (1 << 16);
+            while (size > 0 && in)
+            {
+                in.read (buffer.data (),
+                         std::streamsize (std::min<std::uintmax_t> (size, buffer.size ())));
+                out.write (buffer.data (), in.gcount ());
+                size -= std::uintmax_t (in.gcount ());
+            }
+        }
+
+        void
+        writeFile (std::istream& in, std::uintmax_t size, const fs::path& directory,
+                   const std::string& path)
+        {
+            fs::path file = directory / path;
+            std::error_code error;
+            fs::create_directories (file.parent_path (), error);
+            if (!fs::is_directory (file.parent_path ()) || fs::exists (file))
+            {
+                throw std::runtime_error ("'" + path +
+                                          "' and another file have the same name on "
+                                          "this computer");
+            }
+            {
+                std::ofstream out (file, std::ios::binary);
+                copy (in, out, size);
+                if (!in || !out.flush ())
+                {
+                    throw std::runtime_error (file.string () + ": cannot write this");
+                }
+            }
+            // so that nobody changes it by mistake
+            fs::permissions (file, fs::perms::owner_read | fs::perms::group_read |
+                                       fs::perms::others_read);
+        }
+
+        /** Writes files as they are in the repository. A checkout could change them. */
+        void
+        writeCommit (const fs::path& repository, const std::string& commit,
+                     const fs::path& directory)
         {
             std::istringstream entries (
                 runGit (repository, "ls-tree -r -z --full-tree " + quote (commit)));
             std::vector<std::string> paths;
             fs::path list = repository / "levain-list";
+            fs::path texts = repository / "levain-texts";
             {
                 std::ofstream out (list);
                 std::string entry;
@@ -186,82 +238,59 @@ namespace levain
                     paths.push_back (path);
                 }
             }
-            std::string output =
-                runGit (repository, "cat-file --batch < " + quote (list.string ()));
-            Files files;
-            std::size_t place = 0;
+            runGit (repository, "cat-file --batch < " + quote (list.string ()) + " > " +
+                                    quote (texts.string ()));
+            fs::create_directory (directory);
+            std::ifstream in (texts, std::ios::binary);
             for (const std::string& path : paths)
             {
                 // such as "5a86... blob 120", the text, and the end of a line
-                std::size_t end = output.find ('\n', place);
-                std::string start = output.substr (place, end - place);
-                if (end == std::string::npos || start.find (" blob ") == std::string::npos)
+                std::string start;
+                if (!std::getline (in, start) || start.find (" blob ") == std::string::npos)
                 {
                     throw std::runtime_error ("Git does not have '" + path + "'");
                 }
-                std::size_t size = std::stoull (start.substr (start.rfind (' ') + 1));
-                files[path] = output.substr (end + 1, size);
-                place = end + size + 2;
+                writeFile (in, std::stoull (start.substr (start.rfind (' ') + 1)), directory, path);
+                in.get ();
             }
-            return files;
         }
 
+        /** The hash of all files in a directory. Whatever was added counts too. */
         std::string
-        getHash (const Files& files)
+        getFilesHash (const fs::path& directory)
         {
-            std::string all;
-            for (const auto& [path, text] : files)
-            {
-                all += path + '\0' + std::to_string (text.size ()) + '\0' + text;
-            }
-            return HASH_START + levain::getHash (all);
-        }
-
-        /** Reads what was written before. Whatever was added counts too. */
-        Files
-        readDirectory (const fs::path& directory)
-        {
-            Files files;
+            std::set<std::string> paths;
             for (const fs::directory_entry& entry : fs::recursive_directory_iterator (directory))
             {
-                if ((entry.is_directory () && !entry.is_symlink ()) ||
-                    isOfFinder (entry.path ().generic_string ()))
+                std::string path = entry.path ().lexically_relative (directory).generic_string ();
+                if (entry.is_symlink () || (!entry.is_directory () && !entry.is_regular_file ()))
                 {
-                    continue;
+                    return "a link"; // levain writes none, so this is no hash
                 }
-                std::ifstream in (entry.path (), std::ios::binary);
-                std::ostringstream text;
-                text << in.rdbuf ();
-                files[entry.path ().lexically_relative (directory).generic_string ()] = text.str ();
+                if (!entry.is_directory () && !isOfFinder (path))
+                {
+                    paths.insert (path);
+                }
             }
-            return files;
-        }
-
-        void
-        writeDirectory (const Files& files, const fs::path& directory)
-        {
-            fs::create_directory (directory);
-            for (const auto& [path, text] : files)
+            Hasher hasher;
+            std::vector<char> buffer (1 << 16);
+            for (const std::string& path : paths)
             {
-                fs::path file = directory / path;
-                fs::create_directories (file.parent_path ());
-                if (fs::exists (file))
+                // with the size, so that no text can look like the next file
+                std::uintmax_t size = fs::file_size (directory / path);
+                hasher.add (path + '\0' + std::to_string (size) + '\0');
+                std::ifstream in (directory / path, std::ios::binary);
+                if (!in)
                 {
-                    throw std::runtime_error ("'" + path +
-                                              "' and another file have the same name "
-                                              "on this computer");
+                    throw std::runtime_error ((directory / path).string () + ": cannot read this");
                 }
-                std::ofstream out (file, std::ios::binary);
-                out << text;
-                if (!out.flush ())
+                while (in)
                 {
-                    throw std::runtime_error (file.string () + ": cannot write this");
+                    in.read (buffer.data (), std::streamsize (buffer.size ()));
+                    hasher.add (std::string_view (buffer.data (), std::size_t (in.gcount ())));
                 }
-                out.close ();
-                // so that nobody changes it by mistake
-                fs::permissions (file, fs::perms::owner_read | fs::perms::group_read |
-                                           fs::perms::others_read);
             }
+            return HASH_START + hasher.finish ();
         }
 
         fs::path
@@ -281,15 +310,24 @@ namespace levain
                 std::ofstream (directory / ".gitignore")
                     << "# levain can get all of this again\n*\n";
             }
+            // what a command left that was interrupted
+            auto now = fs::file_time_type::clock::now ();
+            for (const fs::directory_entry& entry : fs::directory_iterator (directory, error))
+            {
+                if (startsWith (entry.path ().filename ().string (), ".tmp-") &&
+                    now - entry.last_write_time (error) > std::chrono::hours (24) && !error)
+                {
+                    fs::remove_all (entry.path (), error);
+                }
+            }
         }
 
         /** Moves the files to their place, unless another build was faster. */
         void
-        keep (const Files& files, const fs::path& work, const fs::path& place)
+        keep (const fs::path& files, const fs::path& place)
         {
-            writeDirectory (files, work / "files");
             std::error_code error;
-            fs::rename (work / "files", place, error);
+            fs::rename (files, place, error);
             if (error && !fs::is_directory (place))
             {
                 throw std::runtime_error (place.string () + ": cannot write this");
@@ -336,17 +374,17 @@ namespace levain
             prepare (directory);
             WorkDirectory work (directory);
             fetch (work.path / "git", source.url, source.commit);
-            Files files = readCommit (work.path / "git", source.commit);
-            std::string hash = getHash (files);
+            writeCommit (work.path / "git", source.commit, work.path / "files");
+            std::string hash = getFilesHash (work.path / "files");
             if (hash != source.hash)
             {
                 throw std::runtime_error ("these are not the files that the hash stands for; "
                                           "theirs is " +
                                           hash);
             }
-            keep (files, work.path, place);
+            keep (work.path / "files", place);
         }
-        if (getHash (readDirectory (place)) != source.hash)
+        if (getFilesHash (place) != source.hash)
         {
             throw std::runtime_error ("somebody changed the files in " + place.string () +
                                       "; if nobody needs that, remove the directory");
@@ -360,12 +398,12 @@ namespace levain
         prepare (directory);
         WorkDirectory work (directory);
         GitSource source{url, fetch (work.path / "git", url, version), ""};
-        Files files = readCommit (work.path / "git", source.commit);
-        source.hash = getHash (files);
+        writeCommit (work.path / "git", source.commit, work.path / "files");
+        source.hash = getFilesHash (work.path / "files");
         fs::path place = getPlace (source, directory);
         if (!fs::is_directory (place))
         {
-            keep (files, work.path, place);
+            keep (work.path / "files", place);
         }
         return source;
     }

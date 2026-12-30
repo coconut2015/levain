@@ -58,6 +58,10 @@ The module file names the modules that a module uses, and where they are:
 - **A module can only import from those that it names itself**, not from those that they use.
   If a function of ``bank`` takes or returns a class of ``money``, whoever calls it has to depend on
   ``money`` too.
+- Modules cannot depend on each other in a circle, and two modules in a program cannot have the
+  same name.
+- ``levain check`` checks the other modules too. Only the ``main`` of the module that you are in
+  is the program.
 
 Modules from Git
 ----------------
@@ -83,12 +87,10 @@ writes this into the module file, with the commit that ``v1.2`` is now, and chan
 A build gets what is missing, and otherwise uses no network. The files are in ``build/modules``. Each build checks
 their hash, so nobody can change them by mistake.
 
-**No script of a module runs**, neither when it comes nor when it is built. Links and submodules in a repository are
-left out. A program can have one version of a module only, so it is an error if two modules need different ones.
-- Modules cannot depend on each other in a circle, and two modules in a program cannot have the
-  same name.
-- ``levain check`` checks the other modules too. Only the ``main`` of the module that you are in
-  is the program.
+**No script of a module runs**, neither when it comes nor when it is built. Links, submodules and the
+``.DS_Store`` files of macOS are left out.
+
+A program can have one version of a module only, so it is an error if two modules need different ones.
 
 What is public
 --------------

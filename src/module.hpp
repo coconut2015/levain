@@ -75,23 +75,26 @@ namespace levain
     std::vector<SourceFile> findSources (const Module& module, bool hasTests,
                                          std::vector<Diagnostic>& diagnostics);
 
+    /** Whether a path can be that of a module in a repository, and so leads nowhere else. */
+    bool isInRepository (const std::filesystem::path& path);
+
     /** Where a module keeps those that it gets from Git. */
     std::filesystem::path getModulesDirectory (const std::filesystem::path& module);
 
     /**
-     * Adds a dependency to a module file, and changes nothing else in it.
+     * Adds a dependency to the text of a module file, and changes nothing else in it.
      *
      * @param   isForTests
      *          whether only the tests can use it
      * @throw   std::runtime_error
-     *          if it is there already, or cannot be written
+     *          if the file is written in a way in which this does not work
      */
-    void addDependency (const std::filesystem::path& file, const Dependency& dependency,
-                        bool isForTests);
+    std::string addDependency (const std::string& text, const Dependency& dependency,
+                               bool isForTests);
 
-    /** Writes another commit and hash of a dependency into a module file. */
-    void updateDependency (const std::filesystem::path& file, const Dependency& before,
-                           const GitSource& after);
+    /** Writes another commit and hash of a dependency into the text of a module file. */
+    std::string updateDependency (const std::string& text, const Dependency& before,
+                                  const GitSource& after);
 
     /** Whether a file is below one of the directories of a module. */
     bool belongsTo (const std::filesystem::path& file, const Module& module);

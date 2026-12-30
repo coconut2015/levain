@@ -297,7 +297,8 @@ namespace levain
                         }
                         if (!value.is_string ())
                         {
-                            report (value.source ().begin, "'" + word + "' is a text");
+                            report (value.source ().begin,
+                                    "write '" + word + "' as a text in quotes");
                             return;
                         }
                         texts[word] = value.as_string ()->get ();
@@ -388,14 +389,6 @@ namespace levain
                     return false;
                 }
                 return true;
-            }
-
-            static bool
-            isInRepository (const fs::path& path)
-            {
-                return !path.empty () && path.is_relative () &&
-                       std::none_of (path.begin (), path.end (), [] (const fs::path& part)
-                                     { return part.empty () || part == "." || part == ".."; });
             }
 
             void
@@ -650,6 +643,14 @@ namespace levain
         };
     }
 
+    bool
+    isInRepository (const fs::path& path)
+    {
+        return !path.empty () && path.is_relative () &&
+               std::none_of (path.begin (), path.end (), [] (const fs::path& part)
+                             { return part.empty () || part == "." || part == ".."; });
+    }
+
     std::optional<fs::path>
     findModuleFile (const fs::path& directory)
     {
@@ -692,6 +693,7 @@ namespace levain
             read (const fs::path& file)
             {
                 fs::path place = resolve (file.parent_path ());
+                m_users[place] = m_way.empty () ? "" : m_names[m_way.back ()];
                 if (m_way.empty ())
                 {
                     m_downloads = getModulesDirectory (file.parent_path ());
@@ -730,7 +732,8 @@ namespace levain
                                     shorten (other->second).string () +
                                     (name == module.name
                                          ? ""
-                                         : ", and names cannot differ only in capitals"));
+                                         : ", and names cannot differ only in capitals") +
+                                    describeUsers (other->second, place));
                     }
                 }
                 m_modules.push_back (std::move (module));
@@ -749,6 +752,7 @@ namespace levain
             std::vector<Module> m_modules;
             fs::path m_downloads; // where modules from Git are, also those that others need
             std::map<fs::path, std::string> m_names; // of the modules that are read, by their place
+            std::map<fs::path, std::string> m_users; // the first module that needs each
             std::map<std::string, fs::path> m_places; // by their names in small letters
             std::vector<fs::path> m_way; // from the first module to the one that is read now
 
@@ -757,6 +761,17 @@ namespace levain
             {
                 place.message = message;
                 m_diagnostics.push_back (std::move (place));
+            }
+
+            /** Who has to agree on one of two modules. */
+            std::string
+            describeUsers (const fs::path& first, const fs::path& second)
+            {
+                const std::string& user = m_users[first];
+                const std::string& other = m_users[second];
+                return user.empty () || other.empty () || user == other
+                           ? ""
+                           : "; '" + user + "' needs that one, and '" + other + "' this one";
             }
 
             /** Whether the module that is read now is from Git, and a place is not next to it. */
@@ -851,48 +866,6 @@ namespace levain
 
     namespace
     {
-        std::string
-        readText (const fs::path& file)
-        {
-            std::ifstream in (file, std::ios::binary);
-            std::ostringstream text;
-            text << in.rdbuf ();
-            if (!in)
-            {
-                throw std::runtime_error (file.string () + ": cannot read this");
-            }
-            return text.str ();
-        }
-
-        /** Writes a module file at once, but only one that can be read. */
-        void
-        replaceText (const fs::path& file, const std::string& text)
-        {
-            try
-            {
-                (void)toml::parse (text);
-            }
-            catch (const toml::parse_error& error)
-            {
-                throw std::runtime_error (file.string () + ": cannot change this file; write the "
-                                                           "dependency yourself");
-            }
-            // a link stays a link
-            fs::path place = resolve (file);
-            fs::path temporary = place;
-            temporary += ".tmp";
-            {
-                std::ofstream out (temporary, std::ios::binary);
-                out << text;
-                if (!out.flush ())
-                {
-                    throw std::runtime_error (temporary.string () + ": cannot write this");
-                }
-            }
-            fs::permissions (temporary, fs::status (place).permissions ());
-            fs::rename (temporary, place);
-        }
-
         /** A text of TOML. */
         std::string
         quoteText (const std::string& text)
@@ -920,98 +893,153 @@ namespace levain
             return result + " }";
         }
 
-        std::vector<std::string>
-        splitLines (const std::string& text)
+        /** The place of a line in a text, or its end. Lines count from 1. */
+        std::size_t
+        findLine (const std::string& text, std::size_t line)
         {
-            std::vector<std::string> lines;
-            std::istringstream in (text);
-            std::string line;
-            while (std::getline (in, line))
+            std::size_t place = 0;
+            for (; line > 1 && place < text.size (); --line)
             {
-                lines.push_back (line);
+                std::size_t end = text.find ('\n', place);
+                place = end == std::string::npos ? text.size () : end + 1;
             }
-            return lines;
+            return place;
         }
 
-        std::string
-        joinLines (const std::vector<std::string>& lines)
+        /** The place of a character in a text. The columns of toml++ count characters. */
+        std::size_t
+        findPlace (const std::string& text, const toml::source_position& position)
         {
-            std::string text;
-            for (const std::string& line : lines)
+            std::size_t place = findLine (text, position.line);
+            for (std::size_t column = 1; column < position.column && place < text.size ();)
             {
-                text += line + '\n';
+                ++place;
+                bool isInCharacter =
+                    place < text.size () && (static_cast<unsigned char> (text[place]) >> 6) == 2;
+                column += isInCharacter ? 0 : 1;
             }
-            return text;
+            return place;
         }
-    }
 
-    void
-    addDependency (const fs::path& file, const Dependency& dependency, bool isForTests)
-    {
-        std::string text = readText (file);
-        std::vector<std::string> lines = splitLines (text);
-        bool isWindows = !lines.empty () && !lines[0].empty () && lines[0].back () == '\r';
-        std::string end = isWindows ? "\r" : "";
-        toml::table table = toml::parse (text);
-        std::string section = isForTests ? "test_dependencies" : "dependencies";
-        const toml::node* node = table.get (section);
-        if (node == nullptr)
+        /** Whether a line begins a section, such as "[dependencies] # others". */
+        bool
+        isSection (const std::string& text, std::size_t line, const std::string& name)
         {
-            lines.push_back (end);
-            lines.push_back ("[" + section + "]" + end);
-            lines.push_back (write (dependency) + end);
-        }
-        else
-        {
-            // after the last one that is there, or after the name of the section
-            std::size_t line = node->source ().begin.line;
-            for (auto&& [key, value] : *node->as_table ())
+            std::string found;
+            for (std::size_t i = findLine (text, line); i < text.size () && text[i] != '\n'; ++i)
             {
-                line = std::max (line, std::size_t (value.source ().end.line));
-            }
-            lines.insert (lines.begin () + std::ptrdiff_t (line), write (dependency) + end);
-        }
-        replaceText (file, joinLines (lines));
-    }
-
-    void
-    updateDependency (const fs::path& file, const Dependency& before, const GitSource& after)
-    {
-        std::string text = readText (file);
-        toml::table table = toml::parse (text);
-        for (const char* section : {"dependencies", "test_dependencies"})
-        {
-            const toml::node* entry = table[section][before.name].node ();
-            if (entry == nullptr)
-            {
-                continue;
-            }
-            // both are only digits, so they are written in one way only
-            std::vector<std::string> lines = splitLines (text);
-            for (std::size_t i = entry->source ().begin.line; i <= entry->source ().end.line; ++i)
-            {
-                for (const auto& [old, now] : {std::pair (before.git->commit, after.commit),
-                                               std::pair (before.git->hash, after.hash)})
+                if (text[i] == '#')
                 {
-                    std::size_t place = lines[i - 1].find (old);
-                    if (place != std::string::npos)
-                    {
-                        lines[i - 1].replace (place, old.size (), now);
-                    }
+                    break;
+                }
+                if (std::string_view (" \t\r\"'").find (text[i]) == std::string_view::npos)
+                {
+                    found += text[i];
                 }
             }
-            text = joinLines (lines);
-            const toml::table changed = toml::parse (text);
-            auto written = changed[section][before.name];
-            if (written["commit"].value_or (std::string ()) != after.commit ||
-                written["hash"].value_or (std::string ()) != after.hash)
-            {
-                throw std::runtime_error (file.string () + ": cannot change '" + before.name +
-                                          "'; write commit = \"" + after.commit +
-                                          "\" and hash = \"" + after.hash + "\" yourself");
-            }
-            replaceText (file, text);
+            return found == "[" + name + "]";
         }
+
+        std::optional<toml::table>
+        parseText (const std::string& text)
+        {
+            try
+            {
+                return toml::parse (text);
+            }
+            catch (const toml::parse_error&)
+            {
+                return std::nullopt;
+            }
+        }
+    }
+
+    std::string
+    addDependency (const std::string& text, const Dependency& dependency, bool isForTests)
+    {
+        std::string end = text.find ("\r\n") != std::string::npos ? "\r\n" : "\n";
+        std::string section = isForTests ? "test_dependencies" : "dependencies";
+        std::string line = write (dependency);
+        toml::table before = toml::parse (text);
+        const toml::table* others = before[section].as_table ();
+        std::size_t place = text.size ();
+        std::string added = end + "[" + section + "]" + end + line + end;
+        if (others != nullptr && isSection (text, others->source ().begin.line, section))
+        {
+            // after the last one that is there, or after the name of the section
+            std::size_t last = others->source ().begin.line;
+            for (auto&& [key, value] : *others)
+            {
+                // one with a section of its own can be anywhere
+                if (!value.is_table () || value.as_table ()->is_inline ())
+                {
+                    last = std::max (last, std::size_t (value.source ().end.line));
+                }
+            }
+            place = findLine (text, last + 1);
+            added = line + end;
+        }
+        if (place == text.size () && !text.empty () && text.back () != '\n')
+        {
+            added = end + added;
+        }
+        std::string result = text.substr (0, place) + added + text.substr (place);
+        // there are many ways to write a file of TOML, so this looks at what came out
+        std::optional<toml::table> after = parseText (result);
+        toml::table* list = after ? (*after)[section].as_table () : nullptr;
+        bool isRight = list != nullptr && list->erase (dependency.name) == 1;
+        if (isRight && others == nullptr)
+        {
+            isRight = list->empty ();
+            after->erase (section);
+        }
+        if (!isRight || *after != before)
+        {
+            throw std::runtime_error (
+                "the dependencies in this file are written in another way, so "
+                "add this yourself: " +
+                line);
+        }
+        return result;
+    }
+
+    std::string
+    updateDependency (const std::string& text, const Dependency& before, const GitSource& after)
+    {
+        std::string result = text;
+        for (const auto& [word, now] :
+             {std::pair ("commit", after.commit), std::pair ("hash", after.hash)})
+        {
+            // only this value, since a comment can speak of the old one
+            const toml::table table = toml::parse (result);
+            for (const char* section : {"dependencies", "test_dependencies"})
+            {
+                auto value = table[section][before.name][word];
+                if (const toml::node* node = value.node ())
+                {
+                    std::size_t start = findPlace (result, node->source ().begin);
+                    std::size_t end = findPlace (result, node->source ().end);
+                    result.replace (start, end - start, quoteText (now));
+                }
+            }
+        }
+        std::optional<toml::table> changed = parseText (result);
+        toml::table wanted = toml::parse (text);
+        for (const char* section : {"dependencies", "test_dependencies"})
+        {
+            if (toml::table* entry = wanted[section][before.name].as_table ())
+            {
+                entry->insert_or_assign ("commit", after.commit);
+                entry->insert_or_assign ("hash", after.hash);
+            }
+        }
+        if (!changed || *changed != wanted)
+        {
+            throw std::runtime_error ("cannot change '" + before.name + "'; write commit = \"" +
+                                      after.commit + "\" and hash = \"" + after.hash +
+                                      "\" yourself");
+        }
+        return result;
     }
 
     bool
