@@ -481,7 +481,7 @@ namespace levain
             {
                 for (const auto& [exception, way] : function->exceptionsNow)
                 {
-                    if (!isPublic (exception.symbol))
+                    if (!isAnyException (exception.symbol) && !isPublic (exception.symbol))
                     {
                         report (function->node, what + exception.symbol->name +
                                                     "', which is not public" +

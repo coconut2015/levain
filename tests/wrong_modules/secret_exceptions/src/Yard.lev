@@ -1,0 +1,62 @@
+import bank:BankException
+import bank:Door
+import bank:Fence
+import bank:Gate
+import bank:SecretException
+
+public class Yard
+{
+    /// The 'catch' never runs, so nothing secret gets out.
+    public static void isFine ()
+    {
+        try Yard.climb (Fence ())
+    }
+
+    static void climb (const Fence fence)
+    {
+        try
+        {
+            fence.open ()
+        }
+        catch (const BankException)
+        {
+            throw SecretException ("")
+        }
+    }
+
+    public static void enter (const Gate gate)
+    {
+        try
+        {
+            gate.open ()
+        }
+        catch (const BankException)
+        {
+            throw SecretException ("")
+        }
+    }
+
+    /// The same with an interface.
+    public static void knock (const Door door)
+    {
+        try
+        {
+            door.enter ()
+        }
+        catch (const BankException)
+        {
+            throw SecretException ("")
+        }
+    }
+
+    /// It could throw each BankException anyway, and the secret one still counts.
+    public static void both (const Gate gate, const bool isSecret)
+        throws only BankException
+    {
+        try gate.open ()
+        if (isSecret)
+        {
+            throw SecretException ("")
+        }
+    }
+}

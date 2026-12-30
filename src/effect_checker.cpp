@@ -182,13 +182,21 @@ namespace levain
                 return function->overridden != nullptr && hasMark (function->overridden, name);
             }
 
-            static bool
-            addAll (Exceptions& exceptions, const Exceptions& more)
+            /** Adds one. For secrets, a wider one that is there already must not hide it. */
+            bool
+            add (Exceptions& exceptions, const Thrown& thrown, const std::string& way) const
+            {
+                return m_isNow ? exceptions.emplace (thrown, way).second
+                               : addThrown (exceptions, thrown, way);
+            }
+
+            bool
+            addAll (Exceptions& exceptions, const Exceptions& more) const
             {
                 bool isNew = false;
                 for (const auto& [thrown, way] : more)
                 {
-                    isNew = addThrown (exceptions, thrown, way) || isNew;
+                    isNew = add (exceptions, thrown, way) || isNew;
                 }
                 return isNew;
             }
@@ -201,6 +209,15 @@ namespace levain
             findExceptionsNow ()
             {
                 m_isNow = true;
+                for (Symbol* function : m_program.functions)
+                {
+                    if (function->isVirtual &&
+                        (function->node->isPublic || function->owner->isInterface) &&
+                        function->owner->node->isPublic)
+                    {
+                        function->exceptionsNow = function->exceptions; // others can replace it
+                    }
+                }
                 bool isNew = true;
                 while (isNew)
                 {
@@ -235,16 +252,15 @@ namespace levain
             }
 
             /** Whoever calls the other function can also get what this one throws. */
-            static bool
-            addFrom (const Symbol* function, Symbol* other)
+            bool
+            addFrom (const Symbol* function, Symbol* other) const
             {
                 bool isNew = false;
                 for (const auto& [thrown, way] : function->exceptionsNow)
                 {
-                    isNew =
-                        addThrown (other->exceptionsNow, thrown,
-                                   "'" + function->name + "'" + (way.empty () ? "" : ", " + way)) ||
-                        isNew;
+                    isNew = add (other->exceptionsNow, thrown,
+                                 "'" + function->name + "'" + (way.empty () ? "" : ", " + way)) ||
+                            isNew;
                 }
                 return isNew;
             }
@@ -425,15 +441,15 @@ namespace levain
                 }
                 else if (node->kind == NodeKind::Throw)
                 {
-                    addThrown (exceptions, Thrown{node->firstChild->type->symbol, false, {}}, "");
+                    add (exceptions, Thrown{node->firstChild->type->symbol, false, {}}, "");
                 }
                 if (const Symbol* called = getCalled (node))
                 {
                     for (const auto& [exception, way] :
                          m_isNow ? called->exceptionsNow : called->exceptions)
                     {
-                        addThrown (exceptions, exception,
-                                   "'" + called->name + "'" + (way.empty () ? "" : ", " + way));
+                        add (exceptions, exception,
+                             "'" + called->name + "'" + (way.empty () ? "" : ", " + way));
                     }
                 }
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
@@ -454,6 +470,10 @@ namespace levain
                     if (child->kind == NodeKind::Catch)
                     {
                         Exceptions caught = takeCaught (exceptions, child->firstChild->symbol);
+                        if (m_isNow && caught.empty () && !catchesErrors (child))
+                        {
+                            continue; // it never runs
+                        }
                         if (child->symbol != nullptr)
                         {
                             (m_isNow ? child->symbol->exceptionsNow : child->symbol->exceptions) =
@@ -467,8 +487,8 @@ namespace levain
             }
 
             /** Takes away what a 'catch' gets, and returns it. */
-            static Exceptions
-            takeCaught (Exceptions& exceptions, const Symbol* handler)
+            Exceptions
+            takeCaught (Exceptions& exceptions, const Symbol* handler) const
             {
                 Exceptions caught;
                 Exceptions rest;
@@ -476,11 +496,11 @@ namespace levain
                 {
                     if (std::optional<Thrown> own = getCaught (thrown, handler))
                     {
-                        addThrown (caught, *own, way);
+                        add (caught, *own, way);
                     }
                     if (std::optional<Thrown> other = getUncaught (thrown, handler))
                     {
-                        addThrown (rest, *other, way);
+                        add (rest, *other, way);
                     }
                 }
                 exceptions = std::move (rest);
