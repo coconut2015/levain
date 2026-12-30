@@ -44,7 +44,7 @@ class Part
     void spoil (const int64 divisor)
     {
         this.a = 100
-        this.b = 200 / divisor          // an error here leaves the object broken
+        this.b = 100 + 100 / divisor    // an error here leaves the object broken
     }
 
     void touch ()
@@ -77,15 +77,20 @@ promise with a footnote is not worth much, and here the compiler can know better
 
 ### When an object can be broken
 
-**A function that is called can expect whole objects**, as if each function had a `requires` for its object and its
-parameters, and for all that they contain. So `touch` still never errors. If it gets a broken object, that is the mistake
-of whoever calls it. As with any `requires`, this is checked at run time where it is not proved, so nothing is added there.
+**A function that is called can expect the objects to be whole that it needs whole.** That is a fact which the compiler
+infers: the classes whose functions it calls, also through other functions, and its own class. So `touch` still never
+errors. If it gets a broken object, that is the mistake of whoever calls it, as with a `requires`. At run time it is
+checked where it is today, when a function of the object is called.
+
+A function that only reads fields needs nothing whole. So a broken object can still be looked at, for a message, and
+`close ()` can still be called. The fact goes into what other modules know about a function, like the others.
 
 Two facts decide about the caller:
 
 1. **Whether a class can be broken at all.** It can if it has an invariant, and one of its functions that change what the
-   invariant reads can have an error, allocates memory or waits. `close ()` does not count. A class for which this is never
-   so stays whole whatever happens, and many small classes are like that.
+   invariant reads can have an error, allocates memory or waits. That includes `close ()`: it can be called on a broken
+   object, but it can also break one. A class for which this is never so stays whole whatever happens, and many small
+   classes are like that.
 2. **Whether the function can meet such an object.** An error that nobody has caught ends the function anyway. A block that
    catches errors can change nothing outside of it but singletons. So a broken object can only come from a singleton that
    the function uses, also through other functions.
@@ -99,13 +104,14 @@ no wrong proof.
 More details:
 
 - A class counts together with those that inherit from it, and an interface with all classes that have it. For a function
-  that others can replace, what is written counts, as everywhere.
+  that others can replace, what is written counts, as everywhere. So it can need all that its parameters contain whole.
 - Both facts depend on `never errors`, and `never errors` on them. The compiler starts with no errors and goes on until
   nothing is new, as it does for errors today.
 - In `close ()` the object itself can be broken. So a call of another function of `this` there is a possible error, if the
   class can be broken.
-- With threads there are two more sources: an object that was lent to a task which was stopped or had an error, and what is
-  in a `Locked`. They are added with the steps that bring them.
+- With threads there are more sources: an object that was lent to a task which was stopped or had an error, and what is
+  in a `Locked`. Also, a `finally` can then run since the task was stopped in the middle of a change, which is no error. So
+  there each object counts that the block can have changed, if it can wait. They are added with the steps that bring them.
 
 ### What to do about it
 
@@ -115,9 +121,9 @@ The message names the class and the function that can break it:
 error: 'Main.refresh' could stop with an error: an earlier error in 'Part.spoil' can have left a 'Part' broken
 ```
 
-- **Make the function safe that breaks it.** With `requires divisor != 0`, or with the division before the first change,
-  nothing is left half changed. Only the first one removes the error, so only that one counts at first, since the compiler
-  does not look at the order.
+- **Make the function safe that breaks it.** With `requires divisor > 0`, `spoil` has no error any more, and the invariant
+  is proved at its end. With the division before the first change nothing would be left half changed either, but that does
+  not count at first, since the compiler does not look at the order.
 - **Catch it.** This never errors, today as well:
 
 ```
@@ -141,6 +147,9 @@ static const bool tryRefresh ()
 - **Memory that is used up is still not counted.** Nearly every function allocates, so nearly none could promise anything.
   `never allocates` is the limit for that. But it counts as something that can break a class, since the error can be
   caught and the program goes on.
+- **What follows from it within the same call is not counted either.** If memory is used up in the middle of a change, a
+  `finally` of the same function can meet the broken object, and its error takes the place of the first one. So the exact
+  promise is: *a call of this function has no error, unless memory is used up during the call.*
 - **A stack that is too deep** ends the program, and cannot be caught.
 - **The compiler does not trust `never errors` more than now.** It leaves out what marks an object as broken only if the
   function also needs no other object to be whole. Its caller can have made the mistake, and that is only found inside.
@@ -210,13 +219,18 @@ The compiler points at the second call. This is a mistake that people overlook e
   takes the place of the exception. So it is also a possible error for `never errors`.
 - `old (x)` works as in `ensures`. `result` cannot be used, since there is none.
 - The exception itself has no name there. That can follow if an example needs it.
-- **It is a mistake if the exception cannot leave the function**, as for a `catch` of something that nobody throws. That is
-  so where it is written, and not for an instance of a template or for a class that gets it from its interface.
+- **It is a mistake if an exception with a name cannot leave the function**, as for a `catch` of something that nobody
+  throws. That is so where it is written, and only for a function with a body. It is no mistake for an instance of a
+  template, or for a class that gets it from its interface. A function without a body, or one that others can replace, can
+  name what its `throws only` allows, or any exception if it has none.
+- **`ensures (throws)` is never a mistake**, also if nothing is thrown now. It is a promise for later, and most useful in an
+  interface.
 - **A function that replaces another one keeps it**, for the exceptions that it can throw, as it keeps `ensures`.
 - **It says nothing about errors.** After one, only a block that catches errors goes on, and it has changed nothing outside
   but singletons.
 - It is a part of the contract, so other modules see it, and it cannot speak of what they cannot see.
-- With threads, it is also known when `get ()` throws the exception of a task.
+- With threads, it is also known when `get ()` throws the exception of a task, with the same limits as an `ensures` after a
+  normal end: nothing that depends on the task itself, such as `Memory.used ()`, is known to whoever calls `get ()`.
 
 ### What a `catch` knows
 
@@ -253,7 +267,7 @@ catch (const NoMoney exception)
 - `prove/`: programs where the promise is wrong on just one way out, which must not be proved: an exception from the second
   of two calls, one from inside a loop, and one after a `finally` that changes something.
 - `wrong/`: `never errors` with a singleton that can be broken, directly, in a field, through another function, through an
-  interface and for a copy.
+  interface, for a copy, and with a `close ()` that breaks it.
 - `run/`: the same checks with and without proofs, and an `ensures (throws)` that does not hold.
 - Random programs that throw, catch and break objects. Each `never errors` that the compiler accepts is watched while they
   run.
