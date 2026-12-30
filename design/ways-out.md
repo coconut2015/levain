@@ -18,8 +18,8 @@ https://github.com/coconut2015/levain/pull/52.
 
 - The invariants of a class hold after a return and after an exception. After an error, or when a task is stopped, an
   object whose invariant does not hold is **broken**, and each later call of its functions is an error. Only `close ()`
-  can still be called. It then neither expects the invariant nor promises it, so the object is as broken as before and
-  nobody learns anything from its return.
+  and `isClosed ()` can still be called, see [below](#closing-a-broken-object). `close ()` then neither expects the
+  invariant nor promises it, so the object is as broken as before and nobody learns anything from its return.
 - A `finally` or `close ()` runs on all four, and can itself end with an error. That error takes the place of whatever
   was on its way, also when a task is stopped: the task then ends with an error, as in [threads.md](threads.md).
 - Whoever changes the prover, or leaves out a check because of a proof, has to look at all four.
@@ -92,7 +92,8 @@ infers: its own object, and the classes whose functions it calls, also through o
 errors. If it gets a broken object, that is the mistake of whoever calls it, as with a `requires`. At run time it is
 checked where it is today, when a function of the object is called.
 
-- **Each function of an object needs it whole**, also one that only returns a field. Only `close ()` does not.
+- **Each function of an object needs it whole**, also one that only returns a field. Only `close ()` and `isClosed ()`
+  of a `Closeable` do not.
 - Reading a field from outside, such as `part.a`, needs nothing whole. So a broken object can still be looked at, for a
   message.
 - The fact goes into what other modules know about a function, like the others.
@@ -116,19 +117,18 @@ function uses is of this class or can contain an object of it.** This looks only
 - **What it contains** can be copied, or handed to a function as an argument. A copy of a broken object is broken too,
   and has the same type, so it needs no rule of its own. This says no too often in one case: for a new object of such a
   class, in a function that also uses the singleton. That is an annoyance, and no wrong proof.
-- **It can also be handed on**: a function that copies a part of the singleton into its result, into an argument that it
-  changes, or into a field gives a broken object to its caller, who may use no singleton. But the caller calls that
-  function, and so it uses the singleton through it. The rule therefore counts for each caller, up to whoever got the
-  object as an argument, and there it is the mistake of the caller. The fact which singletons a function uses goes to
-  other modules with the rest.
+- **It can also be handed on.** So whether a function can hand out a broken object is one more fact about it. It can if
+  what it hands out can contain an object of a class that can be broken, and it uses such a singleton or calls a
+  function that hands out one. What it hands out is its result, all that it can change, and the exceptions that it
+  throws. For whoever calls it, all of that can be broken. The fact goes to other modules with the rest.
 
 More details:
 
 - A class counts together with those that inherit from it, and an interface with all classes that have it. For a function
   that others can replace, what is written counts, as everywhere. So it can need all that its parameters contain whole.
 - **What such a function hands out can be broken.** Another module can replace it with one that uses a singleton of its
-  own. So after the call, its result and all that it can change count as possibly broken, if their class can be. That
-  goes for interfaces, and for what a compiled library calls back.
+  own. So it always can hand out a broken object, if there is a class for it in its result, in what it can change or in
+  its exceptions. That goes for interfaces, and for what a compiled library calls back.
 - Both facts depend on `never errors`, and `never errors` on them. The compiler starts with no errors and goes on until
   nothing is new, as it does for errors today.
 - **A `finally` and a `close ()` can meet each object that the block before can have changed**, if that block can have
@@ -138,12 +138,23 @@ More details:
   function answers, and not that it stops. It is built already, since a program would do something else with proofs.
 - In `close ()` the object itself can be broken. So a call of another function of `this` there is a possible error, if the
   class can be broken.
-- With threads there are more sources: an object that was lent to a task which was stopped or had an error, and what is
-  in a `Locked`. Also, a `finally` can then run since the task was stopped in the middle of a change, which is no error. So
-  there each object counts that the block can have changed, if it can wait. They are added with the steps that bring them.
+- With threads there are more sources: an object that was lent to a task which was stopped or had an error, what is in a
+  `Locked`, and what comes out of a queue or a task. Also, a `finally` can then run since the task was stopped in the
+  middle of a change, which is no error. So there each object counts that the block can have changed, if it can wait.
+  They are added with the steps that bring them.
 - **Who gets a lock checks first that the object is whole**, before `when` and before anything relies on the invariants.
   That goes for readers and for writers. If it is broken, that is an error at the `lock`, and a possible one for `never
   errors`.
+
+### Closing a broken object
+
+**Proposed:** `isClosed ()` of a `Closeable` can be called on a broken object, as `close ()` can. It cannot rely on the
+invariants then, and it is `const`, so it changes nothing.
+
+Today only `close ()` can. But the interface has `ensures this.isClosed ()`, which is checked at its end. So after an
+error in the middle of a change, the object is closed, and then this check is an error of its own. That one takes the
+place of the first, and whoever catches it reads `an error has left this object in the middle of a change` in place of
+what went wrong.
 
 ### What to do about it
 
