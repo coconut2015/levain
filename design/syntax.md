@@ -1586,11 +1586,29 @@ computer follow with the standard library.
 **Decided: `String` and `print` need no `import`**, as with `java.lang`. Each text in quotes is a `String`, so the
 compiler has to know it anyway. Everything else in `system` is imported like the classes of any other module.
 
+**Decided: `system` is the only name for what comes with Levain**, and no other module can have it. So an import shows who
+made something:
+
+```
+import system:Iterator
+import system:collections/HashMap
+import system:files/File
+import bank:transfer/Limits
+```
+
+- What comes later gets a directory in `system`, such as `collections` and `files`, and not a module of its own.
+- A program does not name `system` in its module file. It is built into the compiler, so both always have the same
+  version. Only the files that a program needs are compiled.
+- Its source is in `library/system/src/`, as in any module, but without a module file, since it is built into the compiler.
+  It follows the same rules as all other modules. The one exception is `characterAt`, a function of `String` that only
+  `system:Characters` can call. `text.chars ()` is built on it.
+- Only what nearly every program could need belongs there. A driver for a database or a GUI is a module like all others,
+  also if it is made by the same people.
+
 Proposed, and not decided:
 
 - `copy`, `promote`, `array`, `check`, `old` and `visited` stay a part of the language. They are no functions that somebody
   could write in Levain, since they work with any type or only have a meaning for the prover.
-- No other module can be named `system`. The compiler already says so, since the functions of arrays are in it.
 
 ## Can it be parsed?
 
