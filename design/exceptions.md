@@ -11,10 +11,10 @@ There are two kinds of things that can go wrong, and each has a class in the mod
 | | `Exception` | `Error` |
 |---|---|---|
 | What it is | something that a program can expect | a mistake in the program, or memory that is used up |
-| Who makes one | `throw` | the compiler and the runtime, and `check` |
+| Who makes one | `throw` | a check that fails, see [below](#kinds-of-errors) |
 | Classes of a program | inherit from `Exception` | none |
 | A call shows it | with `try` | no, since it can come from anywhere |
-| `catch` | by its class, or by one that it inherits from | `catch (const Error error)` |
+| `catch` | by its class, or by one that it inherits from | the same |
 
 **Neither inherits from the other.** So `catch (const Exception exception)` never hides a mistake such as a wrong index. In
 Java, a `RuntimeException` is an `Exception`, and that is what happens there.
@@ -124,6 +124,41 @@ bottom.
 
 A parameter cannot be thrown, since only the caller knows what it is.
 
+## Kinds of errors
+
+**Nobody throws an error. A check that fails makes it**, and each check knows its kind when the program is compiled. Some of
+them somebody has written, such as a `check` or a `requires`. The others the compiler adds, such as the one for `values[i]`,
+unless it is proved that they cannot fail. All of these classes are in `system` and inherit from `Error`:
+
+| Class | Made by |
+|---|---|
+| `CheckError` | `check (...)` |
+| `ContractError` | a `requires`, `ensures` or `invariant` that does not hold, the same element for two parameters that change, and C++ code that breaks its contract |
+| `IndexError` | an index, a slice or a length that an array or a text does not have, and a `T[max]` that is full |
+| `ArithmeticError` | a result or a conversion that does not fit, a division by zero, and too many bits to shift |
+| `BrokenObjectError` | a call on an object that an earlier error has left in the middle of a change |
+| `OutOfMemoryError` | a context that has reached its limit, and a computer without memory |
+
+```
+catch (const OutOfMemoryError error)
+{
+    return "too large"
+}
+catch (const Error error)
+{
+    print ("a bug:", error.file, error.line, error.message)
+    return "failed"
+}
+```
+
+- `Error` itself is never made, only one of these. A new kind of check gets one of them, or a new class in `system`.
+- **A program cannot inherit from them, and cannot make one.** Whoever finds a mistake writes a `check`.
+- A `catch` for one of them lets the others go on. All that holds for `catch (const Error error)` holds for it too: the block
+  changes nothing outside but singletons, and nothing in it is known afterwards.
+- One after a wider one is a mistake, as for exceptions. **But it is no mistake if the block cannot have such an error.**
+  Whether it can depends on what is proved, and a program has to be right with and without proofs.
+- `@test (errors: IndexError)` expects this kind, and `errors: true` any.
+
 ## What the compiler knows
 
 **It still tracks the exact exceptions**, and not only the classes that somebody writes. For each function it knows a list,
@@ -181,8 +216,6 @@ these are the places to look at.
 
 ## Left out
 
-- **More kinds of errors**, such as an `IndexError` that inherits from `Error`. The name is kept free for them. They can
-  follow when a program has to treat one of them in another way, and memory that is used up is the likely first one.
 - **Classes of a program that inherit from `Error`.** Nobody can throw one.
 - **One `catch` for several classes**, such as `catch (const A | B exception)`. A common base class does the same.
 - **A `cause`**, the exception that led to this one. It would have to keep an object of a class that nobody knows. It can
@@ -204,6 +237,7 @@ these are the places to look at.
 
 1. `Exception` with one level and the names, in place of `@exception`
 2. Several levels, `catch` by a base class, and `throw` of a caught object
+3. The kinds of errors
 
 Then [ways-out.md](ways-out.md), and the threads.
 
@@ -214,3 +248,4 @@ Then [ways-out.md](ways-out.md), and the threads.
 3. **A `message` in each exception.** Recommended. Without it, a `catch` for all would only know the name of the class.
 4. **`Error` and `Exception` have no common base class.** Recommended. A service that wants both writes two `catch`.
 5. **`Exception` itself cannot be thrown.** Recommended.
+6. **The six kinds of errors.** That there are classes for them is decided. The list and the names are recommended.
