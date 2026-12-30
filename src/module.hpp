@@ -15,6 +15,7 @@
  */
 #pragma once
 
+#include "git.hpp"
 #include "program.hpp"
 
 #include <filesystem>
@@ -28,8 +29,9 @@ namespace levain
     struct Dependency
     {
         std::string name;
-        std::filesystem::path directory;
-        Diagnostic place; // where the module file says so, for messages
+        std::filesystem::path directory; // of the module, or below the repository
+        Diagnostic place;                // where the module file says so, for messages
+        std::optional<GitSource> git;    // the repository, if it is in one
     };
 
     /** What a module file says. */
@@ -72,6 +74,27 @@ namespace levain
     /** The source files of a module, and maybe its tests, in the order of their names. */
     std::vector<SourceFile> findSources (const Module& module, bool hasTests,
                                          std::vector<Diagnostic>& diagnostics);
+
+    /** Whether a path can be that of a module in a repository, and so leads nowhere else. */
+    bool isInRepository (const std::filesystem::path& path);
+
+    /** Where a module keeps those that it gets from Git. */
+    std::filesystem::path getModulesDirectory (const std::filesystem::path& module);
+
+    /**
+     * Adds a dependency to the text of a module file, and changes nothing else in it.
+     *
+     * @param   isForTests
+     *          whether only the tests can use it
+     * @throw   std::runtime_error
+     *          if the file is written in a way in which this does not work
+     */
+    std::string addDependency (const std::string& text, const Dependency& dependency,
+                               bool isForTests);
+
+    /** Writes another commit and hash of a dependency into the text of a module file. */
+    std::string updateDependency (const std::string& text, const Dependency& before,
+                                  const GitSource& after);
 
     /** Whether a file is below one of the directories of a module. */
     bool belongsTo (const std::filesystem::path& file, const Module& module);

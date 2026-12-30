@@ -1,6 +1,6 @@
 # Modules, builds and libraries
 
-**Status: decided.** Steps 1 to 7 are implemented. `docs_src/` describes the language as it is. The
+**Status: decided.** Steps 1 to 8 are implemented. `docs_src/` describes the language as it is. The
 examples use the syntax of [syntax.md](syntax.md).
 
 It covers modules, the build tool with its database, dependencies, and compiled libraries, also from
@@ -332,6 +332,15 @@ C++17 and only headers.
   when everything is there.
 - Only what a module names itself can be used in it, not what its dependencies use. If a public function
   of `bank` takes a type of `money`, whoever calls it has to depend on `money` too.
+
+- **The hash is over the paths, sizes and texts of all files**, sorted by path. The commit alone would not be
+  enough, since Git still uses SHA-1. The files come as they are in the repository. A checkout could change them, and could run
+  filters. Links and submodules are left out, since they could lead anywhere, and so is
+  each `.DS_Store`, which macOS writes by itself.
+- **`path` next to `git` is a directory of the repository**, for one with several modules. A module from Git can
+  only name others with `path` that are in the same repository.
+- **They are kept in `build/modules` of the module that is built**, and each build checks the hash again. A place
+  for all modules of a user would save space, but then deleting `build` would not be enough to start again.
 
 There is no central place for modules. Git is enough until there are many.
 
@@ -751,7 +760,7 @@ Each is a pull request with its tests, and useful alone.
 5. **Incremental builds** (done): hashes, and an object for each few files in debug builds.
 6. **The database and `levain query`** (done).
 7. **Kept proofs** (done): a question for each class, and steps in place of seconds.
-8. **Dependencies from Git.**
+8. **Dependencies from Git** (done).
 9. **Libraries**: the border in C, the hashes, and the description inside.
 10. **Libraries without source**: the checks at the border, faults with numbers.
 

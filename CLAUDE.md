@@ -10,6 +10,7 @@ is now. This file has what they do not: the rules for changes, and where the lan
 |---|---|
 | `src/grammar.hpp` | Lexer and parser, as a class for cookcc-cpp. `src/levain_parser.hpp` is generated. |
 | `src/module.cpp` | Module files, and the source files of a module |
+| `src/git.cpp` | Gets modules from Git, and checks their hash |
 | `src/style.cpp` | The spaces, after the parser |
 | `src/type_checker.cpp` | Names, types, `const`, one owner for arrays that change, and the escape check |
 | `src/public_checker.cpp` | What other modules can use, and what a public contract can speak of |
@@ -70,8 +71,8 @@ single objects with counted references, and `?:`, bit operations, `enum`, `switc
 Singletons are done too, but for closing them, which comes with `Closeable`, and so are `float16` and `bfloat16`.
 So are modules with `import`, `public` and dependencies with `path`,
 tests with `@test`, `check` and `levain test`, also with coverage, debug builds that compile only what changed,
-the database with `levain query`, and kept proofs. Next are dependencies from Git, the next step of
-`design/modules.md`.
+the database with `levain query`, kept proofs, and dependencies from Git. Next is inheritance, step 7 of
+`design/syntax.md`.
 
 After them:
 

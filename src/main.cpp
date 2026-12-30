@@ -52,6 +52,8 @@ namespace
         "  facts       print what callers know about each function\n"
         "  parse       print the syntax tree\n"
         "  query       answer a question about the module\n"
+        "  add         add another module to what this one uses\n"
+        "  update      use another version of a module from Git\n"
         "\n"
         "proofs:\n"
         "  --proof     prove what can be proved, and check the rest at run time (default)\n"
@@ -80,7 +82,14 @@ namespace
         "  query errors <name>     each error that a function can raise, and where it comes from\n"
         "  query switches <name>   what each 'switch' over an enum does with its values\n"
         "  query unproved          each check that is not proved\n"
-        "  --json                  write the answer as JSON\n";
+        "  --json                  write the answer as JSON\n"
+        "\n"
+        "other modules, which are written into module.toml:\n"
+        "  add <directory>           one on this computer\n"
+        "  add <address> [<version>] one from Git: a branch, a tag or a commit, or the newest\n"
+        "  --path <directory>        where it is in the repository\n"
+        "  --for-tests               only the tests can use it\n"
+        "  update <name> [<version>] the same for one that is there\n";
 
     struct Options
     {
@@ -98,6 +107,10 @@ namespace
         levain::Question question; // of 'query'
         bool isJson = false;
         bool hasBuildOptions = false;
+        bool hasProofOption = false;
+        std::string version; // of 'add' and 'update'
+        std::string directory;
+        bool isForTests = false;
     };
 
     /** Whether there is an option that only 'levain test' has. */
@@ -157,10 +170,24 @@ namespace
             else if (word == "--proof" || word == "--no-proof")
             {
                 options.hasProofs = word == "--proof";
+                options.hasProofOption = true;
             }
             else if (word == "--json")
             {
                 options.isJson = true;
+            }
+            else if (word == "--path" && i + 1 < argc)
+            {
+                ++i;
+                options.directory = argv[i];
+                if (!levain::isInRepository (options.directory))
+                {
+                    return false;
+                }
+            }
+            else if (word == "--for-tests")
+            {
+                options.isForTests = true;
             }
             else if (word == "--strict")
             {
@@ -179,6 +206,25 @@ namespace
             {
                 words.push_back (word);
             }
+        }
+        bool isAdded = !words.empty () && words[0] == "add";
+        if (isAdded || (!words.empty () && words[0] == "update"))
+        {
+            options.command = words[0];
+            options.path = words.size () > 1 ? words[1] : "";
+            options.version = words.size () > 2 ? words[2] : "";
+            // only what these commands know, so nobody waits for something else
+            bool hasOthers = options.hasBuildOptions || options.isJson || options.isStrict ||
+                             options.hasProofOption || hasTestOptions (options);
+            bool isInGit = levain::isGitUrl (options.path);
+            return !options.path.empty () && words.size () <= 3 &&
+                   !(words.size () == 3 && words[2].empty ()) && !hasOthers &&
+                   (isAdded ? isInGit || (words.size () == 2 && options.directory.empty ())
+                            : options.directory.empty () && !options.isForTests);
+        }
+        if (!options.directory.empty () || options.isForTests)
+        {
+            return false;
         }
         if (!words.empty () && words[0] == "query")
         {
@@ -586,9 +632,9 @@ namespace
             std::filesystem::weakly_canonical (std::filesystem::absolute (module / "build"), error);
         std::filesystem::path inside = place.lexically_relative (build);
         // SQLite keeps files next to the database, such as levain.db-journal
-        return inside == "." ||
-               (!inside.empty () && (*inside.begin () == "objects" ||
-                                     inside.begin ()->string ().compare (0, 9, "levain.db") == 0));
+        return inside == "." || (!inside.empty () &&
+                                 (*inside.begin () == "objects" || *inside.begin () == "modules" ||
+                                  inside.begin ()->string ().compare (0, 9, "levain.db") == 0));
     }
 
     /** The text of a file, or nothing if any part of it cannot be read. A stream would not tell. */
@@ -732,6 +778,194 @@ namespace
         {
             std::cerr << "levain: note: " << error.what () << '\n';
         }
+    }
+
+    /** The module in a directory. What is wrong with it is reported. */
+    std::optional<levain::Module>
+    readOneModule (const std::filesystem::path& directory)
+    {
+        std::filesystem::path file = directory / "module.toml";
+        if (!std::filesystem::is_regular_file (file))
+        {
+            throw std::runtime_error ("there is no " + file.string ());
+        }
+        std::vector<levain::Diagnostic> diagnostics;
+        levain::Module module = levain::readModule (file, diagnostics);
+        return report (diagnostics) == 0 ? std::optional<levain::Module> (module) : std::nullopt;
+    }
+
+    const levain::Dependency*
+    findDependency (const levain::Module& module, const std::string& name)
+    {
+        for (const auto* dependencies : {&module.dependencies, &module.testDependencies})
+        {
+            for (const levain::Dependency& dependency : *dependencies)
+            {
+                if (dependency.name == name)
+                {
+                    return &dependency;
+                }
+            }
+        }
+        return nullptr;
+    }
+
+    void
+    writeFile (const std::filesystem::path& file, const std::string& text)
+    {
+        std::ofstream out (file, std::ios::binary);
+        out << text;
+        if (!out.flush ())
+        {
+            throw std::runtime_error (file.string () + ": cannot write this");
+        }
+    }
+
+    /**
+     * Replaces a module file, if all modules can be read with the new one. It is written next to
+     * the old one first, so there is never half of it, and nothing has to be taken back.
+     */
+    int
+    replaceModuleFile (const std::filesystem::path& file, const std::string& text)
+    {
+        namespace fs = std::filesystem;
+        struct Temporary
+        {
+            fs::path path;
+
+            ~Temporary ()
+            {
+                std::error_code error;
+                fs::remove (path, error);
+            }
+        };
+        fs::path place = fs::canonical (file); // a link stays a link
+        // the paths in it start at the directory of the file that is named, also if that is a link
+        std::string end = ".tmp-" + std::to_string (getpid ());
+        Temporary candidate{file.string () + end};
+        std::vector<levain::Diagnostic> diagnostics;
+        writeFile (candidate.path, text);
+        levain::readModules (candidate.path, true, diagnostics);
+        if (!diagnostics.empty ())
+        {
+            for (levain::Diagnostic& diagnostic : diagnostics)
+            {
+                for (std::string* words : {&diagnostic.path, &diagnostic.message})
+                {
+                    std::size_t found = words->find (end);
+                    if (found != std::string::npos)
+                    {
+                        words->erase (found, end.size ());
+                    }
+                }
+            }
+            report (diagnostics);
+            std::cerr << "levain: so " << file.string () << " stays as it was\n";
+            return 1;
+        }
+        Temporary written{place.string () + end};
+        writeFile (written.path, text);
+        fs::permissions (written.path, fs::status (place).permissions ());
+        fs::rename (written.path, place);
+        return 0;
+    }
+
+    int
+    add (const Options& options, const std::filesystem::path& file, const levain::Module& module)
+    {
+        namespace fs = std::filesystem;
+        levain::Dependency added;
+        fs::path place = options.path;
+        if (levain::isGitUrl (options.path))
+        {
+            fs::path modules = levain::getModulesDirectory (module.directory);
+            added.git = levain::getVersion (options.path, options.version, modules);
+            added.directory = options.directory;
+            place = levain::getFiles (*added.git, modules) / added.directory;
+        }
+        else if (fs::is_directory (place))
+        {
+            added.directory =
+                fs::relative (place, module.directory.empty () ? fs::path (".") : module.directory);
+        }
+        std::optional<levain::Module> other = readOneModule (place);
+        if (!other)
+        {
+            return 1;
+        }
+        added.name = other->name;
+        if (findDependency (module, added.name) != nullptr)
+        {
+            std::cerr << file.string () << ": error: '" << added.name << "' is there already"
+                      << (added.git ? "; use 'levain update' for another version" : "") << '\n';
+            return 1;
+        }
+        int status =
+            replaceModuleFile (file, levain::addDependency (readFile (file.string ()).value (),
+                                                            added, options.isForTests));
+        if (status == 0)
+        {
+            std::cout << "added " << added.name << ' ' << other->version;
+            if (added.git)
+            {
+                std::cout << ", commit " << added.git->commit;
+            }
+            std::cout << '\n';
+        }
+        return status;
+    }
+
+    int
+    update (const Options& options, const std::filesystem::path& file, const levain::Module& module)
+    {
+        const levain::Dependency* old = findDependency (module, options.path);
+        if (old == nullptr || !old->git)
+        {
+            std::cerr << file.string () << ": error: '" << options.path
+                      << (old == nullptr ? "' is not in this file\n"
+                                         : "' is not from Git, so it is always what is there\n");
+            return 1;
+        }
+        std::filesystem::path modules = levain::getModulesDirectory (module.directory);
+        levain::GitSource source = levain::getVersion (old->git->url, options.version, modules);
+        std::optional<levain::Module> other =
+            readOneModule (levain::getFiles (source, modules) / old->directory);
+        if (!other)
+        {
+            return 1;
+        }
+        if (source.commit == old->git->commit && source.hash == old->git->hash)
+        {
+            std::cout << old->name << ' ' << other->version << " is that version already\n";
+            return 0;
+        }
+        int status = replaceModuleFile (
+            file, levain::updateDependency (readFile (file.string ()).value (), *old, source));
+        if (status == 0)
+        {
+            std::cout << "updated " << old->name << " to " << other->version << ", commit "
+                      << source.commit << '\n';
+        }
+        return status;
+    }
+
+    int
+    changeDependencies (const Options& options)
+    {
+        std::optional<std::filesystem::path> file = levain::findModuleFile (".");
+        if (!file)
+        {
+            std::cerr << "levain: there is no module.toml here or above\n";
+            return 1;
+        }
+        std::vector<levain::Diagnostic> diagnostics;
+        levain::Module module = levain::readModule (*file, diagnostics);
+        if (report (diagnostics) != 0)
+        {
+            return 1;
+        }
+        return options.command == "add" ? add (options, *file, module)
+                                        : update (options, *file, module);
     }
 
     /** Whether the sources were right, so that the answer is what it is. */
@@ -933,6 +1167,10 @@ main (int argc, char* argv[])
     }
     try
     {
+        if (options.command == "add" || options.command == "update")
+        {
+            return changeDependencies (options);
+        }
         int status = process (options);
         if (status == 1 && options.command == "query" && !isAnswered)
         {

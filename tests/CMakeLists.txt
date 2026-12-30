@@ -102,6 +102,10 @@ set_tests_properties (test/command PROPERTIES TIMEOUT 200)
 add_test (NAME module/query COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/query.sh" $<TARGET_FILE:levain>)
 set_tests_properties (module/query PROPERTIES TIMEOUT 200)
 
+# modules from Git
+add_test (NAME module/git COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/git_dependencies.sh" $<TARGET_FILE:levain>)
+set_tests_properties (module/git PROPERTIES TIMEOUT 200)
+
 # what is proved again after a change
 add_test (NAME module/kept_proofs COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/kept_proofs.sh" $<TARGET_FILE:levain>)
 set_tests_properties (module/kept_proofs PROPERTIES TIMEOUT 200)
