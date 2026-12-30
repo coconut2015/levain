@@ -1287,9 +1287,10 @@ class Prices
   object ends, when an exception leaves it, before the whole object goes to somebody else, and for a new object.
   The prover looks at each of these places, and what it cannot prove is checked at run time.
 - So an exception never leaves an object in the middle of a change. The compiler points at the `throw`.
-- An error can, since it can come anywhere. An object whose invariant does not hold afterwards cannot be used
-  any more: each call is an error. One whose invariant holds stays in use. `close ()` works for both, and does not
-  rely on the invariant.
+- An error can, since it can come anywhere. An object whose invariant does not hold afterwards cannot be used any more:
+  each call is an error. One whose invariant holds stays in use. `close ()` works for both, and does not rely on the
+  invariant. **Proposed:** so does `isClosed ()` of a `Closeable`, which then does not rely on it either. Calling it
+  repairs nothing: the object is as broken as before.
 - Only the functions of the class change what an invariant reads. One about the `length` of an array does not
   mind changes of the elements.
 - It depends on nothing but the object. Otherwise somebody else could break it.
