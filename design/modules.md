@@ -734,7 +734,9 @@ that was chosen.
 
 ## 8. Libraries in C
 
-Not designed here, but it has to fit. A function in C has no contract and no facts, so a person writes
+[unsafe.md](unsafe.md) has a proposal, with `@unsafe` in place of `@unproven`. It has to fit in here.
+
+A function in C has no contract and no facts, so a person writes
 both, and the compiler believes them. That is `@unproven` with a reason, in a module of its own, so that
 a reviewer finds all of it in one place. The border of section 6 is already plain C.
 
