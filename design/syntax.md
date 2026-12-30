@@ -1397,7 +1397,8 @@ for (const Clickable item in items)
   written contract, and an object is never cut off.
 - If a class only has `@implements` and is used as a `Clickable`, the error says to write it after the `:`.
 - An exception class cannot have one after the `:`, since an exception is only caught by its own class.
-  [exceptions.md](exceptions.md) proposes a class `Exception` that all of them inherit from.
+  With [exceptions.md](exceptions.md) one can also be caught by a base class. It stays so, since a program never keeps an
+  exception, and a name with the type of an interface could be kept.
 - If a function of an interface returns another interface, the result in such a class needs that one after its `:` too.
 
 ### Iterators

@@ -1,7 +1,8 @@
 # Exceptions as classes
 
 **Status: proposed.** Nothing here is implemented. It builds on errors that can be caught, which are a pull request of
-their own, and comes before [ways-out.md](ways-out.md), whose contracts name exceptions. The examples use the syntax of
+their own (https://github.com/coconut2015/levain/pull/52), and comes before `ways-out.md`
+(https://github.com/coconut2015/levain/pull/53), whose contracts name exceptions. The examples use the syntax of
 [syntax.md](syntax.md).
 
 ## The idea
@@ -13,7 +14,7 @@ There are two kinds of things that can go wrong, and each has a class in the mod
 | What it is | something that a program can expect | a mistake in the program, or memory that is used up |
 | Who makes one | `throw` | a check that fails, see [below](#kinds-of-errors) |
 | Classes of a program | inherit from `Exception` | none |
-| A call shows it | with `try` | no, since it can come from anywhere |
+| A call shows it | with `try`, in front of it or around it | no, since it can come from anywhere |
 | `catch` | by its class, or by one that it inherits from | the same |
 
 **Neither inherits from the other.** So `catch (const Exception exception)` never hides a mistake such as a wrong index. In
@@ -72,21 +73,24 @@ public class Exception
 - **Every exception has a `message`**, so whoever catches one without knowing it has something to write down:
   `throw NoMoneyException (message: "not enough money", missing: 5)`. Values go into fields of their own, and the text is a
   literal for now, as for each text in an exception.
-- **`Exception` itself cannot be thrown.** It would say nothing about what happened. All that inherit from it can, also one
-  that others inherit from.
+- **`Exception` itself cannot be made**, since it would say nothing about what happened. All that inherit from it can,
+  also one that others inherit from. What a `catch (const Exception exception)` has caught can be thrown again: it is
+  one of those.
 - A program that ends with an exception prints its class and its message.
-- It is imported where its name is used, like `Closeable` and `Error`. Who only throws or catches a `NoMoneyException` does not
-  need it.
-- No `virtual` function is needed to inherit from an exception, and none is allowed in one. An exception is data. It can have
-  other functions, and interfaces with `@implements`, as today.
-- **An exception is never copied or stored.** It is made, thrown and caught, and a function can get it as a `const` argument.
-  `copy` of one is an error, also of `this`, and no field, array, `?` or result has such a type. So no object can lose the
-  part that a wider name does not show, whatever way it takes.
+- It is imported where its name is used, like `Closeable` and `Error`. Who only throws or catches a `NoMoneyException`
+  does not need it.
+- No `virtual` function is needed to inherit from an exception, and none is allowed in one. An exception is data. It can
+  have other functions, and interfaces with `@implements`, as today.
+- **A program never copies or keeps an exception.** It is made, thrown and caught, and a function can get it as a `const`
+  argument. `copy` of one is an error, also of `this`, and no field, array, `?` or result has such a type. So no object can
+  lose the part that a wider name does not show. The one variable that can have an exception is described at
+  [`throw`](#catch). What the runtime does to get one out of a task or a library keeps the whole object.
 
 ## Names
 
-**Decided: each exception has a name that ends in `Exception`, each error one that ends in `Error`, and nothing else does.** So a `throw`, a `catch` and
-a contract can be read without looking anything up. The compiler enforces it in both directions:
+**Decided: each exception has a name that ends in `Exception`, each error one that ends in `Error`, and nothing else
+does.** So a `throw`, a `catch` and a contract can be read without looking anything up. The compiler enforces it in both
+directions:
 
 | Mistake | Message |
 |---|---|
@@ -106,38 +110,67 @@ bottom.
 
 - **One that can never get anything is a mistake.** Either nothing in the block throws such an exception, as today, or those
   before it get them all. So the wider class always comes last.
-- That is so too for a `catch (const Exception exception)`, if each exception that can come has its own. When a new one comes
-  later, the compiler says so at the call. In a template it is never a mistake, since it depends on the types, and those that
-  only tests use must not decide whether a program is right.
+- That is so too for a `catch (const Exception exception)`, if each exception that can come has its own. When a new one
+  comes later, the compiler says so at the call.
+- In a template, what the block throws can depend on the types, and those that only tests use must not decide whether a
+  program is right. So there a `catch` for something that never comes is allowed. One after a wider `catch` is a mistake
+  there too, since no type changes that.
 - **The caught object is whole.** The name only shows the fields of the class that is written, but it refers to the
   object itself, and nothing is cut off.
 - **It can be passed on as an argument**, such as `Main.log (exception)` for a `const Exception`.
+- **It is only there until its `catch` ends.** So no reference to it or to one of its fields can leave the block,
+  whether as a result, in an object or in a local function. A text of it can, since that is counted, or a literal.
 
 **`throw` takes one of two things:**
 
-- **A new object**: `throw NoMoneyException (...)`, or a variable that got a new object in this function. There the exact
-  class is known.
-- **What the innermost `catch` around it has caught.** This throws the same object again, and counts as each exception that
-  this `catch` can get. The object of an outer `catch` cannot be thrown from an inner one, also not from one for errors. C++
-  would throw the inner one again, and the compiler would believe something else. A flag, or a `throw` after the inner
-  `try`, does it. Today `throw copy (exception)` works, and `throw exception` takes its place.
+- **A new object**: `throw NoMoneyException (...)`, or a variable that was made like this: `const NoMoneyException
+  problem = NoMoneyException (...)`. It is `const`, and its type is the class that is made. So nothing can replace the
+  object, and the exact class is known.
+- **What the innermost `catch` around it has caught.** This throws the same object again, and counts as each exception
+  that this `catch` can get. The object of an outer `catch` cannot be thrown from an inner one, also not from one for
+  errors. A local function or a lambda in a `catch` is a function of its own, and cannot throw it either. Nor can a
+  `finally`, as today. C++ would throw the inner one again, and the compiler would believe something else. A flag, or a
+  `throw` after the inner `try`, does it. Today `throw copy (exception)` works, and `throw exception` takes its place.
 
 A parameter cannot be thrown, since only the caller knows what it is.
+
+## The class `Error`
+
+```
+public class Error
+{
+    public const String message
+    public const String file
+    public const int64 line
+}
+```
+
+- **Only a failed check makes one.** `IndexError (...)` in a program is a mistake, and so is `Error (...)`, which works
+  today.
+- It is never copied or kept, as an exception. Its texts can be. It can be passed on as a `const` argument.
+- **An error that somebody catches prints nothing.** One that nobody catches prints its message, and ends the program.
+- The message can need memory, and that may be what is missing. Then it is only the part that is the same for all errors
+  of its kind, such as `the context reached its limit`. That part, the file and the line are always there.
 
 ## Kinds of errors
 
 **Nobody throws an error. A check that fails makes it**, and each check knows its kind when the program is compiled. Some of
 them somebody has written, such as a `check` or a `requires`. The others the compiler adds, such as the one for `values[i]`,
-unless it is proved that they cannot fail. All of these classes are in `system` and inherit from `Error`:
+unless it is proved that they cannot fail. All of these classes are in `system` and inherit from `Error`. This is what makes
+each, if nothing else is written:
 
 | Class | Made by |
 |---|---|
 | `CheckError` | `check (...)` |
-| `ContractError` | a `requires`, `ensures` or `invariant` that does not hold, the same element for two parameters that change, and C++ code that breaks its contract |
-| `IndexError` | an index, a slice or a length that an array or a text does not have, and a `T[max]` that is full |
-| `ArithmeticError` | a result or a conversion that does not fit, a division by zero, and too many bits to shift |
+| `ContractError` | a `requires`, `ensures` or `invariant` that does not hold, the same element for two parameters that change, a text that is not UTF-8, and C++ code that breaks its contract or throws something unknown |
+| `IndexError` | an index, a range or a length that an array or a text cannot have. That includes `removeLast` without elements, a negative length, a `T[max]` that is full, and `setMaxLength` below the length |
+| `ArithmeticError` | a result that does not fit, a conversion to a type that does not have this value, such as `char (0xd800)`, a division by zero, and too many bits to shift |
 | `BrokenObjectError` | a call on an object that an earlier error has left in the middle of a change |
-| `OutOfMemoryError` | a context that has reached its limit, and a computer without memory |
+| `OutOfMemoryError` | a context that has reached its limit, a computer without memory, also in C++ (`std::bad_alloc`), and an array that is larger than any memory |
+
+Two mistakes with threads are a `ContractError`: a lock for the same object twice, and `send` to a queue that is
+finished. When all tasks wait for each other, the program ends. Nobody is left to catch that, so it has no class. The
+same goes for a stack that is too deep.
 
 ```
 catch (const OutOfMemoryError error)
@@ -168,20 +201,27 @@ public const T get (const int64 index) const
 check (bytes.length % 2 == 0, errors: IndexError)
 ```
 
-- **It is still a check, and not a `throw`.** So the condition can be read in the contract, the prover can show that it always
-  holds, and then it goes away. With `never errors`, a caller has to show it. An `if` with a `throw` in it would hide the
-  condition in the body, where nobody outside looks.
+- **It is still a check, and not a `throw`.** So the condition of a `requires` can be read in the contract, and a caller
+  with `never errors` has to show that it holds. An `if` with a `throw` in it would hide the condition in the body,
+  where nobody outside looks.
+- **If it is proved, it cannot fail.** It is left out under the same rules as every other check: only if nobody can notice.
+  A condition that needs memory, for example, still runs.
+- **The kind is only for a condition that is false.** If something fails while it is calculated, such as `values[i]` in it,
+  that has its own kind.
+- **It belongs to the contract.** Whoever replaces a function or implements an interface gets the kind with the
+  condition, so each call fails in the same way. A `requires` is written once for each kind.
 - Without a kind, a `requires`, `ensures` or `invariant` makes a `ContractError` and a `check` makes a `CheckError`.
-- **Only the module `system` can name a kind.** So an `IndexError` always means the same, whoever catches it. Other libraries
-  write `requires` and `check` without one. This can be opened later if a library needs it, and could not be taken back.
-- `BrokenObjectError` and `OutOfMemoryError` cannot be named there either. Only the compiler and the runtime know when they
-  happen.
+- **Only the module `system` can name a kind.** So an `IndexError` always means the same, whoever catches it. Other
+  libraries write `requires` and `check` without one. This can be opened later if a library needs it, and could not be
+  taken back.
+- The kinds that can be named are `IndexError` and `ArithmeticError`. The others say who found the mistake, and not what it
+  is, so they are never written at a check.
 - What the runtime does in C++, such as arrays and arithmetic, makes its errors there.
 
 ### An index is an error, and not an exception
 
-**Decided.** A wrong index is a mistake in the program. As an exception, each `values[i]` would need a `try`. Leaving that out
-where the index is proved would make it depend on the prover whether a program is right.
+**Decided.** A wrong index is a mistake in the program. As an exception, each `values[i]` would need a `try`. Leaving
+that out where the index is proved would make it depend on the prover whether a program is right.
 
 For a container, what a function promises decides, and one class can have several of these:
 
@@ -194,12 +234,24 @@ For a container, what a function promises decides, and one class can have severa
 ### Rules
 
 - `Error` itself is never made, only one of these. A new kind of check gets one of them, or a new class in `system`.
-- **Nobody outside of `system` can inherit from them or choose one.** Whoever finds a mistake writes a `check`.
-- A `catch` for one of them lets the others go on. All that holds for `catch (const Error error)` holds for it too: the block
-  changes nothing outside but singletons, and nothing in it is known afterwards.
+- **Nobody outside of `system` can inherit from them, or say which one a check makes.** Whoever finds a mistake writes a
+  `check`.
+- **A `catch` for one of them lets the others go on.** All that holds for `catch (const Error error)` holds for it too:
+  - The `try` block, with all that it calls, changes nothing outside but singletons, also not `this`. The `catch` itself
+    can.
+  - A singleton that an error leaves in the middle of a change is marked before the `catch` starts, and nobody can use it.
+  - In the `catch`, the prover knows nothing about singletons that the block can change, whichever kind it catches. An
+    error can come before or after each change. It keeps what it knew before the block about all else.
+  - A function with such a `catch` can have another result for the same arguments, since that can depend on the memory
+    that is left. So the prover never takes two calls for equal. That goes for its callers too, and through interfaces
+    and libraries.
+- **`never errors` means that no error leaves the function**, but for an `OutOfMemoryError`, a stack that is too deep, and
+  unsafe code that breaks its contract. A `catch` for errors in it counts, but only for its own kind: after
+  `catch (const IndexError)`, a sum that could be too large is still in the way. `ways-out.md` adds broken objects.
 - One after a wider one is a mistake, as for exceptions. **But it is no mistake if the block cannot have such an error.**
   Whether it can depends on what is proved, and a program has to be right with and without proofs.
-- `@test (errors: IndexError)` expects this kind, and `errors: true` any.
+- `@test (errors: IndexError)` expects this kind, and `errors: true` any. What counts is the error that leaves the test
+  in the end. If a `finally` or a `close ()` has another one, it is that one, as for a `catch`.
 
 ## What the compiler knows
 
@@ -209,25 +261,34 @@ and an entry is one of these:
 | Entry | Where it is from |
 |---|---|
 | Exactly `NoMoneyException` | a `throw` of a new object, also in a function that is called |
-| `BankException`, or any that inherits from it | a function that others can replace, with `throws only BankException` |
+| `BankException`, or any that inherits from it | a function that others can replace, with `throws only BankException`. Also what a `catch` of such a call throws again |
 | The same without `NoMoneyException` and what inherits from it | the second one after a `catch (const NoMoneyException exception)` |
 
 A `catch` takes away each exact entry that fits. From one that is open, it takes away only its own part, and the rest stays.
 So after a `catch` of `NoMoneyException`, a call that can throw any `BankException` still breaks a `never throws`. Without a
-limit, the open entry is `Exception`.
+limit, the open entry is `Exception`, which stands for all that inherit from it.
+
+An entry is a set of exact classes, and that gives the rest:
+
+- **Two paths that meet** keep the entries of both, each with what is taken away from it. They are not joined into one. So
+  "all but `NoMoneyException`" and "all but `FrozenException`" together are all.
+- **A limit allows an entry** if the class of the entry is one that it names, or inherits from one.
+- **Several limits for one function**, from what it replaces and its interfaces, allow what each of them allows. From
+  `BankException` and `NoMoneyException` that is `NoMoneyException`, with all that inherit from it.
 
 - `levain query exceptions` and the messages name each entry, and the way it takes.
 - **`throws only BankException` allows all that inherit from it.** So a public function can promise little, and get another
-  exception later without a change of its contract. More names are a narrower limit, but none of them is exact, since
-  another class can always inherit from it.
+  exception later without a change of its contract. No name is exact, since another class can always inherit from it. The
+  narrower class is the narrower limit, and each further name allows more.
 - `throws only Exception` says nothing, and is a mistake. Leaving it out means the same.
-- A function that others can replace, and that has no limit, can throw `Exception`, which is any. A function that replaces
-  another one can throw what that one allows, and less.
-- `@test (throws: BankException)` passes for all that inherit from it.
+- A function that others can replace, and that has no limit, can throw each class that inherits from `Exception`. A
+  function that replaces another one can throw what that one allows, and less.
+- `@test (throws: BankException)` passes for all that inherit from it. It is a mistake if the test can throw none of them.
 - **An exception that is not public never leaves its module**, and that its base class is public is not enough. What counts
   is the exact class, and not the limit. This is checked for each public function, and for each one that replaces a function
   of another module or belongs to an interface of one. If a public function calls one that only its own module can
-  replace, those that replace it are all known, and what they throw counts there.
+  replace, this check looks at each one that replaces it. That is the only thing that it is for. For `catch`, `never throws`
+  and callers, what is written still counts, as for every function that others can replace.
 - At the border to C++ and of a compiled library, an exception that is not public is an error, like one that the contract
   does not allow.
 - The prover knows in a `catch` what holds for every exception that it can get, and the fields only of the class that is
@@ -235,7 +296,7 @@ limit, the open entry is `Exception`.
 - **What a contract says about an exception is about the moment when it leaves that function**, and does not travel with the
   object. What a `catch`, a `finally` or a `close ()` changes afterwards has changed, also if the same object is thrown
   again.
-- In [ways-out.md](ways-out.md), `ensures (throws BankException)` covers all that inherit from it, and `ensures (throws)` is the
+- In `ways-out.md`, `ensures (throws BankException)` covers all that inherit from it, and `ensures (throws)` is the
   same as `ensures (throws Exception)`.
 
 ## Tasks and libraries
@@ -243,10 +304,16 @@ limit, the open entry is `Exception`.
 - **`get ()` throws the whole object** that the task has thrown, with its exact class. C++ keeps it with
   `std::exception_ptr` until somebody has it, also if the task has ended. Its texts are literals, so it needs nothing from
   the context of the task. `get ()` has the same entries as the function of the task, also the open ones. `@parallel` does
-  the same with the exception that it chooses.
-- **A compiled library** hands over which class it was and all of its fields, and the caller makes the object again.
-- **C++ makes one with its message first**: `throw files::IOException ("cannot read the file", errno)`. The message has to be a
-  literal there too, and anything else does not compile.
+  the same with the exception that it chooses. When a task is stopped, its exception is dropped and its error is not, as
+  [threads.md](threads.md) says.
+- **A compiled library** hands over the object with a table, as for objects of a class with `virtual` functions in
+  [modules.md](modules.md): its class, all that it inherits from, how to read it and how to free it. The other side
+  finds its `catch` with the names. If it knows the class, it makes the object again. **If it does not, it keeps the
+  object closed**, can read the fields of the base class that it knows, and hands the same object on when it is thrown
+  again. So an exception of the program can go through a library that is older than its class.
+- **C++ makes one with its message first**: `throw files::IOException (LEVAIN_TEXT ("cannot read the file"), errno)`.
+  The macro puts `""` around its argument, so only a literal compiles. A plain `const char*` is not accepted, since it
+  could be freed before somebody reads it.
 
 ## Why a `catch` for all is not only good
 
@@ -259,20 +326,28 @@ these are the places to look at.
 ## Left out
 
 - **Classes of a program that inherit from `Error`.** Nobody can throw one.
-- **One `catch` for several classes**, such as `catch (const A | B exception)`. A common base class does the same.
+- **One `catch` for several classes**, such as `catch (const A | B exception)`. A common base class does it if all that
+  inherit from it are meant. Otherwise the two blocks call the same function.
 - **A `cause`**, the exception that led to this one. It would have to keep an object of a class that nobody knows. It can
   follow with the logging of the standard library.
 - **Values in the message.** That needs exceptions with a memory of their own, which are not designed yet.
 
 ## What changes in the compiler
 
-- **`library/system`:** `Exception.lev`.
-- **Type checker:** the base class in place of `@exception`, the names, the order of `catch`, and `throw` of a caught object.
-- **Effects:** `catch`, `throws only` and the comparison with a replaced function look at base classes.
+- **`library/system`:** `Exception.lev`, and one file for `Error` and for each kind. The compiler knows them by name.
+- **Type checker:** the base class in place of `@exception`, the names, the order of `catch`, and `throw` of a caught
+  object.
+- **Effects:** the entries above in place of a list of classes, for `catch`, `throws only` and the comparison with a
+  replaced function. The check for exceptions that are not public is one of its own.
+- **Facts:** each `catch` for errors, of any kind, makes a function depend on more than its arguments.
+- **`never errors`:** each check knows its kind, and a `catch` takes away only those that fit.
 - **Prover:** a `catch` joins what is known for each exception that fits.
 - **Emitter:** the C++ classes inherit too, so C++ finds the `catch`. A `throw` of a caught object is a `throw;`, since C++
   would copy only the part that the name shows. That is right only for the innermost `catch`, which is why nothing else is
   allowed.
+- **Runtime:** a class for each kind, and each check makes the right one.
+- **Tests:** the program that runs a test compares what leaves it with the class that is expected. The exit code alone, as
+  today, does not say which error it was.
 - **All programs with exceptions.** In our tests these are 64 classes in 57 files, and a tool can do most of it.
 
 ## Steps
@@ -281,7 +356,7 @@ these are the places to look at.
 2. Several levels, `catch` by a base class, and `throw` of a caught object
 3. The kinds of errors
 
-Then [ways-out.md](ways-out.md), and the threads.
+Then `ways-out.md`, and the threads.
 
 ## To decide
 
@@ -289,7 +364,8 @@ Then [ways-out.md](ways-out.md), and the threads.
 2. **The suffixes `Exception` and `Error`, and that nothing else can have such a name.** Decided too.
 3. **A `message` in each exception.** Recommended. Without it, a `catch` for all would only know the name of the class.
 4. **`Error` and `Exception` have no common base class.** Recommended. A service that wants both writes two `catch`.
-5. **`Exception` itself cannot be thrown.** Recommended.
+5. **`Exception` itself cannot be made.** Recommended.
 6. **The six kinds of errors.** That there are classes for them is decided. The list and the names are recommended.
-7. **Code in `system` names the kind at a `requires` or a `check`**, with `errors IndexError`. That libraries in Levain can make
-   errors is decided. The form is recommended, and so is that only `system` can do it.
+7. **Code in `system` names the kind at a `requires` or a `check`**, with `errors IndexError`. That libraries in Levain
+   can make errors is decided. The form is recommended, and so is that only `system` can do it, and only for
+   `IndexError` and `ArithmeticError`.
