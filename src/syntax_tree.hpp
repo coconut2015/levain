@@ -76,6 +76,19 @@ namespace levain
             return m_name.substr (0, m_name.find (':'));
         }
 
+        /** Whether it is below a test directory. Other files cannot use it. */
+        bool
+        isTest () const
+        {
+            return m_isTest;
+        }
+
+        void
+        setTest (bool isTest)
+        {
+            m_isTest = isTest;
+        }
+
         const Node*
         getRoot () const
         {
@@ -100,6 +113,7 @@ namespace levain
         std::string m_source;
         std::string m_path;
         std::string m_name;
+        bool m_isTest = false;
         cookmem::CachedMemContext<> m_context;
         Node* m_root = nullptr;
     };

@@ -1,0 +1,11 @@
+import money:Pair
+
+class MainTest
+{
+    @test
+    static void isRight ()
+    {
+        const Pair pair = Pair (first: 1, second: 2)
+        print (pair.first)
+    }
+}

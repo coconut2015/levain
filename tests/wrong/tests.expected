@@ -1,0 +1,4 @@
+tests.lev:2:2: error: a test is a 'static' function
+tests.lev:9:6: error: a test is a 'static' function
+tests.lev:14:6: error: write a test that has to end with a fault as @test (faults: true)
+tests.lev:19:6: error: write a test that has to end with a fault as @test (faults: true)

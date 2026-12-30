@@ -180,16 +180,30 @@ namespace levain
                     std::string name (key.str ());
                     if (name == "dependencies")
                     {
-                        readDependencies (value);
+                        readDependencies (value, name, m_module.dependencies);
                     }
                     else if (name == "test_dependencies")
                     {
-                        report (key.source ().begin, "'" + name + "' is not supported yet");
+                        readDependencies (value, name, m_module.testDependencies);
                     }
                     else if (name != "name" && name != "version" && name != "source" &&
                              name != "test")
                     {
                         report (key.source ().begin, "a module file has no '" + name + "'");
+                    }
+                }
+                for (const Dependency& dependency : m_module.testDependencies)
+                {
+                    for (const Dependency& other : m_module.dependencies)
+                    {
+                        if (other.name == dependency.name)
+                        {
+                            Diagnostic place = dependency.place;
+                            place.message = "'" + other.name +
+                                            "' is in 'dependencies' already, so the tests can "
+                                            "use it";
+                            m_diagnostics.push_back (place);
+                        }
                     }
                 }
                 std::stable_sort (
@@ -237,24 +251,25 @@ namespace levain
             }
 
             void
-            readDependencies (const toml::node& node)
+            readDependencies (const toml::node& node, const std::string& section,
+                              std::vector<Dependency>& result)
             {
                 const toml::table* table = node.as_table ();
                 if (table == nullptr)
                 {
-                    report (node.source ().begin, "'dependencies' is a section, as in "
-                                                  "[dependencies]");
+                    report (node.source ().begin,
+                            "'" + section + "' is a section, as in [" + section + "]");
                     return;
                 }
                 for (auto&& [key, value] : *table)
                 {
-                    readDependency (std::string (key.str ()), key.source ().begin, value);
+                    readDependency (std::string (key.str ()), key.source ().begin, value, result);
                 }
             }
 
             void
             readDependency (const std::string& name, const toml::source_position& place,
-                            const toml::node& node)
+                            const toml::node& node, std::vector<Dependency>& result)
             {
                 const toml::table* table = node.as_table ();
                 const toml::node* path = table == nullptr ? nullptr : table->get ("path");
@@ -292,8 +307,7 @@ namespace levain
                 }
                 Diagnostic message{m_file.string (), std::max (1, int (place.line)),
                                    std::max (1, int (place.column)), ""};
-                m_module.dependencies.push_back (
-                    Dependency{name, m_module.directory / directory, message});
+                result.push_back (Dependency{name, m_module.directory / directory, message});
             }
 
             void
@@ -397,11 +411,19 @@ namespace levain
             }
 
             std::vector<SourceFile>
-            find ()
+            find (bool hasTests)
             {
                 for (const std::string& directory : m_module.source)
                 {
                     search (m_module.directory / directory, m_module.name + ":");
+                }
+                m_isTest = true;
+                for (const std::string& directory : m_module.test)
+                {
+                    if (hasTests)
+                    {
+                        search (m_module.directory / directory, m_module.name + ":");
+                    }
                 }
                 std::sort (m_files.begin (), m_files.end (),
                            [] (const SourceFile& a, const SourceFile& b)
@@ -413,6 +435,7 @@ namespace levain
             const Module& m_module;
             std::vector<Diagnostic>& m_diagnostics;
             std::vector<SourceFile> m_files;
+            bool m_isTest = false; // whether this is a test directory
             /** The names of files and directories, by the same without capitals. */
             std::map<std::string, SourceFile> m_names;
 
@@ -486,7 +509,7 @@ namespace levain
                     return;
                 }
                 // the same directory can be in several source directories
-                addName (SourceFile{path, prefix + name + "/"}, true);
+                addName (SourceFile{path, prefix + name + "/", m_isTest}, true);
             }
 
             void
@@ -498,7 +521,7 @@ namespace levain
                     report (path, "a file has the name of its class, as in 'Account.lev'");
                     return;
                 }
-                SourceFile file{path, prefix + name};
+                SourceFile file{path, prefix + name, m_isTest};
                 if (addName (file, false))
                 {
                     m_files.push_back (file);
@@ -555,8 +578,9 @@ namespace levain
         class DependencyReader
         {
         public:
-            explicit DependencyReader (std::vector<Diagnostic>& diagnostics)
-                : m_diagnostics (diagnostics)
+            DependencyReader (bool hasTests, std::vector<Diagnostic>& diagnostics)
+                : m_hasTests (hasTests)
+                , m_diagnostics (diagnostics)
             {
             }
 
@@ -573,6 +597,14 @@ namespace levain
                 for (const Dependency& dependency : module.dependencies)
                 {
                     readDependency (dependency);
+                }
+                // nobody runs the tests of the others
+                for (const Dependency& dependency : module.testDependencies)
+                {
+                    if (m_hasTests && m_way.size () == 1)
+                    {
+                        readDependency (dependency);
+                    }
                 }
                 m_way.pop_back ();
                 if (!module.name.empty ())
@@ -600,6 +632,7 @@ namespace levain
             }
 
         private:
+            bool m_hasTests;
             std::vector<Diagnostic>& m_diagnostics;
             std::vector<Module> m_modules;
             std::map<fs::path, std::string> m_names; // of the modules that are read, by their place
@@ -649,17 +682,17 @@ namespace levain
     }
 
     std::vector<Module>
-    readModules (const fs::path& file, std::vector<Diagnostic>& diagnostics)
+    readModules (const fs::path& file, bool hasTests, std::vector<Diagnostic>& diagnostics)
     {
-        DependencyReader reader (diagnostics);
+        DependencyReader reader (hasTests, diagnostics);
         reader.read (file);
         return reader.take ();
     }
 
     std::vector<SourceFile>
-    findSources (const Module& module, std::vector<Diagnostic>& diagnostics)
+    findSources (const Module& module, bool hasTests, std::vector<Diagnostic>& diagnostics)
     {
-        return SourceFinder (module, diagnostics).find ();
+        return SourceFinder (module, diagnostics).find (hasTests);
     }
 
     bool

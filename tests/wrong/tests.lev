@@ -1,0 +1,23 @@
+/// Mistakes with tests and 'check'.
+@test
+class NotFunction
+{
+}
+
+class Tests
+{
+    @test
+    void notStatic () const
+    {
+    }
+
+    @test (faults: false)
+    static void noFaults ()
+    {
+    }
+
+    @test (wrong: true)
+    static void wrongArgument ()
+    {
+    }
+}

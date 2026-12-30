@@ -1,0 +1,16 @@
+/// Only the test changes these, so the program would not be right without it.
+class Main
+{
+    int64 count
+
+    @singleton
+    static Main& getMain ()
+    {
+        return Main (count: 1)
+    }
+
+    static void main ()
+    {
+        print (Main.getMain ().count)
+    }
+}

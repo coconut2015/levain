@@ -1,0 +1,25 @@
+import logging:Log
+
+public class Safe
+{
+    int64 coins
+
+    public static Safe open ()
+    {
+        return Safe (coins: 0)
+    }
+
+    public const int64 total () const
+    {
+        return this.coins
+    }
+
+    public void put (const int64 amount)
+        requires amount > 0
+        requires this.total () <= 1000 - amount
+        ensures this.total () == old (this.total ()) + amount
+    {
+        this.coins += amount
+        Log.getLog ().add ()
+    }
+}

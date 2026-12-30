@@ -19,6 +19,7 @@
 #include "program.hpp"
 
 #include <algorithm>
+#include <csignal>
 #include <cstdint>
 #include <cstdlib>
 #include <deque>
@@ -44,6 +45,7 @@ namespace
         "commands:\n"
         "  check       look for mistakes, and list what is not proved\n"
         "  run         build and run the program\n"
+        "  test        build and run its tests\n"
         "  build       make an executable\n"
         "  emit        print the program as C++\n"
         "  facts       print what callers know about each function\n"
@@ -114,7 +116,7 @@ namespace
         {
             return false; // only one file has a syntax tree
         }
-        for (const char* command : {"parse", "facts", "check", "emit", "build", "run"})
+        for (const char* command : {"parse", "facts", "check", "emit", "build", "run", "test"})
         {
             if (options.command == command)
             {
@@ -146,7 +148,8 @@ namespace
     runCommand (const std::string& command)
     {
         int status = std::system (command.c_str ());
-        return WIFEXITED (status) ? WEXITSTATUS (status) : 2;
+        // as a shell says it
+        return WIFEXITED (status) ? WEXITSTATUS (status) : 128 + WTERMSIG (status);
     }
 
     /** The runtime, with CookMem, which comes with levain. */
@@ -320,6 +323,7 @@ namespace
         std::string output; // what the executable is called
         std::string module; // or nothing for one file
         levain::Program::Dependencies dependencies;
+        std::set<std::string> testDependencies;
         std::vector<levain::SourceFile> files;
         std::vector<levain::Diagnostic> diagnostics;
     };
@@ -366,7 +370,10 @@ namespace
             }
             return result;
         }
-        std::vector<levain::Module> modules = levain::readModules (*file, result.diagnostics);
+        // a mistake in a test does not keep the program from running
+        bool hasTests = options.command == "check" || options.command == "test";
+        std::vector<levain::Module> modules =
+            levain::readModules (*file, hasTests, result.diagnostics);
         if (!result.diagnostics.empty ())
         {
             return result;
@@ -378,9 +385,10 @@ namespace
             {
                 dependencies.insert (dependency.name);
             }
+            bool isOwn = &module == &modules.back ();
             std::size_t mistakes = result.diagnostics.size ();
             std::vector<levain::SourceFile> files =
-                levain::findSources (module, result.diagnostics);
+                levain::findSources (module, isOwn && hasTests, result.diagnostics);
             if (files.empty () && result.diagnostics.size () == mistakes)
             {
                 result.diagnostics.push_back (
@@ -392,10 +400,87 @@ namespace
         std::sort (result.files.begin (), result.files.end (),
                    [] (const levain::SourceFile& a, const levain::SourceFile& b)
                    { return a.name < b.name; });
+        for (const levain::Dependency& dependency : modules.back ().testDependencies)
+        {
+            result.testDependencies.insert (dependency.name);
+        }
         result.module = modules.back ().name;
         result.name = result.module;
         result.output = result.module;
         return result;
+    }
+
+    /** What is wrong with how a test ended, or nothing. The runtime chooses the numbers. */
+    std::string
+    findFailure (const levain::Symbol* test, int status)
+    {
+        if (status == 0)
+        {
+            return test->expectsFault ? "it ended without a fault" : "";
+        }
+        if (status == 1)
+        {
+            return test->expectsFault ? "" : "it ended with a fault";
+        }
+        return status == 3 ? "it ended with an error" : "it crashed";
+    }
+
+    /**
+     * Runs each test in a process of its own, so that none can disturb the others.
+     *
+     * @return  0 if none failed
+     */
+    int
+    runTests (const levain::Program& program, const std::string& code, const std::string& name,
+              const Options& options)
+    {
+        std::vector<const levain::Symbol*> tests;
+        for (const levain::Symbol* function : program.functions)
+        {
+            if (function->isTest)
+            {
+                tests.push_back (function);
+            }
+        }
+        if (tests.empty ())
+        {
+            std::cerr << name << ": error: there is no function with '@test'\n";
+            return 1;
+        }
+        TemporaryDirectory directory;
+        std::filesystem::path executable = directory.path / "tests";
+        int status = compile (code, executable, options.isRelease);
+        if (status != 0)
+        {
+            return status;
+        }
+        std::filesystem::path errors = directory.path / "errors";
+        std::size_t failed = 0;
+        for (std::size_t i = 0; i < tests.size (); ++i)
+        {
+            const levain::Symbol* test = tests[i];
+            status = runCommand ("exec " + quote (executable.string ()) + " " + std::to_string (i) +
+                                 " 2>" + quote (errors.string ()));
+            if (status == 128 + SIGINT)
+            {
+                return status;
+            }
+            std::string failure = findFailure (test, status);
+            // nobody needs to read about a fault that has to be there
+            if (!failure.empty ())
+            {
+                ++failed;
+                std::cout << std::ifstream (errors).rdbuf ();
+                std::cout.clear (); // nothing to write counts as a mistake
+            }
+            bool isProved = options.hasProofs && !test->expectsFault && test->errors.empty () &&
+                            test->facts.fault.empty () && !test->facts.mayNotEnd;
+            std::cout << (failure.empty () ? isProved ? "proved " : "passed " : "FAILED ")
+                      << test->name << (failure.empty () ? "" : ": " + failure) << std::endl;
+        }
+        std::cout << name << ": " << tests.size () - failed << " of " << tests.size ()
+                  << " tests passed" << std::endl;
+        return failed == 0 ? 0 : 1;
     }
 
     int
@@ -417,6 +502,7 @@ namespace
             std::ostringstream text;
             text << file.rdbuf ();
             pointers.push_back (&trees.emplace_back (text.str (), path, source.name));
+            trees.back ().setTest (source.isTest);
             try
             {
                 levain::parse (trees.back ());
@@ -437,7 +523,8 @@ namespace
             return 0;
         }
 
-        levain::Program program (pointers, sources.module, sources.dependencies);
+        levain::Program program (pointers, sources.module, sources.dependencies,
+                                 sources.testDependencies);
         levain::checkTypes (program);
         if (program.diagnostics.empty ())
         {
@@ -480,11 +567,15 @@ namespace
         }
 
         levain::findBorrows (program);
-        std::string code = levain::emit (program, !options.isRelease);
+        std::string code = levain::emit (program, !options.isRelease, command == "test");
         if (command == "emit")
         {
             std::cout << code;
             return 0;
+        }
+        if (command == "test")
+        {
+            return runTests (program, code, sources.name, options);
         }
         bool hasMain = false;
         for (const levain::Symbol* function : program.functions)

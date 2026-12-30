@@ -1,0 +1,7 @@
+checks.lev:7:9: note: not proved: this 'check' holds
+checks.lev:21:9: note: not proved: this 'check' holds
+checks.lev:28:9: note: not proved: this 'check' holds
+checks.lev:37:13: note: not proved: this 'check' holds
+checks.lev:46:13: note: not proved: this 'check' holds
+checks.lev:48:9: note: not proved: this 'check' holds
+checks.lev: proved 7 of 13 checks; the program makes the other 6 when it runs

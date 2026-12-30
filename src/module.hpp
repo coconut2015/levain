@@ -41,6 +41,7 @@ namespace levain
         std::vector<std::string> source; // directories below that one
         std::vector<std::string> test;
         std::vector<Dependency> dependencies;
+        std::vector<Dependency> testDependencies; // those that only the tests can use
     };
 
     /** A file of a module. */
@@ -48,6 +49,7 @@ namespace levain
     {
         std::filesystem::path path;
         std::string name; // such as bank:transfer/Limits
+        bool isTest = false;
     };
 
     /** The module file that a directory belongs to, which is in it or above it. */
@@ -59,13 +61,15 @@ namespace levain
     /**
      * Reads a module, and those that it depends on.
      *
+     * @param   hasTests
+     *          whether to read those that only its tests use too
      * @return  all of them, each after those that it depends on
      */
-    std::vector<Module> readModules (const std::filesystem::path& file,
+    std::vector<Module> readModules (const std::filesystem::path& file, bool hasTests,
                                      std::vector<Diagnostic>& diagnostics);
 
-    /** The source files of a module, in the order of their names. */
-    std::vector<SourceFile> findSources (const Module& module,
+    /** The source files of a module, and maybe its tests, in the order of their names. */
+    std::vector<SourceFile> findSources (const Module& module, bool hasTests,
                                          std::vector<Diagnostic>& diagnostics);
 
     /** Whether a file is below one of the directories of a module. */

@@ -1,0 +1,26 @@
+/// Nobody can give a test anything, or wants what it returns.
+class Tests
+{
+    @test
+    static void parameter (const int64 x)
+    {
+        print (x)
+    }
+
+    @test
+    static const int64 result ()
+    {
+        return 1
+    }
+
+    @test
+    static void needs ()
+        requires 1 > 2
+    {
+    }
+
+    @test
+    static void main ()
+    {
+    }
+}

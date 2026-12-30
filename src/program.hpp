@@ -145,6 +145,8 @@ namespace levain
         bool allocates = false;
         bool prints = false;
         bool isMain = false;
+        bool isTest = false;         // 'levain test' runs it
+        bool expectsFault = false;   // a test that has to end with a fault
         bool isSingleton = false;    // it makes the one object of the whole program
         Symbol* singleton = nullptr; // the variable for that object
         /** The singletons that it uses, also through other functions. */
@@ -227,12 +229,15 @@ namespace levain
         /**
          * @param   module
          *          the module that has the 'main' of the program, or nothing if it is only one file
+         * @param   testDependencies
+         *          the modules that only the tests of that module can use
          */
         Program (const std::vector<SyntaxTree*>& trees, std::string module,
-                 Dependencies dependencies)
+                 Dependencies dependencies, std::set<std::string> testDependencies)
             : m_trees (trees)
             , m_module (std::move (module))
             , m_dependencies (std::move (dependencies))
+            , m_testDependencies (std::move (testDependencies))
         {
         }
 
@@ -252,12 +257,13 @@ namespace levain
             return m_module;
         }
 
-        /** Whether the files of a module can import those of another one. */
+        /** Whether a file can import those of a module. */
         bool
-        canUse (const std::string& module, const std::string& other) const
+        canUse (const SyntaxTree* file, const std::string& other) const
         {
+            std::string module = file->getModule ();
             auto found = m_dependencies.find (module);
-            return module == other ||
+            return module == other || (file->isTest () && m_testDependencies.count (other) != 0) ||
                    (found != m_dependencies.end () && found->second.count (other) != 0);
         }
 
@@ -294,6 +300,7 @@ namespace levain
         std::vector<SyntaxTree*> m_trees;
         std::string m_module;
         Dependencies m_dependencies;
+        std::set<std::string> m_testDependencies;
         std::deque<Symbol> m_symbols;
         std::map<std::string, Type> m_types;
     };
@@ -422,5 +429,5 @@ namespace levain
      * @param   hasLines
      *          whether a debugger should show the lines of the Levain file
      */
-    std::string emit (Program& program, bool hasLines);
+    std::string emit (Program& program, bool hasLines, bool isForTests);
 }

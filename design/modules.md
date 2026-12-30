@@ -1,6 +1,6 @@
 # Modules, builds and libraries
 
-**Status: decided.** Steps 1 to 3 are implemented. `docs_src/` describes the language as it is. The
+**Status: decided.** Steps 1 to 4 are implemented. `docs_src/` describes the language as it is. The
 examples use the syntax of [syntax.md](syntax.md).
 
 It covers modules, the build tool with its database, dependencies, and compiled libraries, also from
@@ -150,6 +150,13 @@ class AccountTest
 next one runs all the same. `check (c)` is a fault if `c` is false; the prover treats it as any other
 check, and tells when a test is proved and could never fail. `@test (faults: true)` is for a test that
 has to end with a fault, such as a call that breaks a `requires`.
+
+- Each test runs in a process of its own, so a crash does not stop the others, and singletons start anew.
+- A `check` runs even if it is proved, since what it calls can do something. It is there for all code.
+- What is not proved in a test is not listed and does not matter for `--strict`: tests run anyway.
+- `levain check` includes the tests; `run` and `build` do not. What only a test changes still has to be
+  `const`, or the two would not agree on what is right.
+- A single file can have tests too. In a module they are only below its test directories.
 
 ### What is public
 
@@ -600,7 +607,7 @@ Each is a pull request with its tests, and useful alone.
    which fields stay the same, and `levain facts` shows them.
 3. **Modules** (done): the module file, several source directories, `import` and `public`, dependencies with
    `path`, names in C++, faults that name the right file.
-4. **Tests**: the test directories, `@test` and `levain test`.
+4. **Tests** (done): the test directories, `@test` and `levain test`.
 5. **Incremental builds**: hashes, and an object file for each source file.
 6. **The database and `levain query`.**
 7. **Kept proofs**: a question for each function, and steps in place of seconds.

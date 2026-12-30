@@ -1,0 +1,58 @@
+/// The prover treats 'check' as any other check, and knows afterwards that it holds.
+class Checks
+{
+    static const int64 half (const int64 x)
+        ensures result <= 50
+    {
+        check (x >= 0 and x <= 100)
+        return x / 2
+    }
+
+    static void right (const int64 x)
+        requires x > 3
+        never faults
+    {
+        check (x > 2)
+    }
+
+    static void wrong (const int64 x)
+        requires x > 3
+    {
+        check (x > 4)
+        check (x > 4)
+    }
+
+    /// The first one always faults, so nothing is said about the second.
+    static void stops ()
+    {
+        check (false)
+        check (1 == 2)
+    }
+
+    static const bool sometimes (const int64 x)
+        ensures x > 0
+    {
+        if (x < 5)
+        {
+            check (x > 0)
+        }
+        return true
+    }
+
+    static void loop (const int64[] values)
+    {
+        for (const int64 value in values)
+        {
+            check (value > 0)
+        }
+        check (values.length == 0 or values[0] > 0)
+    }
+
+    /// What is not proved in a test is not listed.
+    @test
+    static void test ()
+    {
+        Checks.wrong (4)
+        check (Checks.half (7) == 3)
+    }
+}

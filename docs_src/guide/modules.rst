@@ -22,7 +22,7 @@ The module file
 - ``name`` is written like a variable, and ``version`` is three numbers. Both are needed.
 - ``source`` lists the directories with source. Everything below them belongs to the module.
   Without it, that is ``src``.
-- ``test`` lists those with tests, or is ``test``. Nothing looks into them yet.
+- ``test`` lists those with tests, or is ``test``; see :doc:`tests`.
 
 ``levain check``, ``run`` and ``build`` without the name of a file are about the module that the
 current directory is in. A file of a module cannot be checked alone.

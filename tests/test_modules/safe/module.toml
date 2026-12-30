@@ -1,0 +1,9 @@
+name = "safe"
+version = "0.1.0"
+test = ["test", "slow_test"]
+
+[dependencies]
+logging = { path = "../../dependencies/logging" }
+
+[test_dependencies]
+money = { path = "../../dependencies/money" }

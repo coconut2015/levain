@@ -31,9 +31,10 @@ namespace levain
         class Emitter
         {
         public:
-            Emitter (Program& program, bool hasLines)
+            Emitter (Program& program, bool hasLines, bool isForTests)
                 : m_program (program)
                 , m_hasLines (hasLines)
+                , m_isForTests (isForTests)
             {
             }
 
@@ -96,7 +97,11 @@ namespace levain
                         main = symbol;
                     }
                 }
-                if (main != nullptr)
+                if (m_isForTests)
+                {
+                    emitTests ();
+                }
+                else if (main != nullptr)
                 {
                     emitMain (main);
                 }
@@ -114,6 +119,7 @@ namespace levain
             Program& m_program;
             std::map<const SyntaxTree*, int> m_files; // their positions
             bool m_hasLines;
+            bool m_isForTests; // the program runs a test in place of its 'main'
             std::ostringstream m_out;
             int m_depth = 0;
             int m_unique = 0;
@@ -585,6 +591,36 @@ namespace levain
                 line ("");
                 line ("int main ()");
                 open ();
+                emitStart (function, "main");
+                close ();
+            }
+
+            /** The program gets the position of the test that it runs. */
+            void
+            emitTests ()
+            {
+                line ("");
+                line ("int main (int, char* arguments[])");
+                open ();
+                line ("switch (std::atoi (arguments[1]))");
+                open ();
+                int count = 0;
+                for (const Symbol* symbol : m_program.functions)
+                {
+                    if (symbol->isTest)
+                    {
+                        line ("case " + std::to_string (count++) + ":");
+                        emitStart (symbol, symbol->name);
+                    }
+                }
+                close ();
+                line ("return 2;");
+                close ();
+            }
+
+            void
+            emitStart (const Symbol* function, const std::string& name)
+            {
                 line ("return lv::run ([] ()");
                 open ();
                 line ("try");
@@ -596,15 +632,14 @@ namespace levain
                     line ("catch (const S_" + getId (error.first->name) + "&)");
                     open ();
                     line ("lv::uncaught (" + quote (error.first->name) + ", " +
-                          lineOf (function->node) + ");");
+                          lineOf (function->node) + ", " + quote (name) + ");");
                     close ();
                 }
                 line ("catch (const lv::Unwind&)");
                 open ();
                 line ("throw;");
                 close ();
-                close (");");
-                close ();
+                close (m_isForTests ? ", true);" : ");");
             }
 
             ////////////////////////////////////////////////////////////////////
@@ -1521,6 +1556,12 @@ namespace levain
                     return inOrder (operands, [] (const std::vector<std::string>& texts)
                                     { return "lv::print (" + join (texts) + ")"; });
                 }
+                if (name == "check")
+                {
+                    // also if it is proved, since what it calls may do something
+                    return "lv::check (" + value (first) + ", " + lineOf (node) + ", " +
+                           quote (m_program.getSourceLine (node)) + ")";
+                }
                 if (name == "memoryUsed")
                 {
                     return "std::int64_t (" + context (node->context) + ".getFootprint ())";
@@ -1625,8 +1666,8 @@ namespace levain
     }
 
     std::string
-    emit (Program& program, bool hasLines)
+    emit (Program& program, bool hasLines, bool isForTests)
     {
-        return Emitter (program, hasLines).emit ();
+        return Emitter (program, hasLines, isForTests).emit ();
     }
 }

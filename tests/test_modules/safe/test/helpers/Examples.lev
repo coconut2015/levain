@@ -1,0 +1,12 @@
+import safe:Safe
+
+/// What several tests need. It has no tests itself.
+class Examples
+{
+    static const int64 EIGHT = 8
+
+    static Safe makeFull ()
+    {
+        return Safe (coins: 1000)
+    }
+}

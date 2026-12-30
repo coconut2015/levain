@@ -1,0 +1,8 @@
+/// A class of the tests is not proposed for an import.
+class Main
+{
+    static void other ()
+    {
+        Help.help ()
+    }
+}

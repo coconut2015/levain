@@ -64,7 +64,8 @@ The steps at the end of `design/syntax.md`, and those of `design/modules.md` wit
 five are done: the new form of what exists, facts in place of bodies, passing without copies, freeing
 single objects with counted references, and `?:`, bit operations, `enum`, `switch` and what arrays can do.
 Singletons are done too, but for closing them, which comes with `Closeable`, and so are `float16` and `bfloat16`.
-So are modules with `import`, `public` and dependencies with `path`. Next are the tests of a module.
+So are modules with `import`, `public` and dependencies with `path`,
+and tests with `@test`, `check` and `levain test`. Next are incremental builds.
 
 After them:
 

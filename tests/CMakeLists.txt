@@ -6,6 +6,7 @@
 #   docs/    is the same, and the documentation shows it
 #   prove/   is given to the prover, which tells what it cannot prove
 #   facts/   shows what the callers of each function know about it
+#   test_files/ has tests, some of which fail
 # runtime/ is C++, and tests what a Levain program cannot do yet
 set (accept_command parse)
 set (reject_command parse)
@@ -14,6 +15,7 @@ set (run_command run --no-proof --debug)
 set (docs_command run --no-proof --debug)
 set (prove_command check --proof)
 set (facts_command facts --proof)
+set (test_files_command test --proof)
 
 function (add_golden_test name kind file)
     add_test (NAME ${name}
@@ -24,7 +26,7 @@ function (add_golden_test name kind file)
     set_tests_properties (${name} PROPERTIES TIMEOUT 200)
 endfunction ()
 
-foreach (kind accept reject wrong run docs prove facts)
+foreach (kind accept reject wrong run docs prove facts test_files)
     file (GLOB sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/${kind}/*.lev")
     foreach (source ${sources})
         get_filename_component (name "${source}" NAME_WE)
@@ -39,9 +41,10 @@ endforeach ()
 # These are whole modules, each with a module.toml:
 #   modules/        is built and run, also with proofs
 #   wrong_modules/  has mistakes that "levain check" finds
+#   test_modules/   has tests, some of which fail
 #   prove_modules/  is given to the prover, which tells what it cannot prove
 # They use those in dependencies/, which are tested with them.
-foreach (kind modules wrong_modules prove_modules)
+foreach (kind modules wrong_modules test_modules prove_modules)
     file (GLOB files CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/${kind}/*/module.toml")
     foreach (file ${files})
         get_filename_component (directory "${file}" DIRECTORY)
@@ -49,6 +52,8 @@ foreach (kind modules wrong_modules prove_modules)
         if (kind STREQUAL "modules")
             add_golden_test (${kind}/${name} ${kind} ${name} run --no-proof --debug)
             add_golden_test (${kind}_proved/${name} ${kind} ${name} run --proof --release)
+        elseif (kind STREQUAL "test_modules")
+            add_golden_test (${kind}/${name} ${kind} ${name} test --proof --release)
         elseif (kind STREQUAL "prove_modules")
             add_golden_test (${kind}/${name} ${kind} ${name} check --proof)
         else ()
@@ -66,6 +71,18 @@ add_test (NAME module/below COMMAND levain check --strict
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/modules/bank/src/transfer")
 set_tests_properties (module/below PROPERTIES TIMEOUT 200
     PASS_REGULAR_EXPRESSION "[.][.]/[.][.]/src/Main[.]lev:36:23: error: not proved")
+
+# without proofs the same tests pass
+add_test (NAME test/no_proof COMMAND levain test --no-proof
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/test_modules/safe")
+set_tests_properties (test/no_proof PROPERTIES PASS_REGULAR_EXPRESSION "safe: 4 of 6 tests passed")
+add_test (NAME test/none COMMAND levain test --no-proof
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/modules/shop")
+set_tests_properties (test/none PROPERTIES
+    PASS_REGULAR_EXPRESSION "shop: error: there is no function with '@test'")
+# a mistake in a test does not keep the program from running
+add_test (NAME test/not_built COMMAND levain run --no-proof
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/test_modules/safe")
 
 # links, pipes and hidden files are made when the test runs
 add_test (NAME module/files COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/module_files.sh" $<TARGET_FILE:levain>)

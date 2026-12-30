@@ -159,11 +159,10 @@ namespace levain
             const Symbol*
             findUnknown (const Node* node) const
             {
-                std::string module = node->tree->getModule ();
                 auto isUnknown = [&] (const Symbol* symbol)
                 {
                     return symbol != nullptr &&
-                           !m_program.canUse (module, symbol->node->tree->getModule ());
+                           !m_program.canUse (node->tree, symbol->node->tree->getModule ());
                 };
                 const Symbol* symbol = getClass (node->type);
                 if (isUnknown (symbol))

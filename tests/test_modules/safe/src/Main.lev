@@ -1,0 +1,9 @@
+import safe:Safe
+
+class Main
+{
+    static void main ()
+    {
+        print (Safe.open ().total ())
+    }
+}

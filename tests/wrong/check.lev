@@ -1,0 +1,13 @@
+/// 'check' has one condition, and gives back nothing.
+class Check
+{
+    static void main ()
+    {
+        check (5)
+        check ()
+        check (true, false)
+        const bool result = check (true)
+        check (condition: true)
+        check (null)
+    }
+}
