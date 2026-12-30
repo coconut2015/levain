@@ -1,0 +1,23 @@
+37 false
+0 this does not hold: check (v == 20)
+    left:  10
+    right: 20
+1 fine
+25 false
+2 there is no such element: index 2, length 2
+25 false
+3 there is no such element: index 3, length 2
+25 false
+4 there is no such element: index 4, length 2
+25 false
+5 there is no such element: index 5, length 2
+25 false
+6 there is no such element: index 6, length 2
+7 bad
+nothing written
+1 1
+catch_errors.lev:72: error: this does not hold: check (values[0] == 11)
+    left:  10
+    right: 11
+end
+exit code 1

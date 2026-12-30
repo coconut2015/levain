@@ -734,6 +734,30 @@ namespace levain
                last->kind == NodeKind::Continue || last->kind == NodeKind::Throw;
     }
 
+    bool
+    catchesErrors (const Node* handler)
+    {
+        return handler->kind == NodeKind::Catch && handler->firstChild != nullptr &&
+               handler->firstChild->symbol != nullptr && !handler->firstChild->symbol->isException;
+    }
+
+    bool
+    keepsErrors (const Node* statement)
+    {
+        if (statement->kind != NodeKind::Try)
+        {
+            return false;
+        }
+        for (const Node* part = statement->firstChild; part != nullptr; part = part->next)
+        {
+            if (catchesErrors (part))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     std::vector<const Node*>
     getHandedOver (const Node* statement)
     {

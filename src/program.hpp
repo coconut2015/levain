@@ -620,6 +620,12 @@ namespace levain
     /** Whether the code after the last statement of a 'case' is never reached. */
     bool leavesCase (const Node* body);
 
+    /** Whether a part of a 'try' is a 'catch' for errors, and not for an exception. */
+    bool catchesErrors (const Node* handler);
+
+    /** Whether nobody outside of the block of a 'try' notices an error in it. */
+    bool keepsErrors (const Node* statement);
+
     /**
      * The names in a 'return', or in what a new variable gets, whose objects are handed over. Their
      * variables do not close them any more.

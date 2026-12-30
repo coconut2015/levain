@@ -1,0 +1,56 @@
+import system:Error
+
+class Main
+{
+    @noAlloc
+    static void quiet (const int64 n)
+    {
+        try
+        {
+            check (n > 1)
+        }
+        catch (const Error error)
+        {
+            print (error.message)
+        }
+    }
+
+    static const bool isFine (const int64 n)
+    {
+        try
+        {
+            check (n > 1)
+            return true
+        }
+        catch (const Error)
+        {
+            return false
+        }
+    }
+
+    static const int64 same (const int64 n)
+        requires Main.isFine (n)
+    {
+        return n
+    }
+
+    @noAlloc
+    static void unnamed (const int64 n)
+    {
+        try
+        {
+            check (n > 1)
+        }
+        catch (const Error)
+        {
+            print ("wrong")
+        }
+    }
+
+    static void main ()
+    {
+        Main.quiet (1)
+        Main.unnamed (1)
+        print (Main.same (2))
+    }
+}

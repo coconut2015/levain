@@ -1770,11 +1770,22 @@ namespace levain
                     return;
                 }
                 line ("try");
-                emitBlock (node->firstChild->firstChild);
+                open ();
+                if (keepsErrors (node))
+                {
+                    line ("lv::QuietScope " + unique ("quiet") + ";");
+                }
+                emitStatements (node->firstChild->firstChild);
+                close ();
                 for (; handler != nullptr && handler->kind == NodeKind::Catch;
                      handler = handler->next)
                 {
                     const Node* exception = handler->firstChild;
+                    if (catchesErrors (handler))
+                    {
+                        emitErrorHandler (handler);
+                        continue;
+                    }
                     std::string name = handler->symbol == nullptr
                                            ? ""
                                            : " v_" + handler->symbol->name;
@@ -1784,6 +1795,26 @@ namespace levain
                     emitStatements (exception->next->firstChild);
                     close ();
                 }
+            }
+
+            void
+            emitErrorHandler (const Node* handler)
+            {
+                std::string error = unique ("error");
+                line ("catch (const lv::Unwind& " + error + ")");
+                open ();
+                line ("(void)" + error + ";");
+                if (handler->symbol != nullptr)
+                {
+                    std::string name = "v_" + handler->symbol->name;
+                    line ("const S_" + getId (handler->firstChild->symbol->name) + " " + name +
+                          "{lv::messageOf (" + error + ", " + context (m_context) +
+                          "), lv::fileOf (" + error + "), " + error + ".line};");
+                    line ("(void)" + name + ";");
+                }
+                emitReach (handler, CoveragePoint::Statement);
+                emitStatements (handler->lastChild->firstChild);
+                close ();
             }
 
             void

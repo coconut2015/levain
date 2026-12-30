@@ -1,0 +1,66 @@
+import system:Error
+
+class Store
+{
+    int64[] numbers
+
+    @singleton
+    static Store& getStore ()
+    {
+        return Store (numbers: [])
+    }
+}
+
+class Main
+{
+    static const int64 fill (const int64 count)
+    {
+        int64[] more = []
+        for (int64 i = 0; i < count; i++)
+        {
+            more.append (i)
+        }
+        return more.length
+    }
+
+    // the context of the block is gone when its error is caught
+    static const bool fits (const int64 count)
+    {
+        try
+        {
+            @context (limit: 1MB)
+            {
+                return Main.fill (count) == count
+            }
+        }
+        catch (const Error error)
+        {
+            print (error.message)
+        }
+        return false
+    }
+
+    static void main ()
+    {
+        print (Main.fits (10))
+        print (Main.fits (1000000))
+        // the same context goes on
+        @context (limit: 1MB)
+        {
+            for (int64 i = 1; i <= 1000000; i *= 1000)
+            {
+                try
+                {
+                    print (Main.fill (i))
+                    Store.getStore ().numbers.append (i)
+                    print (1 / (Store.getStore ().numbers.length - 1))
+                }
+                catch (const Error error)
+                {
+                    print (String.concat ("caught: ", error.message))
+                }
+            }
+        }
+        print (Store.getStore ().numbers.length)
+    }
+}

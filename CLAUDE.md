@@ -66,6 +66,9 @@ is now. This file has what they do not: the rules for changes, and where the lan
   when a function of the object starts, so it has to be proved or checked wherever the function ends, throws, or uses the
   whole `this` (`Node::isWholeObject`), and for new objects. Only the functions of the class can change what it reads
   (`requireOwnChange`). After an error, `isBroken` in the object says that nobody can rely on it any more (`lv::keep`).
+- **A block that catches errors changes nothing from outside** but singletons (`requireInside`), since an error can stop it
+  halfway. So what held before the block still holds after it. How much memory is left decides about some errors, so the
+  result of such a function depends on more than its arguments.
 - **New memory only goes into an object of the current context.** `Symbol::keepsMemory` says which parameters can get
   some, and the type checker looks at each call.
 - The parser uses `ecs` tables: the compressed ones of CookCC 1.0 make parsers from cookcc-cpp loop
@@ -82,7 +85,7 @@ is now. This file has what they do not: the rules for changes, and where the lan
   enforces them.
 - Tedious to write is fine, since AI writes it. Tedious to read is not.
 - No implicit conversions, not even safe ones. No hidden copies. `null` only for a `T?`. No preprocessor.
-- Exceptions are expected and can be caught. Errors are mistakes and end the task.
+- Exceptions are expected. Errors are mistakes and end the task, unless a `catch (const Error error)` keeps it going.
 - Lambdas are one expression. Longer ones are named local functions.
 
 ## Tests

@@ -1,0 +1,215 @@
+import system:Closeable
+import system:Error
+
+@exception
+class Late
+{
+    const int64 day
+}
+
+class Door : Closeable
+{
+    const String name
+    bool closed
+
+    const bool isClosed () const
+    {
+        return this.closed
+    }
+
+    void close ()
+    {
+        if (not this.closed)
+        {
+            print ("close", this.name)
+        }
+        this.closed = true
+    }
+}
+
+class Range
+{
+    int64 low
+    int64 high
+
+    invariant this.low <= this.high
+
+    void move (const int64 by, const int64 divisor)
+    {
+        this.low += by
+        this.high += by / divisor
+    }
+
+    const int64 size () const
+    {
+        return this.high - this.low
+    }
+
+    @singleton
+    static Range& getRange ()
+    {
+        return Range (low: 0, high: 10)
+    }
+}
+
+class Main
+{
+    static int64[] returned (const int64 n)
+    {
+        int64[] values = [1, 2, 3]
+        values[0] = 7
+        try
+        {
+            try
+            {
+                return values
+            }
+            finally
+            {
+                check (n > 0)
+            }
+        }
+        catch (const Error)
+        {
+            print ("still there", values[2], values.length)
+        }
+        return copy (values)
+    }
+
+    static const String text (const String name, const int64 n)
+    {
+        const String whole = String.concat (name, "!")
+        try
+        {
+            const Door door = Door (name: whole, closed: false)
+            try
+            {
+                return whole
+            }
+            finally
+            {
+                print (door.name, 10 / n)
+            }
+        }
+        catch (const Error error)
+        {
+            print (error.message, whole)
+        }
+        return String.concat (whole, "?")
+    }
+
+    static const int64 day (const int64 n)
+    {
+        try
+        {
+            if (n == 1)
+            {
+                throw Late (day: 1)
+            }
+            check (n != 2)
+        }
+        catch (const Error)
+        {
+            return -2
+        }
+        return n
+    }
+
+    static void inner (const int64 n)
+    {
+        try
+        {
+            try
+            {
+                check (n == 0)
+            }
+            catch (const Error error)
+            {
+                print ("first", error.message)
+                check (n == 1)
+                print ("not again")
+            }
+        }
+        catch (const Error error)
+        {
+            print ("second", error.message)
+        }
+    }
+
+    static void log (const Error error)
+    {
+        print (error.line, error.message)
+    }
+
+    static void range (const int64 by, const int64 divisor)
+    {
+        try
+        {
+            Range.getRange ().move (by, divisor: divisor)
+        }
+        catch (const Error error)
+        {
+            Main.log (error)
+        }
+    }
+
+    static const String keep ()
+    {
+        String kept = ""
+        @context
+        {
+            try
+            {
+                check (String.concat ("a", "b") == String.concat ("c", "d"))
+            }
+            catch (const Error error)
+            {
+                kept = promote (error.message)
+            }
+        }
+        return kept
+    }
+
+    static void main ()
+    {
+        const int64[] caught = Main.returned (0)
+        const int64[] whole = Main.returned (1)
+        print (caught.length, whole.length)
+        const String ada = Main.text ("ada", n: 0)
+        const String bob = Main.text ("bob", n: 5)
+        print (ada, bob)
+        try
+        {
+            for (int64 n = 2; n >= 0; n--)
+            {
+                const int64 day = Main.day (n)
+                print (day)
+            }
+        }
+        catch (const Late late)
+        {
+            print ("late", late.day)
+        }
+        Main.inner (0)
+        Main.inner (1)
+        Main.inner (2)
+        Main.range (by: 3, divisor: 1)
+        print (Range.getRange ().size ())
+        Main.range (by: -4, divisor: 0)
+        print (Range.getRange ().size ())
+        Main.range (by: 4, divisor: 0)
+        Main.range (by: 4, divisor: 1)
+        print (Main.keep ())
+        Main.range (by: 20, divisor: 0)
+        try
+        {
+            print (Range.getRange ().size ())
+        }
+        catch (const Error error)
+        {
+            print (error.message)
+        }
+        Main.range (by: 1, divisor: 1)
+        print (Range.getRange ().size ())
+    }
+}

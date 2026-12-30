@@ -1,0 +1,107 @@
+import system:Error
+
+class Counter
+{
+    int64 count
+
+    @singleton
+    static Counter& getCounter ()
+    {
+        return Counter (count: 0)
+    }
+}
+
+class Main
+{
+    static const int64 half (const int64 n)
+        ensures result >= 0
+    {
+        try
+        {
+            check (n >= 0)
+            return n / 2
+        }
+        catch (const Error)
+        {
+        }
+        return n
+    }
+
+    static const int64 kept (const int64 n)
+        requires n > 5
+        ensures result > 5
+    {
+        try
+        {
+            check (n > 100)
+        }
+        catch (const Error)
+        {
+            check (n > 100)
+        }
+        return n
+    }
+
+    static const int64 safe (const int64[] values, const int64 i)
+        never errors
+        never throws
+    {
+        try
+        {
+            return values[i]
+        }
+        catch (const Error)
+        {
+            return 0
+        }
+    }
+
+    static const int64 first (const int64[] values, const int64 i)
+        never errors
+    {
+        try
+        {
+            return values[i]
+        }
+        catch (const Error)
+        {
+            return 1
+        }
+    }
+
+    static void counter ()
+    {
+        Counter.getCounter ().count = 1
+        try
+        {
+            Counter.getCounter ().count = 2
+            check (Counter.getCounter ().count == 3)
+        }
+        catch (const Error)
+        {
+            check (Counter.getCounter ().count == 1)
+        }
+    }
+
+    static void local ()
+    {
+        int64 n = 1
+        try
+        {
+            check (Main.half (2) == 7)
+        }
+        catch (const Error)
+        {
+            n = 2
+        }
+        check (n == 1)
+        check (n >= 1)
+    }
+
+    static void main ()
+    {
+        print (Main.half (4), Main.kept (200), Main.safe ([1], 0), Main.first ([1], 0))
+        Main.counter ()
+        Main.local ()
+    }
+}

@@ -1,0 +1,79 @@
+import system:Error
+
+@exception
+class Bad
+{
+    const int64 code
+}
+
+class Counter
+{
+    int64 count
+    int64[] seen
+
+    @singleton
+    static Counter& getCounter ()
+    {
+        return Counter (count: 0, seen: [])
+    }
+}
+
+class Main
+{
+    static const int64 at (const int64[] values, const int64 i)
+    {
+        return values[i]
+    }
+
+    static const String find (const int64[] values, const int64 i)
+    {
+        try
+        {
+            if (i == 7)
+            {
+                throw Bad (code: 7)
+            }
+            const int64 v = Main.at (values, i)
+            check (v == 20)
+            return "fine"
+        }
+        catch (const Bad bad)
+        {
+            return "bad"
+        }
+        catch (const Error error)
+        {
+            print (error.line, error.file == "")
+            return error.message
+        }
+    }
+
+    static void main ()
+    {
+        const int64[] values = [10, 20]
+        for (int64 i = 0; i < 8; i++)
+        {
+            print (i, Main.find (values, i))
+        }
+        try
+        {
+            Counter.getCounter ().count++
+            Counter.getCounter ().seen.append (3)
+            const int64 zero = Counter.getCounter ().count - 1
+            print (1 / zero)
+        }
+        catch (const Error)
+        {
+            print ("nothing written")
+        }
+        print (Counter.getCounter ().count, Counter.getCounter ().seen.length)
+        try
+        {
+            check (values[0] == 11)
+        }
+        finally
+        {
+            print ("end")
+        }
+    }
+}

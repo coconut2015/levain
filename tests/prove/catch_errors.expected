@@ -1,0 +1,11 @@
+catch_errors.lev:17:9: note: not proved: this 'ensures' holds
+catch_errors.lev:21:13: note: not proved: this 'check' holds
+catch_errors.lev:36:13: note: not proved: this 'check' holds
+catch_errors.lev:40:13: note: not proved: this 'check' holds
+catch_errors.lev:51:20: note: not proved: there is such an element
+catch_errors.lev:64:20: note: not proved: there is such an element
+catch_errors.lev:78:13: note: not proved: this 'check' holds
+catch_errors.lev:82:13: note: not proved: this 'check' holds
+catch_errors.lev:91:13: note: not proved: this 'check' holds
+catch_errors.lev:97:9: note: not proved: this 'check' holds
+catch_errors.lev: proved 4 of 14 checks; the program makes the other 10 when it runs

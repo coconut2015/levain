@@ -653,7 +653,9 @@ namespace levain
         bool isCapacity = code->kind == NodeKind::Member && code->lexeme.text == "capacity" &&
                           code->firstChild->type->is (TypeKind::Slice);
         bool isSingleton = code->kind == NodeKind::Name && getCalled (code) != nullptr;
-        if (isCapacity || isSingleton || isBuiltinCall (code, "memoryUsed") ||
+        // how much memory is left decides about some errors
+        if (isCapacity || isSingleton || catchesErrors (code) ||
+            isBuiltinCall (code, "memoryUsed") ||
             (isFunctionCall (code) && code->symbol->facts.looksAround))
         {
             return true;

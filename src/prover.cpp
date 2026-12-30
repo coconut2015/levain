@@ -1782,7 +1782,14 @@ namespace levain
                      handler = handler->next)
                 {
                     m_state = before;
-                    forget (findChangesBeforeException (node->firstChild));
+                    if (catchesErrors (handler))
+                    {
+                        forget (node->firstChild); // an error can come from anywhere
+                    }
+                    else
+                    {
+                        forget (findChangesBeforeException (node->firstChild));
+                    }
                     if (handler->symbol != nullptr)
                     {
                         m_state.values[handler->symbol] =
@@ -3942,7 +3949,12 @@ namespace levain
                         return found;
                     }
                 }
-                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                const Node* first = node->firstChild;
+                if (keepsErrors (node))
+                {
+                    first = first->next; // the errors of the block stay in it
+                }
+                for (const Node* child = first; child != nullptr; child = child->next)
                 {
                     std::string found = findError (child);
                     if (!found.empty ())

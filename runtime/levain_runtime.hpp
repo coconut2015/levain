@@ -39,6 +39,7 @@
 #include <mutex>
 #include <new>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <type_traits>
 #include <utility>
@@ -71,12 +72,16 @@ namespace lv
     // Errors
     ////////////////////////////////////////////////////////////////////////////
 
-    /** Unwinds the task after an error. No Levain code can catch it. */
+    /** Unwinds the task after an error, up to a 'catch' for errors or to the end of the program. */
     struct Unwind
     {
+        const char* message = "";
+        std::string detail = {}; // comes after the message, if there is one
+        const char* file = "";
+        int line = 0;
     };
 
-    /** Whether an error is only an answer, and not worth a message. */
+    /** Whether somebody catches the errors, so that they are only an answer or get a message. */
     inline bool&
     isQuiet ()
     {
@@ -84,21 +89,49 @@ namespace lv
         return quiet;
     }
 
+    /** Lets the errors of a block write nothing, since somebody catches them. */
+    class QuietScope
+    {
+    public:
+        QuietScope ()
+            : m_before (isQuiet ())
+        {
+            isQuiet () = true;
+        }
+
+        QuietScope (const QuietScope&) = delete;
+        QuietScope& operator= (const QuietScope&) = delete;
+
+        ~QuietScope ()
+        {
+            isQuiet () = m_before;
+        }
+
+    private:
+        bool m_before;
+    };
+
+    [[noreturn]] inline void
+    unwind (Place line, const char* message, std::string detail)
+    {
+        if (!isQuiet ())
+        {
+            std::fflush (stdout);
+            std::fprintf (stderr, "%s:%d: error: %s", line.getFile (), line.line, message);
+            if (!detail.empty ())
+            {
+                std::fputs (": ", stderr);
+                std::fwrite (detail.data (), 1, detail.size (), stderr);
+            }
+            std::fputc ('\n', stderr);
+        }
+        throw Unwind{message, std::move (detail), line.getFile (), line.line};
+    }
+
     [[noreturn]] inline void
     error (Place line, const char* message, const char* detail = nullptr)
     {
-        if (isQuiet ())
-        {
-            throw Unwind ();
-        }
-        std::fflush (stdout);
-        std::fprintf (stderr, "%s:%d: error: %s", line.getFile (), line.line, message);
-        if (detail != nullptr)
-        {
-            std::fprintf (stderr, ": %s", detail);
-        }
-        std::fputc ('\n', stderr);
-        throw Unwind ();
+        unwind (line, message, detail == nullptr ? std::string () : std::string (detail));
     }
 
     inline void
@@ -2072,19 +2105,16 @@ namespace lv
     bool
     holds (Check check)
     {
-        bool before = isQuiet ();
-        isQuiet () = true;
-        bool result = true;
+        QuietScope quiet;
         try
         {
             check ();
         }
         catch (const Unwind&)
         {
-            result = false;
+            return false;
         }
-        isQuiet () = before;
-        return result;
+        return true;
     }
 
     /**
@@ -2151,21 +2181,21 @@ namespace lv
         return value;
     }
 
-    /** Writes a character in UTF-8. */
+    /** Adds a character in UTF-8. */
     inline void
-    writeCharacter (char32_t c, std::FILE* file)
+    addCharacter (std::string& text, char32_t c)
     {
         if (c < 0x80)
         {
-            std::fputc (int (c), file);
+            text += char (c);
             return;
         }
         int more = c < 0x800 ? 1 : c < 0x10000 ? 2 : 3; // the bytes after the first
-        std::fputc (int ((0xff00 >> (more + 1) & 0xff) | c >> (6 * more)), file);
+        text += char ((0xff00 >> (more + 1) & 0xff) | c >> (6 * more));
         while (more > 0)
         {
             --more;
-            std::fputc (int (0x80 | (c >> (6 * more) & 0x3f)), file);
+            text += char (0x80 | (c >> (6 * more) & 0x3f));
         }
     }
 
@@ -2179,7 +2209,9 @@ namespace lv
         }
         else if constexpr (std::is_same<T, char32_t>::value)
         {
-            writeCharacter (value, stdout);
+            std::string text;
+            addCharacter (text, value);
+            std::fwrite (text.data (), 1, text.size (), stdout);
         }
         else if constexpr (std::is_same<T, Str>::value)
         {
@@ -2199,103 +2231,128 @@ namespace lv
         }
     }
 
-    /** Writes a value so that no other one looks the same, but for the kinds of NaN. */
+    /** A value, written so that no other one looks the same, but for the kinds of NaN. */
     template <class T>
-    void
-    writeExactly (const T& value)
+    std::string
+    describe (const T& value)
     {
+        std::string text;
         if constexpr (std::is_same<T, Str>::value)
         {
-            std::fputc ('"', stderr);
+            text += '"';
             for (std::size_t i = 0; i < std::size_t (value.size ()); ++i)
             {
                 unsigned char c = (unsigned char)value.data ()[i];
                 if (c == '\n')
                 {
-                    std::fputs ("\\n", stderr);
+                    text += "\\n";
                 }
                 else if (c == '"' || c == '\\')
                 {
-                    std::fprintf (stderr, "\\%c", c);
+                    text += '\\';
+                    text += char (c);
                 }
                 else if (c < 32 || c == 127)
                 {
-                    std::fprintf (stderr, "\\x%02x", c);
+                    char number[8];
+                    std::snprintf (number, sizeof (number), "\\x%02x", c);
+                    text += number;
                 }
                 else
                 {
-                    std::fputc (c, stderr);
+                    text += char (c);
                 }
             }
-            std::fputc ('"', stderr);
+            text += '"';
         }
         else if constexpr (std::is_same<T, bool>::value)
         {
-            std::fputs (value ? "true" : "false", stderr);
+            text = value ? "true" : "false";
         }
         else if constexpr (std::is_same<T, char32_t>::value)
         {
             if (value == '\n')
             {
-                std::fputs ("'\\n'", stderr);
+                text = "'\\n'";
             }
             else if (value < 32 || value == 127)
             {
-                std::fprintf (stderr, "char (%u)", unsigned (value));
+                text = "char (" + std::to_string (unsigned (value)) + ")";
             }
             else
             {
-                std::fputs (value == '\'' || value == '\\' ? "'\\" : "'", stderr);
-                writeCharacter (value, stderr);
-                std::fputc ('\'', stderr);
+                text = value == '\'' || value == '\\' ? "'\\" : "'";
+                addCharacter (text, value);
+                text += '\'';
             }
         }
         else if constexpr (IsFloat<T>::value)
         {
             // the shortest number that is the same again; 17 digits always are
             double number = double (value);
-            char text[64];
-            for (int digits = 6; digits <= 17; ++digits)
+            char digits[64];
+            for (int count = 6; count <= 17; ++count)
             {
-                std::snprintf (text, sizeof (text), "%.*g", digits, number);
-                if (std::strtod (text, nullptr) == number)
+                std::snprintf (digits, sizeof (digits), "%.*g", count, number);
+                if (std::strtod (digits, nullptr) == number)
                 {
                     break;
                 }
             }
-            std::fputs (text, stderr);
+            text = digits;
         }
         else if constexpr (std::is_signed<T>::value)
         {
-            std::fprintf (stderr, "%lld", (long long)value);
+            text = std::to_string ((long long)value);
         }
         else
         {
-            std::fprintf (stderr, "%llu", (unsigned long long)value);
+            text = std::to_string ((unsigned long long)value);
         }
+        return text;
     }
 
-    /** Checks a comparison, and writes both values if it is wrong. */
+    /** Checks a comparison, and tells both values if it is wrong. */
     template <class Left, class Right>
     void
     check (bool condition, const Left& left, const Right& right, Place line, const char* contract)
     {
         if (!condition)
         {
-            if (isQuiet ())
-            {
-                throw Unwind ();
-            }
-            std::fflush (stdout);
-            std::fprintf (stderr,
-                          "%s:%d: error: this does not hold: %s\n    left:  ", line.getFile (),
-                          line.line, contract);
-            writeExactly (left);
-            std::fputs ("\n    right: ", stderr);
-            writeExactly (right);
-            std::fputc ('\n', stderr);
-            throw Unwind ();
+            unwind (line, "this does not hold",
+                    std::string (contract) + "\n    left:  " + describe (left) +
+                        "\n    right: " + describe (right));
         }
+    }
+
+    /**
+     * What an error says, for the one who catches it. If there is no memory left for all of it, it
+     * is only what fits every error of this kind.
+     */
+    inline Str
+    messageOf (const Unwind& error, Context& context)
+    {
+        Str message (error.message, std::strlen (error.message));
+        if (error.detail.empty ())
+        {
+            return message;
+        }
+        QuietScope quiet;
+        try
+        {
+            std::string detail = ": " + error.detail;
+            return join (context, message, Str (detail.data (), detail.size ()), 0);
+        }
+        catch (const Unwind&)
+        {
+            return message;
+        }
+    }
+
+    inline Str
+    fileOf (const Unwind& error)
+    {
+        return Str (error.file, std::strlen (error.file));
     }
 
     inline bool

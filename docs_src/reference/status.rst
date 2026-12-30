@@ -13,8 +13,8 @@ one.
 
 - A module can use others by their path or from Git, but not as a compiled library.
 - ``levain query`` does not know which tests reach a place; ``levain test --covers`` does.
-- Going over the limit of a context is an error. It is meant to be an exception that
-  can be caught.
+- Going over the limit of a context is an error like all others. It is meant to be an exception,
+  so that a program can tell it apart.
 - An element of an array can only change through a variable or a field,
   as in ``values[i].name = x`` and ``this.values[i] = x``, and not when it holds arrays itself, unless its class
   has ``virtual`` functions.
