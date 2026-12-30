@@ -5,8 +5,9 @@
 set -e
 
 levain=$1
-work=$(mktemp -d)
-trap 'chmod -R u+w "$work"; rm -rf "$work"' EXIT
+work="$(mktemp -d)/with space"
+mkdir "$work"
+trap 'chmod -R u+w "$work"; rm -rf "$(dirname "$work")"' EXIT
 real=${LEVAIN_Z3:-z3}
 
 fail ()
@@ -29,7 +30,7 @@ exec $real "\$@"
 E2
 chmod +x "$work/solver"
 echo "one" > "$work/version"
-export LEVAIN_Z3="$work/solver"
+export LEVAIN_Z3="'$work/solver'"
 
 # asks <count> <what happened>: the check has to ask about so many classes
 asks ()
@@ -150,7 +151,23 @@ says "src/Other.lev:"
 asks 0 "the same mistake"
 says "src/Other.lev:"
 "$levain" check --strict > "$work/output" 2>&1 && fail "it is not proved"
+# whoever changes the answer in the file does not change what is true
+if command -v sqlite3 > "$work/output"
+then
+    sqlite3 build/levain.db "UPDATE proofs SET answer = replace (answer, 'unproved ', 'proved')"
+    sqlite3 build/levain.db "UPDATE proofs SET answer = 'proved' || char (10)"
+    "$levain" check --strict > "$work/output" 2>&1 && fail "this is still not proved"
+    says "src/Other.lev:"
+    # the answers of two questions change places
+    sqlite3 build/levain.db "UPDATE proofs SET (answer, hash) = (SELECT answer, hash FROM proofs p
+        WHERE p.question != proofs.question AND p.answer LIKE 'proved%' LIMIT 1)"
+    "$levain" check --strict > "$work/output" 2>&1 && fail "this is still not proved"
+    says "src/Other.lev:"
+else
+    echo "sqlite3 is not here, so damaged databases are not tested"
+fi
 change Other "return n + 9223372036854775807" "return n + 1"
+"$levain" check > "$work/output" 2>&1 || fail "there is no mistake"
 
 echo "two" > "$work/version"
 asks 4 "another version of the solver"
@@ -162,6 +179,9 @@ then
     asks 4 "damaged answers"
     sqlite3 build/levain.db "UPDATE proofs SET answer = ''"
     asks 4 "no answers"
+    sqlite3 build/levain.db "DROP TABLE proofs"
+    asks 4 "no table"
+    asks 0 "the table is there again"
     # what nobody used for long goes away, and what is used stays
     sqlite3 build/levain.db "UPDATE proofs SET lastDay = lastDay - 31"
     asks 0 "old answers that are used"
@@ -205,8 +225,41 @@ do
 done
 asks 0 "after many at once"
 
-# a program in one file has no place to keep anything
+# a solver that says something else is not believed
+# answers <text for printf> <message>
+answers ()
+{
+    cat > "$work/liar" <<E2
+#!/bin/sh
+[ "\$1" = "--version" ] || printf '$1'
+E2
+    chmod +x "$work/liar"
+    LEVAIN_Z3="'$work/liar'" "$levain" check one.lev > "$work/output" 2>&1 &&
+        fail "'$1' is no answer"
+    says "$2"
+}
 cd "$work"
+cat > one.lev <<'E2'
+class One
+{
+    static const int64 next (const int64 n)
+    {
+        return n + 1
+    }
+}
+E2
+answers '#\n@\nunsat\nsat\n' "something unexpected: sat"
+answers '#\n@\nunsat\nunsat\n' "something unexpected: unsat"
+answers '#\n@\n' "did not answer all questions"
+answers '#\n' "did not answer all questions"
+answers '#\n@\nunsat\n@\nunsat\n' "did not answer all questions"
+answers '#\n@\nunsat\n#\n@\nunsat\n' "something unexpected: #"
+answers '#\n@\n(error "x")\nunsat\n' "reports a mistake"
+answers '#\n@\nunsat\n(error "x")\n' "reports a mistake"
+answers 'unsat\n' "does not understand"
+answers '' "did not answer all questions"
+
+# a program in one file has no place to keep anything
 cat > one.lev <<'E2'
 class One
 {

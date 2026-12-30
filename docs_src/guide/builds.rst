@@ -48,9 +48,11 @@ Proofs are kept too, for every command and both kinds of builds, in ``build/leva
 - The questions about the functions of a class are asked again only if they are different. That is so if
   one of these functions changes, or the contract of a function that they call, or the fields of a class that
   they use. A comment proves nothing again, and neither does a change back to what was there before.
-- Another version of Z3 proves everything again.
+- With another version of Z3, everything is proved again. Only ``levain query`` does not start Z3 to find that out,
+  so run ``levain check`` after installing one.
 - What cannot be proved is kept as well, so the same mistake is reported at once.
-- Each question has a limit of steps and not of time, so a slow computer proves the same as a fast one.
+- Each question has a limit of steps, so a slow computer proves the same as a fast one. There is a limit of a
+  minute too, for the rare steps that take long, and a question that ends that way is asked again.
 - Proofs that nobody used for 30 days go away.
 
 A program that is a single file keeps nothing.

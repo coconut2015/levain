@@ -1,0 +1,47 @@
+// Nothing that is known in one class helps in another one, although the names are the same.
+
+class First
+{
+    static const int64 next (const int64 n)
+        requires n < 10
+        requires n >= 0
+    {
+        const String name = "ab"
+        check (name.byteLength == 2)
+        return n + 1
+    }
+}
+
+class Second
+{
+    static const int64 next (const int64 n)
+    {
+        return n + 1
+    }
+
+    static void look ()
+    {
+        const String name = "abc"
+        check (name.byteLength == 2)
+    }
+
+    static const int64 last (const int64[] a)
+        requires a.length > 0
+    {
+        return a[a.length - 1]
+    }
+
+    static const int64 first (const int64[] a)
+    {
+        return a[0]
+    }
+
+    static void main ()
+    {
+        print (First.next (1))
+        print (Second.next (1))
+        Second.look ()
+        print (Second.last ([1]))
+        print (Second.first ([1]))
+    }
+}

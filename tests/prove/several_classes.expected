@@ -1,0 +1,4 @@
+several_classes.lev:19:18: note: not proved: the result of '+' fits into int64
+several_classes.lev:25:9: note: not proved: this 'check' holds
+several_classes.lev:36:16: note: not proved: there is such an element
+several_classes.lev: proved 7 of 10 checks; the program makes the other 3 when it runs
