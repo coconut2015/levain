@@ -253,29 +253,55 @@ For a container, what a function promises decides, and one class can have severa
 - `@test (errors: IndexError)` expects this kind, and `errors: true` any. What counts is the error that leaves the test
   in the end. If a `finally` or a `close ()` has another one, it is that one, as for a `catch`.
 
-## Backtraces
+## Backtraces and logs
 
-**Proposed.** The file and the line say where something went wrong, and not how the program got there.
+**Proposed.** The file and the line say where something went wrong, and not how the program got there. Whoever runs a
+service finds its problems in the logs, so that is where the way has to be.
 
-| | Debug build | Release build |
-|---|---|---|
-| Error | all calls, with function, file and line | the addresses of the last 32 calls, printed as function names where these are known |
-| Exception | all calls, up to the `throw` | only the file and the line of the `throw` |
+**A setting decides who gets a trace, in each build.** Nothing has to be compiled again:
 
-- **An error is a mistake, so the way to it is what somebody needs**, and a service has its mistakes in release builds. The
-  addresses go into a list of a fixed size in the error itself. So it works when memory is used up too. Names and lines are
-  only looked up when somebody prints them.
-- **An exception is expected, and can come often.** Collecting the calls each time would make `throw` slow. In a debug build
-  that matters less. Without a trace, `levain query exceptions` shows all ways that it can take.
-- **A program can print a trace, and not read it.** A release build leaves out calls that it has built into others. If a
-  trace were a text, a program could do different things in the two builds, and that must never be. So there is
-  `error.printTrace ()`, which writes to the error output, and no field.
+| `LEVAIN_TRACE` | Who gets a trace |
+|---|---|
+| `off` | nobody |
+| `errors` | each error. This is the default of a release build |
+| `all` | each error and each exception. This is the default of a debug build |
+| `errors,bank:BankException` | each error, and the exceptions of this class with all that inherit from it |
+
+- The environment variable is read when the program starts. The logging of the module `system` can change the setting while
+  the program runs, so a service can offer that to those who run it.
+- **An error is a mistake, so the way to it is on by default.** An exception is expected and can come often. If the setting
+  does not name it, a `throw` costs one look at the setting more than today.
+- A trace is a list of the last 32 addresses, of a fixed size, in the error or exception itself. So it works when memory is
+  used up too. Names and lines are only looked up when it is written.
+- **A debug build shows more:** all functions, with file and line. A release build leaves out calls that it has built into
+  others, and has lines only if it was built with them.
+
+**The program can write a trace, and not read it:**
+
+```
+catch (const Error error)
+{
+    Log.error ("request failed", error)
+    return "failed"
+}
+```
+
+- `Log` is the logging of the standard library, which is not designed yet. It writes the message, the file, the line and the
+  trace, wherever the logs go. It takes an exception in the same way. Only the module `system` can turn a trace into text,
+  and a library with its own logs hands the error on to it.
+- `error.printTrace ()` writes to the error output, also without any logging.
+- **There is no field and no text with the trace.** It depends on the build and the setting. If a program could decide
+  something with it, it would do different things in the two builds, and that must never be.
 - An error or exception that nobody catches prints its trace by itself, after the message.
 - An error that nobody can read, as with `catch (const Error)`, collects nothing.
 - Through `get ()` of a task, the trace stays the one of the task. For an error, the place where the task was started comes
-  after it.
+  after it. An exception that goes through a compiled library keeps its trace too.
 
-The message stays as it is. The trace is printed apart from it, and tests do not compare it.
+**What a `catch` hides from the logs is a question for people.** An error that is caught prints nothing by itself, since
+the program has taken care of it. `levain query exceptions` marks each `catch` for errors that does not hand its error
+to anybody.
+
+The message stays as it is. The trace is written apart from it, and tests do not compare it.
 
 ## What the compiler knows
 
@@ -379,7 +405,7 @@ these are the places to look at.
 1. `Exception` with one level and the names, in place of `@exception`
 2. Several levels, `catch` by a base class, and `throw` of a caught object
 3. The kinds of errors
-4. Backtraces
+4. Backtraces, and the setting for them. Writing them to logs comes with the logging of the standard library
 
 Then `ways-out.md`, and the threads.
 
@@ -394,5 +420,5 @@ Then `ways-out.md`, and the threads.
 7. **Code in `system` names the kind at a `requires` or a `check`**, with `errors IndexError`. That libraries in Levain
    can make errors is decided. The form is recommended, and so is that only `system` can do it, and only for
    `IndexError` and `ArithmeticError`.
-8. **Backtraces**: for errors in each build, and for exceptions only in debug builds. A program can print one, and not read
-   it. Recommended.
+8. **Backtraces**: a setting says who gets one, in each build. By default it is errors in a release build, and
+   exceptions too in a debug build. A program can write one to its logs, and not read it. Recommended.
