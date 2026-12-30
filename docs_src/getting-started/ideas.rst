@@ -54,6 +54,26 @@ They stand on classes and functions, and also on **blocks and loops**:
 - *Planned:* inheritance is possible too, for the cases that need it, such as the
   widgets of a user interface.
 
+No private or protected
+-----------------------
+
+There is only ``public``, and it is about the module and not about the class. Without it, a name can
+be used in the whole module and nowhere else.
+
+- **Inside a module, there is nobody to hide from.** Other languages hide the fields of a class because
+  nobody can keep track of who uses them. The compiler knows every use in the module, and so does AI with
+  ``levain query``. A field can change together with all code that uses it. So how the classes of a module
+  work together is up to AI.
+- **No getters and setters just in case.** A function around a field is written if it does something, and
+  not because it may do something one day.
+- **What leaves the module is a promise.** Others come to depend on it, and they cannot be changed
+  together with it. AI can propose what is ``public``, but this is one of the decisions that people should
+  review.
+- **Rules about values belong into contracts.** Elsewhere, fields are also hidden to protect a rule, such
+  as that a balance is never negative. Hiding only makes the places fewer that can break it. A contract
+  says what the rule is, where everybody can read it: ``requires`` for who calls a function, ``ensures`` for
+  what it promises. It is proved, or checked when the program runs.
+
 No reflection
 -------------
 
