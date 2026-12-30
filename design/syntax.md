@@ -636,9 +636,9 @@ there is a default, what `isClosed ()` says, and what is closed.
     }
 ```
 
-- The fields are closed after `close ()`, also if it has an error. After an error that has left the object in the middle
-  of a change, `this.isClosed ()` is an error too, as each function but `close ()`. If something has to happen even
-  then, `close ()` looks at the fields itself, as today.
+- The fields are closed after `close ()`, also if it has an error. `this.isClosed ()` works there also after an error
+  that has left the object in the middle of a change, as `ways-out.md` proposes it. Other functions of the object do
+  not.
 - The other way round is a mistake: a class with an `isClosed ()` of its own has something else that has to be closed, and
   only its own `close ()` can do that. That is so too if it inherits a default `close ()` and adds no field that counts.
 
@@ -647,7 +647,7 @@ there is a default, what `isClosed ()` says, and what is closed.
 | Class | What the message says |
 |---|---|
 | No field counts | write `close ()` and `isClosed ()`, since the compiler cannot know what has to be closed |
-| It has a `NativeHandle` ([unsafe.md](unsafe.md)), also next to fields that count, and no `close ()` with a body that somebody wrote in the class with the handle or below it | the same, since nobody would close the handle |
+| It has a `NativeHandle` ([unsafe.md](unsafe.md)), also an inherited one, and one of the two is missing | write both, since the compiler knows nothing about the handle. In a class below, those of the class with the handle count, if they still fit |
 | It inherits a `close ()` that somebody wrote, and adds a field that counts | write `close ()`, since it replaces the one of the base class, and only a person knows what that did |
 
 A number that stands for something open, such as a port, looks like each other number. The compiler cannot warn about it,
@@ -657,10 +657,16 @@ and `NativeHandle` is there for that.
 
 - Whether others can inherit from a class is decided by the functions that somebody wrote. If they can, a function that
   the compiler writes is `virtual`, and otherwise not. So a default never makes a class one that others can inherit
-  from. What somebody wrote stays as it is. If it is not `virtual`, a class below it that adds a field that counts is a
-  mistake, as today.
-- A class that inherits a default and adds a field that counts gets new ones, which replace them and are for all fields. If
-  it adds none, it keeps what it inherits, whoever wrote it.
+  from. What somebody wrote stays as it is. So a class below it that has to replace a function which is not `virtual` is
+  a mistake, as today.
+- **Each of the two is decided by itself.** If a class adds a field that counts, a function that the compiler wrote is
+  replaced by a new one for all fields, and one that somebody wrote is not. So below a `close ()` that somebody wrote,
+  the class has to write its own, as today, and can get a new `isClosed ()`. An `isClosed ()` that somebody wrote stays,
+  as today.
+- If it adds no such field, it keeps what it inherits.
+- **In another module it works too.** The new function asks the one of the base class for the fields there, and the
+  fields of the base class are closed after those of the class below, as today. So a compiled library only tells whether
+  the compiler wrote the two, and not which fields it has.
 - **A function without a body, as in `virtual void close () = 0`, stays one.** Whoever writes it wants each class below
   to say how it is closed. So neither this class nor one below gets a default in its place, and somebody has to write
   it.
