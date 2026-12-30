@@ -2,6 +2,11 @@ import system:Exception
 
 // What inherits from 'Exception', and what can have such a name.
 
+// before the one that it inherits from
+class EarlyException : NoMoneyException
+{
+}
+
 class Poor : Exception
 {
 }
@@ -27,6 +32,14 @@ class ShapeException : Shape
 }
 
 interface SomeException
+{
+}
+
+interface Sized
+{
+}
+
+class SizedException : Sized
 {
 }
 

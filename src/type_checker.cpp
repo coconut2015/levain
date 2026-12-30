@@ -2612,16 +2612,9 @@ namespace levain
                 {
                     fail (node, "'" + base->name + "' is an enum, and nothing inherits from one");
                 }
-                if (base->isInterface)
+                if (m_stages[base] < BASE)
                 {
-                    addInterface (symbol, base, node, true);
-                    return;
-                }
-                if (base->isSingleton)
-                {
-                    fail (node, "'" + base->name +
-                                    "' is a singleton, and an object of another class would be a "
-                                    "second one, so nothing inherits from it");
+                    takeStage (base, BASE); // it can come later, and be an exception
                 }
                 if (base->isException || isAnyException (base))
                 {
@@ -2632,6 +2625,17 @@ namespace levain
                 {
                     fail (symbol->node, "only a class that inherits from 'Exception' has a name "
                                         "that ends in 'Exception'");
+                }
+                if (base->isInterface)
+                {
+                    addInterface (symbol, base, node, true);
+                    return;
+                }
+                if (base->isSingleton)
+                {
+                    fail (node, "'" + base->name +
+                                    "' is a singleton, and an object of another class would be a "
+                                    "second one, so nothing inherits from it");
                 }
                 for (const Symbol* other = base; other != nullptr; other = other->base)
                 {
