@@ -50,6 +50,7 @@ namespace levain
             SIZE [[cookcc::token_name ("a size")]],
             DURATION [[cookcc::token_name ("a time")]],
             STRING [[cookcc::token_name ("a string")]],
+            CHARACTER [[cookcc::token_name ("a character")]],
             ASM [[cookcc::token_name ("'@asm'")]],
             ASM_LINE [[cookcc::token_name ("an instruction")]],
             IMPORT [[cookcc::token_name ("'import'")]],
@@ -278,7 +279,7 @@ namespace levain
         [[cookcc::lex ("'^='", token = XOR_ASSIGN, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("'<<='", token = LEFT_ASSIGN, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("'>>='", token = RIGHT_ASSIGN, state = "INITIAL,NESTED")]]
-        [[cookcc::lex (R"("bool"|"int8"|"int16"|"int32"|"int64"|"uint8"|"uint16"|"uint32"|"uint64"|)"
+        [[cookcc::lex (R"("bool"|"char"|"int8"|"int16"|"int32"|"int64"|"uint8"|"uint16"|"uint32"|"uint64"|)"
                        R"("float16"|"bfloat16"|"float32"|"float64")", token = BASIC, state = "INITIAL,NESTED")]]
         // the letters of a name tell what it is, so that a type can stand in front of a name
         [[cookcc::lex (R"([a-z][a-zA-Z0-9]*)", token = NAME, state = "INITIAL,NESTED")]]
@@ -290,6 +291,7 @@ namespace levain
         [[cookcc::lex (R"([0-9]+(KB|MB|GB))", token = SIZE, state = "INITIAL,NESTED")]]
         [[cookcc::lex (R"([0-9]+(ms|s))", token = DURATION, state = "INITIAL,NESTED")]]
         [[cookcc::lex (R"(\"([^\"\\\n]|\\[^\n])*\")", token = STRING, state = "INITIAL,NESTED")]]
+        [[cookcc::lex (R"(\'([^\'\\\n]|\\[^\n])*\')", token = CHARACTER, state = "INITIAL,NESTED")]]
         Lexeme
         lexeme ()
         {
@@ -422,6 +424,10 @@ namespace levain
         badCharacter ()
         {
             Lexeme lexeme = take ();
+            if (lexeme.text == "'")
+            {
+                fail (lexeme, "this character does not end on its line");
+            }
             fail (lexeme, "unexpected character '" + std::string (lexeme.text) + "'");
         }
 
@@ -2040,6 +2046,24 @@ namespace levain
         size (Lexeme text)
         {
             return node (NodeKind::Size, text);
+        }
+
+        [[cookcc::rule (primary, "CHARACTER")]]
+        [[cookcc::rule (type_argument, "CHARACTER")]]
+        Node*
+        character (Lexeme text)
+        {
+            if (!getCharacter (text.text).has_value ())
+            {
+                std::string_view inside = text.text.substr (1, text.text.size () - 2);
+                fail (text, inside.substr (0, 3) == "\\u{"
+                                ? "there is no character with this number"
+                            : inside.substr (0, 1) == "\\"
+                                ? "a character after a '\\' is n, t, \\, ' or \", or u{...} with its number"
+                            : inside.size () == 1 && (inside[0] < 0x20 || inside[0] == 0x7f) && inside[0] >= 0 ? "write '\\t', or '\\u{...}' with the number of this character"
+                                                  : "this is not one character; a text is written with \"");
+            }
+            return node (NodeKind::Character, text);
         }
 
         [[cookcc::rule (primary, "STRING")]]

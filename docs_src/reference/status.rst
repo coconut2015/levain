@@ -8,7 +8,7 @@ What works is described in the guide. This is what does not work yet.
 one.
 
 **Not there yet:** constructors, ``Closeable``,
-critical sections, ``char`` and ``StringBuilder``, tasks, files and a standard library.
+critical sections, ``StringBuilder``, tasks, files and a standard library.
 
 **Limits of what is there:**
 

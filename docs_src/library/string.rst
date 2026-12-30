@@ -18,6 +18,12 @@ freed with the last name that has the text. See :doc:`../guide/memory`.
    * - ``text[i]``
      - One byte, a ``uint8``. It is a fault if there is no such byte.
      - no
+   * - ``text.chars ()``
+     - An iterator over the characters
+     - no
+   * - ``text.charLength ()``
+     - The number of characters. It goes through the whole text. ``"é"`` has one.
+     - no
    * - ``a == b``, ``a != b``
      - Compares the bytes
      - no
@@ -28,8 +34,8 @@ freed with the last name that has the text. See :doc:`../guide/memory`.
      - The same text in the current or the outer context
      - only if it is in another one
 
-There is no ``a + b`` for text, since an operator never allocates memory. ``a < b`` does not
-exist either yet.
+There is no ``a + b`` for text, since an operator never allocates memory. There is no ``a < b`` either, since
+the order of texts depends on upper and lower case, the locale and more.
 
 Joining
 -------
@@ -49,5 +55,17 @@ Going through the bytes
    :end-before: // [bytes end]
    :dedent: 4
 
-*Planned:* ``char``, ``text.chars ()`` to go through the characters, and ``StringBuilder``
-for a text of many parts.
+Going through the characters
+----------------------------
+
+A ``char`` is a character of Unicode, and has 32 bits. In UTF-8 it takes one to four bytes:
+
+.. literalinclude:: ../../tests/docs/strings.lev
+   :start-after: // [chars]
+   :end-before: // [chars end]
+   :dedent: 4
+
+``text.chars ()`` is only the text and a position in it. It reads one character after the other, and converts
+nothing in advance. :doc:`../guide/types` has more about ``char``.
+
+*Planned:* ``StringBuilder`` for a text of many parts.

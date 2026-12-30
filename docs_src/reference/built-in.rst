@@ -14,12 +14,14 @@ The functions of a type have pages of their own: :doc:`../library/string`,
    * - Function
      - Meaning
    * - ``print (a, b, ...)``
-     - Writes numbers, text and bools with spaces between them, and a new line
+     - Writes numbers, characters, text and bools with spaces between them, and a new line
    * - ``check (c)``
      - A fault if ``c`` is false; see :doc:`../guide/tests`
    * - ``int64 (x)``, ``float32 (x)``, ``bfloat16 (x)``, ...
      - Converts a number. It is a fault if an integer does not fit. What is after the point is
        dropped. For a floating point type, the result is rounded, and infinite if it is too large.
+   * - ``char (x)``, ``uint32 (c)``
+     - The character with a number, which is a fault if there is none, and the number of a character
    * - ``int8.truncate (x)``, ...
      - The lowest bits of an integer
    * - ``int64.wrappingAdd (a, b)``, ...

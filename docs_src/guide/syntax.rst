@@ -158,7 +158,7 @@ step. A ``for`` with ``in`` goes through an array, or through an object that is
 A comparison compares two values: write ``0 <= i and i < 10``, and not
 ``0 <= i < 10``.
 
-``switch`` is the one of C++, for integers and enums:
+``switch`` is the one of C++, for integers, characters and enums:
 
 .. literalinclude:: ../../tests/docs/enums.lev
    :start-after: // [switch]

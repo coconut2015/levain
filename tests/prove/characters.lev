@@ -1,0 +1,56 @@
+/// What is known about characters. The checks from 'guess' on are not proved.
+class Characters
+{
+    static const uint32 numberOf (const char c)
+        ensures result <= 0x10ffff
+        ensures result < 0xd800 or result > 0xdfff
+    {
+        return uint32 (c)
+    }
+
+    static const char next (const char c)
+        requires c != 'z' and uint32 (c) >= uint32 ('a') and uint32 (c) <= uint32 ('z')
+        ensures result != 'a'
+    {
+        return char (uint32 (c) + 1)
+    }
+
+    static const int64 count (const String text)
+        ensures result >= 0 and result <= text.byteLength
+    {
+        return text.charLength ()
+    }
+
+    static const char guess (const uint32 number)
+    {
+        return char (number)
+    }
+
+    static const uint8 byteOf (const char c)
+    {
+        return uint8 (c)
+    }
+
+    static const char after (const char c)
+        requires uint32 (c) < 0x10ffff
+    {
+        return char (uint32 (c) + 1)
+    }
+
+    static const bool isFirst (const String text)
+        requires text.byteLength > 0 and text[0] == 'a'
+        ensures result
+    {
+        for (const char c in text.chars ())
+        {
+            return c == 'b'
+        }
+        return true
+    }
+
+    static void main ()
+    {
+        print (Characters.numberOf ('a'), Characters.next ('a'), Characters.count ("é"))
+        print (Characters.guess (97), Characters.byteOf ('a'), Characters.after ('a'), Characters.isFirst ("ab"))
+    }
+}

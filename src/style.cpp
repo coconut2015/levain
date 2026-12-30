@@ -197,9 +197,9 @@ namespace levain
             findEnd (std::string_view line, std::size_t begin)
             {
                 std::size_t end = begin + 1;
-                if (line[begin] == '"')
+                if (line[begin] == '"' || line[begin] == '\'')
                 {
-                    while (end < line.size () && line[end] != '"')
+                    while (end < line.size () && line[end] != line[begin])
                     {
                         end += line[end] == '\\' ? 2 : 1;
                     }
@@ -240,14 +240,14 @@ namespace levain
                 }
                 return (word == ")" && !m_lastEndsHeader) || word == "]" || word == "++" ||
                        word == "--" ||
-                       word[0] == '"' || (isLetter (word[0]) && WORDS.count (word) == 0);
+                       word[0] == '"' || word[0] == '\'' || (isLetter (word[0]) && WORDS.count (word) == 0);
             }
 
             static bool
             isType (std::string_view word)
             {
                 static const std::set<std::string_view> BASIC = {
-                    "bool",   "int8",   "int16",  "int32",   "int64",  "uint8",
+                    "bool", "char",   "int8",   "int16",  "int32",   "int64",  "uint8",
                     "uint16", "uint32", "uint64", "float16", "bfloat16", "float32", "float64"};
                 if (word.empty ())
                 {

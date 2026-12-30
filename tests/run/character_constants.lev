@@ -1,0 +1,27 @@
+// A character as a number for a template, and functions that only have the names of those of a text.
+
+template <const uint8 BYTE>
+class Separator
+{
+    static const uint8 get ()
+    {
+        return BYTE
+    }
+}
+
+class Main
+{
+    static const uint8 COMMA = ','
+
+    static const int64 chars ()
+    {
+        return 1
+    }
+
+    static void main ()
+    {
+        print (Separator<COMMA>.get ())
+        print (Separator<';'>.get ())
+        print (Main.chars ())
+    }
+}

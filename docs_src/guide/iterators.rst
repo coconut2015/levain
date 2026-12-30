@@ -74,4 +74,7 @@ can change:
 - A class can be both ``Iterable`` and ``MutableIterable``. A loop without ``&`` uses the first, also for a ``const`` queue.
 - After the loop, the prover knows nothing about the elements, and nothing else about the container.
 
-*Planned:* ``text.chars ()`` for the characters of a text.
+The characters of a text
+------------------------
+
+``for (const char c in text.chars ())`` goes through a text in the same way. See :doc:`../library/string`.

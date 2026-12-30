@@ -1,0 +1,80 @@
+/// Characters, in all the places where values can be.
+class Token
+{
+    const char kind
+    char? end
+}
+
+/// The module 'system' has a class with this name too.
+class Characters
+{
+    const int64 count
+
+    const int64 chars () const
+    {
+        return this.count
+    }
+}
+
+class Main
+{
+    template <T>
+    static const bool isSame (const T left, const T right)
+        never fails
+    {
+        return left == right
+    }
+
+    /// Quotes and brackets in characters do not end anything.
+    static const int64 count (const String text, const bool (const char) isWanted)
+        never fails
+        requires text.byteLength > 0 and text[0] != '"' and text[0] != '(' // not '
+    {
+        int64 count = 0
+        @noAlloc
+        for (const char c in text.chars ())
+        {
+            if (isWanted (c))
+            {
+                count = int64.saturatingAdd (count, 1)
+            }
+        }
+        return count
+    }
+
+    static void change (char c)
+    {
+        c = c == 'a' ? 'b' : 'ß'
+    }
+
+    static void main ()
+    {
+        print (Main.count ("a) (b) \"", (const char c) => c == ')'), Main.count ("a,b,,", (const char c) => c == ','))
+        print (Main.count ("a\"b", (const char c) => c == '"' or c == '\''))
+        char last = 'a'
+        Main.change (&last)
+        Main.change (&last)
+        print (last)
+        Token token = Token (kind: '{', end: null)
+        token.end = '}'
+        print (token.kind, token.end == null)
+        char[] all = []
+        for (const char c in "zażółć".chars ())
+        {
+            all.append (c)
+        }
+        all.sort ((const char left, const char right) => uint32 (left) < uint32 (right))
+        for (const char c in all)
+        {
+            print (c)
+        }
+        char[3] three = ['a', 'b', 'c']
+        three[1] = '\t'
+        print (three[0], three[1], three[2], Main.isSame (left: 'a', right: 'b'))
+        print (char (0xd7ff), char (0xe000), uint32 ('\u{D7FF}'), uint32 (char (0x10ffff)))
+        print (uint32 ('\u{7f}'), "".charLength (), "né!".charLength ())
+        print (Characters (3).chars ())
+        const int64 number = 1114112
+        print (char (number))
+    }
+}

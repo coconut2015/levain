@@ -1,0 +1,7 @@
+characters.lev:19:9: note: not proved: this 'ensures' holds
+characters.lev:26:16: note: not proved: there is a character with this number
+characters.lev:31:16: note: not proved: the number fits into uint8
+characters.lev:37:16: note: not proved: there is a character with this number
+characters.lev:42:9: note: not proved: this 'ensures' holds
+characters.lev:54:99: note: not proved: 'Characters.isFirst' requires text.byteLength > 0 and text[0] == 'a'
+characters.lev: proved 25 of 31 checks; the program makes the other 6 when it runs

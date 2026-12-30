@@ -42,6 +42,7 @@ namespace levain
                 , m_f64 (program.getBasicType ("float64"))
                 , m_bool (program.getBasicType ("bool"))
                 , m_str (program.getBasicType ("String"))
+                , m_char (program.getBasicType ("char"))
                 , m_nothing (program.getBasicType ("nothing"))
                 , m_none (program.getBasicType ("null"))
             {
@@ -60,7 +61,7 @@ namespace levain
                       "slice",         "concat",      "memoryUsed",    "wrappingAdd",
                       "wrappingSub",   "wrappingMul", "saturatingAdd", "saturatingSub",
                       "saturatingMul", "multiplyAdd", "convert",       "fromNumber",
-                      "check"})
+                      "check",         "characterAt"})
                 {
                     m_builtins[name] = m_program.addSymbol (SymbolKind::Builtin, name, nullptr);
                 }
@@ -161,7 +162,7 @@ namespace levain
                     requireUsedImports ();
                 }
                 findUsedInterfaces ();
-                m_program.removeUnused (SYSTEM_MODULE); // 'sort' can be another function
+                m_program.keepOnly (findUsedTrees ()); // 'sort' can be another function
             }
 
         private:
@@ -194,6 +195,7 @@ namespace levain
             const Type* m_f64;
             const Type* m_bool;
             const Type* m_str;
+            const Type* m_char;
             const Type* m_nothing;
             const Type* m_none;
             /** The classes and enums of each file, by the names that it has for them. */
@@ -1611,7 +1613,8 @@ namespace levain
             static bool
             isFlexible (const Node* node)
             {
-                if (node->kind == NodeKind::Number || saysNothing (node))
+                if (node->kind == NodeKind::Number || node->kind == NodeKind::Character ||
+                    saysNothing (node))
                 {
                     return true;
                 }
@@ -2044,6 +2047,10 @@ namespace levain
                     }
                     return result; // it fits, since its type is checked
                 }
+                if (node->kind == NodeKind::Character)
+                {
+                    return *getCharacter (op);
+                }
                 if (node->kind == NodeKind::Unary && op == "-")
                 {
                     result = -compute (node->firstChild);
@@ -2112,6 +2119,46 @@ namespace levain
                 }
                 m_used.emplace (node->tree, found->second);
                 return found->second;
+            }
+
+            /** All files but those of the module 'system' that nothing needs after all. */
+            std::set<const SyntaxTree*>
+            findUsedTrees () const
+            {
+                std::set<const SyntaxTree*> used;
+                std::vector<const SyntaxTree*> open;
+                for (const SyntaxTree* tree : m_program.getTrees ())
+                {
+                    bool isCalled = std::any_of (
+                        m_program.functions.begin (), m_program.functions.end (),
+                        [&] (const Symbol* function) { return function->node->tree == tree; });
+                    bool isCharacters =
+                        tree->getName () == std::string (SYSTEM_MODULE) + ":Characters";
+                    bool isArrays = tree->getName () == std::string (SYSTEM_MODULE) + ":Arrays";
+                    if (tree->getModule () != SYSTEM_MODULE || (isArrays && isCalled) ||
+                        (isCharacters && m_usesCharacters))
+                    {
+                        open.push_back (tree);
+                    }
+                }
+                while (!open.empty ())
+                {
+                    const SyntaxTree* tree = open.back ();
+                    open.pop_back ();
+                    if (!used.insert (tree).second)
+                    {
+                        continue;
+                    }
+                    for (const Node* node = tree->getRoot ()->firstChild;
+                         node != nullptr && node->kind == NodeKind::Import; node = node->next)
+                    {
+                        if (node->symbol != nullptr)
+                        {
+                            open.push_back (node->symbol->node->tree);
+                        }
+                    }
+                }
+                return used;
             }
 
             /** What to import so that a file knows a name, for a message. */
@@ -3505,10 +3552,10 @@ namespace levain
                 const Type* type = resolveType (typeNode);
                 if (!type->is (TypeKind::Int) && !type->is (TypeKind::Float) &&
                     !type->is (TypeKind::Bool) && !type->is (TypeKind::Str) &&
-                    !type->is (TypeKind::Enum))
+                    !type->is (TypeKind::Enum) && type != m_char)
                 {
-                    fail (typeNode, "a constant is a number, a bool, a String or the value of an "
-                                    "enum");
+                    fail (typeNode, "a constant is a number, a bool, a char, a String or the value "
+                                    "of an enum");
                 }
                 Node* value = typeNode->next;
                 requireConstant (value);
@@ -4676,10 +4723,10 @@ namespace levain
             {
                 Node* value = node->firstChild;
                 const Type* type = infer (value, nullptr);
-                if (!type->is (TypeKind::Int) && !type->is (TypeKind::Enum))
+                if (!type->is (TypeKind::Int) && !type->is (TypeKind::Enum) && type != m_char)
                 {
-                    fail (value,
-                          "'switch' works for integers and enums, and this is " + type->name);
+                    fail (value, "'switch' works for integers, characters and enums, and this is " +
+                                     type->name);
                 }
                 std::set<std::string> numbers;
                 bool ends = false;
@@ -5667,6 +5714,8 @@ namespace levain
                 {
                     case NodeKind::Number:
                         return inferNumber (node, hint, false);
+                    case NodeKind::Character:
+                        return inferCharacter (node, hint);
                     case NodeKind::String:
                         return m_str;
                     case NodeKind::True:
@@ -5716,7 +5765,7 @@ namespace levain
             static bool
             isLiteral (const Node* node)
             {
-                if (node->kind == NodeKind::Number)
+                if (node->kind == NodeKind::Number || node->kind == NodeKind::Character)
                 {
                     return true;
                 }
@@ -5734,6 +5783,23 @@ namespace levain
                 }
                 return node->kind == NodeKind::Binary && isLiteral (node->firstChild) &&
                        isLiteral (node->lastChild);
+            }
+
+            /** Where a byte is expected, a character is one, if it has only one in UTF-8. */
+            const Type*
+            inferCharacter (const Node* node, const Type* hint)
+            {
+                if (hint == nullptr || !hint->is (TypeKind::Int) || hint->isSigned ||
+                    hint->bits != 8)
+                {
+                    return m_char;
+                }
+                if (*getCharacter (node->lexeme.text) >= 0x80)
+                {
+                    fail (node, std::string (node->lexeme.text) +
+                                    " has several bytes in UTF-8, so it does not fit into uint8");
+                }
+                return hint;
             }
 
             const Type*
@@ -6179,9 +6245,15 @@ namespace levain
             {
                 bool isOrder = op != "==" && op != "!=";
                 bool isNumber = type->is (TypeKind::Int) || type->is (TypeKind::Float);
-                if (!isNumber &&
-                    (isOrder || (type != m_bool && type != m_str && !type->is (TypeKind::Enum))))
+                if (!isNumber && (isOrder || (type != m_bool && type != m_str && type != m_char &&
+                                              !type->is (TypeKind::Enum))))
                 {
+                    if (isOrder && type == m_char)
+                    {
+                        fail (place, "'" + std::string (op) +
+                                         "' is only for numbers; 'uint32 (...)' is the number of a "
+                                         "character");
+                    }
                     fail (place, "'" + std::string (op) + "' does not work for " + type->name);
                 }
             }
@@ -6337,7 +6409,8 @@ namespace levain
                 Symbol* found = getClass (basic);
                 if (basic != nullptr && found == nullptr)
                 {
-                    if (!basic->is (TypeKind::Int) && !basic->is (TypeKind::Float))
+                    if (!basic->is (TypeKind::Int) && !basic->is (TypeKind::Float) &&
+                        basic != m_char)
                     {
                         fail (callee, "nothing converts to " + name);
                     }
@@ -6543,6 +6616,18 @@ namespace levain
                     requireNoMarks (node);
                     return isSearch ? inferSearch (node) : inferArrayChange (node, name);
                 }
+                if (type == m_str && name == "characterAt" &&
+                    node->tree->getName () == std::string (SYSTEM_MODULE) + ":Characters")
+                {
+                    setCallee (node, m_builtins[name], object);
+                    requireNoMarks (node);
+                    expect (node->lastChild, m_i64);
+                    return m_char;
+                }
+                if (type == m_str && isSystemTextFunction (name))
+                {
+                    return inferTextCall (node, name);
+                }
                 Symbol* function = nullptr;
                 if (type->is (TypeKind::Class))
                 {
@@ -6572,6 +6657,26 @@ namespace levain
             }
 
             /** Calls a function of system:Arrays for an array, as in 'values.sort (less)'. */
+            bool m_usesCharacters = false;
+
+            /** Calls a function of the module 'system' for a text, as in text.chars (). */
+            const Type*
+            inferTextCall (Node* node, const std::string& name)
+            {
+                Node* callee = node->firstChild;
+                Node* text = callee->firstChild;
+                Symbol* function =
+                    m_fullNames.at (std::string (SYSTEM_MODULE) + ":Characters")->members.at (name);
+                requireCount (node, name, countChildren (node) - 1, 0);
+                m_usesCharacters = true;
+                text->next = nullptr;
+                callee->next = text;
+                node->lastChild = text;
+                setCallee (node, function);
+                checkArguments (node, function->parameters, true);
+                return function->type;
+            }
+
             const Type*
             inferSystemCall (Node* node, const std::string& name)
             {
@@ -6649,6 +6754,16 @@ namespace levain
                                             "' has no numbers; '.index' is the "
                                             "position of a value");
                     }
+                    return type;
+                }
+                if (type == m_char && !from->is (TypeKind::Int))
+                {
+                    fail (argument,
+                          "only the number of a character converts to char, and this is " +
+                              from->name);
+                }
+                if (from == m_char && type->is (TypeKind::Int))
+                {
                     return type;
                 }
                 if (!from->is (TypeKind::Int) && !from->is (TypeKind::Float))
@@ -7277,7 +7392,7 @@ namespace levain
                     }
                     const Type* type = infer (child, nullptr);
                     if (!type->is (TypeKind::Int) && !type->is (TypeKind::Float) &&
-                        type != m_bool && type != m_str)
+                        type != m_bool && type != m_char && type != m_str)
                     {
                         fail (child, "'print' cannot write " + type->name +
                                          (type->is (TypeKind::Enum)

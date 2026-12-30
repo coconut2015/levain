@@ -15,6 +15,8 @@ Types and Values
      - Floating point numbers
    * - ``bool``
      - ``true`` and ``false``
+   * - ``char``
+     - A character of Unicode, such as ``'A'`` and ``'é'``
    * - ``String``
      - Text that never changes. ``text.byteLength`` is its length in UTF-8, and
        ``text[i]`` one of its bytes, a ``uint8``.
@@ -51,6 +53,20 @@ memory, but are slower than ``float32``, so long calculations are better done in
 A literal takes the type that is needed. Without one it is an ``int64``, or a
 ``float64`` if it has a point.
 
+Characters
+----------
+
+A ``char`` is written with single quotes. ``'\n'``, ``'\t'``, ``'\''`` and ``'\\'`` need a backslash, and
+``'\u{e9}'`` is the character with that number, an ``é``.
+
+- **It is not a number.** ``uint32 (c)`` is its number, and ``char (x)`` is the character with a number. That is a fault
+  if there is none, as for the halves of a pair in UTF-16.
+- ``==`` and ``!=`` compare two of them, and ``switch`` works too. ``<`` is only for numbers, as in
+  ``uint32 (left) < uint32 (right)``.
+- ``'A'`` is also a ``uint8`` where one is expected, as in ``text[0] == 'A'``. That does not work for ``'é'``, which has two
+  bytes in UTF-8.
+- What a reader sees as one letter can be several characters, such as an ``e`` with an accent after it.
+
 Bits
 ----
 
@@ -82,7 +98,7 @@ is mostly for contracts, which are a single expression:
    :end-before: // [larger end]
    :dedent: 4
 
-Both sides have the same type: a number, a ``bool``, an enum or a text, or one of these that can be
+Both sides have the same type: a number, a ``bool``, a ``char``, an enum or a text, or one of these that can be
 ``null``. There is no ``?:`` inside of another one.
 
 Enums

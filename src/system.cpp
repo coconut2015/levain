@@ -22,15 +22,15 @@ namespace levain
     namespace
     {
         bool
-        callsArrays (const Node* node)
+        calls (const Node* node, bool (*isFunction) (std::string_view))
         {
-            if (node->kind == NodeKind::Member && isSystemArrayFunction (node->lexeme.text))
+            if (node->kind == NodeKind::Member && isFunction (node->lexeme.text))
             {
                 return true; // it can still be a function of a class with the same name
             }
             for (const Node* child = node->firstChild; child != nullptr; child = child->next)
             {
-                if (callsArrays (child))
+                if (calls (child, isFunction))
                 {
                     return true;
                 }
@@ -55,9 +55,13 @@ namespace levain
     getSystemClasses (const SyntaxTree& tree)
     {
         std::vector<std::string> names;
-        if (callsArrays (tree.getRoot ()))
+        if (calls (tree.getRoot (), isSystemArrayFunction))
         {
             names.push_back ("Arrays");
+        }
+        if (calls (tree.getRoot (), isSystemTextFunction))
+        {
+            names.push_back ("Characters");
         }
         std::string start = std::string (SYSTEM_MODULE) + ":";
         for (const Node* node = tree.getRoot ()->firstChild;
@@ -77,5 +81,11 @@ namespace levain
     isSystemArrayFunction (std::string_view name)
     {
         return name == "sort" || name == "removeIf" || name == "binarySearch";
+    }
+
+    bool
+    isSystemTextFunction (std::string_view name)
+    {
+        return name == "chars" || name == "charLength";
     }
 }
