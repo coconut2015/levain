@@ -1,0 +1,23 @@
+/// Mistakes with the functions of arrays that take a lambda.
+class Main
+{
+    static void main ()
+    {
+        const int64[] fixed = [2, 1]
+        fixed.sort ((const int64 a, const int64 b) => a < b)
+        int64[] values = [2, 1]
+        values.sort ((const int32 a, const int32 b) => a < b)
+        values.sort ((const int64 a) => a < 1)
+        values.sort ()
+        values.sort (order: (const int64 a, const int64 b) => a < b)
+        values.sort (5)
+        values.removeIf ((const int64 a) => a == values[0])
+        int64[2] pair = [1, 2]
+        pair.removeIf ((const int64 a) => a == 1)
+        print (values.binarySearch ("a", (const int64 a, const int64 b) => a < b))
+        [2, 1].sort ((const int64 a, const int64 b) => a < b)
+        const int64 nothing = values.sort ((const int64 a, const int64 b) => a < b)
+        const String text = "a"
+        text.sort ((const int64 a, const int64 b) => a < b)
+    }
+}

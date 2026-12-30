@@ -17,6 +17,7 @@
 
 #include "node.hpp"
 #include "syntax_tree.hpp"
+#include "system.hpp"
 
 #include <cstdint>
 #include <deque>
@@ -352,7 +353,7 @@ namespace levain
         std::set<std::string>
         getNeededModules () const
         {
-            std::set<std::string> needed;
+            std::set<std::string> needed{SYSTEM_MODULE}; // if there is something of it
             std::vector<std::string> open{m_module};
             while (!open.empty ())
             {
@@ -381,6 +382,9 @@ namespace levain
 
         /** The text of a lambda in one line. */
         static std::string getLambdaText (const Symbol* lambda);
+
+        /** Leaves out a file, if nothing that the program does comes from it. */
+        void removeUnused (const std::string& module);
 
         /** Constants in the order of the source. */
         std::vector<Symbol*> constants;

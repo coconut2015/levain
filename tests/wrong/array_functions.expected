@@ -19,7 +19,7 @@ array_functions.lev:33:31: error: this copies an object, so write 'copy (...)'
 array_functions.lev:35:24: error: this copies an object, so write 'copy (...)'
 array_functions.lev:38:13: error: 'values' cannot change in a loop over it
 array_functions.lev:40:16: error: this cannot change
-array_functions.lev:41:16: error: 'int64[]' has no function named 'sort'
+array_functions.lev:41:16: error: 'sort' takes 1 argument, not 0
 array_functions.lev:50:44: error: this value is released at the end of its context, before 'names'; use 'promote' to keep it
 array_functions.lev:51:31: error: this value is released at the end of its context, before 'names'; use 'promote' to keep it
 array_functions.lev:52:45: error: this value is released at the end of its context, before 'names'; use 'promote' to keep it

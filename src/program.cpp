@@ -16,6 +16,7 @@
 #include "program.hpp"
 
 #include "../runtime/levain_float.hpp"
+#include "system.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -151,11 +152,38 @@ namespace levain
         return name;
     }
 
+    void
+    Program::removeUnused (const std::string& module)
+    {
+        auto isOf = [&] (const Symbol* symbol)
+        {
+            return symbol->node->tree->getModule () == module;
+        };
+        if (std::any_of (functions.begin (), functions.end (), isOf))
+        {
+            return;
+        }
+        for (std::vector<Symbol*>* symbols : {&classes, &templates})
+        {
+            symbols->erase (std::remove_if (symbols->begin (), symbols->end (), isOf),
+                            symbols->end ());
+        }
+        m_trees.erase (std::remove_if (m_trees.begin (), m_trees.end (),
+                                       [&] (const SyntaxTree* tree)
+                                       { return tree->getModule () == module; }),
+                       m_trees.end ());
+    }
+
     std::string
     Program::getPlace (const Node* node) const
     {
         std::string line = std::to_string (node->lexeme.line);
-        return m_trees.size () == 1 ? "line " + line : node->tree->getPath () + ":" + line;
+        std::size_t count = 0; // of the files that somebody wrote for this program
+        for (const SyntaxTree* tree : m_trees)
+        {
+            count += tree->getModule () != SYSTEM_MODULE ? 1 : 0;
+        }
+        return count == 1 ? "line " + line : node->tree->getPath () + ":" + line;
     }
 
     std::string

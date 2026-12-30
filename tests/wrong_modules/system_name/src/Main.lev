@@ -1,0 +1,8 @@
+/// The name of this module belongs to Levain.
+class Main
+{
+    static void main ()
+    {
+        print (1)
+    }
+}

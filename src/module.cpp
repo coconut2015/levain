@@ -15,6 +15,8 @@
  */
 #include "module.hpp"
 
+#include "system.hpp"
+
 #include <algorithm>
 #include <cctype>
 #include <fstream>
@@ -170,6 +172,11 @@ namespace levain
                             "'" + m_module.name +
                                 "' is not a name of a module; write it like a variable, as in "
                                 "'transferLimits'");
+                }
+                if (m_module.name == SYSTEM_MODULE)
+                {
+                    report (table.get ("name")->source ().begin,
+                            "'system' is the module that belongs to Levain; choose another name");
                 }
                 readText (table, "version", m_module.version);
                 if (!m_module.version.empty () && !isVersion (m_module.version))

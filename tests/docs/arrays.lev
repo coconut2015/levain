@@ -105,6 +105,19 @@ class Arrays
     }
     // [fixed end]
 
+    static void sorting ()
+    {
+        // [sort]
+        const String[] words = ["pear", "fig", "banana"]
+        String[] byLength = copy (words)
+        byLength.sort ((const String a, const String b) => a.byteLength < b.byteLength)
+        byLength.removeIf ((const String word) => word.byteLength > 5)
+        const int64? index = byLength.binarySearch ("plum",
+            less: (const String a, const String b) => a.byteLength < b.byteLength)
+        print (byLength[0], byLength.length, index == null)
+        // [sort end]
+    }
+
     static void main ()
     {
         print (Arrays.total ())
@@ -114,6 +127,7 @@ class Arrays
         print (Arrays.rotated (squares)[0])
         const float64[3] up = Arrays.cross (a: [1.0, 0.0, 0.0], b: [0.0, 1.0, 0.0])
         print (up[2], Arrays.addUp (up), Arrays.addUp ([1.5, 2.5]))
+        Arrays.sorting ()
         print (Arrays.sumOfHalf (squares), Arrays.firstOnes (values: squares, limit: 3).length)
     }
 }

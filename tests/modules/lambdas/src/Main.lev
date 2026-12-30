@@ -17,5 +17,9 @@ class Main
         print (Pick.countOthers (secrets, test: (const Secret secret) => secret.value > border.value))
         const int64 chosen = Pick.apply (7, isRight: (const int64 value) => value > 5)
         print (chosen)
+        Secret[] sorted = copy (secrets)
+        sorted.sort ((const Secret a, const Secret b) => b.isOver (a) == false)
+        sorted.removeIf ((const Secret secret) => border.isOver (secret))
+        print (sorted[0].value, sorted.length)
     }
 }

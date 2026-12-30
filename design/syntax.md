@@ -373,7 +373,10 @@ are from C++ and Java.
   refers to. It can be a name, an argument, or what a loop goes through. If the result of a function can keep an
   argument, that argument cannot be a slice.
 - `values[0]` and `values[values.length - 1]` are the first and the last element, without functions of their own.
-- What takes a function waits for lambdas. The rest does not.
+- `sort`, `removeIf` and `binarySearch` are written in Levain, as `system:Arrays`. So they are checked and proved like all
+  other code, for each lambda. `std::sort` would write outside the array if `less` contradicts itself.
+- `sort` is not stable, as in C++, and allocates nothing itself. `binarySearch` gives the index of the first element that is
+  neither less nor greater, as an `int64?` like `indexOf`.
 - `insert`, `removeRange` and `resize` need the names of their arguments. `swap (i, j)` does not, since the order does not
   matter.
 - `truncate (length)` is a fault if the array is shorter already, since `resize` is there to make it longer.
@@ -1251,6 +1254,7 @@ This is done, except in contracts. What follows from it:
 - What a lambda uses cannot be changed by the same call, also if it is only a number. Otherwise it would not be clear
   whether the lambda sees the old or the new value.
 - Its body knows nothing about the values around it, since it is proved like a function.
+- It cannot change a singleton, since that is around it too.
 - It cannot fail with an error. The function that calls it would have to write `try` for some lambdas, and not for others.
 - `less (a, b)` has no names for its arguments, since the type has none.
 - A `virtual` function takes no functions, since nobody knows which ones it would get.
@@ -1564,7 +1568,7 @@ Proposed, and not decided:
 
 - `copy`, `promote`, `array`, `check`, `old` and `visited` stay a part of the language. They are no functions that somebody
   could write in Levain, since they work with any type or only have a meaning for the prover.
-- No other module can be named `system`.
+- No other module can be named `system`. The compiler already says so, since the functions of arrays are in it.
 
 ## Can it be parsed?
 
@@ -1628,7 +1632,7 @@ has its own tables, so its parser has to show it again before any program is cha
 6. **Modules**, steps 3 to 8 of [modules.md](modules.md). A program in a single file can have several classes until
    then and after.
 7. **Inheritance** (done)
-8. **Templates** (done for types and constants), `T[SIZE]` (done), lambdas (done), then `sort` and the like, interfaces, iterators with `text.chars ()`, and `Closeable`
+8. **Templates** (done for types and constants), `T[SIZE]` (done), lambdas (done), `sort` and the like (done), then interfaces, iterators with `text.chars ()`, and `Closeable`
 9. **Libraries**, steps 9 and 10 of [modules.md](modules.md), since they need the tables of virtual functions
 10. **Constants computed by the compiler, and `if const`**
 11. **Processing annotations**, with a design of its own, and the calculator as the test

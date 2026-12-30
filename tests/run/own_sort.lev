@@ -1,0 +1,25 @@
+/// A class can have the names of what is built in, and next to it, arrays still have theirs.
+class Arrays
+{
+    static void sort ()
+    {
+        print ("mine")
+    }
+
+    static const bool binarySearch (const int64 value)
+    {
+        return value > 0
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        Arrays.sort ()
+        print (Arrays.binarySearch (1))
+        int64[] values = [3, 1, 2]
+        values.sort ((const int64 a, const int64 b) => a < b)
+        print (values[0], values[1], values[2])
+    }
+}

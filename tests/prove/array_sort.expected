@@ -1,0 +1,3 @@
+array_sort.lev:32:9: note: not proved: this 'ensures' holds
+array_sort.lev:39:9: note: not proved: this 'ensures' holds
+array_sort.lev: proved 201 of 203 checks; the program makes the other 2 when it runs
