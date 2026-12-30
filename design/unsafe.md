@@ -20,10 +20,10 @@ at nothing else to know that the rest is checked.
 ## 1. What is believed, and what is checked
 
 ```
-/// The number of bytes that were read, which is 0 at the end of the file.
+/// The number of bytes that were read, which is 0 only at the end of the file.
 @unsafe ("pread writes at most as many bytes as it is told, and keeps no pointer")
 static const int64 readAt (const NativeHandle file, uint8[] buffer, const int64 position)
-    requires position >= 0
+    requires position >= 0 and buffer.length > 0
     ensures result >= 0 and result <= buffer.length
     throws only IOException
     changes only buffer
@@ -38,21 +38,32 @@ do something else with proofs than without. It costs little next to a call into 
 | If nothing is written | Written |
 |---|---|
 | It changes each argument with `&` | `changes only buffer` |
-| It allocates memory | `never allocates` |
+| It allocates memory, and puts some into each argument with `&` that has room for it | `never allocates` |
 | It can wait ([threads.md](threads.md)) | `never waits` |
 | It uses something that others change too, so tasks cannot call it at once | a limit for this, whose name is open |
-| It can throw any exception | `throws only`, `never throws` |
-| It may never return, so no contract can use it | open |
+| It can throw any exception of Levain | `throws only`, `never throws` |
+| Each call may give another result, as a clock does, so the prover never takes two calls for the same | open |
+| It does something outside of the program, or never returns, so no contract can use it | open |
+
+**Memory in an argument** would be of the context of the call, and gone before the argument. So an argument with `&` that has
+room for memory, such as a `String[]` or an object with a text, has to belong to the current context, as for a function in
+Levain that keeps memory there. An array of numbers has no such room, since C++ cannot change its length (section 2).
 
 **What it can never do**, whatever is written:
 
 - keep an argument, or a part of one, after it has returned
 - change an argument that is `const`
 - end by jumping out, as with `longjmp`
+- let another thread touch anything of Levain. The counters, the contexts and the arguments belong to the thread of the call.
+  If a library has threads of its own, the C++ copies the data for them. There is one exception: the numbers of an array, if
+  no two threads use the same one while one of them writes it, and all are done before the function returns.
 
-An `ensures` that allocates, or that may not end, is an error here, since it could not be checked each time.
+An `ensures` that allocates, or that may not end, is an error here, since it could not be checked each time. That includes
+keeping the value of `old`, so `old` of a number is fine, and that of an array is not.
 
-`never errors` can rely on an unsafe function, and `levain query` says on which ones it does.
+**`never errors` holds only if the contracts of the unsafe functions are right.** If one is wrong, its check still ends with an
+error, also in a function with `never errors`. Then the program stops at the mistake and does not go on with a wrong value.
+`levain check` says so for each such function, and `levain query` on which unsafe ones it relies, also through others.
 
 ## 2. C and C++
 
@@ -97,15 +108,16 @@ It is tedious to write, and AI writes it. What people have to read is the contra
 
 | Levain | C++ |
 |---|---|
-| Numbers, `bool`, `char` | The type with the same size, such as `std::int64_t` |
+| Numbers, `bool`, `char` | The type with the same size, such as `std::int64_t`. With `&` it is a reference, `std::int64_t&` |
 | `const String` | A reference. It has a length, and does not end with a 0. The runtime has a function that adds one. |
-| `const T[]`, `T[]` | A reference to the array, with `data ()` and `length ()` |
+| `const T[]`, `T[]` | A slice with `data ()` and `length ()`. The elements of a `T[]` can change, and its length cannot |
 | Objects | A reference, for the classes of the same module |
 | A result with memory | Made with functions of the runtime, in the context of the caller |
 
 - **Memory of `malloc` never gets into Levain.** The C++ copies it and frees it, or keeps it behind a handle.
-- **An exception that the contract does not name** becomes an error at the border, as for a library in
-  [modules.md](modules.md).
+- **An exception that the contract does not allow** becomes an error at the border, as for a library in
+  [modules.md](modules.md). Without `throws only` or `never throws`, each exception of Levain is allowed. One of C++ that Levain
+  does not know, such as `std::bad_alloc`, is always an error.
 
 ### Handles
 
@@ -122,6 +134,12 @@ public class Database : Closeable
 
 - A class with such a field has to be `Closeable`, so the end of the block closes it.
 - It cannot be copied, since then two objects would close the same thing.
+- **The handle itself has one owner too.** An unsafe function that makes one gives it to a field of a new object, or to a
+  `return`, and nothing else can be done with it. The other fields of that object are names or literals, so nothing can fail
+  before the handle has its owner. It never leaves the field again. Other functions only get it as a `const` parameter.
+- **A handle that needs another one**, as a statement needs its database, is in a class with a field `const Database&
+  database`. The rules for such fields then forbid closing the database while the statement is still used, and the end
+  of the block closes the statement first.
 
 ### Calls from C into Levain
 
@@ -133,7 +151,7 @@ on when the C function has returned. This comes later, with the first library th
 
 ```
 @unsafe ("popcnt counts the bits, and changes only the flags")
-@asm (arch: "x86_64", input: value, output: count, clobbers: "flags")
+@asm (arch: "x86_64", needs: "popcnt", input: value, output: count, clobbers: "flags")
 static const uint64 countBits (const uint64 value)
     ensures result <= 64
     never allocates
@@ -147,7 +165,9 @@ static const uint64 countBits (const uint64 value)
   jump out.
 - **There is always a version in Levain**, for all other processors. A test calls both with the same random values, and
   compares. This is worth more than any comment, since the contract alone would allow any number up to 64.
-- Which one is used depends on the configuration of the module ([modules.md](modules.md)).
+- Which one is used depends on the configuration of the module ([modules.md](modules.md)). It names the processor, and what each
+  one that runs the program can do. `needs` says what the instructions need of that. If the configuration does not promise
+  it, the version in Levain is used. The program does not ask the processor when it runs.
 
 ## 4. Finding and allowing it
 
@@ -157,12 +177,12 @@ static const uint64 countBits (const uint64 value)
   that suddenly has one is noticed:
 
   ```toml
-  [dependencies]
-  sqlite = { path = "../sqlite", unsafe = true }
+  unsafe = ["sqlite"]
   ```
 
-  Without `unsafe = true`, the compiler says which function of which module needs it. This also holds for modules that
-  others use.
+  Without it, the compiler says which function of which module needs it, and through which modules it came in. **Only the
+  module file of the program counts**, and the list names all modules, also those that only others use. So a library cannot
+  allow it for a program. Its own list is for building and testing the library alone.
 - `levain check` says how many there are.
 - It is good style to keep them in a small module, whose public classes are safe to use. The standard library does so
   for files and the network.
@@ -172,8 +192,9 @@ such code visible, and that is all.
 
 ## 5. Tests
 
-`levain test --sanitize` builds the C++ with the address, undefined behavior and thread sanitizers. They find what no
-contract can say, such as a write behind the end of an array.
+`levain test --sanitize` builds the tests with the sanitizers of the C++ compiler, and runs them. They find what no contract
+can say, such as a write behind the end of an array. The one for threads cannot be in the same program as the one for
+addresses. So there are two builds, one for addresses and undefined behavior and one for threads, and both have to pass.
 
 ## What happens to `@unproven`
 
@@ -186,7 +207,7 @@ time.
 They come after errors that can be caught. The standard library needs the first two for files.
 
 1. `@unsafe` functions in C++, with the header, the limits, the checks in each build, and `NativeHandle`
-2. `levain query unsafe`, and `unsafe = true` in the module file
+2. `levain query unsafe`, and `unsafe = [...]` in the module file
 3. `levain test --sanitize`
 4. `@asm`, after configurations, since only they can choose a version
 5. Calls from C into Levain
@@ -199,9 +220,9 @@ They hold for now, and can change once the first libraries are written with them
 2. **`ensures` is checked in each build**, also in release builds. A compiled library in Levain is trusted there
    ([modules.md](modules.md)), since the compiler has proved it. Nobody has proved this.
 3. **C++ in files of its own**, and no declarations of C functions in Levain.
-4. **A program has to allow it for each module**, with `unsafe = true`. The module `system` needs no permission, since it
+4. **A program has to allow it for each module**, with a list in its own module file. The module `system` needs no permission, since it
    comes with the compiler.
 5. **`@unproven` goes away.**
 
-Still open: the limit that says that several tasks can call a function at once, and the one that says that it always
-returns.
+Still open: the names of three limits. Several tasks can call it at once, the same arguments give the same result, and it always
+returns and does nothing outside.
