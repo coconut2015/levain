@@ -600,7 +600,7 @@ public class Copier : Closeable
 This is the same as if somebody had written:
 
 ```
-        public const bool isClosed () const
+    public const bool isClosed () const
     {
         return this.source.isClosed () and this.target.isClosed ()
     }
@@ -636,9 +636,9 @@ there is a default, what `isClosed ()` says, and what is closed.
     }
 ```
 
-  The fields are closed after it, also if it has an error. After an error that has left the object in the middle of a
-change, `this.isClosed ()` is an error too, as each function but `close ()`. If something has to happen even then,
-`close ()` looks at the fields itself, as today.
+- The fields are closed after `close ()`, also if it has an error. After an error that has left the object in the middle
+  of a change, `this.isClosed ()` is an error too, as each function but `close ()`. If something has to happen even
+  then, `close ()` looks at the fields itself, as today.
 - The other way round is a mistake: a class with an `isClosed ()` of its own has something else that has to be closed, and
   only its own `close ()` can do that.
 
