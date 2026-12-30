@@ -1,0 +1,9 @@
+class Limits
+{
+    static const int64 LARGEST = 5
+
+    static const int64 get ()
+    {
+        return 1
+    }
+}

@@ -1,0 +1,39 @@
+import bank:Account
+import bank:Kind
+import bank:Totals
+import bank:history/Limits as OldLimits
+import bank:transfer/Limits
+import bank:transfer/Rates
+import bank:transfer/TooLittle
+
+/// The program: it uses classes, constants, enums, errors and singletons of other files.
+class Main
+{
+    static const int64 TWICE = Limits.LARGEST * 2
+
+    static void main ()
+    {
+        Account mine = Account.open (100)
+        Account yours = Account (balance: 5, kind: Kind.SAVINGS)
+        try mine.transferTo (to: &yours, amount: 30)
+        print (mine.balance, yours.balance, yours.kind == Kind.SAVINGS)
+        try
+        {
+            try mine.transferTo (to: &yours, amount: 71)
+        }
+        catch (const TooLittle error)
+        {
+            print ("missing", error.missing)
+        }
+        print (Main.TWICE, Limits.LARGEST, OldLimits.LARGEST, Rates.NAME)
+        print (Limits.isAllowed (10), OldLimits.isAllowed (10))
+        print (Totals.getTotals ().count)
+        const Limits now = Limits (value: 1)
+        const OldLimits then = OldLimits (text: "one")
+        print (now.value, then.text)
+        const Kind? kind = Kind.fromNumber (2)
+        print (kind == null)
+        print (Limits.half (yours.balance))
+        print ("never")
+    }
+}

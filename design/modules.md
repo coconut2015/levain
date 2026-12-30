@@ -1,6 +1,6 @@
 # Modules, builds and libraries
 
-**Status: decided.** Only step 2 is implemented, the facts of functions within a program. `docs_src/` describes the language as it is. The
+**Status: decided.** Steps 1 and 2 are implemented, and of step 3 modules with several files and `import`. `docs_src/` describes the language as it is. The
 examples use the syntax of [syntax.md](syntax.md).
 
 It covers modules, the build tool with its database, dependencies, and compiled libraries, also from
@@ -51,6 +51,9 @@ money = { path = "../money" }
 
 `source` and `test` are lists, so a module can have several of each. Without them they are `src` and
 `test`.
+
+A source directory is below the module file, and none is inside another one, so each file has one name. What
+starts with a dot is skipped.
 
 A module is the only unit there is. It is what gets built, has a version, is depended on and is shipped
 as a library. There is no package or project besides it.
@@ -107,6 +110,9 @@ name and a division. Messages and `levain query` write `bank:transfer/Limits.che
 | Two files with the same full name, from two source directories or from source and test, are an error | A name means one thing |
 | A single file without a module file, as in `levain run first.lev`, can have several classes | It has no other files to put them into |
 | A module file below the source of another module is an error | A file belongs to one module |
+
+Files have no order, so a constant can use those of all other files. One that needs itself is an error. In a file
+it can still only use those before it.
 
 **Moving a file changes its name.** Inside a module that is a change of imports. If the file has
 something public, it is a change for all who use the module, as if a function got another name.
@@ -316,7 +322,8 @@ levain test
 levain query ...           # section 5
 ```
 
-A single file still works without a module file, as today: `levain run first.lev`.
+A single file still works without a module file, as today: `levain run first.lev`. A file of a module does
+not, since its imports only make sense with the rest.
 
 Modules are built after those that they depend on, and at the same time where neither needs the other.
 Inside a module:
@@ -586,8 +593,8 @@ Each is a pull request with its tests, and useful alone.
 1. **`requires` for each call** (done), with two entries. It needs no modules, and the proofs get better.
 2. **Facts in place of bodies** (done). The prover asks the facts of a function. More is proved, since it knows
    which fields stay the same, and `levain facts` shows them.
-3. **Modules**: the module file, several source directories, `import` and `public`, dependencies with
-   `path`, names in C++, faults that name the right file.
+3. **Modules**: the module file, several source directories, `import`, names in C++ and faults that name the right
+   file (done). `public` and dependencies with `path` are next.
 4. **Tests**: the test directories, `@test` and `levain test`.
 5. **Incremental builds**: hashes, and an object file for each source file.
 6. **The database and `levain query`.**

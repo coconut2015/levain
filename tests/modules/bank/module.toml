@@ -1,0 +1,4 @@
+# a module with two directories of source
+name = "bank"
+version = "0.3.0"
+source = ["src", "more"]

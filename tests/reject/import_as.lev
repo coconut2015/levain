@@ -1,0 +1,6 @@
+class ImportAs
+{
+    static void run (const int64 as)
+    {
+    }
+}

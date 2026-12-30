@@ -30,7 +30,7 @@ namespace levain
 
     // clang-format off
 #define LEVAIN_NODE_KINDS(X)                                                                       \
-    X (File) X (Function) X (Class) X (Const) X (Field) X (Doc) X (Annotations)                   \
+    X (File) X (Import) X (Function) X (Class) X (Const) X (Field) X (Doc) X (Annotations)                   \
     X (Annotation) X (Enum) X (EnumValue) X (Switch) X (Case) X (Default)                                                                  \
     X (Parameters) X (Parameter) X (Result)                                            \
     X (Contracts) X (Requires) X (Ensures) X (FailsOnly) X (Never) X (Invariants) X (Invariant)    \
@@ -44,6 +44,7 @@ namespace levain
     X (Name) X (Number) X (Size) X (String) X (True) X (False) X (None)
     // clang-format on
 
+    class SyntaxTree;
     struct Symbol;
     struct Type;
 
@@ -67,6 +68,8 @@ namespace levain
         Node* firstChild = nullptr;
         Node* lastChild = nullptr;
         Node* next = nullptr;
+        /** The file that it is in. */
+        const SyntaxTree* tree = nullptr;
         /** Whether '&' is in front of this argument, since the function can change it. */
         bool isMarked = false;
         bool isPublic = false;

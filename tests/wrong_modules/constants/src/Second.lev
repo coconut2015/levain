@@ -1,0 +1,9 @@
+import bank:First
+import bank:Third
+
+/// 'First.VALUE' needs 'VALUE', which needs it. The mistake in 'Third' is reported only there.
+class Second
+{
+    static const int64 VALUE = First.VALUE * 2
+    static const int64 WRONG = Third.VALUE
+}

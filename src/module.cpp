@@ -1,0 +1,473 @@
+/*
+ * Copyright (c) 2026, Heng Yuan
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#include "module.hpp"
+
+#include <algorithm>
+#include <cctype>
+#include <map>
+#include <string_view>
+#include <toml.hpp>
+#include <tuple>
+
+namespace levain
+{
+    namespace
+    {
+        namespace fs = std::filesystem;
+
+        constexpr const char* MODULE_FILE = "module.toml";
+
+        bool
+        isLower (char c)
+        {
+            return c >= 'a' && c <= 'z';
+        }
+
+        bool
+        isUpper (char c)
+        {
+            return c >= 'A' && c <= 'Z';
+        }
+
+        bool
+        isDigit (char c)
+        {
+            return c >= '0' && c <= '9';
+        }
+
+        bool
+        hasOnlyLettersAndDigits (std::string_view name)
+        {
+            return std::all_of (name.begin (), name.end (),
+                                [] (char c) { return isLower (c) || isUpper (c) || isDigit (c); });
+        }
+
+        /** Whether a name looks like that of a variable, as 'transferLimits' does. */
+        bool
+        isVariableName (std::string_view name)
+        {
+            return !name.empty () && isLower (name[0]) && hasOnlyLettersAndDigits (name);
+        }
+
+        /** Whether a name looks like that of a class. With only capitals, it is a constant. */
+        bool
+        isClassName (std::string_view name)
+        {
+            return !name.empty () && isUpper (name[0]) && hasOnlyLettersAndDigits (name) &&
+                   (name.size () == 1 || std::any_of (name.begin (), name.end (), isLower));
+        }
+
+        std::string
+        toLower (std::string text)
+        {
+            for (char& c : text)
+            {
+                c = isUpper (c) ? char (c - 'A' + 'a') : c;
+            }
+            return text;
+        }
+
+        /** Whether it is three numbers with dots, such as 0.3.0. */
+        bool
+        isVersion (std::string_view version)
+        {
+            int count = 0;
+            while (true)
+            {
+                std::size_t length = 0;
+                while (length < version.size () && isDigit (version[length]))
+                {
+                    ++length;
+                }
+                if (length == 0 || (length > 1 && version[0] == '0'))
+                {
+                    return false;
+                }
+                ++count;
+                version.remove_prefix (length);
+                if (version.empty ())
+                {
+                    return count == 3;
+                }
+                if (version[0] != '.')
+                {
+                    return false;
+                }
+                version.remove_prefix (1);
+            }
+        }
+
+        /** Whether a file is in a directory, or below it. Both paths are normal. */
+        bool
+        isBelow (const fs::path& path, const fs::path& directory)
+        {
+            auto [end, rest] =
+                std::mismatch (directory.begin (), directory.end (), path.begin (), path.end ());
+            (void)rest;
+            return end == directory.end ();
+        }
+
+        /** Reads a module file, and goes on after a mistake where it can. */
+        class ModuleReader
+        {
+        public:
+            ModuleReader (const fs::path& file, std::vector<Diagnostic>& diagnostics)
+                : m_file (file)
+                , m_diagnostics (diagnostics)
+            {
+            }
+
+            Module
+            read ()
+            {
+                m_module.directory = m_file.parent_path ();
+                toml::table table;
+                try
+                {
+                    table = toml::parse_file (m_file.string ());
+                }
+                catch (const toml::parse_error& error)
+                {
+                    report (error.source ().begin, std::string (error.description ()));
+                    return m_module;
+                }
+                readText (table, "name", m_module.name);
+                if (!m_module.name.empty () && !isVariableName (m_module.name))
+                {
+                    report (table.get ("name")->source ().begin,
+                            "'" + m_module.name +
+                                "' is not a name of a module; write it like a variable, as in "
+                                "'transferLimits'");
+                }
+                readText (table, "version", m_module.version);
+                if (!m_module.version.empty () && !isVersion (m_module.version))
+                {
+                    report (table.get ("version")->source ().begin,
+                            "a version is three numbers, as in \"0.3.0\"");
+                }
+                readDirectories (table, "source", "src", m_module.source);
+                readDirectories (table, "test", "test", m_module.test);
+                for (auto&& [key, value] : table)
+                {
+                    std::string name (key.str ());
+                    if (name == "dependencies" || name == "test_dependencies")
+                    {
+                        report (key.source ().begin, "'" + name + "' is not supported yet");
+                    }
+                    else if (name != "name" && name != "version" && name != "source" &&
+                             name != "test")
+                    {
+                        report (key.source ().begin, "a module file has no '" + name + "'");
+                    }
+                }
+                std::stable_sort (
+                    m_diagnostics.begin (), m_diagnostics.end (),
+                    [] (const Diagnostic& a, const Diagnostic& b)
+                    { return std::tie (a.line, a.column) < std::tie (b.line, b.column); });
+                return m_module;
+            }
+
+        private:
+            fs::path m_file;
+            std::vector<Diagnostic>& m_diagnostics;
+            Module m_module;
+            std::map<std::string, std::string> m_directories; // and which list each is in
+
+            void
+            report (const toml::source_position& place, const std::string& message)
+            {
+                m_diagnostics.push_back (Diagnostic{m_file.string (),
+                                                    std::max (1, int (place.line)),
+                                                    std::max (1, int (place.column)), message});
+            }
+
+            void
+            readText (const toml::table& table, const char* key, std::string& result)
+            {
+                const toml::node* node = table.get (key);
+                if (node == nullptr)
+                {
+                    report ({}, std::string ("the module needs a '") + key + "'");
+                }
+                else if (const toml::value<std::string>* text = node->as_string ())
+                {
+                    result = text->get ();
+                    if (result.empty ())
+                    {
+                        report (node->source ().begin,
+                                std::string ("'") + key + "' cannot be empty");
+                    }
+                }
+                else
+                {
+                    report (node->source ().begin, std::string ("'") + key + "' is a text");
+                }
+            }
+
+            void
+            readDirectories (const toml::table& table, const char* key, const char* fallback,
+                             std::vector<std::string>& result)
+            {
+                const toml::node* node = table.get (key);
+                if (node == nullptr)
+                {
+                    bool isNeeded = std::string_view (key) == "source";
+                    if (isNeeded || fs::is_directory (m_module.directory / fallback))
+                    {
+                        addDirectory ({}, fallback, key, result);
+                    }
+                    return;
+                }
+                const toml::array* list = node->as_array ();
+                if (list == nullptr)
+                {
+                    report (node->source ().begin, std::string ("'") + key +
+                                                       "' is a list of directories, as in [\"" +
+                                                       fallback + "\"]");
+                    return;
+                }
+                if (list->empty () && std::string_view (key) == "source")
+                {
+                    report (node->source ().begin, "a module needs a directory with its source");
+                }
+                for (const toml::node& item : *list)
+                {
+                    if (const toml::value<std::string>* text = item.as_string ())
+                    {
+                        addDirectory (item.source ().begin, text->get (), key, result);
+                    }
+                    else
+                    {
+                        report (item.source ().begin, "a directory is a text");
+                    }
+                }
+            }
+
+            void
+            addDirectory (const toml::source_position& place, const std::string& text,
+                          const char* key, std::vector<std::string>& result)
+            {
+                fs::path path (text);
+                bool isInside = !text.empty () && path.is_relative ();
+                std::string normal;
+                for (const fs::path& part : path)
+                {
+                    std::string name = part.string ();
+                    isInside = isInside && !name.empty () && name != "." && name != "..";
+                    normal += (normal.empty () ? "" : "/") + name;
+                }
+                if (!isInside || normal != text)
+                {
+                    report (place, "'" + text +
+                                       "' is not a directory below this file; write it as in "
+                                       "\"src\" or \"generated/src\"");
+                    return;
+                }
+                if (!fs::is_directory (m_module.directory / path))
+                {
+                    report (place, "there is no directory '" + text + "'");
+                    return;
+                }
+                for (const auto& [other, otherKey] : m_directories)
+                {
+                    if (isBelow (path, other) || isBelow (other, path))
+                    {
+                        report (place, "'" + text + "' and '" + other +
+                                           "' have files in common, and each file is only in "
+                                           "one directory of a module");
+                        return;
+                    }
+                }
+                m_directories[text] = key;
+                result.push_back (text);
+            }
+        };
+
+        /** Goes through the source directories of a module. */
+        class SourceFinder
+        {
+        public:
+            SourceFinder (const Module& module, std::vector<Diagnostic>& diagnostics)
+                : m_module (module)
+                , m_diagnostics (diagnostics)
+            {
+            }
+
+            std::vector<SourceFile>
+            find ()
+            {
+                for (const std::string& directory : m_module.source)
+                {
+                    search (m_module.directory / directory, m_module.name + ":");
+                }
+                std::sort (m_files.begin (), m_files.end (),
+                           [] (const SourceFile& a, const SourceFile& b)
+                           { return a.name < b.name; });
+                return std::move (m_files);
+            }
+
+        private:
+            const Module& m_module;
+            std::vector<Diagnostic>& m_diagnostics;
+            std::vector<SourceFile> m_files;
+            /** The names of files and directories, by the same without capitals. */
+            std::map<std::string, SourceFile> m_names;
+
+            void
+            report (const fs::path& path, const std::string& message)
+            {
+                m_diagnostics.push_back (Diagnostic{path.string (), 1, 1, message});
+            }
+
+            /** Looks into a directory. Returns whether there is source below it. */
+            bool
+            search (const fs::path& directory, const std::string& prefix)
+            {
+                std::vector<fs::directory_entry> entries;
+                for (const fs::directory_entry& entry : fs::directory_iterator (directory))
+                {
+                    entries.push_back (entry);
+                }
+                std::sort (entries.begin (), entries.end ());
+                bool hasSource = false;
+                for (const fs::directory_entry& entry : entries)
+                {
+                    std::string name = entry.path ().filename ().string ();
+                    if (name[0] == '.')
+                    {
+                        continue; // hidden
+                    }
+                    if (name == MODULE_FILE)
+                    {
+                        report (entry.path (), "this module is inside the source of '" +
+                                                   m_module.name +
+                                                   "', and a file belongs to only one module");
+                    }
+                    else if (entry.is_directory () && !entry.is_symlink ())
+                    {
+                        if (search (entry.path (), prefix + name + "/"))
+                        {
+                            hasSource = true;
+                            addDirectory (entry.path (), name, prefix);
+                        }
+                    }
+                    else if (entry.path ().extension () == ".lev")
+                    {
+                        hasSource = true;
+                        addFile (entry.path (), prefix);
+                    }
+                }
+                return hasSource;
+            }
+
+            void
+            addDirectory (const fs::path& path, const std::string& name, const std::string& prefix)
+            {
+                if (!isVariableName (name))
+                {
+                    report (path, "'" + name +
+                                      "' is a part of names, so write it like a variable, as in "
+                                      "'transferLimits'");
+                    return;
+                }
+                // the same directory can be in several source directories
+                addName (SourceFile{path, prefix + name + "/"}, true);
+            }
+
+            void
+            addFile (const fs::path& path, const std::string& prefix)
+            {
+                std::string name = path.stem ().string ();
+                if (!isClassName (name))
+                {
+                    report (path, "a file has the name of its class, as in 'Account.lev'");
+                    return;
+                }
+                SourceFile file{path, prefix + name};
+                if (addName (file, false))
+                {
+                    m_files.push_back (file);
+                }
+            }
+
+            bool
+            addName (const SourceFile& file, bool canRepeat)
+            {
+                auto [found, isNew] = m_names.emplace (toLower (file.name), file);
+                const SourceFile& other = found->second;
+                if (isNew || (canRepeat && other.name == file.name))
+                {
+                    return true;
+                }
+                report (file.path,
+                        other.name == file.name
+                            ? "'" + file.name + "' is also in " + other.path.string ()
+                            : "'" + file.name + "' and '" + other.name +
+                                  "' differ only in capitals, which some computers do not see");
+                return false;
+            }
+        };
+    }
+
+    std::optional<fs::path>
+    findModuleFile (const fs::path& directory)
+    {
+        fs::path place = directory.empty () ? fs::path (".") : directory;
+        fs::path top = fs::canonical (place).root_path ();
+        while (true)
+        {
+            fs::path file = (place / MODULE_FILE).lexically_normal ();
+            if (fs::is_regular_file (file))
+            {
+                return file;
+            }
+            if (fs::canonical (place) == top)
+            {
+                return std::nullopt;
+            }
+            place /= "..";
+        }
+    }
+
+    Module
+    readModule (const fs::path& file, std::vector<Diagnostic>& diagnostics)
+    {
+        return ModuleReader (file, diagnostics).read ();
+    }
+
+    std::vector<SourceFile>
+    findSources (const Module& module, std::vector<Diagnostic>& diagnostics)
+    {
+        return SourceFinder (module, diagnostics).find ();
+    }
+
+    bool
+    belongsTo (const fs::path& file, const Module& module)
+    {
+        fs::path path = fs::canonical (file);
+        for (const std::vector<std::string>* directories : {&module.source, &module.test})
+        {
+            for (const std::string& directory : *directories)
+            {
+                if (isBelow (path, fs::canonical (module.directory / directory)))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+}

@@ -3,7 +3,10 @@ Command Line
 
 .. code-block:: text
 
-   levain <command> <file.lev> [options]
+   levain <command> [<file.lev>] [options]
+
+Without a file, the command is about the module that the current directory is in; see
+:doc:`../guide/modules`.
 
 .. list-table::
    :header-rows: 1
@@ -23,7 +26,7 @@ Command Line
      - Prints what the callers of each function know about it besides its contract:
        what it changes, how it can fail, and what its result refers to
    * - ``parse``
-     - Prints the syntax tree
+     - Prints the syntax tree of a file
 
 .. list-table::
    :header-rows: 1
@@ -42,7 +45,8 @@ Command Line
    * - ``--release``
      - Makes the program fast
    * - ``-o <file>``
-     - Where ``build`` puts the executable
+     - Where ``build`` puts the executable. Without it, that is the current directory, with the
+       name of the file or the module
    * - ``--version``
      - Prints the version
 

@@ -80,8 +80,7 @@ namespace levain
             void
             report (const Node* node, const std::string& message)
             {
-                m_program.diagnostics.push_back (
-                    Diagnostic{node->lexeme.line, node->lexeme.column, message});
+                m_program.diagnostics.push_back (diagnose (node, message));
             }
 
             static Node*

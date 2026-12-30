@@ -1,0 +1,6 @@
+import bank:Account
+
+/// A file that is in no module.
+class Import
+{
+}

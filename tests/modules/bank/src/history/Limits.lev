@@ -1,0 +1,12 @@
+/// The same name as another class, in another directory.
+class Limits
+{
+    static const int64 LARGEST = 7
+
+    const String text
+
+    static const bool isAllowed (const int64 amount)
+    {
+        return amount <= LARGEST
+    }
+}

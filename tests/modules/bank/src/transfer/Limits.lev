@@ -1,0 +1,20 @@
+import bank:transfer/Rates
+
+class Limits
+{
+    static const int64 SMALLEST = 1
+    static const int64 LARGEST = Rates.FACTOR * 500 + Limits.SMALLEST
+
+    const int64 value
+
+    static const bool isAllowed (const int64 amount)
+    {
+        return amount >= Limits.SMALLEST and amount <= Limits.LARGEST
+    }
+
+    static const int64 half (const int64 value)
+        requires value % 2 == 0
+    {
+        return value / 2
+    }
+}

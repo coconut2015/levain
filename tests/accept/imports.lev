@@ -1,0 +1,9 @@
+// before the imports
+import bank:Account // why it is needed
+
+// between them
+import bank:transfer/old/Limits as OldLimits
+
+class Imports
+{
+}

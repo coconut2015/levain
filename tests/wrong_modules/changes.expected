@@ -1,0 +1,2 @@
+src/Bag.lev:10:17: error: 'bag' cannot change in a loop over it
+src/Box.lev:10:17: error: 'box' cannot change in a loop over it

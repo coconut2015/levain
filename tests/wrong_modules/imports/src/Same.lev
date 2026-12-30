@@ -1,0 +1,6 @@
+import bank:Limits
+import bank:old/Limits
+
+class Same
+{
+}

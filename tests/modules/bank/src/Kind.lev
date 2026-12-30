@@ -1,0 +1,5 @@
+enum Kind : int32
+{
+    NORMAL = 1
+    SAVINGS = 5
+}

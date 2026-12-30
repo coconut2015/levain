@@ -1,0 +1,30 @@
+import bank:Kind
+import bank:Totals
+import bank:transfer/Limits
+import bank:transfer/TooLittle
+
+class Account
+{
+    int64 balance
+    const Kind kind
+
+    static Account open (const int64 balance)
+        requires balance >= 0
+        ensures result.balance == balance
+    {
+        return Account (balance: balance, kind: Kind.NORMAL)
+    }
+
+    void transferTo (Account to, const int64 amount)
+        requires amount > 0
+        fails only TooLittle
+    {
+        if (not Limits.isAllowed (amount) or amount > this.balance)
+        {
+            fail TooLittle (missing: amount - this.balance)
+        }
+        this.balance -= amount
+        to.balance += amount
+        Totals.getTotals ().add ()
+    }
+}

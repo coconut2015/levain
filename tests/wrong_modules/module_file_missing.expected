@@ -1,0 +1,4 @@
+module.toml:1:1: error: the module needs a 'name'
+module.toml:1:1: error: the module needs a 'version'
+module.toml:1:1: error: there is no directory 'src'
+module.toml:2:9: error: '' is not a directory below this file; write it as in "src" or "generated/src"

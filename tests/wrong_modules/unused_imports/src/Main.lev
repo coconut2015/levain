@@ -1,0 +1,11 @@
+import bank:Limits
+import bank:Other as Unused
+
+/// Another file that uses 'Limits' does not count, and neither does this comment.
+class Main
+{
+    static void main ()
+    {
+        print ("Limits")
+    }
+}

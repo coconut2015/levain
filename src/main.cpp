@@ -14,16 +14,17 @@
  * limitations under the License.
  */
 #include "facts.hpp"
+#include "module.hpp"
 #include "parser.hpp"
 #include "program.hpp"
 
 #include <cstdint>
 #include <cstdlib>
+#include <deque>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <sstream>
-
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -34,7 +35,9 @@
 namespace
 {
     const char* const USAGE =
-        "usage: levain <command> <file.lev> [options]\n"
+        "usage: levain <command> [<file.lev>] [options]\n"
+        "\n"
+        "Without a file, it is about the module that the current directory is in.\n"
         "\n"
         "commands:\n"
         "  check       look for mistakes, and list what is not proved\n"
@@ -99,12 +102,16 @@ namespace
                 words.push_back (word);
             }
         }
-        if (words.size () != 2 || (options.isStrict && !options.hasProofs))
+        if (words.empty () || words.size () > 2 || (options.isStrict && !options.hasProofs))
         {
             return false;
         }
         options.command = words[0];
-        options.path = words[1];
+        options.path = words.size () == 2 ? words[1] : "";
+        if (options.path.empty () && (words.size () == 2 || options.command == "parse"))
+        {
+            return false; // only one file has a syntax tree
+        }
         for (const char* command : {"parse", "facts", "check", "emit", "build", "run"})
         {
             if (options.command == command)
@@ -224,11 +231,11 @@ namespace
     };
 
     int
-    report (const std::string& path, const std::vector<levain::Diagnostic>& diagnostics)
+    report (const std::vector<levain::Diagnostic>& diagnostics)
     {
         for (const levain::Diagnostic& diagnostic : diagnostics)
         {
-            std::cerr << path << ":" << diagnostic.line << ":" << diagnostic.column
+            std::cerr << diagnostic.path << ":" << diagnostic.line << ":" << diagnostic.column
                       << ": error: " << diagnostic.message << '\n';
         }
         return diagnostics.empty () ? 0 : 1;
@@ -236,7 +243,7 @@ namespace
 
     /** Runs the prover, and tells what it could not prove. */
     int
-    prove (levain::Program& program, const Options& options)
+    prove (levain::Program& program, const Options& options, const std::string& name)
     {
         std::string solver = getSetting ("LEVAIN_Z3", "z3");
         if (runCommand (solver + " --version >/dev/null 2>&1") != 0)
@@ -255,7 +262,7 @@ namespace
                       << "\nThis is a bug in levain. Use --no-proof to go on without proofs.\n";
             return 2;
         }
-        if (report (options.path, program.diagnostics) != 0)
+        if (report (program.diagnostics) != 0)
         {
             return 1;
         }
@@ -264,7 +271,7 @@ namespace
         {
             for (const levain::Diagnostic& check : program.unproved)
             {
-                std::cerr << options.path << ":" << check.line << ":" << check.column << ": "
+                std::cerr << check.path << ":" << check.line << ":" << check.column << ": "
                           << (options.isStrict ? "error: " : "note: ") << check.message << '\n';
             }
         }
@@ -274,7 +281,7 @@ namespace
         }
         if (options.command == "check" || (unproved != 0 && options.command != "facts"))
         {
-            std::cerr << options.path << ": proved " << program.provedCount << " of "
+            std::cerr << name << ": proved " << program.provedCount << " of "
                       << program.provedCount + unproved << " checks";
             if (unproved != 0)
             {
@@ -286,7 +293,7 @@ namespace
     }
 
     void
-    warnAboutPromises (const levain::Program& program, const std::string& path)
+    warnAboutPromises (const levain::Program& program)
     {
         for (const levain::Symbol* function : program.functions)
         {
@@ -296,61 +303,135 @@ namespace
             {
                 if (node->kind == levain::NodeKind::Never && node->lexeme.text == "faults")
                 {
-                    std::cerr << path << ":" << node->lexeme.line << ":" << node->lexeme.column
+                    std::cerr << node->tree->getPath () << ":" << node->lexeme.line << ":"
+                              << node->lexeme.column
                               << ": note: 'never faults' is not checked without proofs\n";
                 }
             }
         }
     }
 
+    /** What a command is about: one file, or all those of a module. */
+    struct Sources
+    {
+        std::string name;   // for messages
+        std::string output; // what the executable is called
+        std::vector<levain::SourceFile> files;
+        std::vector<levain::Diagnostic> diagnostics;
+    };
+
+    Sources
+    findSources (const Options& options)
+    {
+        namespace fs = std::filesystem;
+        Sources result;
+        bool isModule = options.path.empty ();
+        if (!isModule)
+        {
+            result.name = options.path;
+            result.output = fs::path (options.path).stem ().string ();
+            result.files.push_back (levain::SourceFile{options.path, ""});
+            if (options.command == "parse" || !fs::exists (options.path))
+            {
+                return result;
+            }
+        }
+        std::optional<fs::path> file =
+            levain::findModuleFile (isModule ? "." : fs::path (options.path).parent_path ());
+        if (!file)
+        {
+            if (isModule)
+            {
+                throw std::runtime_error ("there is no module.toml in this directory or above it; "
+                                          "write the name of a file for a program that is only "
+                                          "one");
+            }
+            return result;
+        }
+        levain::Module module = levain::readModule (*file, result.diagnostics);
+        if (!result.diagnostics.empty ())
+        {
+            return result;
+        }
+        if (isModule)
+        {
+            result.name = module.name;
+            result.output = module.name;
+            result.files = levain::findSources (module, result.diagnostics);
+            if (result.files.empty () && result.diagnostics.empty ())
+            {
+                result.diagnostics.push_back (
+                    levain::Diagnostic{file->string (), 1, 1, "this module has no source files"});
+            }
+        }
+        else if (levain::belongsTo (options.path, module))
+        {
+            result.diagnostics.push_back (
+                levain::Diagnostic{options.path, 1, 1,
+                                   "this file is a part of the module '" + module.name +
+                                       "'; leave out its name, and the whole module is meant"});
+        }
+        return result;
+    }
+
     int
     process (const Options& options)
     {
         const std::string& command = options.command;
-        const std::string& path = options.path;
-        std::ifstream file (path, std::ios::binary);
-        if (!file)
+        Sources sources = findSources (options);
+        std::deque<levain::SyntaxTree> trees;
+        std::vector<levain::SyntaxTree*> pointers;
+        for (const levain::SourceFile& source : sources.files)
         {
-            std::cerr << path << ": cannot open the file\n";
-            return 2;
+            std::string path = source.path.string ();
+            std::ifstream file (path, std::ios::binary);
+            if (!file)
+            {
+                std::cerr << path << ": cannot open the file\n";
+                return 2;
+            }
+            std::ostringstream text;
+            text << file.rdbuf ();
+            pointers.push_back (&trees.emplace_back (text.str (), path, source.name));
+            try
+            {
+                levain::parse (trees.back ());
+            }
+            catch (const levain::SyntaxError& error)
+            {
+                sources.diagnostics.push_back (
+                    levain::Diagnostic{path, error.getLine (), error.getColumn (), error.what ()});
+            }
         }
-        std::ostringstream text;
-        text << file.rdbuf ();
-
-        levain::SyntaxTree tree (text.str ());
-        try
+        if (report (sources.diagnostics) != 0)
         {
-            levain::parse (tree);
-        }
-        catch (const levain::SyntaxError& error)
-        {
-            return report (path, {{error.getLine (), error.getColumn (), error.what ()}});
+            return 1;
         }
         if (command == "parse")
         {
-            levain::print (std::cout, tree.getRoot ());
+            levain::print (std::cout, trees.front ().getRoot ());
             return 0;
         }
 
-        levain::Program program (tree);
+        levain::Program program (pointers);
         levain::checkTypes (program);
         if (program.diagnostics.empty ())
         {
             levain::checkEffects (program);
         }
-        if (report (path, program.diagnostics) != 0)
+        if (report (program.diagnostics) != 0)
         {
             return 1;
         }
         levain::findFacts (program);
         levain::checkReferences (program);
-        if (report (path, program.diagnostics) != 0)
+        if (report (program.diagnostics) != 0)
         {
             return 1;
         }
         if (options.hasProofs)
         {
-            int status = prove (program, options);
+            int status = prove (program, options, sources.name);
             if (status != 0)
             {
                 return status;
@@ -358,7 +439,7 @@ namespace
         }
         else
         {
-            warnAboutPromises (program, path);
+            warnAboutPromises (program);
         }
         if (command == "facts")
         {
@@ -371,7 +452,7 @@ namespace
         }
 
         levain::findBorrows (program);
-        std::string code = levain::emit (program, path, !options.isRelease);
+        std::string code = levain::emit (program, !options.isRelease);
         if (command == "emit")
         {
             std::cout << code;
@@ -384,7 +465,8 @@ namespace
         }
         if (!hasMain)
         {
-            std::cerr << path << ": error: there is no 'static void main ()' to start with\n";
+            std::cerr << sources.name
+                      << ": error: there is no 'static void main ()' to start with\n";
             return 1;
         }
         if (command == "build")
@@ -392,7 +474,7 @@ namespace
             std::string output = options.output;
             if (output.empty ())
             {
-                output = std::filesystem::path (path).stem ().string ();
+                output = sources.output;
             }
             return compile (code, output, options.isRelease);
         }

@@ -106,6 +106,11 @@ namespace levain
                 {
                     checkIndentation (line, first);
                 }
+                if (m_blocks == 0 && line.substr (first, 7) == "import ")
+                {
+                    checkImport (line); // a full name has no spaces, although it has a ':'
+                    return;
+                }
                 std::size_t end = first;
                 bool isFirst = true;
                 while (true)
@@ -128,6 +133,23 @@ namespace levain
                     checkGap (word, begin, begin - end, isFirst);
                     isFirst = false;
                     end = next;
+                }
+            }
+
+            void
+            checkImport (std::string_view line) const
+            {
+                std::size_t end = std::min (line.find ("//"), line.size ());
+                end = line.find_last_not_of (' ', end - 1) + 1;
+                std::size_t tab = line.find ('\t');
+                std::size_t spaces = line.find ("  ");
+                if (tab < end)
+                {
+                    fail (tab, "use a space and no tab");
+                }
+                if (spaces < end)
+                {
+                    fail (spaces, "one space between the words of an import");
                 }
             }
 

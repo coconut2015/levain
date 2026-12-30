@@ -1,0 +1,6 @@
+class B
+{
+    static void main ()
+    {
+    }
+}

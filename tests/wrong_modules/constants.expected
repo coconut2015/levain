@@ -1,0 +1,3 @@
+src/Second.lev:7:38: error: 'bank:First.VALUE' needs this constant for its own value
+src/First.lev:6:38: error: a constant can only use those before it
+src/Third.lev:3:32: error: expected int64, but this is bool

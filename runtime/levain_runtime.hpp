@@ -45,8 +45,21 @@
 
 namespace lv
 {
-    /** The Levain file, for messages. */
-    extern const char* const fileName;
+    /** The Levain files, for messages. */
+    extern const char* const fileNames[];
+
+    /** A line of one of the files. A program that is only one file just has the number. */
+    struct Place
+    {
+        constexpr Place (int line, int file = 0)
+            : line (line)
+            , file (file)
+        {
+        }
+
+        int line;
+        int file;
+    };
 
     ////////////////////////////////////////////////////////////////////////////
     // Faults
@@ -58,10 +71,10 @@ namespace lv
     };
 
     [[noreturn]] inline void
-    fault (int line, const char* message, const char* detail = nullptr)
+    fault (Place line, const char* message, const char* detail = nullptr)
     {
         std::fflush (stdout);
-        std::fprintf (stderr, "%s:%d: fault: %s", fileName, line, message);
+        std::fprintf (stderr, "%s:%d: fault: %s", fileNames[line.file], line.line, message);
         if (detail != nullptr)
         {
             std::fprintf (stderr, ": %s", detail);
@@ -71,7 +84,7 @@ namespace lv
     }
 
     inline void
-    check (bool condition, int line, const char* contract)
+    check (bool condition, Place line, const char* contract)
     {
         if (!condition)
         {
@@ -80,10 +93,10 @@ namespace lv
     }
 
     [[noreturn]] inline void
-    uncaught (const char* error)
+    uncaught (const char* error, Place main)
     {
         std::fflush (stdout);
-        std::fprintf (stderr, "%s: 'main' failed with '%s'\n", fileName, error);
+        std::fprintf (stderr, "%s: 'main' failed with '%s'\n", fileNames[main.file], error);
         throw Unwind ();
     }
 
@@ -224,7 +237,7 @@ namespace lv
     };
 
     [[noreturn]] inline void
-    outOfMemory (Context& context, int line)
+    outOfMemory (Context& context, Place line)
     {
         fault (line, context.getFootprintLimit () != 0 ? "the context reached its limit"
                                                        : "out of memory");
@@ -266,7 +279,7 @@ namespace lv
     /** Memory for a number of elements, which one text or array refers to. */
     template <class T>
     T*
-    allocate (Context& context, std::int64_t count, int line)
+    allocate (Context& context, std::int64_t count, Place line)
     {
         static_assert (alignof (T) <= alignof (std::max_align_t), "the header keeps no other one");
         std::int64_t most = std::numeric_limits<std::int64_t>::max () - sizeof (Header);
@@ -540,7 +553,7 @@ namespace lv
         }
 
         T&
-        at (std::int64_t index, int line) const
+        at (std::int64_t index, Place line) const
         {
             if (index < 0 || index >= m_length)
             {
@@ -558,7 +571,7 @@ namespace lv
 
         // the value is a copy, since it can be an element of this slice
         void
-        append (T value, int line)
+        append (T value, Place line)
         {
             makeRoom (1, line);
             new (m_data + m_length) T (std::move (value));
@@ -567,7 +580,7 @@ namespace lv
 
         /** Adds copies of all elements of another array, which can be this one. */
         void
-        appendAll (const Slice& others, int line)
+        appendAll (const Slice& others, Place line)
         {
             if (others.m_length == 0)
             {
@@ -588,7 +601,7 @@ namespace lv
         }
 
         void
-        insert (std::int64_t index, T value, int line)
+        insert (std::int64_t index, T value, Place line)
         {
             if (index < 0 || index > m_length)
             {
@@ -603,7 +616,7 @@ namespace lv
         }
 
         T
-        removeLast (int line)
+        removeLast (Place line)
         {
             if (m_length == 0)
             {
@@ -615,7 +628,7 @@ namespace lv
         }
 
         T
-        removeAt (std::int64_t index, int line)
+        removeAt (std::int64_t index, Place line)
         {
             T value = std::move (at (index, line));
             close (index, index + 1);
@@ -623,7 +636,7 @@ namespace lv
         }
 
         T
-        removeSwap (std::int64_t index, int line)
+        removeSwap (std::int64_t index, Place line)
         {
             T value = std::move (at (index, line));
             if (index != m_length - 1)
@@ -635,7 +648,7 @@ namespace lv
         }
 
         void
-        removeRange (std::int64_t from, std::int64_t to, int line)
+        removeRange (std::int64_t from, std::int64_t to, Place line)
         {
             if (from < 0 || from > to || to > m_length)
             {
@@ -645,7 +658,7 @@ namespace lv
         }
 
         void
-        truncate (std::int64_t length, int line)
+        truncate (std::int64_t length, Place line)
         {
             if (length < 0 || length > m_length)
             {
@@ -664,7 +677,7 @@ namespace lv
         }
 
         void
-        resize (std::int64_t length, T value, int line)
+        resize (std::int64_t length, T value, Place line)
         {
             if (length < 0)
             {
@@ -693,7 +706,7 @@ namespace lv
         }
 
         void
-        swap (std::int64_t i, std::int64_t j, int line)
+        swap (std::int64_t i, std::int64_t j, Place line)
         {
             T& first = at (i, line);
             T& second = at (j, line);
@@ -719,7 +732,7 @@ namespace lv
         }
 
         void
-        reserve (std::int64_t count, int line)
+        reserve (std::int64_t count, Place line)
         {
             if (count < 0)
             {
@@ -732,7 +745,7 @@ namespace lv
         }
 
         void
-        shrinkToFit (int line)
+        shrinkToFit (Place line)
         {
             // a second name that nobody uses any more can still have the elements
             if (m_length == m_capacity || headerOf (m_data)->count != 1)
@@ -764,7 +777,7 @@ namespace lv
          * that this slice stays as it is while the part is used.
          */
         Slice
-        slice (std::int64_t from, std::int64_t to, int line) const
+        slice (std::int64_t from, std::int64_t to, Place line) const
         {
             if (from < 0 || from > to || to > m_length)
             {
@@ -833,7 +846,7 @@ namespace lv
         Context* m_context = nullptr;
 
         [[noreturn]] void
-        failRange (std::int64_t from, std::int64_t to, int line) const
+        failRange (std::int64_t from, std::int64_t to, Place line) const
         {
             char text[96];
             std::snprintf (text, sizeof (text), "from %lld to %lld, length %lld", (long long)from,
@@ -842,7 +855,7 @@ namespace lv
         }
 
         [[noreturn]] void
-        failAt (std::int64_t index, int line) const
+        failAt (std::int64_t index, Place line) const
         {
             char text[64];
             std::snprintf (text, sizeof (text), "index %lld, length %lld", (long long)index,
@@ -891,7 +904,7 @@ namespace lv
 
         /** Makes sure that there is room for more elements, and that nothing else has these. */
         void
-        makeRoom (std::int64_t count, int line)
+        makeRoom (std::int64_t count, Place line)
         {
             if (count <= m_capacity - m_length && headerOf (m_data)->count == 1)
             {
@@ -908,7 +921,7 @@ namespace lv
         }
 
         void
-        setCapacity (std::int64_t capacity, int line)
+        setCapacity (std::int64_t capacity, Place line)
         {
             if (m_data == nullptr)
             {
@@ -955,7 +968,7 @@ namespace lv
     public:
         Capped () = default;
 
-        Capped (Context& context, std::int64_t count, int line)
+        Capped (Context& context, std::int64_t count, Place line)
             : Slice<T> (context)
         {
             if (count < 0)
@@ -975,21 +988,21 @@ namespace lv
         }
 
         void
-        append (T value, int line)
+        append (T value, Place line)
         {
             requireRoom (1, line);
             Slice<T>::append (std::move (value), line);
         }
 
         void
-        appendAll (const Slice<T>& others, int line)
+        appendAll (const Slice<T>& others, Place line)
         {
             requireRoom (others.length (), line);
             Slice<T>::appendAll (others, line);
         }
 
         void
-        insert (std::int64_t index, T value, int line)
+        insert (std::int64_t index, T value, Place line)
         {
             if (index < 0 || index > this->m_length)
             {
@@ -1000,7 +1013,7 @@ namespace lv
         }
 
         void
-        resize (std::int64_t length, T value, int line)
+        resize (std::int64_t length, T value, Place line)
         {
             if (length > this->m_length)
             {
@@ -1010,7 +1023,7 @@ namespace lv
         }
 
         void
-        setMaxLength (std::int64_t count, int line)
+        setMaxLength (std::int64_t count, Place line)
         {
             if (count < this->m_length)
             {
@@ -1031,7 +1044,7 @@ namespace lv
 
     private:
         void
-        requireRoom (std::int64_t count, int line)
+        requireRoom (std::int64_t count, Place line)
         {
             if (count > this->m_capacity - this->m_length)
             {
@@ -1088,7 +1101,7 @@ namespace lv
 
     /** A byte of a text. */
     inline std::uint8_t
-    byteAt (const Str& text, std::int64_t index, int line)
+    byteAt (const Str& text, std::int64_t index, Place line)
     {
         if (index < 0 || index >= length (text))
         {
@@ -1107,7 +1120,7 @@ namespace lv
     template <class T> class Array
     {
     public:
-        template <class... Values> Array (Context& context, int line, Values&&... values)
+        template <class... Values> Array (Context& context, Place line, Values&&... values)
         {
             T* data = allocate<T> (context, sizeof...(values), line);
             T* next = data;
@@ -1121,7 +1134,7 @@ namespace lv
     /** The same for numbers and literals, of which there can be many. */
     template <class T>
     Slice<T>
-    array (Context& context, std::initializer_list<T> elements, int line)
+    array (Context& context, std::initializer_list<T> elements, Place line)
     {
         T* data = allocate<T> (context, std::int64_t (elements.size ()), line);
         T* next = data;
@@ -1135,7 +1148,7 @@ namespace lv
 
     template <class T>
     Slice<T>
-    fill (Context& context, std::int64_t count, const T& value, int line)
+    fill (Context& context, std::int64_t count, const T& value, Place line)
     {
         if (count < 0)
         {
@@ -1154,7 +1167,7 @@ namespace lv
     }
 
     inline Str
-    join (Context& context, const Str& left, const Str& right, int line)
+    join (Context& context, const Str& left, const Str& right, Place line)
     {
         std::size_t size = left.size () + right.size ();
         if (size == 0)
@@ -1270,7 +1283,7 @@ namespace lv
 
     template <class T>
     T
-    add (T left, T right, int line)
+    add (T left, T right, Place line)
     {
         T result;
         if (__builtin_add_overflow (left, right, &result))
@@ -1282,7 +1295,7 @@ namespace lv
 
     template <class T>
     T
-    subtract (T left, T right, int line)
+    subtract (T left, T right, Place line)
     {
         T result;
         if (__builtin_sub_overflow (left, right, &result))
@@ -1294,7 +1307,7 @@ namespace lv
 
     template <class T>
     T
-    multiply (T left, T right, int line)
+    multiply (T left, T right, Place line)
     {
         T result;
         if (__builtin_mul_overflow (left, right, &result))
@@ -1306,7 +1319,7 @@ namespace lv
 
     template <class T>
     T
-    divide (T left, T right, int line)
+    divide (T left, T right, Place line)
     {
         if (right == 0)
         {
@@ -1333,7 +1346,7 @@ namespace lv
 
     template <class T>
     T
-    remainder (T left, T right, int line)
+    remainder (T left, T right, Place line)
     {
         if (right == 0)
         {
@@ -1344,7 +1357,7 @@ namespace lv
 
     template <class T>
     T
-    negate (T value, int line)
+    negate (T value, Place line)
     {
         return subtract<T> (0, value, line);
     }
@@ -1368,7 +1381,7 @@ namespace lv
 
     template <class T, class Count>
     void
-    checkShift (Count count, int line)
+    checkShift (Count count, Place line)
     {
         if (count < Count (0) || std::uint64_t (count) >= sizeof (T) * 8)
         {
@@ -1378,7 +1391,7 @@ namespace lv
 
     template <class T, class Count>
     T
-    shiftLeft (T value, Count count, int line)
+    shiftLeft (T value, Count count, Place line)
     {
         checkShift<T> (count, line);
         return shiftLeft<T> (value, count);
@@ -1386,7 +1399,7 @@ namespace lv
 
     template <class T, class Count>
     T
-    shiftRight (T value, Count count, int line)
+    shiftRight (T value, Count count, Place line)
     {
         checkShift<T> (count, line);
         return shiftRight<T> (value, count);
@@ -1429,7 +1442,7 @@ namespace lv
 
     template <class To, class From>
     To
-    convert (From value, int line)
+    convert (From value, Place line)
     {
         if constexpr (IsFloat<To>::value)
         {
@@ -1489,7 +1502,7 @@ namespace lv
     }
 
     inline void
-    checkSeparate (std::initializer_list<const void*> places, int line)
+    checkSeparate (std::initializer_list<const void*> places, Place line)
     {
         for (const void* const* i = places.begin (); i != places.end (); ++i)
         {

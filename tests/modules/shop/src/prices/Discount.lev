@@ -1,0 +1,12 @@
+class Discount
+{
+    static const int64 LARGEST = 50
+
+    static const int64 apply (const int64 price, const int64 percent)
+        requires price >= 0 and price <= 1_000_000
+        requires percent >= 0 and percent <= Discount.LARGEST
+        ensures result <= price
+    {
+        return price - price * percent / 100
+    }
+}

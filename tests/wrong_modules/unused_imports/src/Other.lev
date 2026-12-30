@@ -1,0 +1,8 @@
+import bank:Limits
+
+class Other
+{
+    static void look (const Limits limits)
+    {
+    }
+}

@@ -1,0 +1,33 @@
+/// All of these need an import, and the message says which.
+class Uses
+{
+    static const int64 constant ()
+    {
+        return Limits.LARGEST
+    }
+
+    static const int64 call ()
+    {
+        return Limits.get ()
+    }
+
+    static void object ()
+    {
+        const Limits limits = Limits ()
+    }
+
+    static void make ()
+    {
+        print (Limits ())
+    }
+
+    static const bool value ()
+    {
+        return Kind.ONE == Kind.ONE
+    }
+
+    static void nowhere ()
+    {
+        Nowhere.call ()
+    }
+}

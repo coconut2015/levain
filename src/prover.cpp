@@ -215,7 +215,7 @@ namespace levain
                     case TypeKind::Str:
                         return "Str";
                     case TypeKind::Class:
-                        return "S_" + type->name;
+                        return "S_" + getId (type->name);
                     case TypeKind::Slice:
                         return "(Slice " + sortOfElement (type->element) + ")";
                     case TypeKind::Optional:
@@ -339,7 +339,7 @@ namespace levain
                 std::string boxes;
                 for (const Symbol* symbol : m_program.classes)
                 {
-                    names += "(S_" + symbol->name + " 0) ";
+                    names += "(S_" + getId (symbol->name) + " 0) ";
                     if (isBoxed (symbol->type))
                     {
                         const Type* optional = m_program.getOptional (symbol->type);
@@ -350,7 +350,7 @@ namespace levain
                                      sortOfElement (element) + ") " + sortOf (element) + ")\n";
                         }
                     }
-                    bodies += "((make_" + symbol->name;
+                    bodies += "((make_" + getId (symbol->name);
                     for (const Symbol* field : symbol->fields)
                     {
                         bodies += " (" + fieldOf (symbol, field->name) + " " +
@@ -364,7 +364,7 @@ namespace levain
             static std::string
             fieldOf (const Symbol* structure, std::string_view field)
             {
-                return "get_" + structure->name + "." + std::string (field);
+                return "get_" + getId (structure->name) + "." + std::string (field);
             }
 
             static std::string
@@ -372,9 +372,9 @@ namespace levain
             {
                 if (fields.empty ())
                 {
-                    return "make_" + structure->name;
+                    return "make_" + getId (structure->name);
                 }
-                std::string term = "(make_" + structure->name;
+                std::string term = "(make_" + getId (structure->name);
                 for (const std::string& field : fields)
                 {
                     term += " " + field;
@@ -387,7 +387,7 @@ namespace levain
             {
                 // the variable of a singleton has the name 'Global.getGlobal ()'
                 std::string term =
-                    name.substr (0, name.find (' ')) + "!" + std::to_string (++m_unique);
+                    getId (name.substr (0, name.find (' '))) + "!" + std::to_string (++m_unique);
                 m_declarations += "(declare-const " + term + " " + sort + ")\n";
                 return term;
             }
@@ -2092,7 +2092,8 @@ namespace levain
                 {
                     sorts.push_back (sortOf (parameter->type));
                 }
-                return call ("fn_" + function->name, sorts, sortOf (function->type), arguments);
+                return call ("fn_" + getId (function->name), sorts, sortOf (function->type),
+                             arguments);
             }
 
             void
@@ -2753,8 +2754,8 @@ namespace levain
                 std::sort (m_program.unproved.begin (), m_program.unproved.end (),
                            [] (const Diagnostic& a, const Diagnostic& b)
                            {
-                               return std::tie (a.line, a.column, a.message) <
-                                      std::tie (b.line, b.column, b.message);
+                               return std::tie (a.path, a.line, a.column, a.message) <
+                                      std::tie (b.path, b.line, b.column, b.message);
                            });
             }
 
@@ -2825,8 +2826,7 @@ namespace levain
                 {
                     message += "\n    it could fail with " + example;
                 }
-                m_program.unproved.push_back (
-                    Diagnostic{node->lexeme.line, node->lexeme.column, message});
+                m_program.unproved.push_back (diagnose (node, message));
             }
 
             /** Whether a call changes two elements of one slice, which have to be different. */
@@ -2982,7 +2982,7 @@ namespace levain
                 if (isCheck (node) && !node->isProved &&
                     m_checks.count (node) + m_unclear.count (node) > 0)
                 {
-                    return "line " + std::to_string (node->lexeme.line) + ", " + describe (node);
+                    return m_program.getPlace (node) + ", " + describe (node);
                 }
                 const Symbol* called = getCalled (node);
                 if (called != nullptr && node->kind == NodeKind::Call && !node->keepsRequired)
@@ -2994,8 +2994,7 @@ namespace levain
                         Required required (node, contract);
                         if (m_unprovedRequired.count (required) != 0)
                         {
-                            return "line " + std::to_string (node->lexeme.line) + ", " +
-                                   describe (required);
+                            return m_program.getPlace (node) + ", " + describe (required);
                         }
                     }
                 }
@@ -3093,10 +3092,9 @@ namespace levain
                         }
                         if (!function->facts.fault.empty ())
                         {
-                            m_program.diagnostics.push_back (Diagnostic{
-                                node->lexeme.line, node->lexeme.column,
-                                "'" + function->name + "' could stop with a fault: " +
-                                    function->facts.fault});
+                            m_program.diagnostics.push_back (diagnose (
+                                node, "'" + function->name +
+                                          "' could stop with a fault: " + function->facts.fault));
                         }
                     }
                     keepNoticedInvariants (function->node);
