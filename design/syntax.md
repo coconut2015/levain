@@ -1041,6 +1041,10 @@ work.
 **Decided: an operator is always cheap.** The exception is `==` for text, which looks at each byte but
 allocates nothing. Classes have no `==`.
 
+**Decided: `<`, `<=`, `>` and `>=` are only for numbers.** Texts do not have them, not even byte by byte as in C++. Which
+of two texts comes first depends on upper and lower case, the locale and more, so an operator would hide that choice.
+A function with a name shows it.
+
 **Decided: one comparison compares two values.** `0 <= x < 3`, which works today, is an error. It is written
 `0 <= x and x < 3`. In C++ the short form is accepted, but compares the result of `0 <= x` with 3, so it is
 always true. The same holds for `a == b == c`. The error says how to write it.

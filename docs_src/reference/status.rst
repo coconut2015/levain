@@ -19,8 +19,9 @@ critical sections, ``char`` and ``StringBuilder``, tasks, files and a standard l
 - An element of an array can only change through a variable or a field,
   as in ``values[i].name = x`` and ``this.values[i] = x``, and not when it holds arrays itself, unless its class
   has ``virtual`` functions.
-- A lambda cannot be in a contract, and there is no ``<`` for texts, so sorting them by their letters needs a function that
-  compares their bytes.
+- A lambda cannot be in a contract.
+- There is no function yet that says which of two texts comes first. ``<`` is only for numbers, since the order of texts
+  depends on upper and lower case, the locale and more.
 - An interface cannot be the type of a variable, a parameter or an element yet.
 - A ``T[SIZE]`` cannot have objects of classes with ``virtual`` functions.
 - A ``T[]`` that a function returns has to be copied before it can change, or be kept for the caller.
