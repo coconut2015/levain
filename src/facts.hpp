@@ -40,6 +40,12 @@ namespace levain
     /** Whether running a piece of code may take forever. */
     bool mayNotEnd (const Node* code);
 
+    /**
+     * Whether a piece of code calls a function that ends with an error if its object is broken. The
+     * own object is whole in most functions, but not in 'close'.
+     */
+    bool needsWhole (const Node* code, bool isOwnWhole);
+
     /** Whether the value of a piece of code can depend on more than the variables in it. */
     bool looksAround (const Node* code);
 

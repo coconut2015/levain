@@ -1,0 +1,11 @@
+open false
+close 2
+close 1
+caught this does not hold: check (this.id != 2)
+    left:  2
+    right: 2
+open false false
+close 2
+close 1
+caught
+exit code 0

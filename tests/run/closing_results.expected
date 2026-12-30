@@ -1,0 +1,31 @@
+way 0 0
+close door
+caught this does not hold: invariant this.size > 0
+way 0 1
+1
+close house
+close door
+way 1 0
+close door
+caught this does not hold: invariant this.size > 0
+way 1 1
+built
+1
+close house
+close door
+way 2 0
+close door
+caught division by zero
+way 2 1
+close house
+close door
+caught this does not hold: ensures result.size > 1
+way 3 0
+close door
+caught division by zero
+way 3 1
+1
+close house
+close door
+end
+exit code 0

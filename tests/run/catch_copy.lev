@@ -1,0 +1,46 @@
+import system:Error
+
+class Main
+{
+    static const int64 big (const int64[][] rows)
+    {
+        try
+        {
+            const int64[][] mine = copy (rows)
+            return mine.length
+        }
+        catch (const Error error)
+        {
+            print (error.line, error.file, error.message)
+        }
+        return -1
+    }
+
+    static const bool small ()
+    {
+        try
+        {
+            const int64[] some = array (20000, 1)
+            return some.length == 20000
+        }
+        catch (const Error)
+        {
+        }
+        return false
+    }
+
+    static void main ()
+    {
+        const int64[] row = array (10000, 7)
+        const int64[][] rows = array (50, row)
+        @context (limit: 1MB)
+        {
+            print (Main.small ())
+            for (int64 i = 0; i < 3; i++)
+            {
+                const int64 length = Main.big (rows)
+                print (length, Main.small ())
+            }
+        }
+    }
+}

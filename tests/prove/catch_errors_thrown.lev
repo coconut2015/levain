@@ -1,0 +1,76 @@
+import system:Error
+
+@exception
+class Boom
+{
+}
+
+class C
+{
+    int64 x
+
+    invariant this.x > 0
+
+    void m ()
+        never errors
+    {
+        this.x = 0
+        try
+        {
+            throw Boom ()
+        }
+        catch (const Error)
+        {
+        }
+        this.x = 1
+    }
+
+    static void bang ()
+    {
+        throw Boom ()
+    }
+
+    // this one is right, since the exception does not leave it
+    void keep ()
+        never errors
+    {
+        this.x = 0
+        try
+        {
+            try C.bang ()
+        }
+        catch (const Error)
+        {
+        }
+        catch (const Boom)
+        {
+        }
+        this.x = 1
+    }
+
+    void pass ()
+        never errors
+    {
+        this.x = 0
+        try
+        {
+            try C.bang ()
+        }
+        catch (const Error)
+        {
+        }
+        this.x = 1
+    }
+
+    static void main ()
+    {
+        C c = C (x: 1)
+        try
+        {
+            c.m ()
+        }
+        catch (const Boom)
+        {
+        }
+    }
+}

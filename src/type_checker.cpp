@@ -436,6 +436,7 @@ namespace levain
             stepOut (Action action)
             {
                 auto scopes = std::exchange (m_scopes, {});
+                auto catching = std::exchange (m_catching, 0);
                 auto present = std::exchange (m_present, {});
                 auto loops = std::exchange (m_loops, {});
                 auto bound = std::exchange (m_bound, {});
@@ -451,6 +452,7 @@ namespace levain
                 bool hasTarget = std::exchange (m_hasTarget, false);
                 action (); // it reports mistakes, and throws none
                 m_scopes = std::move (scopes);
+                m_catching = catching;
                 m_present = std::move (present);
                 m_loops = std::move (loops);
                 m_bound = std::move (bound);
@@ -3910,6 +3912,7 @@ namespace levain
                 m_gone.clear ();
                 m_context = 0;
                 m_loopDepth = 0;
+                m_catching = 0;
                 m_present.clear ();
                 m_returned.clear ();
                 m_scopes.assign (1, Scope ());
@@ -3946,8 +3949,12 @@ namespace levain
                 }
                 Node* body = contracts->next;
                 std::vector<Node*> closing = closeFields (function, body);
-                // the 'try' that closes the fields is right by itself
-                Node* written = closing.empty () ? body : body->firstChild->firstChild;
+                // each 'try' that closes a field is right by itself
+                Node* written = body;
+                for (std::size_t i = 0; i < closing.size (); ++i)
+                {
+                    written = written->firstChild->firstChild;
+                }
                 bool ends = checkBlock (written, written->firstChild);
                 checkClosing (closing);
                 if (canBreakInvariant (function))
@@ -4515,7 +4522,14 @@ namespace levain
                     rest->lastChild = body->lastChild;
                     body->firstChild = nullptr;
                     body->lastChild = nullptr;
-                    addChild (body, makeClosing (function->node, rest, calls));
+                    // each has its own 'try', since closing the one before can end with an error
+                    for (std::size_t i = 0; i + 1 < calls.size (); ++i)
+                    {
+                        Node* around = makeNode (function->node, NodeKind::Block, "{");
+                        addChild (around, makeClosing (function->node, rest, {calls[i]}));
+                        rest = around;
+                    }
+                    addChild (body, makeClosing (function->node, rest, {calls.back ()}));
                     m_changed.insert (function->parameters[0]);
                 }
                 return calls;
@@ -5373,6 +5387,7 @@ namespace levain
                 }
                 for (const Node* name : getHandedOver (node))
                 {
+                    requireInside (name, name->symbol);
                     m_returned.emplace_back (name, name->symbol); // no 'finally' can change it
                 }
                 if (place->kind != NodeKind::Name ||
@@ -5764,13 +5779,61 @@ namespace levain
                 m_present = present;
             }
 
+            // how many scopes are around the innermost block whose errors are caught, or 0
+            std::size_t m_catching = 0;
+
+            /** The class of what a 'catch' is for: an exception, or the one for errors. */
+            Symbol*
+            resolveCaught (Node* name)
+            {
+                const Type* type = resolveType (name);
+                bool isError = type->is (TypeKind::Class) &&
+                               type->symbol->name == std::string (SYSTEM_MODULE) + ":Error";
+                return isError ? type->symbol : resolveException (name);
+            }
+
+            /**
+             * After an error, nobody knows how far a block came. So it cannot change anything that
+             * is still there then, but for singletons.
+             */
+            void
+            requireInside (const Node* place, const Symbol* symbol)
+            {
+                if (m_catching == 0 || symbol->maker != nullptr)
+                {
+                    return;
+                }
+                for (std::size_t i = m_catching; i < m_scopes.size (); ++i)
+                {
+                    auto found = m_scopes[i].find (symbol->name);
+                    if (found != m_scopes[i].end () && found->second == symbol)
+                    {
+                        return;
+                    }
+                }
+                std::string what = symbol->name == "this" ? "the object" : "'" + symbol->name + "'";
+                fail (place, "this block catches errors, so it cannot change " + what +
+                                 " from outside: an error could stop it halfway");
+            }
+
             bool
             checkTry (Node* node)
             {
                 Node* body = node->firstChild;
                 std::size_t returned = m_returned.size ();
-                bool ends = checkBlock (body, body->firstChild);
                 std::set<Symbol*> caught;
+                std::size_t catching = m_catching;
+                for (Node* child = body->next; child != nullptr; child = child->next)
+                {
+                    if (child->kind == NodeKind::Catch)
+                    {
+                        Node* name = child->firstChild;
+                        attempt ([&] { name->symbol = resolveCaught (name); });
+                        m_catching = catchesErrors (child) ? m_scopes.size () : m_catching;
+                    }
+                }
+                bool ends = checkBlock (body, body->firstChild);
+                m_catching = catching;
                 for (Node* child = body->next; child != nullptr; child = child->next)
                 {
                     if (child->kind == NodeKind::Finally)
@@ -5800,7 +5863,10 @@ namespace levain
                         continue;
                     }
                     Node* exception = child->firstChild;
-                    exception->symbol = resolveException (exception);
+                    if (exception->symbol == nullptr)
+                    {
+                        throw Mistake (); // that is reported above
+                    }
                     if (!caught.insert (exception->symbol).second)
                     {
                         fail (exception,
@@ -5812,7 +5878,10 @@ namespace levain
                         attempt (
                             [&]
                             {
-                                addVariable (child, exception->symbol->type, false, STATIC_REGION);
+                                // the text of an error is made here
+                                addVariable (child, exception->symbol->type, false,
+                                             exception->symbol->isException ? STATIC_REGION
+                                                                            : m_context);
                             });
                     }
                     Node* handler = exception->next;
@@ -6283,6 +6352,7 @@ namespace levain
                         m_changed.insert (changed);
                     }
                 }
+                requireInside (place, node->symbol);
                 for (const Loop& loop : m_loops)
                 {
                     const Symbol* field = getFirstField (place);

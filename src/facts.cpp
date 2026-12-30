@@ -647,13 +647,41 @@ namespace levain
     }
 
     bool
+    needsWhole (const Node* code, bool isOwnWhole)
+    {
+        const Symbol* called = getCalled (code);
+        if (called != nullptr)
+        {
+            bool isOwn = isOwnWhole && isFunctionCall (code) && !called->node->isStatic &&
+                         code->firstChild->next != nullptr &&
+                         code->firstChild->next->kind == NodeKind::Name &&
+                         code->firstChild->next->symbol != nullptr &&
+                         code->firstChild->next->symbol->name == "this";
+            if (called->facts.needsWhole || (checksWhole (called) && !isOwn))
+            {
+                return true;
+            }
+        }
+        for (const Node* child = code->firstChild; child != nullptr; child = child->next)
+        {
+            if (needsWhole (child, isOwnWhole))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool
     looksAround (const Node* code)
     {
         // equal arrays can have different room for more elements
         bool isCapacity = code->kind == NodeKind::Member && code->lexeme.text == "capacity" &&
                           code->firstChild->type->is (TypeKind::Slice);
         bool isSingleton = code->kind == NodeKind::Name && getCalled (code) != nullptr;
-        if (isCapacity || isSingleton || isBuiltinCall (code, "memoryUsed") ||
+        // how much memory is left decides about some errors
+        if (isCapacity || isSingleton || catchesErrors (code) ||
+            isBuiltinCall (code, "memoryUsed") ||
             (isFunctionCall (code) && code->symbol->facts.looksAround))
         {
             return true;
@@ -931,6 +959,7 @@ namespace levain
             }
             bool isNew = !facts.looksAround;
             facts.looksAround = true;
+            facts.needsWhole = true;
             facts.mayNotEnd = true;
             return isNew;
         }
@@ -959,6 +988,11 @@ namespace levain
             if (!facts.looksAround && looksAround (function->node))
             {
                 facts.looksAround = true;
+                isNew = true;
+            }
+            if (!facts.needsWhole && needsWhole (function->node, checksWhole (function)))
+            {
+                facts.needsWhole = true;
                 isNew = true;
             }
             return isNew;

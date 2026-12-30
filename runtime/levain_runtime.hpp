@@ -39,6 +39,7 @@
 #include <mutex>
 #include <new>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <type_traits>
 #include <utility>
@@ -71,34 +72,99 @@ namespace lv
     // Errors
     ////////////////////////////////////////////////////////////////////////////
 
-    /** Unwinds the task after an error. No Levain code can catch it. */
+    /** Unwinds the task after an error, up to a 'catch' for errors or to the end of the program. */
     struct Unwind
     {
+        const char* message = "";
+        std::string detail = {}; // comes after the message, if there is one
+        const char* file = "";
+        int line = 0;
     };
 
-    /** Whether an error is only an answer, and not worth a message. */
-    inline bool&
-    isQuiet ()
+    /** Who gets to know what an error says. */
+    enum class Report
     {
-        thread_local bool quiet = false;
-        return quiet;
+        Print,  // the one who runs the program
+        Keep,   // the one who catches it
+        Nobody, // that there was one is enough
+    };
+
+    inline Report&
+    report ()
+    {
+        thread_local Report current = Report::Print;
+        return current;
+    }
+
+    /** Lets the errors of a block write nothing, since somebody catches them. */
+    class QuietScope
+    {
+    public:
+        explicit QuietScope (Report current)
+            : m_before (report ())
+        {
+            report () = current;
+        }
+
+        QuietScope (const QuietScope&) = delete;
+        QuietScope& operator= (const QuietScope&) = delete;
+
+        ~QuietScope ()
+        {
+            report () = m_before;
+        }
+
+    private:
+        Report m_before;
+    };
+
+    /** Where the copy is that is made just now, since what it calls does not know that. */
+    inline Place&
+    placeOfCopy ()
+    {
+        thread_local Place place (0);
+        return place;
+    }
+
+    /**
+     * Unwinds the task. The detail is only made if somebody reads it. If there is no memory for it,
+     * the error goes on without.
+     */
+    template <class Detail>
+    [[noreturn]] void
+    unwind (Place line, const char* message, Detail getDetail)
+    {
+        line = line.line == 0 ? placeOfCopy () : line;
+        std::string detail;
+        if (report () != Report::Nobody)
+        {
+            try
+            {
+                detail = getDetail ();
+            }
+            catch (const std::bad_alloc&)
+            {
+                detail.clear ();
+            }
+        }
+        if (report () == Report::Print)
+        {
+            std::fflush (stdout);
+            std::fprintf (stderr, "%s:%d: error: %s", line.getFile (), line.line, message);
+            if (!detail.empty ())
+            {
+                std::fputs (": ", stderr);
+                std::fwrite (detail.data (), 1, detail.size (), stderr);
+            }
+            std::fputc ('\n', stderr);
+        }
+        throw Unwind{message, std::move (detail), line.getFile (), line.line};
     }
 
     [[noreturn]] inline void
     error (Place line, const char* message, const char* detail = nullptr)
     {
-        if (isQuiet ())
-        {
-            throw Unwind ();
-        }
-        std::fflush (stdout);
-        std::fprintf (stderr, "%s:%d: error: %s", line.getFile (), line.line, message);
-        if (detail != nullptr)
-        {
-            std::fprintf (stderr, ": %s", detail);
-        }
-        std::fputc ('\n', stderr);
-        throw Unwind ();
+        unwind (line, message, [&] { return std::string (detail == nullptr ? "" : detail); });
     }
 
     inline void
@@ -676,6 +742,18 @@ namespace lv
                 new (m_data + m_length) T (data[i]);
                 ++m_length;
             }
+        }
+
+        /** Makes the elements of a new array, one after the other. There is room for all. */
+        template <class Make>
+        void
+        fillWith (std::int64_t count, Make make)
+        {
+            for (; m_length < count; ++m_length)
+            {
+                new (m_data + m_length) T (make (m_length));
+            }
+            m_capacity = count;
         }
 
         void
@@ -1687,12 +1765,11 @@ namespace lv
         {
             return Slice<T> (context);
         }
-        T* data = allocate<T> (context, slice.length (), 0);
-        for (std::int64_t i = 0; i < slice.length (); ++i)
-        {
-            new (data + i) T (copy (context, slice.get (i)));
-        }
-        return Slice<T> (data, slice.length (), context);
+        // if there is no memory for all of it, what is there already is freed
+        Slice<T> result (allocate<T> (context, slice.length (), 0), 0, context);
+        result.fillWith (slice.length (),
+                         [&] (std::int64_t i) { return copy (context, slice.get (i)); });
+        return result;
     }
 
     /** The copy has as much room. */
@@ -1718,6 +1795,23 @@ namespace lv
             return std::move (slice);
         }
         return copy (context, static_cast<const Slice<T>&> (slice));
+    }
+
+    /** A copy that somebody wrote in the program, at this place. */
+    template <class T>
+    auto
+    copyAt (Place place, Context& context, T&& value)
+    {
+        Place before = std::exchange (placeOfCopy (), place);
+        struct Restore
+        {
+            Place place;
+            ~Restore ()
+            {
+                placeOfCopy () = place;
+            }
+        } restore{before};
+        return copy (context, std::forward<T> (value));
     }
 
     ////////////////////////////////////////////////////////////////////////////
@@ -2072,29 +2166,37 @@ namespace lv
     bool
     holds (Check check)
     {
-        bool before = isQuiet ();
-        isQuiet () = true;
-        bool result = true;
+        QuietScope quiet (Report::Nobody);
         try
         {
             check ();
         }
         catch (const Unwind&)
         {
-            result = false;
+            return false;
         }
-        isQuiet () = before;
-        return result;
+        return true;
     }
+
+    /** For results that nobody has to close when the caller does not get them. */
+    struct LoseNothing
+    {
+        template <class T>
+        void
+        operator() (T&) const
+        {
+        }
+    };
 
     /**
      * Runs the body of a function that can change its object, and checks the invariants when it
      * ends and when an exception leaves it. If an error leaves it, nobody can use an object any
      * more whose invariants do not hold.
      */
-    template <class Object, class Body, class AtEnd, class IfThrown, class Check>
+    template <class Object, class Body, class AtEnd, class IfThrown, class Check,
+              class Lose = LoseNothing>
     decltype (auto)
-    keep (Object& object, Body body, AtEnd atEnd, IfThrown ifThrown, Check check)
+    keep (Object& object, Body body, AtEnd atEnd, IfThrown ifThrown, Check check, Lose lose = {})
     {
         try
         {
@@ -2130,7 +2232,15 @@ namespace lv
                 decltype (auto) result = run ();
                 if (!object.isBroken)
                 {
-                    atEnd ();
+                    try
+                    {
+                        atEnd ();
+                    }
+                    catch (...)
+                    {
+                        lose (result);
+                        throw;
+                    }
                 }
                 return result;
             }
@@ -2151,21 +2261,21 @@ namespace lv
         return value;
     }
 
-    /** Writes a character in UTF-8. */
+    /** Adds a character in UTF-8. */
     inline void
-    writeCharacter (char32_t c, std::FILE* file)
+    addCharacter (std::string& text, char32_t c)
     {
         if (c < 0x80)
         {
-            std::fputc (int (c), file);
+            text += char (c);
             return;
         }
         int more = c < 0x800 ? 1 : c < 0x10000 ? 2 : 3; // the bytes after the first
-        std::fputc (int ((0xff00 >> (more + 1) & 0xff) | c >> (6 * more)), file);
+        text += char ((0xff00 >> (more + 1) & 0xff) | c >> (6 * more));
         while (more > 0)
         {
             --more;
-            std::fputc (int (0x80 | (c >> (6 * more) & 0x3f)), file);
+            text += char (0x80 | (c >> (6 * more) & 0x3f));
         }
     }
 
@@ -2179,7 +2289,9 @@ namespace lv
         }
         else if constexpr (std::is_same<T, char32_t>::value)
         {
-            writeCharacter (value, stdout);
+            std::string text;
+            addCharacter (text, value);
+            std::fwrite (text.data (), 1, text.size (), stdout);
         }
         else if constexpr (std::is_same<T, Str>::value)
         {
@@ -2199,103 +2311,156 @@ namespace lv
         }
     }
 
-    /** Writes a value so that no other one looks the same, but for the kinds of NaN. */
+    /**
+     * A value, written so that no other one looks the same, but for the kinds of NaN. Of a text
+     * that is longer than the limit it is only the start.
+     */
     template <class T>
-    void
-    writeExactly (const T& value)
+    std::string
+    describe (const T& value, [[maybe_unused]] std::size_t limit)
     {
+        std::string text;
         if constexpr (std::is_same<T, Str>::value)
         {
-            std::fputc ('"', stderr);
-            for (std::size_t i = 0; i < std::size_t (value.size ()); ++i)
+            std::size_t length = std::size_t (value.size ());
+            bool isWhole = length <= limit;
+            if (!isWhole)
+            {
+                length = limit;
+                while (length > 0 && ((unsigned char)value.data ()[length] & 0xc0) == 0x80)
+                {
+                    --length; // not in the middle of a character
+                }
+            }
+            text += '"';
+            for (std::size_t i = 0; i < length; ++i)
             {
                 unsigned char c = (unsigned char)value.data ()[i];
                 if (c == '\n')
                 {
-                    std::fputs ("\\n", stderr);
+                    text += "\\n";
                 }
                 else if (c == '"' || c == '\\')
                 {
-                    std::fprintf (stderr, "\\%c", c);
+                    text += '\\';
+                    text += char (c);
                 }
                 else if (c < 32 || c == 127)
                 {
-                    std::fprintf (stderr, "\\x%02x", c);
+                    char number[8];
+                    std::snprintf (number, sizeof (number), "\\x%02x", c);
+                    text += number;
                 }
                 else
                 {
-                    std::fputc (c, stderr);
+                    text += char (c);
                 }
             }
-            std::fputc ('"', stderr);
+            text += '"';
+            if (!isWhole)
+            {
+                text += "... (" + std::to_string (value.size ()) + " bytes)";
+            }
         }
         else if constexpr (std::is_same<T, bool>::value)
         {
-            std::fputs (value ? "true" : "false", stderr);
+            text = value ? "true" : "false";
         }
         else if constexpr (std::is_same<T, char32_t>::value)
         {
             if (value == '\n')
             {
-                std::fputs ("'\\n'", stderr);
+                text = "'\\n'";
             }
             else if (value < 32 || value == 127)
             {
-                std::fprintf (stderr, "char (%u)", unsigned (value));
+                text = "char (" + std::to_string (unsigned (value)) + ")";
             }
             else
             {
-                std::fputs (value == '\'' || value == '\\' ? "'\\" : "'", stderr);
-                writeCharacter (value, stderr);
-                std::fputc ('\'', stderr);
+                text = value == '\'' || value == '\\' ? "'\\" : "'";
+                addCharacter (text, value);
+                text += '\'';
             }
         }
         else if constexpr (IsFloat<T>::value)
         {
             // the shortest number that is the same again; 17 digits always are
             double number = double (value);
-            char text[64];
-            for (int digits = 6; digits <= 17; ++digits)
+            char digits[64];
+            for (int count = 6; count <= 17; ++count)
             {
-                std::snprintf (text, sizeof (text), "%.*g", digits, number);
-                if (std::strtod (text, nullptr) == number)
+                std::snprintf (digits, sizeof (digits), "%.*g", count, number);
+                if (std::strtod (digits, nullptr) == number)
                 {
                     break;
                 }
             }
-            std::fputs (text, stderr);
+            text = digits;
         }
         else if constexpr (std::is_signed<T>::value)
         {
-            std::fprintf (stderr, "%lld", (long long)value);
+            text = std::to_string ((long long)value);
         }
         else
         {
-            std::fprintf (stderr, "%llu", (unsigned long long)value);
+            text = std::to_string ((unsigned long long)value);
         }
+        return text;
     }
 
-    /** Checks a comparison, and writes both values if it is wrong. */
+    /** Checks a comparison, and tells both values if it is wrong. */
     template <class Left, class Right>
     void
     check (bool condition, const Left& left, const Right& right, Place line, const char* contract)
     {
         if (!condition)
         {
-            if (isQuiet ())
-            {
-                throw Unwind ();
-            }
-            std::fflush (stdout);
-            std::fprintf (stderr,
-                          "%s:%d: error: this does not hold: %s\n    left:  ", line.getFile (),
-                          line.line, contract);
-            writeExactly (left);
-            std::fputs ("\n    right: ", stderr);
-            writeExactly (right);
-            std::fputc ('\n', stderr);
-            throw Unwind ();
+            unwind (line, "this does not hold",
+                    [&]
+                    {
+                        // a message that somebody catches must not need much more memory than its
+                        // context allows
+                        std::size_t limit =
+                            report () == Report::Print ? std::string::npos : std::size_t (1000);
+                        return std::string (contract) + "\n    left:  " + describe (left, limit) +
+                               "\n    right: " + describe (right, limit);
+                    });
         }
+    }
+
+    /**
+     * What an error says, for the one who catches it. If there is no memory left for all of it, it
+     * is only what fits every error of this kind.
+     */
+    inline Str
+    messageOf (const Unwind& error, Context& context)
+    {
+        Str message (error.message, std::strlen (error.message));
+        if (error.detail.empty ())
+        {
+            return message;
+        }
+        QuietScope quiet (Report::Nobody);
+        try
+        {
+            std::string detail = ": " + error.detail;
+            return join (context, message, Str (detail.data (), detail.size ()), 0);
+        }
+        catch (const Unwind&)
+        {
+            return message;
+        }
+        catch (const std::bad_alloc&)
+        {
+            return message;
+        }
+    }
+
+    inline Str
+    fileOf (const Unwind& error)
+    {
+        return Str (error.file, std::strlen (error.file));
     }
 
     inline bool

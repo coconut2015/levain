@@ -3,7 +3,7 @@ Exceptions and Errors
 
 An **exception** is something that a program can expect, such as a missing file.
 An **error** is a mistake in the program, such as an index that is out of bounds.
-Only exceptions can be caught. The words are those of Java.
+The words are those of Java.
 
 :doc:`every-path` lists all errors, and says what both mean for the code around them.
 
@@ -44,7 +44,7 @@ Errors
 ------
 
 An error writes where and why, runs the ``finally`` blocks and ends the program
-with the exit code 1. An error in a ``finally`` block does the same:
+with the exit code 1, unless somebody catches it. An error in a ``finally`` block does the same:
 
 .. code-block:: text
 
@@ -53,5 +53,36 @@ with the exit code 1. An error in a ``finally`` block does the same:
 An error can leave an object in the middle of a change. See :ref:`invariants of a class <class-invariants>`.
 
 ``never errors`` promises that a function has none, and the compiler proves it.
+It is about the code of the function. An object that an earlier error has left in the
+middle of a change, or memory that is used up, can still end it.
 The mistakes that the compiler finds are errors too, but they show before the
 program runs, and also have a column.
+
+Catching errors
+---------------
+
+A service cannot quit because one request had a mistake. So a ``try`` block can also
+catch errors, with the class ``Error`` of the module ``system``:
+
+.. literalinclude:: ../../tests/docs/catching_errors.lev
+   :start-after: // [catch]
+   :end-before: // [catch end]
+   :dedent: 4
+
+Nothing is written then. The error has a ``message``, a ``file`` and a ``line``.
+Without a name, as in ``catch (const Error)``, it needs no memory. If the memory of the
+current context is used up, the message is only its first part, without the values. Of a text in a comparison that does
+not hold, it has at most the first 1000 bytes.
+
+An error can stop the block anywhere. So these rules hold:
+
+- **The block cannot change anything from outside**: no variable, no parameter and not the
+  object of the function. It can return a result, and all that it made itself is gone. So
+  nobody sees something that is half changed.
+- **Singletons are the only thing that it can change**, since they are for what stays from one
+  request to the next. One with an :ref:`invariant <class-invariants>` that does not hold after
+  the error cannot be used any more. Without an invariant, it stays as the error has left it.
+- The ``finally`` blocks and each ``close ()`` run before the ``catch``. If one of them has an
+  error too, that one is caught, and the first one is lost.
+- It is only for errors. An exception goes on, unless it has a ``catch`` of its own.
+- A stack that is too deep still ends the program.

@@ -838,7 +838,7 @@ namespace levain
                         continue;
                     }
                     const Node* exception = child->firstChild;
-                    if (!canThrow (exceptions, exception->symbol))
+                    if (!catchesErrors (child) && !canThrow (exceptions, exception->symbol))
                     {
                         report (exception, "nothing in this 'try' block throws '" +
                                                exception->symbol->name + "'");
@@ -966,7 +966,7 @@ namespace levain
         {
             allocates = getCalled (node)->allocates;
         }
-        if (allocates)
+        if (allocates || (catchesErrors (node) && node->symbol != nullptr)) // for the message
         {
             return node;
         }

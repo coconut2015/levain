@@ -1,0 +1,115 @@
+import system:Closeable
+import system:Error
+
+class Door : Closeable
+{
+    const String name
+    bool closed
+
+    const bool isClosed () const
+    {
+        return this.closed
+    }
+
+    void close ()
+    {
+        if (not this.closed)
+        {
+            print ("close", this.name)
+        }
+        this.closed = true
+    }
+}
+
+class House : Closeable
+{
+    const int64 size
+    const Door door
+
+    invariant this.size > 0
+
+    const bool isClosed () const
+    {
+        return this.door.isClosed ()
+    }
+
+    void close ()
+    {
+        print ("close house")
+    }
+}
+
+class Main
+{
+    static House build (const int64 size)
+    {
+        const Door door = Door (name: String.concat ("do", "or"), closed: false)
+        return House (size: size, door: door)
+    }
+
+    static House buildLate (const int64 size)
+    {
+        const Door door = Door (name: String.concat ("do", "or"), closed: false)
+        const House house = House (size: size, door: door)
+        print ("built")
+        return house
+    }
+
+    static House buildWith (const int64 size)
+        ensures result.size > 1
+    {
+        const Door door = Door (name: String.concat ("do", "or"), closed: false)
+        const House house = House (size: 1 / size, door: door)
+        return house
+    }
+
+    static House buildIn (const int64 size)
+    {
+        const Door door = Door (name: String.concat ("do", "or"), closed: false)
+        return House (size: 1 / size, door: door)
+    }
+
+    static void step (const int64 way, const int64 size)
+    {
+        try
+        {
+            if (way == 0)
+            {
+                const House house = Main.build (size)
+                print (house.size)
+            }
+            if (way == 1)
+            {
+                const House house = Main.buildLate (size)
+                print (house.size)
+            }
+            if (way == 2)
+            {
+                const House house = Main.buildWith (size)
+                print (house.size)
+            }
+            if (way == 3)
+            {
+                const House house = Main.buildIn (size)
+                print (house.size)
+            }
+        }
+        catch (const Error error)
+        {
+            print ("caught", error.message)
+        }
+    }
+
+    static void main ()
+    {
+        for (int64 way = 0; way < 4; way++)
+        {
+            for (int64 size = 0; size < 2; size++)
+            {
+                print ("way", way, size)
+                Main.step (way, size: size)
+            }
+        }
+        print ("end")
+    }
+}

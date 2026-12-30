@@ -1,0 +1,84 @@
+import system:Error
+
+@singleton
+class Part
+{
+    int64 a
+    int64 b
+
+    invariant this.a <= this.b
+
+    void spoil (const int64 divisor)
+    {
+        this.a = 100
+        this.b = 200 / divisor
+    }
+
+    void touch ()
+    {
+        this.a = 1
+        this.b = 2
+    }
+
+    static Part& getInstance ()
+    {
+        return Part (a: 0, b: 0)
+    }
+}
+
+@singleton
+class Whole
+{
+    int64 position
+    const int64[] items
+
+    invariant this.position >= 0 and this.position < this.items.length
+
+    void move ()
+    {
+        this.position = 1000
+        Part.getInstance ().touch ()
+        this.position = 0
+    }
+
+    const int64 get () const
+    {
+        return this.items[this.position]
+    }
+
+    static Whole& getInstance ()
+    {
+        return Whole (position: 0, items: [42])
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        try
+        {
+            Part.getInstance ().spoil (0)
+        }
+        catch (const Error error)
+        {
+            print (error.message)
+        }
+        try
+        {
+            Whole.getInstance ().move ()
+        }
+        catch (const Error error)
+        {
+            print (error.message)
+        }
+        try
+        {
+            print (Whole.getInstance ().get ())
+        }
+        catch (const Error error)
+        {
+            print (error.message)
+        }
+    }
+}

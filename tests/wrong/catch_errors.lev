@@ -1,0 +1,143 @@
+import system:Closeable
+import system:Error
+
+class Door : Closeable
+{
+    bool closed
+
+    const bool isClosed () const
+    {
+        return this.closed
+    }
+
+    void close ()
+    {
+        this.closed = true
+    }
+}
+
+class House : Closeable
+{
+    Door door
+
+    const bool isClosed () const
+    {
+        return this.door.isClosed ()
+    }
+
+    void close ()
+    {
+    }
+}
+
+class Account
+{
+    int64 balance
+
+    void add (const int64 amount)
+    {
+        this.balance += amount
+    }
+
+    void addTwice (const int64 amount)
+    {
+        try
+        {
+            this.add (amount)
+            this.balance += amount
+        }
+        catch (const Error)
+        {
+        }
+    }
+}
+
+class Main
+{
+    static void change (int64[] values, Account account)
+    {
+        int64 count = 0
+        Account[] accounts = [Account (balance: 1)]
+        try
+        {
+            count++
+            values[0] = 1
+            values.append (2)
+            account.balance = 3
+            account.add (4)
+            for (Account& each in accounts)
+            {
+                each.add (5)
+            }
+            int64 mine = 0
+            mine++
+            print (mine)
+        }
+        catch (const Error error)
+        {
+            print (error.message)
+        }
+        print (count)
+    }
+
+    static Door open ()
+    {
+        const Door door = Door (closed: false)
+        try
+        {
+            return door
+        }
+        catch (const Error)
+        {
+        }
+        return door
+    }
+
+    static void twice ()
+    {
+        try
+        {
+            print (1)
+        }
+        catch (const Error)
+        {
+        }
+        catch (const Error error)
+        {
+            print (error.message)
+        }
+    }
+
+    static void makeError ()
+    {
+        throw Error (message: "a", file: "b", line: 1)
+    }
+
+    static const String escape ()
+    {
+        String kept = ""
+        @context
+        {
+            try
+            {
+                print (1)
+            }
+            catch (const Error error)
+            {
+                kept = error.message
+            }
+        }
+        return kept
+    }
+
+    static void main ()
+    {
+        int64[] values = [1]
+        Account account = Account (balance: 0)
+        account.addTwice (1)
+        Main.change (&values, account: &account)
+        const Door door = Main.open ()
+        const House house = House (door: door)
+        Main.twice ()
+    }
+}

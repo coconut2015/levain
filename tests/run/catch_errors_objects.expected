@@ -1,0 +1,19 @@
+this does not hold: check (made.area () != 6)
+    left:  6
+    right: 6 7
+box 30
+0 the array is empty
+1 the array is empty
+2 xy xy
+3 xy xy
+1
+caught division by zero
+false 10
+in close: this does not hold: check (this.open == 1)
+    left:  2
+    right: 1
+division by zero 3
+catch_errors_objects.lev:163: error: this does not hold: check (sum == 0)
+    left:  1
+    right: 0
+exit code 1

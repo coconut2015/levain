@@ -1,0 +1,121 @@
+import system:Closeable
+import system:Error
+
+class A : Closeable
+{
+    int64 x
+    bool closed
+
+    invariant this.x > 0
+
+    virtual void show () const
+    {
+    }
+
+    const bool isClosed () const
+    {
+        return this.closed
+    }
+
+    void helper () const
+    {
+    }
+
+    // an error can have left the object broken before, so 'helper' can end this
+    void close ()
+    {
+        this.closed = true
+        this.x = 1
+        this.helper ()
+    }
+}
+
+class Sub : A
+{
+    int64 z
+
+    invariant this.z > 0
+
+    void breakMe ()
+    {
+        this.z = 0
+        check (false)
+    }
+}
+
+@singleton
+class Holder : Closeable
+{
+    Sub part
+
+    static Holder& getInstance ()
+    {
+        const Sub part = Sub (x: 1, closed: false, z: 1)
+        return Holder (part)
+    }
+
+    const bool isClosed () const
+    {
+        return this.part.isClosed ()
+    }
+
+    void close ()
+    {
+        this.part.close ()
+    }
+
+    void breakPart ()
+    {
+        this.part.breakMe ()
+    }
+
+    void ruin (B b)
+    {
+        b.ruin (&this.part)
+    }
+}
+
+@singleton
+class B
+{
+    int64 y
+
+    invariant this.y > 0
+
+    static B& getInstance ()
+    {
+        return B (y: 1)
+    }
+
+    void ruin (A a)
+    {
+        this.y = 0
+        a.close ()
+        this.y = 1
+    }
+
+    const int64 div () const
+    {
+        return 10 / this.y
+    }
+
+    static void main ()
+    {
+        try
+        {
+            Holder.getInstance ().breakPart ()
+        }
+        catch (const Error)
+        {
+        }
+        try
+        {
+            Holder.getInstance ().ruin (&B.getInstance ())
+        }
+        catch (const Error error)
+        {
+            print (error.message)
+        }
+        print (B.getInstance ().div ())
+    }
+}

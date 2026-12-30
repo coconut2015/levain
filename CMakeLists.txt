@@ -52,7 +52,7 @@ target_link_libraries (levain PRIVATE cookmem::cookmem)
 
 # what is a part of Levain, but written in it, is built into the compiler
 set (SYSTEM_SOURCES "")
-foreach (name Arrays Characters Closeable Iterable Iterator MutableIterable MutableIterator)
+foreach (name Arrays Characters Closeable Error Iterable Iterator MutableIterable MutableIterator)
     file (READ library/system/src/${name}.lev source)
     string (APPEND SYSTEM_SOURCES "        {\"${name}\", R\"levain(${source})levain\"},\n")
     set_property (DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS

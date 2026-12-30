@@ -1,0 +1,10 @@
+true
+the context reached its limit
+false
+1
+caught: division by zero
+1000
+1
+caught: the context reached its limit
+2
+exit code 0

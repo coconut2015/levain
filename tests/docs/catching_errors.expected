@@ -1,0 +1,4 @@
+request 0 costs 10
+request 1 costs 20
+request 2 failed: there is no such element: index 2, length 2
+exit code 0

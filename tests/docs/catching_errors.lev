@@ -1,0 +1,36 @@
+import system:Error
+
+class Service
+{
+    static const int64 answer (const int64[] prices, const int64 request)
+    {
+        return prices[request]
+    }
+
+    // [catch]
+    static void handle (const int64[] prices, const int64 request)
+        never throws
+    {
+        try
+        {
+            @context (limit: 1MB)
+            {
+                print ("request", request, "costs", Service.answer (prices, request))
+            }
+        }
+        catch (const Error error)
+        {
+            print ("request", request, "failed:", error.message)
+        }
+    }
+    // [catch end]
+
+    static void main ()
+    {
+        const int64[] prices = [10, 20]
+        for (int64 request = 0; request < 3; request++)
+        {
+            Service.handle (prices, request)
+        }
+    }
+}

@@ -1,0 +1,23 @@
+import system:Error
+
+class Main
+{
+    // the errors of the block are caught, but not those of the 'catch'
+    static const int64 first (const int64[] values, const int64 i)
+        never errors
+    {
+        try
+        {
+            return values[i]
+        }
+        catch (const Error)
+        {
+            return values[0]
+        }
+    }
+
+    static void main ()
+    {
+        print (Main.first ([1], 3))
+    }
+}

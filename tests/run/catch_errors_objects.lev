@@ -1,0 +1,165 @@
+import system:Closeable
+import system:Error
+
+public class Shape
+{
+    const String name
+    int64[] sizes
+
+    virtual const int64 area () const
+        never throws
+    {
+        return this.sizes[0]
+    }
+
+    virtual void grow (const int64 by)
+        never throws
+    {
+        this.sizes.append (by)
+        this.sizes[0] *= by
+    }
+}
+
+public class Box : Shape
+{
+    const int64 height
+
+    override const int64 area () const
+    {
+        return this.sizes[0] * this.height
+    }
+}
+
+template <T>
+class Stack
+{
+    T[] values
+
+    void push (const T value)
+    {
+        this.values.append (value)
+    }
+
+    T pop ()
+    {
+        return this.values.removeLast ()
+    }
+}
+
+class Pool : Closeable
+{
+    int64 open
+
+    const bool isClosed () const
+    {
+        return this.open == 0
+    }
+
+    void close ()
+    {
+        try
+        {
+            check (this.open == 1)
+        }
+        catch (const Error error)
+        {
+            print ("in close:", error.message)
+        }
+        this.open = 0
+    }
+}
+
+class Main
+{
+    static Shape shape (const int64 n)
+    {
+        try
+        {
+            Shape made = Box (name: "box", sizes: [n], height: 2)
+            made.grow (3)
+            if (n == 5)
+            {
+                return made
+            }
+            check (made.area () != 6)
+            return Shape (name: "fine", sizes: [1])
+        }
+        catch (const Error error)
+        {
+            return Shape (name: copy (error.message), sizes: [7])
+        }
+    }
+
+    static const int64 pops (const int64 n)
+    {
+        int64 sum = 0
+        for (int64 i = 0; i < 4; i++)
+        {
+            try
+            {
+                Stack<String> stack = Stack<String> (values: [])
+                for (int64 k = 0; k < i; k++)
+                {
+                    stack.push (String.concat ("x", "y"))
+                }
+                const String first = stack.pop ()
+                const String second = stack.pop ()
+                print (i, first, second)
+                if (i == n)
+                {
+                    break
+                }
+                continue
+            }
+            catch (const Error error)
+            {
+                print (i, error.message)
+            }
+            sum += i
+        }
+        return sum
+    }
+
+    static void pool (const int64 n)
+    {
+        try
+        {
+            const Pool pool = Pool (open: n)
+            print (pool.isClosed (), 10 / (n - 1))
+        }
+        catch (const Error error)
+        {
+            print ("caught", error.message)
+        }
+    }
+
+    static void sorted ()
+    {
+        const int64[] values = [3, 1, 2]
+        try
+        {
+            int64[] mine = copy (values)
+            mine.sort ((const int64 a, const int64 b) => 1 / (a - 2) < b)
+            print (mine[0])
+        }
+        catch (const Error error)
+        {
+            print (error.message, values[0])
+        }
+    }
+
+    static void main ()
+    {
+        for (int64 n = 1; n < 6; n += 4)
+        {
+            const Shape shape = Main.shape (n)
+            print (shape.name, shape.area ())
+        }
+        const int64 sum = Main.pops (3)
+        print (sum)
+        Main.pool (1)
+        Main.pool (2)
+        Main.sorted ()
+        check (sum == 0)
+    }
+}

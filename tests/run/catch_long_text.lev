@@ -1,0 +1,39 @@
+import system:Error
+
+class CatchLongText
+{
+    static const String repeat (const String text, const int64 times)
+        requires times >= 0
+    {
+        String result = ""
+        for (int64 i = 0; i < times; i++)
+        {
+            result = String.concat (result, text)
+        }
+        return result
+    }
+
+    static void main ()
+    {
+        // each character has two bytes, and the message ends between two of them
+        const String big = CatchLongText.repeat ("é", 3000)
+        const String odd = String.concat ("a", big)
+        try
+        {
+            check (big == odd)
+        }
+        catch (const Error error)
+        {
+            print (error.message.byteLength)
+            print (error.message)
+        }
+        try
+        {
+            check (big == "short")
+        }
+        catch (const Error)
+        {
+            print ("nobody reads this one")
+        }
+    }
+}

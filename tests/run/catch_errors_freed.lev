@@ -1,0 +1,47 @@
+import system:Error
+
+class Main
+{
+    static int64[] make (const int64 n)
+    {
+        int64[] values = array (1000, n)
+        values[0] = 7
+        try
+        {
+            return values
+        }
+        finally
+        {
+            check (n > 0)
+        }
+    }
+
+    static const int64 failures (const int64 rounds)
+    {
+        int64 failed = 0
+        for (int64 i = 0; i < rounds; i++)
+        {
+            try
+            {
+                const int64[] got = Main.make (0)
+                print (got.length)
+            }
+            catch (const Error)
+            {
+                failed++
+            }
+        }
+        return failed
+    }
+
+    static void main ()
+    {
+        @context (limit: 1MB)
+        {
+            const int64 failed = Main.failures (300)
+            print (failed, Memory.used () < 500000)
+            const int64[] fine = array (1000, 1)
+            print (fine.length)
+        }
+    }
+}

@@ -1782,7 +1782,14 @@ namespace levain
                      handler = handler->next)
                 {
                     m_state = before;
-                    forget (findChangesBeforeException (node->firstChild));
+                    if (catchesErrors (handler))
+                    {
+                        forget (node->firstChild); // an error can come from anywhere
+                    }
+                    else
+                    {
+                        forget (findChangesBeforeException (node->firstChild));
+                    }
                     if (handler->symbol != nullptr)
                     {
                         m_state.values[handler->symbol] =
@@ -3942,7 +3949,12 @@ namespace levain
                         return found;
                     }
                 }
-                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                const Node* first = node->firstChild;
+                if (keepsErrors (node))
+                {
+                    first = first->next; // the errors of the block stay in it
+                }
+                for (const Node* child = first; child != nullptr; child = child->next)
                 {
                     std::string found = findError (child);
                     if (!found.empty ())
@@ -3958,6 +3970,22 @@ namespace levain
             findError (const Symbol* function)
             {
                 std::string found = findError (function->node);
+                // a 'catch' for errors does not keep an exception, and what is checked when that
+                // leaves the function comes after it
+                auto thrown = m_thrown.find (function);
+                if (found.empty () && thrown != m_thrown.end ())
+                {
+                    for (const Node* place : thrown->second)
+                    {
+                        auto unproved =
+                            m_unprovedInvariants.lower_bound (Required (place, nullptr));
+                        if (unproved != m_unprovedInvariants.end () && unproved->first == place)
+                        {
+                            return m_program.getPlace (place) + ", " +
+                                   describeInvariant (*unproved);
+                        }
+                    }
+                }
                 for (const Node* contract : getContracts (function))
                 {
                     if (!found.empty ())
@@ -4068,12 +4096,12 @@ namespace levain
                         // a contract goes away only if nobody can notice that it is not evaluated
                         if (node->kind == NodeKind::Invariant)
                         {
-                            keepIfNoticed (node, true); // each place proves it for itself
+                            keepIfNoticed (node, true, true); // each place proves it for itself
                         }
                         if ((node->kind == NodeKind::Requires || node->kind == NodeKind::Ensures))
                         {
                             // those that replace a function prove what it ensures for themselves
-                            keepIfNoticed (node, function->isVirtual);
+                            keepIfNoticed (node, checksWhole (function), function->isVirtual);
                         }
                         if (node->kind != NodeKind::Never || node->lexeme.text != "errors")
                         {
@@ -4087,33 +4115,35 @@ namespace levain
                                     "' could stop with an error: " + function->facts.error));
                         }
                     }
-                    keepNoticedInvariants (function->node);
+                    keepNoticedInvariants (function->node, checksWhole (function));
                 }
             }
 
             void
-            keepNoticedInvariants (const Node* node)
+            keepNoticedInvariants (const Node* node, bool isOwnWhole)
             {
                 if (node->kind == NodeKind::Invariant)
                 {
-                    keepIfNoticed (node);
+                    keepIfNoticed (node, isOwnWhole);
                 }
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
-                    keepNoticedInvariants (child);
+                    keepNoticedInvariants (child, isOwnWhole);
                 }
             }
 
-            // What a function ensures is only true if it returns, so a condition that calls one which
-            // could run forever has to run before that is used.
+            // What a function ensures is only true if it returns, so a condition that calls one
+            // which could run forever has to run before that is used. An object that an earlier
+            // error has broken is an error too, and the prover does not know about it.
             void
-            keepIfNoticed (const Node* node, bool isForOthers = false)
+            keepIfNoticed (const Node* node, bool isOwnWhole, bool isForOthers = false)
             {
                 // what is required is proved for each call, and not here
                 bool isProved = node->isProved || isForOthers || node->kind == NodeKind::Requires;
                 if (isProved &&
                     (!findError (node->firstChild).empty () ||
-                     findAllocation (node->firstChild) != nullptr || mayNotEnd (node->firstChild)))
+                     findAllocation (node->firstChild) != nullptr || mayNotEnd (node->firstChild) ||
+                     needsWhole (node->firstChild, isOwnWhole)))
                 {
                     const_cast<Node*> (node)->mustRun = true;
                 }
