@@ -600,8 +600,7 @@ public class Copier : Closeable
 This is the same as if somebody had written:
 
 ```
-    public const bool isClosed () const
-        ensures result == (this.source.isClosed () and this.target.isClosed ())
+        public const bool isClosed () const
     {
         return this.source.isClosed () and this.target.isClosed ()
     }
@@ -637,29 +636,34 @@ there is a default, what `isClosed ()` says, and what is closed.
     }
 ```
 
+  The fields are closed after it, also if it has an error. After an error that has left the object in the middle of a
+change, `this.isClosed ()` is an error too, as each function but `close ()`. If something has to happen even then,
+`close ()` looks at the fields itself, as today.
 - The other way round is a mistake: a class with an `isClosed ()` of its own has something else that has to be closed, and
   only its own `close ()` can do that.
 
-**There is no default where it would hide that something stays open.** These are mistakes:
+**There is no default where it would hide that something stays open.** Then whatever is missing has to be written, as today:
 
 | Class | What the message says |
 |---|---|
 | No field counts | write `close ()` and `isClosed ()`, since the compiler cannot know what has to be closed |
-| It has a `NativeHandle` ([unsafe.md](unsafe.md)), also next to fields that count | the same, since nobody would close the handle |
-| It inherits one of the two from somebody who wrote it, and adds a field that counts | write both, since they replace those of the base class, and only a person knows what these did |
+| It adds a `NativeHandle` ([unsafe.md](unsafe.md)), also next to fields that count, or to a class with a default | the same, since nobody would close the handle |
+| It inherits a `close ()` that somebody wrote, and adds a field that counts | write `close ()`, since it replaces the one of the base class, and only a person knows what that did |
 
 A number that stands for something open, such as a port, looks like each other number. The compiler cannot warn about it,
 and `NativeHandle` is there for that.
 
 **With inheritance:**
 
-- If others can inherit from the class, both functions are `virtual`. A class that inherits a default and adds a field that
-  counts gets new ones, which replace them and are for all fields. If it adds none, it keeps what it inherits, whoever
-  wrote it.
-- They have no `ensures` with the fields then, since a class that inherits can have more of them. For a call that can go to
-  several classes, only the contract of `Closeable` counts, as for every function that others can replace. So `not
-  this.isClosed ()` is proved for a `Copier` as above, and checked at run time for a class with others below it.
-- An abstract class gets them like any other. An interface gets none.
+- Whether others can inherit from a class is decided by the functions that somebody wrote. If they can, the two are
+  `virtual`, and otherwise not. So a default never makes a class one that others can inherit from.
+- A class that inherits a default and adds a field that counts gets new ones, which replace them and are for all fields. If
+  it adds none, it keeps what it inherits, whoever wrote it.
+- A function without a body, as in `virtual void close () = 0`, counts as one that is missing. So the default can be what
+  implements it. An abstract class gets a default like any other, and an interface gets none.
+
+**The prover knows as much as for a function that somebody wrote**, and nothing more. There is no contract with the names of
+the fields, since those may not be public, and a field can have a class that others replace.
 
 Both functions can be seen where the class and the interface can be seen. `levain query` shows that the compiler wrote them,
 and coverage does not count them.
