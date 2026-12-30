@@ -1,6 +1,6 @@
 cmake_minimum_required (VERSION 3.20)
 
-project (levain VERSION 0.1.0 LANGUAGES CXX)
+project (levain VERSION 0.1.0 LANGUAGES C CXX)
 
 # without optimization, levain takes several times as long
 if (NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
@@ -30,6 +30,7 @@ add_executable (levain
     src/builder.cpp
     src/test_runner.cpp
     src/coverage.cpp
+    src/database.cpp
     src/effect_checker.cpp
     src/emitter.cpp
     src/facts.cpp
@@ -49,6 +50,20 @@ target_link_libraries (levain PRIVATE cookmem::cookmem)
 
 # toml++ 3.4.0 reads module files; only src/module.cpp includes it
 target_include_directories (levain SYSTEM PRIVATE third_party/tomlplusplus)
+
+# SQLite 3.55.0 keeps the database of a module. Only the two files of it that are needed are here.
+add_library (sqlite STATIC third_party/sqlite/sqlite3.c)
+target_include_directories (sqlite SYSTEM PUBLIC third_party/sqlite)
+target_compile_definitions (sqlite PRIVATE
+    SQLITE_DEFAULT_MEMSTATUS=0
+    SQLITE_DQS=0
+    SQLITE_OMIT_DEPRECATED
+    SQLITE_OMIT_LOAD_EXTENSION
+    SQLITE_THREADSAFE=0)
+if (NOT MSVC)
+    target_compile_options (sqlite PRIVATE -w)
+endif ()
+target_link_libraries (levain PRIVATE sqlite)
 
 # the compiler that "levain build" uses, unless the environment variable CXX names another
 target_compile_definitions (levain PRIVATE

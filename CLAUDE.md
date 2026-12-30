@@ -21,6 +21,7 @@ is now. This file has what they do not: the rules for changes, and where the lan
 | `src/emitter.cpp` | Writes C++, as one file or as one for each few files of a module |
 | `src/builder.cpp` | Runs the C++ compiler, and keeps the objects of modules by their hashes |
 | `src/test_runner.cpp` | Runs the tests, several at once, and writes what comes out |
+| `src/database.cpp` | What `levain query` knows, in SQLite, and its answers |
 | `src/coverage.cpp` | What the tests reach. The emitter chooses the places. |
 | `runtime/levain_runtime.hpp` | What the generated C++ needs, on CookMem |
 | `runtime/levain_float.hpp` | `float16` and `bfloat16`, also for the literals in the compiler |
@@ -68,8 +69,8 @@ five are done: the new form of what exists, facts in place of bodies, passing wi
 single objects with counted references, and `?:`, bit operations, `enum`, `switch` and what arrays can do.
 Singletons are done too, but for closing them, which comes with `Closeable`, and so are `float16` and `bfloat16`.
 So are modules with `import`, `public` and dependencies with `path`,
-tests with `@test`, `check` and `levain test`, also with coverage, and debug builds that compile only what changed. Next is the
-database with `levain query`.
+tests with `@test`, `check` and `levain test`, also with coverage, debug builds that compile only what changed,
+and the database with `levain query`. Next are kept proofs, the next step of `design/modules.md`.
 
 After them:
 

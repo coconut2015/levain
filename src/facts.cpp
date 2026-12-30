@@ -16,6 +16,7 @@
 #include "facts.hpp"
 
 #include <algorithm>
+#include <sstream>
 
 namespace levain
 {
@@ -951,65 +952,74 @@ namespace levain
         }
     }
 
+    std::string
+    describeFacts (const Symbol* function, bool hasProofs, bool isForOthers)
+    {
+        std::ostringstream out;
+        const Facts& facts = function->facts;
+        out << "changes " << describe (function, facts.changes) << '\n';
+        for (const Symbol* singleton : function->singletons)
+        {
+            out << "uses the singleton " << singleton->name << '\n';
+        }
+        if (!facts.handedOut.empty ())
+        {
+            out << "lets the caller change " << describe (function, facts.handedOut) << '\n';
+        }
+        if (!function->errors.empty ())
+        {
+            std::set<std::string> names;
+            for (const auto& error : function->errors)
+            {
+                names.insert (error.first->name);
+            }
+            out << "can fail with";
+            for (const std::string& name : names)
+            {
+                out << (name == *names.begin () ? " " : ", ") << name;
+            }
+            out << ", after changing " << describe (function, facts.changesBeforeError) << '\n';
+        }
+        if (holdsPointers (function->type) || function->isReference ||
+            holdsReferences (function->type))
+        {
+            out << "result refers to ";
+            bool isFirst = true;
+            for (const Symbol* parameter : getOuterVariables (function))
+            {
+                if (facts.resultOrigins.count (parameter) != 0)
+                {
+                    out << (isFirst ? "" : ", ") << parameter->name;
+                    isFirst = false;
+                }
+            }
+            out << (isFirst ? "nothing else" : "") << '\n';
+        }
+        out << (function->allocates ? "allocates memory\n" : "")
+            << (function->prints ? "prints\n" : "")
+            << (facts.looksAround ? "depends on more than its arguments\n" : "")
+            << (facts.mayNotEnd ? "may run forever\n" : "");
+        if (facts.value != nullptr && !isForOthers)
+        {
+            out << "is known in its module to be: " << Program::getSourceLine (facts.value) << '\n';
+        }
+        if (hasProofs && !facts.fault.empty ())
+        {
+            out << "can stop with a fault: " << facts.fault << '\n';
+        }
+        return out.str ();
+    }
+
     void
     printFacts (std::ostream& out, const Program& program, bool hasProofs)
     {
         for (const Symbol* function : program.functions)
         {
-            const Facts& facts = function->facts;
             out << function->name << '\n';
-            out << "    changes " << describe (function, facts.changes) << '\n';
-            for (const Symbol* singleton : function->singletons)
+            std::istringstream facts (describeFacts (function, hasProofs));
+            for (std::string fact; std::getline (facts, fact);)
             {
-                out << "    uses the singleton " << singleton->name << '\n';
-            }
-            if (!facts.handedOut.empty ())
-            {
-                out << "    lets the caller change " << describe (function, facts.handedOut)
-                    << '\n';
-            }
-            if (!function->errors.empty ())
-            {
-                std::set<std::string> names;
-                for (const auto& error : function->errors)
-                {
-                    names.insert (error.first->name);
-                }
-                out << "    can fail with";
-                for (const std::string& name : names)
-                {
-                    out << (name == *names.begin () ? " " : ", ") << name;
-                }
-                out << ", after changing " << describe (function, facts.changesBeforeError)
-                    << '\n';
-            }
-            if (holdsPointers (function->type) || function->isReference ||
-                holdsReferences (function->type))
-            {
-                out << "    result refers to ";
-                bool isFirst = true;
-                for (const Symbol* parameter : getOuterVariables (function))
-                {
-                    if (facts.resultOrigins.count (parameter) != 0)
-                    {
-                        out << (isFirst ? "" : ", ") << parameter->name;
-                        isFirst = false;
-                    }
-                }
-                out << (isFirst ? "nothing else" : "") << '\n';
-            }
-            out << (function->allocates ? "    allocates memory\n" : "")
-                << (function->prints ? "    prints\n" : "")
-                << (facts.looksAround ? "    depends on more than its arguments\n" : "")
-                << (facts.mayNotEnd ? "    may run forever\n" : "");
-            if (facts.value != nullptr)
-            {
-                out << "    is known in its module to be: " << Program::getSourceLine (facts.value)
-                    << '\n';
-            }
-            if (hasProofs && !facts.fault.empty ())
-            {
-                out << "    can stop with a fault: " << facts.fault << '\n';
+                out << "    " << fact << '\n';
             }
         }
     }

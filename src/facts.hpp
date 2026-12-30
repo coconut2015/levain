@@ -49,6 +49,14 @@ namespace levain
      */
     void findFacts (Program& program);
 
+    /**
+     * The facts of a function, each on a line.
+     *
+     * @param   isForOthers
+     *          whether to leave out what only its own module knows
+     */
+    std::string describeFacts (const Symbol* function, bool hasProofs, bool isForOthers = false);
+
     /** Writes the facts of all functions. */
     void printFacts (std::ostream& out, const Program& program, bool hasProofs);
 }

@@ -48,17 +48,7 @@ namespace levain
         fs::path
         getIncludeDirectory ()
         {
-            fs::path executable;
-#if defined(__APPLE__)
-            char buffer[4096];
-            std::uint32_t size = sizeof (buffer);
-            if (_NSGetExecutablePath (buffer, &size) == 0)
-            {
-                executable = fs::canonical (buffer);
-            }
-#else
-            executable = fs::canonical ("/proc/self/exe");
-#endif
+            fs::path executable = getExecutable ();
             for (const char* place : {"include/levain", "../include/levain"})
             {
                 fs::path directory = executable.parent_path () / place;
@@ -606,6 +596,22 @@ namespace levain
             result += c == '\'' ? "'\\''" : std::string (1, c);
         }
         return result + "'";
+    }
+
+    fs::path
+    getExecutable ()
+    {
+#if defined(__APPLE__)
+        char buffer[4096];
+        std::uint32_t size = sizeof (buffer);
+        if (_NSGetExecutablePath (buffer, &size) != 0)
+        {
+            throw std::runtime_error ("the path of levain is too long");
+        }
+        return fs::canonical (buffer);
+#else
+        return fs::canonical ("/proc/self/exe");
+#endif
     }
 
     std::string

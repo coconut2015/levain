@@ -15,7 +15,9 @@
  */
 #include "builder.hpp"
 #include "coverage.hpp"
+#include "database.hpp"
 #include "facts.hpp"
+#include "hash.hpp"
 #include "module.hpp"
 #include "parser.hpp"
 #include "program.hpp"
@@ -49,6 +51,7 @@ namespace
         "  emit        print the program as C++\n"
         "  facts       print what callers know about each function\n"
         "  parse       print the syntax tree\n"
+        "  query       answer a question about the module\n"
         "\n"
         "proofs:\n"
         "  --proof     prove what can be proved, and check the rest at run time (default)\n"
@@ -67,7 +70,17 @@ namespace
         "  --coverage       list what no test reaches\n"
         "  --coverage-file <file>  write what the tests reach in the format of LCOV\n"
         "  --covers <place>        list the tests that reach a function, a class or a line,\n"
-        "                          such as src/Safe.lev:20; can be repeated\n";
+        "                          such as src/Safe.lev:20; can be repeated\n"
+        "\n"
+        "questions, with a full name or the end of one, such as Account.withdraw:\n"
+        "  query show <name>       its declaration, comment and facts, without the body\n"
+        "  query module [<name>]   all of that for what is public in a module\n"
+        "  query callers <name>    what calls, reads or changes it\n"
+        "  query impact <name>     the same, also through others\n"
+        "  query errors <name>     each error that a function can raise, and where it comes from\n"
+        "  query switches <name>   what each 'switch' over an enum does with its values\n"
+        "  query unproved          each check that is not proved\n"
+        "  --json                  write the answer as JSON\n";
 
     struct Options
     {
@@ -82,7 +95,17 @@ namespace
         bool hasProofs = true;
         bool isStrict = false;
         bool isRelease = false;
+        levain::Question question; // of 'query'
+        bool isJson = false;
     };
+
+    /** Whether there is an option that only 'levain test' has. */
+    bool
+    hasTestOptions (const Options& options)
+    {
+        return !options.report.empty () || !options.only.empty () || options.hasCoverage ||
+               !options.coverageFile.empty () || !options.covers.empty ();
+    }
 
     /** Reads the command line. Returns whether it makes sense. */
     bool
@@ -133,6 +156,10 @@ namespace
             {
                 options.hasProofs = word == "--proof";
             }
+            else if (word == "--json")
+            {
+                options.isJson = true;
+            }
             else if (word == "--strict")
             {
                 options.isStrict = true;
@@ -150,7 +177,18 @@ namespace
                 words.push_back (word);
             }
         }
-        if (words.empty () || words.size () > 2 || (options.isStrict && !options.hasProofs))
+        if (!words.empty () && words[0] == "query")
+        {
+            options.command = words[0];
+            options.question.kind = words.size () > 1 ? words[1] : "";
+            options.question.name = words.size () > 2 ? words[2] : "";
+            return words.size () <= 3 && levain::Database::isQuestion (options.question) &&
+                   !(options.question.kind == "unproved" && !options.hasProofs) &&
+                   !(words.size () == 3 && words[2].empty ()) && !options.isStrict &&
+                   options.output.empty () && !hasTestOptions (options);
+        }
+        if (options.isJson || words.empty () || words.size () > 2 ||
+            (options.isStrict && !options.hasProofs))
         {
             return false;
         }
@@ -166,9 +204,7 @@ namespace
             {
                 bool isTest = options.command == "test";
                 return (options.output.empty () || options.command == "build") &&
-                       ((options.report.empty () && options.only.empty () && !options.hasCoverage &&
-                         options.coverageFile.empty () && options.covers.empty ()) ||
-                        isTest);
+                       (!hasTestOptions (options) || isTest);
             }
         }
         return false;
@@ -249,7 +285,8 @@ namespace
         {
             return 1;
         }
-        if (options.command == "check" || (unproved != 0 && options.command != "facts"))
+        if (options.command == "check" ||
+            (unproved != 0 && options.command != "facts" && options.command != "query"))
         {
             std::cerr << name << ": proved " << program.provedCount << " of "
                       << program.provedCount + unproved << " checks";
@@ -290,6 +327,7 @@ namespace
         std::filesystem::path directory; // of the module
         levain::Program::Dependencies dependencies;
         std::set<std::string> testDependencies;
+        std::vector<levain::ModuleEntry> modules;
         std::vector<levain::SourceFile> files;
         std::vector<levain::Diagnostic> diagnostics;
     };
@@ -337,7 +375,8 @@ namespace
             return result;
         }
         // a mistake in a test does not keep the program from running
-        bool hasTests = options.command == "check" || options.command == "test";
+        bool hasTests =
+            options.command == "check" || options.command == "test" || options.command == "query";
         std::vector<levain::Module> modules =
             levain::readModules (*file, hasTests, result.diagnostics);
         if (!result.diagnostics.empty ())
@@ -351,6 +390,11 @@ namespace
             {
                 dependencies.insert (dependency.name);
             }
+            result.modules.push_back (
+                levain::ModuleEntry{module.name,
+                                    module.version,
+                                    (module.directory / file->filename ()).string (),
+                                    {dependencies.begin (), dependencies.end ()}});
             bool isOwn = &module == &modules.back ();
             std::size_t mistakes = result.diagnostics.size ();
             std::vector<levain::SourceFile> files =
@@ -517,7 +561,8 @@ namespace
         std::filesystem::path build =
             std::filesystem::weakly_canonical (std::filesystem::absolute (module / "build"), error);
         std::filesystem::path inside = place.lexically_relative (build);
-        return inside == "." || (!inside.empty () && *inside.begin () == "objects");
+        return inside == "." || (!inside.empty () && (*inside.begin () == "objects" ||
+                                                      *inside.begin () == "levain.db"));
     }
 
     /** The text of a file, or nothing if any part of it cannot be read. A stream would not tell. */
@@ -538,6 +583,117 @@ namespace
         bool isComplete = std::ferror (file) == 0;
         std::fclose (file);
         return isComplete ? std::optional (text) : std::nullopt;
+    }
+
+    /** A hash of all that an answer depends on: the sources, their modules, and levain itself. */
+    std::string
+    getStamp (const Sources& sources, const std::deque<levain::SyntaxTree>& trees)
+    {
+        namespace fs = std::filesystem;
+        fs::path levain = levain::getExecutable ();
+        std::string text = std::string (LEVAIN_VERSION) + '\n' +
+                           std::to_string (fs::file_size (levain)) + '\n' +
+                           std::to_string (static_cast<long long> (
+                               fs::last_write_time (levain).time_since_epoch ().count ())) +
+                           '\n';
+        for (const levain::ModuleEntry& module : sources.modules)
+        {
+            text += module.name + '\n' + module.version + '\n' + module.path + '\n';
+            for (const std::string& dependency : module.dependencies)
+            {
+                text += "uses " + dependency + '\n';
+            }
+        }
+        for (const std::string& dependency : sources.testDependencies)
+        {
+            text += "tests use " + dependency + '\n';
+        }
+        for (const levain::SyntaxTree& tree : trees)
+        {
+            // the paths are in the answers, and they begin at the current directory
+            text += tree.getName () + '\n' + tree.getPath () +
+                    (tree.isTest () ? "\ntest\n" : "\n") + levain::getHash (tree.getSource ()) +
+                    '\n';
+        }
+        return levain::getHash (text);
+    }
+
+    /**
+     * Where a module keeps its database, 'build/levain.db' next to its file, or nothing if that
+     * does not work, as in a directory that cannot change.
+     */
+    std::filesystem::path
+    getDatabasePath (const std::filesystem::path& module)
+    {
+        std::error_code error;
+        std::filesystem::path build = module / "build";
+        std::filesystem::create_directory (build, error);
+        std::filesystem::path path = build / "levain.db";
+        bool isThere = std::filesystem::exists (path, error);
+        bool isUsable = access (build.c_str (), R_OK | W_OK | X_OK) == 0 &&
+                        (!isThere || access (path.c_str (), R_OK | W_OK) == 0);
+        return isUsable ? path : std::filesystem::path ();
+    }
+
+    /** Whether the sources were right, so that the answer is what it is. */
+    bool isAnswered = false;
+
+    int
+    answer (const levain::Database& database, const Sources& sources, const Options& options)
+    {
+        isAnswered = true;
+        levain::Question question = options.question;
+        if (question.name.empty () && question.kind == "module")
+        {
+            question.name = sources.module;
+        }
+        return database.answer (std::cout, std::cerr, question, options.isJson) ? 0 : 1;
+    }
+
+    /** Answers as well as possible if the sources have mistakes: with what was right before. */
+    void
+    answerOld (const Options& options)
+    {
+        std::optional<std::filesystem::path> file = levain::findModuleFile (".");
+        std::filesystem::path path =
+            file ? getDatabasePath (file->parent_path ()) : std::filesystem::path ();
+        std::error_code error;
+        if (path.empty () || !std::filesystem::exists (path, error))
+        {
+            return;
+        }
+        levain::Database database (path);
+        if (!database.isEmpty ())
+        {
+            Sources sources;
+            sources.module = levain::readModule (*file, sources.diagnostics).name;
+            std::cerr
+                << "levain: because of these mistakes, this is the answer from before them:\n";
+            answer (database, sources, options);
+        }
+    }
+
+    /** Keeps what a check found out. That it cannot be kept is no mistake of the program. */
+    void
+    enter (const levain::Program& program, const Sources& sources,
+           const std::deque<levain::SyntaxTree>& trees, const Options& options)
+    {
+        std::filesystem::path path = sources.module.empty () ? std::filesystem::path ()
+                                                             : getDatabasePath (sources.directory);
+        if (path.empty ())
+        {
+            return;
+        }
+        try
+        {
+            levain::Database database (path);
+            std::cerr << database.update (program, sources.modules, getStamp (sources, trees),
+                                          options.hasProofs);
+        }
+        catch (const std::exception& error)
+        {
+            std::cerr << "levain: note: " << error.what () << '\n';
+        }
     }
 
     int
@@ -576,6 +732,17 @@ namespace
         {
             levain::print (std::cout, trees.front ().getRoot ());
             return 0;
+        }
+        std::optional<levain::Database> database;
+        std::string stamp;
+        if (command == "query")
+        {
+            database.emplace (getDatabasePath (sources.directory));
+            stamp = getStamp (sources, trees);
+            if (database->isCurrent (stamp, options.hasProofs))
+            {
+                return answer (*database, sources, options);
+            }
         }
 
         levain::Program program (pointers, sources.module, sources.dependencies,
@@ -616,8 +783,14 @@ namespace
             levain::printFacts (std::cout, program, options.hasProofs);
             return 0;
         }
+        if (command == "query")
+        {
+            std::cerr << database->update (program, sources.modules, stamp, options.hasProofs);
+            return answer (*database, sources, options);
+        }
         if (command == "check")
         {
+            enter (program, sources, trees, options);
             return 0;
         }
 
@@ -685,7 +858,12 @@ main (int argc, char* argv[])
     }
     try
     {
-        return process (options);
+        int status = process (options);
+        if (status == 1 && options.command == "query" && !isAnswered)
+        {
+            answerOld (options);
+        }
+        return status;
     }
     catch (const std::exception& error)
     {
