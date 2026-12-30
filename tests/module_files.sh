@@ -40,6 +40,22 @@ mkfifo bank/src/Extra.lev
 (cd bank && says "src/Extra.lev:1:1: error: this is not a file" "$levain" check --no-proof)
 rm bank/src/Extra.lev
 
+# a file next to a module, whatever is wrong with that one
+mkdir broken
+printf 'not valid = = =\n' > broken/module.toml
+printf 'class Alone\n{\n}\n' > broken/Alone.lev
+"$levain" check --no-proof broken/Alone.lev
+
+# only some computers find a directory with other capitals
+mkdir -p capitals/src
+printf 'name = "bank"\nversion = "0.3.0"\nsource = ["Src"]\n' > capitals/module.toml
+if [ -d capitals/Src ]
+then
+    (cd capitals && says "'Src' has other capitals" "$levain" check --no-proof)
+else
+    (cd capitals && says "there is no directory 'Src'" "$levain" check --no-proof)
+fi
+
 ln -s src/old bank/copy
 printf 'source = ["src", "copy"]\n' >> bank/module.toml
 (cd bank && says "'copy' is a link" "$levain" check --no-proof)

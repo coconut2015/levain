@@ -110,6 +110,13 @@ namespace levain
             }
         }
 
+        /** The path without links. An empty one is the current directory. */
+        fs::path
+        resolve (const fs::path& path)
+        {
+            return fs::canonical (path.empty () ? fs::path (".") : path);
+        }
+
         /** Whether a file is in a directory, or below it. Both paths are normal. */
         bool
         isBelow (const fs::path& path, const fs::path& directory)
@@ -281,11 +288,15 @@ namespace levain
                     report (place, "there is no directory '" + text + "'");
                     return;
                 }
-                fs::path real = fs::canonical (m_module.directory);
-                if (fs::canonical (m_module.directory / path) != real / path)
+                fs::path expected = resolve (m_module.directory) / path;
+                fs::path real = resolve (m_module.directory / path);
+                if (real != expected)
                 {
-                    report (place, "'" + text +
-                                       "' is a link, and a file is only at one place in a module");
+                    bool isSame = toLower (real.string ()) == toLower (expected.string ());
+                    report (place, "'" + text + "' " +
+                                       (isSame ? "has other capitals than the directory"
+                                               : "is a link, and a file is only at one place in a "
+                                                 "module"));
                     return;
                 }
                 for (const auto& [other, otherKey] : m_directories)
@@ -444,14 +455,14 @@ namespace levain
     std::optional<fs::path>
     findModuleFile (const fs::path& directory)
     {
-        fs::path place = fs::canonical (directory.empty () ? fs::path (".") : directory);
+        fs::path place = resolve (directory);
         while (true)
         {
             fs::path file = place / MODULE_FILE;
             if (fs::is_regular_file (file))
             {
                 // short, for messages
-                return fs::proximate (file, fs::canonical (fs::current_path ()));
+                return fs::proximate (file, resolve (""));
             }
             if (place == place.root_path ())
             {
@@ -476,12 +487,12 @@ namespace levain
     bool
     belongsTo (const fs::path& file, const Module& module)
     {
-        fs::path path = fs::canonical (file);
+        fs::path path = resolve (file);
         for (const std::vector<std::string>* directories : {&module.source, &module.test})
         {
             for (const std::string& directory : *directories)
             {
-                fs::path top = fs::canonical (module.directory / directory);
+                fs::path top = resolve (module.directory / directory);
                 if (isBelow (path, top))
                 {
                     // what starts with a dot is skipped, so it can stand for itself

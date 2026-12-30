@@ -349,27 +349,30 @@ namespace
             return result;
         }
         levain::Module module = levain::readModule (*file, result.diagnostics);
+        if (!isModule)
+        {
+            // what is wrong with the module does not matter for a file that only stands near it
+            result.diagnostics.clear ();
+            if (levain::belongsTo (options.path, module))
+            {
+                result.diagnostics.push_back (
+                    levain::Diagnostic{options.path, 1, 1,
+                                       "this file is a part of the module '" + module.name +
+                                           "'; leave out its name, and the whole module is meant"});
+            }
+            return result;
+        }
         if (!result.diagnostics.empty ())
         {
             return result;
         }
-        if (isModule)
-        {
-            result.name = module.name;
-            result.output = module.name;
-            result.files = levain::findSources (module, result.diagnostics);
-            if (result.files.empty () && result.diagnostics.empty ())
-            {
-                result.diagnostics.push_back (
-                    levain::Diagnostic{file->string (), 1, 1, "this module has no source files"});
-            }
-        }
-        else if (levain::belongsTo (options.path, module))
+        result.name = module.name;
+        result.output = module.name;
+        result.files = levain::findSources (module, result.diagnostics);
+        if (result.files.empty () && result.diagnostics.empty ())
         {
             result.diagnostics.push_back (
-                levain::Diagnostic{options.path, 1, 1,
-                                   "this file is a part of the module '" + module.name +
-                                       "'; leave out its name, and the whole module is meant"});
+                levain::Diagnostic{file->string (), 1, 1, "this module has no source files"});
         }
         return result;
     }
