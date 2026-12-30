@@ -1,0 +1,31 @@
+/// Which index goes with which length.
+class Grid
+{
+    /// Proved
+    static const int64 last (const int64[2][5] cells)
+        never faults
+    {
+        return cells[1][4]
+    }
+
+    /// Not proved: there are only two rows.
+    static const int64 turned (const int64[2][5] cells)
+    {
+        return cells[4][1]
+    }
+
+    /// The second one is not proved.
+    static void change (int64[2][5] cells)
+        requires cells[0][0] == 1
+        ensures cells[1][0] == 2
+        ensures cells[0][0] == 2
+        ensures cells[1].length == 5
+    {
+        cells[1][0] = 2
+    }
+
+    static void main ()
+    {
+        print (0)
+    }
+}

@@ -34,6 +34,11 @@ public class Main
         return fixed.getLength ()
     }
 
+    static const int64 countSecret (const int64[Sizes.SECRET] values)
+    {
+        return values.length
+    }
+
     static void main ()
     {
         print (Fixed<int64, Sizes.SECRET>.make (1).getLength ())

@@ -133,8 +133,8 @@ namespace levain
         }
         // nor does one start with a digit, but for the numbers of a template, which follow a sign
         static const std::pair<const char*, const char*> SIGNS[] = {
-            {"<", "_0"},  {">", "_1"}, {", ", "_2"}, {"[max]", "_3"},
-            {"[]", "_4"}, {"?", "_5"}, {"-", "_6"}};
+            {"<", "_0"}, {">", "_1"}, {", ", "_2"}, {"[max]", "_3"}, {"[]", "_4"},
+            {"?", "_5"}, {"-", "_6"}, {"[", "_9"},  {"]", "_a"}};
         for (const auto& [sign, replacement] : SIGNS)
         {
             std::size_t found = name.find (sign);
@@ -234,10 +234,22 @@ namespace levain
         return nullptr;
     }
 
+    /** The name of an array. The brackets of the outer one come first, as in C++. */
+    static std::string
+    nameArray (const Type* element, const std::string& brackets)
+    {
+        const Type* inner = element;
+        while (inner->is (TypeKind::Slice))
+        {
+            inner = inner->element;
+        }
+        return inner->name + brackets + element->name.substr (inner->name.size ());
+    }
+
     const Type*
     Program::getSlice (const Type* element)
     {
-        Type type{TypeKind::Slice, element->name + "[]"};
+        Type type{TypeKind::Slice, nameArray (element, "[]")};
         type.element = element;
         return getType (type);
     }
@@ -245,9 +257,18 @@ namespace levain
     const Type*
     Program::getCapped (const Type* element)
     {
-        Type type{TypeKind::Slice, element->name + "[max]"};
+        Type type{TypeKind::Slice, nameArray (element, "[max]")};
         type.element = element;
         type.isCapped = true;
+        return getType (type);
+    }
+
+    const Type*
+    Program::getFixed (const Type* element, std::int64_t length)
+    {
+        Type type{TypeKind::Slice, nameArray (element, "[" + std::to_string (length) + "]")};
+        type.element = element;
+        type.length = length;
         return getType (type);
     }
 
@@ -656,6 +677,49 @@ namespace levain
         return place;
     }
 
+    Overlap
+    getOverlap (const Node* first, const Node* second)
+    {
+        auto getSteps = [] (const Node* place)
+        {
+            std::vector<const Node*> steps;
+            for (; place->kind == NodeKind::Member || place->kind == NodeKind::Index;
+                 place = place->firstChild)
+            {
+                steps.insert (steps.begin (), place);
+            }
+            steps.insert (steps.begin (), place);
+            return steps;
+        };
+        std::vector<const Node*> left = getSteps (first);
+        std::vector<const Node*> right = getSteps (second);
+        if (left[0]->kind != NodeKind::Name || right[0]->kind != NodeKind::Name)
+        {
+            return Overlap::Unknown;
+        }
+        for (std::size_t i = 1; i < left.size () && i < right.size (); ++i)
+        {
+            if (left[i]->kind == NodeKind::Index)
+            {
+                bool areLast = i + 1 == left.size () && i + 1 == right.size ();
+                return areLast ? Overlap::SameIndex : Overlap::Unknown;
+            }
+            const Symbol* owner = left[i]->firstChild->type->symbol;
+            for (const Node* step : {left[i], right[i]})
+            {
+                if (owner->findField (step->lexeme.text)->isReference)
+                {
+                    return Overlap::Unknown; // two of them can refer to the same object
+                }
+            }
+            if (left[i]->lexeme.text != right[i]->lexeme.text)
+            {
+                return Overlap::Never;
+            }
+        }
+        return Overlap::Unknown; // one is a part of the other
+    }
+
     bool
     isHandedOut (const Node* place)
     {
@@ -789,7 +853,8 @@ namespace levain
     holdsPointers (const Type* type)
     {
         return type->is (TypeKind::Str) || holdsSlices (type) ||
-               (type->is (TypeKind::Optional) && holdsPointers (type->element)) ||
+               ((type->is (TypeKind::Optional) || isFixed (type)) &&
+                holdsPointers (type->element)) ||
                (type->is (TypeKind::Class) &&
                 [type] ()
                 {
@@ -805,13 +870,25 @@ namespace levain
     }
 
     bool
+    isFixed (const Type* type)
+    {
+        return type->is (TypeKind::Slice) && type->length >= 0;
+    }
+
+    bool
+    isInPlace (const Type* type)
+    {
+        return type->is (TypeKind::Class) || isFixed (type);
+    }
+
+    bool
     holdsSlices (const Type* type)
     {
-        if (type->is (TypeKind::Slice))
+        if (type->is (TypeKind::Slice) && !isFixed (type))
         {
-            return true;
+            return true; // several names can share its elements
         }
-        if (type->is (TypeKind::Optional))
+        if (type->is (TypeKind::Optional) || isFixed (type))
         {
             return holdsSlices (type->element);
         }

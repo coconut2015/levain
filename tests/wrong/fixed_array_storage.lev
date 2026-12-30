@@ -1,0 +1,19 @@
+/// All that is in a variable itself has to fit on the stack.
+class Row
+{
+    const int64[1000] values
+}
+
+class Main
+{
+    static const int64 count (const Row[1000] rows)
+    {
+        return rows.length
+    }
+
+    static void main ()
+    {
+        const Row[1000] rows = array (1000, Row (array (1000, 0)))
+        print (rows.length)
+    }
+}

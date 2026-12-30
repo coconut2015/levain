@@ -1,0 +1,2 @@
+error_part_calls.lev:29:25: error: 'Main.fill' can put a new text here, and an error outlives the memory of its function
+error_part_calls.lev:30:27: error: 'Main.rename' can put a new text here, and an error outlives the memory of its function

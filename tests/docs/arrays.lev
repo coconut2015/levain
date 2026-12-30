@@ -86,6 +86,25 @@ class Arrays
     }
     // [capped end]
 
+    // [fixed]
+    static float64[3] cross (const float64[3] a, const float64[3] b)
+        never allocates
+    {
+        return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+    }
+
+    template <const int64 SIZE>
+    static const float64 addUp (const float64[SIZE] values)
+    {
+        float64 total = 0.0
+        for (const float64 value in values)
+        {
+            total += value
+        }
+        return total
+    }
+    // [fixed end]
+
     static void main ()
     {
         print (Arrays.total ())
@@ -93,6 +112,8 @@ class Arrays
         print (squares[3], squares.contains (4), squares.contains (5))
         print (squares.length, Arrays.withZero (squares).length)
         print (Arrays.rotated (squares)[0])
+        const float64[3] up = Arrays.cross (a: [1.0, 0.0, 0.0], b: [0.0, 1.0, 0.0])
+        print (up[2], Arrays.addUp (up), Arrays.addUp ([1.5, 2.5]))
         print (Arrays.sumOfHalf (squares), Arrays.firstOnes (values: squares, limit: 3).length)
     }
 }

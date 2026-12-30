@@ -1,0 +1,41 @@
+/// Changing elements in different fields says nothing about their indexes.
+class Pair
+{
+    int64[2] left
+    int64[2] right
+
+    static void both (int64 a, int64 b)
+        ensures a == 1
+        ensures b == 2
+    {
+        a = 1
+        b = 2
+    }
+
+    /// Not proved: the last index is 1.
+    static const int64 fields (Pair pair)
+    {
+        Pair.both (a: &pair.left[0], b: &pair.right[0])
+        return pair.left[2]
+    }
+
+    /// Proved: the indexes are different.
+    static void known (int64[2] values)
+        ensures values[0] == 1
+        ensures values[1] == 2
+    {
+        Pair.both (a: &values[0], b: &values[1])
+    }
+
+    /// Not proved: both can be the same element.
+    static void unknown (int64[2] values, const int64 index)
+        requires index >= 0 and index < 2
+    {
+        Pair.both (a: &values[index], b: &values[1])
+    }
+
+    static void main ()
+    {
+        print (0)
+    }
+}

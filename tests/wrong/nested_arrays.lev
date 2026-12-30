@@ -1,0 +1,21 @@
+/// Which array is inside the other one, and which of them have elements of their own.
+class Main
+{
+    static void main ()
+    {
+        const int64[2][3] wrong = [[1, 2], [3, 4], [5, 6]]
+        const int64[2][3] short = [[1, 2, 3], [4, 5]]
+        const int64[][3] rows = [[1, 2, 3]]
+        const int64[3][] lists = rows
+        int64[2][] shared = [[1], [2]]
+        shared[0][0] = 3
+        int64[2][2] own = [[1, 2], [3, 4]]
+        int64[2] row = own[0]
+        row[0] = 1
+        own[0] = row
+        for (const int64 value in own[1])
+        {
+            own[1][0] = value
+        }
+    }
+}

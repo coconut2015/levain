@@ -1,0 +1,36 @@
+/// Two places that a function changes cannot be a part of each other. Only two elements of one array are compared
+/// when the program runs.
+class Box
+{
+    int64[2] first
+}
+
+class Main
+{
+    static void change (Box box, int64 number)
+    {
+        box.first[1] = 1
+        number = 2
+    }
+
+    static void both (int64 a, int64 b)
+    {
+        a = 1
+        b = 2
+    }
+
+    static const bool isThere (const int64[2]? values)
+    {
+        return values != null
+    }
+
+    static void main ()
+    {
+        Box[] boxes = [Box ([0, 0]), Box ([0, 0])]
+        Main.change (&boxes[0], &boxes[0].first[1])
+        Main.both (a: &boxes[0].first[0], b: &boxes[1].first[0])
+        int64[2] values = [1, 2]
+        Main.both (a: &values[0], b: &values[1])
+        print (Main.isThere (values), Main.isThere (copy (values)))
+    }
+}

@@ -1091,7 +1091,7 @@ namespace levain
         Node*
         sliceType (Node* element)
         {
-            return node (NodeKind::SliceType, {}, {element});
+            return arrayType ({}, element, nullptr);
         }
 
         // an array with a cap; 'max' is only a word of the language here
@@ -1101,9 +1101,63 @@ namespace levain
         {
             if (max.text != "max")
             {
-                fail (max, "the type of an array is 'T[]' or 'T[max]'");
+                fail (max, "the type of an array is 'T[]', 'T[max]' or 'T[SIZE]'");
             }
-            return node (NodeKind::SliceType, max, {element});
+            return arrayType (max, element, nullptr);
+        }
+
+        // the length is a part of the type
+        [[cookcc::rule (type, "type '[' NUMBER ']'", args = (1, 3))]]
+        Node*
+        fixedType (Node* element, Lexeme length)
+        {
+            return fixedType (element, node (NodeKind::Number, length));
+        }
+
+        [[cookcc::rule (type, "type '[' CONSTANT ']'", args = (1, 3))]]
+        Node*
+        fixedTypeOfConstant (Node* element, Lexeme length)
+        {
+            return fixedType (element, node (NodeKind::Name, length));
+        }
+
+        [[cookcc::rule (type, "type '[' type_name '.' CONSTANT ']'", args = (1, 3, 5))]]
+        Node*
+        fixedTypeOfClass (Node* element, Node* type, Lexeme length)
+        {
+            return fixedType (element, node (NodeKind::Member, length, {type}));
+        }
+
+        Node*
+        fixedType (Node* element, Node* length)
+        {
+            return arrayType ({}, element, length);
+        }
+
+        // As in C++, the first brackets are those of the outer array: 'int64[2][3]' has 2 elements,
+        // and each is an 'int64[3]'. So new brackets go around the innermost elements.
+        Node*
+        arrayType (const Lexeme& max, Node* type, Node* length)
+        {
+            Node* inner = nullptr;
+            Node* element = type;
+            while (element->kind == NodeKind::SliceType)
+            {
+                inner = element;
+                element = element->firstChild;
+            }
+            Node* rest = inner == nullptr ? nullptr : element->next; // the length of the outer one
+            element->next = nullptr;
+            Node* array = length == nullptr ? node (NodeKind::SliceType, max, {element})
+                                            : node (NodeKind::SliceType, max, {element, length});
+            if (inner == nullptr)
+            {
+                return array;
+            }
+            array->next = rest;
+            inner->firstChild = array;
+            inner->lastChild = rest == nullptr ? array : rest;
+            return type;
         }
 
         // a part of an object that somebody else has

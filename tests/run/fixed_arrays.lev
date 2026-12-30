@@ -1,0 +1,169 @@
+/// An array with a length that is a part of its type is in the variable itself.
+class Limits
+{
+    static const int64 SIDE = 3
+    static const int64 CELLS = SIDE * SIDE
+}
+
+class Board
+{
+    int64[Limits.CELLS] cells
+    int64 moves
+
+    void put (const int64 row, const int64 column, const int64 value)
+        requires 0 <= row and row < Limits.SIDE
+        requires 0 <= column and column < Limits.SIDE
+        ensures this.moves == old (this.moves) + 1
+    {
+        this.moves += 1
+        this.cells[row * Limits.SIDE + column] = value
+    }
+
+    const int64 get (const int64 row, const int64 column) const
+        requires 0 <= row and row < Limits.SIDE
+        requires 0 <= column and column < Limits.SIDE
+    {
+        return this.cells[row * Limits.SIDE + column]
+    }
+
+    const int64[Limits.CELLS]& getCells () const
+    {
+        return this.cells
+    }
+}
+
+/// The size of the block is known, so it never allocates.
+template <T, const int64 SIZE>
+class Ring
+{
+    T[SIZE] values
+    int64 next
+
+    void add (const T value)
+        never allocates
+    {
+        this.values[this.next % SIZE] = value
+        this.next = (this.next + 1) % SIZE
+    }
+}
+
+class Name
+{
+    String text
+    const int64[] numbers
+}
+
+class Main
+{
+    template <const int64 SIZE>
+    static const int64 sum (const int64[SIZE] values)
+        never allocates
+    {
+        int64 total = 0
+        for (const int64 value in values)
+        {
+            total = int64.wrappingAdd (total, value)
+        }
+        return total
+    }
+
+    static const int64 sumOfAll (const int64[] values)
+    {
+        int64 total = 0
+        for (const int64 value in values)
+        {
+            total = int64.wrappingAdd (total, value)
+        }
+        return total
+    }
+
+    static int64[4] makeSquares ()
+        ensures result[3] == 9
+        never allocates
+    {
+        int64[4] squares = array (4, 0)
+        for (int64 i = 0; i < squares.length; ++i)
+            invariant 0 <= i
+            invariant forall (int64 k = 0; k < i; ++k) squares[k] == k * k
+            invariant i <= 4
+        {
+            squares[i] = i * i
+        }
+        return squares
+    }
+
+    static void double (int64[4] values)
+        ensures values[3] == int64.wrappingAdd (old (values)[3], old (values)[3])
+    {
+        for (int64& value in values)
+        {
+            value = int64.wrappingAdd (value, value)
+        }
+    }
+
+    template <const int64 SIZE>
+    static const int64 countMaybe (const int64?[SIZE]? values)
+    {
+        return values == null ? 0 : SIZE
+    }
+
+    template <const int64 SIZE>
+    static const uint64 last (const uint64[SIZE] values)
+    {
+        return values[SIZE - 1]
+    }
+
+    static void both (int64 a, int64 b)
+    {
+        a = 1
+        b = 2
+    }
+
+    static void main ()
+    {
+        const int64[3] small = [1, 2, 3]
+        print (small.length, Main.sum (small), Main.sum ([4, 5]))
+        int64[4] squares = Main.makeSquares ()
+        const int64[4] before = copy (squares)
+        Main.double (&squares)
+        print (squares[3], before[3])
+        squares.reverse ()
+        squares.swap (0, 1)
+        print (squares[0], squares[1], squares.contains (18))
+        print (squares.indexOf (18) == null)
+        print (Main.sumOfAll (squares.slice (from: 1, to: 3)))
+        squares.fill (7)
+        print (Main.sum (squares))
+
+        Board board = Board (array (Limits.CELLS, 0), 0)
+        board.put (row: 1, column: 2, value: 5)
+        print (board.get (row: 1, column: 2), board.moves, board.getCells ()[5])
+        Board other = copy (board)
+        other.put (row: 1, column: 2, value: 6)
+        print (board.get (row: 1, column: 2), other.get (row: 1, column: 2))
+
+        Ring<String, 2> ring = Ring<String, 2> (["a", "b"], 0)
+        ring.add (String.concat ("c", "d"))
+        print (ring.values[0], ring.values[1])
+
+        Name[2] names = [Name ("x", [1, 2]), Name (String.concat ("y", "z"), [])]
+        names[0].text = names[1].text
+        print (names[0].text, names[0].numbers.length)
+        Board[] boards = [copy (board)]
+        boards[0].cells[0] = 8
+        boards.append (copy (boards[0]))
+        boards[0].cells[0] = 9
+        boards[1].cells.fill (4)
+        print (boards[0].cells[0], boards[1].cells[0])
+        print (Main.countMaybe ([null, null]), Main.last ([1, 18446744073709551615]))
+        print (Main.sum (array (4, 5)), Main.sum (array (Limits.SIDE, 1)))
+        boards.append (Board (array (9, 0), 0))
+        Main.both (a: &board.cells[0], b: &board.cells[8])
+        print (board.cells[0], board.cells[8])
+        const int64[2]? maybe = null
+        print (maybe == null)
+        int64[] more = [1]
+        more.appendAll (squares)
+        print (more.length)
+    }
+}

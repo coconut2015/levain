@@ -1,0 +1,97 @@
+/// An array with a fixed length is a value as an object is: another place for it needs 'copy'.
+class Grid
+{
+    int64[3] cells
+}
+
+@error
+class Bad
+{
+    const String[2] words
+}
+
+template <const int32 SMALL>
+class Few
+{
+    const int64 id
+
+    const int64 count (const int64[SMALL] items) const
+    {
+        return items.length
+    }
+}
+
+class Main
+{
+    template <const int32 SMALL>
+    static const int64 count (const int64[SMALL] items)
+    {
+        return items.length
+    }
+
+    static const int64 countAll (const int64[] items)
+    {
+        return items.length
+    }
+
+    static int64[3] same (const int64[3] a)
+    {
+        return a
+    }
+
+    static int64[] leak ()
+    {
+        const int64[3] a = [1, 2, 3]
+        return a.slice (from: 0, to: 2)
+    }
+
+    static void raise (const String text)
+    {
+        fail Bad ([text, "x"])
+    }
+
+    static String[2] release ()
+    {
+        String[2] out = ["", ""]
+        @context
+        {
+            const String[2] inner = [String.concat ("a", "b"), ""]
+            out[0] = inner[0]
+            out = copy (inner)
+            return inner
+        }
+    }
+
+    static void change (int64[3] a, const int64[] b)
+    {
+        a[0] = b[0]
+    }
+
+    static void main ()
+    {
+        int64[3] a = [1, 2, 3]
+        const int64[3] b = a
+        const int64[3] c = [1, 2]
+        const int64[3] d = array (4, 0)
+        const int64[] e = a
+        a.append (4)
+        a.clear ()
+        print (a.capacity)
+        print (Main.count ([1, 2]))
+        print (Main.countAll (a))
+        Main.change (&a, a.slice (from: 0, to: 1))
+        for (const int64 value in a)
+        {
+            a[1] = value
+        }
+        Grid grid = Grid (a)
+        for (const int64 value in grid.cells)
+        {
+            grid.cells[1] = value
+        }
+        const Few<3> few = Few<3> (1)
+        print (few.count ([1, 2, 3]))
+        int64[] values = [1, 2, 3]
+        a = values
+    }
+}

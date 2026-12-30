@@ -1,0 +1,28 @@
+/// A part of an array with a fixed length is gone when the array changes.
+class Grid
+{
+    int64[3] cells
+
+    const int64[3]& getCells () const
+    {
+        return this.cells
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        int64[3] a = [1, 2, 3]
+        const int64[] part = a.slice (from: 0, to: 2)
+        a[0] = 5
+        print (part[0])
+        Grid grid = Grid ([1, 2, 3])
+        const int64[3] cells = grid.getCells ()
+        grid.cells[0] = 4
+        print (cells[0])
+        const int64[] piece = grid.cells.slice (from: 0, to: 1)
+        grid = Grid ([3, 4, 5])
+        print (piece[0])
+    }
+}

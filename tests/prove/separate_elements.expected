@@ -1,0 +1,3 @@
+separate_elements.lev:19:21: note: not proved: there is such an element
+separate_elements.lev:34:14: note: not proved: these are different elements
+separate_elements.lev: proved 13 of 15 checks; the program makes the other 2 when it runs

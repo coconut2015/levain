@@ -1,0 +1,1 @@
+fixed_array_large_class.lev:2:7: error: Large has more than 65536 values in the variable itself; use a T[] or a T[max] for some of them

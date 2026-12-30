@@ -1,0 +1,7 @@
+fixed_arrays.lev:19:16: note: not proved: there is such an element
+fixed_arrays.lev:25:16: note: not proved: there is such an element
+fixed_arrays.lev:44:9: note: not proved: this 'ensures' holds
+fixed_arrays.lev:53:9: note: not proved: this 'ensures' holds
+fixed_arrays.lev:83:9: note: not proved: this 'ensures' holds
+fixed_arrays.lev:90:9: note: not proved: this 'ensures' holds
+fixed_arrays.lev: proved 33 of 39 checks; the program makes the other 6 when it runs

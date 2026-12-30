@@ -1,0 +1,15 @@
+/// The same for a field.
+class Shape
+{
+    const int64 id
+
+    virtual const int64 area () const
+    {
+        return this.id
+    }
+}
+
+class Drawing
+{
+    const Shape[2] shapes
+}

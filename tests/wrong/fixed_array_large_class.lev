@@ -1,0 +1,6 @@
+/// The same for the fields of an object together.
+class Large
+{
+    const int64[40_000] first
+    const int64[40_000] second
+}

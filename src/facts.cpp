@@ -490,6 +490,10 @@ namespace levain
                     {
                         return false;
                     }
+                    if (levain::isFixed (object->type))
+                    {
+                        return true; // the length is a part of the type
+                    }
                     // what has to change for this number to be another one
                     Extent extent =
                         node->lexeme.text == "maxLength" ? Extent::Maximum : Extent::Length;

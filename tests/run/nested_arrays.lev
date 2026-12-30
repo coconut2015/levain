@@ -1,0 +1,70 @@
+/// As in C++, the first brackets are those of the outer array.
+class Matrix
+{
+    static const int64 ROWS = 2
+    static const int64 COLUMNS = 3
+
+    int64[ROWS][COLUMNS] cells
+}
+
+class Cell
+{
+    template <T>
+    static const int64 count (const T[][] rows)
+    {
+        return rows.length
+    }
+}
+
+class Main
+{
+    template <const int64 ROWS, const int64 COLUMNS>
+    static int64[COLUMNS][ROWS] transpose (const int64[ROWS][COLUMNS] cells)
+        never allocates
+    {
+        int64[COLUMNS][ROWS] result = array (COLUMNS, array (ROWS, 0))
+        for (int64 row = 0; row < ROWS; ++row)
+            invariant row >= 0
+        {
+            for (int64 column = 0; column < COLUMNS; ++column)
+                invariant column >= 0
+            {
+                result[column][row] = cells[row][column]
+            }
+        }
+        return result
+    }
+
+    static void main ()
+    {
+        Matrix matrix = Matrix ([[1, 2, 3], [4, 5, 6]])
+        print (matrix.cells.length, matrix.cells[0].length, matrix.cells[1][2])
+        matrix.cells[1][2] = 7
+        const int64[3][2] turned = Main.transpose (matrix.cells)
+        print (turned[2][1], turned.length)
+        print (Main.transpose ([[1, 2, 3, 4]])[3][0])
+        for (int64[3]& row in matrix.cells)
+        {
+            row.reverse ()
+        }
+        print (matrix.cells[0][0], matrix.cells[1][0])
+
+        // any number of rows with two elements each
+        int64[][2] pairs = []
+        pairs.append ([1, 2])
+        pairs.append ([3, 4])
+        pairs[1][0] = 5
+        print (pairs.length, pairs[1][0])
+
+        // two arrays that have any length
+        const String[2][] names = [["a"], ["b", "c", "d"]]
+        print (names.length, names[1].length, names[1][2])
+
+        // one with a cap, whose elements have none
+        int64[max][] lists = array (max: 1)
+        lists.append ([1, 2, 3])
+        print (lists.maxLength, lists[0].length, Cell.count ([[1], [2], [3]]))
+        const int64[2]?[3] maybe = [null, [1, 2], null]
+        print (maybe.length, maybe[0] == null)
+    }
+}
