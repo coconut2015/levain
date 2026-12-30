@@ -27,7 +27,7 @@ A function can take another function, such as the order of the elements that it 
 
 - **It cannot be stored.** A parameter that is a function can only be called, or be handed on to another function.
   Its own parameters have no names in a call.
-- It cannot fail with an error, since the function that calls it writes no ``try``.
+- It cannot fail with an error, since the function that calls it writes no ``try``. Nor can it change a singleton.
 - The types of a template can follow from it. Here ``U`` is what the lambda returns:
 
 .. literalinclude:: ../../tests/docs/lambdas.lev

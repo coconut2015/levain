@@ -152,6 +152,28 @@ namespace levain
         return name;
     }
 
+    void
+    Program::removeUnused (const std::string& module)
+    {
+        auto isOf = [&] (const Symbol* symbol)
+        {
+            return symbol->node->tree->getModule () == module;
+        };
+        if (std::any_of (functions.begin (), functions.end (), isOf))
+        {
+            return;
+        }
+        for (std::vector<Symbol*>* symbols : {&classes, &templates})
+        {
+            symbols->erase (std::remove_if (symbols->begin (), symbols->end (), isOf),
+                            symbols->end ());
+        }
+        m_trees.erase (std::remove_if (m_trees.begin (), m_trees.end (),
+                                       [&] (const SyntaxTree* tree)
+                                       { return tree->getModule () == module; }),
+                       m_trees.end ());
+    }
+
     std::string
     Program::getPlace (const Node* node) const
     {

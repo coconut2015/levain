@@ -210,9 +210,10 @@ Some functions of arrays take a :doc:`lambda <../guide/lambdas>`:
    :dedent: 8
 
 - ``less (a, b)`` says whether ``a`` has to be in front of ``b``. If neither is less than the other, they count as equal.
-- ``sort`` works in place, and is never slower than about *n* log *n* steps. The order of equal elements can change, so
+- ``sort`` works in place, and never calls ``less`` more often than about *n* log *n* times, up to a constant factor. The order of equal elements can change, so
   if it matters, ``less`` has to compare something else too.
-- If ``less`` contradicts itself, the order is not clear, but nothing else goes wrong. In C++, ``std::sort`` can then write
+- None of the three allocates anything itself, but a lambda can.
+- If ``less`` contradicts itself, the order is not clear, but every element is still there. In C++, ``std::sort`` can then write
   outside the array.
 - The prover knows how the length changes, but not that an array is sorted.
 - ``sort`` and ``binarySearch`` also work for a ``T[max]`` and a ``T[SIZE]``, and ``removeIf`` for a ``T[max]``.
@@ -264,4 +265,4 @@ A ``?`` ends such a group: an ``int64[2]?[3]`` has 3 elements, and each is an ``
 ``rows[i][j]`` can change if the inner array has
 a fixed length.
 
-*Planned:* sorting, and changing an array inside an array.
+*Planned:* changing an array inside an array.

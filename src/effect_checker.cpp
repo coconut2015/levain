@@ -57,7 +57,8 @@ namespace levain
                         std::size_t count = function->singletons.size ();
                         addSingletons (function->node, function->singletons);
                         bool changes = function->changesSingletons ||
-                                       findChange (function->node, isOfSingleton) != nullptr;
+                                       (function->enclosing == nullptr && // that is a mistake
+                                        findChange (function->node, isOfSingleton) != nullptr);
                         isNew = isNew || count != function->singletons.size () ||
                                 changes != function->changesSingletons;
                         function->changesSingletons = changes;
@@ -91,6 +92,11 @@ namespace levain
                             report (function->node, "a lambda cannot fail, and this one can "
                                                     "fail with " +
                                                         describe (*errors.begin ()));
+                            continue;
+                        }
+                        if (const Node* change = findChange (function->node, isOfSingleton))
+                        {
+                            report (change, "a lambda cannot change a singleton");
                             continue;
                         }
                     }

@@ -375,7 +375,7 @@ are from C++ and Java.
 - `values[0]` and `values[values.length - 1]` are the first and the last element, without functions of their own.
 - `sort`, `removeIf` and `binarySearch` are written in Levain, as `system:Arrays`. So they are checked and proved like all
   other code, for each lambda. `std::sort` would write outside the array if `less` contradicts itself.
-- `sort` is not stable, as in C++, and never allocates. `binarySearch` gives the index of the first element that is
+- `sort` is not stable, as in C++, and allocates nothing itself. `binarySearch` gives the index of the first element that is
   neither less nor greater, as an `int64?` like `indexOf`.
 - `insert`, `removeRange` and `resize` need the names of their arguments. `swap (i, j)` does not, since the order does not
   matter.
@@ -1254,6 +1254,7 @@ This is done, except in contracts. What follows from it:
 - What a lambda uses cannot be changed by the same call, also if it is only a number. Otherwise it would not be clear
   whether the lambda sees the old or the new value.
 - Its body knows nothing about the values around it, since it is proved like a function.
+- It cannot change a singleton, since that is around it too.
 - It cannot fail with an error. The function that calls it would have to write `try` for some lambdas, and not for others.
 - `less (a, b)` has no names for its arguments, since the type has none.
 - A `virtual` function takes no functions, since nobody knows which ones it would get.

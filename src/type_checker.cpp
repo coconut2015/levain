@@ -160,6 +160,7 @@ namespace levain
                     }
                     requireUsedImports ();
                 }
+                m_program.removeUnused (SYSTEM_MODULE); // 'sort' can be another function
             }
 
         private:
