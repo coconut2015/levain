@@ -381,9 +381,13 @@ check but without proofs:
 | | From nothing | After a change in one file |
 |---|---|---|
 | One C++ file for everything | 0.96 s | 0.96 s |
-| An object for each file | 3.4 s | 0.22 s |
-| Groups | 0.7 s | 0.29 s |
+| An object for each file | 3.4 s | 0.3 s |
+| Groups | 0.75 s | 0.35 s |
 
+- **The compiler says what an object depends on.** `levain` asks it for the steps that it would run, and for
+  the runtime after the preprocessor. So options in files, scripts around the compiler and changed system
+  headers count too, and there is no list to keep. That takes 0.06 seconds in each build. If the compiler does
+  not answer, the program is compiled as one file.
 - A group is about 16 files that follow each other. Only the hash of a file's name decides whether a
   group ends there, so a change never moves a file to another group.
 - The C++ of a group has only the declarations that it needs, and no numbers that go through the whole

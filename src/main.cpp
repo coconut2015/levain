@@ -21,6 +21,7 @@
 
 #include <algorithm>
 #include <csignal>
+#include <cstdio>
 #include <cstdlib>
 #include <deque>
 #include <filesystem>
@@ -338,16 +339,17 @@ namespace
     {
         std::error_code error;
         std::filesystem::path build = module / "build";
-        bool isNew = std::filesystem::create_directory (build, error);
-        if (isNew)
-        {
-            std::ofstream (build / ".gitignore") << "# levain can make all of this again\n*\n";
-        }
+        std::filesystem::create_directory (build, error);
         std::filesystem::path objects = build / "objects";
         std::filesystem::create_directory (objects, error);
-        if (!std::filesystem::is_directory (objects, error) || access (objects.c_str (), W_OK) != 0)
+        if (!std::filesystem::is_directory (objects, error) ||
+            access (objects.c_str (), R_OK | W_OK | X_OK) != 0)
         {
             return std::nullopt;
+        }
+        if (!std::filesystem::exists (objects / ".gitignore", error))
+        {
+            std::ofstream (objects / ".gitignore") << "# levain can make all of this again\n*\n";
         }
         return objects;
     }
@@ -366,7 +368,12 @@ namespace
             if (std::optional<std::filesystem::path> objects =
                     makeObjectDirectory (sources.directory))
             {
-                return levain::compile (levain::emitFiles (program, isForTests), *objects, output);
+                std::optional<int> status =
+                    levain::compile (levain::emitFiles (program, isForTests), *objects, output);
+                if (status)
+                {
+                    return *status;
+                }
             }
         }
         return levain::compile (levain::emit (program, !options.isRelease, isForTests), output,
@@ -449,6 +456,26 @@ namespace
         return failed == 0 ? 0 : 1;
     }
 
+    /** The text of a file, or nothing if any part of it cannot be read. A stream would not tell. */
+    std::optional<std::string>
+    readFile (const std::string& path)
+    {
+        FILE* file = std::fopen (path.c_str (), "rb");
+        if (file == nullptr)
+        {
+            return std::nullopt;
+        }
+        std::string text;
+        char buffer[65536];
+        for (std::size_t count; (count = std::fread (buffer, 1, sizeof (buffer), file)) > 0;)
+        {
+            text.append (buffer, count);
+        }
+        bool isComplete = std::ferror (file) == 0;
+        std::fclose (file);
+        return isComplete ? std::optional (text) : std::nullopt;
+    }
+
     int
     process (const Options& options)
     {
@@ -459,15 +486,13 @@ namespace
         for (const levain::SourceFile& source : sources.files)
         {
             std::string path = source.path.string ();
-            std::ifstream file (path, std::ios::binary);
-            if (!file)
+            std::optional<std::string> text = readFile (path);
+            if (!text)
             {
-                std::cerr << path << ": cannot open the file\n";
+                std::cerr << path << ": cannot read the file\n";
                 return 2;
             }
-            std::ostringstream text;
-            text << file.rdbuf ();
-            pointers.push_back (&trees.emplace_back (text.str (), path, source.name));
+            pointers.push_back (&trees.emplace_back (*text, path, source.name));
             trees.back ().setTest (source.isTest);
             try
             {
@@ -560,9 +585,18 @@ namespace
             {
                 output = sources.output;
             }
-            if (std::filesystem::is_directory (output))
+            std::error_code error;
+            bool isForObjects =
+                !sources.module.empty () &&
+                std::filesystem::weakly_canonical (output, error) ==
+                    std::filesystem::weakly_canonical (
+                        std::filesystem::absolute (sources.directory) / "build", error);
+            if (isForObjects || std::filesystem::is_directory (output))
             {
-                std::cerr << output << ": error: this is a directory; write where to put the "
+                std::cerr << output << ": error: "
+                          << (isForObjects ? "levain keeps its objects there"
+                                           : "this is a directory")
+                          << "; write where to put the "
                           << "executable with -o\n";
                 return 1;
             }

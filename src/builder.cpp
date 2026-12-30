@@ -18,6 +18,7 @@
 #include "hash.hpp"
 
 #include <algorithm>
+#include <cerrno>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -26,6 +27,7 @@
 #include <iostream>
 #include <map>
 #include <optional>
+#include <regex>
 #include <sstream>
 #include <stdexcept>
 #include <sys/wait.h>
@@ -98,36 +100,65 @@ namespace levain
             }
         }
 
-        std::string
-        readFile (const fs::path& path)
-        {
-            std::ifstream file (path, std::ios::binary);
-            std::ostringstream text;
-            text << file.rdbuf ();
-            if (!file)
-            {
-                throw std::runtime_error (path.string () + ": cannot read the file");
-            }
-            return text.str ();
-        }
-
-        /** What a command writes. */
-        std::string
+        /** What a command writes, or nothing if it fails. */
+        std::optional<std::string>
         getOutput (const std::string& command)
         {
-            std::string result;
             FILE* pipe = popen (command.c_str (), "r");
             if (pipe == nullptr)
             {
-                return result;
+                return std::nullopt;
             }
-            char buffer[4096];
+            std::string result;
+            char buffer[65536];
             for (std::size_t count; (count = fread (buffer, 1, sizeof (buffer), pipe)) > 0;)
             {
                 result.append (buffer, count);
             }
-            pclose (pipe);
+            bool isComplete = ferror (pipe) == 0;
+            int status = pclose (pipe);
+            return isComplete && status == 0 ? std::optional (result) : std::nullopt;
+        }
+
+        /** Where to write an executable, which gets its name when it is complete. */
+        fs::path
+        getTemporaryOutput (const fs::path& output)
+        {
+            std::error_code error;
+            fs::file_status status = fs::symlink_status (output, error);
+            if (fs::exists (status) && !fs::is_regular_file (status))
+            {
+                return output; // such as /dev/null
+            }
+            fs::path result = output;
+            result += "." + std::to_string (getpid ()) + ".tmp";
             return result;
+        }
+
+        /** Gives an executable its name if it could be made. Returns an exit code. */
+        int
+        finish (int status, const fs::path& temporary, const fs::path& output)
+        {
+            if (temporary != output)
+            {
+                std::error_code error;
+                if (status == 0)
+                {
+                    fs::rename (temporary, output);
+                }
+                else
+                {
+                    fs::remove (temporary, error);
+                }
+            }
+            return status == 0 ? 0 : reportFailure ();
+        }
+
+        /** So that a path never looks like an option or a list of files. */
+        fs::path
+        getPlainPath (const fs::path& path)
+        {
+            return path.is_absolute () ? path : "." / path;
         }
 
         /** Compiles files that are not compiled yet, and keeps the objects. */
@@ -139,81 +170,151 @@ namespace levain
                 , m_include (getIncludeDirectory ())
                 , m_compiler (getCompiler (false))
             {
-                m_version = getOutput (getSetting ("CXX", LEVAIN_CXX) + " --version 2>/dev/null");
-                addToKey (m_compiler);
-                addToKey (m_version);
-                for (const char* name : {"CPATH", "CPLUS_INCLUDE_PATH", "GCC_EXEC_PREFIX",
-                                         "SDKROOT", "MACOSX_DEPLOYMENT_TARGET"})
+            }
+
+            /**
+             * Finds out what every object is made from besides its own C++. Only the compiler knows
+             * all of that: its options can be in files, a script can add some, and headers can come
+             * from many places. So it says what it would run, and what is left of the runtime after
+             * the preprocessor, with all macros.
+             *
+             * @return  false if it does not say so. Then no object can be used again.
+             */
+            bool
+            identify ()
+            {
+                std::optional<std::string> steps =
+                    getOutput (m_compiler + " '-###' -S -x c++ /dev/null -o /dev/null 2>&1");
+                std::optional<std::string> runtime = getOutput (
+                    m_compiler + " -E -dD -x c++ " +
+                    quote ((m_include / "levain_runtime.hpp").string ()) + " 2>/dev/null");
+                if (!steps || steps->empty () || !runtime || runtime->empty ())
                 {
-                    addToKey (getSetting (name, ""));
+                    return false;
                 }
-                for (const fs::directory_entry& entry :
-                     fs::recursive_directory_iterator (m_include))
+                m_isClang = steps->find ("clang") != std::string::npos;
+                // where levain runs does not matter, since all paths are absolute
+                static const std::regex PLACE (
+                    "\"-f(debug|coverage)-compilation-dir(=|\" \")[^\"]*\"");
+                std::string key;
+                for (const std::string& text :
+                     {m_directory.string (), m_compiler, std::regex_replace (*steps, PLACE, ""),
+                      getStamp (findProgram (*steps)), *runtime})
                 {
-                    if (entry.is_regular_file ())
-                    {
-                        m_headers.push_back (entry.path ());
-                    }
+                    key += std::to_string (text.size ()) + ":" + text;
                 }
-                std::sort (m_headers.begin (), m_headers.end ());
-                for (const fs::path& header : m_headers)
-                {
-                    addToKey (header.lexically_relative (m_include).string ());
-                    addToKey (readFile (header));
-                }
-                m_key = getHash (m_key);
+                m_key = getHash (key);
+                return true;
             }
 
             int
             build (const std::vector<CppFile>& files, const fs::path& output)
             {
-                std::vector<std::string> objects;
+                std::vector<std::string> names;
                 std::vector<std::string> missing;
                 for (const CppFile& file : files)
                 {
-                    std::string name = file.name + "-" + getHash (m_key + file.code).substr (0, 32);
-                    objects.push_back (name);
-                    if (!fs::exists (m_directory / (name + ".o")))
+                    // the name of a file has to be short
+                    std::string name =
+                        file.name.substr (0, 100) + "-" +
+                        getHash (m_key + file.name + "\n" + file.code).substr (0, 32);
+                    names.push_back (name);
+                    if (!touch (name + ".o") || !touch (name + ".cpp"))
                     {
                         replace (m_directory / (name + ".cpp"), file.code);
                         missing.push_back (name);
                     }
                 }
-                if (!missing.empty () && !compileAll (missing))
+                if (!compileAll (missing))
                 {
                     return reportFailure ();
                 }
-                std::string list;
-                for (const std::string& name : objects)
+                fs::path temporary = getTemporaryOutput (output);
+                bool areAllNew = missing.size () == names.size ();
+                int status = link (names, temporary, areAllNew);
+                if (status != 0 && !areAllNew)
                 {
-                    list += quoteForList ((m_directory / (name + ".o")).string ()) + "\n";
+                    // an object can be damaged, or another build has removed it
+                    status = compileAll (names) ? link (names, temporary, true) : 2;
                 }
-                fs::path listFile = getTemporary ("objects");
-                writeFile (listFile, list);
-                int status = runCommand (m_compiler + " " + quote ("@" + listFile.string ()) +
-                                         " -o " + quote (output.string ()));
-                fs::remove (listFile);
-                if (status != 0)
+                status = finish (status, temporary, output);
+                if (status == 0)
                 {
-                    return reportFailure ();
+                    removeOld ();
                 }
-                removeOld ();
-                return 0;
+                return status;
             }
 
         private:
             fs::path m_directory;
             fs::path m_include;
             std::string m_compiler;
-            std::string m_version;
-            std::vector<fs::path> m_headers;
+            bool m_isClang = false;
             /** What each object is made from besides its own C++. */
             std::string m_key;
 
-            void
-            addToKey (const std::string& text)
+            /** The compiler itself, which is the first word of the first step that it would run. */
+            static std::string
+            findProgram (const std::string& steps)
             {
-                m_key += std::to_string (text.size ()) + ":" + text;
+                std::istringstream lines (steps);
+                for (std::string line; std::getline (lines, line);)
+                {
+                    if (line.size () > 2 && line[0] == ' ' && (line[1] == '/' || line[1] == '"'))
+                    {
+                        std::size_t start = line[1] == '"' ? 2 : 1;
+                        return line.substr (start,
+                                            line.find (line[1] == '"' ? '"' : ' ', start) - start);
+                    }
+                }
+                return "";
+            }
+
+            /** Tells whether somebody has replaced a file. */
+            static std::string
+            getStamp (const fs::path& path)
+            {
+                std::error_code error;
+                std::uintmax_t size = fs::file_size (path, error);
+                if (error)
+                {
+                    return "";
+                }
+                return std::to_string (size) + ":" +
+                       std::to_string (std::int64_t (
+                           fs::last_write_time (path, error).time_since_epoch ().count ()));
+            }
+
+            /**
+             * Says that a file is still used, so that no other build removes it.
+             *
+             * @return  whether it is there
+             */
+            bool
+            touch (const std::string& name) const
+            {
+                std::error_code error;
+                fs::last_write_time (m_directory / name, fs::file_time_type::clock::now (), error);
+                return !error;
+            }
+
+            /** Returns the exit code of the compiler. */
+            int
+            link (const std::vector<std::string>& names, const fs::path& output, bool isLoud) const
+            {
+                std::string list;
+                for (const std::string& name : names)
+                {
+                    list += quoteForList ((m_directory / (name + ".o")).string ()) + "\n";
+                }
+                fs::path listFile = getTemporary ("objects");
+                writeFile (listFile, list);
+                int status =
+                    runCommand (m_compiler + " " + quote ("@" + listFile.string ()) + " -o " +
+                                quote (output.string ()) + (isLoud ? "" : " 2>/dev/null"));
+                std::error_code error;
+                fs::remove (listFile, error);
+                return status;
             }
 
             /** Two builds can run at once, so a file gets its name when it is complete. */
@@ -247,41 +348,57 @@ namespace levain
              * The compilers want headers that were not touched since then, so here their times
              * count.
              *
-             * @return  the option that uses it, or nothing if that did not work
+             * @return  the header to include, or nothing if that did not work
              */
-            std::string
-            prepareRuntime ()
+            std::optional<fs::path>
+            prepareRuntime () const
             {
-                std::string key = m_key;
-                for (const fs::path& header : m_headers)
+                std::vector<fs::path> headers;
+                for (const fs::directory_entry& entry :
+                     fs::recursive_directory_iterator (m_include))
                 {
-                    key += header.string () + ":" +
-                           std::to_string (std::int64_t (
-                               fs::last_write_time (header).time_since_epoch ().count ())) +
-                           ";";
+                    if (entry.is_regular_file ())
+                    {
+                        headers.push_back (entry.path ());
+                    }
+                }
+                std::sort (headers.begin (), headers.end ());
+                std::string key = m_key;
+                for (const fs::path& header : headers)
+                {
+                    key += header.string () + ":" + getStamp (header) + ";";
                 }
                 std::string name = "runtime-" + getHash (key).substr (0, 32) + ".hpp";
-                bool isClang = m_version.find ("clang") != std::string::npos;
                 fs::path header = m_directory / name;
-                fs::path compiled = header.string () + (isClang ? ".pch" : ".gch");
-                if (!fs::exists (compiled))
+                fs::path compiled = getCompiled (header);
+                bool isThere = fs::exists (header);
+                if (!isThere)
                 {
                     replace (header, "#include <levain_runtime.hpp>\n");
+                }
+                if (!touch (compiled.filename ().string ()) || !isThere)
+                {
                     fs::path temporary = getTemporary (compiled.filename ().string ());
                     if (runCommand (m_compiler + " -x c++-header " + quote (header.string ()) +
                                     " -o " + quote (temporary.string ()) + " 2>/dev/null") != 0)
                     {
                         std::error_code error;
                         fs::remove (temporary, error);
-                        return "";
+                        return std::nullopt;
                     }
                     fs::rename (temporary, compiled);
                 }
-                return " -include " + quote (header.string ());
+                return header;
+            }
+
+            fs::path
+            getCompiled (const fs::path& header) const
+            {
+                return header.string () + (m_isClang ? ".pch" : ".gch");
             }
 
             std::string
-            getCommand (const std::string& name, const std::string& options) const
+            getStep (const std::string& name, const std::string& options) const
             {
                 return m_compiler + options + " -c " +
                        quote ((m_directory / (name + ".cpp")).string ()) + " -o " +
@@ -290,50 +407,86 @@ namespace levain
 
             /** Returns whether all of them could be compiled. */
             bool
-            compileAll (const std::vector<std::string>& names)
+            compileAll (const std::vector<std::string>& names) const
             {
-                std::string runtime = prepareRuntime ();
+                if (names.empty ())
+                {
+                    return true;
+                }
+                std::optional<fs::path> runtime = prepareRuntime ();
                 std::size_t limit = std::max (1u, std::thread::hardware_concurrency ());
                 std::map<pid_t, std::string> running;
                 bool isRight = true;
                 std::size_t next = 0;
-                while (!running.empty () || (isRight && next < names.size ()))
+                try
                 {
-                    if (isRight && next < names.size () && running.size () < limit)
+                    while (!running.empty () || (isRight && next < names.size ()))
                     {
-                        // a second try tells what is wrong
-                        std::string command = getCommand (names[next], runtime);
-                        if (!runtime.empty ())
+                        if (isRight && next < names.size () && running.size () < limit)
                         {
-                            command += " 2>/dev/null || " + getCommand (names[next], "");
+                            running[start (getCommand (names[next], runtime))] = names[next];
+                            ++next;
                         }
-                        running[start (command)] = names[next];
-                        ++next;
-                        continue;
+                        else
+                        {
+                            isRight = finishOne (running) && isRight;
+                        }
                     }
-                    int status = 0;
-                    pid_t process = waitpid (-1, &status, 0);
-                    auto found = running.find (process);
-                    if (process < 0)
+                }
+                catch (...)
+                {
+                    while (waitpid (-1, nullptr, 0) > 0 || errno == EINTR)
                     {
-                        throw std::runtime_error ("cannot wait for the C++ compiler");
                     }
-                    if (found == running.end ())
-                    {
-                        continue;
-                    }
-                    if (WIFEXITED (status) && WEXITSTATUS (status) == 0)
-                    {
-                        fs::rename (getTemporary (found->second + ".o"),
-                                    m_directory / (found->second + ".o"));
-                    }
-                    else
-                    {
-                        isRight = false;
-                    }
-                    running.erase (found);
+                    throw;
                 }
                 return isRight;
+            }
+
+            /** Compiles without the prepared runtime if that fails, which also tells what is wrong.
+             */
+            std::string
+            getCommand (const std::string& name, const std::optional<fs::path>& runtime) const
+            {
+                if (!runtime)
+                {
+                    return getStep (name, "");
+                }
+                // it can be damaged, so the next build makes it again
+                return getStep (name, " -include " + quote (runtime->string ())) +
+                       " 2>/dev/null || { rm -f " + quote (getCompiled (*runtime).string ()) +
+                       "; " + getStep (name, "") + "; }";
+            }
+
+            /** Waits for a compiler. Returns whether it could do its work. */
+            bool
+            finishOne (std::map<pid_t, std::string>& running) const
+            {
+                int status = 0;
+                pid_t process = waitpid (-1, &status, 0);
+                if (process < 0)
+                {
+                    if (errno == EINTR)
+                    {
+                        return true;
+                    }
+                    throw std::runtime_error ("cannot wait for the C++ compiler");
+                }
+                auto found = running.find (process);
+                if (found == running.end ())
+                {
+                    return true;
+                }
+                std::string object = found->second + ".o";
+                running.erase (found);
+                if (WIFEXITED (status) && WEXITSTATUS (status) == 0)
+                {
+                    fs::rename (getTemporary (object), m_directory / object);
+                    return true;
+                }
+                std::error_code error;
+                fs::remove (getTemporary (object), error);
+                return false;
             }
 
             static pid_t
@@ -353,39 +506,59 @@ namespace levain
             }
 
             /**
-             * Removes what is older than a day, but for the last versions of each file. If somebody
-             * needs one of the others, it is only compiled again.
+             * Removes what nobody used for a day, but for the last versions of each file. If
+             * somebody needs one of the others, it is only compiled again. What levain did not make
+             * stays.
              */
             void
             removeOld () const
             {
                 static const std::size_t KEPT = 8;
+                static const std::regex OURS ("(.+)-[0-9a-f]{32}(\\.o|\\.cpp|\\.hpp|\\.hpp\\.pch|"
+                                              "\\.hpp\\.gch)(\\.[0-9]+\\.tmp)?");
+                static const std::regex LIST ("objects\\.[0-9]+\\.tmp");
+                using File = std::pair<fs::file_time_type, fs::path>;
                 std::error_code error; // another build can remove the same
-                std::map<std::string, std::vector<fs::directory_entry>> versions;
-                auto now = fs::file_time_type::clock::now ();
+                std::map<std::string, std::vector<File>> versions;
+                std::vector<File> old;
                 for (const fs::directory_entry& entry : fs::directory_iterator (m_directory, error))
                 {
                     std::string name = entry.path ().filename ().string ();
-                    std::string ending = entry.path ().extension ().string ();
-                    versions[name.substr (0, name.rfind ('-')) + ending].push_back (entry);
-                }
-                for (auto& [name, entries] : versions)
-                {
-                    bool isTemporary = name.find (".tmp") != std::string::npos;
-                    std::map<fs::path, fs::file_time_type> times;
-                    for (const fs::directory_entry& entry : entries)
+                    std::smatch parts;
+                    bool isList = std::regex_match (name, LIST);
+                    if ((!isList && !std::regex_match (name, parts, OURS)) ||
+                        !fs::is_regular_file (entry.symlink_status (error)))
                     {
-                        times[entry.path ()] = fs::last_write_time (entry.path (), error);
+                        continue;
                     }
-                    std::sort (entries.begin (), entries.end (),
-                               [&] (const fs::directory_entry& a, const fs::directory_entry& b)
-                               { return times[a.path ()] > times[b.path ()]; });
-                    for (std::size_t i = isTemporary ? 0 : KEPT; i < entries.size (); ++i)
+                    // the time of a header must not change, so that of its compiled one counts
+                    fs::path compiled = getCompiled (entry.path ());
+                    bool isHeader = !isList && parts[2] == ".hpp" && fs::exists (compiled, error);
+                    File file (fs::last_write_time (isHeader ? compiled : entry.path (), error),
+                               entry.path ());
+                    if (isList || parts[3].matched)
                     {
-                        if (now - times[entries[i].path ()] > std::chrono::hours (24))
-                        {
-                            fs::remove (entries[i].path (), error);
-                        }
+                        old.push_back (file);
+                    }
+                    else
+                    {
+                        versions[parts[1].str () + parts[2].str ()].push_back (file);
+                    }
+                }
+                for (auto& [name, files] : versions)
+                {
+                    std::sort (files.rbegin (), files.rend ());
+                    if (files.size () > KEPT)
+                    {
+                        old.insert (old.end (), files.begin () + KEPT, files.end ());
+                    }
+                }
+                auto now = fs::file_time_type::clock::now ();
+                for (const auto& [time, path] : old)
+                {
+                    if (now - time > std::chrono::hours (24))
+                    {
+                        fs::remove (path, error);
                     }
                 }
             }
@@ -424,17 +597,30 @@ namespace levain
     int
     compile (const std::string& code, const fs::path& output, bool isRelease)
     {
-        fs::path source = output;
+        fs::path target = getPlainPath (output);
+        fs::path source = target;
         source += ".cpp";
-        writeFile (source, code);
+        fs::path temporarySource = getTemporaryOutput (source);
+        writeFile (temporarySource, code);
+        if (temporarySource != source)
+        {
+            fs::rename (temporarySource, source);
+        }
+        // a debugger finds what belongs to the executable by the name that it had first
+        fs::path temporary = isRelease ? getTemporaryOutput (target) : target;
         int status = runCommand (getCompiler (isRelease) + " " + quote (source.string ()) + " -o " +
-                                 quote (output.string ()));
-        return status == 0 ? 0 : reportFailure ();
+                                 quote (temporary.string ()));
+        return finish (status, temporary, target);
     }
 
-    int
+    std::optional<int>
     compile (const std::vector<CppFile>& files, const fs::path& directory, const fs::path& output)
     {
-        return Builder (directory).build (files, output);
+        Builder builder (directory);
+        if (!builder.identify ())
+        {
+            return std::nullopt;
+        }
+        return builder.build (files, getPlainPath (output));
     }
 }

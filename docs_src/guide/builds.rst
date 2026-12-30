@@ -36,11 +36,12 @@ A debug build of a module compiles only what is different since the last one. ``
 ``test`` share this:
 
 - The objects are in ``build/objects`` next to ``module.toml``. **Deleting** ``build`` **loses time and
-  nothing else.** It has a ``.gitignore``, so Git does not see it.
+  nothing else.** The objects have a ``.gitignore``, so Git does not see them.
 - Some files of the module share an object. It is made again if its C++ changes, or the C++ compiler, its
-  options or the runtime. So a new comment costs nothing, and neither does a file that was only touched.
+  options or any header. ``levain`` asks the compiler for these, which takes about 0.06 seconds. So a new
+  comment compiles nothing, and neither does a file that was only touched.
 - Several files are compiled at once.
-- Old objects go away after a day, but for the last few of each file.
+- Objects that nobody used for a day go away, but for the last few of each file.
 
 A release build is one C++ file, so that any function can become a part of its caller. So is a program
 that is a single file.

@@ -19,6 +19,7 @@
 #include "program.hpp"
 
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -47,10 +48,12 @@ namespace levain
      *
      * @param   directory
      *          where the objects are, which can be removed at any time
-     * @return  an exit code
+     * @return  an exit code, or nothing if the compiler does not tell what it uses, so that nobody
+     *          can know whether an object is still right
      */
-    int compile (const std::vector<CppFile>& files, const std::filesystem::path& directory,
-                 const std::filesystem::path& output);
+    std::optional<int> compile (const std::vector<CppFile>& files,
+                                const std::filesystem::path& directory,
+                                const std::filesystem::path& output);
 }
 
 #endif

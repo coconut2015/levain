@@ -198,7 +198,7 @@ namespace levain
                         declare ({nameOfFile (tree)},
                                  [&]
                                  {
-                                     line ("static constexpr char " + nameOfFile (tree) +
+                                     line ("inline constexpr char " + nameOfFile (tree) +
                                            "[] = " + quote (tree->getPath ()) + ";");
                                  });
                     }

@@ -46,7 +46,7 @@ change ()
 expect "logging_Log money_Coins program vaults_Limits "
 writes "^lines 3"
 expect ""
-[ -f build/.gitignore ] || fail "git would see the objects"
+[ -f build/objects/.gitignore ] || fail "git would see the objects"
 
 # a time is no change, and neither is a comment
 touch src/Main.lev $money/Vault.lev
@@ -71,8 +71,36 @@ expect "money_Coins vaults_Limits "
 writes "^7 20 1000 false"
 
 # other options of the compiler are other objects
-CXX="${CXX:-c++} -DSOMETHING" "$levain" build --no-proof -o program
+before=${CXX:-}
+compiler=${CXX:-c++}
+CXX="$compiler -DSOMETHING" "$levain" build --no-proof -o program
 [ "$(ls build/objects/logging_Log-*.o | wc -l)" -eq 2 ] || fail "the options do not matter"
+
+# so are other headers and options that only the compiler finds
+all="logging_Log money_Coins program vaults_Limits "
+echo '#define FIRST 1' > config.hpp
+echo '-DFIRST_OPTION' > options
+printf '#!/bin/sh\nexec %s $EXTRA_FLAGS "$@"\n' "$compiler" > wrapper
+chmod +x wrapper
+export CXX="$PWD/wrapper -include $PWD/config.hpp @$PWD/options"
+expect "$all"
+expect ""
+echo '#define FIRST 2' > config.hpp
+expect "$all"
+echo '-DSECOND_OPTION' > options
+expect "$all"
+export EXTRA_FLAGS=-DEXTRA
+expect "$all"
+expect ""
+unset EXTRA_FLAGS
+# what does not compile must not work because of old objects
+echo '#error changed' > config.hpp
+if "$levain" build --no-proof -o program 2> output
+then
+    fail "an old object is used"
+fi
+export CXX="$before"
+expect ""
 
 # several builds at once
 rm -r build
@@ -97,17 +125,31 @@ rm build/objects/*.o
 expect "logging_Log money_Coins program vaults_Limits "
 writes "^lines 3"
 
-# old versions are removed, but the last 8 stay
+# a damaged object is made again
+for file in build/objects/vaults_Limits-*.o
+do
+    : > "$file"
+done
+rm program
+expect ""
+writes "^lines 3"
+
+# old versions are removed, but the last 8 stay, and so does what is used and what is not from levain
+used=$(ls build/objects/logging_Log-*.o)
+touch -t 201901010000 "$used"
+name=build/objects/logging_Log-0123456789abcdef0123456789abcde
 for i in 1 2 3 4 5 6 7 8 9
 do
-    touch -t "20200101000$i" "build/objects/logging_Log-$i.o"
+    touch -t "20200101000$i" "$name$i.o" "build/objects/report-$i.txt"
 done
-touch -t 202001010000 build/objects/logging_Log-0.o.1.tmp
+touch -t 202001010000 "${name}0.o.1.tmp" build/objects/notes.tmp
 change src/Main.lev 's/"lines"/"Lines"/'
 expect "vaults_Limits "
 [ "$(ls build/objects/logging_Log-*.o | wc -l)" -eq 8 ] || fail "8 versions should stay"
-[ ! -f build/objects/logging_Log-1.o ] || fail "the oldest one is still there"
-[ -z "$(ls build/objects | grep tmp)" ] || fail "an old temporary file is still there"
+[ ! -f "${name}1.o" ] || fail "the oldest one is still there"
+[ -f "$used" ] || fail "an object that is used was removed"
+[ ! -f "${name}0.o.1.tmp" ] || fail "an old temporary file is still there"
+[ -f build/objects/notes.tmp ] && [ -f build/objects/report-1.txt ] || fail "files of others were removed"
 
 # the tests share the objects of the program
 mkdir test
@@ -128,6 +170,46 @@ then
     [ ! -d build ] || fail "the directory could change"
 fi
 chmod u+w .
+chmod a-x build/objects 2>/dev/null || mkdir -p build/objects
+"$levain" build --no-proof -o program
+writes "^Lines 3"
+chmod a+x build/objects
+
+# several builds of one executable
+for i in 1 2 3 4
+do
+    "$levain" build --no-proof -o program &
+done
+wait
+writes "^Lines 3"
+
+# names that look like options
+for name in -example @example "it's one"
+do
+    "$levain" build --no-proof -o "$name"
+    "$levain" build --no-proof --release -o "$name"
+    [ -x "./$name" ] || fail "$name is missing"
+done
+
+# the names of files are only so long
+long=$(printf 'a%.0s' 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30)
+long=$long$long
+mkdir -p "src/$long/$long/$long/$long"
+printf 'public class Far\n{\n    public static void go ()\n    {\n        print ("far")\n    }\n}\n' \
+    > "src/$long/$long/$long/$long/Far.lev"
+"$levain" build --no-proof -o program
+rm -r "src/$long"
+
+# where the objects are is no place for the executable
+rm -r build
+for options in --debug --release
+do
+    if "$levain" build --no-proof $options -o build 2> output
+    then
+        fail "the executable is where the objects should be"
+    fi
+    grep -q "build: error: levain keeps its objects there" output || fail "$(cat output)"
+done
 mkdir vaults
 if "$levain" build --no-proof 2> output
 then
