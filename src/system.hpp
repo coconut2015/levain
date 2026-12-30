@@ -22,11 +22,14 @@ namespace levain
     /** The module with what is a part of Levain, but written in it. No other one has this name. */
     constexpr const char* SYSTEM_MODULE = "system";
 
-    /** Whether a file calls a function of arrays that is written in Levain, such as 'sort'. */
-    bool needsArrays (const SyntaxTree& tree);
+    /** Whether the module has a class or interface, such as 'Iterator'. */
+    bool isSystemClass (std::string_view name);
 
-    /** The source of system:Arrays, which is built into the compiler. */
-    std::string_view getArraysSource ();
+    /** The source of a class of the module, which is built into the compiler. */
+    std::string_view getSystemSource (std::string_view name);
+
+    /** The names of the classes of the module that a file needs itself, some of them twice. */
+    std::vector<std::string> getSystemClasses (const SyntaxTree& tree);
 
     /** Whether 'values.sort (...)' and the like is one of the functions of system:Arrays. */
     bool isSystemArrayFunction (std::string_view name);

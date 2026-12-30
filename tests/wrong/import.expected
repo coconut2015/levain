@@ -1,1 +1,1 @@
-import.lev:1:8: error: this file is in no module, so it cannot import anything
+import.lev:1:8: error: a file outside of a module can only import from 'system'

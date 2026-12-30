@@ -1,0 +1,4 @@
+iterators.lev:54:9: note: not proved: this 'ensures' holds
+iterators.lev:70:9: note: not proved: this 'ensures' holds
+iterators.lev:87:37: note: not proved: 'Digits.next' requires this.hasNext ()
+iterators.lev: proved 9 of 12 checks; the program makes the other 3 when it runs

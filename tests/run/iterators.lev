@@ -1,0 +1,185 @@
+import system:Iterable
+import system:Iterator
+
+@implements (Iterator<T>)
+template <T>
+class QueueIterator
+{
+    const Queue<T>& queue
+    int64 position
+
+    const bool hasNext () const
+    {
+        return this.position < this.queue.items.length
+    }
+
+    const T& next ()
+    {
+        const int64 current = this.position
+        ++this.position
+        return this.queue.items[current]
+    }
+}
+
+@implements (Iterable<T>)
+template <T>
+class Queue
+{
+    T[max] items
+
+    void add (const T item)
+        never fails
+    {
+        this.items.append (item)
+    }
+
+    QueueIterator<T> getReadIterator () const
+    {
+        return QueueIterator<T> (queue: this, position: 0)
+    }
+}
+
+/// Has no container: it counts.
+@implements (Iterator<int64>)
+class Countdown
+{
+    int64 rest
+
+    const bool hasNext () const
+    {
+        return this.rest > 0
+    }
+
+    const int64 next ()
+    {
+        --this.rest
+        return this.rest
+    }
+}
+
+/// Everybody who uses this only knows the interface.
+class Numbers : Iterable<int64>
+{
+    const int64 count
+
+    Steps getReadIterator () const
+    {
+        return Steps (count: this.count, position: 0)
+    }
+}
+
+class Steps : Iterator<int64>
+{
+    const int64 count
+    int64 position
+
+    const bool hasNext () const
+    {
+        return this.position < this.count
+    }
+
+    const int64 next ()
+    {
+        ++this.position
+        return this.position
+    }
+}
+
+@error
+class TooMany
+{
+    const int64 count
+}
+
+class Main
+{
+    static const int64 sum (const Iterable<int64> numbers)
+    {
+        int64 total = 0
+        for (const int64 number in numbers)
+        {
+            total += number
+        }
+        return total
+    }
+
+    static const String find (const Queue<String> queue, const int64 length)
+    {
+        for (const String item in queue)
+        {
+            if (item.byteLength == length)
+            {
+                return item
+            }
+        }
+        return "nothing"
+    }
+
+    static void limit (const Queue<String> queue)
+    {
+        int64 count = 0
+        for (const String item in queue)
+        {
+            ++count
+            if (item == "ccc")
+            {
+                fail TooMany (count)
+            }
+        }
+    }
+
+    static void main ()
+    {
+        Queue<String> queue = Queue<String> (array (max: 10))
+        for (const String item in queue)
+        {
+            print ("never", item)
+        }
+        queue.add ("a")
+        queue.add ("bb")
+        queue.add ("ccc")
+        int64 pairs = 0
+        for (const String outer in queue)
+            invariant pairs >= 0
+        {
+            for (const String inner in queue.getReadIterator ())
+            {
+                if (inner == outer)
+                {
+                    continue
+                }
+                if (outer == "ccc")
+                {
+                    break
+                }
+                pairs += 1
+                print (outer, inner)
+            }
+        }
+        print (pairs)
+        for (const int64 number in Countdown (3))
+        {
+            print (number)
+        }
+        print (Main.sum (Numbers (4)))
+        print (Main.find (queue: queue, length: 2), Main.find (queue: queue, length: 7))
+        try
+        {
+            try Main.limit (queue)
+        }
+        catch (const TooMany error)
+        {
+            print ("too many", error.count)
+        }
+        queue.add ("d")
+        String last = ""
+        for (const String item in queue)
+        {
+            @context
+            {
+                last = promote (String.concat (last, item))
+            }
+        }
+        print (last)
+    }
+}

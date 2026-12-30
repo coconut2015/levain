@@ -1,0 +1,68 @@
+import system:Iterable
+import system:Iterator
+
+/// What a loop goes through cannot change inside of it.
+@implements (Iterator<int64>)
+class QueueIterator
+{
+    const Queue& queue
+    int64 position
+
+    const bool hasNext () const
+    {
+        return this.position < this.queue.items.length
+    }
+
+    const int64 next ()
+    {
+        ++this.position
+        return this.queue.items[this.position - 1]
+    }
+}
+
+@implements (Iterable<int64>)
+class Queue
+{
+    int64[max] items
+
+    void add (const int64 item)
+        never fails
+    {
+        this.items.append (item)
+    }
+
+    QueueIterator getReadIterator () const
+    {
+        return QueueIterator (queue: this, position: 0)
+    }
+
+    static Queue make ()
+        never fails
+    {
+        return Queue (array (max: 5))
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        Queue queue = Queue (array (max: 5))
+        queue.add (1)
+        for (const int64 item in queue)
+        {
+            queue.add (item)
+        }
+        for (const int64 item in queue.getReadIterator ())
+        {
+            print (item)
+            queue = Queue (array (max: 5))
+        }
+        for (const int64 item in queue)
+        {
+            const int64 size = queue.items.length
+            print (item, size)
+        }
+        queue.add (2)
+    }
+}

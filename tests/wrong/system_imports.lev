@@ -1,0 +1,10 @@
+import bank:Account
+import system:Iterable
+import system:Nothing
+
+/// A program in one file can only import what belongs to Levain.
+@implements (Iterator<int64>)
+class Numbers
+{
+    const int64 count
+}

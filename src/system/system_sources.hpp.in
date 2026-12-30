@@ -1,9 +1,12 @@
 // made by CMake from src/system
 #pragma once
 
+#include <map>
 #include <string_view>
 
 namespace levain
 {
-    constexpr std::string_view ARRAYS_SOURCE = R"levain(@ARRAYS_SOURCE@)levain";
+    /** The classes of the module 'system', by their names. */
+    const std::map<std::string_view, std::string_view> SYSTEM_SOURCES = {
+@SYSTEM_SOURCES@    };
 }

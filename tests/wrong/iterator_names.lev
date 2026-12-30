@@ -1,0 +1,33 @@
+import system:Iterator
+
+/// Two loops with the same name for their elements.
+@implements (Iterator<int64>)
+class Steps
+{
+    int64 n
+
+    const bool hasNext () const
+    {
+        return this.n > 0
+    }
+
+    const int64 next ()
+    {
+        --this.n
+        return this.n
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        for (const int64 step in Steps (2))
+        {
+            for (const int64 step in Steps (step))
+            {
+                print (step)
+            }
+        }
+    }
+}

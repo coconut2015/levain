@@ -1,0 +1,71 @@
+import system:Iterator
+
+/// A loop through an iterator is one statement, and what is in it are others.
+@implements (Iterator<int64>)
+class Steps
+{
+    int64 n
+
+    const bool hasNext () const
+    {
+        return this.n > 0
+    }
+
+    const int64 next ()
+    {
+        --this.n
+        return this.n
+    }
+}
+
+class Loops
+{
+    static const int64 sum (const int64 count)
+    {
+        int64 sum = 0
+        for (const int64 step in Steps (count))
+        {
+            sum = Math.add (left: sum, right: step)
+        }
+        return sum
+    }
+
+    static const int64 first ()
+    {
+        for (const int64 step in Steps (0))
+        {
+            return step
+        }
+        return -1
+    }
+}
+
+class Math
+{
+    static const int64 add (const int64 left, const int64 right)
+        never fails
+    {
+        return int64.wrappingAdd (left, right)
+    }
+}
+
+class LoopsTests
+{
+    @test
+    static void sums ()
+    {
+        check (Loops.sum (3) == 3)
+    }
+
+    @test
+    static void isEmpty ()
+    {
+        check (Loops.first () == -1)
+    }
+
+    @test
+    static void isWrong ()
+    {
+        check (Loops.sum (2) == 2)
+    }
+}

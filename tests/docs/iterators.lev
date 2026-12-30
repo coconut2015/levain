@@ -1,0 +1,68 @@
+import system:Iterable
+import system:Iterator
+
+// [iterator]
+/// Goes through a queue from the front.
+@implements (Iterator<T>)
+template <T>
+class QueueIterator
+{
+    const Queue<T>& queue
+    int64 position
+
+    const bool hasNext () const
+    {
+        return this.position < this.queue.items.length
+    }
+
+    const T& next ()
+    {
+        const int64 current = this.position
+        ++this.position
+        return this.queue.items[current]
+    }
+}
+// [iterator end]
+
+// [queue]
+@implements (Iterable<T>)
+template <T>
+class Queue
+{
+    T[] items
+
+    QueueIterator<T> getReadIterator () const
+    {
+        return QueueIterator<T> (queue: this, position: 0)
+    }
+
+    void add (const T item)
+    {
+        this.items.append (copy (item))
+    }
+}
+// [queue end]
+
+class Main
+{
+    static void main ()
+    {
+        // [loop]
+        Queue<String> queue = Queue<String> ([])
+        queue.add ("wash")
+        queue.add ("cook")
+        for (const String task in queue)
+        {
+            print (task)
+        }
+        // [loop end]
+        // [while]
+        QueueIterator<String> iterator = queue.getReadIterator ()
+        while (iterator.hasNext ())
+        {
+            const String task = iterator.next ()
+            print (task)
+        }
+        // [while end]
+    }
+}

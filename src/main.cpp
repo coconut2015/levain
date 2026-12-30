@@ -1013,12 +1013,19 @@ namespace
             levain::print (std::cout, trees.front ().getRoot ());
             return 0;
         }
-        if (std::any_of (trees.begin (), trees.end (), levain::needsArrays))
+        std::set<std::string> known;
+        for (std::size_t i = 0; i < trees.size (); ++i) // those that are added can need others
         {
-            pointers.push_back (
-                &trees.emplace_back (std::string (levain::getArraysSource ()), "system/Arrays.lev",
-                                     std::string (levain::SYSTEM_MODULE) + ":Arrays"));
-            levain::parse (trees.back ());
+            for (const std::string& name : levain::getSystemClasses (trees[i]))
+            {
+                if (known.insert (name).second)
+                {
+                    pointers.push_back (&trees.emplace_back (
+                        std::string (levain::getSystemSource (name)), "system/" + name + ".lev",
+                        std::string (levain::SYSTEM_MODULE) + ":" + name));
+                    levain::parse (trees.back ());
+                }
+            }
         }
         std::optional<levain::Database> database;
         std::string stamp;

@@ -23,6 +23,10 @@ class Main
         const Fixed<int64, Sizes.SMALL> fixed = Fixed<int64, 2>.make (5)
         print (fixed.at (1), fixed.getLength ())
         const Queue<int64> numbers = Queue<int64>.of (7)
+        for (const Ticket ticket in tickets)
+        {
+            print (ticket.name)
+        }
         print (Count.count (line: numbers, others: []))
     }
 }

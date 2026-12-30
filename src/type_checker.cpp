@@ -333,9 +333,11 @@ namespace levain
             addImport (Node* node, std::string_view last)
             {
                 std::string_view name = node->lexeme.text;
-                if (node->tree->getName ().empty ())
+                std::string other (name.substr (0, name.find (':')));
+                if (node->tree->getName ().empty () && other != SYSTEM_MODULE)
                 {
-                    fail (node, "this file is in no module, so it cannot import anything");
+                    fail (node, "a file outside of a module can only import from '" +
+                                    std::string (SYSTEM_MODULE) + "'");
                 }
                 if (name == last)
                 {
@@ -347,7 +349,6 @@ namespace levain
                                     std::string (last) + "'");
                 }
                 std::string module = node->tree->getModule ();
-                std::string other (name.substr (0, name.find (':')));
                 if (!m_program.canUse (node->tree, other))
                 {
                     fail (node, "'" + module + "' does not depend on '" + other +
@@ -2117,7 +2118,19 @@ namespace levain
             std::string
             proposeImport (const Node* node, std::string_view name) const
             {
+                for (const auto& [own, symbol] : m_classes.at (node->tree))
+                {
+                    if (symbol->node->tree != node->tree && getSimpleName (symbol->name) == name)
+                    {
+                        return "; this file calls it '" + std::string (own) + "'";
+                    }
+                }
                 std::string result;
+                std::string system = std::string (SYSTEM_MODULE) + ":" + std::string (name);
+                if (isSystemClass (name) && m_fullNames.count (system) == 0)
+                {
+                    result = "; write 'import " + system + "'"; // nothing needs it yet
+                }
                 for (const auto& [full, symbol] : m_fullNames)
                 {
                     std::string own = node->tree->getModule ();
@@ -4732,7 +4745,8 @@ namespace levain
                 const Type* type = infer (values, nullptr);
                 if (!type->is (TypeKind::Slice))
                 {
-                    fail (values, "this loop needs an array, and this is " + type->name);
+                    checkIteratorLoop (node);
+                    return;
                 }
                 requireElementType (node, type->element);
                 bool isMutable = node->declaredType->kind == NodeKind::ReferenceType;
@@ -4783,6 +4797,131 @@ namespace levain
                 --m_loopDepth;
                 m_scopes.pop_back ();
                 m_loops.pop_back ();
+            }
+
+            /** Whether a class has an interface of the module 'system', with any types. */
+            static bool
+            hasSystemInterface (const Symbol* symbol, const std::string& name)
+            {
+                std::set<const Symbol*> seen; // many ways can lead to the same one
+                return hasSystemInterface (symbol, name, seen);
+            }
+
+            static bool
+            hasSystemInterface (const Symbol* symbol, const std::string& name,
+                                std::set<const Symbol*>& seen)
+            {
+                std::string start = std::string (SYSTEM_MODULE) + ":" + name + "<";
+                for (; symbol != nullptr && seen.insert (symbol).second; symbol = symbol->base)
+                {
+                    if (symbol->name.compare (0, start.size (), start) == 0 ||
+                        std::any_of (symbol->interfaces.begin (), symbol->interfaces.end (),
+                                     [&] (const Symbol* other)
+                                     { return hasSystemInterface (other, name, seen); }))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            /**
+             * A loop through an object is the one with 'while' that somebody could write for its
+             * iterator. So it becomes that one, and nothing else has to know about it.
+             */
+            void
+            checkIteratorLoop (Node* node)
+            {
+                Node* annotations = node->firstChild;
+                Node* values = annotations->next;
+                Node* invariants = values->next;
+                Node* body = invariants->next;
+                const Type* type = values->type;
+                const Symbol* symbol = getClass (type);
+                // the elements of what is both are those of a new iterator
+                bool isIterator = !hasSystemInterface (symbol, "Iterable");
+                if (isIterator && !hasSystemInterface (symbol, "Iterator"))
+                {
+                    fail (values, "this loop needs an array or an object with the interface "
+                                  "'Iterable', and this is " +
+                                      type->name);
+                }
+                if (node->declaredType->kind == NodeKind::ReferenceType)
+                {
+                    unsupported (values, "changing elements through an iterator");
+                }
+                if (isIterator && getRoot (values) != nullptr)
+                {
+                    fail (values, "the loop would change this iterator; use 'while' with 'hasNext' "
+                                  "and 'next', or give the loop what the iterator goes through");
+                }
+                if (find (std::string (node->lexeme.text)) != nullptr)
+                {
+                    fail (node, "there is already something named '" +
+                                    std::string (node->lexeme.text) + "'; choose another name");
+                }
+                Node* written = values;
+                values->next = nullptr;
+                m_known.insert (values); // a lambda in it is only made once
+                if (!isIterator)
+                {
+                    type = findInherited (symbol, "getReadIterator")->type;
+                    written = makeNode (
+                        values, NodeKind::Call, "(",
+                        {makeNode (values, NodeKind::Member, "getReadIterator", {written})});
+                }
+                const Symbol* next = findInherited (getClass (type), "next");
+                requireElementType (node, next->type);
+
+                // no name in a program has a '_', and that of the element is there only once
+                static std::set<std::string> names;
+                std::string_view name =
+                    *names.insert ("iterator_" + std::string (node->lexeme.text)).first;
+                auto makeCall = [&] (std::string_view function)
+                {
+                    Node* object = makeNode (values, NodeKind::Name, name);
+                    return makeNode (values, NodeKind::Call, "(",
+                                     {makeNode (values, NodeKind::Member, function, {object})});
+                };
+                Node* iterator =
+                    makeNode (values, NodeKind::Let, name, {makeType (values, type), written});
+                Node* element = makeNode (node, NodeKind::Let, node->lexeme.text,
+                                          {makeType (node, next->type), makeCall ("next")});
+                element->isConst = true;
+                element->next = body->firstChild;
+                body->firstChild = element;
+                body->lastChild = body->lastChild == nullptr ? element : body->lastChild;
+                annotations->next = nullptr;
+                Node* loop = makeNode (node, NodeKind::While, "while",
+                                       {makeNode (node, NodeKind::Annotations, "")});
+                for (Node* added : {iterator, loop, element})
+                {
+                    added->isAdded = true;
+                }
+                invariants->next = nullptr;
+                body->next = nullptr;
+                for (Node* child : {makeCall ("hasNext"), invariants, body})
+                {
+                    addChild (loop, child);
+                }
+                node->kind = NodeKind::Block;
+                node->declaredType = nullptr;
+                node->firstChild = nullptr;
+                node->lastChild = nullptr;
+                for (Node* child : {annotations, iterator, loop})
+                {
+                    addChild (node, child);
+                }
+                checkInnerBlock (node);
+            }
+
+            /** A type that is known, for something that nobody wrote. */
+            static Node*
+            makeType (const Node* place, const Type* type)
+            {
+                Node* node = makeNode (place, NodeKind::TypeName, "");
+                node->bound = type;
+                return node;
             }
 
             // the type that is written has to be that of the elements
@@ -5456,10 +5595,16 @@ namespace levain
                 fail (node, message);
             }
 
+            std::set<const Node*> m_known; // expressions that move after they got their types
+
             /** Finds the type of an expression. The hint gives a literal its type. */
             const Type*
             infer (Node* node, const Type* hint)
             {
+                if (m_known.count (node) != 0)
+                {
+                    return node->type;
+                }
                 node->context = m_context;
                 node->type = inferKind (node, hint);
                 return node->type;

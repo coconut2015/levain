@@ -925,6 +925,16 @@ namespace levain
                             continue;
                         }
                         std::string what = describe (event.path);
+                        // the iterator of a loop, which has a name that nobody can write
+                        std::size_t end = name.symbol == nullptr ? std::string::npos
+                                                                 : name.symbol->name.find ('_');
+                        if (end != std::string::npos)
+                        {
+                            report (event.node,
+                                    what + " cannot change here, since the loop with '" +
+                                        name.symbol->name.substr (end + 1) + "' goes through it");
+                            continue;
+                        }
                         std::string who =
                             name.symbol == nullptr ? "the result" : "'" + name.symbol->name + "'";
                         report (event.node, reference.canChange

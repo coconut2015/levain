@@ -1,0 +1,1 @@
+iterator_allocations.lev:26:48: error: this allocates memory, which is not allowed here

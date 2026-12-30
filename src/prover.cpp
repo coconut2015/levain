@@ -658,7 +658,9 @@ namespace levain
                 }
                 for (const auto& [symbol, term] : m_state.values)
                 {
-                    if (replaced.count (symbol) != 0)
+                    // a '_' is only in the names of iterators that nobody wrote
+                    if (replaced.count (symbol) != 0 ||
+                        symbol->name.find ('_') != std::string::npos)
                     {
                         continue;
                     }
