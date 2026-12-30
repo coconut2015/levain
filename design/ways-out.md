@@ -138,7 +138,7 @@ More details:
   function answers, and not that it stops. It is built already, since a program would do something else with proofs.
 - In `close ()` and `isClosed ()` the object itself can be broken. So neither ever says that it needs its own object
   whole, and a call there that needs `this` whole, also through other functions, is a possible error, if the class can
-  be broken. A call of `isClosed ()` in `close ()` is none.
+  be broken. For a call of `isClosed ()`, the rules are [below](#closing-a-broken-object).
 - With threads there are more sources: an object that was lent to a task which was stopped or had an error, what is in a
   `Locked`, and what comes out of a queue or a task. Also, a `finally` can then run since the task was stopped in the
   middle of a change, which is no error. So there each object counts that the block can have changed, if it can wait.
@@ -150,8 +150,14 @@ More details:
 
 ### Closing a broken object
 
-**Proposed:** `isClosed ()` of a `Closeable` can be called on a broken object, as `close ()` can. It cannot rely on the
-invariants then, and it is `const`, so it changes nothing.
+**Proposed:** `isClosed ()` of a `Closeable` can be called on a broken object, as `close ()` can. These are the rules:
+
+- That the object is broken is no error when `isClosed ()` starts, and nothing checks the invariants before the call,
+  neither in the prover nor at run time.
+- Its body cannot rely on the invariants, in no class.
+- The object is as broken afterwards as before.
+- Errors from its body and its contracts still count, for `never errors` too, and can take the place of the first error.
+  One comes if it calls another function of the object, since that one needs it whole.
 
 Today only `close ()` can. But the interface has `ensures this.isClosed ()`, which is checked at its end. So after an
 error in the middle of a change, the object is closed, and then this check is an error of its own. That one takes the
