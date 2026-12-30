@@ -30,6 +30,11 @@ Without a file, the command is about the module that the current directory is in
        what it changes, how it can fail, and what its result refers to
    * - ``query <question> [<name>]``
      - Answers a question about the module; see :doc:`../guide/questions`
+   * - ``add <address> [<version>]``, ``add <directory>``
+     - Writes another module into the module file, from Git or on this computer; see
+       :doc:`../guide/modules`
+   * - ``update <name> [<version>]``
+     - Changes to another version of a module from Git, or to the newest
    * - ``parse``
      - Prints the syntax tree of a file
 
@@ -65,6 +70,10 @@ Without a file, the command is about the module that the current directory is in
      - Writes what the tests reach in the format of LCOV
    * - ``--json``
      - Writes the answer of ``query`` as JSON
+   * - ``--path <directory>``
+     - Where a module is in the repository, for ``add``
+   * - ``--for-tests``
+     - Only the tests can use what ``add`` writes
    * - ``--version``
      - Prints the version
 

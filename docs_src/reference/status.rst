@@ -12,7 +12,7 @@ critical sections, ``char`` and ``StringBuilder``, generics, interfaces, tasks, 
 
 **Limits of what is there:**
 
-- A module can only use others by their path.
+- A module can use others by their path or from Git, but not as a compiled library.
 - ``levain query`` does not know which tests reach a place; ``levain test --covers`` does.
 - Going over the limit of a context is a fault. It is meant to be an error that
   can be caught.

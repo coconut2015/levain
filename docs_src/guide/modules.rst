@@ -58,6 +58,33 @@ The module file names the modules that a module uses, and where they are:
 - **A module can only import from those that it names itself**, not from those that they use.
   If a function of ``bank`` takes or returns a class of ``money``, whoever calls it has to depend on
   ``money`` too.
+
+Modules from Git
+----------------
+
+.. code-block:: bash
+
+   levain add https://example.com/table v1.2
+
+writes this into the module file, with the commit that ``v1.2`` is now, and changes nothing else in it:
+
+.. code-block:: toml
+
+   [dependencies]
+   table = { git = "https://example.com/table", commit = "5a867fa7...", hash = "sha256:..." }
+
+- **A version is always one commit**, with all 40 digits, and a hash of its files. So a build next year is the
+  build of today. A branch or a tag can become something else, so they are only for the command.
+- ``levain update table`` changes to the newest version, and ``levain update table v1.3`` to that one.
+- ``path = "modules/table"`` is for a module that is not at the top of its repository; ``levain add`` has ``--path`` for
+  it. Modules in one repository name each other with ``path``, and cannot use anything outside of it.
+- ``levain add ../money`` writes a module on this computer. With ``--for-tests``, only the tests can use it.
+
+A build gets what is missing, and otherwise uses no network. The files are in ``build/modules``. Each build checks
+their hash, so nobody can change them by mistake.
+
+**No script of a module runs**, neither when it comes nor when it is built. Links and submodules in a repository are
+left out. A program can have one version of a module only, so it is an error if two modules need different ones.
 - Modules cannot depend on each other in a circle, and two modules in a program cannot have the
   same name.
 - ``levain check`` checks the other modules too. Only the ``main`` of the module that you are in
