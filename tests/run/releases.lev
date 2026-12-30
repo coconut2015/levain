@@ -75,7 +75,7 @@ class Releases
         return total
     }
 
-    static const int64 mayFail (const int64 i)
+    static const int64 mayThrow (const int64 i)
     {
         const int64[] values = array (1000, i)
         if (i % 2 == 1)
@@ -170,7 +170,7 @@ class Releases
                 try
                 {
                     const int64[] values = array (1000, 1)
-                    total += try Releases.mayFail (i)
+                    total += try Releases.mayThrow (i)
                     total += values[0]
                 }
                 catch (const Odd odd)

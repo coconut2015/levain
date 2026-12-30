@@ -1,4 +1,4 @@
-/// If making a singleton fails, the next use tries again.
+/// If making a singleton throws, the next use tries again.
 @exception
 class NotReady
 {

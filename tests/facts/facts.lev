@@ -96,7 +96,7 @@ class Facts
         pair.count ()
     }
 
-    static void changeThenFail (Pair pair, int64 count)
+    static void changeThenThrow (Pair pair, int64 count)
     {
         count = 1
         if (pair.left.length == 0)
@@ -108,7 +108,7 @@ class Facts
 
     static void passOn (Pair pair, int64 count)
     {
-        try Facts.changeThenFail (&pair, &count)
+        try Facts.changeThenThrow (&pair, &count)
         pair.count ()
     }
 

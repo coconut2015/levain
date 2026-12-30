@@ -1583,7 +1583,7 @@ namespace levain
 
             std::map<const Symbol*, std::string> m_closing; // the C++ names that close each owner
 
-            /** Returns what the caller closes. Making it can still fail, so that comes first. */
+            /** Returns what the caller closes. Making it can still throw, so that comes first. */
             void
             emitHandOver (const Node* node)
             {

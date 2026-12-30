@@ -134,7 +134,7 @@ copied there with ``promote``.
 - It works like a variable that every function can use, with the same rules. So nothing can
   change it while another name for a part of it is still used. ``levain facts`` shows
   which functions use it and what they change.
-- If making it fails, the caller gets the exception, and the next call tries again. Such a
+- If making it throws, the caller gets the exception, and the next call tries again. Such a
   singleton has to be ``const``.
 - One that is ``Closeable`` is closed when the program ends. See :doc:`closing`.
 - Singletons that need each other while they are made are an error. Making one can look at

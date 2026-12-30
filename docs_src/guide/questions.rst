@@ -64,7 +64,7 @@ Where the answers come from
 
 ``levain check`` and ``levain query`` keep what they find out in ``build/levain.db``, a database of SQLite. As
 long as no file changes, a question only compares the files and asks that. Otherwise everything is checked
-again first, which also proves it. ``--no-proof`` is faster, but then the facts do not say what can stop with a
+again first, which also proves it. ``--no-proof`` is faster, but then the facts do not say what can stop with an
 error, unless that was proved before and nothing changed since.
 
 Another version of the solver is no change of a file, so run ``levain check`` after installing one.

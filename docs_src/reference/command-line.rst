@@ -27,7 +27,7 @@ Without a file, the command is about the module that the current directory is in
      - Prints the program as C++
    * - ``facts``
      - Prints what the callers of each function know about it besides its contract:
-       what it changes, how it can fail, and what its result refers to
+       what it changes, what it can throw, and what its result refers to
    * - ``query <question> [<name>]``
      - Answers a question about the module; see :doc:`../guide/questions`
    * - ``add <address> [<version>]``, ``add <directory>``

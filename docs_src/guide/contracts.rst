@@ -48,4 +48,4 @@ In conditions
   condition of the loop, so after the last round the variable is already past the
   end: ``invariant i <= count`` holds, and ``invariant i < count`` does not.
 
-A condition cannot print, change anything or fail.
+A condition cannot print, change anything or throw.

@@ -1,4 +1,4 @@
-/// What a test fails with has to be an exception.
+/// What a test says that it throws has to be an exception.
 class Plain
 {
 }

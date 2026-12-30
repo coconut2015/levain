@@ -93,7 +93,7 @@ class Unused
     }
 }
 
-/// It can fail, so it needs a name, which does not close it.
+/// It can throw, so it needs a name, which does not close it.
 @implements (Closeable)
 class Settings
 {

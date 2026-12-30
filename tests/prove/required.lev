@@ -152,7 +152,7 @@ class Boom
 /// Nothing is asked about the 'ensures' of a function that never returns, also not by its callers.
 class NeverReturns
 {
-    static const int64 alwaysFails (const int64[] values)
+    static const int64 alwaysThrows (const int64[] values)
         ensures Required.half (4) == 2 and (forall (const int64 v in values) (values.capacity >= 0))
     {
         throw Boom ()
@@ -162,7 +162,7 @@ class NeverReturns
     {
         try
         {
-            const int64 x = try NeverReturns.alwaysFails (values)
+            const int64 x = try NeverReturns.alwaysThrows (values)
             print (x)
         }
         catch (const Boom exception)

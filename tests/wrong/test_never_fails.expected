@@ -1,3 +1,0 @@
-test_never_fails.lev:14:20: error: 'Tests.nothing' can never throw 'Problem'
-test_never_fails.lev:19:20: error: 'Tests.another' can never throw 'Problem'
-test_never_fails.lev:25:20: error: 'Tests.caught' can never throw 'Problem'

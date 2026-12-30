@@ -846,12 +846,12 @@ namespace levain
             {
                 const Node* call = node->kind == NodeKind::TryCall ? node->firstChild : node;
                 const Symbol* called = getCalled (call);
-                bool canFail = called != nullptr && !called->exceptions.empty ();
-                if (node->kind == NodeKind::TryCall && !canFail)
+                bool isThrowing = called != nullptr && !called->exceptions.empty ();
+                if (node->kind == NodeKind::TryCall && !isThrowing)
                 {
                     report (node, "this call cannot throw, so it needs no 'try'");
                 }
-                if (canFail && node->kind != NodeKind::TryCall && !isInTry)
+                if (isThrowing && node->kind != NodeKind::TryCall && !isInTry)
                 {
                     report (call, "'" + called->name + "' can throw " +
                                       describe (*called->exceptions.begin ()) +

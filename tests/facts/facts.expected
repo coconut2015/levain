@@ -32,7 +32,7 @@ Facts.setElementOfPair
 Facts.clearAndCount
     changes pair.left[...], pair.changes
     can stop with an error: line 17, not proved: the result of '+' fits into int64
-Facts.changeThenFail
+Facts.changeThenThrow
     changes pair.left[...], count
     can throw Broken, after changing count
 Facts.passOn

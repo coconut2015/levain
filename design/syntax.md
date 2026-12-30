@@ -41,7 +41,7 @@ public class Account
     {
         if (amount > this.balance)
         {
-            fail TooLittle (missing: amount - this.balance)
+            throw TooLittle (missing: amount - this.balance)
         }
         this.balance -= amount
         other.balance += amount
@@ -53,7 +53,7 @@ public class Account
 try ada.transferTo (&bob, 30)
 ```
 
-`try` is there since the call can fail, as today.
+`try` is there since the call can throw, as today.
 
 ## 1. Style
 
@@ -272,7 +272,7 @@ does not need it, since `const` says everything there.
   so `Payment.pay (from: &bank.accountAt (i), to: &bank.accountAt (j), amount: 5)` is an error: `i` and
   `j` can be equal. The compiler goes by the variable, `bank`, so this also works for a library without
   source.
-- For now, a method with `Account&` only hands out the part. It changes nothing itself, and cannot print or fail, so
+- For now, a method with `Account&` only hands out the part. It changes nothing itself, and cannot print or throw, so
   the order in which a statement does things never matters.
 - A method with `Account&` is not `const`, since its caller can change the object. After the statement the
   prover forgets what it knew about `bank`, except for what is proved to be another part.
@@ -583,7 +583,7 @@ public class File : Closeable
   in the block of `file`. The name is gone then. `Holder (file: File.open (path))` is an error, since nobody would
   close the file if a later argument fails.
 - The arrays of such an object are its own, as for a class with `virtual` functions, and a result needs a name.
-- `close ()` cannot fail, since nobody could catch the exception. What can fail comes before, such as
+- `close ()` cannot throw, since nobody could catch the exception. What can throw comes before, such as
   `try file.flush ()`.
 
 ### Singletons
@@ -640,8 +640,8 @@ used another while it was made is closed before that one.
 `Database` was made would be closed first, and could not be used in `Database.close ()`. The compiler knows what a
 `close ()` uses, also through other functions. So no singleton is made while the program ends.
 
-It is an error if a `close ()` uses its own singleton, or two of them use each other. If making the `Log` can fail, making the
-`Database` can fail too. There is one list for now, and one for each library comes with the libraries in step 9.
+It is an error if a `close ()` uses its own singleton, or two of them use each other. If making the `Log` can throw, making the
+`Database` can throw too. There is one list for now, and one for each library comes with the libraries in step 9.
 
 **Decided:** the rules for using one:
 
@@ -656,7 +656,7 @@ It is an error if a `close ()` uses its own singleton, or two of them use each o
 - The prover knows nothing about the values that others left in it. The function has no `requires` or `ensures`, and
   contracts of others cannot use a singleton: a contract can be left out of a build, and then the object would be made
   at another moment.
-- **One that can change cannot fail while it is made.** Its uses are parts of other statements, where nobody could
+- **One that can change cannot throw while it is made.** Its uses are parts of other statements, where nobody could
   catch the exception. A `const` one can: `const Settings settings = try Settings.getSettings ()`.
 - `promote` puts a text or an array into the global context when a singleton keeps it, also outside of `@context`.
 - **Making one cannot change another one.** Any use can be the first, also in the middle of an expression, where nobody
@@ -729,7 +729,7 @@ for (const Widget widget in widgets)
   written there. So `button.getWidth ()` works, and nothing shows where it comes from.
 - **`override` is mandatory**, and only a `virtual` function can be replaced.
 - **An override keeps the contract of the base class.** It cannot require more, promise less, throw other
-  exceptions or change more. Here `draw` of a `Label` is an error if `drawText` can fail.
+  exceptions or change more. Here `draw` of a `Label` is an error if `drawText` can throw.
 - **For a virtual call, only the written contract counts.** What the compiler finds out about one body does
   not hold for the others, and other modules can add more. So without `never throws` or `throws only`, a virtual
   function counts as one that can throw any exception. The same holds for what it changes.
@@ -877,7 +877,7 @@ work out which change comes first. The header of a `for` is the one place with t
 
 `++i` and `i++` are both fine and do exactly the same, since neither has a value. So are `--i` and `i--`.
 
-**Decided: a statement has one effect.** A call that changes something, prints or can fail is a statement of
+**Decided: a statement has one effect.** A call that changes something, prints or can throw is a statement of
 its own, or the whole right side of an assignment. This holds for methods too:
 
 ```
@@ -894,7 +894,7 @@ const int64 result = Math.max (a: first, b: second)
   / b[0]`, or if memory runs out. Allocating is no effect, so `String.concat` can stand inside of others.
   Names of arguments make no difference, since they are in the order of the parameters.
 - A method such as `accountAt`, which hands out an `Account&`, can be used inside of a statement, as long as
-  its own body changes nothing, prints nothing and cannot fail.
+  its own body changes nothing, prints nothing and cannot throw.
 
 **Decided:**
 
@@ -1461,8 +1461,8 @@ written is a design of its own.
 
 - **A `static const` is computed by the compiler**, and can call functions. If that is not possible, it
   is an error. A function needs no mark for it.
-- The result is exactly that of the running program, also for `float64`. An error is an error of the
-  compiler. There is a limit of steps, so that it ends.
+- The result is exactly that of the running program, also for `float64`. If a check does not hold, the
+  compiler reports it. There is a limit of steps, so that it ends.
 - A `const` inside a function is an ordinary value that does not change.
 
 `if const (SIZE <= 8)` decides when compiling, and only the branch that is taken is checked and proved.

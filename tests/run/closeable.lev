@@ -20,7 +20,7 @@ class Door
         return Door (name: name, isOpen: true)
     }
 
-    /// It is handed over, but only if nothing fails.
+    /// It is handed over, but only if nothing throws.
     static Door openChecked (const String name, const int64 code)
     {
         const Door door = Door.open (name)

@@ -146,7 +146,7 @@ class AccountTest
 }
 ```
 
-`levain test` runs each function with `@test`. A test fails if it ends with an error or an exception, and the
+`levain test` runs each function with `@test`. Unless it says so, a test fails if it ends with an error or an exception. The
 next one runs all the same. `check (c)` is an error if `c` is false; the prover treats it as any other
 check, and tells when a test is proved and could never fail. `@test (errors: true)` is for a test that
 has to end with an error, such as a call that breaks a `requires`.

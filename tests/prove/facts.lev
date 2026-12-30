@@ -29,7 +29,7 @@ class Counter
     }
 
     // the exception can come after the change
-    void setThenFail (const int64 count)
+    void setThenThrow (const int64 count)
     {
         this.count = count
         if (count > this.limit)
@@ -124,7 +124,7 @@ class Facts
     {
         try
         {
-            counter.setThenFail (9)
+            counter.setThenThrow (9)
         }
         catch (const Refused exception)
         {

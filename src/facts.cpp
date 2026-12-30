@@ -164,7 +164,7 @@ namespace levain
         {
         public:
             Changes atException;
-            bool canFail = false;
+            bool canThrow = false;
 
             void
             visit (const Node* node)
@@ -200,7 +200,7 @@ namespace levain
             void
             visitChildren (const Node* node)
             {
-                // the value comes before the place that it is assigned to, which cannot fail
+                // the value comes before the place that it is assigned to, which cannot throw
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
                     visit (child);
@@ -210,7 +210,7 @@ namespace levain
             void
             addException ()
             {
-                canFail = true;
+                canThrow = true;
                 merge (atException, m_changes);
             }
 
@@ -218,14 +218,14 @@ namespace levain
             void
             visitWithFinally (const Node* node)
             {
-                bool couldFail = canFail;
-                canFail = false;
+                bool couldThrow = canThrow;
+                canThrow = false;
                 visitChildren (node);
-                if (canFail)
+                if (canThrow)
                 {
                     collectChanges (node->lastChild, atException);
                 }
-                canFail = canFail || couldFail;
+                canThrow = canThrow || couldThrow;
             }
         };
 

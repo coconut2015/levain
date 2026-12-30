@@ -1,4 +1,4 @@
-/// Nobody writes 'try' for a lambda, so it cannot fail.
+/// Nobody writes 'try' for a lambda, so it cannot throw.
 @exception
 class Bad
 {
