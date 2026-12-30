@@ -637,8 +637,9 @@ there is a default, what `isClosed ()` says, and what is closed.
 ```
 
 - The fields are closed after `close ()`, also if it has an error. `this.isClosed ()` works there also after an error
-  that has left the object in the middle of a change, as `ways-out.md` proposes it. Other functions of the object do
-  not.
+  that has left the object in the middle of a change, as `ways-out.md` (https://github.com/coconut2015/levain/pull/53)
+  proposes it. So no `isClosed ()` can rely on the invariants of its class, as no `close ()` can. Other functions of the
+  object do not work there.
 - The other way round is a mistake: a class with an `isClosed ()` of its own has something else that has to be closed, and
   only its own `close ()` can do that. That is so too if it inherits a default `close ()` and adds no field that counts.
 
