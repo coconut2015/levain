@@ -2973,6 +2973,11 @@ namespace levain
                 {
                     requireCopy (value, true);
                 }
+                const Symbol* singleton = m_function->singleton;
+                if (singleton != nullptr && singleton->isMutable && canChangeOthers (value))
+                {
+                    fail (value, "a singleton that can change needs arrays of its own; use 'copy'");
+                }
                 if (holdsSlices (m_function->type))
                 {
                     for (const Symbol* alias : findMutableSlices (value))
@@ -3359,6 +3364,67 @@ namespace levain
                 return node->symbol->kind == SymbolKind::Builtin && !isSliceCall (node) &&
                        !takesOut (node) && node->symbol->name != "visited" &&
                        (node->symbol->name != "array" || isFresh (node->lastChild));
+            }
+
+            /** Whether something in a value can change without replacing it: an array, at any
+             * depth. */
+            static bool
+            hasChangingSlices (const Type* type)
+            {
+                if (!type->is (TypeKind::Class) || type->symbol->isOpen)
+                {
+                    return type->is (TypeKind::Optional) ? hasChangingSlices (type->element)
+                                                         : holdsSlices (type);
+                }
+                for (const Symbol* field : type->symbol->fields)
+                {
+                    if (field->isMutable && !field->isReference && hasChangingSlices (field->type))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            /**
+             * Whether changing a new value can change an array that something else has too. What is
+             * in a 'const' field never changes, so it can be shared.
+             */
+            bool
+            canChangeOthers (const Node* node)
+            {
+                node = valueOf (node);
+                if (!hasChangingSlices (node->type) || isFresh (node))
+                {
+                    return false;
+                }
+                if (node->kind == NodeKind::TryCall)
+                {
+                    return canChangeOthers (node->firstChild);
+                }
+                if (node->kind == NodeKind::Name)
+                {
+                    // the arrays of a variable that can change are its own
+                    return !node->symbol->isMutable || node->symbol->isParameter;
+                }
+                bool isObject =
+                    node->kind == NodeKind::Call && node->symbol->kind == SymbolKind::Class;
+                if (!isObject && node->kind != NodeKind::Array)
+                {
+                    return true;
+                }
+                std::size_t position = 0;
+                for (const Node* child = isObject ? node->firstChild->next : node->firstChild;
+                     child != nullptr; child = child->next)
+                {
+                    const Symbol* field = isObject ? node->symbol->fields[position++] : nullptr;
+                    bool isFixed = field != nullptr && (field->isReference || !field->isMutable);
+                    if (!isFixed && canChangeOthers (child))
+                    {
+                        return true;
+                    }
+                }
+                return false;
             }
 
             bool
@@ -4815,11 +4881,11 @@ namespace levain
                                      "' changes an object that nobody keeps, so "
                                      "the change is lost; give it a name first");
                 }
-                if (!isFresh (object))
+                if (canChangeOthers (object))
                 {
                     fail (value, "'" + function->name +
                                      "' changes this object, which can share its arrays with "
-                                     "others; give it a name first, with 'copy'");
+                                     "others; use 'copy'");
                 }
             }
 

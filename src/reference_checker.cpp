@@ -205,7 +205,17 @@ namespace levain
                 return references;
             }
 
-            /** What an object refers to with its fields. */
+            /** What a part of a new object refers to: the place that it shares its arrays with. */
+            References
+            findShared (const Node* value) const
+            {
+                value = valueOf (value);
+                return getRoot (value) != nullptr && holdsSlices (value->type)
+                           ? referTo (value, false)
+                           : findReferences (value);
+            }
+
+            /** What an object refers to with its fields, and what it shares its arrays with. */
             References
             findReferences (const Node* value) const
             {
@@ -219,15 +229,34 @@ namespace levain
                 {
                     return getReferences (root->symbol);
                 }
+                References references;
+                if (isPlain (value->type))
+                {
+                    return references; // a copy
+                }
+                if (value->kind == NodeKind::Member || value->kind == NodeKind::Index)
+                {
+                    return findReferences (value->firstChild); // a part of a new object
+                }
+                if (value->kind == NodeKind::Array)
+                {
+                    for (const Node* child = value->firstChild; child != nullptr;
+                         child = child->next)
+                    {
+                        add (references, findShared (child));
+                    }
+                    return references;
+                }
                 if (value->kind != NodeKind::Call)
                 {
-                    return {};
+                    return references;
                 }
-                References references;
                 const Node* argument = value->firstChild->next;
                 if (value->symbol->kind == SymbolKind::Builtin)
                 {
-                    return argument == nullptr ? references : findReferences (argument);
+                    // all others make new arrays
+                    bool isPart = isSliceCall (value) || holdsReferences (value->type);
+                    return argument == nullptr || !isPart ? references : findReferences (argument);
                 }
                 bool isClass = value->symbol->kind == SymbolKind::Class;
                 const Facts& facts = value->symbol->facts;
@@ -240,7 +269,12 @@ namespace levain
                     {
                         add (references, referTo (place, parameter->isMutable));
                     }
-                    if (!isClass && facts.resultOrigins.count (parameter) != 0)
+                    else if (isClass)
+                    {
+                        add (references, findShared (place));
+                    }
+                    bool isCopied = isPlain (parameter->type) && !parameter->isMutable;
+                    if (!isClass && !isCopied && facts.resultOrigins.count (parameter) != 0)
                     {
                         add (references, getRoot (place) == nullptr
                                              ? findReferences (place)
@@ -487,8 +521,10 @@ namespace levain
                     change (values);
                 }
                 std::size_t number = m_names.size ();
-                m_names.push_back (
-                    Name{node->symbol, referTo (values, canChange), ++m_position, 0});
+                m_names.push_back (Name{node->symbol,
+                                        getRoot (values) != nullptr ? referTo (values, canChange)
+                                                                    : findReferences (values),
+                                        ++m_position, 0});
                 visitLoop (values->next);
                 m_names[number].end = m_position;
             }
