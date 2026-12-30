@@ -528,15 +528,29 @@ namespace levain
             return add (prefix, parameters);
         }
 
-        [[cookcc::rule (template_parameters, "TYPE")]]
+        [[cookcc::rule (template_parameters, "template_parameter")]]
         Node*
-        firstTemplateParameter (Lexeme name)
+        firstTemplateParameter (Node* parameter)
         {
-            return node (NodeKind::Template, {}, {typeName (name)});
+            return node (NodeKind::Template, {}, {parameter});
         }
 
-        [[cookcc::rule (template_parameters, "CONSTANT")]]
-        [[cookcc::rule (template_parameters, "template_parameters ',' CONSTANT", args = 3)]]
+        // a value that is known when compiling
+        [[cookcc::rule (template_parameter, "CONST type CONSTANT", args = (2, 3))]]
+        Node*
+        constantTemplateParameter (Node* type, Lexeme name)
+        {
+            return node (NodeKind::Parameter, name, {type});
+        }
+
+        [[cookcc::rule (template_parameter, "BASIC CONSTANT", args = 1)]]
+        Node*
+        changingTemplateParameter (Lexeme type)
+        {
+            fail (type, "nothing can change this, so write 'const' before its type");
+        }
+
+        [[cookcc::rule (template_parameter, "CONSTANT")]]
         Node*
         constantTemplateParameter (Lexeme name)
         {
@@ -545,11 +559,12 @@ namespace levain
                             "such as 'Key', and two of them are 'First' and 'Second'");
         }
 
-        [[cookcc::rule (template_parameters, "template_parameters ',' TYPE", args = (1, 3))]]
+        [[cookcc::rule (template_parameters, "template_parameters ',' template_parameter",
+                        args = (1, 3))]]
         Node*
-        templateParameter (Node* parameters, Lexeme name)
+        templateParameter (Node* parameters, Node* parameter)
         {
-            return add (parameters, typeName (name));
+            return add (parameters, parameter);
         }
 
         [[cookcc::rule (annotation, "'@' NAME", args = 2)]]
@@ -1009,6 +1024,7 @@ namespace levain
         ////////////////////////////////////////////////////////////////////////
 
         [[cookcc::rule (type_name, "TYPE")]]
+        [[cookcc::rule (template_parameter, "TYPE")]]
         [[cookcc::rule (type_name, "BASIC")]]
         Node*
         typeName (Lexeme name)
@@ -1026,14 +1042,29 @@ namespace levain
             return types;
         }
 
-        [[cookcc::rule (type_arguments, "type")]]
+        // the value of a constant
+        [[cookcc::rule (type_argument, "SUB NUMBER")]]
+        Node*
+        negativeArgument (Lexeme op, Lexeme number)
+        {
+            return node (NodeKind::Unary, op, {node (NodeKind::Number, number)});
+        }
+
+        [[cookcc::rule (type_argument, "type_name '.' CONSTANT", args = (1, 3))]]
+        Node*
+        constantArgument (Node* type, Lexeme name)
+        {
+            return node (NodeKind::Member, name, {type});
+        }
+
+        [[cookcc::rule (type_arguments, "type_argument")]]
         Node*
         firstTypeArgument (Node* type)
         {
             return node (NodeKind::TypeName, {}, {type});
         }
 
-        [[cookcc::rule (type_arguments, "type_arguments ',' type", args = (1, 3))]]
+        [[cookcc::rule (type_arguments, "type_arguments ',' type_argument", args = (1, 3))]]
         Node*
         typeArgument (Node* types, Node* type)
         {
@@ -1534,6 +1565,7 @@ namespace levain
         // the rules with one symbol, which only pass their value on
         [[cookcc::rule (opt_parameters, "parameters")]]
         [[cookcc::rule (type, "type_name")]]
+        [[cookcc::rule (type_argument, "type")]]
         [[cookcc::rule (block, "'{' NEWLINE statements '}'", args = 3)]]
         [[cookcc::rule (statement, "if_statement")]]
         [[cookcc::rule (value, "expr")]]
@@ -1726,6 +1758,7 @@ namespace levain
 
         [[cookcc::rule (primary, "NAME")]]
         [[cookcc::rule (primary, "CONSTANT")]]
+        [[cookcc::rule (type_argument, "CONSTANT")]]
         [[cookcc::rule (primary, "THIS")]]
         Node*
         name (Lexeme name)
@@ -1734,6 +1767,7 @@ namespace levain
         }
 
         [[cookcc::rule (primary, "NUMBER")]]
+        [[cookcc::rule (type_argument, "NUMBER")]]
         Node*
         number (Lexeme text)
         {
@@ -1762,6 +1796,7 @@ namespace levain
         }
 
         [[cookcc::rule (primary, "TRUE")]]
+        [[cookcc::rule (type_argument, "TRUE")]]
         Node*
         trueValue (Lexeme word)
         {
@@ -1769,6 +1804,7 @@ namespace levain
         }
 
         [[cookcc::rule (primary, "FALSE")]]
+        [[cookcc::rule (type_argument, "FALSE")]]
         Node*
         falseValue (Lexeme word)
         {

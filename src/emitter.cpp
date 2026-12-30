@@ -535,6 +535,7 @@ namespace levain
                                typeOf (type->element) + ">";
                     case TypeKind::Optional:
                         return "std::optional<" + typeOf (type->element) + ">";
+                    case TypeKind::Constant:
                     case TypeKind::Range:
                         return "lv::Range<" + typeOf (type->element) + ">";
                     case TypeKind::None:
@@ -789,7 +790,10 @@ namespace levain
                 line ("inline " + typeOf (symbol->type) + " " + nameOf (symbol) + " ()");
                 open ();
                 markLine (symbol->node);
-                line ("return " + value (symbol->node->lastChild, symbol->type) + ";");
+                line ("return " +
+                      (symbol->number.empty () ? value (symbol->node->lastChild, symbol->type)
+                                               : literal (symbol->number, symbol->type)) +
+                      ";");
                 close ();
             }
 
@@ -1804,6 +1808,10 @@ namespace levain
                 if (node->symbol->kind == SymbolKind::EnumValue)
                 {
                     return literal (node->symbol->number, node->type);
+                }
+                if (node->symbol->kind == SymbolKind::Constant && node->symbol->owner == nullptr)
+                {
+                    return value (node->symbol->node->lastChild); // what a template got for it
                 }
                 if (node->symbol->kind == SymbolKind::Constant)
                 {

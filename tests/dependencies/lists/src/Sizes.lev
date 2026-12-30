@@ -1,0 +1,5 @@
+public class Sizes
+{
+    public static const int64 SMALL = 2
+    static const int64 SECRET = 3
+}

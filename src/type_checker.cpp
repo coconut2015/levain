@@ -102,6 +102,10 @@ namespace levain
                         attempt ([&] { resolveEnum (node); });
                     }
                 }
+                for (Symbol* symbol : m_classList)
+                {
+                    addConstants (symbol); // a type can need some, as in Grid<int64, SIZE>
+                }
                 // a template with new types adds a class to the list, which goes through this too
                 for (Stage stage : {BASE, MEMBERS, ORDER, SIGNATURES, OVERRIDES})
                 {
@@ -570,7 +574,20 @@ namespace levain
                     requireNewName (node, name);
                     if (!names.insert (node->lexeme.text).second)
                     {
-                        fail (node, "there is already something named '" + name + "'");
+                        failTwice (node);
+                    }
+                    if (node->kind == NodeKind::Parameter)
+                    {
+                        checkTypeNames (node->firstChild, {});
+                        getConstantType (node);
+                    }
+                }
+                for (const Node* node = declaration->firstChild->next;
+                     declaration->kind == NodeKind::Class && node != nullptr; node = node->next)
+                {
+                    if (names.count (node->lexeme.text) != 0)
+                    {
+                        failTwice (node);
                     }
                 }
                 if (declaration->kind == NodeKind::Function)
@@ -580,9 +597,12 @@ namespace levain
                     {
                         if (!usesName (declaration->firstChild->next, node->lexeme.text))
                         {
-                            fail (node, "the types of a function follow from its arguments, and no "
-                                        "parameter has '" +
-                                            std::string (node->lexeme.text) + "' in its type");
+                            fail (node,
+                                  std::string (node->kind == NodeKind::Parameter ? "the constants"
+                                                                                 : "the types") +
+                                      " of a function follow from its arguments, and no "
+                                      "parameter has '" +
+                                      std::string (node->lexeme.text) + "' in its type");
                         }
                     }
                 }
@@ -616,10 +636,18 @@ namespace levain
                 }
             }
 
+            [[noreturn]] void
+            failTwice (const Node* node)
+            {
+                fail (node,
+                      "there is already something named '" + std::string (node->lexeme.text) + "'");
+            }
+
             static bool
             usesName (const Node* node, std::string_view name)
             {
-                if (node->kind == NodeKind::TypeName && node->lexeme.text == name)
+                if ((node->kind == NodeKind::TypeName || node->kind == NodeKind::Name) &&
+                    node->lexeme.text == name)
                 {
                     return true;
                 }
@@ -702,18 +730,30 @@ namespace levain
                     return;
                 }
                 std::size_t expected = countChildren (getTemplate (symbol->node));
+                bool hasConstants = false;
+                std::string example;
+                for (const Node* child = getTemplate (symbol->node)->firstChild; child != nullptr;
+                     child = child->next)
+                {
+                    bool isConstant = child->kind == NodeKind::Parameter;
+                    hasConstants = hasConstants || isConstant;
+                    example += isConstant               ? std::string (child->lexeme.text)
+                               : child->next == nullptr ? "int64"
+                                                        : "String";
+                    example += child->next == nullptr ? "" : ", ";
+                }
+                std::string what = hasConstants ? "argument" : "type";
+                what += expected == 1 ? "" : "s";
                 if (count == 0)
                 {
                     fail (node, "'" + name + "' is a template, so write its " +
-                                    (expected == 1 ? "type, as in '" + name + "<int64>'"
-                                                   : std::to_string (expected) + " types, as in '" +
-                                                         name + "<String, int64>'"));
+                                    (expected == 1 ? "" : std::to_string (expected) + " ") + what +
+                                    ", as in '" + name + "<" + example + ">'");
                 }
                 if (count != expected)
                 {
-                    fail (node, "'" + name + "' takes " + std::to_string (expected) +
-                                    (expected == 1 ? " type" : " types") + ", not " +
-                                    std::to_string (count));
+                    fail (node, "'" + name + "' takes " + std::to_string (expected) + " " + what +
+                                    ", not " + std::to_string (count));
                 }
             }
 
@@ -780,6 +820,7 @@ namespace levain
                     bindThis (node, symbol->type);
                     symbol->isOpen = hasVirtual (node);
                     m_classList.push_back (symbol);
+                    addConstants (symbol);
                     catchUp ();
                 }
                 else
@@ -853,6 +894,15 @@ namespace levain
                     auto found = bindings.find (node->lexeme.text);
                     result->bound = found == bindings.end () ? nullptr : found->second;
                 }
+                if (node->kind == NodeKind::Name)
+                {
+                    auto found = bindings.find (node->lexeme.text);
+                    if (found != bindings.end ())
+                    {
+                        result->symbol = found->second->symbol; // a constant
+                        result->type = found->second->element;
+                    }
+                }
                 if (node->declaredType != nullptr)
                 {
                     result->declaredType = clone (node->declaredType, instance, bindings);
@@ -912,6 +962,25 @@ namespace levain
                         fail (call, "the arguments do not say what '" +
                                         std::string (node->lexeme.text) + "' of '" +
                                         function->name + "' is");
+                    }
+                    bool isValue = found->second->is (TypeKind::Constant);
+                    if (isValue != (node->kind == NodeKind::Parameter))
+                    {
+                        fail (call, "'" + std::string (node->lexeme.text) + "' of '" +
+                                        function->name + "' is " +
+                                        (isValue ? "a type, and here it would be a value"
+                                                 : "a value, and here it would be a type"));
+                    }
+                    if (isValue)
+                    {
+                        const Type* type = getConstantType (node);
+                        if (found->second->element != type)
+                        {
+                            fail (call, "'" + std::string (node->lexeme.text) + "' of '" +
+                                            function->name + "' is " + type->name +
+                                            ", and here it would be " +
+                                            found->second->element->name);
+                        }
                     }
                     types.push_back (found->second);
                 }
@@ -975,8 +1044,8 @@ namespace levain
                 for (const Node* node = getTemplate (declaration)->firstChild; node != nullptr;
                      node = node->next)
                 {
-                    if (type->kind == NodeKind::TypeName && type->bound == nullptr &&
-                        node->lexeme.text == type->lexeme.text)
+                    if ((type->kind == NodeKind::TypeName || type->kind == NodeKind::Name) &&
+                        type->bound == nullptr && node->lexeme.text == type->lexeme.text)
                     {
                         return true;
                     }
@@ -1128,11 +1197,200 @@ namespace levain
                     return found->type;
                 }
                 std::vector<const Type*> types;
+                const Node* parameter = getTemplate (found->node)->firstChild;
                 for (Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
-                    types.push_back (resolveType (child));
+                    types.push_back (parameter->kind == NodeKind::Parameter
+                                         ? resolveConstant (child, parameter, found)
+                                         : resolveTypeArgument (child, parameter, found));
+                    parameter = parameter->next;
                 }
                 return instantiate (found, types, node)->type;
+            }
+
+            static bool
+            isTypeNode (const Node* node)
+            {
+                return node->kind == NodeKind::TypeName || node->kind == NodeKind::SliceType ||
+                       node->kind == NodeKind::OptionalType;
+            }
+
+            const Type*
+            resolveTypeArgument (Node* node, const Node* parameter, const Symbol* symbol)
+            {
+                if (!isTypeNode (node))
+                {
+                    fail (node, "'" + std::string (parameter->lexeme.text) + "' of '" +
+                                    symbol->name + "' is a type, and this is a value");
+                }
+                return resolveType (node);
+            }
+
+            /** The type of a constant that a template takes. */
+            const Type*
+            getConstantType (const Node* parameter)
+            {
+                const Node* node = parameter->firstChild;
+                const Type* type = nullptr;
+                if (node->kind == NodeKind::TypeName && node->firstChild == nullptr)
+                {
+                    type = m_program.getBasicType (node->lexeme.text);
+                    const Symbol* found =
+                        type == nullptr ? findClass (node, node->lexeme.text) : nullptr;
+                    type = found != nullptr ? found->type : type;
+                }
+                // not all templates have a type here, and one could need itself
+                if (type == nullptr || (!type->is (TypeKind::Int) && !type->is (TypeKind::Bool) &&
+                                        !type->is (TypeKind::Enum)))
+                {
+                    fail (node, "a constant of a template is an integer, a bool or the value "
+                                "of an enum");
+                }
+                return type;
+            }
+
+            const Type*
+            resolveConstant (Node* node, const Node* parameter, const Symbol* symbol)
+            {
+                const Type* type = getConstantType (parameter);
+                if (isTypeNode (node))
+                {
+                    fail (node, "'" + std::string (parameter->lexeme.text) + "' of '" +
+                                    symbol->name + "' is a value of " + type->name +
+                                    ", and this is a type");
+                }
+                expect (node, type);
+                m_program.arguments.push_back (node);
+                try
+                {
+                    return makeConstant (type, node);
+                }
+                catch (const Unknown& unknown)
+                {
+                    fail (unknown.node, unknown.message);
+                }
+            }
+
+            const Type*
+            makeConstant (const Type* type, const Node* node)
+            {
+                if (type->is (TypeKind::Int))
+                {
+                    return m_program.getConstant (type, describeNumber (compute (node)), nullptr,
+                                                  node);
+                }
+                const Node* value = node;
+                while (value->kind == NodeKind::Name && value->symbol->kind == SymbolKind::Constant)
+                {
+                    value = value->symbol->node->lastChild;
+                }
+                if (value->kind == NodeKind::Name)
+                {
+                    return m_program.getConstant (type, value->symbol->name, value->symbol, node);
+                }
+                if (value->kind != NodeKind::True && value->kind != NodeKind::False)
+                {
+                    failToCompute (value);
+                }
+                return m_program.getConstant (
+                    type, value->kind == NodeKind::True ? "true" : "false", nullptr, node);
+            }
+
+            /** Why the compiler does not know a constant, and where. */
+            struct Unknown
+            {
+                const Node* node;
+                std::string message;
+            };
+
+            std::map<const Symbol*, __int128> m_computed;
+
+            [[noreturn]] static void
+            failToFit (const Node* node, const Type* type)
+            {
+                throw Unknown{node, "this constant does not fit into " + type->name};
+            }
+
+            [[noreturn]] static void
+            failToCompute (const Node* node)
+            {
+                throw Unknown{node, "a template needs this constant, and the compiler can only "
+                                    "compute numbers with '+', '-', '*', '/' and '%' yet"};
+            }
+
+            static std::string
+            describeNumber (__int128 number)
+            {
+                std::string digits;
+                for (__int128 rest = number < 0 ? -number : number; rest != 0; rest /= 10)
+                {
+                    digits.insert (digits.begin (), char ('0' + int (rest % 10)));
+                }
+                return (number < 0 ? "-" : "") + (digits.empty () ? "0" : digits);
+            }
+
+            /** The value of an integer. It throws Unknown if the compiler cannot tell. */
+            __int128
+            compute (const Node* node)
+            {
+                if (node->kind == NodeKind::Name && node->symbol->kind == SymbolKind::Constant)
+                {
+                    auto known = m_computed.find (node->symbol);
+                    return known != m_computed.end () ? known->second
+                                                      : compute (node->symbol->node->lastChild);
+                }
+                __int128 result = 0;
+                std::string_view op = node->lexeme.text;
+                if (node->kind == NodeKind::Number)
+                {
+                    bool isHex = op.substr (0, 2) == "0x";
+                    for (char c : op.substr (isHex ? 2 : 0))
+                    {
+                        if (c != '_')
+                        {
+                            int digit = c <= '9' ? c - '0' : (c | 32) - 'a' + 10;
+                            result = result * (isHex ? 16 : 10) + digit;
+                        }
+                    }
+                    return result; // it fits, since its type is checked
+                }
+                if (node->kind == NodeKind::Unary && op == "-")
+                {
+                    result = -compute (node->firstChild);
+                }
+                else if (node->kind == NodeKind::Binary &&
+                         (op == "+" || op == "-" || op == "*" || op == "/" || op == "%"))
+                {
+                    __int128 left = compute (node->firstChild);
+                    __int128 right = compute (node->lastChild);
+                    if ((op == "/" || op == "%") && right == 0)
+                    {
+                        throw Unknown{node, "this constant divides by zero"};
+                    }
+                    bool isTooLarge = op == "*" && __builtin_mul_overflow (left, right, &result);
+                    result = op == "+"   ? left + right
+                             : op == "-" ? left - right
+                             : op == "/" ? left / right
+                             : op == "%" ? left % right
+                                         : result;
+                    if (isTooLarge)
+                    {
+                        failToFit (node, node->type);
+                    }
+                }
+                else
+                {
+                    failToCompute (node);
+                }
+                const Type* type = node->type;
+                __int128 one = 1;
+                __int128 end = one << (type->isSigned ? type->bits - 1 : type->bits);
+                // a number behind a '-' is not in range by itself, as in -128 for int8
+                if (result >= end || result < (type->isSigned ? -end : 0))
+                {
+                    failToFit (node, type);
+                }
+                return result;
             }
 
             /** How a message calls the type that a node names. */
@@ -1669,6 +1927,37 @@ namespace levain
             std::set<const Symbol*> m_resolved; // classes whose members are known
 
             void
+            addConstants (Symbol* symbol)
+            {
+                for (Node* node = symbol->node->firstChild->next; node != nullptr;
+                     node = node->next)
+                {
+                    if (node->kind == NodeKind::Const)
+                    {
+                        attempt ([&] { addMember (symbol, node); });
+                    }
+                }
+            }
+
+            Symbol*
+            addMember (Symbol* symbol, Node* node)
+            {
+                std::string name (node->lexeme.text);
+                if (symbol->members.count (name) != 0)
+                {
+                    fail (node, "there is already something named '" + name + "' in '" +
+                                    symbol->name + "'");
+                }
+                Symbol* member = m_program.addSymbol (
+                    node->kind == NodeKind::Function ? SymbolKind::Function : SymbolKind::Constant,
+                    symbol->name + "." + name, node);
+                member->owner = symbol;
+                symbol->members[name] = member;
+                node->symbol = member;
+                return member;
+            }
+
+            void
             resolveMembers (Symbol* symbol)
             {
                 if (!m_resolved.insert (symbol).second)
@@ -1686,6 +1975,11 @@ namespace levain
                     attempt (
                         [&]
                         {
+                            if (node->kind == NodeKind::Const)
+                            {
+                                checkAnnotations (node, node->firstChild);
+                                return;
+                            }
                             std::string name (node->lexeme.text);
                             bool isInherited = symbol->base != nullptr &&
                                                symbol->base->findField (name) != nullptr;
@@ -1701,23 +1995,14 @@ namespace levain
                                 addField (symbol, node);
                                 return;
                             }
-                            bool isFunction = node->kind == NodeKind::Function;
-                            Symbol* member = m_program.addSymbol (
-                                isFunction ? SymbolKind::Function : SymbolKind::Constant,
-                                symbol->name + "." + name, node);
-                            member->owner = symbol;
-                            symbol->members[name] = member;
-                            node->symbol = member;
-                            const Node* line = isFunction ? getTemplate (node) : nullptr;
+                            Symbol* member = addMember (symbol, node);
+                            const Node* line = getTemplate (node);
                             member->isTemplate = line != nullptr;
-                            if (isFunction)
-                            {
-                                (line != nullptr ? m_program.templates : m_program.functions)
-                                    .push_back (member);
-                                member->isVirtual = node->isVirtual;
-                                member->isAbstract = node->isAbstract;
-                            }
-                            if (isFunction && !node->isStatic)
+                            (line != nullptr ? m_program.templates : m_program.functions)
+                                .push_back (member);
+                            member->isVirtual = node->isVirtual;
+                            member->isAbstract = node->isAbstract;
+                            if (!node->isStatic)
                             {
                                 checkInherited (symbol, node, member);
                             }
@@ -1743,6 +2028,13 @@ namespace levain
                 {
                     fail (line, "nobody gives this function any arguments, so nothing says what "
                                 "its types are");
+                }
+                for (const Node* node = line->firstChild; node != nullptr; node = node->next)
+                {
+                    if (function->owner->members.count (node->lexeme.text) != 0)
+                    {
+                        failTwice (node);
+                    }
                 }
                 if (function->node->instance == nullptr)
                 {
@@ -1945,6 +2237,19 @@ namespace levain
                 // only now, so that a constant can use only those before it
                 node->symbol->type = type;
                 m_program.constants.push_back (node->symbol);
+                if (type->is (TypeKind::Int))
+                {
+                    try
+                    {
+                        __int128 number = compute (value);
+                        m_computed[node->symbol] = number;
+                        node->symbol->number = describeNumber (number);
+                    }
+                    catch (const Unknown&)
+                    {
+                        // the program computes it, and stops if that goes wrong
+                    }
+                }
             }
 
             /**

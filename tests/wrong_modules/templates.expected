@@ -1,7 +1,9 @@
-src/Main.lev:10:16: error: making 'lists:Queue<templates:Secret>' needs 'items', which is not public
-src/Main.lev:15:24: error: 'lists:Queue<templates:Secret>.items' is not public
-src/Main.lev:8:33: error: this is public, and 'templates:Secret' is not
-src/Main.lev:13:58: error: this is public, and 'templates:Secret' is not
-src/Main.lev:25:23: error: 'templates:Main.makeHidden' is not public, and this contract is
+src/Main.lev:12:16: error: making 'lists:Queue<templates:Secret>' needs 'items', which is not public
+src/Main.lev:17:24: error: 'lists:Queue<templates:Secret>.items' is not public
+src/Main.lev:32:61: error: 'lists:Sizes.SECRET' is not public
+src/Main.lev:10:33: error: this is public, and 'templates:Secret' is not
+src/Main.lev:15:58: error: this is public, and 'templates:Secret' is not
+src/Main.lev:27:23: error: 'templates:Main.makeHidden' is not public, and this contract is
 src/Use.lev:5:11: error: 'templates:Leak<bool>' does not work: this is public, and 'templates:Secret' is not (src/Leak.lev:8:19)
 src/Use.lev:5:11: error: 'templates:Leak<bool>' does not work: 'templates:Leak<int64>' does not work: this is public, and 'templates:Secret' is not (src/Leak.lev:8:19) (src/Leak.lev:13:44)
+src/Main.lev:39:35: error: 'lists:Sizes.SECRET' is not public

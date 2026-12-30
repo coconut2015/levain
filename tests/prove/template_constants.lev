@@ -1,0 +1,50 @@
+// each constant is proved by itself
+template <const int64 SIZE>
+class Block
+{
+    const int64 id
+
+    static const int64 last ()
+        ensures result >= 0
+    {
+        return SIZE - 1
+    }
+
+    static const int64 share (const int64 total)
+        requires total >= 0
+        ensures result <= total
+    {
+        return total / SIZE
+    }
+}
+
+template <const int8 STEP, const bool IS_ON>
+class Step
+{
+    const int64 id
+
+    static const int8 next (const int8 value)
+        requires value <= 100
+        ensures IS_ON
+    {
+        return value + STEP
+    }
+}
+
+class Main
+{
+    template <const int64 SIZE>
+    static const int64 getSize (const Block<SIZE> block)
+        ensures result == SIZE and result < 3
+    {
+        return SIZE
+    }
+
+    static void main ()
+    {
+        print (Main.getSize (Block<2> (id: 1)), Main.getSize (Block<0> (id: 1)))
+        print (Block<2>.last (), Block<2>.share (10))
+        print (Step<27, true>.next (1), Step<28, false>.next (1))
+        print (Main.getSize (Block<4> (id: 1)), Block<0>.last (), Block<0>.share (1))
+    }
+}

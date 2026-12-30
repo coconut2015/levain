@@ -111,13 +111,30 @@ namespace levain
     getId (std::string name)
     {
         // no part of a full name has a '_', so two names stay different
-        for (char& c : name)
+        int depth = 0;
+        for (std::size_t i = 0; i < name.size (); ++i)
         {
-            c = c == ':' || c == '/' ? '_' : c;
+            char c = name[i];
+            depth += c == '<' ? 1 : c == '>' ? -1 : 0;
+            if (c == '.' && depth > 0)
+            {
+                name.replace (i, 1, "_7"); // the value of an enum, as in Lamp<Color.RED>
+                ++i;
+            }
+            else if (c == '_' && depth > 0)
+            {
+                name.replace (i, 1, "_8"); // such a value can have some of its own
+                ++i;
+            }
+            else if (c == ':' || c == '/')
+            {
+                name[i] = '_';
+            }
         }
-        // nor does one start with a digit
+        // nor does one start with a digit, but for the numbers of a template, which follow a sign
         static const std::pair<const char*, const char*> SIGNS[] = {
-            {"<", "_0"}, {">", "_1"}, {", ", "_2"}, {"[max]", "_3"}, {"[]", "_4"}, {"?", "_5"}};
+            {"<", "_0"},  {">", "_1"}, {", ", "_2"}, {"[max]", "_3"},
+            {"[]", "_4"}, {"?", "_5"}, {"-", "_6"}};
         for (const auto& [sign, replacement] : SIGNS)
         {
             std::size_t found = name.find (sign);
@@ -232,6 +249,45 @@ namespace levain
         type.element = element;
         type.isCapped = true;
         return getType (type);
+    }
+
+    const Type*
+    Program::getConstant (const Type* type, const std::string& value, const Symbol* enumValue,
+                          const Node* use)
+    {
+        // the same number is not the same constant for each type
+        auto [found, isNew] =
+            m_types.emplace ("const " + type->name + " " + value, Type{TypeKind::Constant, value});
+        Type& constant = found->second;
+        if (isNew)
+        {
+            SyntaxTree* tree = const_cast<SyntaxTree*> (use->tree);
+            bool isNegative = value[0] == '-';
+            Lexeme lexeme = use->lexeme;
+            lexeme.text = std::string_view (constant.name).substr (isNegative ? 1 : 0);
+            Node* literal = tree->create (enumValue != nullptr ? NodeKind::Name
+                                          : value == "true"    ? NodeKind::True
+                                          : value == "false"   ? NodeKind::False
+                                                               : NodeKind::Number,
+                                          lexeme);
+            literal->type = type;
+            literal->symbol = const_cast<Symbol*> (enumValue);
+            if (isNegative)
+            {
+                lexeme.text = "-";
+                Node* negative = tree->create (NodeKind::Unary, lexeme);
+                negative->type = type;
+                negative->firstChild = negative->lastChild = literal;
+                literal = negative;
+            }
+            Node* node = tree->create (NodeKind::Const, use->lexeme);
+            node->isPublic = true; // it is a part of the type
+            node->firstChild = node->lastChild = literal;
+            constant.element = type;
+            constant.symbol = addSymbol (SymbolKind::Constant, value, node);
+            constant.symbol->type = type;
+        }
+        return &constant;
     }
 
     const Type*

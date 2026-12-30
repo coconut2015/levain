@@ -1,0 +1,11 @@
+template_constants.lev:8:9: note: not proved: this 'ensures' holds
+    (in 'Block<0>')
+template_constants.lev:17:22: note: not proved: '/' does not divide by zero or overflow
+    (in 'Block<0>')
+template_constants.lev:28:9: note: not proved: this 'ensures' holds
+    (in 'Step<28, false>')
+template_constants.lev:30:22: note: not proved: the result of '+' fits into int8
+    (in 'Step<28, false>')
+template_constants.lev:38:9: note: not proved: this 'ensures' holds
+    (in 'Main.getSize<4>')
+template_constants.lev: proved 18 of 23 checks; the program makes the other 5 when it runs

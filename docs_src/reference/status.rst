@@ -8,7 +8,7 @@ What works is described in the guide. This is what does not work yet.
 one.
 
 **Not there yet:** constructors, ``@implements``, ``Closeable``,
-critical sections, ``char`` and ``StringBuilder``, templates with constants as parameters, interfaces, tasks, files and a standard library.
+critical sections, ``char`` and ``StringBuilder``, arrays with a length that is known when compiling (``T[SIZE]``), interfaces, tasks, files and a standard library.
 
 **Limits of what is there:**
 

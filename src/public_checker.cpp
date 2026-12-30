@@ -61,6 +61,10 @@ namespace levain
                         }
                     }
                 }
+                for (const Node* node : m_program.arguments)
+                {
+                    checkUses (node);
+                }
             }
 
         private:
@@ -160,7 +164,17 @@ namespace levain
             void
             report (const Node* node, const std::string& message)
             {
-                m_program.diagnostics.push_back (diagnose (node, message));
+                Diagnostic diagnostic = diagnose (node, message);
+                for (const Diagnostic& other : m_program.diagnostics)
+                {
+                    if (std::tie (other.path, other.line, other.column, other.message) ==
+                        std::tie (diagnostic.path, diagnostic.line, diagnostic.column,
+                                  diagnostic.message))
+                    {
+                        return; // the argument of a template can be found in two ways
+                    }
+                }
+                m_program.diagnostics.push_back (std::move (diagnostic));
             }
 
             /**
@@ -272,7 +286,8 @@ namespace levain
             getClass (const Type* type)
             {
                 while (type != nullptr &&
-                       (type->is (TypeKind::Slice) || type->is (TypeKind::Optional)))
+                       (type->is (TypeKind::Slice) || type->is (TypeKind::Optional) ||
+                        type->is (TypeKind::Constant)))
                 {
                     type = type->element;
                 }

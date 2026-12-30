@@ -40,7 +40,8 @@ namespace levain
         Slice,
         Optional,
         Range,
-        None, // of the value null, before it is known what is missing
+        None,     // of the value null, before it is known what is missing
+        Constant, // no type, but a value in the place of one, as in Grid<int64, 8>
     };
 
     /** A type. Each type exists once, so types are compared by their addresses. */
@@ -51,8 +52,9 @@ namespace levain
         int bits = 0;
         bool isSigned = false;
         bool isCapped = false;         // of a slice: a T[max], which never gets longer than that
-        const Type* element = nullptr; // of a slice, an optional or a range; the numbers of an enum
-        Symbol* symbol = nullptr;      // of a class or an enum
+        // of a slice, an optional, a range or a constant; the numbers of an enum
+        const Type* element = nullptr;
+        Symbol* symbol = nullptr; // of a class, an enum or a constant
 
         bool
         is (TypeKind other) const
@@ -201,7 +203,8 @@ namespace levain
 
         // enums
         std::vector<Symbol*> values;
-        std::string number; // of a value: what it is stored as, such as "-1"
+        /** Of a value: what it is stored as, such as "-1". Of a constant: its number, if known. */
+        std::string number;
         int index = 0;      // of a value: its position
 
         Symbol*
@@ -365,6 +368,8 @@ namespace levain
         std::vector<Symbol*> functions;
         /** The classes and functions that need types. Those above have the ones with types. */
         std::vector<Symbol*> templates;
+        /** The values that templates get. The tree does not keep them all. */
+        std::vector<const Node*> arguments;
         /** Whether the program writes down where it comes by. */
         bool hasCoverage = false;
         /** Stands for any error, for functions that others can replace and that have no limit. */
@@ -385,6 +390,17 @@ namespace levain
         const Type* getBasicType (std::string_view name);
         const Type* getSlice (const Type* element);
         const Type* getCapped (const Type* element);
+
+        /**
+         * A constant that a template gets.
+         *
+         * @param   value
+         *          what it is as text: a number, 'true', or the name of a value of an enum
+         * @param   use
+         *          the node that needs it
+         */
+        const Type* getConstant (const Type* type, const std::string& value,
+                                 const Symbol* enumValue, const Node* use);
         const Type* getOptional (const Type* element);
         const Type* getRange (const Type* element);
 

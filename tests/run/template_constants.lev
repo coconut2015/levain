@@ -1,0 +1,188 @@
+enum Color
+{
+    RED
+    BLUE
+}
+
+enum Left
+{
+    AA
+    AA_2B_7BB
+}
+
+enum Right
+{
+    BB_2B_7CC
+    CC
+}
+
+/// Two of them could get the same name in C++.
+template <const Left LEFT, const Right RIGHT>
+class Pair
+{
+    const int64 id
+
+    const bool isFirst () const
+        ensures result == (LEFT == Left.AA)
+    {
+        return LEFT == Left.AA
+    }
+}
+
+class Limits
+{
+    static const int64 V0 = 1
+    static const int64 V1 = V0 + V0
+    static const int64 V2 = V1 + V1
+    static const int64 V3 = V2 + V2
+    static const int64 V4 = V3 + V3
+    static const int64 V5 = V4 + V4
+    static const int64 V6 = V5 + V5
+    static const int64 V7 = V6 + V6
+    static const int64 V8 = V7 + V7
+    static const int64 V9 = V8 + V8
+    static const int64 V10 = V9 + V9
+    static const int64 V11 = V10 + V10
+    static const int64 V12 = V11 + V11
+    static const int64 V13 = V12 + V12
+    static const int64 V14 = V13 + V13
+    static const int64 V15 = V14 + V14
+    static const int64 V16 = V15 + V15
+    static const int64 V17 = V16 + V16
+    static const int64 V18 = V17 + V17
+    static const int64 V19 = V18 + V18
+    static const int64 V20 = V19 + V19
+    static const int64 V21 = V20 + V20
+    static const int64 V22 = V21 + V21
+    static const int64 V23 = V22 + V22
+    static const int64 V24 = V23 + V23
+    static const int64 V25 = V24 + V24
+    static const int64 V26 = V25 + V25
+    static const int64 V27 = V26 + V26
+    static const int64 V28 = V27 + V27
+    static const int64 V29 = V28 + V28
+    static const int64 V30 = V29 + V29
+    static const int64 V31 = V30 + V30
+    static const int64 V32 = V31 + V31
+    static const int64 V33 = V32 + V32
+    static const int64 V34 = V33 + V33
+    static const int64 V35 = V34 + V34
+    static const int64 V36 = V35 + V35
+    static const int64 V37 = V36 + V36
+    static const int64 V38 = V37 + V37
+    static const int64 V39 = V38 + V38
+    static const int64 V40 = V39 + V39
+    static const int64 V41 = V40 + V40
+    static const int64 ROWS = 2
+    static const int64 CELLS = Limits.ROWS * 3 + 1
+}
+
+/// Keeps the last numbers that it gets, and forgets those before.
+template <T, const int64 SIZE>
+class Ring
+{
+    static const int64 LAST = SIZE - 1
+
+    T[] items
+    int64 next
+
+    static Ring<T, SIZE> make (const T first)
+    {
+        return Ring<T, SIZE> (items: array (SIZE, copy (first)), next: 0)
+    }
+
+    void add (const T item)
+        requires this.items.length == SIZE and this.next >= 0 and this.next < SIZE
+        ensures this.items.length == SIZE and this.next >= 0 and this.next < SIZE
+    {
+        this.items[this.next] = copy (item)
+        this.next = this.next == Ring<T, SIZE>.LAST ? 0 : this.next + 1
+    }
+}
+
+template <const Color COLOR, const bool IS_ON, const int8 STEP>
+class Lamp
+{
+    const int64 id
+
+    const String getName () const
+    {
+        if (not IS_ON)
+        {
+            return "off"
+        }
+        switch (COLOR)
+        {
+            case Color.RED:
+                return "red"
+            case Color.BLUE:
+                return "blue"
+        }
+    }
+
+    const int8 getStep () const
+        ensures result == STEP
+    {
+        return STEP
+    }
+}
+
+template <const int64 SIZE>
+class Holder
+{
+    const Ring<Lamp<Color.RED, true, -128>, SIZE> lamps
+}
+
+template <const int64 SIZE>
+class Wide
+{
+    const int64 id
+
+    const int64 getSize () const
+    {
+        return SIZE
+    }
+}
+
+class Main
+{
+    static const int64 TWO = 2
+
+    template <T, const int64 SIZE>
+    static const int64 countSpace (const Ring<T, SIZE> ring, const int64 used)
+    {
+        return SIZE - used + ring.items.length - ring.items.length
+    }
+
+    template <const int8 STEP, const Color COLOR>
+    static const int8 getStep (const Lamp<COLOR, true, STEP> lamp)
+    {
+        return lamp.getStep ()
+    }
+
+    static void main ()
+    {
+        Ring<int64, 3> ring = copy (Ring<int64, 3>.make (0))
+        for (int64 i = 0; i < 5; ++i)
+        {
+            if (ring.items.length == 3 and ring.next >= 0 and ring.next < 3)
+            {
+                ring.add (i)
+            }
+        }
+        print (ring.items[0], ring.items[1], ring.items[2], Ring<int64, 3>.LAST)
+        print (Main.countSpace (ring, used: 1))
+        const Ring<String, TWO> texts = Ring<String, TWO>.make ("a")
+        const Ring<String, 2> same = texts
+        print (same.items.length, Ring<int8, Limits.CELLS>.LAST)
+        const Lamp<Color.BLUE, true, -128> blue = Lamp<Color.BLUE, true, -128> (id: 1)
+        const Lamp<Color.RED, false, 0x7f> off = Lamp<Color.RED, false, 0x7f> (id: 1)
+        print (blue.getName (), off.getName (), off.getStep (), Main.getStep (blue))
+        const Pair<Left.AA, Right.BB_2B_7CC> first = Pair<Left.AA, Right.BB_2B_7CC> (id: 1)
+        const Pair<Left.AA_2B_7BB, Right.CC> second = Pair<Left.AA_2B_7BB, Right.CC> (id: 1)
+        print (first.isFirst (), second.isFirst (), Wide<Limits.V41> (id: 1).getSize ())
+        const Holder<2> holder = Holder<2> (lamps: Ring<Lamp<Color.RED, true, -128>, 2>.make (
+            Lamp<Color.RED, true, -128> (id: 5)))
+        print (holder.lamps.items[1].getName (), holder.lamps.items[1].id)
+    }
+}

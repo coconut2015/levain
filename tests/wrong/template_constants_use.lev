@@ -1,0 +1,95 @@
+enum Color
+{
+    RED
+    BLUE
+}
+
+template <T, const int8 SIZE>
+class Box
+{
+    const T value
+
+    const int8 getSize () const
+    {
+        return SIZE
+    }
+
+    const int64 getLong () const
+    {
+        return SIZE
+    }
+}
+
+template <const bool IS_ON>
+class Lamp
+{
+    const int64 id
+}
+
+template <const Color COLOR>
+class Paint
+{
+    const int64 id
+}
+
+template <T>
+class Plain
+{
+    const int64 id
+}
+
+class Main
+{
+    static const int8 LARGE = 100
+    static const int8 SHIFTED = 1 << 3
+    static const int8 NOTHING = 0
+
+    static const int8 TOO_LARGE = Main.LARGE + Main.LARGE
+    static const int8 BROKEN = 1 / Main.NOTHING
+    static const bool IS_LARGE = Main.LARGE > 3
+
+    template <const int64 SIZE>
+    static const int64 getSize (const Box<int64, SIZE> box)
+    {
+        return SIZE
+    }
+
+    template <const int64 SIZE>
+    static const int64 read (const Plain<SIZE> plain)
+    {
+        return SIZE
+    }
+
+    template <T>
+    static const int64 readType (const Lamp<T> lamp)
+    {
+        return lamp.id
+    }
+
+    static void take (const Box<int64, 3> box)
+    {
+        print (box.value)
+    }
+
+    static void main ()
+    {
+        const Box<int64> plain = Box<int64> (value: 1)
+        const Box<3, int64> swapped = Box<3, int64> (value: 1)
+        const Box<int64, 128> large = Box<int64, 128> (value: 1)
+        const Box<int64, -129> small = Box<int64, -129> (value: 1)
+        const Box<int64, true> wrong = Box<int64, true> (value: 1)
+        const Box<int64, Main.TOO_LARGE> tooLarge = Box<int64, 1> (value: 1)
+        const Box<int64, Main.BROKEN> broken = Box<int64, 1> (value: 1)
+        const Box<int64, Main.SHIFTED> shifted = Box<int64, 1> (value: 1)
+        const Box<int64, MISSING> missing = Box<int64, 1> (value: 1)
+        const Lamp<Main.IS_LARGE> lamp = Lamp<true> (id: 1)
+        const Lamp<1> number = Lamp<true> (id: 1)
+        const Paint<Color.GREEN> green = Paint<Color.RED> (id: 1)
+        const Paint<Color.RED> red = Paint<Color.BLUE> (id: 1)
+        const Box<int64, 4> four = Box<int64, 4> (value: 1)
+        Main.take (four)
+        print (Main.getSize (four))
+        print (Main.read (Plain<int64> (id: 1)))
+        print (Main.readType (Lamp<true> (id: 1)))
+    }
+}

@@ -1,4 +1,6 @@
+import lists:Fixed
 import lists:Queue
+import lists:Sizes
 import templates:Secret
 
 public class Main
@@ -27,8 +29,14 @@ public class Main
         return value
     }
 
+    static const int64 countFixed (const Fixed<int64, Sizes.SECRET> fixed)
+    {
+        return fixed.getLength ()
+    }
+
     static void main ()
     {
+        print (Fixed<int64, Sizes.SECRET>.make (1).getLength ())
         print (Main.count (Queue<Secret>.of (Secret (id: 1))))
     }
 }

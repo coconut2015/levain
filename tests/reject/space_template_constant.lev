@@ -1,0 +1,4 @@
+class Main
+{
+    const Box<int64, - 3> box
+}

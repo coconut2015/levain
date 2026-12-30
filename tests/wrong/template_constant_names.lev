@@ -1,0 +1,53 @@
+template <T, const int8 SIZE>
+class Box
+{
+    const T value
+
+    const int8 getSize () const
+    {
+        return SIZE
+    }
+}
+
+template <const int64 SIZE>
+class Twice
+{
+    static const int64 SIZE = 3
+}
+
+template <const Bax SIZE>
+class Unknown
+{
+}
+
+template <const float64 RATIO>
+class Scale
+{
+}
+
+template <const Itself<1> SIZE>
+class Itself
+{
+}
+
+class Main
+{
+    static const int8 LARGE = 100
+
+    template <T, const int64 SIZE>
+    static const int64 count (const T value)
+    {
+        return SIZE
+    }
+
+    template <const int8 LARGE>
+    static const int8 hide (const Box<int64, LARGE> box)
+    {
+        return LARGE
+    }
+
+    static void main ()
+    {
+        print (Main.LARGE)
+    }
+}
