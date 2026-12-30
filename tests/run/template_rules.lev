@@ -89,8 +89,27 @@ class Tools
     }
 }
 
+template <First, Second>
+class Registry
+{
+    int64 count
+
+    @singleton
+    static Registry<First, Second>& get ()
+        never fails
+    {
+        return Registry<First, Second> (count: 0)
+    }
+}
+
 class Main
 {
+    template <T>
+    static const int64 countMissing (const T?[] values, const T other)
+    {
+        return values[0] == null ? 1 : 0
+    }
+
     template <T>
     static T pick (const T[] items, const T first, const T second)
     {
@@ -122,6 +141,9 @@ class Main
         const Cell<Cell<int64>> inner = Cell<Cell<int64>> (value: Cell<int64> (value: 5))
         print (Tools.depth (cell: inner, value: 5))
         print (Main.pick (items: [], first: true ? 1 : 2, second: int8 (3)))
+        print (Main.countMissing (values: [null], other: 1))
+        Registry<int64, String>.get ().count = 4
+        print (Registry<int64, String>.get ().count, Registry<String, int64>.get ().count + 1)
         print (Main.countDeep (Cell<int64[][][][][][][][][][][][][]> (value: [])))
     }
 }

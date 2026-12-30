@@ -1,0 +1,15 @@
+public class Base
+{
+    const int64 secret
+
+    public static Base make ()
+    {
+        return Base (secret: 1)
+    }
+
+    public virtual const int64 getNumber () const
+        never fails
+    {
+        return this.secret
+    }
+}

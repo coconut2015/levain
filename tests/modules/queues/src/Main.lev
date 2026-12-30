@@ -1,6 +1,7 @@
 import lists:Link
 import lists:Queue
 import lists:Search
+import queues:more/Count
 import queues:more/Ticket
 
 class Main
@@ -17,5 +18,7 @@ class Main
         Queue<Queue<int64>> queues = copy (Queue<Queue<int64>>.of (Queue<int64>.of (5)))
         queues.add (Queue<int64>.of (6))
         print (queues.size ())
+        const Queue<int64> numbers = Queue<int64>.of (7)
+        print (Count.count (line: numbers, others: []))
     }
 }

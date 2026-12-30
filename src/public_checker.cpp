@@ -105,18 +105,51 @@ namespace levain
             }
 
             /**
-             * Whether the code of a template uses what is private to the module that gave it a
-             * type. So it can do with an object what those can who gave it, and no more.
+             * Finds a use of a template by a module that cannot use what is private in another one.
+             * The code of a template can do with an object what those can who gave it, and no more.
+             * So what it can do has to be right for all who use it with the same types.
              */
-            static bool
-            isLentBy (const Node* node, const Symbol* symbol)
+            static const Node*
+            findStranger (const Instance* instance, const std::string& module,
+                          std::set<const Instance*>& seen)
             {
-                const Symbol* type = symbol->owner != nullptr ? symbol->owner : symbol;
+                if (!seen.insert (instance).second)
+                {
+                    return nullptr;
+                }
+                for (const Node* use : instance->uses)
+                {
+                    if (use->tree->getModule () == module)
+                    {
+                        continue;
+                    }
+                    const Node* stranger =
+                        use->instance == nullptr ? use : findStranger (use->instance, module, seen);
+                    if (stranger != nullptr)
+                    {
+                        return stranger;
+                    }
+                }
+                return nullptr;
+            }
+
+            static const Node*
+            findStranger (const Node* node, const Symbol* used)
+            {
+                std::set<const Instance*> seen;
+                return node->instance == nullptr
+                           ? node
+                           : findStranger (node->instance, used->node->tree->getModule (), seen);
+            }
+
+            /** Whether the module that gave a template its types can use a class. */
+            bool
+            isKnownToUser (const Node* node, const Symbol* symbol) const
+            {
                 for (const Instance* instance = node->instance; instance != nullptr;
                      instance = instance->use->instance)
                 {
-                    if (instance->has (type) &&
-                        instance->use->tree->getModule () == type->node->tree->getModule ())
+                    if (m_program.canUse (instance->use->tree, symbol->node->tree->getModule ()))
                     {
                         return true;
                     }
@@ -212,9 +245,7 @@ namespace levain
             findSecret (const Node* node) const
             {
                 const Symbol* used = getUsed (node);
-                if (used == nullptr || isLentBy (node, used) ||
-                    (node->kind == NodeKind::Member &&
-                     isLentBy (node, node->firstChild->type->symbol)))
+                if (used == nullptr || findStranger (node, used) == nullptr)
                 {
                     return "";
                 }
@@ -257,7 +288,7 @@ namespace levain
             {
                 auto isUnknown = [&] (const Symbol* symbol)
                 {
-                    return symbol != nullptr && !isHandedIn (node, symbol) &&
+                    return symbol != nullptr && !isKnownToUser (node, symbol) &&
                            !m_program.canUse (node->tree, symbol->node->tree->getModule ());
                 };
                 const Symbol* symbol = getClass (node->type);
@@ -302,7 +333,14 @@ namespace levain
                     std::string secret = findSecret (node);
                     if (!secret.empty ())
                     {
-                        report (node, secret);
+                        const Node* stranger = findStranger (node, used);
+                        if (stranger != node)
+                        {
+                            secret = "this template needs more than '" +
+                                     stranger->tree->getModule () + "' can use: " + secret + " (" +
+                                     m_program.getPlace (node) + ")";
+                        }
+                        report (stranger, secret);
                     }
                 }
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
@@ -453,8 +491,8 @@ namespace levain
                     return;
                 }
                 // also a type that is not written, as that of 'Kind.fromNumber (1)'
-                const Symbol* symbol = getClass (node->type);
-                if (symbol != nullptr && !symbol->node->isPublic && !isHandedIn (node, symbol))
+                const Symbol* symbol = findHidden (node, node->type);
+                if (symbol != nullptr)
                 {
                     report (node, "'" + symbol->name + "' is not public, and this contract is");
                     return;
@@ -469,24 +507,38 @@ namespace levain
                 }
             }
 
-            void
-            requirePublicType (const Node* node, const Type* type)
+            /** A class of a type that is not public, also one that a template has, or nothing. */
+            static const Symbol*
+            findHidden (const Node* node, const Type* type)
             {
                 const Symbol* symbol = getClass (type);
                 if (symbol == nullptr || isHandedIn (node, symbol))
                 {
-                    return;
+                    return nullptr;
                 }
                 if (!symbol->node->isPublic)
                 {
-                    report (node, "this is public, and '" + symbol->name + "' is not");
+                    return symbol;
                 }
-                else if (symbol->instance != nullptr)
+                if (symbol->instance != nullptr)
                 {
                     for (const Type* other : symbol->instance->types)
                     {
-                        requirePublicType (node, other);
+                        if (const Symbol* hidden = findHidden (node, other))
+                        {
+                            return hidden;
+                        }
                     }
+                }
+                return nullptr;
+            }
+
+            void
+            requirePublicType (const Node* node, const Type* type)
+            {
+                if (const Symbol* symbol = findHidden (node, type))
+                {
+                    report (node, "this is public, and '" + symbol->name + "' is not");
                 }
             }
         };

@@ -1,0 +1,31 @@
+// what is wrong in front of a body is reported, and nobody looks at the body
+class Item
+{
+    const int64 x
+}
+
+class Ref
+{
+    const Item& item
+}
+
+template <T>
+class Box
+{
+    const int64 x
+
+    T[] get () const
+    {
+        return 1
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        const Box<Ref> box = Box<Ref> (1)
+        const Box<Ref> other = Box<Ref> (2)
+        print (box.x, other.x)
+    }
+}

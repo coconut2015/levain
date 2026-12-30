@@ -121,7 +121,11 @@ namespace levain
                 m_classesAreKnown = true;
                 for (std::size_t i = 0; i < m_program.functions.size (); ++i)
                 {
-                    checkFunction (m_program.functions[i]);
+                    Symbol* function = m_program.functions[i];
+                    if (m_broken.count (function->owner) == 0) // its signature can be missing
+                    {
+                        checkFunction (function);
+                    }
                 }
                 if (m_program.diagnostics.empty ())
                 {
@@ -139,14 +143,14 @@ namespace levain
                     {
                         requireChange (symbol, message);
                     }
-                    for (const Symbol* function : m_program.functions)
+                    for (Symbol* function : m_program.functions)
                     {
                         const Symbol* singleton = function->singleton;
                         if (singleton != nullptr && singleton->isMutable &&
                             !function->node->isPublic && m_changed.count (singleton) == 0)
                         {
-                            report (function->node, "nothing changes this singleton, so write "
-                                                    "'const' before its type");
+                            requireChange (function, "nothing changes this singleton, so write "
+                                                     "'const' before its type");
                         }
                     }
                     requireUsedImports ();
@@ -412,12 +416,54 @@ namespace levain
             /** What does not change in a template with some types, and what to say about it. */
             std::vector<std::pair<const Symbol*, std::string>> m_unchanged;
 
+            /**
+             * Does something that has nothing to do with the function that is checked. So it does
+             * not see the variables of that, or whether this is in a contract.
+             */
+            template <class Action>
+            void
+            stepOut (Action action)
+            {
+                auto scopes = std::exchange (m_scopes, {});
+                auto present = std::exchange (m_present, {});
+                auto loops = std::exchange (m_loops, {});
+                auto bound = std::exchange (m_bound, {});
+                Symbol* own = m_class;
+                Symbol* function = std::exchange (m_function, nullptr);
+                int context = std::exchange (m_context, 0);
+                bool inEnsures = std::exchange (m_inEnsures, false);
+                bool inOld = std::exchange (m_inOld, false);
+                bool inInvariant = std::exchange (m_inInvariant, false);
+                bool inFinally = std::exchange (m_inFinally, false);
+                const Symbol* target = std::exchange (m_target, nullptr);
+                bool hasTarget = std::exchange (m_hasTarget, false);
+                action (); // it reports mistakes, and throws none
+                m_scopes = std::move (scopes);
+                m_present = std::move (present);
+                m_loops = std::move (loops);
+                m_bound = std::move (bound);
+                m_class = own;
+                m_function = function;
+                m_context = context;
+                m_inEnsures = inEnsures;
+                m_inOld = inOld;
+                m_inInvariant = inInvariant;
+                m_inFinally = inFinally;
+                m_target = target;
+                m_hasTarget = hasTarget;
+            }
+
             void
             takeStage (Symbol* symbol, Stage stage)
             {
+                stepOut ([&] { takeStageAlone (symbol, stage); });
+            }
+
+            void
+            takeStageAlone (Symbol* symbol, Stage stage)
+            {
                 Stage before = m_stage;
                 bool wereKnown = m_classesAreKnown;
-                Symbol* own = m_class;
                 std::size_t mistakes = m_program.diagnostics.size ();
                 m_stages[symbol] = stage;
                 m_stage = Stage (stage - 1);
@@ -452,7 +498,6 @@ namespace levain
                 }
                 m_stage = before;
                 m_classesAreKnown = wereKnown;
-                m_class = own;
                 if (m_program.diagnostics.size () != mistakes)
                 {
                     m_broken.insert (symbol);
@@ -481,6 +526,13 @@ namespace levain
                         break;
                     }
                     done.push_back (next);
+                    bool isBroken = m_broken.count (next) != 0 || m_broken.count (next->base) != 0;
+                    if (isBroken)
+                    {
+                        m_broken.insert (next);
+                        m_stages[next] = m_stage; // more about it would only be confusing
+                        continue;
+                    }
                     takeStage (next, Stage (m_stages[next] + 1));
                 }
                 if (m_program.diagnostics.size () != mistakes)
@@ -694,10 +746,12 @@ namespace levain
                     {
                         throw Mistake ();
                     }
+                    const_cast<Instance*> (known->instance)->addUse (use);
                     return known;
                 }
                 requireEnd (source, use);
-                Instance* instance = m_program.addInstance (Instance{source, types, nullptr, use});
+                Instance* instance =
+                    m_program.addInstance (Instance{source, types, nullptr, use, {use}});
                 Bindings bindings;
                 std::string name = source->name + "<";
                 const Node* parameter = getTemplate (source->node)->firstChild;
@@ -730,10 +784,12 @@ namespace levain
                 }
                 else
                 {
-                    Symbol* own = m_class;
-                    m_class = symbol->owner;
-                    attempt ([&] { resolveSignature (symbol); });
-                    m_class = own;
+                    stepOut (
+                        [&]
+                        {
+                            m_class = symbol->owner;
+                            attempt ([&] { resolveSignature (symbol); });
+                        });
                 }
                 if (m_program.diagnostics.size () != mistakes)
                 {
@@ -838,7 +894,7 @@ namespace levain
                          parameter = parameter->next, argument = argument->next)
                     {
                         const Node* pattern = parameter->firstChild->next;
-                        if (isFlexible (argument) == takesFlexible && !isEmptyArray (argument) &&
+                        if (isFlexible (argument) == takesFlexible && !saysNothing (argument) &&
                             isOpenFor (function->node, pattern, bindings))
                         {
                             bind (pattern, infer (valueOf (argument), nullptr), function->node,
@@ -866,7 +922,7 @@ namespace levain
             static bool
             isFlexible (const Node* node)
             {
-                if (node->kind == NodeKind::Number || isEmptyArray (node))
+                if (node->kind == NodeKind::Number || saysNothing (node))
                 {
                     return true;
                 }
@@ -890,15 +946,27 @@ namespace levain
                 return true;
             }
 
+            /** Whether a value says nothing about its type: null, or an array of nothing else. */
             static bool
-            isEmptyArray (const Node* node)
+            saysNothing (const Node* node)
             {
                 node = valueOf (node);
-                while (node->kind == NodeKind::Array && node->firstChild != nullptr)
+                if (node->kind == NodeKind::None)
                 {
-                    node = node->firstChild;
+                    return true;
                 }
-                return node->kind == NodeKind::Array;
+                if (node->kind != NodeKind::Array)
+                {
+                    return false;
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    if (!saysNothing (child))
+                    {
+                        return false;
+                    }
+                }
+                return true;
             }
 
             static bool
@@ -935,7 +1003,7 @@ namespace levain
             }
 
             /** Compares the type of a parameter with that of an argument, as far as they agree. */
-            static void
+            void
             bind (const Node* pattern, const Type* type, const Node* declaration,
                   Bindings& bindings)
             {
@@ -958,10 +1026,10 @@ namespace levain
                 }
                 else if (pattern->kind == NodeKind::TypeName && type->is (TypeKind::Class))
                 {
+                    const Symbol* source = findClass (pattern, pattern->lexeme.text);
                     const Symbol* symbol = type->symbol;
                     while (symbol != nullptr &&
-                           (symbol->instance == nullptr ||
-                            symbol->instance->source->node->lexeme.text != pattern->lexeme.text))
+                           (symbol->instance == nullptr || symbol->instance->source != source))
                     {
                         symbol = symbol->base;
                     }
@@ -2137,13 +2205,14 @@ namespace levain
                     {
                         continue;
                     }
-                    requireChangeLater (parameter,
-                                        parameter->name == "this"
-                                            ? "'" + function->name +
-                                                  "' does not change its object, so write "
-                                                  "'const' after the ')'"
-                                            : "nothing changes '" + parameter->name +
-                                                  "', so it has to be 'const'");
+                    requireChangeLater (
+                        parameter,
+                        parameter->name == "this"
+                            ? (function->node->instance != nullptr ? "this function"
+                                                                   : "'" + function->name + "'") +
+                                  " does not change its object, so write "
+                                  "'const' after the ')'"
+                            : "nothing changes '" + parameter->name + "', so it has to be 'const'");
                 }
                 for (const Symbol* local : m_locals)
                 {

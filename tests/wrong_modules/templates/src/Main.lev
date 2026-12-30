@@ -15,6 +15,18 @@ public class Main
         return secrets.items.length
     }
 
+    static Queue<Secret> makeHidden ()
+        never fails
+    {
+        return Queue<Secret>.of (Secret (id: 1))
+    }
+
+    public static const int64 look (const int64 value)
+        requires Main.makeHidden ().size () > value
+    {
+        return value
+    }
+
     static void main ()
     {
         print (Main.count (Queue<Secret>.of (Secret (id: 1))))

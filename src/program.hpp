@@ -132,6 +132,9 @@ namespace levain
         std::vector<const Type*> types;
         Symbol* symbol = nullptr;  // the class or function that it is
         const Node* use = nullptr; // where it was needed first
+        std::vector<const Node*> uses; // one for each module and each template that needs it
+
+        void addUse (const Node* node);
 
         /** Whether a class or an enum is one of the types, or a part of them. */
         bool has (const Symbol* symbol) const;

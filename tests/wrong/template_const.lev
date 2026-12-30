@@ -25,6 +25,11 @@ class Cell
     T changed
     T same
 
+    const int64 count ()
+    {
+        return 1
+    }
+
     void set (const T value)
     {
         T local = copy (value)

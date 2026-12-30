@@ -1,0 +1,9 @@
+/// Looks at a field that only some classes have, and that can be private to their module.
+public class Peek
+{
+    template <T>
+    public static const int64 getSecret (const T item)
+    {
+        return item.secret
+    }
+}

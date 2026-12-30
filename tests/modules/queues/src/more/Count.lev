@@ -1,0 +1,10 @@
+import lists:Queue as Line
+
+class Count
+{
+    template <T>
+    static const int64 count (const Line<T> line, const T[] others)
+    {
+        return line.size () + others.length
+    }
+}

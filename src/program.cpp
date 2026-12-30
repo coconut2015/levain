@@ -59,6 +59,20 @@ namespace levain
                             [&] (const Type* type) { return hasClass (type, symbol); });
     }
 
+    void
+    Instance::addUse (const Node* node)
+    {
+        for (const Node* other : uses)
+        {
+            if (other->instance == node->instance &&
+                other->tree->getModule () == node->tree->getModule ())
+            {
+                return;
+            }
+        }
+        uses.push_back (node);
+    }
+
     Instance*
     Program::addInstance (Instance instance)
     {

@@ -1,0 +1,18 @@
+// a constant does not see the variables of the function that needs its class first
+template <T>
+class Box
+{
+    static const int64 SIZE = local
+
+    const T value
+}
+
+class Main
+{
+    static void main ()
+    {
+        const int64 local = 5
+        const Box<int64> box = Box<int64> (1)
+        print (box.value, local)
+    }
+}

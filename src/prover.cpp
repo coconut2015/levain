@@ -515,7 +515,7 @@ namespace levain
             {
                 // the variable of a singleton has the name 'Global.getGlobal ()'
                 std::string term =
-                    getId (name.substr (0, name.find (' '))) + "!" + std::to_string (++m_unique);
+                    getId (name.substr (0, name.find (" ("))) + "!" + std::to_string (++m_unique);
                 m_declarations += "(declare-const " + term + " " + sort + ")\n";
                 return term;
             }
