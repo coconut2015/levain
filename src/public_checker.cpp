@@ -140,9 +140,61 @@ namespace levain
                 return "";
             }
 
+            /** The class or enum that a type is made of, or nothing. */
+            static const Symbol*
+            getClass (const Type* type)
+            {
+                while (type != nullptr &&
+                       (type->is (TypeKind::Slice) || type->is (TypeKind::Optional)))
+                {
+                    type = type->element;
+                }
+                return type == nullptr ? nullptr : type->symbol;
+            }
+
+            /**
+             * A class that a node uses without naming it, of a module that its own one does not
+             * depend on. Or nothing.
+             */
+            const Symbol*
+            findUnknown (const Node* node) const
+            {
+                std::string module = node->tree->getModule ();
+                auto isUnknown = [&] (const Symbol* symbol)
+                {
+                    return symbol != nullptr &&
+                           !m_program.canUse (module, symbol->node->tree->getModule ());
+                };
+                const Symbol* symbol = getClass (node->type);
+                if (isUnknown (symbol))
+                {
+                    return symbol;
+                }
+                const Symbol* used = getUsed (node);
+                if (used != nullptr && used->kind == SymbolKind::Function)
+                {
+                    for (const Symbol* parameter : used->parameters)
+                    {
+                        symbol = getClass (parameter->type);
+                        if (isUnknown (symbol))
+                        {
+                            return symbol;
+                        }
+                    }
+                }
+                return nullptr;
+            }
+
             void
             checkUses (const Node* node)
             {
+                if (const Symbol* symbol = findUnknown (node))
+                {
+                    report (node, "this uses '" + symbol->name + "', and '" +
+                                      node->tree->getModule () + "' does not depend on '" +
+                                      symbol->node->tree->getModule () + "'");
+                    return;
+                }
                 const Symbol* used = getUsed (node);
                 if (used != nullptr && used->node->tree->getModule () != node->tree->getModule ())
                 {
@@ -236,6 +288,13 @@ namespace levain
                     report (node, secret + ", and this contract is");
                     return;
                 }
+                // also a type that is not written, as that of 'Kind.fromNumber (1)'
+                const Symbol* symbol = getClass (node->type);
+                if (symbol != nullptr && !symbol->node->isPublic)
+                {
+                    report (node, "'" + symbol->name + "' is not public, and this contract is");
+                    return;
+                }
                 if (node->declaredType != nullptr && node->declaredType->type != nullptr)
                 {
                     requirePublicType (node->declaredType, node->declaredType->type);
@@ -249,13 +308,10 @@ namespace levain
             void
             requirePublicType (const Node* node, const Type* type)
             {
-                while (type->is (TypeKind::Slice) || type->is (TypeKind::Optional))
+                const Symbol* symbol = getClass (type);
+                if (symbol != nullptr && !symbol->node->isPublic)
                 {
-                    type = type->element;
-                }
-                if (type->symbol != nullptr && !type->symbol->node->isPublic)
-                {
-                    report (node, "this is public, and '" + type->name + "' is not");
+                    report (node, "this is public, and '" + symbol->name + "' is not");
                 }
             }
         };

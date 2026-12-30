@@ -13,3 +13,4 @@ same = { path = "../../dependencies/money" }
 remote = { git = "https://example.com/table", commit = "5a8" }
 compiled = { library = "rates.so" }
 newest = { path = "../newest", version = "1" }
+through = { path = "missing/../../../dependencies/logging" }

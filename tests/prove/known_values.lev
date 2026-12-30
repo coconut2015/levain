@@ -60,6 +60,41 @@ class Box
 
 class KnownValues
 {
+    static const int64 TOO_LARGE = 9223372036854775807 + 1
+
+    /// Not known, since the constant itself faults.
+    static const int64 tooLarge ()
+    {
+        return KnownValues.TOO_LARGE
+    }
+
+    static void needTooLarge ()
+        requires KnownValues.tooLarge () == 0
+    {
+    }
+
+    static void callTooLarge ()
+    {
+        KnownValues.needTooLarge ()
+    }
+
+    /// Not known, since it is only right for some arguments.
+    static const int64 positive (const int64 value)
+        requires value > 0
+    {
+        return value
+    }
+
+    static void needZero (const int64 value)
+        requires KnownValues.positive (value) == 0
+    {
+    }
+
+    static void callZero ()
+    {
+        KnownValues.needZero (0)
+    }
+
     static const bool isLarge (const Box box)
         ensures result == (box.size > 10 and box.size != 20)
     {

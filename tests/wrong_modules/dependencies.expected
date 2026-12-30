@@ -10,3 +10,4 @@ module.toml:7:1: error: there is no other/missing/module.toml
 other/money/module.toml:1:1: error: there is another module named 'money' in ../../dependencies/money
 module.toml:6:1: error: this module is named 'cash', and not 'money'
 module.toml:12:1: error: this module is named 'money', and not 'same'
+module.toml:16:1: error: there is no missing/../../../dependencies/logging/module.toml

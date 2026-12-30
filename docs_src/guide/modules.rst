@@ -56,6 +56,8 @@ The module file names the modules that a module uses, and where they are:
 
 - The name is the one that the other module has in its own file.
 - **A module can only import from those that it names itself**, not from those that they use.
+  If a function of ``bank`` takes or returns a class of ``money``, whoever calls it has to depend on
+  ``money`` too.
 - Modules cannot depend on each other in a circle, and two modules in a program cannot have the
   same name.
 - ``levain check`` checks the other modules too. Only the ``main`` of the module that you are in
@@ -81,7 +83,7 @@ and constant. Everything else can be used in the whole module, and nowhere else.
 
 Inside its module, the prover knows what a function returns if it does nothing else and that is
 simple, such as a field or a comparison. So it knows that ``total ()`` is ``this.coins`` when it
-proves ``put``. Other modules only know the contracts.
+proves ``put``. This is not so for a function with ``requires``. Other modules only know the contracts.
 
 Messages have the full name, as in ``shop:prices/Discount.apply``, and a fault says in which file
 it is.

@@ -292,8 +292,8 @@ namespace levain
                 }
                 Diagnostic message{m_file.string (), std::max (1, int (place.line)),
                                    std::max (1, int (place.column)), ""};
-                m_module.dependencies.push_back (Dependency{
-                    name, (m_module.directory / directory).lexically_normal (), message});
+                m_module.dependencies.push_back (
+                    Dependency{name, m_module.directory / directory, message});
             }
 
             void
@@ -577,12 +577,16 @@ namespace levain
                 m_way.pop_back ();
                 if (!module.name.empty ())
                 {
-                    auto [other, isNew] = m_places.emplace (module.name, place);
+                    auto [other, isNew] = m_places.emplace (toLower (module.name), place);
                     if (!isNew)
                     {
+                        const std::string& name = m_names[other->second];
                         report (Diagnostic{file.string (), 1, 1, ""},
-                                "there is another module named '" + module.name + "' in " +
-                                    shorten (other->second).string ());
+                                "there is another module named '" + name + "' in " +
+                                    shorten (other->second).string () +
+                                    (name == module.name
+                                         ? ""
+                                         : ", and names cannot differ only in capitals"));
                     }
                 }
                 m_modules.push_back (std::move (module));
@@ -599,7 +603,7 @@ namespace levain
             std::vector<Diagnostic>& m_diagnostics;
             std::vector<Module> m_modules;
             std::map<fs::path, std::string> m_names; // of the modules that are read, by their place
-            std::map<std::string, fs::path> m_places;
+            std::map<std::string, fs::path> m_places; // by their names in small letters
             std::vector<fs::path> m_way; // from the first module to the one that is read now
 
             void
@@ -612,6 +616,7 @@ namespace levain
             void
             readDependency (const Dependency& dependency)
             {
+                // the path is used as it is written, since '..' after a link goes somewhere else
                 fs::path file = dependency.directory / MODULE_FILE;
                 if (!fs::is_regular_file (file))
                 {
@@ -632,7 +637,8 @@ namespace levain
                     return;
                 }
                 auto found = m_names.find (place);
-                std::string name = found != m_names.end () ? found->second : read (file);
+                std::string name =
+                    found != m_names.end () ? found->second : read (shorten (place) / MODULE_FILE);
                 if (!name.empty () && name != dependency.name)
                 {
                     report (dependency.place, "this module is named '" + name + "', and not '" +

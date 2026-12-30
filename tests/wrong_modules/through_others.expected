@@ -1,0 +1,3 @@
+src/Main.lev:9:21: error: this uses 'money:Pair', and 'app' does not depend on 'money'
+src/Main.lev:10:21: error: this uses 'money:Pair', and 'app' does not depend on 'money'
+src/Main.lev:15:21: error: this uses 'money:Pair', and 'app' does not depend on 'money'

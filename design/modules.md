@@ -248,7 +248,8 @@ The compiler also works out facts that nobody wrote:
 | About what changes | only `account.balance`, so `account.id` is the same after a call |
 
 One is implemented: what a function returns, if it does nothing else and only looks at fields, constants and
-comparisons. Nothing in that can fault, so it holds wherever the function is called. `levain facts` shows it.
+comparisons. Nothing in that can fault, and a function with `requires` is left out, so it holds wherever the
+function is called. `levain facts` shows it.
 
 They are proved like a written contract, and left out when that does not work. One that names something
 private stays inside the module. They say what a function does, not what it should do, so `ensures`

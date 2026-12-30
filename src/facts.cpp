@@ -783,8 +783,10 @@ namespace levain
             {
                 case NodeKind::Name:
                     return symbol != nullptr && symbol->maker == nullptr &&
-                           (symbol->isParameter || symbol->kind == SymbolKind::Constant ||
-                            symbol->kind == SymbolKind::EnumValue);
+                           (symbol->isParameter || symbol->kind == SymbolKind::EnumValue ||
+                            // making the constant could fault too
+                            (symbol->kind == SymbolKind::Constant &&
+                             isSimple (symbol->node->lastChild)));
                 case NodeKind::Number:
                 case NodeKind::String:
                 case NodeKind::True:
@@ -820,19 +822,38 @@ namespace levain
             return true;
         }
 
-        /** The value that a function returns if it does nothing else, and that is simple. */
+        bool
+        hasRequires (const Symbol* function)
+        {
+            const Node* contracts = function->node->firstChild->next->next->next;
+            for (const Node* node = contracts->firstChild; node != nullptr; node = node->next)
+            {
+                if (node->kind == NodeKind::Requires)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /**
+         * The value that a function returns if it does nothing else, and that is simple. With a
+         * 'requires' it only returns something for some arguments, so nothing is said about it.
+         */
         const Node*
         findValue (const Symbol* function)
         {
             const Node* statement = getBody (function)->firstChild;
             if (statement == nullptr || statement->next != nullptr ||
                 statement->kind != NodeKind::Return || statement->firstChild == nullptr ||
-                function->handsOut () || function->isSingleton)
+                function->handsOut () || function->isSingleton || hasRequires (function))
             {
                 return nullptr;
             }
             const Node* value = statement->firstChild;
-            return value->type == function->type && isSimple (value) ? value : nullptr;
+            return value->type == function->type && isSimple (value) && !looksAround (value)
+                       ? value
+                       : nullptr;
         }
 
         bool

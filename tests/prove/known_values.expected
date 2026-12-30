@@ -1,8 +1,12 @@
 known_values.lev:29:26: note: not proved: the result of '+' fits into int64
 known_values.lev:55:9: note: not proved: this 'ensures' holds
-known_values.lev:71:9: note: not proved: this 'ensures' holds
-known_values.lev:85:9: note: not proved: this 'ensures' holds
-known_values.lev:93:9: note: not proved: this 'ensures' holds
-known_values.lev:100:9: note: not proved: this 'ensures' holds
-known_values.lev:106:37: note: not proved: the result of '+' fits into int64
-known_values.lev: proved 15 of 22 checks; the program makes the other 7 when it runs
+known_values.lev:63:56: note: not proved: the result of '+' fits into int64
+known_values.lev:78:21: note: not proved: 'KnownValues.needTooLarge' requires KnownValues.tooLarge () == 0
+known_values.lev:89:30: note: not proved: 'KnownValues.positive' requires value > 0
+known_values.lev:95:21: note: not proved: 'KnownValues.needZero' requires KnownValues.positive (value) == 0
+known_values.lev:106:9: note: not proved: this 'ensures' holds
+known_values.lev:120:9: note: not proved: this 'ensures' holds
+known_values.lev:128:9: note: not proved: this 'ensures' holds
+known_values.lev:135:9: note: not proved: this 'ensures' holds
+known_values.lev:141:37: note: not proved: the result of '+' fits into int64
+known_values.lev: proved 15 of 26 checks; the program makes the other 11 when it runs

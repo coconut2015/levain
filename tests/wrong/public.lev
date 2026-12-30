@@ -14,6 +14,11 @@ class Part
     }
 }
 
+enum Number : int64
+{
+    ONE = 1
+}
+
 enum Kind
 {
     ONE
@@ -43,6 +48,7 @@ public class Public
         ensures this.secret () > old (this.secret ())
         ensures Kind.ONE == Kind.ONE
         ensures Part (size: amount).size > 0
+        requires Number.fromNumber (amount) != null
     {
         this.coins += amount
     }

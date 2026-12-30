@@ -1,0 +1,6 @@
+name = "app"
+version = "0.1.0"
+
+[dependencies]
+priceList = { path = "other/first" }
+pricelist = { path = "other/second" }
