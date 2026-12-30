@@ -40,7 +40,8 @@ namespace levain
         Slice,
         Optional,
         Range,
-        None, // of the value null, before it is known what is missing
+        None,     // of the value null, before it is known what is missing
+        Constant, // no type, but a value in the place of one, as in Grid<int64, 8>
     };
 
     /** A type. Each type exists once, so types are compared by their addresses. */
@@ -51,8 +52,9 @@ namespace levain
         int bits = 0;
         bool isSigned = false;
         bool isCapped = false;         // of a slice: a T[max], which never gets longer than that
-        const Type* element = nullptr; // of a slice, an optional or a range; the numbers of an enum
-        Symbol* symbol = nullptr;      // of a class or an enum
+        // of a slice, an optional, a range or a constant; the numbers of an enum
+        const Type* element = nullptr;
+        Symbol* symbol = nullptr; // of a class, an enum or a constant
 
         bool
         is (TypeKind other) const
@@ -385,6 +387,17 @@ namespace levain
         const Type* getBasicType (std::string_view name);
         const Type* getSlice (const Type* element);
         const Type* getCapped (const Type* element);
+
+        /**
+         * A constant that a template gets.
+         *
+         * @param   value
+         *          what it is as text: a number, 'true', or the name of a value of an enum
+         * @param   use
+         *          the node that needs it
+         */
+        const Type* getConstant (const Type* type, const std::string& value,
+                                 const Symbol* enumValue, const Node* use);
         const Type* getOptional (const Type* element);
         const Type* getRange (const Type* element);
 

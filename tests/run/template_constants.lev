@@ -1,0 +1,107 @@
+enum Color
+{
+    RED
+    BLUE
+}
+
+class Limits
+{
+    static const int64 ROWS = 2
+    static const int64 CELLS = Limits.ROWS * 3 + 1
+}
+
+/// Keeps the last numbers that it gets, and forgets those before.
+template <T, const int64 SIZE>
+class Ring
+{
+    static const int64 LAST = SIZE - 1
+
+    T[] items
+    int64 next
+
+    static Ring<T, SIZE> make (const T first)
+    {
+        return Ring<T, SIZE> (items: array (SIZE, copy (first)), next: 0)
+    }
+
+    void add (const T item)
+        requires this.items.length == SIZE and this.next >= 0 and this.next < SIZE
+        ensures this.items.length == SIZE and this.next >= 0 and this.next < SIZE
+    {
+        this.items[this.next] = copy (item)
+        this.next = this.next == Ring<T, SIZE>.LAST ? 0 : this.next + 1
+    }
+}
+
+template <const Color COLOR, const bool IS_ON, const int8 STEP>
+class Lamp
+{
+    const int64 id
+
+    const String getName () const
+    {
+        if (not IS_ON)
+        {
+            return "off"
+        }
+        switch (COLOR)
+        {
+            case Color.RED:
+                return "red"
+            case Color.BLUE:
+                return "blue"
+        }
+    }
+
+    const int8 getStep () const
+        ensures result == STEP
+    {
+        return STEP
+    }
+}
+
+template <const int64 SIZE>
+class Holder
+{
+    const Ring<Lamp<Color.RED, true, -128>, SIZE> lamps
+}
+
+class Main
+{
+    static const int64 TWO = 2
+
+    template <T, const int64 SIZE>
+    static const int64 countSpace (const Ring<T, SIZE> ring, const int64 used)
+    {
+        return SIZE - used + ring.items.length - ring.items.length
+    }
+
+    template <const int8 STEP, const Color COLOR>
+    static const int8 getStep (const Lamp<COLOR, true, STEP> lamp)
+    {
+        return lamp.getStep ()
+    }
+
+    static void main ()
+    {
+        Ring<int64, 3> ring = copy (Ring<int64, 3>.make (0))
+        for (int64 i = 0; i < 5; ++i)
+        {
+            if (ring.items.length == 3 and ring.next >= 0 and ring.next < 3)
+            {
+                ring.add (i)
+            }
+        }
+        print (ring.items[0], ring.items[1], ring.items[2], Ring<int64, 3>.LAST)
+        print (Main.countSpace (ring, used: 1))
+        const Ring<String, TWO> texts = Ring<String, TWO>.make ("a")
+        const Ring<String, 2> same = texts
+        print (same.items.length, Ring<int8, Limits.CELLS>.LAST)
+        const Lamp<Color.BLUE, true, -128> blue = Lamp<Color.BLUE, true, -128> (id: 1)
+        const Lamp<Color.RED, false, 0x7f> off = Lamp<Color.RED, false, 0x7f> (id: 1)
+        print (blue.getName (), off.getName (), off.getStep (), Main.getStep (blue))
+        const Holder<2> holder = Holder<2> (lamps: Ring<Lamp<Color.RED, true, -128>, 2>.make (
+            Lamp<Color.RED, true, -128> (id: 5)))
+        print (holder.lamps.items[1].getName (), holder.lamps.items[1].id)
+    }
+}

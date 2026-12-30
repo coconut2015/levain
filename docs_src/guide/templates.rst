@@ -30,6 +30,27 @@ code, so a template is as fast as code that is written for the type.
   since nobody says with which types these would run. An error is no template
   yet, and neither is an ``enum``.
 
+Constants
+---------
+
+A template can also leave a value open, which is known when compiling:
+
+.. literalinclude:: ../../tests/docs/templates.lev
+   :start-after: // [constant]
+   :end-before: // [constant end]
+
+.. literalinclude:: ../../tests/docs/templates.lev
+   :start-after: // [block]
+   :end-before: // [block end]
+   :dedent: 8
+
+- It is an integer, a ``bool`` or the value of an ``enum``. Within the template it is a constant like any other.
+- **Each value makes a type of its own**, so a ``Block<String, 4>`` is no ``Block<String, 5>``. Each is proved by
+  itself, so the compiler knows here that the last element exists.
+- The argument is a literal or the name of a constant, as in ``Block<String, Limits.SIZE>``. For ``SIZE + 1``, make a
+  constant first. The compiler can compute numbers with ``+``, ``-``, ``*``, ``/`` and ``%``.
+- For a function it follows from the arguments too, as in ``const Block<T, SIZE> block``.
+
 What is checked
 ---------------
 

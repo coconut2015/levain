@@ -1,0 +1,22 @@
+/// A number of values that is known when compiling.
+template <T, const int64 SIZE>
+public class Fixed
+{
+    const T[] values
+
+    public static Fixed<T, SIZE> make (const T value)
+    {
+        return Fixed<T, SIZE> (values: array (SIZE, copy (value)))
+    }
+
+    public const T at (const int64 index) const
+        requires index >= 0 and index < SIZE and index < this.getLength ()
+    {
+        return copy (this.values[index])
+    }
+
+    public const int64 getLength () const
+    {
+        return this.values.length
+    }
+}

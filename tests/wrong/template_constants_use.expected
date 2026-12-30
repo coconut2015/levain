@@ -1,0 +1,18 @@
+template_constants_use.lev:64:15: error: 'Box' takes 2 arguments, not 1
+template_constants_use.lev:65:19: error: 'T' of 'Box' is a type, and this is a value
+template_constants_use.lev:66:26: error: 128 does not fit into int8
+template_constants_use.lev:67:27: error: -129 does not fit into int8
+template_constants_use.lev:68:26: error: expected int8, but this is bool
+template_constants_use.lev:69:31: error: this constant does not fit into int8
+template_constants_use.lev:70:31: error: this constant divides by zero
+template_constants_use.lev:71:31: error: the compiler cannot compute this constant yet, only numbers with '+', '-', '*', '/' and '%'
+template_constants_use.lev:72:26: error: there is nothing named 'MISSING'
+template_constants_use.lev:73:25: error: the compiler cannot compute this constant yet, only numbers with '+', '-', '*', '/' and '%'
+template_constants_use.lev:74:20: error: expected bool, but this is int64
+template_constants_use.lev:75:27: error: 'Color' has no value named 'GREEN'
+template_constants_use.lev:76:38: error: expected Paint<Color.RED>, but this is Paint<Color.BLUE>
+template_constants_use.lev:35:25: error: a constant of a template is an integer, a bool or the value of an enum
+template_constants_use.lev:79:20: error: expected Box<int64, 3>, but this is Box<int64, 4>
+template_constants_use.lev:80:21: error: 'SIZE' of 'Main.getSize' is int64, and here it would be int8
+template_constants_use.lev:57:29: error: 'Box<int64, 3>' does not work: expected int64, but this is int8; convert it with 'int64 (...)' (template_constants_use.lev:19:16)
+template_constants_use.lev:78:15: error: 'Box<int64, 4>' does not work: expected int64, but this is int8; convert it with 'int64 (...)' (template_constants_use.lev:19:16)

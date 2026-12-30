@@ -1182,6 +1182,8 @@ public static T sum (const T[SIZE] values)
 - A parameter that is a type has a capital letter or a name such as `Key`. One that is a value is a
   constant, so it has two letters or more. `T1` would be a constant too, so two types are `First` and `Second`.
   The error for `T1` says so.
+- A constant is an integer, a `bool` or the value of an `enum`. Its argument is a literal or the name of a constant,
+  so `Block<T, SIZE + 1>` needs a constant for the sum. Otherwise `a > b` could end a list of types.
 - Types are written for classes, as in `Queue<int64>`. For a function they follow from its arguments.
 - **Each type is proved by itself.** What holds for `int64` may not hold for `float64`, where a value
   can be NaN, and overflow is not the same for `int8`.
@@ -1591,7 +1593,7 @@ has its own tables, so its parser has to show it again before any program is cha
 6. **Modules**, steps 3 to 8 of [modules.md](modules.md). A program in a single file can have several classes until
    then and after.
 7. **Inheritance** (done)
-8. **Templates** (done for types), then constants as their parameters, lambdas, interfaces, iterators with `text.chars ()`, and `Closeable`
+8. **Templates** (done for types and constants), then `T[SIZE]`, lambdas, interfaces, iterators with `text.chars ()`, and `Closeable`
 9. **Libraries**, steps 9 and 10 of [modules.md](modules.md), since they need the tables of virtual functions
 10. **Constants computed by the compiler, and `if const`**
 11. **Processing annotations**, with a design of its own, and the calculator as the test

@@ -1,0 +1,4 @@
+template <int64 SIZE>
+class Box
+{
+}

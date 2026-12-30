@@ -18,6 +18,27 @@ class Stack
 }
 // [class end]
 
+// [constant]
+template <T, const int64 SIZE>
+class Block
+{
+    const T[] values
+
+    static Block<T, SIZE> make (const T value)
+        requires SIZE > 0
+        ensures result.values.length == SIZE
+    {
+        return Block<T, SIZE> (values: array (SIZE, copy (value)))
+    }
+
+    const T getLast () const
+        requires this.values.length == SIZE and SIZE > 0
+    {
+        return copy (this.values[SIZE - 1])
+    }
+}
+// [constant end]
+
 class Lists
 {
     // [function]
@@ -46,5 +67,9 @@ class Main
         print (last)
         print (Lists.count (values: [1, 2, 1], value: 1))
         // [use end]
+        // [block]
+        const Block<String, 4> block = Block<String, 4>.make ("-")
+        print (block.getLast ())
+        // [block end]
     }
 }

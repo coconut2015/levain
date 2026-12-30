@@ -1,0 +1,4 @@
+template_constant_names.lev:15:24: error: there is already something named 'SIZE'
+template_constant_names.lev:18:17: error: there is no type named 'Bax'
+template_constant_names.lev:27:30: error: the constants of a function follow from its arguments, and no parameter has 'SIZE' in its type
+template_constant_names.lev:33:26: error: there is already something named 'LARGE'

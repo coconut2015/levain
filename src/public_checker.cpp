@@ -272,7 +272,8 @@ namespace levain
             getClass (const Type* type)
             {
                 while (type != nullptr &&
-                       (type->is (TypeKind::Slice) || type->is (TypeKind::Optional)))
+                       (type->is (TypeKind::Slice) || type->is (TypeKind::Optional) ||
+                        type->is (TypeKind::Constant)))
                 {
                     type = type->element;
                 }
