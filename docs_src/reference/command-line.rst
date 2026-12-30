@@ -94,5 +94,5 @@ Exit codes
 ``0`` is success and ``1`` a mistake in the program. ``2`` means that something else went
 wrong, such as a file that is missing, or for ``add`` and ``update`` a repository that cannot be reached. If a
 build cannot get a module, that is a mistake in the module file, so it is ``1``. ``run`` returns the exit code of the program,
-which is ``1`` after a fault. ``test`` returns ``1`` if a test failed or there is none,
+which is ``1`` after an error. ``test`` returns ``1`` if a test failed or there is none,
 and ``query`` if there is nothing with the name.

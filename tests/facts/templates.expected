@@ -6,7 +6,7 @@ Main.main
     changes nothing
     allocates memory
     prints
-    can stop with a fault: line 23, not proved: there is such an element
+    can stop with an error: line 23, not proved: there is such an element
 Queue<String>.add
     changes this.items
     keeps memory in this
@@ -18,7 +18,7 @@ Main.first<String>
     changes nothing
     result refers to nothing else
     allocates memory
-    can stop with a fault: line 23, not proved: there is such an element
+    can stop with an error: line 23, not proved: there is such an element
 Main.first<int64>
     changes nothing
-    can stop with a fault: line 23, not proved: there is such an element
+    can stop with an error: line 23, not proved: there is such an element

@@ -1,0 +1,3 @@
+required_errors.lev:18:15: error: 'RequiredErrors.wrong' could stop with an error: line 20, not proved: 'RequiredErrors.half' requires value % 2 == 0
+required_errors.lev:24:15: error: 'RequiredErrors.through' could stop with an error: line 20, not proved: 'RequiredErrors.half' requires value % 2 == 0
+required_errors.lev:32:15: error: 'RequiredErrors.first' could stop with an error: line 31, not proved: there is such an element

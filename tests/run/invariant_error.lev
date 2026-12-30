@@ -1,0 +1,12 @@
+class InvariantError
+{
+    static void main ()
+    {
+        int64 i = 0
+        while (i < 10)
+            invariant i != 4
+        {
+            ++i
+        }
+    }
+}

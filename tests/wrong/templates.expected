@@ -1,4 +1,4 @@
-templates.lev:54:1: error: a template for errors is not supported yet
+templates.lev:54:1: error: a template for exceptions is not supported yet
 templates.lev:12:11: error: there is already something named 'Account'
 templates.lev:18:14: error: there is already something named 'T'
 templates.lev:27:11: error: there is no type named 'Missing'

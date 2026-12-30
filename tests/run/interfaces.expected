@@ -5,5 +5,5 @@ b
 3
 4
 25
-interfaces.lev:10: fault: this does not hold: requires this.hasNext ()
+interfaces.lev:10: error: this does not hold: requires this.hasNext ()
 exit code 1

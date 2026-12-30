@@ -36,8 +36,8 @@ Nothing is converted silently:
    const int64 total = int64 (count)
    const int8 small = int8.truncate (count)
 
-``int8 (count)`` is a *fault* if the number does not fit, and so is any result that
-is too large. A fault stops the program with a message. ``int8.truncate`` keeps the
+``int8 (count)`` is an *error* if the number does not fit, and so is any result that
+is too large. An error stops the program with a message. ``int8.truncate`` keeps the
 lowest bits instead, and ``int8.wrappingAdd (a, b)``, ``wrappingSub`` and
 ``wrappingMul`` wrap around. ``int8.saturatingAdd (a, b)``, ``saturatingSub`` and
 ``saturatingMul`` stop at the highest and the lowest value, so 100 + 100 is 127.
@@ -59,7 +59,7 @@ Characters
 A ``char`` is written with single quotes. ``'\n'``, ``'\t'``, ``'\''`` and ``'\\'`` need a backslash, and
 ``'\u{e9}'`` is the character with that number, an ``é``.
 
-- **It is not a number.** ``uint32 (c)`` is its number, and ``char (x)`` is the character with a number. That is a fault
+- **It is not a number.** ``uint32 (c)`` is its number, and ``char (x)`` is the character with a number. That is an error
   if there is none, as for the halves of a pair in UTF-16.
 - ``==`` and ``!=`` compare two of them, and ``switch`` works too. ``<`` is only for numbers, as in
   ``uint32 (left) < uint32 (right)``.
@@ -78,9 +78,9 @@ The result has the type of ``a``, and ``n`` can be any integer:
    :end-before: // [bucket end]
    :dedent: 4
 
-- **Only these operators drop bits.** ``x << 63`` is no fault, but ``x + 1`` is one if it does
+- **Only these operators drop bits.** ``x << 63`` is no error, but ``x + 1`` is one if it does
   not fit.
-- Shifting by a negative number, or by all the bits of the type or more, is a fault.
+- Shifting by a negative number, or by all the bits of the type or more, is an error.
 - ``>>`` keeps the sign, so it rounds down: ``-7 >> 1`` is -4, and ``-7 / 2`` is -3.
 - Next to other operators they need parentheses, as in ``(a & b) == 0``.
 - The prover knows the result of a shift by a number, such as ``x >> 3``, and of ``&`` with a

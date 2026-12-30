@@ -1,0 +1,38 @@
+@exception
+class Broken
+{
+    const int64 code
+}
+
+class FinallyErrorOnException
+{
+    static void work (const int64[] values)
+    {
+        try
+        {
+            throw Broken (1)
+        }
+        finally
+        {
+            print ("cleanup", values.length)
+            print (values[3])
+        }
+    }
+
+    static void main ()
+    {
+        try
+        {
+            FinallyErrorOnException.work ([1, 2])
+        }
+        catch (const Broken problem)
+        {
+            print ("an error is not caught", problem.code)
+        }
+        finally
+        {
+            print ("outer")
+        }
+        print ("never here")
+    }
+}

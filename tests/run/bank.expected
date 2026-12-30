@@ -3,5 +3,5 @@ Bob 35
 1 0
 2 105
 70
-bank.lev:41: fault: the same element is changed through two parameters
+bank.lev:41: error: the same element is changed through two parameters
 exit code 1

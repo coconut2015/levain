@@ -6,7 +6,7 @@ class Shape
     int64[] marks
 
     virtual void add (const int64 mark)
-        never fails
+        never throws
         ensures this.marks.length == old (this.marks.length) + 1
     {
         this.marks.append (mark)

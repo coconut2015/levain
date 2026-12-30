@@ -1,0 +1,11 @@
+/// Going over the cap, or outside of the array, is an error.
+class Error
+{
+    static void main ()
+    {
+        int64[max] values = array (max: 1)
+        values.append (1)
+        values.append (2)
+        print (values.length)
+    }
+}

@@ -2,21 +2,21 @@
 interface Shape
 {
     const int64 getArea () const
-        never fails
+        never throws
         ensures result >= 0
 
     const String getName () const
-        never fails
+        never throws
 
     void grow (const int64 by)
         requires by > 0 and by < 1000
-        never fails
+        never throws
 }
 
 interface Solid : Shape
 {
     const int64 getVolume () const
-        never fails
+        never throws
 }
 
 interface Marker
@@ -51,13 +51,13 @@ class Widget
     const String label
 
     virtual const String getName () const
-        never fails
+        never throws
     {
         return this.label
     }
 
     virtual const int64 getWidth () const
-        never fails
+        never throws
     {
         return 1
     }

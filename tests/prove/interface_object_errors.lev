@@ -1,0 +1,52 @@
+/// Whoever calls through an interface only knows 'never errors' if the interface says it.
+interface Sized
+{
+    const int64 getSize () const
+        never throws
+
+    const int64 getSafe () const
+        never throws
+        never errors
+}
+
+class Box : Sized
+{
+    const int64 size
+
+    const int64 getSize () const
+    {
+        return this.size
+    }
+
+    const int64 getSafe () const
+    {
+        return 1
+    }
+}
+
+class Main
+{
+    static const int64 measure (const Sized sized)
+        never errors
+    {
+        return sized.getSafe ()
+    }
+
+    static const int64 guess (const Sized sized)
+        never errors
+    {
+        return sized.getSize ()
+    }
+
+    static const int64 direct (const Box box)
+        never errors
+    {
+        return box.getSize ()
+    }
+
+    static void main ()
+    {
+        const Box box = Box (1)
+        print (Main.measure (box), Main.guess (box), Main.direct (box))
+    }
+}

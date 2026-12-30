@@ -3,16 +3,16 @@ class Node
     int64 value
 
     virtual const String describe () const
-        never fails
+        never throws
     {
         return "node"
     }
 
     virtual const int64[]& getNumbers () const = 0
-        never fails
+        never throws
 
     virtual Node renew (const int64 by) const
-        never fails
+        never throws
     {
         return Leaf (value: this.value + by, few: [])
     }

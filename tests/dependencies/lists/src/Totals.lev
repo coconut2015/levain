@@ -6,7 +6,7 @@ public class Totals
     const Ranked[] values
 
     public static const int64 sum (const Ranked[] values)
-        never fails
+        never throws
     {
         int64 total = 0
         for (const Ranked value in values)
@@ -27,7 +27,7 @@ public class Totals
     }
 
     public const int64 getSum () const
-        never fails
+        never throws
     {
         return Totals.sum (this.values)
     }

@@ -1,5 +1,5 @@
 // A function that hands out a part that can change does nothing else.
-@error
+@exception
 class Missing
 {
     const int64 index
@@ -20,7 +20,7 @@ class Bank
     {
         if (this.uses == 0)
         {
-            fail Missing (0)
+            throw Missing (0)
         }
         return &this.counts
     }

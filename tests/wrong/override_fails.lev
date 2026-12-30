@@ -4,7 +4,7 @@ class Shape
 
     virtual const int64 getArea () const
         requires this.width > 0
-        never fails
+        never throws
     {
         return this.width
     }
@@ -20,7 +20,7 @@ class Shape
     }
 }
 
-@error
+@exception
 class Bad
 {
     const int64 code
@@ -30,7 +30,7 @@ class Square : Shape
 {
     override const int64 getArea () const
     {
-        fail Bad (code: 1)
+        throw Bad (code: 1)
     }
 }
 

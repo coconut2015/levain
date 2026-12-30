@@ -4,7 +4,7 @@ public interface Ranked
     /// The lower, the earlier.
     const int64 getRank () const
         ensures result >= 0
-        never fails
+        never throws
 
     void moveTo (const int64 rank)
         requires rank >= 0

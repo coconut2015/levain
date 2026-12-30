@@ -10,7 +10,7 @@ class Checks
 
     static void right (const int64 x)
         requires x > 3
-        never faults
+        never errors
     {
         check (x > 2)
     }
@@ -22,7 +22,7 @@ class Checks
         check (x > 4)
     }
 
-    /// The first one always faults, so nothing is said about the second.
+    /// The first one always errors, so nothing is said about the second.
     static void stops ()
     {
         check (false)

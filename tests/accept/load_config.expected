@@ -10,8 +10,8 @@ File
       Result
         TypeName Config
       Contracts
-        FailsOnly
-          TypeName IoError
+        ThrowsOnly
+          TypeName IoException
       Block
         Let file const
           TypeName File
@@ -32,14 +32,14 @@ File
                 Member parseConfig
                   TypeName LoadConfig
                 Name text
-          Catch error
-            TypeName ParseError
+          Catch exception
+            TypeName ParseException
             Block
               CallStatement
                 Call
                   Member logWarning
                     TypeName LoadConfig
-                  Name error
+                  Name exception
               Return
                 Call
                   Member defaultConfig
@@ -56,7 +56,7 @@ File
       Parameters
       Result
       Contracts
-        Never fails
+        Never throws
         Never modifies
           Name shared
       Block

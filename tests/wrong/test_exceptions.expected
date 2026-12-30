@@ -1,0 +1,2 @@
+test_exceptions.lev:8:20: error: 'Plain' is not an exception; mark the class '@exception'
+test_exceptions.lev:13:20: error: there is no type named 'Missing'

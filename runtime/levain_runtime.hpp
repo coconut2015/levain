@@ -68,19 +68,19 @@ namespace lv
     };
 
     ////////////////////////////////////////////////////////////////////////////
-    // Faults
+    // Errors
     ////////////////////////////////////////////////////////////////////////////
 
-    /** Unwinds the task after a fault. No Levain code can catch it. */
+    /** Unwinds the task after an error. No Levain code can catch it. */
     struct Unwind
     {
     };
 
     [[noreturn]] inline void
-    fault (Place line, const char* message, const char* detail = nullptr)
+    error (Place line, const char* message, const char* detail = nullptr)
     {
         std::fflush (stdout);
-        std::fprintf (stderr, "%s:%d: fault: %s", line.getFile (), line.line, message);
+        std::fprintf (stderr, "%s:%d: error: %s", line.getFile (), line.line, message);
         if (detail != nullptr)
         {
             std::fprintf (stderr, ": %s", detail);
@@ -94,26 +94,26 @@ namespace lv
     {
         if (!condition)
         {
-            fault (line, "this does not hold", contract);
+            error (line, "this does not hold", contract);
         }
     }
 
-    /** Unwinds a test after the error that it has to end with. */
-    struct ExpectedError : Unwind
+    /** Unwinds a test after the exception that it has to end with. */
+    struct ExpectedException : Unwind
     {
     };
 
-    /** Unwinds the task after an error that nobody catches. */
-    struct UncaughtError : Unwind
+    /** Unwinds the task after an exception that nobody catches. */
+    struct UncaughtException : Unwind
     {
     };
 
     [[noreturn]] inline void
-    uncaught (const char* error, Place place, const char* function)
+    uncaught (const char* exception, Place place, const char* function)
     {
         std::fflush (stdout);
-        std::fprintf (stderr, "%s: '%s' failed with '%s'\n", place.getFile (), function, error);
-        throw UncaughtError ();
+        std::fprintf (stderr, "%s: '%s' threw '%s'\n", place.getFile (), function, exception);
+        throw UncaughtException ();
     }
 
     ////////////////////////////////////////////////////////////////////////////
@@ -201,7 +201,7 @@ namespace lv
             s_first = &closer;
         }
 
-        /** Whether all of them were closed without a fault. */
+        /** Whether all of them were closed without an error. */
         static bool closeAll ();
 
     private:
@@ -305,7 +305,7 @@ namespace lv
     [[noreturn]] inline void
     outOfMemory (Context& context, Place line)
     {
-        fault (line, context.getFootprintLimit () != 0 ? "the context reached its limit"
+        error (line, context.getFootprintLimit () != 0 ? "the context reached its limit"
                                                        : "out of memory");
     }
 
@@ -351,7 +351,7 @@ namespace lv
         std::int64_t most = std::numeric_limits<std::int64_t>::max () - sizeof (Header);
         if (count > most / std::int64_t (sizeof (T)))
         {
-            fault (line, "out of memory");
+            error (line, "out of memory");
         }
         std::size_t size = sizeof (Header) + std::size_t (count) * sizeof (T);
 #ifdef LEVAIN_CHECK_FREED
@@ -686,7 +686,7 @@ namespace lv
         {
             if (m_length == 0)
             {
-                fault (line, "the array is empty");
+                error (line, "the array is empty");
             }
             T value = std::move (m_data[m_length - 1]);
             drop (m_length - 1);
@@ -731,7 +731,7 @@ namespace lv
                 char text[64];
                 std::snprintf (text, sizeof (text), "from %lld to %lld", (long long)m_length,
                                (long long)length);
-                fault (line, "'truncate' cannot make an array longer or negative", text);
+                error (line, "'truncate' cannot make an array longer or negative", text);
             }
             drop (length);
         }
@@ -747,7 +747,7 @@ namespace lv
         {
             if (length < 0)
             {
-                fault (line, "an array cannot have a negative length");
+                error (line, "an array cannot have a negative length");
             }
             if (length <= m_length)
             {
@@ -802,7 +802,7 @@ namespace lv
         {
             if (count < 0)
             {
-                fault (line, "an array cannot have a negative length");
+                error (line, "an array cannot have a negative length");
             }
             if (count > m_capacity)
             {
@@ -928,7 +928,7 @@ namespace lv
             char text[96];
             std::snprintf (text, sizeof (text), "from %lld to %lld, length %lld", (long long)from,
                            (long long)to, (long long)m_length);
-            fault (line, "there are no such elements", text);
+            error (line, "there are no such elements", text);
         }
 
         [[noreturn]] void
@@ -937,7 +937,7 @@ namespace lv
             char text[64];
             std::snprintf (text, sizeof (text), "index %lld, length %lld", (long long)index,
                            (long long)m_length);
-            fault (line, "there is no such element", text);
+            error (line, "there is no such element", text);
         }
 
         /**
@@ -990,7 +990,7 @@ namespace lv
             std::int64_t most = std::numeric_limits<std::int64_t>::max ();
             if (count > most - m_length || m_capacity > most / 2)
             {
-                fault (line, "out of memory");
+                error (line, "out of memory");
             }
             std::int64_t capacity = m_capacity < 4 ? 8 : m_capacity * 2;
             std::int64_t needed = m_length + count;
@@ -1019,7 +1019,7 @@ namespace lv
                 std::int64_t most = std::numeric_limits<std::int64_t>::max () - sizeof (Header);
                 if (capacity > most / std::int64_t (sizeof (T)))
                 {
-                    fault (line, "out of memory");
+                    error (line, "out of memory");
                 }
                 // no text, array or object knows where it is itself, so all can be moved as bytes
                 std::size_t size = sizeof (Header) + std::size_t (capacity) * sizeof (T);
@@ -1050,7 +1050,7 @@ namespace lv
         {
             if (count < 0)
             {
-                fault (line, "an array cannot have a negative length");
+                error (line, "an array cannot have a negative length");
             }
             if (count > 0)
             {
@@ -1107,7 +1107,7 @@ namespace lv
                 char text[64];
                 std::snprintf (text, sizeof (text), "from %lld to %lld", (long long)this->m_length,
                                (long long)count);
-                fault (line, "'setMaxLength' cannot make an array shorter", text);
+                error (line, "'setMaxLength' cannot make an array shorter", text);
             }
             if (count == 0)
             {
@@ -1128,7 +1128,7 @@ namespace lv
                 char text[96];
                 std::snprintf (text, sizeof (text), "length %lld, largest length %lld",
                                (long long)this->m_length, (long long)this->m_capacity);
-                fault (line, "the array has no room for this", text);
+                error (line, "the array has no room for this", text);
             }
             if (count > 0 && headerOf (this->m_data)->count != 1)
             {
@@ -1307,7 +1307,7 @@ namespace lv
             char detail[64];
             std::snprintf (detail, sizeof (detail), "index %lld, length %lld", (long long)index,
                            (long long)length (text));
-            fault (line, "there is no such byte", detail);
+            error (line, "there is no such byte", detail);
         }
         return static_cast<std::uint8_t> (text[std::size_t (index)]);
     }
@@ -1351,7 +1351,7 @@ namespace lv
     {
         if (count < 0)
         {
-            fault (line, "an array cannot have a negative length");
+            error (line, "an array cannot have a negative length");
         }
         if (count == 0)
         {
@@ -1719,7 +1719,7 @@ namespace lv
         T result;
         if (__builtin_add_overflow (left, right, &result))
         {
-            fault (line, "the result of '+' does not fit");
+            error (line, "the result of '+' does not fit");
         }
         return result;
     }
@@ -1731,7 +1731,7 @@ namespace lv
         T result;
         if (__builtin_sub_overflow (left, right, &result))
         {
-            fault (line, "the result of '-' does not fit");
+            error (line, "the result of '-' does not fit");
         }
         return result;
     }
@@ -1743,7 +1743,7 @@ namespace lv
         T result;
         if (__builtin_mul_overflow (left, right, &result))
         {
-            fault (line, "the result of '*' does not fit");
+            error (line, "the result of '*' does not fit");
         }
         return result;
     }
@@ -1754,7 +1754,7 @@ namespace lv
     {
         if (right == 0)
         {
-            fault (line, "division by zero");
+            error (line, "division by zero");
         }
         if (std::is_signed<T>::value && right == T (-1))
         {
@@ -1781,7 +1781,7 @@ namespace lv
     {
         if (right == 0)
         {
-            fault (line, "division by zero");
+            error (line, "division by zero");
         }
         return remainder<T> (left, right);
     }
@@ -1816,7 +1816,7 @@ namespace lv
     {
         if (count < Count (0) || std::uint64_t (count) >= sizeof (T) * 8)
         {
-            fault (line, "there are not so many bits to shift");
+            error (line, "there are not so many bits to shift");
         }
     }
 
@@ -1893,7 +1893,7 @@ namespace lv
         bool isTooShort = number < (more == 1 ? 0x80u : more == 2 ? 0x800u : 0x10000u);
         if (!isValid || isTooShort || number > 0x10ffff || (number >= 0xd800 && number < 0xe000))
         {
-            fault (line, "this text is not UTF-8"); // each text should be
+            error (line, "this text is not UTF-8"); // each text should be
         }
         return number;
     }
@@ -1907,7 +1907,7 @@ namespace lv
         bool isTooLong = __builtin_add_overflow (value, From (0), &number);
         if (isTooLong || number > 0x10ffff || (number >= 0xd800 && number < 0xe000))
         {
-            fault (line, "there is no character with this number");
+            error (line, "there is no character with this number");
         }
         return char32_t (number);
     }
@@ -1933,7 +1933,7 @@ namespace lv
             bool fits = value >= (std::is_signed<To>::value ? -end : From (0)) && value < end;
             if (!fits)
             {
-                fault (line, "the number does not fit into the type");
+                error (line, "the number does not fit into the type");
             }
             return static_cast<To> (value);
         }
@@ -1942,7 +1942,7 @@ namespace lv
             To result;
             if (__builtin_add_overflow (value, From (0), &result))
             {
-                fault (line, "the number does not fit into the type");
+                error (line, "the number does not fit into the type");
             }
             return result;
         }
@@ -1982,7 +1982,7 @@ namespace lv
             {
                 if (*i == *j)
                 {
-                    fault (line, "the same element is changed through two parameters");
+                    error (line, "the same element is changed through two parameters");
                 }
             }
         }
@@ -1992,8 +1992,9 @@ namespace lv
      * Runs a finally block at the end of the block that it is in.
      *
      * The destructor runs it when the block ends in a normal way, also with return, break or
-     * continue. A fault can leave it then. C++ allows no exception to leave a destructor that runs
-     * because of another one, so for errors and faults the block has to catch them and call run ().
+     * continue. An error can leave it then. C++ allows no exception to leave a destructor that runs
+     * because of another one, so for exceptions and errors the block has to catch them and call run
+     * ().
      */
     template <class Action>
     class Finally
@@ -2177,7 +2178,7 @@ namespace lv
         {
             std::fflush (stdout);
             std::fprintf (stderr,
-                          "%s:%d: fault: this does not hold: %s\n    left:  ", line.getFile (),
+                          "%s:%d: error: this does not hold: %s\n    left:  ", line.getFile (),
                           line.line, contract);
             writeExactly (left);
             std::fputs ("\n    right: ", stderr);
@@ -2217,11 +2218,11 @@ namespace lv
         {
             main ();
         }
-        catch (const ExpectedError&)
+        catch (const ExpectedException&)
         {
             return 4;
         }
-        catch (const UncaughtError&)
+        catch (const UncaughtException&)
         {
             return isTest ? 3 : 1;
         }

@@ -2,7 +2,7 @@
 class Sort
 {
     static void sort (int64[] values)
-        never faults
+        never errors
         ensures values.length == old (values.length)
         ensures forall (int64 k = 1; k < values.length; ++k) values[k - 1] <= values[k]
     {
@@ -26,7 +26,7 @@ class Sort
     }
 
     static const int64? find (const int64[] values, const int64 wanted)
-        never faults
+        never errors
         requires (forall (int64 a = 0; a < values.length; ++a)
                   forall (int64 b = a; b < values.length; ++b)
                   values[a] <= values[b])

@@ -1,6 +1,0 @@
-/// An interface has no annotations.
-@error
-interface Limited
-{
-    const int64 getLimit () const
-}

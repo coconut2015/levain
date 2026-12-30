@@ -3,7 +3,7 @@
 interface Shape
 {
     const int64 size () const
-        never fails
+        never throws
 }
 
 class Square : Shape

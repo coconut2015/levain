@@ -5,10 +5,10 @@ public interface Iterator
 {
     /// Whether 'next' has another element.
     const bool hasNext () const
-        never fails
+        never throws
 
     /// The next element, which is not copied.
     const T& next ()
         requires this.hasNext ()
-        never fails
+        never throws
 }

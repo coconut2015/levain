@@ -52,7 +52,7 @@ class Outer
 }
 
 template <T>
-@error
+@exception
 class Failure
 {
 }

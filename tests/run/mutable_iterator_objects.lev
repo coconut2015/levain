@@ -5,10 +5,10 @@ import system:MutableIterator
 interface Shape
 {
     const int64 getArea () const
-        never fails
+        never throws
 
     void grow (const int64 by)
-        never fails
+        never throws
 }
 
 class Square : Shape

@@ -66,7 +66,7 @@ namespace levain
             VOID [[cookcc::token_name ("'void'")]],
             THIS [[cookcc::token_name ("'this'")]],
             CONST [[cookcc::token_name ("'const'")]],
-            FAIL [[cookcc::token_name ("'fail'")]],
+            THROW [[cookcc::token_name ("'throw'")]],
             ENUM [[cookcc::token_name ("'enum'")]],
             SWITCH [[cookcc::token_name ("'switch'")]],
             CASE [[cookcc::token_name ("'case'")]],
@@ -84,7 +84,7 @@ namespace levain
             FINALLY [[cookcc::token_name ("'finally'")]],
             REQUIRES [[cookcc::token_name ("'requires'")]],
             ENSURES [[cookcc::token_name ("'ensures'")]],
-            FAILS [[cookcc::token_name ("'fails'")]],
+            THROWS [[cookcc::token_name ("'throws'")]],
             ONLY [[cookcc::token_name ("'only'")]],
             NEVER [[cookcc::token_name ("'never'")]],
             INVARIANT [[cookcc::token_name ("'invariant'")]],
@@ -218,7 +218,7 @@ namespace levain
         [[cookcc::lex ("void", token = VOID, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("this", token = THIS, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("const", token = CONST, state = "INITIAL,NESTED")]]
-        [[cookcc::lex ("fail", token = FAIL, state = "INITIAL,NESTED")]]
+        [[cookcc::lex ("throw", token = THROW, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("enum", token = ENUM, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("switch", token = SWITCH, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("case", token = CASE, state = "INITIAL,NESTED")]]
@@ -236,7 +236,7 @@ namespace levain
         [[cookcc::lex ("finally", token = FINALLY, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("requires", token = REQUIRES, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("ensures", token = ENSURES, state = "INITIAL,NESTED")]]
-        [[cookcc::lex ("fails", token = FAILS, state = "INITIAL,NESTED")]]
+        [[cookcc::lex ("throws", token = THROWS, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("only", token = ONLY, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("never", token = NEVER, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("invariant", token = INVARIANT, state = "INITIAL,NESTED")]]
@@ -612,12 +612,12 @@ namespace levain
             return node (NodeKind::Operator, op);
         }
 
-        // 'fails' is no name, since contracts have it too
-        [[cookcc::rule (annotation_argument, "FAILS ':' type_name", args = (1, 3))]]
+        // 'throws' is no name, since contracts have it too
+        [[cookcc::rule (annotation_argument, "THROWS ':' type_name", args = (1, 3))]]
         Node*
-        failsArgument (Lexeme name, Node* error)
+        throwsArgument (Lexeme name, Node* exception)
         {
-            return node (NodeKind::Argument, name, {error});
+            return node (NodeKind::Argument, name, {exception});
         }
 
         [[cookcc::rule (annotation_argument, "NAME ':' ADD", args = (1, 3))]]
@@ -1172,23 +1172,23 @@ namespace levain
             return node (NodeKind::Ensures, at (word), {condition});
         }
 
-        [[cookcc::rule (contract, "FAILS ONLY type_names", args = 3)]]
+        [[cookcc::rule (contract, "THROWS ONLY type_names", args = 3)]]
         Node*
-        failsOnly (Node* errors)
+        throwsOnly (Node* exceptions)
         {
-            return errors;
+            return exceptions;
         }
 
         [[cookcc::rule (type_names, "type_name")]]
         Node*
-        firstError (Node* error)
+        firstException (Node* exception)
         {
-            return node (NodeKind::FailsOnly, {}, {error});
+            return node (NodeKind::ThrowsOnly, {}, {exception});
         }
 
-        // never fails, never faults, never allocates, never network
+        // never throws, never errors, never allocates, never network
         [[cookcc::rule (contract, "NEVER NAME", args = 2)]]
-        [[cookcc::rule (contract, "NEVER FAILS", args = 2)]]
+        [[cookcc::rule (contract, "NEVER THROWS", args = 2)]]
         Node*
         never (Lexeme limit)
         {
@@ -1499,11 +1499,11 @@ namespace levain
             return node (NodeKind::Return, at (word), {value});
         }
 
-        [[cookcc::rule (statement, "FAIL expr NEWLINE")]]
+        [[cookcc::rule (statement, "THROW expr NEWLINE")]]
         Node*
-        failWith (Lexeme word, Node* error)
+        throwException (Lexeme word, Node* exception)
         {
-            return node (NodeKind::Fail, at (word), {error});
+            return node (NodeKind::Throw, at (word), {exception});
         }
 
         [[cookcc::rule (statement, "SWITCH '(' expr ')' NEWLINE '{' NEWLINE cases '}' NEWLINE",
@@ -1712,17 +1712,17 @@ namespace levain
         [[cookcc::rule (catch, "CATCH '(' CONST type_name ')' NEWLINE block NEWLINE",
                         args = (1, 4, 7))]]
         Node*
-        catchError (Lexeme word, Node* error, Node* body)
+        catchException (Lexeme word, Node* exception, Node* body)
         {
-            return node (NodeKind::Catch, at (word), {error, body});
+            return node (NodeKind::Catch, at (word), {exception, body});
         }
 
         [[cookcc::rule (catch, "CATCH '(' CONST type_name NAME ')' NEWLINE block NEWLINE",
                         args = (4, 5, 8))]]
         Node*
-        catchNamed (Node* error, Lexeme name, Node* body)
+        catchNamed (Node* exception, Lexeme name, Node* body)
         {
-            return node (NodeKind::Catch, name, {error, body});
+            return node (NodeKind::Catch, name, {exception, body});
         }
 
         [[cookcc::rule (opt_finally, "")]]
@@ -1743,7 +1743,7 @@ namespace levain
         // Expressions, from the loosest to the tightest
         ////////////////////////////////////////////////////////////////////////
 
-        // "try f (x)" passes an error to the caller, so it is a whole value and not a part of one
+        // "try f (x)" passes an exception to the caller, so it is a whole value and not a part of one
         [[cookcc::rule (value, "TRY expr")]]
         Node*
         tryCall (Lexeme word, Node* call)

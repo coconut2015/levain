@@ -6,5 +6,5 @@ public interface Iterable
 {
     /// An iterator that is in front of the first element.
     Iterator<T> getReadIterator () const
-        never fails
+        never throws
 }

@@ -1,10 +1,10 @@
 /// How a test can end, and what is written if it is wrong.
-@error
+@exception
 class TooLittle
 {
 }
 
-@error
+@exception
 class Other
 {
 }
@@ -15,27 +15,27 @@ class T
     {
         if (n == 1)
         {
-            fail TooLittle ()
+            throw TooLittle ()
         }
         if (n == 2)
         {
-            fail Other ()
+            throw Other ()
         }
     }
 
-    @test (fails: TooLittle)
+    @test (throws: TooLittle)
     static void right ()
     {
         try T.raise (1)
     }
 
-    @test (fails: TooLittle)
+    @test (throws: TooLittle)
     static void another ()
     {
         try T.raise (2)
     }
 
-    @test (fails: TooLittle)
+    @test (throws: TooLittle)
     static void nothing ()
     {
         try T.raise (3)
@@ -106,8 +106,8 @@ class T
         check (other != null)
     }
 
-    @test (fails: TooLittle)
-    static void faultInstead ()
+    @test (throws: TooLittle)
+    static void errorInstead ()
     {
         check (1 == 2)
         try T.raise (1)

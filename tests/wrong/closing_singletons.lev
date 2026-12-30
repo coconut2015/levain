@@ -2,7 +2,7 @@ import system:Closeable
 
 // What closing a singleton cannot use.
 
-@error
+@exception
 class Failure
 {
     const int64 code
@@ -83,7 +83,7 @@ class Settings
     {
         if (Own.getOwn ().count == 0)
         {
-            fail Failure (1)
+            throw Failure (1)
         }
         return Settings (1)
     }
@@ -96,7 +96,7 @@ class Cache
 
     @singleton
     static Cache& getCache ()
-        never fails
+        never throws
     {
         return Cache (0)
     }
@@ -113,9 +113,9 @@ class Cache
             const Settings settings = try Settings.getSettings ()
             this.count = settings.size
         }
-        catch (const Failure error)
+        catch (const Failure exception)
         {
-            this.count = error.code
+            this.count = exception.code
         }
     }
 }

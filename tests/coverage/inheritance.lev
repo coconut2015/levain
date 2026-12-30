@@ -3,10 +3,10 @@ class Shape
     const int64 width
 
     virtual const int64 getArea () const = 0
-        never fails
+        never throws
 
     virtual void draw () const
-        never fails
+        never throws
     {
         print (this.width)
     }

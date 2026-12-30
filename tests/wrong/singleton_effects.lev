@@ -1,4 +1,4 @@
-@error
+@exception
 class Broken
 {
 }
@@ -18,7 +18,7 @@ class A
     {
         if (B.getFine ().value > 0)
         {
-            fail Broken ()
+            throw Broken ()
         }
         return A (value: 1)
     }
@@ -40,7 +40,7 @@ class B
     {
         if (B.getFine ().value > 0)
         {
-            fail Broken ()
+            throw Broken ()
         }
         return B (value: 1)
     }

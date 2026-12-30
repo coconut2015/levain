@@ -1,1 +1,1 @@
-override_fails.lev:31:26: error: 'Square.getArea' can fail with 'Bad', and 'Shape.getArea' says 'never fails'
+override_fails.lev:31:26: error: 'Square.getArea' can throw 'Bad', and 'Shape.getArea' says 'never throws'

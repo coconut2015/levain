@@ -1,5 +1,5 @@
 /// Nobody writes 'try' for a lambda, so it cannot fail.
-@error
+@exception
 class Bad
 {
     const int64 code
@@ -11,7 +11,7 @@ class Main
     {
         if (value > 3)
         {
-            fail Bad (value)
+            throw Bad (value)
         }
         return value
     }

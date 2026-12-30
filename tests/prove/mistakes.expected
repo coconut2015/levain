@@ -1,1 +1,1 @@
-mistakes.lev:14:15: error: 'Mistakes.last' could stop with a fault: line 16, not proved: there is such an element
+mistakes.lev:14:15: error: 'Mistakes.last' could stop with an error: line 16, not proved: there is such an element

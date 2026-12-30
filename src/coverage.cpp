@@ -95,7 +95,7 @@ namespace levain
         std::string
         describeProof (const Symbol* function, bool hasProofs)
         {
-            if (!hasProofs || !function->facts.fault.empty () || function->facts.mayNotEnd)
+            if (!hasProofs || !function->facts.error.empty () || function->facts.mayNotEnd)
             {
                 return "";
             }
@@ -104,10 +104,10 @@ namespace levain
             {
                 if (node->kind == NodeKind::Ensures)
                 {
-                    return " (proved: it never faults, and keeps its 'ensures')";
+                    return " (proved: it never errors, and keeps its 'ensures')";
                 }
             }
-            return " (proved: it never faults)";
+            return " (proved: it never errors)";
         }
 
         /** Whether two pieces of code are the same in the source, so that both are one template. */

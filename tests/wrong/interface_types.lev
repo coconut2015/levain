@@ -2,19 +2,19 @@
 interface Sized
 {
     const int64 getSize () const
-        never fails
+        never throws
 
     void grow ()
-        never fails
+        never throws
 }
 
 interface Maker
 {
     Sized make () const
-        never fails
+        never throws
 
     Sized? find () const
-        never fails
+        never throws
 }
 
 @implements (Sized)

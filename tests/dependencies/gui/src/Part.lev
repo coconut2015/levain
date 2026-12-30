@@ -4,13 +4,13 @@ class Part
     public const String text
 
     public virtual const int64 getLength () const
-        never fails
+        never throws
     {
         return this.text.byteLength
     }
 
     virtual void press ()
-        never fails
+        never throws
     {
     }
 }

@@ -22,7 +22,7 @@ public class Queue
     /// For the iterator, which is in another file.
     const T& at (const int64 index) const
         requires index >= 0 and index < this.size ()
-        never fails
+        never throws
     {
         return this.items[index]
     }
@@ -34,7 +34,7 @@ public class Queue
     }
 
     public const int64 size () const
-        never fails
+        never throws
     {
         return this.items.length
     }

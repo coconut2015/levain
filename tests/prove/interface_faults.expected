@@ -1,1 +1,0 @@
-interface_faults.lev:9:14: error: 'Careless.read' could stop with a fault: line 16, not proved: '/' does not divide by zero or overflow (from 'Readable.read', interface_faults.lev:5:15)

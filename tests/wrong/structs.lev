@@ -13,7 +13,7 @@ class Twice
 {
 }
 
-@error
+@exception
 class Bad
 {
     int64[] values

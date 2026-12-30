@@ -1,4 +1,4 @@
-@error
+@exception
 class Bad
 {
 }
@@ -11,7 +11,7 @@ class Control
         n = 7
         if (n > Control.oldLimit ())
         {
-            fail Bad ()
+            throw Bad ()
         }
         n = 8
     }

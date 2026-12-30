@@ -1,4 +1,4 @@
-@error
+@exception
 class Broken
 {
     const int64 code
@@ -9,7 +9,7 @@ class Base
     int64 x
 
     virtual const int64 get () const
-        never fails
+        never throws
     {
         return 1
     }
@@ -23,13 +23,13 @@ class Base
 class Derived : Base
 {
     override const int64 get () const
-        fails only Broken
+        throws only Broken
     {
         return 2
     }
 
     override int64& getPart ()
-        never fails
+        never throws
     {
         print (1)
         return &this.x

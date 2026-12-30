@@ -10,7 +10,7 @@ class Shape
     const String name
 
     virtual const String describe () const
-        never fails
+        never throws
     {
         return this.name
     }

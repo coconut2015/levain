@@ -6,7 +6,7 @@ Singletons.change
     uses the singleton Counter.getCounter ()
     allocates memory
     depends on more than its arguments
-    can stop with a fault: line 18, not proved: the result of '+' fits into int64
+    can stop with an error: line 18, not proved: the result of '+' fits into int64
 Singletons.read
     changes nothing
     uses the singleton Counter.getCounter ()
@@ -16,4 +16,4 @@ Singletons.throughOthers
     uses the singleton Counter.getCounter ()
     allocates memory
     depends on more than its arguments
-    can stop with a fault: line 18, not proved: the result of '+' fits into int64
+    can stop with an error: line 18, not proved: the result of '+' fits into int64

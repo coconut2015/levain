@@ -2,7 +2,7 @@
 class Counting
 {
     static const int64 sum (const int64[] values)
-        never faults
+        never errors
     {
         int64 total = 0
         for (int64 i = 0; i < values.length; ++i)
@@ -19,7 +19,7 @@ class Counting
     static const int64 lastIndex (const int64 count)
         requires 0 <= count
         ensures  result == count
-        never faults
+        never errors
     {
         int64 seen = 0
         for (int64 i = 0; i < count; ++i)

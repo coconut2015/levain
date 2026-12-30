@@ -1,6 +1,6 @@
-// What the prover knows after a call and after an error, because of what a function changes.
+// What the prover knows after a call and after an exception, because of what a function changes.
 
-@error
+@exception
 class Refused
 {
     const int64 code
@@ -17,46 +17,46 @@ class Counter
         this.count = 0
     }
 
-    // the error comes before the change
+    // the exception comes before the change
     void increment ()
         requires this.count < 1000
     {
         if (this.count >= this.limit)
         {
-            fail Refused (1)
+            throw Refused (1)
         }
         this.count += 1
     }
 
-    // the error can come after the change
+    // the exception can come after the change
     void setThenFail (const int64 count)
     {
         this.count = count
         if (count > this.limit)
         {
-            fail Refused (2)
+            throw Refused (2)
         }
     }
 
-    // an error can come in a later round, after the change of an earlier one
+    // an exception can come in a later round, after the change of an earlier one
     void setInLoop (const int64 rounds)
     {
         for (int64 i = 0; i < rounds; ++i)
         {
             if (i == 3)
             {
-                fail Refused (3)
+                throw Refused (3)
             }
             this.count = i
         }
     }
 
-    // the 'finally' block runs before anybody sees the error
+    // the 'finally' block runs before anybody sees the exception
     void setInFinally ()
     {
         try
         {
-            fail Refused (4)
+            throw Refused (4)
         }
         finally
         {
@@ -97,7 +97,7 @@ class Facts
         counter.setIndirectly (6)
     }
 
-    static void errorBeforeChange (Counter counter)
+    static void exceptionBeforeChange (Counter counter)
         requires counter.count == 5
         requires counter.limit == 5
         ensures counter.count == 5
@@ -107,16 +107,16 @@ class Facts
         {
             counter.increment ()
         }
-        catch (const Refused error)
+        catch (const Refused exception)
         {
-            print (error.code)
+            print (exception.code)
             return
         }
         counter.count = 5
         counter.limit = 5
     }
 
-    static void errorAfterChange (Counter counter)
+    static void exceptionAfterChange (Counter counter)
         requires counter.count == 5
         requires counter.limit == 5
         ensures counter.limit == 5
@@ -126,16 +126,16 @@ class Facts
         {
             counter.setThenFail (9)
         }
-        catch (const Refused error)
+        catch (const Refused exception)
         {
-            print (error.code)
+            print (exception.code)
             return
         }
         counter.count = 5
         counter.limit = 5
     }
 
-    static void errorInLaterRound (Counter counter)
+    static void exceptionInLaterRound (Counter counter)
         requires counter.count == 5
         requires counter.limit == 5
         ensures counter.limit == 5
@@ -145,16 +145,16 @@ class Facts
         {
             counter.setInLoop (9)
         }
-        catch (const Refused error)
+        catch (const Refused exception)
         {
-            print (error.code)
+            print (exception.code)
             return
         }
         counter.count = 5
         counter.limit = 5
     }
 
-    static void errorWithFinally (Counter counter)
+    static void exceptionWithFinally (Counter counter)
         requires counter.count == 5
         requires counter.limit == 5
         ensures counter.count == 5
@@ -164,9 +164,9 @@ class Facts
         {
             counter.setInFinally ()
         }
-        catch (const Refused error)
+        catch (const Refused exception)
         {
-            print (error.code)
+            print (exception.code)
             return
         }
         counter.count = 5

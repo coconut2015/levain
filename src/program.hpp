@@ -117,7 +117,7 @@ namespace levain
     struct Facts
     {
         std::map<const Symbol*, Change, ByOrder> changes; // by parameter
-        std::map<const Symbol*, Change, ByOrder> changesBeforeError;
+        std::map<const Symbol*, Change, ByOrder> changesBeforeException;
         std::map<const Symbol*, Change, ByOrder>
             handedOut;                         // what others can change through the result
         std::set<const Symbol*> resultOrigins; // the parameters whose memory the result can use
@@ -128,7 +128,7 @@ namespace levain
          * Only its own module knows this.
          */
         const Node* value = nullptr;
-        std::string fault; // the first check that is not proved, set by the prover
+        std::string error; // the first check that is not proved, set by the prover
     };
 
     /** A template with the types that it is used with. It has code of its own. */
@@ -192,13 +192,14 @@ namespace levain
         std::vector<Symbol*> captures;
         /** Of a lambda: the variables of the function around it that these are. */
         std::vector<const Symbol*> sources;
-        std::map<Symbol*, std::string> errors; // each error, and the way it takes
+        std::map<Symbol*, std::string> exceptions; // each exception, and the way it takes
         bool allocates = false;
         bool prints = false;
         bool isMain = false;
         bool isTest = false;         // 'levain test' runs it
-        bool expectsFault = false;   // a test that has to end with a fault
-        const Node* expectedError = nullptr; // the class of the error that a test has to end with
+        bool expectsError = false;   // a test that has to end with an error
+        const Node* expectedException =
+            nullptr; // the class of the exception that a test has to end with
         std::string skipReason;              // why a test is not run, or nothing
         int timeLimit = 60000;               // how many milliseconds a test can take
         bool isVirtual = false;              // other classes can replace it
@@ -222,7 +223,7 @@ namespace levain
         std::vector<Symbol*> fields;
         /** The functions and constants, by their names without the class. */
         std::map<std::string, Symbol*, std::less<>> members;
-        bool isError = false;
+        bool isException = false;
         Symbol* base = nullptr; // the class that it inherits from, whose fields come first
         /** Whether it is an interface, so only a promise about other classes. */
         bool isInterface = false;
@@ -420,8 +421,9 @@ namespace levain
         std::vector<const Node*> arguments;
         /** Whether the program writes down where it comes by. */
         bool hasCoverage = false;
-        /** Stands for any error, for functions that others can replace and that have no limit. */
-        Symbol* anyError = nullptr;
+        /** Stands for any exception, for functions that others can replace and that have no limit.
+         */
+        Symbol* anyException = nullptr;
         /** All the places where it could, set by the emitter. */
         std::vector<CoveragePoint> points;
         std::vector<Symbol*> enums;
@@ -631,12 +633,12 @@ namespace levain
     /** Finds what the names of a program mean and checks its types. */
     void checkTypes (Program& program);
 
-    /** Finds the errors that each function can raise and checks the limits on them. */
+    /** Finds the exceptions that each function can throw and checks the limits on them. */
     void checkEffects (Program& program);
 
     /**
      * Checks that modules use only what is public of each other, and that what is public only
-     * speaks of what is public. This needs the errors of all functions.
+     * speaks of what is public. This needs the exceptions of all functions.
      */
     void checkPublic (Program& program);
 

@@ -92,26 +92,27 @@ namespace levain
         findFailure (const Symbol* test, int status)
         {
             int code = WIFEXITED (status) ? WEXITSTATUS (status) : -1;
-            std::string found = code == 0   ? "without a fault"
-                                : code == 1 ? "with a fault"
-                                : code == 3 ? "with an error"
+            std::string found = code == 0   ? "without an error"
+                                : code == 1 ? "with an error"
+                                : code == 3 ? "with an exception"
                                             : "";
             if (code == 4)
             {
-                return ""; // only a test that expects this error ends so
+                return ""; // only a test that expects this exception ends so
             }
             if (found.empty ())
             {
                 return "it crashed";
             }
-            if (test->expectedError != nullptr)
+            if (test->expectedException != nullptr)
             {
-                const std::string& error = test->expectedError->symbol->name;
-                return "it ended " + (code == 0   ? "without '" + error + "'"
-                                      : code == 3 ? "with another error than '" + error + "'"
-                                                  : found + " and not with '" + error + "'");
+                const std::string& exception = test->expectedException->symbol->name;
+                return "it ended " + (code == 0 ? "without '" + exception + "'"
+                                      : code == 3
+                                          ? "with another exception than '" + exception + "'"
+                                          : found + " and not with '" + exception + "'");
             }
-            return code == (test->expectsFault ? 1 : 0) ? "" : "it ended " + found;
+            return code == (test->expectsError ? 1 : 0) ? "" : "it ended " + found;
         }
 
         class Runner
@@ -311,7 +312,7 @@ namespace levain
                 }
                 if (test.failure.empty ())
                 {
-                    // nobody needs to read what it wrote, or about a fault that has to be there
+                    // nobody needs to read what it wrote, or about an error that has to be there
                     std::cout << (test.isProved ? "proved " : "passed ") << name << std::endl;
                     return;
                 }
@@ -455,8 +456,9 @@ namespace levain
             }
             if (isChosen)
             {
-                bool isProved = hasProofs && !function->expectsFault && function->errors.empty () &&
-                                function->facts.fault.empty () && !function->facts.mayNotEnd;
+                bool isProved = hasProofs && !function->expectsError &&
+                                function->exceptions.empty () && function->facts.error.empty () &&
+                                !function->facts.mayNotEnd;
                 tests.push_back (Test{function, position, isProved, "", "", 0, {}});
             }
             ++position;

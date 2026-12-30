@@ -2,7 +2,7 @@
 interface Named
 {
     const String getName () const
-        never fails
+        never throws
 }
 
 template <T>
@@ -10,30 +10,30 @@ interface Items : Named
 {
     const int64 getCount () const
         ensures result >= 0
-        never fails
+        never throws
 
     const T& getItem (const int64 index) const
         requires index >= 0 and index < this.getCount ()
-        never fails
+        never throws
 
     void addItem (const T item)
         ensures this.getCount () >= 0
-        never fails
+        never throws
 }
 
 interface Printed : Named
 {
     void show () const
-        never fails
+        never throws
 }
 
 interface Source
 {
     Items<int64> getItems () const
-        never fails
+        never throws
 
     String& getTitle ()
-        never fails
+        never throws
 }
 
 template <T>
@@ -72,7 +72,7 @@ class Base : Printed
     int64 uses
 
     virtual const String getName () const
-        never fails
+        never throws
     {
         return "base"
     }

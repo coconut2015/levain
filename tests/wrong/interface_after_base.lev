@@ -45,7 +45,7 @@ class Both : Other
 {
 }
 
-@error
+@exception
 class Broken : Other
 {
 }

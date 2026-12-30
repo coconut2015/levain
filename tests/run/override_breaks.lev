@@ -1,6 +1,6 @@
 // what a function ensures is checked for each one that replaces it
 
-@error
+@exception
 class Broken
 {
     const int64 code
@@ -23,7 +23,7 @@ class Hole : Shape
     {
         if (this.width == 0)
         {
-            fail Broken (code: 3)
+            throw Broken (code: 3)
         }
         return 0 - this.width
     }
@@ -38,9 +38,9 @@ class Main
             const int64 area = try shape.getArea ()
             print (area)
         }
-        catch (const Broken error)
+        catch (const Broken exception)
         {
-            print (error.code)
+            print (exception.code)
         }
     }
 

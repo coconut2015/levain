@@ -1,7 +1,7 @@
 class LoadConfig
 {
     static Config loadConfig (const String path)
-        fails only IoError
+        throws only IoException
     {
         const File file = try File.open (path)
 
@@ -10,9 +10,9 @@ class LoadConfig
             const String text = file.readAll ()
             return LoadConfig.parseConfig (text)
         }
-        catch (const ParseError error)
+        catch (const ParseException exception)
         {
-            LoadConfig.logWarning (error)
+            LoadConfig.logWarning (exception)
             return LoadConfig.defaultConfig ()
         }
         finally
@@ -22,7 +22,7 @@ class LoadConfig
     }
 
     static void shutdown ()
-        never fails
+        never throws
         never modifies shared
     {
     }

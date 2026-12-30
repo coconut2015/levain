@@ -4,7 +4,7 @@ class Queue
     T[] items
 
     void add (const T item)
-        never fails
+        never throws
     {
         this.items.append (copy (item))
     }

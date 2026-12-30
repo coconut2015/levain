@@ -2,10 +2,10 @@
 interface Clickable
 {
     void click (const int64 x, const int64 y)
-        never fails
+        never throws
 
     const String getTooltip () const
-        never fails
+        never throws
 }
 
 interface Ordered

@@ -21,13 +21,13 @@ class Shape
     {
         if (marks.length == 0)
         {
-            fail Empty ()
+            throw Empty ()
         }
         return Shape (marks: marks)
     }
 }
 
-@error
+@exception
 class Empty
 {
 }

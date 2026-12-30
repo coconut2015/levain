@@ -1,5 +1,5 @@
 /// A result takes its memory along, and a finally block does not free it.
-@error
+@exception
 class Bad
 {
     const int64 code
@@ -17,7 +17,7 @@ class ReleasesResults
     {
         if (i == 2)
         {
-            fail Bad (text.byteLength)
+            throw Bad (text.byteLength)
         }
         return i
     }

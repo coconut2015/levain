@@ -69,7 +69,7 @@ below the source directory, without `.lev`:
 | `bank/src/transfer/Limits.lev` | `bank:transfer/Limits` |
 
 **A file is one class, with the same name.** There are no two classes in a file and none inside another
-one, also not for errors or for small classes that only one other needs. So a class is always found by
+one, also not for exceptions or for small classes that only one other needs. So a class is always found by
 its name, and a change of it is a change of one file. The same holds for annotations, enums
 and the `interface` of [syntax.md](syntax.md), which is not the interface of a module below.
 
@@ -105,7 +105,7 @@ name and a division. Messages and `levain query` write `bank:transfer/Limits.che
 | Without `public`, a name can be used in all files of its module, and nowhere else | A promise to others is made on purpose |
 | Files of a module can import each other in a circle; modules cannot depend on each other in one | A module is checked as a whole, after those that it uses |
 | The name in `dependencies` is the one that the module has in its own file. Two different modules with one name in a program are an error | The name is a part of each symbol, each type and each entry in the database |
-| What is public can only mention what is public: types, errors, and functions in a contract | A caller has to be able to read, catch and check it |
+| What is public can only mention what is public: types, exceptions, and functions in a contract | A caller has to be able to read, catch and check it |
 | A class and its file have the same name, and directories are named like variables. Two names cannot differ only in upper and lower case | They become names in the language, and macOS does not tell such files apart |
 | Two files with the same full name, from two source directories or from source and test, are an error | A name means one thing |
 | A single file without a module file, as in `levain run first.lev`, can have several classes | It has no other files to put them into |
@@ -146,12 +146,12 @@ class AccountTest
 }
 ```
 
-`levain test` runs each function with `@test`. A test fails if it ends with a fault or an error, and the
-next one runs all the same. `check (c)` is a fault if `c` is false; the prover treats it as any other
-check, and tells when a test is proved and could never fail. `@test (faults: true)` is for a test that
-has to end with a fault, such as a call that breaks a `requires`.
+`levain test` runs each function with `@test`. A test fails if it ends with an error or an exception, and the
+next one runs all the same. `check (c)` is an error if `c` is false; the prover treats it as any other
+check, and tells when a test is proved and could never fail. `@test (errors: true)` is for a test that
+has to end with an error, such as a call that breaks a `requires`.
 
-**Decided:** `fails: TooLittle`, `limit: 10s` and `skip: "the reason"` stand there too. `levain test` runs several
+**Decided:** `throws: TooLittle`, `limit: 10s` and `skip: "the reason"` stand there too. `levain test` runs several
 tests at once, has `--only` and writes `--report` for other tools. A failed `check` of a comparison writes both
 values, so there is no list of functions such as `assertEquals`. Setup is a call of a function, and there is no
 mocking: a class with the same interface does that, once there are interfaces.
@@ -245,15 +245,15 @@ Modules will write them down:
 | Fact | Who uses it |
 |---|---|
 | Parameters, result, contracts | everyone |
-| Errors that it can raise | `fails only`, `try` |
+| Exceptions that it can throw | `throws only`, `try` |
 | Whether it allocates | `never allocates`, and which proved contracts stay |
 | Whether it prints | contracts, and the order of effects |
 | What it changes of each parameter that is not `const`: which fields, and whether the length of an array | the prover |
 | Whether its result depends on more than its arguments, such as `Memory.used ()` | the prover |
 | Whether it may run forever (`while`, recursion) | which proved contracts stay |
-| Whether a check in it, or in what it calls, is not proved | `never faults` |
+| Whether a check in it, or in what it calls, is not proved | `never errors` |
 | What its result refers to: nothing, a literal, a part of the object or of a parameter, or what one of these refers to | the check that nothing outlives its context |
-| What it can have changed when it raises an error | the prover, after a `catch` |
+| What it can have changed when it throws an exception | the prover, after a `catch` |
 
 These facts are inside a module too, so that a function is proved the same way whether it calls its own
 module or another one.
@@ -266,7 +266,7 @@ The compiler also works out facts that nobody wrote:
 | About what changes | only `account.balance`, so `account.id` is the same after a call |
 
 One is implemented: what a function returns, if it does nothing else and only looks at fields, constants and
-comparisons. Nothing in that can fault, and a function with `requires` is left out, so it holds wherever the
+comparisons. Nothing in that can end with an error, and a function with `requires` is left out, so it holds wherever the
 function is called. `levain facts` shows it.
 
 They are proved like a written contract, and left out when that does not work. One that names something
@@ -297,8 +297,8 @@ that is required is proved there, **and** nobody can notice that it is not evalu
 nothing and always ends. [syntax.md](syntax.md) has the whole rule in section 8.
 
 This is also better without modules. One call that is not proved does not cost all others their proof,
-and the message stands at the call that is the problem. `never faults` is only about the function itself: whoever calls
-it without keeping what it requires is the one that can fault.
+and the message stands at the call that is the problem. `never errors` is only about the function itself: whoever calls
+it without keeping what it requires is the one that gets the error.
 
 ## 3. Dependencies
 
@@ -362,11 +362,11 @@ Inside a module:
 
 1. **Parse** each file.
 2. **Check** the module as a whole, against the interfaces of its dependencies: names, types, and the
-   facts that need no proof, such as errors and what allocates.
+   facts that need no proof, such as exceptions and what allocates.
 3. **Prove** it, function by function, each after those that it calls, and several at once where neither
    calls the other. Only what is proved by then can be used. Functions that call each other in a circle
    know only the written contracts of each other. At the end come the limits that depend on all of it,
-   such as `never faults`.
+   such as `never errors`.
 4. **Write its interface.**
 5. **Compile** the C++ of each few files, several at once.
 
@@ -510,8 +510,8 @@ not read the tests. It is only a cache: deleting it loses time and nothing else,
 | modules, dependencies | name, version, module file, and what they use |
 | files | module, path, whether it is a test |
 | symbols | name, kind, file, line, whether it is public, comment, declaration with its contract, and the facts of section 2 |
-| uses | who calls, reads, changes, sets, makes, raises, catches or names what, and on which line |
-| errors | which errors a function can raise, and the way they take |
+| uses | who calls, reads, changes, sets, makes, throws, catches or names what, and on which line |
+| exceptions | which exceptions a function can throw, and the way they take |
 | switches, cases | each `switch` over an enum: which enum, on which line, its cases, and its `default` |
 | unproved | each check that is not proved, with the example |
 
@@ -567,7 +567,7 @@ documentation, and in place of reading files:
 levain query show bank:Account.withdraw      # signature, contract, comment and facts, without the body
 levain query module bank                     # all of that for what is public
 levain query callers bank:Account.withdraw
-levain query errors bank:Main.main           # each error and the way it takes
+levain query exceptions bank:Main.main           # each exception and the way it takes
 levain query unproved
 levain query switches bank:Color             # each switch over an enum, and what it does with each value
 levain query impact bank:Account.withdraw    # what a change of its contract touches
@@ -636,7 +636,7 @@ another compiler. Three things went wrong or would:
 |---|---|
 | The current context is a variable of the runtime. A library that hides its symbols had its own, which was empty | The context is passed as an argument |
 | C++ passes a struct in other registers than bytes of the same size, so one with hidden fields would arrive wrong | Structs are passed by their address |
-| Errors and faults are C++ exceptions, which need the same C++ library on both sides | The library catches them and returns which one it was; the caller raises it again |
+| Exceptions and errors are C++ exceptions, which need the same C++ library on both sides | The library catches them and returns which one it was; the caller throws it again |
 
 So the border is plain C, and small pieces of generated C++ on both sides hide it. A program built with
 GCC can then use a library built with Clang.
@@ -646,7 +646,7 @@ GCC can then use a library built with Clang.
 - **Calls also go back into the program.** If a GUI library gets a `MyButton` as its `Widget`, it calls the
   `draw` of the program. So an object of a class with `virtual` functions brings a table with it: its size,
   how to copy and promote it, and its virtual functions, all in C. The rules above hold in this direction
-  too: the context is passed, and errors are returned and raised again on the other side. The table has no
+  too: the context is passed, and exceptions are returned and thrown again on the other side. The table has no
   names, so the library learns nothing about `MyButton`.
 - **A library is never unloaded.** The checker lets text from literals live forever, and that text is in
   the library.
@@ -664,18 +664,18 @@ Everything that is needed to use it and to prove something with it, and nothing 
 |---|---|
 | Public functions, types and constants, with comments and full names | Bodies, and everything private |
 | Contracts | Classes that are not public, and names and types of fields that are not |
-| Facts of section 2, such as "allocates" | The way an error takes through private functions |
+| Facts of section 2, such as "allocates" | The way an exception takes through private functions |
 | Size and alignment of public classes, and positions of public fields | Files with nothing public, lines, what is not proved |
 
 `levain query module rates` works as for any module. For the company, `levain build --library
 --show-interface` prints exactly what leaves the house.
 
 **The compiled code must not tell more either.** Today it does: a debug build contains the name of the
-file and the text of each `requires`, also of private functions, for the messages of faults. For a
-library, a fault inside names the public function that was called and a number:
+file and the text of each `requires`, also of private functions, for the messages of errors. For a
+library, an error inside names the public function that was called and a number:
 
 ```
-rates: fault 4127 in rates:Exchange.convert; ask the maker of the library
+rates: error 4127 in rates:Exchange.convert; ask the maker of the library
 ```
 
 The company keeps a file that says which line 4127 is. The symbols of private functions are removed.
@@ -692,13 +692,13 @@ mistake, or because of a bug in the compiler that built it.
   is right. That includes keeping the value of `old`, which can be a whole array. It also checks the facts
   that the compiler found by itself, such as a result that is never `null`, as far as they can be seen from
   outside. `levain query` lists what is not checked. The contract is public, so the caller can evaluate it. A
-  wrong promise is a fault at the call, which names the library.
+  wrong promise is an error at the call, which names the library.
 - **A release build trusts it**, and has none of these checks. If a promise is wrong there, a check that
   was removed because of it is missing, and the program can go on with a wrong value or read wrong
   memory.
 - It is the build of the program that counts, not that of the library. There is no setting for it.
-- Both builds accept the same programs and prove the same. `never faults` can rely on a library that
-  promises it; a fault in a debug build then means that the library broke its promise.
+- Both builds accept the same programs and prove the same. `never errors` can rely on a library that
+  promises it; an error in a debug build then means that the library broke its promise.
 
 This is an exception to two rules, and only shows when a library breaks a promise: a program then may
 not do the same in debug and release builds, and not the same with and without proofs. `CLAUDE.md` and
@@ -708,7 +708,7 @@ is only as right as the library, and `levain query` says for a proof which libra
 What stays the same in both builds:
 
 - The library checks its own `requires`, since that is about the caller.
-- An error that the interface does not mention becomes a fault at the border.
+- An exception that the interface does not mention becomes an error at the border.
 
 Some facts cannot be checked from the outside: whether a function keeps an array that it was given,
 whether it always returns, or whether the same arguments give the same result. There the user relies on
@@ -755,14 +755,14 @@ Each is a pull request with its tests, and useful alone.
 2. **Facts in place of bodies** (done). The prover asks the facts of a function. More is proved, since it knows
    which fields stay the same, and `levain facts` shows them.
 3. **Modules** (done): the module file, several source directories, `import` and `public`, dependencies with
-   `path`, names in C++, faults that name the right file.
+   `path`, names in C++, errors that name the right file.
 4. **Tests** (done): the test directories, `@test` and `levain test`.
 5. **Incremental builds** (done): hashes, and an object for each few files in debug builds.
 6. **The database and `levain query`** (done).
 7. **Kept proofs** (done): a question for each class, and steps in place of seconds.
 8. **Dependencies from Git** (done).
 9. **Libraries**: the border in C, the hashes, and the description inside.
-10. **Libraries without source**: the checks at the border, faults with numbers.
+10. **Libraries without source**: the checks at the border, errors with numbers.
 
 **Configurations** come after step 3. Their settings need `if const`, which is a later step of
 [syntax.md](syntax.md).

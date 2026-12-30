@@ -17,13 +17,13 @@ and the body.
      - ``c`` is true when the function returns. ``result`` is what it returns.
    * - ``invariant c``
      - On a loop: ``c`` is true before every round and after the last one.
-   * - ``fails only E``
-     - No error but ``E`` leaves the function; see :doc:`errors`.
-   * - ``never fails``
-     - No error leaves the function.
+   * - ``throws only E``
+     - No exception but ``E`` leaves the function; see :doc:`exceptions`.
+   * - ``never throws``
+     - No exception leaves the function.
    * - ``never allocates``
      - The function, and what it calls, allocates no memory.
-   * - ``never faults``
+   * - ``never errors``
      - No check in the function, or in what it calls, can fail, if the caller keeps what it
        requires. This needs :doc:`proofs <proofs>`. Running out of memory or stack is not covered.
 
@@ -39,7 +39,7 @@ In conditions
 
 - ``old (x)`` is the value of ``x`` when the function was called. It is always evaluated then, also
   if it is in the part of an ``and``, ``or`` or ``?:`` that is not needed. So
-  ``x == 0 or old (1 / x) == 1`` is a fault if ``x`` is 0.
+  ``x == 0 or old (1 / x) == 1`` is an error if ``x`` is 0.
 - ``forall`` and ``exists`` have the header of a ``for``. When they count, it is
   always up by one, with ``<`` or ``<=``.
 - ``visited (values)`` is the part of an array that the ``for`` loop has already gone

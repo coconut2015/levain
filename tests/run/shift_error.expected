@@ -1,0 +1,6 @@
+268435456
+536870912
+1073741824
+-2147483648
+shift_error.lev:9: error: there are not so many bits to shift
+exit code 1

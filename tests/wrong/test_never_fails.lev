@@ -1,33 +1,33 @@
-/// A test that expects an error has to be able to raise it.
-@error
+/// A test that expects an exception has to be able to throw it.
+@exception
 class Problem
 {
 }
 
-@error
+@exception
 class Other
 {
 }
 
 class Tests
 {
-    @test (fails: Problem)
+    @test (throws: Problem)
     static void nothing ()
     {
     }
 
-    @test (fails: Problem)
+    @test (throws: Problem)
     static void another ()
     {
-        fail Other ()
+        throw Other ()
     }
 
-    @test (fails: Problem)
+    @test (throws: Problem)
     static void caught ()
     {
         try
         {
-            fail Problem ()
+            throw Problem ()
         }
         catch (const Problem problem)
         {

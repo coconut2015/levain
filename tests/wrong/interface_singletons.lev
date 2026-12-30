@@ -6,7 +6,7 @@ class Global
 
     @singleton
     static Global& get ()
-        never fails
+        never throws
     {
         return Global (count: 0, names: [1])
     }
@@ -15,7 +15,7 @@ class Global
 interface Task
 {
     void run ()
-        never fails
+        never throws
 }
 
 class Counting : Task
@@ -30,7 +30,7 @@ class Counting : Task
 class Main
 {
     static const int64 look (const Global one, Task task)
-        never fails
+        never throws
     {
         task.run ()
         return one.count

@@ -15,7 +15,7 @@ is now. This file has what they do not: the rules for changes, and where the lan
 | `src/style.cpp` | The spaces, after the parser |
 | `src/type_checker.cpp` | Names, types, `const`, one owner for arrays that change, and the escape check |
 | `src/public_checker.cpp` | What other modules can use, and what a public contract can speak of |
-| `src/effect_checker.cpp` | Which errors a function can raise, `fails only`, `never` |
+| `src/effect_checker.cpp` | Which exceptions a function can throw, `throws only`, `never` |
 | `src/facts.cpp` | What callers know about a function besides its contract. Nothing after it looks into the body of a called function. |
 | `src/reference_checker.cpp` | Nothing changes or goes away while another name still refers to it |
 | `src/borrow_finder.cpp` | Which names for texts do not have to count them |
@@ -74,11 +74,11 @@ is now. This file has what they do not: the rules for changes, and where the lan
 - One statement on each line, also in examples. Opening braces go on their own line. Indent by 4
   spaces, never with tabs. The compiler enforces the style.
 - What is not `const` can change, and a call marks it with `&`. A missing `const` is an error.
-- The compiler infers facts, and people write limits. So errors are never declared, but `fails only`
+- The compiler infers facts, and people write limits. So exceptions are never declared, but `throws only`
   enforces them.
 - Tedious to write is fine, since AI writes it. Tedious to read is not.
 - No implicit conversions, not even safe ones. No hidden copies. `null` only for a `T?`. No preprocessor.
-- Errors are expected and can be caught. Faults are mistakes and end the task.
+- Exceptions are expected and can be caught. Errors are mistakes and end the task.
 - Lambdas are one expression. Longer ones are named local functions.
 
 ## Tests
@@ -102,7 +102,7 @@ iterators, `char` with `text.chars ()`, and `Closeable`. Next is step 9 of `desi
 After them:
 
 1. Proved specialization (`specialize sum<int32>` with `proves same_as sum`)
-2. Going over a context limit as an error that can be caught
+2. Going over a context limit as an exception that can be caught
 3. Tasks that share nothing: each has its own context, and sending a value hands over its memory
 4. Configurations of a module (`design/modules.md`) in place of `@config` and `@when`, and `@asm`. All three are parsed
    but not supported

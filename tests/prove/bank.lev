@@ -15,7 +15,7 @@ class Bank
         requires amount <= MAX_BALANCE - to.balance
         ensures from.balance == old (from.balance) - amount
         ensures to.balance == old (to.balance) + amount
-        never faults
+        never errors
     {
         from.balance -= amount
         to.balance += amount

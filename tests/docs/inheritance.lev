@@ -3,7 +3,7 @@ class Shape
     const String name
 
     virtual const int64 getArea () const = 0
-        never fails
+        never throws
         ensures result >= 0
 
     void show () const

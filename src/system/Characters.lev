@@ -12,14 +12,14 @@ public class Characters
 
     /// The characters of a text.
     public static Characters chars (const String text)
-        never fails
+        never throws
     {
         return Characters (text: text, position: 0)
     }
 
     /// The number of characters. It goes through the whole text.
     public static const int64 charLength (const String text)
-        never fails
+        never throws
     {
         int64 count = 0
         for (int64 i = 0; i < text.byteLength; ++i)
@@ -48,7 +48,7 @@ public class Characters
 
     /// The number of bytes of a character in UTF-8.
     static const int64 getSize (const uint32 number)
-        never fails
+        never throws
         ensures result >= 1 and result <= 4
     {
         if (number < 0x80)

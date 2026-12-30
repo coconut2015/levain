@@ -5,7 +5,7 @@ Every contract, index and calculation that could go wrong is a *check*. The
 compiler asks the solver Z3 whether a check can fail:
 
 - If it cannot, the check is **proved**, and the program does not make it.
-- Otherwise the program makes the check when it runs, and stops with a fault if it
+- Otherwise the program makes the check when it runs, and stops with an error if it
   fails.
 
 So a proof only ever makes a program faster. It never changes what it does. That
@@ -54,14 +54,14 @@ invariant here:
 
 **Calls need contracts.** The prover does not look into a function that is called.
 It knows what ``ensures`` says, and a few facts that the compiler finds out by
-itself, such as which fields the function changes, also before an error.
+itself, such as which fields the function changes, also before an exception.
 ``levain facts`` shows them:
 
 .. code-block:: text
 
    Account.transferTo
        changes this.balance, other.balance
-       can fail with TooLittle, after changing nothing
+       can throw TooLittle, after changing nothing
 
 So ``this.id`` is still the same after a call, and after a ``catch`` the balances are
 too. Everything else that a caller relies on belongs into ``ensures``.

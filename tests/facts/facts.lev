@@ -1,6 +1,6 @@
 // Each fact that a caller can ask for.
 
-@error
+@exception
 class Broken
 {
     const int64 code
@@ -101,7 +101,7 @@ class Facts
         count = 1
         if (pair.left.length == 0)
         {
-            fail Broken (1)
+            throw Broken (1)
         }
         pair.clear ()
     }

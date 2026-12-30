@@ -1,13 +1,13 @@
 /// What an annotation of a test can say.
-@error
+@exception
 class Problem
 {
 }
 
 class Tests
 {
-    @test (faults: false)
-    static void noFault ()
+    @test (errors: false)
+    static void noError ()
     {
     }
 
@@ -51,9 +51,9 @@ class Tests
     {
     }
 
-    @test (faults: true, fails: Problem)
+    @test (errors: true, throws: Problem)
     static void both ()
     {
-        fail Problem ()
+        throw Problem ()
     }
 }

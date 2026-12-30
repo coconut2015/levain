@@ -31,9 +31,9 @@ Levain is at its beginning. Small programs work: `levain` checks them, proves wh
 solver Z3, writes C++ and compiles that. [tests/prove/sort.lev](tests/prove/sort.lev) is a sorting
 function that is proved completely, so it runs without a single check.
 
-- **Contracts**: `requires`, `ensures`, `invariant`, `never faults` and more
+- **Contracts**: `requires`, `ensures`, `invariant`, `never errors` and more
 - **Types** without implicit conversions or silent overflow, where only a `T?` can be `null`
-- **Errors** that the compiler tracks, and limits such as `fails only`
+- **Exceptions** that the compiler tracks, and limits such as `throws only`
 - **Memory** that is freed as soon as nothing refers to it, in contexts, with
   [CookMem](https://github.com/coconut2015/cookmem) built in
 

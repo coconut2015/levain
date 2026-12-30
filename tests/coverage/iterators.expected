@@ -1,9 +1,9 @@
 passed LoopsTests.sums
 passed LoopsTests.isEmpty
-iterators.lev:69: fault: this does not hold: check (Loops.sum (2) == 2)
+iterators.lev:69: error: this does not hold: check (Loops.sum (2) == 2)
     left:  1
     right: 2
-FAILED LoopsTests.isWrong: it ended with a fault
+FAILED LoopsTests.isWrong: it ended with an error
 iterators.lev: 2 of 3 tests passed
 iterators.lev:37: no test comes by here
 the tests reach 10 of 11 statements, 0 of 0 branches and 5 of 5 functions

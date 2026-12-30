@@ -5,7 +5,7 @@ class MainTest
 {
     static const int64 BAD = 1 / 0
 
-    @test (faults: true)
+    @test (errors: true)
     static void bad ()
     {
         print (MainTest.BAD)

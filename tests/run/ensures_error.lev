@@ -1,0 +1,14 @@
+class EnsuresError
+{
+    static const int64 double (const int64 value)
+        ensures result == value + value
+    {
+        return value * 3
+    }
+
+    static void main ()
+    {
+        print (EnsuresError.double (0))
+        print (EnsuresError.double (1))
+    }
+}

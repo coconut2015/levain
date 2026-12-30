@@ -381,7 +381,7 @@ namespace levain
             /**
              * Finds the loops that end with a block, since its last statement is a 'break' or a
              * 'return'. Then nothing in the block comes before another round, unless a 'continue'
-             * or a caught error goes around the end of the block.
+             * or a caught exception goes around the end of the block.
              */
             void
             addLeft (const Node* block)

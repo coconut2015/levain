@@ -1,3 +1,0 @@
-required_faults.lev:18:15: error: 'RequiredFaults.wrong' could stop with a fault: line 20, not proved: 'RequiredFaults.half' requires value % 2 == 0
-required_faults.lev:24:15: error: 'RequiredFaults.through' could stop with a fault: line 20, not proved: 'RequiredFaults.half' requires value % 2 == 0
-required_faults.lev:32:15: error: 'RequiredFaults.first' could stop with a fault: line 31, not proved: there is such an element

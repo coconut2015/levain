@@ -158,11 +158,12 @@ namespace levain
             }
         }
 
-        /** Goes through code in its order, and keeps what is changed whenever an error leaves it. */
-        class ErrorFinder
+        /** Goes through code in its order, and keeps what is changed whenever an exception leaves
+         * it. */
+        class ExceptionFinder
         {
         public:
-            Changes atError;
+            Changes atException;
             bool canFail = false;
 
             void
@@ -171,7 +172,7 @@ namespace levain
                 if (node->kind == NodeKind::For || node->kind == NodeKind::Count ||
                     node->kind == NodeKind::While)
                 {
-                    // an error can come in a later round
+                    // an exception can come in a later round
                     collectChanges (node, m_changes);
                 }
                 if (node->kind == NodeKind::Try && node->lastChild->kind == NodeKind::Finally)
@@ -180,15 +181,15 @@ namespace levain
                     return;
                 }
                 visitChildren (node);
-                if (node->kind == NodeKind::Fail)
+                if (node->kind == NodeKind::Throw)
                 {
-                    addError ();
+                    addException ();
                 }
                 const Symbol* called = getCalled (node);
-                if (called != nullptr && !called->errors.empty ())
+                if (called != nullptr && !called->exceptions.empty ())
                 {
-                    addError ();
-                    addArguments (node, called->facts.changesBeforeError, atError);
+                    addException ();
+                    addArguments (node, called->facts.changesBeforeException, atException);
                 }
                 addOwnChanges (node, m_changes);
             }
@@ -207,13 +208,13 @@ namespace levain
             }
 
             void
-            addError ()
+            addException ()
             {
                 canFail = true;
-                merge (atError, m_changes);
+                merge (atException, m_changes);
             }
 
-            // the 'finally' block runs after an error too, and before anybody can see it
+            // the 'finally' block runs after an exception too, and before anybody can see it
             void
             visitWithFinally (const Node* node)
             {
@@ -222,7 +223,7 @@ namespace levain
                 visitChildren (node);
                 if (canFail)
                 {
-                    collectChanges (node->lastChild, atError);
+                    collectChanges (node->lastChild, atException);
                 }
                 canFail = canFail || couldFail;
             }
@@ -595,11 +596,11 @@ namespace levain
     }
 
     Changes
-    findChangesBeforeError (const Node* code)
+    findChangesBeforeException (const Node* code)
     {
-        ErrorFinder finder;
+        ExceptionFinder finder;
         finder.visit (code);
-        return finder.atError;
+        return finder.atException;
     }
 
     const Node*
@@ -777,8 +778,9 @@ namespace levain
         }
 
         /**
-         * Whether a value only looks at parameters and constants. Nothing in it can fault or call
-         * something, so what the prover knows about it holds wherever the function is called.
+         * Whether a value only looks at parameters and constants. Nothing in it can end with an
+         * error or call something, so what the prover knows about it holds wherever the function is
+         * called.
          */
         bool
         isSimple (const Node* node)
@@ -790,7 +792,7 @@ namespace levain
                 case NodeKind::Name:
                     return symbol != nullptr && symbol->maker == nullptr &&
                            (symbol->isParameter || symbol->kind == SymbolKind::EnumValue ||
-                            // making the constant could fault too
+                            // making the constant could end with an error too
                             (symbol->kind == SymbolKind::Constant &&
                              (!symbol->number.empty () || isSimple (symbol->node->lastChild))));
                 case NodeKind::Number:
@@ -899,7 +901,7 @@ namespace levain
                 }
             }
             facts.changes = changes;
-            facts.changesBeforeError = function->errors.empty () ? Changes () : changes;
+            facts.changesBeforeException = function->exceptions.empty () ? Changes () : changes;
             // a new object that others can inherit from shares nothing
             bool isNewObject = canBeOpen (function->type) && !function->isReference;
             if (!isNewObject && (function->isReference || !isPlain (function->type) ||
@@ -928,8 +930,9 @@ namespace levain
             Changes changes;
             collectChanges (getBody (function), changes);
             bool isNew = addParameters (function, changes, facts.changes);
-            isNew = addParameters (function, findChangesBeforeError (getBody (function)),
-                                   facts.changesBeforeError) || isNew;
+            isNew = addParameters (function, findChangesBeforeException (getBody (function)),
+                                   facts.changesBeforeException) ||
+                    isNew;
 
             Symbols origins = ResultFinder ().find (function);
             isNew = isNew || origins.size () != facts.resultOrigins.size ();
@@ -1057,19 +1060,19 @@ namespace levain
         {
             out << "lets the caller change " << describe (function, facts.handedOut) << '\n';
         }
-        if (!function->errors.empty ())
+        if (!function->exceptions.empty ())
         {
             std::set<std::string> names;
-            for (const auto& error : function->errors)
+            for (const auto& exception : function->exceptions)
             {
-                names.insert (error.first->name);
+                names.insert (exception.first->name);
             }
-            out << "can fail with";
+            out << "can throw";
             for (const std::string& name : names)
             {
                 out << (name == *names.begin () ? " " : ", ") << name;
             }
-            out << ", after changing " << describe (function, facts.changesBeforeError) << '\n';
+            out << ", after changing " << describe (function, facts.changesBeforeException) << '\n';
         }
         if (holdsPointers (function->type) || function->isReference ||
             holdsReferences (function->type))
@@ -1097,9 +1100,9 @@ namespace levain
                         : "is known in its module to be: " + Program::getSourceLine (facts.value))
                 << '\n';
         }
-        if (hasProofs && !facts.fault.empty ())
+        if (hasProofs && !facts.error.empty ())
         {
-            out << "can stop with a fault: " << facts.fault << '\n';
+            out << "can stop with an error: " << facts.error << '\n';
         }
         return out.str ();
     }

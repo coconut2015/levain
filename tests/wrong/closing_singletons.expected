@@ -1,6 +1,6 @@
 closing_singletons.lev:17:17: error: 'Own.close' uses 'Own.getOwn' again, which it closes when the program ends
 closing_singletons.lev:39:19: error: 'First.close' uses 'First.getFirst' again, which it closes when the program ends
 closing_singletons.lev:61:20: error: 'Second.close' uses 'Second.getSecond' again, which it closes when the program ends
-closing_singletons.lev:98:19: error: making this singleton can fail with 'Failure', through 'Settings.getSettings', so it has to be 'const'
-closing_singletons.lev:99:15: error: 'Cache.getCache' can fail with 'Failure', through 'Settings.getSettings'
-closing_singletons.lev:127:15: error: 'Cache.getCache' can fail, so give its result a name on its own line first
+closing_singletons.lev:98:19: error: making this singleton can throw 'Failure', through 'Settings.getSettings', so it has to be 'const'
+closing_singletons.lev:99:15: error: 'Cache.getCache' can throw 'Failure', through 'Settings.getSettings'
+closing_singletons.lev:127:15: error: 'Cache.getCache' can throw, so give its result a name on its own line first

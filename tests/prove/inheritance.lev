@@ -7,7 +7,7 @@ class Shape
 
     virtual const int64 getArea () const
         requires this.width >= 0
-        never fails
+        never throws
         ensures result >= 0
     {
         return 5
@@ -15,7 +15,7 @@ class Shape
 
     virtual void grow (const int64 by)
         requires by > 0
-        never fails
+        never throws
         ensures this.width >= by
     {
         this.width = by

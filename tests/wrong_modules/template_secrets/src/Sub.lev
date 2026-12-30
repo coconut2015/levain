@@ -3,7 +3,7 @@ import lists:Base
 public class Sub : Base
 {
     public override const int64 getNumber () const
-        never fails
+        never throws
     {
         return 2
     }

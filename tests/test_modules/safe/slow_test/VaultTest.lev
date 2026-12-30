@@ -33,9 +33,9 @@ class VaultTest
             try vault.take (20)
             check (false)
         }
-        catch (const TooLittle error)
+        catch (const TooLittle exception)
         {
-            check (error.missing == 20)
+            check (exception.missing == 20)
         }
     }
 }

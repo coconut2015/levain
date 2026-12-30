@@ -1,5 +1,5 @@
 /// Objects with functions, and what belongs to a class.
-@error
+@exception
 public class TooLittle
 {
     const int64 missing
@@ -35,11 +35,11 @@ public class Account
         requires other.getBalance () <= MAX_BALANCE - amount
         ensures  this.getBalance () == old (this.getBalance ()) - amount
         ensures  other.getBalance () == old (other.getBalance ()) + amount
-        fails only TooLittle
+        throws only TooLittle
     {
         if (amount > this.balance)
         {
-            fail TooLittle (amount - this.balance)
+            throw TooLittle (amount - this.balance)
         }
         this.balance -= amount
         other.deposit (amount)
@@ -84,9 +84,9 @@ class Classes
         {
             bob.transferTo (&ada, 50)
         }
-        catch (const TooLittle error)
+        catch (const TooLittle exception)
         {
-            print ("missing", error.missing)
+            print ("missing", exception.missing)
         }
         int64 total = 1
         ada.moveAllTo (&total)

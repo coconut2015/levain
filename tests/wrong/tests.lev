@@ -11,8 +11,8 @@ class Tests
     {
     }
 
-    @test (faults: false)
-    static void noFaults ()
+    @test (errors: false)
+    static void noErrors ()
     {
     }
 
@@ -21,7 +21,7 @@ class Tests
     {
     }
 
-    @test (faults: true)
+    @test (errors: true)
     @test
     static void twice ()
     {

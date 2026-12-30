@@ -1,6 +1,6 @@
 Pair.count
     changes this.changes
-    can stop with a fault: line 17, not proved: the result of '+' fits into int64
+    can stop with an error: line 17, not proved: the result of '+' fits into int64
 Pair.clear
     changes this.left[...]
 Parts.pairOf
@@ -31,14 +31,14 @@ Facts.setElementOfPair
     changes pair.left[...]
 Facts.clearAndCount
     changes pair.left[...], pair.changes
-    can stop with a fault: line 17, not proved: the result of '+' fits into int64
+    can stop with an error: line 17, not proved: the result of '+' fits into int64
 Facts.changeThenFail
     changes pair.left[...], count
-    can fail with Broken, after changing count
+    can throw Broken, after changing count
 Facts.passOn
     changes pair.left[...], pair.changes, count
-    can fail with Broken, after changing count
-    can stop with a fault: line 17, not proved: the result of '+' fits into int64
+    can throw Broken, after changing count
+    can stop with an error: line 17, not proved: the result of '+' fits into int64
 Facts.choose
     changes nothing
     result refers to a, b
@@ -71,7 +71,7 @@ Facts.printUsed
     depends on more than its arguments
 Facts.add
     changes nothing
-    can stop with a fault: line 182, not proved: the result of '+' fits into int64
+    can stop with an error: line 182, not proved: the result of '+' fits into int64
 Facts.addTwice
     changes nothing
-    can stop with a fault: line 182, not proved: the result of '+' fits into int64
+    can stop with an error: line 182, not proved: the result of '+' fits into int64

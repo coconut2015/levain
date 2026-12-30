@@ -4,7 +4,7 @@ import gui:Widget
 public class Window
 {
     public static const int64 getHeight (const Widget[] widgets)
-        never fails
+        never throws
     {
         int64 height = 0
         for (const Widget widget in widgets)

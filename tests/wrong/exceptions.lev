@@ -1,0 +1,77 @@
+@exception
+class Broken
+{
+}
+
+@exception
+class Lost
+{
+    const String text
+}
+
+class Plain
+{
+}
+
+class Exceptions
+{
+    static void inner ()
+    {
+        throw Broken ()
+    }
+
+    static void middle ()
+    {
+        try Exceptions.inner ()
+    }
+
+    static void outer ()
+        never throws
+    {
+        Exceptions.middle ()
+    }
+
+    static void limited ()
+        throws only Lost
+    {
+        try Exceptions.middle ()
+    }
+
+    static void unneeded ()
+    {
+        try Exceptions.quiet ()
+        try
+        {
+            Exceptions.quiet ()
+        }
+        catch (const Lost)
+        {
+        }
+    }
+
+    static void quiet ()
+    {
+    }
+
+    static void cleanup ()
+    {
+        try
+        {
+            Exceptions.quiet ()
+        }
+        finally
+        {
+            Exceptions.inner ()
+        }
+    }
+
+    static const int64 number ()
+    {
+        throw Broken ()
+    }
+
+    static const int64 nested ()
+    {
+        return 1 + Exceptions.number ()
+    }
+}

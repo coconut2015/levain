@@ -10,7 +10,7 @@ all of its files. It is made for AI, which has to know what a change touches, an
    levain query module bank                  all of that for what is public in a module, or in this one
    levain query callers Account.balance      what calls, reads or changes it
    levain query impact Limits.half           what uses it, also through others
-   levain query errors Main.main             each error, and where it comes from
+   levain query exceptions Main.main             each exception, and where it comes from
    levain query switches Kind                what each 'switch' over an enum does with its values
    levain query inherits                     each class that inherits from another one
    levain query unproved                     each check that is not proved
@@ -24,15 +24,15 @@ end, the answer lists them.
    src/Account.lev:18: function bank:Account.transferTo
        void transferTo (Account to, const int64 amount)
            requires amount > 0
-           fails only TooLittle
+           throws only TooLittle
          - changes this.balance, to.balance, bank:Totals.getTotals ().count
          - uses the singleton bank:Totals.getTotals ()
-         - can fail with bank:transfer/TooLittle, after changing nothing
+         - can throw bank:transfer/TooLittle, after changing nothing
          - depends on more than its arguments
-         - can stop with a fault: src/Account.lev:24, not proved: the result of '-' fits into int64
+         - can stop with an error: src/Account.lev:24, not proved: the result of '-' fits into int64
 
 - ``--json`` writes an array of objects instead, one for each part of the answer.
-- ``callers`` tells for each line whether it ``calls``, ``reads``, ``changes``, ``makes``, ``raises``,
+- ``callers`` tells for each line whether it ``calls``, ``reads``, ``changes``, ``makes``, ``throws``,
   ``catches`` or only ``names`` something, ``sets`` a field of a new object, ``inherits from`` a class or
   ``replaces`` a function. For a class or an enum,
   its parts count too.
@@ -42,7 +42,7 @@ end, the answer lists them.
 - Tests of the module and the modules that it depends on are included. ``module``
   lists what others can use, and ``show`` everything in the source, also what is private.
 - The exit code is ``1`` if there is no such name, if it can mean several things, or if the question does
-  not fit it, such as ``errors`` for a class.
+  not fit it, such as ``exceptions`` for a class.
 
 If the source has mistakes, they are listed, and then comes the answer from before them. The exit code is
 ``1`` then.
@@ -65,7 +65,7 @@ Where the answers come from
 ``levain check`` and ``levain query`` keep what they find out in ``build/levain.db``, a database of SQLite. As
 long as no file changes, a question only compares the files and asks that. Otherwise everything is checked
 again first, which also proves it. ``--no-proof`` is faster, but then the facts do not say what can stop with a
-fault, unless that was proved before and nothing changed since.
+error, unless that was proved before and nothing changed since.
 
 Another version of the solver is no change of a file, so run ``levain check`` after installing one.
 

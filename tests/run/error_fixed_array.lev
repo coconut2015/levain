@@ -1,0 +1,14 @@
+/// An index outside of an array with a fixed length is an error, as for others.
+class Error
+{
+    static const int64 get (const int64[3] values, const int64 index)
+    {
+        return values[index]
+    }
+
+    static void main ()
+    {
+        print (Error.get ([1, 2, 3], 2))
+        print (Error.get ([1, 2, 3], 3))
+    }
+}

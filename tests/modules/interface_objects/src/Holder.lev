@@ -3,5 +3,5 @@ template <T>
 interface Holder
 {
     const T& getValue () const
-        never fails
+        never throws
 }

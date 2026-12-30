@@ -1,5 +1,5 @@
 /// Tests in a file with a program, which does not run them. 'levain test' does.
-@error
+@exception
 class Problem
 {
 }
@@ -30,7 +30,7 @@ class Tests
         print ("never")
     }
 
-    /// Nothing of it can ever fault.
+    /// Nothing of it can ever error.
     @test
     static void proved ()
     {
@@ -49,28 +49,28 @@ class Tests
     }
 
     @test
-    static void error ()
+    static void exception ()
     {
-        fail Problem ()
+        throw Problem ()
     }
 
-    @test (faults: true)
-    static void faults ()
+    @test (errors: true)
+    static void errors ()
     {
         const int64[] values = []
         print (values[0])
     }
 
-    @test (faults: true)
-    static void noFault ()
+    @test (errors: true)
+    static void noError ()
     {
         check (true)
     }
 
-    @test (faults: true)
-    static void errorAndNoFault ()
+    @test (errors: true)
+    static void exceptionAndNoError ()
     {
-        fail Problem ()
+        throw Problem ()
     }
 
     /// Each test has singletons of its own.
@@ -108,12 +108,12 @@ class Tests
     {
         try
         {
-            print ("before the fault")
+            print ("before the error")
             check (false)
         }
         finally
         {
-            print ("after the fault")
+            print ("after the error")
         }
     }
 

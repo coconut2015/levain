@@ -17,7 +17,7 @@ class Bank
     }
 }
 
-@error
+@exception
 class Odd
 {
     const int64 number
@@ -80,7 +80,7 @@ class Releases
         const int64[] values = array (1000, i)
         if (i % 2 == 1)
         {
-            fail Odd (values[0])
+            throw Odd (values[0])
         }
         return values[999]
     }
@@ -160,7 +160,7 @@ class Releases
         }
     }
 
-    static void errors ()
+    static void exceptions ()
     {
         @context (limit: 1MB)
         {
@@ -209,7 +209,7 @@ class Releases
     {
         Releases.texts ()
         Releases.arrays ()
-        Releases.errors ()
+        Releases.exceptions ()
         Releases.outOfAContext ()
         print (Releases.fromAFinally ()[2])
         print (Releases.kept (0), Releases.kept (1))

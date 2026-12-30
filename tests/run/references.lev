@@ -216,7 +216,7 @@ class Visitors
         }
     }
 
-    static void afterAnError (Visitors visitors, const bool isEmpty)
+    static void afterAnException (Visitors visitors, const bool isEmpty)
     {
         const Visitors before = visitors.view ()
         try
@@ -237,9 +237,9 @@ class Visitors
     {
         if (isEmpty)
         {
-            fail Empty (0)
+            throw Empty (0)
         }
-        fail Missing (0)
+        throw Missing (0)
     }
 }
 
@@ -248,13 +248,13 @@ class Reader
     const Visitors& visitors
 }
 
-@error
+@exception
 class Empty
 {
     const int64 code
 }
 
-@error
+@exception
 class Missing
 {
     const int64 code
@@ -348,8 +348,8 @@ class References
         Visitors.visitors ()
         Visitors some = Visitors (count: 4, last: "Bob")
         some.last = "Eve"
-        Visitors.afterAnError (visitors: &some, isEmpty: false)
-        Visitors.afterAnError (visitors: &some, isEmpty: true)
+        Visitors.afterAnException (visitors: &some, isEmpty: false)
+        Visitors.afterAnException (visitors: &some, isEmpty: true)
         Visitors.beforeTheEnd (&some)
         print (some.count)
 

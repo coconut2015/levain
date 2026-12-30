@@ -108,7 +108,7 @@ class Holder
     }
 }
 
-@error
+@exception
 class Failed
 {
     const int64 code
@@ -336,7 +336,7 @@ class Names
     {
         if (code == 7)
         {
-            fail Failed (code)
+            throw Failed (code)
         }
     }
 

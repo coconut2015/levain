@@ -1,0 +1,28 @@
+class FinallyError
+{
+    static const int64 divide (const int64 n)
+    {
+        try
+        {
+            print ("body")
+            return 1
+        }
+        finally
+        {
+            print (1 / n)
+            print ("never here")
+        }
+    }
+
+    static void main ()
+    {
+        try
+        {
+            print (FinallyError.divide (1 - 1))
+        }
+        finally
+        {
+            print ("outer")
+        }
+    }
+}

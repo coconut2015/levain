@@ -1,1 +1,1 @@
-lambda_fails.lev:26:44: error: a lambda cannot fail, and this one can fail with 'Bad', through 'Main.risky'
+lambda_fails.lev:26:44: error: a lambda cannot throw, and this one can throw 'Bad', through 'Main.risky'

@@ -1,3 +1,0 @@
-0
-ensures_fault.lev:4: fault: this does not hold: ensures result == value + value
-exit code 1

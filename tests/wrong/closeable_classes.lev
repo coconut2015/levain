@@ -28,7 +28,7 @@ class FileWidget : Widget, Closeable
 interface Named
 {
     const String getName () const
-        never fails
+        never throws
 }
 
 class File : Closeable, Named
@@ -99,7 +99,7 @@ class Holder
     const T value
 }
 
-@error
+@exception
 @implements (Closeable)
 class Bad
 {

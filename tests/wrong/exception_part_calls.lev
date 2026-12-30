@@ -1,0 +1,33 @@
+/// An exception outlives the memory of its function, so no function can put a new text into it.
+@exception
+class Bad
+{
+    String[2] words
+    String name
+
+    String[2]& edit ()
+    {
+        return &this.words
+    }
+}
+
+class Main
+{
+    static void fill (String[2] words)
+    {
+        words[0] = String.concat ("a", "b")
+    }
+
+    static void rename (String name)
+    {
+        name = String.concat ("a", "b")
+    }
+
+    static void main ()
+    {
+        Bad bad = Bad (words: ["", ""], name: "")
+        Main.fill (&bad.words)
+        Main.rename (&bad.name)
+        throw bad
+    }
+}

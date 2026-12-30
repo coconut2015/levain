@@ -1,0 +1,5 @@
+first_error.lev:5:15: error: 'FirstError.outer' could stop with an error: line 13, not proved: '/' does not divide by zero or overflow
+first_error.lev:17:15: error: 'FirstError.outerBelow' could stop with an error: line 13, not proved: '/' does not divide by zero or overflow
+first_error.lev:25:15: error: 'FirstError.ping' could stop with an error: line 28, not proved: the result of '+' fits into int64
+first_error.lev:32:15: error: 'FirstError.pong' could stop with an error: line 28, not proved: the result of '+' fits into int64
+first_error.lev:43:15: error: 'FirstError.two' could stop with an error: line 52, not proved: the result of '+' fits into int64

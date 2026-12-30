@@ -4,12 +4,12 @@ interface Shape
     const int64 getArea (const int64 scale) const
         requires scale > 0
         ensures result >= scale
-        never fails
+        never throws
 
     void grow (const int64 by)
         requires by > 0
         ensures this.getArea (1) >= 1
-        never fails
+        never throws
 }
 
 interface Extra
@@ -22,7 +22,7 @@ class Base : Shape
     int64 size
 
     virtual const int64 getArea (const int64 scale) const = 0
-        never fails
+        never throws
 
     virtual void grow (const int64 by)
     {

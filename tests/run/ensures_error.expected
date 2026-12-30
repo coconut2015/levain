@@ -1,0 +1,3 @@
+0
+ensures_error.lev:4: error: this does not hold: ensures result == value + value
+exit code 1

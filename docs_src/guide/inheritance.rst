@@ -28,10 +28,10 @@ ensures. What it cannot prove is checked when the program runs.
 
 **For a virtual function, only what is written counts**, since nobody knows who will replace it:
 
-- Without ``never fails`` or ``fails only``, it can fail with any error, and each call needs a ``try``.
+- Without ``never throws`` or ``throws only``, it can throw any exception, and each call needs a ``try``.
 - It can change everything that its parameters allow.
 - Its result is unknown but for what it ``ensures``, and two calls can return different values.
-- It can stop with a fault, unless it says ``never faults``.
+- It can stop with an error, unless it says ``never errors``.
 
 A virtual function that returns a value and changes no argument only answers something. So it cannot print or change a
 singleton, whoever writes it.

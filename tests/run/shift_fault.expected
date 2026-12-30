@@ -1,6 +1,0 @@
-268435456
-536870912
-1073741824
--2147483648
-shift_fault.lev:9: fault: there are not so many bits to shift
-exit code 1

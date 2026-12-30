@@ -5,10 +5,10 @@
 public interface Closeable
 {
     const bool isClosed () const
-        never fails
+        never throws
 
     /// Does nothing if the object is closed already.
     void close ()
-        never fails
+        never throws
         ensures this.isClosed ()
 }

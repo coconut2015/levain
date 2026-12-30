@@ -24,7 +24,7 @@ code, so a template is as fast as code that is written for the type.
 - **For a function, they follow from its arguments**, and are never written. So each of them has to be in the type of a
   parameter. A number that is written, such as ``3``, has whatever type the other arguments ask for.
 - The functions of a template class can be templates themselves, unless they are ``virtual``. It has no ``main`` and no tests,
-  since nobody says with which types these would run. An error is no template
+  since nobody says with which types these would run. An exception is no template
   yet, and neither is an ``enum``.
 
 Constants

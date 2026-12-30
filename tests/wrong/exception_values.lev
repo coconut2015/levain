@@ -1,0 +1,22 @@
+@exception
+class Lost
+{
+    String text
+}
+
+class Plain
+{
+}
+
+class ExceptionValues
+{
+    static void plain (const String name)
+    {
+        throw Plain ()
+    }
+
+    static void dynamic (const String name)
+    {
+        throw Lost (String.concat (name, "!"))
+    }
+}
