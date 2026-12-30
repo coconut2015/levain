@@ -37,6 +37,12 @@ grep -q "safe: 2 of 3 tests passed" "$work/output" || fail "a class has all of i
 grep -q "safe: 2 of 3 tests passed" "$work/output" || fail "a directory has all of its tests"
 "$levain" test --no-proof --only test/SafeTest.lev > "$work/output" 2>&1 && fail "one of them fails"
 grep -q "safe: 2 of 3 tests passed" "$work/output" || fail "a file has all of its tests"
+# from any directory, and with the whole path
+for name in slow_test ../slow_test "$PWD/slow_test"
+do
+    (cd src && "$levain" test --no-proof --only "$name") > "$work/output" 2>&1 && fail "one of them fails"
+    grep -q "safe: 2 of 3 tests passed" "$work/output" || fail "'$name' is a directory"
+done
 for name in Safe SafeTest.put put. slow lev ""
 do
     "$levain" test --no-proof --only "$name" > "$work/output" 2>&1 && fail "'$name' is no test"
@@ -155,3 +161,16 @@ code=0
 wait "$levain_process" || code=$?
 [ "$code" -ne 0 ] || fail "the results went nowhere"
 ended
+# also if only the last lines have no reader
+sed '/^    static void quick/,/^    }/!d' piped.lev | {
+    printf 'class LastTest\n{\n    @test\n'
+    cat
+    printf '}\n'
+} > last.lev
+"$levain" test --no-proof last.lev > pipe 2>&1 &
+levain_process=$!
+exec 3< pipe
+exec 3<&-
+code=0
+wait "$levain_process" || code=$?
+[ "$code" -eq 141 ] || fail "the exit code is $code and not 141"

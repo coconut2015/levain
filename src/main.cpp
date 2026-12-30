@@ -408,8 +408,8 @@ namespace
     test (levain::Program& program, const Sources& sources, const Options& options)
     {
         std::vector<std::string> unknown;
-        std::vector<levain::Test> tests =
-            levain::findTests (program, options.only, options.hasProofs, unknown);
+        std::vector<levain::Test> tests = levain::findTests (
+            program, options.only, sources.directory, options.hasProofs, unknown);
         for (const std::string& name : unknown)
         {
             std::cerr << sources.name << ": error: no test has the name '" << name << "'\n";
