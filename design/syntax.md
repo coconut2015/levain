@@ -1599,7 +1599,9 @@ import bank:transfer/Limits
 - What comes later gets a directory in `system`, such as `collections` and `files`, and not a module of its own.
 - A program does not name `system` in its module file. It is built into the compiler, so both always have the same
   version. Only the files that a program needs are compiled.
-- Its source is in `library/system/`, laid out like any module. It has no special rights in the language.
+- Its source is in `library/system/src/`, as in any module, but without a module file, since it is built into the compiler.
+  It follows the same rules as all other modules. The one exception is `characterAt`, a function of `String` that only
+  `system:Characters` can call. `text.chars ()` is built on it.
 - Only what nearly every program could need belongs there. A driver for a database or a GUI is a module like all others,
   also if it is made by the same people.
 
