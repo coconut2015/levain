@@ -5,6 +5,8 @@ An **exception** is something that a program can expect, such as a missing file.
 An **error** is a mistake in the program, such as an index that is out of bounds.
 Only exceptions can be caught. The words are those of Java.
 
+:doc:`every-path` lists all errors, and says what both mean for the code around them.
+
 Exceptions
 ----------
 
