@@ -1,4 +1,0 @@
-class Grid
-{
-    const String[][3] cells
-}

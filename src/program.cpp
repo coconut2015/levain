@@ -234,10 +234,22 @@ namespace levain
         return nullptr;
     }
 
+    /** The name of an array. The brackets of the outer one come first, as in C++. */
+    static std::string
+    nameArray (const Type* element, const std::string& brackets)
+    {
+        const Type* inner = element;
+        while (inner->is (TypeKind::Slice))
+        {
+            inner = inner->element;
+        }
+        return inner->name + brackets + element->name.substr (inner->name.size ());
+    }
+
     const Type*
     Program::getSlice (const Type* element)
     {
-        Type type{TypeKind::Slice, element->name + "[]"};
+        Type type{TypeKind::Slice, nameArray (element, "[]")};
         type.element = element;
         return getType (type);
     }
@@ -245,7 +257,7 @@ namespace levain
     const Type*
     Program::getCapped (const Type* element)
     {
-        Type type{TypeKind::Slice, element->name + "[max]"};
+        Type type{TypeKind::Slice, nameArray (element, "[max]")};
         type.element = element;
         type.isCapped = true;
         return getType (type);
@@ -254,7 +266,7 @@ namespace levain
     const Type*
     Program::getFixed (const Type* element, std::int64_t length)
     {
-        Type type{TypeKind::Slice, element->name + "[" + std::to_string (length) + "]"};
+        Type type{TypeKind::Slice, nameArray (element, "[" + std::to_string (length) + "]")};
         type.element = element;
         type.length = length;
         return getType (type);

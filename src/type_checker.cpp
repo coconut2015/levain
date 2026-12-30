@@ -949,12 +949,8 @@ namespace levain
                         {
                             const Node* value = valueOf (argument);
                             const Type* type = infer (valueOf (argument), nullptr);
-                            if (isFixedType (pattern) && value->kind == NodeKind::Array)
-                            {
-                                type = m_program.getFixed (type->element,
-                                                           std::int64_t (countChildren (value)));
-                            }
-                            bind (pattern, type, function->node, bindings);
+                            bind (pattern, fixLengths (pattern, value, type), function->node,
+                                  bindings);
                         }
                     }
                 }
@@ -1075,6 +1071,22 @@ namespace levain
                     }
                 }
                 return false;
+            }
+
+            /** The type of a literal for a T[SIZE], which has as many elements as are written. */
+            const Type*
+            fixLengths (const Node* pattern, const Node* value, const Type* type)
+            {
+                if (pattern->kind != NodeKind::SliceType || value->kind != NodeKind::Array ||
+                    value->firstChild == nullptr)
+                {
+                    return type;
+                }
+                const Type* element =
+                    fixLengths (pattern->firstChild, value->firstChild, type->element);
+                return isFixedType (pattern)
+                           ? m_program.getFixed (element, std::int64_t (countChildren (value)))
+                           : m_program.getSlice (element);
             }
 
             /** Compares the type of a parameter with that of an argument, as far as they agree. */
@@ -2233,6 +2245,18 @@ namespace levain
                     fail (size, "the length of such an array is from 1 to " +
                                     std::to_string (MAX_FIXED) +
                                     ", since it is in the variable itself; use a T[] or a T[max]");
+                }
+                std::int64_t all = length;
+                for (const Type* inner = element; isFixed (inner); inner = inner->element)
+                {
+                    all *= inner->length; // each step is checked, so this is never too large
+                }
+                if (all > MAX_FIXED)
+                {
+                    fail (size, "these arrays have " + std::to_string (all) +
+                                    " elements in the variable itself, and the most is " +
+                                    std::to_string (MAX_FIXED) +
+                                    "; use a T[] or a T[max] for one of them");
                 }
                 if (m_classesAreKnown)
                 {

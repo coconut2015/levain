@@ -207,7 +207,29 @@ The length of a ``T[SIZE]`` is a part of its type, so it has to be known when co
 - Another place for all of its elements needs ``copy``, as for an object. An array of ``T[]`` is shared instead.
 - The elements can change, also with ``fill``, ``swap`` and ``reverse``, but nothing can be added or taken out.
 - A function that takes a ``const T[]`` can read it with ``values.slice (from: 0, to: values.length)``.
-- It cannot be written inside another array or around one yet, as in ``int64[3][]``. An array of objects that have
-  one works.
+
+Arrays inside arrays
+--------------------
+
+As in C++, the first brackets are those of the outer array, so they have the same order as in ``cells[row][column]``:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Written as
+     - Meaning
+   * - ``int64[2][3]``
+     - 2 rows with 3 numbers each, as in ``[[1, 2, 3], [4, 5, 6]]``
+   * - ``int64[][3]``
+     - Any number of rows with 3 numbers each
+   * - ``int64[2][]``
+     - 2 arrays of any length
+   * - ``int64[max][]``
+     - An array with a cap, whose elements are arrays of any length
+
+A ``?`` ends such a group: an ``int64[2]?[3]`` has 3 elements, and each is an ``int64[2]`` or ``null``.
+All that is in the variable itself can have 65536 elements together. ``rows[i][j]`` can change if the inner array has
+a fixed length.
 
 *Planned:* sorting, and changing an array inside an array.

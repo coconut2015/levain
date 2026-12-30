@@ -1,4 +1,0 @@
-class Grid
-{
-    const int64[3][] cells
-}

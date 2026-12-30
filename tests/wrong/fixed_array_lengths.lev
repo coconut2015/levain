@@ -15,6 +15,11 @@ class Main
         return values.length
     }
 
+    static const int64 both (const int64[300][300] values)
+    {
+        return values.length
+    }
+
     static const int64 half (const int64[HALF] values)
     {
         return values.length

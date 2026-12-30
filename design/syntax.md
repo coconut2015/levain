@@ -399,6 +399,9 @@ not those for a `T[]`, whose elements can have several names:
 - `[a, b, c]` needs as many values as the length, and `array (SIZE, value)` makes all the same.
 - The length is from 1 to 65536, since a stack only has a few megabytes.
 - It can do what does not change the length: `fill`, `swap`, `reverse`, `contains`, `indexOf` and `slice`.
+- **As in C++, the first brackets are those of the outer array.** `int64[ROWS][COLUMNS]` has rows, and its elements are
+  `cells[row][column]`. The same holds for `T[]` and `T[max]`: an `int64[][3]` is any number of `int64[3]`. A `?` ends
+  the group, so an `int64[2]?[3]` has 3 elements that can be `null`.
 
 ### Arrays with a cap
 
@@ -1555,9 +1558,6 @@ has its own tables, so its parser has to show it again before any program is cha
 
 ## Not designed yet
 
-- Which length comes first in `int64[ROWS][COLUMNS]`. In C it is that of the outer array, but a type here is read from
-  the left, where it would be that of the inner one. Until then, a `T[SIZE]` cannot be written inside another array or
-  around one.
 - Giving a `T[max]` or a `T[SIZE]` to a function that only reads a `const T[]` without writing more. For now
   `values.slice (from: 0, to: values.length)` does it, without a copy.
 - Arrays of objects that have to be closed, and handing such an object over to a field

@@ -1091,8 +1091,7 @@ namespace levain
         Node*
         sliceType (Node* element)
         {
-            requireNoFixed (element);
-            return node (NodeKind::SliceType, {}, {element});
+            return arrayType ({}, element, nullptr);
         }
 
         // an array with a cap; 'max' is only a word of the language here
@@ -1104,8 +1103,7 @@ namespace levain
             {
                 fail (max, "the type of an array is 'T[]', 'T[max]' or 'T[SIZE]'");
             }
-            requireNoFixed (element);
-            return node (NodeKind::SliceType, max, {element});
+            return arrayType (max, element, nullptr);
         }
 
         // the length is a part of the type
@@ -1133,28 +1131,33 @@ namespace levain
         Node*
         fixedType (Node* element, Node* length)
         {
-            if (element->kind == NodeKind::SliceType)
-            {
-                failInside (length->lexeme);
-            }
-            return node (NodeKind::SliceType, {}, {element, length});
+            return arrayType ({}, element, length);
         }
 
-        // which of the two lengths comes first is not decided yet
-        void
-        requireNoFixed (const Node* element)
+        // As in C++, the first brackets are those of the outer array: 'int64[2][3]' has 2 elements,
+        // and each is an 'int64[3]'. So new brackets go around the innermost elements.
+        Node*
+        arrayType (const Lexeme& max, Node* type, Node* length)
         {
-            if (element->kind == NodeKind::SliceType && element->lastChild != element->firstChild)
+            Node* inner = nullptr;
+            Node* element = type;
+            while (element->kind == NodeKind::SliceType)
             {
-                failInside (element->lastChild->lexeme);
+                inner = element;
+                element = element->firstChild;
             }
-        }
-
-        [[noreturn]] void
-        failInside (const Lexeme& place)
-        {
-            fail (place, "an array with a fixed length cannot be written inside another array, or "
-                         "around one, yet; use a class for the inner one");
+            Node* rest = inner == nullptr ? nullptr : element->next; // the length of the outer one
+            element->next = nullptr;
+            Node* array = length == nullptr ? node (NodeKind::SliceType, max, {element})
+                                            : node (NodeKind::SliceType, max, {element, length});
+            if (inner == nullptr)
+            {
+                return array;
+            }
+            array->next = rest;
+            inner->firstChild = array;
+            inner->lastChild = rest == nullptr ? array : rest;
+            return type;
         }
 
         // a part of an object that somebody else has
