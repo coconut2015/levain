@@ -19,9 +19,11 @@
 
 import pathlib
 import re
+import sys
 
-from pygments.lexer import RegexLexer, words
-from pygments.token import Comment, Keyword, Name, Number, Operator, Punctuation, String, Text
+sys.path.insert(0, str(pathlib.Path(__file__).parent))
+
+from levain_lexer import LevainLexer  # noqa: E402, after the path that it is in
 
 project = 'Levain'
 copyright = '2026, Heng Yuan'
@@ -61,36 +63,6 @@ html_context = {
 }
 html_show_sourcelink = False
 html_copy_source = False
-
-
-class LevainLexer(RegexLexer):
-    """Colors for Levain."""
-
-    name = 'Levain'
-    aliases = ['levain']
-
-    tokens = {
-        'root': [
-            (r'\s+', Text),
-            (r'///.*', String.Doc),
-            (r'//.*', Comment.Single),
-            (r'@\w+', Name.Decorator),
-            (r'"(\\.|[^"\\\n])*"', String),
-            (words(('requires', 'ensures', 'invariant', 'fails', 'only', 'never', 'forall',
-                    'exists'), suffix=r'\b'), Keyword.Declaration),
-            (words(('class', 'public', 'static', 'const', 'this', 'return', 'break', 'continue',
-                    'if', 'else', 'for', 'while', 'in', 'try', 'catch', 'finally', 'fail', 'and',
-                    'or', 'not', 'enum', 'switch', 'case', 'default'), suffix=r'\b'), Keyword),
-            (words(('true', 'false', 'null'), suffix=r'\b'), Keyword.Constant),
-            (words(('void', 'bool', 'String', 'int8', 'int16', 'int32', 'int64', 'uint8',
-                    'uint16', 'uint32', 'uint64', 'float16', 'bfloat16', 'float32', 'float64'), suffix=r'\b'), Keyword.Type),
-            (r'\d+(KB|MB|GB)\b', Number),
-            (r'0x[0-9a-fA-F_]+|\d[\d_]*(\.\d[\d_]*)?', Number),
-            (r'\w+', Name),
-            (r'[-+*/%=<>!&|^~]+', Operator),
-            (r'[\[\](){}:;,.?]', Punctuation),
-        ],
-    }
 
 
 def setup(app):

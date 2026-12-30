@@ -5,18 +5,15 @@ A template is a class or a function that leaves a type open. As in C++, each typ
 code, so a template is as fast as code that is written for the type.
 
 .. literalinclude:: ../../tests/docs/templates.lev
-   :language: text
    :start-after: // [class]
    :end-before: // [class end]
 
 .. literalinclude:: ../../tests/docs/templates.lev
-   :language: text
    :start-after: // [function]
    :end-before: // [function end]
    :dedent: 4
 
 .. literalinclude:: ../../tests/docs/templates.lev
-   :language: text
    :start-after: // [use]
    :end-before: // [use end]
    :dedent: 8

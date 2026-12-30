@@ -63,7 +63,7 @@ Keeping something for the caller
 
 A function can keep what it makes, or one of its arguments, in an object that it can change:
 
-.. code-block:: text
+.. code-block:: levain
 
    void add (const String name)
    {
