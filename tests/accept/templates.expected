@@ -1,0 +1,60 @@
+File
+  Class Pair public
+    TypeName Base
+      TypeName First
+    Annotations
+      Doc /// Two values.
+      Template template
+        TypeName First
+        TypeName Second
+    Field first const
+      Annotations
+      TypeName First
+    Field second const
+      Annotations
+      TypeName Queue
+        TypeName Queue
+          TypeName Second
+    Field third const
+      Annotations
+      OptionalType
+        SliceType
+          TypeName Queue
+            TypeName Queue
+              TypeName Queue
+                SliceType
+                  TypeName Second
+    Function choose static
+      Annotations
+        Template template
+          TypeName T
+      Parameters
+        Parameter pair const
+          Annotations
+          TypeName Pair
+            TypeName T
+            TypeName Pair
+              TypeName T
+              TypeName T
+        Parameter other
+          Annotations
+          TypeName T
+      Result
+        TypeName T
+      Contracts
+      Block
+        Return
+          Call
+            TypeName Pair
+              TypeName T
+              TypeName Pair
+                TypeName T
+                TypeName T
+            Argument first
+              Compare <
+                Name a
+                Name b
+            Argument second
+              Binary >>
+                Name a
+                Name b

@@ -1,0 +1,50 @@
+// [class]
+template <T>
+class Stack
+{
+    T[] items
+
+    void push (const T item)
+        ensures this.items.length == old (this.items.length) + 1
+    {
+        this.items.append (copy (item))
+    }
+
+    T pop ()
+        requires this.items.length > 0
+    {
+        return this.items.removeLast ()
+    }
+}
+// [class end]
+
+class Lists
+{
+    // [function]
+    template <T>
+    static const int64 count (const T[] values, const T value)
+    {
+        int64 result = 0
+        for (const T other in values)
+        {
+            result += other == value ? 1 : 0
+        }
+        return result
+    }
+    // [function end]
+}
+
+class Main
+{
+    static void main ()
+    {
+        // [use]
+        Stack<String> names = Stack<String> (items: [])
+        names.push ("Ann")
+        names.push ("Bob")
+        const String last = names.pop ()
+        print (last)
+        print (Lists.count (values: [1, 2, 1], value: 1))
+        // [use end]
+    }
+}

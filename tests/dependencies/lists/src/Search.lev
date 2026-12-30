@@ -1,0 +1,25 @@
+import lists:Compare
+
+public class Search
+{
+    /// Where an item is, or -1.
+    template <T>
+    public static const int64 find (const T[] items, const T item)
+        ensures result >= -1 and result < items.length
+    {
+        for (int64 i = 0; i < items.length; i++)
+        {
+            if (Compare.areSame (first: items[i], second: item))
+            {
+                return i
+            }
+        }
+        return -1
+    }
+
+    template <T>
+    public static const String describe (const T item)
+    {
+        return item.getName ()
+    }
+}

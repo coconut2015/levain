@@ -60,6 +60,7 @@ namespace levain
             STATIC [[cookcc::token_name ("'static'")]],
             VIRTUAL [[cookcc::token_name ("'virtual'")]],
             OVERRIDE [[cookcc::token_name ("'override'")]],
+            TEMPLATE [[cookcc::token_name ("'template'")]],
             VOID [[cookcc::token_name ("'void'")]],
             THIS [[cookcc::token_name ("'this'")]],
             CONST [[cookcc::token_name ("'const'")]],
@@ -191,7 +192,7 @@ namespace levain
             fail (take (), "'as' is a word of the language, and only for an import");
         }
 
-        [[cookcc::lex (R"("interface"|"template"|"discard")", state = "INITIAL,NESTED")]]
+        [[cookcc::lex (R"("interface"|"discard")", state = "INITIAL,NESTED")]]
         void
         laterWord ()
         {
@@ -210,6 +211,7 @@ namespace levain
         [[cookcc::lex ("static", token = STATIC, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("virtual", token = VIRTUAL, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("override", token = OVERRIDE, state = "INITIAL,NESTED")]]
+        [[cookcc::lex ("template", token = TEMPLATE, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("void", token = VOID, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("this", token = THIS, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("const", token = CONST, state = "INITIAL,NESTED")]]
@@ -516,6 +518,39 @@ namespace levain
             return add (prefix, node (NodeKind::Doc, text));
         }
 
+        // the types that the class or function below it leaves open
+        [[cookcc::rule (prefix, "prefix TEMPLATE LT template_parameters GT NEWLINE", args = (1, 2, 4))]]
+        Node*
+        templateLine (Node* prefix, Lexeme word, Node* parameters)
+        {
+            requireNoTemplate (prefix, "one 'template' is enough");
+            parameters->lexeme = word;
+            return add (prefix, parameters);
+        }
+
+        [[cookcc::rule (template_parameters, "TYPE")]]
+        Node*
+        firstTemplateParameter (Lexeme name)
+        {
+            return node (NodeKind::Template, {}, {typeName (name)});
+        }
+
+        [[cookcc::rule (template_parameters, "CONSTANT")]]
+        Node*
+        constantTemplateParameter (Lexeme name)
+        {
+            fail (name, "'" + std::string (name.text) +
+                            "' is a name for a constant; a type is a letter such as 'T' or a word "
+                            "such as 'Key', and two of them are 'First' and 'Second'");
+        }
+
+        [[cookcc::rule (template_parameters, "template_parameters ',' TYPE", args = (1, 3))]]
+        Node*
+        templateParameter (Node* parameters, Lexeme name)
+        {
+            return add (parameters, typeName (name));
+        }
+
         [[cookcc::rule (annotation, "'@' NAME", args = 2)]]
         [[cookcc::rule (annotation, "'@' TYPE", args = 2)]]
         [[cookcc::rule (annotation, "'@' DEFAULT", args = 2)]]
@@ -631,11 +666,11 @@ namespace levain
             return nullptr;
         }
 
-        [[cookcc::rule (base_class, "':' TYPE", args = 2)]]
+        [[cookcc::rule (base_class, "':' type_name", args = 2)]]
         Node*
-        baseClass (Lexeme name)
+        baseClass (Node* name)
         {
-            return typeName (name);
+            return name;
         }
 
         [[cookcc::rule (declaration, "prefix modifiers CLASS TYPE base_class NEWLINE "
@@ -672,6 +707,7 @@ namespace levain
             {
                 fail (name, "an enum cannot be 'static'");
             }
+            requireNoTemplate (prefix, "only a class or a function can have a 'template'");
             requireNoVirtual (name, modifiers);
             Node* result = node (NodeKind::Enum, name, {prefix, values});
             result->declaredType = type;
@@ -732,6 +768,7 @@ namespace levain
                             "'MAX_BALANCE'");
             }
             requireNoVirtual (name, modifiers);
+            requireNoTemplate (prefix, "only a class or a function can have a 'template'");
             Node* result = node (NodeKind::Field, name, {prefix, type});
             result->isPublic = modifiers->isPublic;
             return result;
@@ -758,6 +795,7 @@ namespace levain
             {
                 fail (name, "a constant belongs to its class, so write 'static const'");
             }
+            requireNoTemplate (prefix, "only a class or a function can have a 'template'");
             Node* result = node (NodeKind::Const, name, {prefix, type, value});
             result->isPublic = modifiers->isPublic;
             return result;
@@ -975,6 +1013,46 @@ namespace levain
         typeName (Lexeme name)
         {
             return node (NodeKind::TypeName, name);
+        }
+
+        // a template with its types, such as Queue<int64>
+        [[cookcc::rule (type_name, "TYPE LT type_arguments GT", args = (1, 3))]]
+        [[cookcc::rule (type_name, "TYPE LT open_arguments SHIFT_RIGHT", args = (1, 3))]]
+        Node*
+        templateType (Lexeme name, Node* types)
+        {
+            types->lexeme = name;
+            return types;
+        }
+
+        [[cookcc::rule (type_arguments, "type")]]
+        Node*
+        firstTypeArgument (Node* type)
+        {
+            return node (NodeKind::TypeName, {}, {type});
+        }
+
+        [[cookcc::rule (type_arguments, "type_arguments ',' type", args = (1, 3))]]
+        Node*
+        typeArgument (Node* types, Node* type)
+        {
+            return add (types, type);
+        }
+
+        // the last one ends with the first half of the '>>', as in Queue<Queue<int64>>
+        [[cookcc::rule (open_arguments, "TYPE LT type_arguments", args = (1, 3))]]
+        Node*
+        firstOpenArgument (Lexeme name, Node* types)
+        {
+            return firstTypeArgument (templateType (name, types));
+        }
+
+        [[cookcc::rule (open_arguments, "type_arguments ',' TYPE LT type_arguments",
+                        args = (1, 3, 5))]]
+        Node*
+        openArgument (Node* before, Lexeme name, Node* types)
+        {
+            return add (before, templateType (name, types));
         }
 
         [[cookcc::rule (type, "type '[' ']'", args = 1)]]
@@ -1858,6 +1936,18 @@ namespace levain
             function->isOverride = modifiers->isOverride;
             function->isAbstract = signature->isAbstract;
             return function;
+        }
+
+        void
+        requireNoTemplate (const Node* prefix, const std::string& message)
+        {
+            for (const Node* child = prefix->firstChild; child != nullptr; child = child->next)
+            {
+                if (child->kind == NodeKind::Template)
+                {
+                    fail (child->lexeme, message);
+                }
+            }
         }
 
         static constexpr const char* NO_OBJECT =

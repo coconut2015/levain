@@ -1187,6 +1187,16 @@ public static T sum (const T[SIZE] values)
   can be NaN, and overflow is not the same for `int8`.
 - If a type does not have what a template uses, the message is at the call: "'largest' needs '<', which
   'Account' does not have".
+- Of a template that nobody uses, only the names of types are checked, as in C++.
+- What depends on the type has one form: `T` without `const` for a new value, `const T&` for a part of an object, and
+  `copy (item)`. For types that are always copied, all three are the value itself.
+- Something without `const` has to change for one of the types, and not for all.
+
+**A container has to keep what it is given.** So a function can leave new memory, or an argument, in an object that it can
+change. Both belong to the context that is the current one in the call. So the compiler infers which parameters
+can get such memory, and at each call the object has to live in the current context. For a virtual function that is
+assumed. An array is only kept if nobody else has it, since the proofs know nothing about names that share one after the
+call.
 
 ### Functions as arguments
 
@@ -1581,7 +1591,7 @@ has its own tables, so its parser has to show it again before any program is cha
 6. **Modules**, steps 3 to 8 of [modules.md](modules.md). A program in a single file can have several classes until
    then and after.
 7. **Inheritance** (done)
-8. **Templates and lambdas**, then interfaces, iterators with `text.chars ()`, and `Closeable`
+8. **Templates** (done for types), then constants as their parameters, lambdas, interfaces, iterators with `text.chars ()`, and `Closeable`
 9. **Libraries**, steps 9 and 10 of [modules.md](modules.md), since they need the tables of virtual functions
 10. **Constants computed by the compiler, and `if const`**
 11. **Processing annotations**, with a design of its own, and the calculator as the test

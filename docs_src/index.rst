@@ -60,6 +60,7 @@ Levain is licensed under the `Apache License 2.0
    guide/types
    guide/references
    guide/inheritance
+   guide/templates
    guide/contracts
    guide/proofs
    guide/errors

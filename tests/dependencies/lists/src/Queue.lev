@@ -1,0 +1,39 @@
+import lists:Link
+
+/// The first item that is added is the first that is taken.
+template <T>
+public class Queue
+{
+    T[] items
+
+    public static Queue<T> of (const T item)
+    {
+        return Queue<T> (items: [copy (item)])
+    }
+
+    public void add (const T item)
+        ensures this.size () == old (this.size ()) + 1
+    {
+        this.items.append (copy (item))
+    }
+
+    public const int64 size () const
+        never fails
+    {
+        return this.items.length
+    }
+
+    public T take ()
+        requires this.size () > 0
+    {
+        const T item = copy (this.items[0])
+        this.items.removeAt (0)
+        return copy (item)
+    }
+
+    public Link<T> getLink () const
+        requires this.size () > 0
+    {
+        return Link<T> (item: copy (this.items[0]))
+    }
+}

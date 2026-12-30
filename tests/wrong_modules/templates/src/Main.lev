@@ -1,0 +1,22 @@
+import lists:Queue
+import templates:Secret
+
+public class Main
+{
+    const Queue<Secret> secrets
+
+    public static Queue<Secret> make ()
+    {
+        return Queue<Secret> (items: [])
+    }
+
+    public static const int64 count (const Queue<Secret> secrets)
+    {
+        return secrets.items.length
+    }
+
+    static void main ()
+    {
+        print (Main.count (Queue<Secret>.of (Secret (id: 1))))
+    }
+}

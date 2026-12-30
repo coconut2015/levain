@@ -3400,7 +3400,7 @@ namespace levain
                 {
                     message += "\n    it could fail with " + example;
                 }
-                m_program.unproved.push_back (diagnose (node, message));
+                m_program.unproved.push_back (diagnoseInside (node, message));
             }
 
             /** Whether a call changes two elements of one slice, which have to be different. */

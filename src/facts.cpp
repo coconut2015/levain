@@ -1026,6 +1026,13 @@ namespace levain
         {
             out << "uses the singleton " << singleton->name << '\n';
         }
+        for (const Symbol* parameter : function->parameters)
+        {
+            if (parameter->keepsMemory && !function->isVirtual)
+            {
+                out << "keeps memory in " << parameter->name << '\n';
+            }
+        }
         if (!facts.handedOut.empty ())
         {
             out << "lets the caller change " << describe (function, facts.handedOut) << '\n';

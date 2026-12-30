@@ -38,7 +38,7 @@ namespace levain
         // says that a file is one of these databases, and no other one of SQLite
         constexpr int APPLICATION = 0x4C65764E;
         // another number for each change of the tables
-        constexpr int FORMAT = 3;
+        constexpr int FORMAT = 4;
 
         /** 'user' uses 'target' at a line of its own file. */
         // these belong to no source, so they stay when the rest is replaced
@@ -47,6 +47,12 @@ namespace levain
                 hash TEXT NOT NULL, lastDay INTEGER NOT NULL) WITHOUT ROWID;
         )";
         constexpr int KEPT_DAYS = 30; // for a proof that nobody needs
+
+        // something, its parts, and for a template also what comes from it with some types
+        constexpr const char* PARTS = R"(
+            SELECT id FROM symbols WHERE id = ?1 OR owner = ?1
+            UNION SELECT u.user FROM uses u JOIN symbols t ON t.id = u.target
+                WHERE u.kind = 'comes from' AND (t.id = ?1 OR t.owner = ?1))";
 
         constexpr const char* TABLES = R"(
             CREATE TABLE facts_of_all (name TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
@@ -329,7 +335,7 @@ namespace levain
             for (const Node* child = annotations == nullptr ? nullptr : annotations->firstChild;
                  child != nullptr; child = child->next)
             {
-                if (child->kind == NodeKind::Annotation)
+                if (child->kind == NodeKind::Annotation || child->kind == NodeKind::Template)
                 {
                     result += Program::getSourceLine (child) + "\n";
                 }
@@ -346,9 +352,13 @@ namespace levain
             switch (symbol->kind)
             {
                 case SymbolKind::Function:
-                    return symbol->isTest ? "test" : "function";
+                    return symbol->isTemplate ? "template function"
+                           : symbol->isTest   ? "test"
+                                              : "function";
                 case SymbolKind::Class:
-                    return symbol->isError ? "error" : "class";
+                    return symbol->isTemplate ? "template class"
+                           : symbol->isError  ? "error"
+                                              : "class";
                 case SymbolKind::Enum:
                     return "enum";
                 case SymbolKind::EnumValue:
@@ -460,6 +470,9 @@ namespace levain
             Statement m_addCase;
             std::map<const SyntaxTree*, std::int64_t> m_files;
             std::map<const Symbol*, std::int64_t> m_symbols;
+            /** What a template has, by its place. Each of its instances has the same places. */
+            std::map<std::tuple<const SyntaxTree*, int, int>, std::int64_t> m_templates;
+            std::int64_t m_count = 0;
             std::int64_t m_switchCount = 0;
             std::int64_t m_user = 0;         // whose code is entered
             std::set<const Node*> m_changed; // the names of what this code changes
@@ -500,7 +513,7 @@ namespace levain
             void
             addSymbol (const Symbol* symbol, const Symbol* owner, const std::string& name)
             {
-                std::int64_t number = std::int64_t (m_symbols.size ()) + 1;
+                std::int64_t number = ++m_count;
                 m_symbols[symbol] = number;
                 std::optional<std::int64_t> ownerNumber;
                 if (owner != nullptr)
@@ -511,7 +524,7 @@ namespace levain
                 bool isPublic =
                     (symbol->kind == SymbolKind::EnumValue ? owner : symbol)->node->isPublic;
                 std::string facts =
-                    symbol->kind == SymbolKind::Function
+                    symbol->kind == SymbolKind::Function && !symbol->isTemplate
                         ? describeFacts (symbol, m_hasProofs,
                                          symbol->node->tree->getModule () != m_program.getModule ())
                         : "";
@@ -522,6 +535,67 @@ namespace levain
                            std::int64_t (isPublic), getComment (symbol->node), getSource (symbol),
                            facts)
                     .run ();
+            }
+
+            static std::tuple<const SyntaxTree*, int, int>
+            placeOf (const Node* node)
+            {
+                return {node->tree, node->lexeme.line, node->lexeme.column};
+            }
+
+            /** Enters a template as it is written, since it only means something with its types. */
+            void
+            addTemplate (const Symbol* symbol)
+            {
+                if (symbol->node->instance != nullptr)
+                {
+                    return; // it is written in a template itself
+                }
+                addSymbol (symbol, symbol->owner, symbol->name);
+                std::int64_t number = m_symbols.at (symbol);
+                m_templates[placeOf (symbol->node)] = number;
+                for (const Node* node = symbol->node->firstChild->next;
+                     symbol->kind == SymbolKind::Class && node != nullptr; node = node->next)
+                {
+                    bool isFunction = node->kind == NodeKind::Function;
+                    if (!isFunction && node->kind != NodeKind::Field &&
+                        node->kind != NodeKind::Const)
+                    {
+                        continue;
+                    }
+                    Symbol member;
+                    member.kind = isFunction                      ? SymbolKind::Function
+                                  : node->kind == NodeKind::Const ? SymbolKind::Constant
+                                                                  : SymbolKind::Variable;
+                    member.node = const_cast<Node*> (node);
+                    m_addSymbol
+                        .with (++m_count, symbol->name + "." + std::string (node->lexeme.text),
+                               std::string (getKind (&member)), m_files.at (node->tree),
+                               std::int64_t (node->lexeme.line),
+                               std::optional<std::int64_t> (number), std::int64_t (node->isPublic),
+                               getComment (node), getSource (&member), std::string ())
+                        .run ();
+                    m_templates[placeOf (node)] = m_count;
+                }
+            }
+
+            /** Says of each class and function with types from which template it comes. */
+            void
+            addOrigins ()
+            {
+                for (const auto& [symbol, number] : m_symbols)
+                {
+                    auto found = symbol->node->instance == nullptr
+                                     ? m_templates.end ()
+                                     : m_templates.find (placeOf (symbol->node));
+                    if (found != m_templates.end ())
+                    {
+                        m_addUse
+                            .with (found->second, number, std::string ("comes from"),
+                                   std::int64_t (symbol->node->lexeme.line))
+                            .run ();
+                    }
+                }
             }
 
             void
@@ -551,6 +625,11 @@ namespace levain
                         addSymbol (symbol, symbol->owner, symbol->name);
                     }
                 }
+                for (const Symbol* symbol : m_program.templates)
+                {
+                    addTemplate (symbol);
+                }
+                addOrigins ();
             }
 
             void
@@ -753,16 +832,20 @@ namespace levain
             addUnproved ()
             {
                 Statement add (m_database, "INSERT INTO unproved VALUES (?,?,?,?,?)");
-                std::map<std::string, std::map<int, const Symbol*>> functions; // by their lines
+                // by their lines
+                std::map<std::pair<std::string, const Instance*>, std::map<int, const Symbol*>>
+                    functions;
                 for (const Symbol* function : m_program.functions)
                 {
                     const Node* node = function->node;
-                    functions[node->tree->getPath ()][node->lexeme.line] = function;
+                    functions[{node->tree->getPath (), node->instance}][node->lexeme.line] =
+                        function;
                 }
                 for (const Diagnostic& check : m_program.unproved)
                 {
                     // the last function that starts before it
-                    const std::map<int, const Symbol*>& lines = functions[check.path];
+                    const std::map<int, const Symbol*>& lines =
+                        functions[{check.path, check.instance}];
                     auto after = lines.upper_bound (check.line);
                     const Symbol* function =
                         after == lines.begin () ? nullptr : std::prev (after)->second;
@@ -964,7 +1047,8 @@ namespace levain
                 }
                 std::vector<Entry> result{entry};
                 for (const Entry& symbol : readSymbols (
-                         "s.isPublic AND f.module = ?1 AND NOT f.isTest AND (s.owner IS NULL "
+                         "s.isPublic AND f.module = ?1 AND NOT f.isTest AND s.name NOT LIKE '%<%' "
+                         "AND (s.owner IS NULL "
                          "OR (SELECT o.isPublic FROM symbols o WHERE o.id = s.owner)) "
                          "ORDER BY f.path, coalesce (s.owner, s.id), s.owner IS NOT NULL, "
                          "s.line, s.id",
@@ -1098,12 +1182,14 @@ namespace levain
             findCallers (std::int64_t id) const
             {
                 std::vector<Entry> result;
-                Statement uses (m_database, R"(
+                std::string sql = R"(
                     SELECT f.path, u.line, s.name, u.kind, t.name, f.isTest
                     FROM uses u JOIN symbols t ON t.id = u.target JOIN symbols s ON s.id = u.user
                         JOIN files f ON f.id = s.file
-                    WHERE t.id = ?1 OR t.owner = ?1
-                    ORDER BY f.path, u.line, t.name, u.kind)");
+                    WHERE u.kind <> 'comes from' AND t.id IN ()" +
+                                  std::string (PARTS) + R"()
+                    ORDER BY f.path, u.line, t.name, u.kind, s.name)";
+                Statement uses (m_database, sql.c_str ());
                 for (uses.with (id); uses.next ();)
                 {
                     Entry entry;
@@ -1250,21 +1336,22 @@ namespace levain
                 std::set<std::int64_t> known{id};
                 std::set<std::int64_t> starts;
                 std::vector<std::int64_t> current;
-                Statement parts (m_database, "SELECT id FROM symbols WHERE id = ?1 OR owner = ?1");
+                Statement parts (m_database, PARTS);
                 for (parts.with (id); parts.next ();)
                 {
                     starts.insert (parts.getNumber (0));
                     current.push_back (parts.getNumber (0));
                 }
                 std::vector<Entry> result;
-                Statement users (m_database, "SELECT DISTINCT user FROM uses WHERE target = ?");
+                Statement users (m_database, "SELECT DISTINCT user FROM uses WHERE target = ? "
+                                             "AND kind <> 'comes from'");
                 Statement describe (m_database, R"(
                     SELECT f.path, s.line, s.name, s.kind, f.isTest, s.name
                     FROM symbols s JOIN files f ON f.id = s.file WHERE s.id = ?)");
                 for (std::int64_t distance = 1; !current.empty (); ++distance)
                 {
                     std::vector<std::int64_t> next;
-                    std::map<std::pair<std::string, std::int64_t>, Entry> entries;
+                    std::map<std::tuple<std::string, std::int64_t, std::string>, Entry> entries;
                     for (std::int64_t target : current)
                     {
                         for (users.with (target); users.next ();)
@@ -1279,7 +1366,8 @@ namespace levain
                                 next.push_back (user);
                             }
                             describe.with (user).next ();
-                            Entry& entry = entries[{describe.getText (0), describe.getNumber (1)}];
+                            Entry& entry = entries[{describe.getText (0), describe.getNumber (1),
+                                                    describe.getText (2)}];
                             entry.values = {{"file", getPath (describe.getText (0))},
                                             {"line", describe.getNumber (1)},
                                             {"name", describe.getText (2)},

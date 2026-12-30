@@ -1,0 +1,25 @@
+class Main
+{
+    static int64[] make ()
+    {
+        return [1]
+    }
+
+    static void share (int64[][] lists, const int64[] values)
+    {
+        lists.append (values)
+        lists.append (copy (values))
+        const int64[] own = [1]
+        lists.append (own)
+        lists.append ([1])
+        lists[0] = values
+        lists[0] = Main.make ()
+    }
+
+    static void main ()
+    {
+        int64[][] lists = []
+        Main.share (&lists, values: [1])
+        print (lists.length)
+    }
+}

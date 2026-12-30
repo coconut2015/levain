@@ -40,11 +40,24 @@ namespace levain
                     for (const Node* node = tree->getRoot ()->firstChild; node != nullptr;
                          node = node->next)
                     {
-                        checkUses (node);
-                        if (node->kind == NodeKind::Class)
+                        checkDeclaration (node);
+                    }
+                }
+                for (const Symbol* symbol : m_program.classes)
+                {
+                    if (symbol->instance != nullptr)
+                    {
+                        checkDeclaration (symbol->node);
+                    }
+                }
+                for (const Symbol* function : m_program.functions)
+                {
+                    if (function->instance != nullptr)
+                    {
+                        checkUses (function->node);
+                        if (isPublic (function))
                         {
-                            checkBase (node->symbol);
-                            checkClass (node->symbol);
+                            checkFunction (function);
                         }
                     }
                 }
@@ -52,6 +65,44 @@ namespace levain
 
         private:
             Program& m_program;
+
+            // a template is checked with its types, since only then its names mean something
+            void
+            checkDeclaration (const Node* node)
+            {
+                if (node->symbol != nullptr && node->symbol->isTemplate)
+                {
+                    return;
+                }
+                checkUses (node);
+                if (node->kind == NodeKind::Class)
+                {
+                    checkBase (node->symbol);
+                    checkClass (node->symbol);
+                }
+            }
+
+            /**
+             * Whether the code of a template got a class with its types. Whoever wrote the types
+             * can use the class, so the template can do that too.
+             */
+            static bool
+            isHandedIn (const Node* node, const Symbol* symbol)
+            {
+                if (symbol->owner != nullptr)
+                {
+                    symbol = symbol->owner;
+                }
+                for (const Instance* instance = node->instance; instance != nullptr;
+                     instance = instance->use->instance)
+                {
+                    if (instance->has (symbol))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
 
             void
             report (const Node* node, const std::string& message)
@@ -141,7 +192,9 @@ namespace levain
             findSecret (const Node* node) const
             {
                 const Symbol* used = getUsed (node);
-                if (used == nullptr)
+                if (used == nullptr || isHandedIn (node, used) ||
+                    (node->kind == NodeKind::Member &&
+                     isHandedIn (node, node->firstChild->type->symbol)))
                 {
                     return "";
                 }
@@ -184,7 +237,7 @@ namespace levain
             {
                 auto isUnknown = [&] (const Symbol* symbol)
                 {
-                    return symbol != nullptr &&
+                    return symbol != nullptr && !isHandedIn (node, symbol) &&
                            !m_program.canUse (node->tree, symbol->node->tree->getModule ());
                 };
                 const Symbol* symbol = getClass (node->type);
@@ -296,6 +349,10 @@ namespace levain
                         report (node,
                                 "'" + symbol->name + "' is not public, so nobody could reach this");
                     }
+                    else if (node->symbol != nullptr && node->symbol->isTemplate)
+                    {
+                        // checked with its types
+                    }
                     else if (node->kind == NodeKind::Function)
                     {
                         checkFunction (node->symbol);
@@ -377,7 +434,7 @@ namespace levain
                 }
                 // also a type that is not written, as that of 'Kind.fromNumber (1)'
                 const Symbol* symbol = getClass (node->type);
-                if (symbol != nullptr && !symbol->node->isPublic)
+                if (symbol != nullptr && !symbol->node->isPublic && !isHandedIn (node, symbol))
                 {
                     report (node, "'" + symbol->name + "' is not public, and this contract is");
                     return;
@@ -396,9 +453,20 @@ namespace levain
             requirePublicType (const Node* node, const Type* type)
             {
                 const Symbol* symbol = getClass (type);
-                if (symbol != nullptr && !symbol->node->isPublic)
+                if (symbol == nullptr || isHandedIn (node, symbol))
+                {
+                    return;
+                }
+                if (!symbol->node->isPublic)
                 {
                     report (node, "this is public, and '" + symbol->name + "' is not");
+                }
+                else if (symbol->instance != nullptr)
+                {
+                    for (const Type* other : symbol->instance->types)
+                    {
+                        requirePublicType (node, other);
+                    }
                 }
             }
         };

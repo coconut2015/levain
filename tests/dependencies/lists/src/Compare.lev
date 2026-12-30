@@ -1,0 +1,8 @@
+class Compare
+{
+    template <T>
+    static const bool areSame (const T first, const T second)
+    {
+        return first == second
+    }
+}

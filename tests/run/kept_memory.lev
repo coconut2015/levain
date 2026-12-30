@@ -1,0 +1,56 @@
+// functions can keep what is new, or their arguments, in an object of the caller
+class Person
+{
+    String name
+
+    void rename (const String name)
+    {
+        this.name = String.concat ("Dr. ", name)
+    }
+
+    void take (const String name)
+    {
+        this.name = name
+    }
+}
+
+class Main
+{
+    static void add (Person[] people, const String name)
+    {
+        @context
+        {
+            const String full = String.concat (name, "!")
+            people.append (Person (name: promote (full)))
+        }
+        people[people.length - 1].rename (name)
+    }
+
+    static void addAll (Person[] people, const String[] names)
+    {
+        for (const String name in names)
+        {
+            Main.add (&people, name)
+        }
+    }
+
+    static void main ()
+    {
+        Person[] people = []
+        Main.addAll (&people, names: ["Ann", String.concat ("B", "ob")])
+        @context
+        {
+            Person[] others = []
+            Main.add (&others, name: String.concat ("E", "ve"))
+            String name = String.concat (others[0].name, "?")
+            others[0].take (name)
+            name = "other"
+            print (others[0].name, name)
+        }
+        for (Person& person in people)
+        {
+            person.rename (person.name)
+        }
+        print (people[0].name, people[1].name)
+    }
+}

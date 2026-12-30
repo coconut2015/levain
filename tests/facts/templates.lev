@@ -1,0 +1,34 @@
+template <T>
+class Queue
+{
+    T[] items
+
+    void add (const T item)
+        never fails
+    {
+        this.items.append (copy (item))
+    }
+}
+
+class Main
+{
+    static void fill (Queue<String> queue, const String name)
+    {
+        queue.add (name)
+    }
+
+    template <T>
+    static T first (const T[] items)
+    {
+        return copy (items[0])
+    }
+
+    static void main ()
+    {
+        Queue<String> names = Queue<String> (items: [])
+        Main.fill (&names, name: "a")
+        Queue<int64> numbers = Queue<int64> (items: [])
+        numbers.add (1)
+        print (Main.first (names.items), Main.first (numbers.items))
+    }
+}

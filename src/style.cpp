@@ -57,10 +57,13 @@ namespace levain
             std::vector<bool> m_switches; // for each open brace, whether it is one of a 'switch'
             bool m_beforeSwitch = false;
             bool m_inHeader = false;
+            int m_angles = 0; // the '<' after templates that are still open
+            bool m_lastEndsTypes = false; // whether it is the '>' of one
             bool m_isArrayType = false; // after the '[' of a type, as in 'int64[max]'
             bool m_beforeAssembly = false;
             bool m_inAssembly = false;
             std::string_view m_last;   // the word or symbol before
+            bool m_lastOpensTypes = false; // whether it is the '<' of a template
             bool m_lastIsUnary = false; // whether it belongs to the value after it
             bool m_lastIsType = false;  // whether it ends a type
             bool m_lastIsChoice = false; // whether it is the '?' or the ':' of 'a ? b : c'
@@ -98,6 +101,8 @@ namespace levain
                 if (m_brackets == 0)
                 {
                     m_last = std::string_view (); // a statement does not go on in the next line
+                    m_angles = 0;
+                    m_lastEndsTypes = false;
                     m_inHeader = false;
                     m_lastIsUnary = false;
                 }
@@ -265,6 +270,10 @@ namespace levain
                     "<=", ">=", "+=", "-=", "*=", "/=", "%=", "=>", "&", "|", "^",
                     "<<", ">>", "&=", "|=", "^=", "<<=", ">>="};
                 bool isStep = word == "++" || word == "--";
+                // a type never stands before a comparison, so this is a template
+                bool opensTypes = word == "<" && !isFirst &&
+                                  (m_last == "template" || (m_lastIsType && isType (m_last)));
+                bool closesTypes = (word == ">" && m_angles > 0) || (word == ">>" && m_angles > 1);
                 bool isReference = word == "&" && !isFirst && m_lastIsType;
                 // the '?' of a type that can be null belongs to it, and that of 'a ? b : c' does not
                 bool isQuestion = word == "?" && (isFirst || !m_lastIsType);
@@ -276,7 +285,8 @@ namespace levain
                                (word == "-" && !endsValue (m_last)) ||
                                (isStep && !endsValue (m_last));
                 bool isLastBinary =
-                    (BINARY.count (m_last) != 0 || m_lastIsChoice) && !m_lastIsUnary && m_last != "&";
+                    (BINARY.count (m_last) != 0 || m_lastIsChoice) && !m_lastIsUnary &&
+                    m_last != "&" && !m_lastEndsTypes;
                 isLastBinary = isLastBinary || (m_last == "&" && !m_lastIsUnary && !m_lastIsType);
                 std::string name (word);
                 std::string last (m_last);
@@ -288,6 +298,18 @@ namespace levain
                 {
                     // the operator of an annotation, as in @parallel (reduce: +), needs nothing
                     require (spaces == 0, position, "no space after '" + last + "'");
+                }
+                else if (m_last == "template")
+                {
+                    require (spaces == 1, position, "one space before '" + name + "'");
+                }
+                else if (opensTypes || closesTypes)
+                {
+                    require (spaces == 0, position, "no space before '" + name + "' here");
+                }
+                else if (last == "<" && m_lastOpensTypes)
+                {
+                    require (spaces == 0, position, "no space after '<' here");
                 }
                 else if (isChoice)
                 {
@@ -317,7 +339,7 @@ namespace levain
                              "one space after '" + last + "'");
                 }
                 else if (word == "[" && last != "&" && !isLastBinary &&
-                         (endsValue (m_last) || last == "?"))
+                         (endsValue (m_last) || last == "?" || m_lastEndsTypes))
                 {
                     require (spaces == 0, position, "no space before '['");
                 }
@@ -341,7 +363,8 @@ namespace levain
                 {
                     require (spaces == 1, position, "one space here");
                 }
-                bool endsType = isReference || (word == "?" && !isQuestion) ||
+                m_angles += opensTypes ? 1 : closesTypes ? -int (word.size ()) : 0;
+                bool endsType = isReference || closesTypes || (word == "?" && !isQuestion) ||
                                 (word == "]" ? m_last == "[" || (m_last == "max" && m_isArrayType)
                                              : isType (word));
                 m_isArrayType = word == "[" ? m_lastIsType : m_isArrayType && word == "max";
@@ -349,6 +372,8 @@ namespace levain
                 remember (word, isUnary);
                 m_lastIsType = endsType;
                 m_lastIsChoice = isChoice;
+                m_lastOpensTypes = opensTypes;
+                m_lastEndsTypes = closesTypes;
             }
 
             void

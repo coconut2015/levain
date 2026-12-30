@@ -110,6 +110,28 @@ namespace levain
             return " (proved: it never faults)";
         }
 
+        /** Whether two pieces of code are the same in the source, so that both are one template. */
+        bool
+        isSame (const Node* a, const Node* b)
+        {
+            return a->tree == b->tree && a->lexeme.line == b->lexeme.line &&
+                   a->lexeme.column == b->lexeme.column;
+        }
+
+        /** The name of a function. That of a template is without types, since they share it. */
+        std::string
+        getName (const Symbol* function)
+        {
+            std::string name (function->node->lexeme.text);
+            const Symbol* owner = function->owner;
+            if (function->node->instance == nullptr)
+            {
+                return function->name;
+            }
+            return (owner->instance == nullptr ? owner : owner->instance->source)->name + "." +
+                   name;
+        }
+
         void
         printShare (std::ostream& out, std::size_t reached, std::size_t all, const char* what)
         {
@@ -132,11 +154,38 @@ namespace levain
             std::vector<std::vector<Point>>& functions = m_files[file->second].functions;
             auto [place, isNew] =
                 places.emplace (point.function, std::pair (file->second, functions.size ()));
-            if (isNew)
+            if (isNew && point.function->node->instance != nullptr)
+            {
+                for (std::size_t i = 0; i < functions.size (); ++i)
+                {
+                    if (isSame (functions[i][0].function->node, point.function->node))
+                    {
+                        place->second.second = i;
+                    }
+                }
+            }
+            if (place->second.second == functions.size ())
             {
                 functions.emplace_back ();
             }
-            functions[place->second.second].push_back (Point{point, {}});
+            // a place in a template counts once, for whatever types a test comes by
+            std::vector<Point>& points = functions[place->second.second];
+            auto same = std::find_if (points.begin (), points.end (),
+                                      [&] (const Point& other)
+                                      {
+                                          return other.function != point.function &&
+                                                 other.kind == point.kind &&
+                                                 other.node->kind == point.node->kind &&
+                                                 isSame (other.node, point.node);
+                                      });
+            if (same == points.end ())
+            {
+                points.push_back (Point{point, {}, {}});
+            }
+            else
+            {
+                same->others.emplace_back (point.function, point.id);
+            }
         }
         std::sort (m_files.begin (), m_files.end (),
                    [] (const File& a, const File& b) { return a.path < b.path; });
@@ -166,7 +215,12 @@ namespace levain
                 {
                     for (const Test& test : tests)
                     {
-                        if (test.reached.count ({point.function->name, point.id}) != 0)
+                        bool isReached = test.reached.count ({point.function->name, point.id}) != 0;
+                        for (const auto& [function, id] : point.others)
+                        {
+                            isReached = isReached || test.reached.count ({function->name, id}) != 0;
+                        }
+                        if (isReached)
                         {
                             point.tests.push_back (test.function);
                         }
@@ -200,7 +254,7 @@ namespace levain
                 for (const Point& point : points)
                 {
                     bool isFunction = point.kind == CoveragePoint::Function;
-                    if (line == 0 ? isFunction && fits (point.function->name, place)
+                    if (line == 0 ? isFunction && fits (getName (point.function), place)
                                   : isFile && lineOf (point) == line)
                     {
                         result.push_back (&point);
@@ -266,9 +320,13 @@ namespace levain
         const Symbol* function = points[0].function;
         const std::string& path = function->node->tree->getPath ();
         std::string proof = describeProof (function, hasProofs);
+        for (const auto& [other, id] : points[0].others)
+        {
+            proof = describeProof (other, hasProofs).empty () ? "" : proof;
+        }
         if (points[0].tests.empty ())
         {
-            out << path << ':' << lineOf (points[0]) << ": no test calls " << function->name
+            out << path << ':' << lineOf (points[0]) << ": no test calls " << getName (function)
                 << proof << '\n';
             return;
         }

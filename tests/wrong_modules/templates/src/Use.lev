@@ -1,0 +1,6 @@
+import templates:Leak
+
+class Use
+{
+    const Leak<bool> leak
+}

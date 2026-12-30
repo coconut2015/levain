@@ -82,87 +82,62 @@ namespace levain
                 {
                     addImports (tree);
                 }
-                std::vector<Symbol*> classes;
                 for (Node* node : declarations)
                 {
-                    if (node->symbol != nullptr && node->kind == NodeKind::Class)
+                    if (node->symbol == nullptr)
+                    {
+                        continue;
+                    }
+                    if (node->symbol->isTemplate)
+                    {
+                        attempt ([&] { checkTemplate (node, {}); });
+                    }
+                    else if (node->kind == NodeKind::Class)
                     {
                         node->symbol->isOpen = hasVirtual (node);
+                        m_classList.push_back (node->symbol);
                     }
-                }
-                for (Node* node : declarations)
-                {
-                    if (node->symbol != nullptr && node->kind == NodeKind::Class &&
-                        node->declaredType != nullptr)
-                    {
-                        attempt ([&] { resolveBase (node->symbol); });
-                    }
-                }
-                for (Node* node : declarations)
-                {
-                    if (node->symbol != nullptr && node->kind == NodeKind::Enum)
+                    else
                     {
                         attempt ([&] { resolveEnum (node); });
                     }
-                    else if (node->symbol != nullptr)
+                }
+                // a template with new types adds a class to the list, which goes through this too
+                for (Stage stage : {BASE, MEMBERS, ORDER, SIGNATURES, OVERRIDES})
+                {
+                    for (std::size_t i = 0; i < m_classList.size (); ++i)
                     {
-                        classes.push_back (node->symbol);
-                        resolveMembers (node->symbol);
+                        if (m_stages[m_classList[i]] < stage)
+                        {
+                            takeStage (m_classList[i], stage);
+                        }
                     }
-                }
-                for (Symbol* symbol : classes)
-                {
-                    attempt ([&] { orderClass (symbol); });
-                }
-                if (!m_program.diagnostics.empty ())
-                {
-                    return;
+                    if (stage >= ORDER && !m_program.diagnostics.empty ())
+                    {
+                        return;
+                    }
+                    m_stage = stage;
                 }
                 m_classesAreKnown = true;
-                for (Symbol* symbol : classes)
+                for (std::size_t i = 0; i < m_program.functions.size (); ++i)
                 {
-                    m_class = symbol;
-                    for (Node* node = symbol->node->firstChild->next; node != nullptr;
-                         node = node->next)
-                    {
-                        if (node->kind == NodeKind::Const && node->symbol != nullptr &&
-                            m_constants.count (node->symbol) == 0)
-                        {
-                            m_beingChecked.insert (node->symbol);
-                            attempt ([&] { checkConstant (node); });
-                            m_beingChecked.erase (node->symbol);
-                        }
-                        else if (node->kind == NodeKind::Function)
-                        {
-                            attempt ([&] { resolveSignature (node->symbol); });
-                        }
-                    }
+                    checkFunction (m_program.functions[i]);
                 }
-                if (!m_program.diagnostics.empty ())
+                if (m_program.diagnostics.empty ())
                 {
-                    return;
-                }
-                for (const Symbol* function : m_program.functions)
-                {
-                    if (function->overridden != nullptr)
-                    {
-                        attempt ([&] { checkOverride (function); });
-                    }
-                }
-                if (!m_program.diagnostics.empty ())
-                {
-                    return;
-                }
-                for (Symbol* function : m_program.functions)
-                {
-                    checkFunction (function);
+                    requireSameContext ();
                 }
                 // whether something changes is only clear if everything else is right
                 if (m_program.diagnostics.empty ())
                 {
-                    for (Symbol* symbol : classes)
+                    findChangedPlaces ();
+                    for (Symbol* symbol : m_classList)
                     {
                         requireConstFields (symbol);
+                    }
+                    for (const auto& [symbol, message] : m_unchanged)
+                    {
+                        requireChange (symbol, message);
                     }
                     for (const Symbol* function : m_program.functions)
                     {
@@ -180,6 +155,20 @@ namespace levain
 
         private:
             typedef std::map<std::string, Symbol*, std::less<>> Scope;
+
+            /** What the parameters of a template stand for. */
+            typedef std::map<std::string_view, const Type*> Bindings;
+
+            /** What is known about a class. Each step needs the ones before it of all classes. */
+            enum Stage
+            {
+                NEW,
+                BASE,
+                MEMBERS,
+                ORDER,
+                SIGNATURES,
+                OVERRIDES
+            };
 
             /** A for loop over a slice. */
             struct Loop
@@ -407,6 +396,663 @@ namespace levain
                 }
             }
 
+            ////////////////////////////////////////////////////////////////////
+            // Templates
+            ////////////////////////////////////////////////////////////////////
+
+            std::vector<Symbol*> m_classList;        // without the templates themselves
+            std::map<const Symbol*, Stage> m_stages; // how much is known about each of them
+            Stage m_stage = NEW;                     // what is known about all of them
+            std::map<std::pair<const Symbol*, std::vector<const Type*>>, Symbol*> m_instances;
+            std::set<const Symbol*> m_broken; // instances with a mistake, which is reported
+
+            /** A place in the source. Everything that comes from the same template shares it. */
+            typedef std::tuple<const SyntaxTree*, int, int> Place;
+            std::set<Place> m_changedPlaces;
+            /** What does not change in a template with some types, and what to say about it. */
+            std::vector<std::pair<const Symbol*, std::string>> m_unchanged;
+
+            void
+            takeStage (Symbol* symbol, Stage stage)
+            {
+                Stage before = m_stage;
+                bool wereKnown = m_classesAreKnown;
+                Symbol* own = m_class;
+                std::size_t mistakes = m_program.diagnostics.size ();
+                m_stages[symbol] = stage;
+                m_stage = Stage (stage - 1);
+                m_classesAreKnown = stage > ORDER;
+                m_class = symbol;
+                switch (stage)
+                {
+                    case BASE:
+                        if (symbol->node->declaredType != nullptr)
+                        {
+                            attempt ([&] { resolveBase (symbol); });
+                        }
+                        break;
+                    case MEMBERS:
+                        resolveMembers (symbol);
+                        break;
+                    case ORDER:
+                        attempt ([&] { orderClass (symbol); });
+                        break;
+                    case SIGNATURES:
+                        resolveSignatures (symbol);
+                        break;
+                    default:
+                        for (const auto& [name, member] : symbol->members)
+                        {
+                            const Symbol* function = member;
+                            if (function->overridden != nullptr)
+                            {
+                                attempt ([&] { checkOverride (function); });
+                            }
+                        }
+                }
+                m_stage = before;
+                m_classesAreKnown = wereKnown;
+                m_class = own;
+                if (m_program.diagnostics.size () != mistakes)
+                {
+                    m_broken.insert (symbol);
+                }
+            }
+
+            /** Finds out as much about new classes as is known about all others. */
+            void
+            catchUp ()
+            {
+                std::size_t mistakes = m_program.diagnostics.size ();
+                std::vector<const Symbol*> done;
+                while (true)
+                {
+                    Symbol* next = nullptr;
+                    for (Symbol* symbol : m_classList)
+                    {
+                        if (m_stages[symbol] < m_stage &&
+                            (next == nullptr || m_stages[symbol] < m_stages[next]))
+                        {
+                            next = symbol;
+                        }
+                    }
+                    if (next == nullptr)
+                    {
+                        break;
+                    }
+                    done.push_back (next);
+                    takeStage (next, Stage (m_stages[next] + 1));
+                }
+                if (m_program.diagnostics.size () != mistakes)
+                {
+                    m_broken.insert (done.begin (), done.end ());
+                    throw Mistake ();
+                }
+            }
+
+            static const Node*
+            getTemplate (const Node* declaration)
+            {
+                for (const Node* node = declaration->firstChild->firstChild; node != nullptr;
+                     node = node->next)
+                {
+                    if (node->kind == NodeKind::Template)
+                    {
+                        return node;
+                    }
+                }
+                return nullptr;
+            }
+
+            /**
+             * Checks what is clear about a template without its types: the names of other types.
+             * All else is checked for each type that it is used with.
+             */
+            void
+            checkTemplate (const Node* declaration, std::set<std::string_view> names)
+            {
+                const Node* parameters = getTemplate (declaration);
+                for (const Node* node = parameters->firstChild; node != nullptr; node = node->next)
+                {
+                    std::string name (node->lexeme.text);
+                    requireNewName (node, name);
+                    if (!names.insert (node->lexeme.text).second)
+                    {
+                        fail (node, "there is already something named '" + name + "'");
+                    }
+                }
+                if (declaration->kind == NodeKind::Function)
+                {
+                    for (const Node* node = parameters->firstChild; node != nullptr;
+                         node = node->next)
+                    {
+                        if (!usesName (declaration->firstChild->next, node->lexeme.text))
+                        {
+                            fail (node, "the types of a function follow from its arguments, and no "
+                                        "parameter has '" +
+                                            std::string (node->lexeme.text) + "' in its type");
+                        }
+                    }
+                }
+                checkTypeNames (declaration, names);
+            }
+
+            static bool
+            usesName (const Node* node, std::string_view name)
+            {
+                if (node->kind == NodeKind::TypeName && node->lexeme.text == name)
+                {
+                    return true;
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    if (usesName (child, name))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            void
+            checkTypeNames (const Node* node, const std::set<std::string_view>& names)
+            {
+                if (node->kind == NodeKind::Parameter && node->lexeme.text == "this")
+                {
+                    return; // nobody wrote its type
+                }
+                if (node->kind == NodeKind::TypeName && node->bound == nullptr &&
+                    names.count (node->lexeme.text) != 0)
+                {
+                    if (node->firstChild != nullptr)
+                    {
+                        fail (node, "'" + std::string (node->lexeme.text) +
+                                        "' stands for any type, so it has no types itself");
+                    }
+                    return;
+                }
+                if (node->kind == NodeKind::TypeName && node->bound == nullptr &&
+                    m_program.getBasicType (node->lexeme.text) == nullptr &&
+                    node->lexeme.text != "Memory")
+                {
+                    const Symbol* found = findClass (node, node->lexeme.text);
+                    if (found == nullptr)
+                    {
+                        failUnknown (node);
+                    }
+                    requireTypes (node, found);
+                }
+                if (node->declaredType != nullptr)
+                {
+                    checkTypeNames (node->declaredType, names);
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    bool isInner =
+                        child->kind == NodeKind::Function && getTemplate (child) != nullptr;
+                    if (isInner)
+                    {
+                        attempt ([&] { checkTemplate (child, names); });
+                    }
+                    else if (child->kind != NodeKind::Template)
+                    {
+                        checkTypeNames (child, names);
+                    }
+                }
+            }
+
+            [[noreturn]] void
+            failUnknown (const Node* node)
+            {
+                std::string name (node->lexeme.text);
+                fail (node, "there is no type named '" + name + "'" + proposeImport (node, name));
+            }
+
+            /** Checks that a name has as many types after it as its class needs. */
+            void
+            requireTypes (const Node* node, const Symbol* symbol)
+            {
+                std::string name (node->lexeme.text);
+                std::size_t count = countChildren (node);
+                if (!symbol->isTemplate)
+                {
+                    if (count != 0)
+                    {
+                        fail (node, "'" + name + "' is no template, so leave out the '<...>'");
+                    }
+                    return;
+                }
+                std::size_t expected = countChildren (getTemplate (symbol->node));
+                if (count == 0)
+                {
+                    fail (node, "'" + name + "' is a template, so write its " +
+                                    (expected == 1 ? "type, as in '" + name + "<int64>'"
+                                                   : std::to_string (expected) + " types, as in '" +
+                                                         name + "<String, int64>'"));
+                }
+                if (count != expected)
+                {
+                    fail (node, "'" + name + "' takes " + std::to_string (expected) +
+                                    (expected == 1 ? " type" : " types") + ", not " +
+                                    std::to_string (count));
+                }
+            }
+
+            static std::size_t
+            countChildren (const Node* node)
+            {
+                std::size_t count = 0;
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    ++count;
+                }
+                return count;
+            }
+
+            static int
+            getDepth (const Type* type)
+            {
+                int depth = 1;
+                while (type->is (TypeKind::Slice) || type->is (TypeKind::Optional))
+                {
+                    type = type->element;
+                    ++depth;
+                }
+                int inner = 0;
+                if (type->symbol != nullptr && type->symbol->instance != nullptr)
+                {
+                    for (const Type* other : type->symbol->instance->types)
+                    {
+                        inner = std::max (inner, getDepth (other));
+                    }
+                }
+                return depth + inner;
+            }
+
+            /**
+             * The class or function that a template is with its types. It has nodes of its own,
+             * since the checker writes down what they mean, and that is not the same for each type.
+             *
+             * @param   use
+             *          the node that needs it, for messages
+             */
+            Symbol*
+            instantiate (const Symbol* source, const std::vector<const Type*>& types,
+                         const Node* use)
+            {
+                Symbol*& known = m_instances[{source, types}];
+                if (known != nullptr)
+                {
+                    if (m_broken.count (known) != 0)
+                    {
+                        throw Mistake ();
+                    }
+                    return known;
+                }
+                for (const Type* type : types)
+                {
+                    if (getDepth (type) > 12)
+                    {
+                        while (use->instance != nullptr)
+                        {
+                            use = use->instance->use;
+                        }
+                        fail (use, "'" + source->name +
+                                       "' needs itself with other types, and that never ends");
+                    }
+                }
+                Instance* instance = m_program.addInstance (Instance{source, types, nullptr, use});
+                Bindings bindings;
+                std::string name = source->name + "<";
+                const Node* parameter = getTemplate (source->node)->firstChild;
+                for (const Type* type : types)
+                {
+                    bindings[parameter->lexeme.text] = type;
+                    name += (parameter == getTemplate (source->node)->firstChild ? "" : ", ") +
+                            type->name;
+                    parameter = parameter->next;
+                }
+                name += ">";
+                Node* node = clone (source->node, instance, bindings);
+                Symbol* symbol = m_program.addSymbol (source->kind, name, node);
+                known = symbol;
+                instance->symbol = symbol;
+                symbol->instance = instance;
+                symbol->owner = source->owner;
+                node->symbol = symbol;
+                std::size_t mistakes = m_program.diagnostics.size ();
+                attempt ([&] { checkAnnotations (node, node->firstChild); });
+                if (symbol->kind == SymbolKind::Class)
+                {
+                    Type type{TypeKind::Class, name};
+                    type.symbol = symbol;
+                    symbol->type = m_program.getType (type);
+                    bindThis (node, symbol->type);
+                    symbol->isOpen = hasVirtual (node);
+                    m_classList.push_back (symbol);
+                    catchUp ();
+                }
+                else
+                {
+                    Symbol* own = m_class;
+                    m_class = symbol->owner;
+                    attempt ([&] { resolveSignature (symbol); });
+                    m_class = own;
+                }
+                if (m_program.diagnostics.size () != mistakes)
+                {
+                    m_broken.insert (symbol);
+                    throw Mistake ();
+                }
+                if (symbol->kind == SymbolKind::Function)
+                {
+                    m_program.functions.push_back (symbol); // its body comes later
+                }
+                return symbol;
+            }
+
+            // the name of the class alone is no type, and nobody wrote it
+            static void
+            bindThis (Node* node, const Type* type)
+            {
+                for (Node* member = node->firstChild->next; member != nullptr;
+                     member = member->next)
+                {
+                    if (member->kind == NodeKind::Function && !member->isStatic)
+                    {
+                        Node* parameter = member->firstChild->next->firstChild;
+                        parameter->firstChild->next->bound = type;
+                    }
+                }
+            }
+
+            static Node*
+            clone (const Node* node, const Instance* instance, const Bindings& bindings)
+            {
+                // a tree is only constant for those that read it
+                SyntaxTree* tree = const_cast<SyntaxTree*> (node->tree);
+                Node* result = tree->create (node->kind, node->lexeme);
+                *result = *node;
+                result->instance = instance;
+                result->firstChild = nullptr;
+                result->lastChild = nullptr;
+                result->next = nullptr;
+                if (node->kind == NodeKind::TypeName && node->bound == nullptr)
+                {
+                    auto found = bindings.find (node->lexeme.text);
+                    result->bound = found == bindings.end () ? nullptr : found->second;
+                }
+                if (node->declaredType != nullptr)
+                {
+                    result->declaredType = clone (node->declaredType, instance, bindings);
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    Node* copy = clone (child, instance, bindings);
+                    (result->firstChild == nullptr ? result->firstChild : result->lastChild->next) =
+                        copy;
+                    result->lastChild = copy;
+                }
+                return result;
+            }
+
+            /** The function that a call means, if that depends on the types of its arguments. */
+            Symbol*
+            chooseInstance (Node* call, Symbol* function)
+            {
+                if (!function->isTemplate)
+                {
+                    return function;
+                }
+                const Node* parameters = function->node->firstChild->next;
+                const Node* first = parameters->firstChild;
+                std::size_t expected = countChildren (parameters);
+                if (!function->node->isStatic)
+                {
+                    first = first->next; // the object
+                    --expected;
+                }
+                requireCount (call, function->name, countChildren (call) - 1, expected);
+                Bindings bindings;
+                // a number has the type that it needs, so it says something only if nothing else
+                // does
+                for (bool takesLiterals : {false, true})
+                {
+                    Node* argument = call->firstChild->next;
+                    for (const Node* parameter = first; parameter != nullptr;
+                         parameter = parameter->next, argument = argument->next)
+                    {
+                        const Node* pattern = parameter->firstChild->next;
+                        if (isNumber (argument) == takesLiterals &&
+                            isOpenFor (function->node, pattern, bindings))
+                        {
+                            bind (pattern, infer (valueOf (argument), nullptr), function->node,
+                                  bindings);
+                        }
+                    }
+                }
+                std::vector<const Type*> types;
+                for (const Node* node = getTemplate (function->node)->firstChild; node != nullptr;
+                     node = node->next)
+                {
+                    auto found = bindings.find (node->lexeme.text);
+                    if (found == bindings.end ())
+                    {
+                        fail (call, "the arguments do not say what '" +
+                                        std::string (node->lexeme.text) + "' of '" +
+                                        function->name + "' is");
+                    }
+                    types.push_back (found->second);
+                }
+                return instantiate (function, types, call);
+            }
+
+            static bool
+            isNumber (const Node* node)
+            {
+                if (node->kind == NodeKind::Number)
+                {
+                    return true;
+                }
+                if ((node->kind != NodeKind::Argument && node->kind != NodeKind::Unary &&
+                     node->kind != NodeKind::Binary && node->kind != NodeKind::Array) ||
+                    node->firstChild == nullptr)
+                {
+                    return false;
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    if (child->kind != NodeKind::Operator && !isNumber (child))
+                    {
+                        return false;
+                    }
+                }
+                return true;
+            }
+
+            static bool
+            isParameter (const Node* declaration, const Node* type)
+            {
+                for (const Node* node = getTemplate (declaration)->firstChild; node != nullptr;
+                     node = node->next)
+                {
+                    if (type->kind == NodeKind::TypeName && type->bound == nullptr &&
+                        node->lexeme.text == type->lexeme.text)
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            /** Whether the type of a parameter has something in it that is not known yet. */
+            static bool
+            isOpenFor (const Node* declaration, const Node* type, const Bindings& bindings)
+            {
+                if (isParameter (declaration, type))
+                {
+                    return bindings.count (type->lexeme.text) == 0;
+                }
+                for (const Node* child = type->firstChild; child != nullptr; child = child->next)
+                {
+                    if (isOpenFor (declaration, child, bindings))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            /** Compares the type of a parameter with that of an argument, as far as they agree. */
+            static void
+            bind (const Node* pattern, const Type* type, const Node* declaration,
+                  Bindings& bindings)
+            {
+                if (type->is (TypeKind::None) || type->is (TypeKind::Nothing))
+                {
+                    return;
+                }
+                if (isParameter (declaration, pattern))
+                {
+                    bindings.emplace (pattern->lexeme.text, type);
+                }
+                else if (pattern->kind == NodeKind::OptionalType)
+                {
+                    bind (pattern->firstChild, type->is (TypeKind::Optional) ? type->element : type,
+                          declaration, bindings);
+                }
+                else if (pattern->kind == NodeKind::SliceType && type->is (TypeKind::Slice))
+                {
+                    bind (pattern->firstChild, type->element, declaration, bindings);
+                }
+                else if (pattern->kind == NodeKind::TypeName && type->is (TypeKind::Class))
+                {
+                    const Symbol* symbol = type->symbol;
+                    while (symbol != nullptr &&
+                           (symbol->instance == nullptr ||
+                            symbol->instance->source->node->lexeme.text != pattern->lexeme.text))
+                    {
+                        symbol = symbol->base;
+                    }
+                    const Node* child = pattern->firstChild;
+                    for (std::size_t i = 0; symbol != nullptr && child != nullptr &&
+                                            i < symbol->instance->types.size ();
+                         ++i)
+                    {
+                        bind (child, symbol->instance->types[i], declaration, bindings);
+                        child = child->next;
+                    }
+                }
+            }
+
+            static Place
+            placeOf (const Symbol* symbol)
+            {
+                const Node* node = symbol->node;
+                return Place (node->tree, node->lexeme.line, node->lexeme.column);
+            }
+
+            void
+            findChangedPlaces ()
+            {
+                for (const Symbol* symbol : m_changed)
+                {
+                    if (symbol->node != nullptr && symbol->node->instance != nullptr)
+                    {
+                        m_changedPlaces.insert (placeOf (symbol));
+                    }
+                }
+            }
+
+            /**
+             * Reports something that has to be 'const'. In a template that holds only if nothing
+             * changes it for any of the types.
+             */
+            void
+            requireChange (const Symbol* symbol, const std::string& message)
+            {
+                if (symbol->node->instance == nullptr)
+                {
+                    report (symbol->node, message);
+                }
+                else if (m_changedPlaces.insert (placeOf (symbol)).second)
+                {
+                    m_program.diagnostics.push_back (
+                        Diagnostic{symbol->node->tree->getPath (), symbol->node->lexeme.line,
+                                   symbol->node->lexeme.column, message});
+                }
+            }
+
+            /** Whether a type in the code of a template can be something else for other types. */
+            static bool
+            dependsOnTypes (const Node* node)
+            {
+                if (node->bound != nullptr)
+                {
+                    return true;
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    if (dependsOnTypes (child))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            /**
+             * The type that a name stands for, with the types after it, or nothing if there is
+             * none.
+             */
+            const Type*
+            findType (Node* node)
+            {
+                if (node->bound != nullptr)
+                {
+                    return node->bound;
+                }
+                std::string_view name = node->lexeme.text;
+                const Type* basic = m_program.getBasicType (name);
+                if (basic != nullptr)
+                {
+                    return basic;
+                }
+                Symbol* found = findClass (node, name);
+                if (found == nullptr)
+                {
+                    return nullptr;
+                }
+                requireTypes (node, found);
+                if (!found->isTemplate)
+                {
+                    return found->type;
+                }
+                std::vector<const Type*> types;
+                for (Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    types.push_back (resolveType (child));
+                }
+                return instantiate (found, types, node)->type;
+            }
+
+            /** How a message calls the type that a node names. */
+            static std::string
+            describeType (const Node* node, const Type* type)
+            {
+                return type == nullptr || (node->bound == nullptr && node->firstChild == nullptr)
+                           ? std::string (node->lexeme.text)
+                           : type->name;
+            }
+
+            static Symbol*
+            getClass (const Type* type)
+            {
+                return type != nullptr && (type->is (TypeKind::Class) || type->is (TypeKind::Enum))
+                           ? type->symbol
+                           : nullptr;
+            }
+
             /** The class or enum that a name stands for in the file of a node, or nothing. */
             Symbol*
             findClass (const Node* node, std::string_view name)
@@ -462,6 +1108,17 @@ namespace levain
                 }
                 Symbol* symbol = names[name];
                 node->symbol = symbol;
+                if (!isEnum && getTemplate (node) != nullptr)
+                {
+                    symbol->isTemplate = true;
+                    m_program.templates.push_back (symbol);
+                    checkAnnotations (node, node->firstChild);
+                    if (symbol->isError)
+                    {
+                        unsupported (getTemplate (node), "a template for errors");
+                    }
+                    return; // it is only a class with its types
+                }
                 Type type{isEnum ? TypeKind::Enum : TypeKind::Class, symbol->name};
                 if (isEnum)
                 {
@@ -563,7 +1220,7 @@ namespace levain
             {
                 for (Node* node = annotations->firstChild; node != nullptr; node = node->next)
                 {
-                    if (node->kind == NodeKind::Doc)
+                    if (node->kind == NodeKind::Doc || node->kind == NodeKind::Template)
                     {
                         continue;
                     }
@@ -748,9 +1405,10 @@ namespace levain
             void
             resolveBase (Symbol* symbol)
             {
-                const Node* node = symbol->node->declaredType;
-                std::string name (node->lexeme.text);
-                Symbol* base = findClass (node, name);
+                Node* node = symbol->node->declaredType;
+                const Type* type = findType (node);
+                std::string name = describeType (node, type);
+                Symbol* base = getClass (type);
                 if (base == nullptr)
                 {
                     fail (node,
@@ -951,9 +1609,12 @@ namespace levain
                             member->owner = symbol;
                             symbol->members[name] = member;
                             node->symbol = member;
+                            const Node* line = isFunction ? getTemplate (node) : nullptr;
+                            member->isTemplate = line != nullptr;
                             if (isFunction)
                             {
-                                m_program.functions.push_back (member);
+                                (line != nullptr ? m_program.templates : m_program.functions)
+                                    .push_back (member);
                                 member->isVirtual = node->isVirtual;
                                 member->isAbstract = node->isAbstract;
                             }
@@ -962,7 +1623,31 @@ namespace levain
                                 checkInherited (symbol, node, member);
                             }
                             checkAnnotations (node, node->firstChild);
+                            if (line != nullptr)
+                            {
+                                checkFunctionTemplate (member, line);
+                            }
                         });
+                }
+            }
+
+            void
+            checkFunctionTemplate (const Symbol* function, const Node* line)
+            {
+                if (function->isVirtual)
+                {
+                    fail (line, "a function that others can replace is no template, since nobody "
+                                "knows which types it needs");
+                }
+                if (function->isTest || function->isSingleton ||
+                    (function->node->isStatic && function->node->lexeme.text == "main"))
+                {
+                    fail (line, "nobody gives this function any arguments, so nothing says what "
+                                "its types are");
+                }
+                if (function->node->instance == nullptr)
+                {
+                    checkTemplate (function->node, {}); // others are checked with their class
                 }
             }
 
@@ -977,6 +1662,11 @@ namespace levain
                 Node* type = node->firstChild->next;
                 field->isReference = type->kind == NodeKind::ReferenceType;
                 field->type = resolveType (field->isReference ? type->firstChild : type);
+                if (field->isReference && !field->isMutable && isPlain (field->type) &&
+                    dependsOnTypes (type))
+                {
+                    field->isReference = false; // it is only another object for other types
+                }
                 if (field->isReference && !field->isMutable && isPlain (field->type))
                 {
                     fail (type, field->type->name + " is always copied, so leave out '&'");
@@ -1013,8 +1703,8 @@ namespace levain
                 {
                     if (field->isMutable && !field->node->isPublic && m_changed.count (field) == 0)
                     {
-                        report (field->node, "nothing changes '" + field->name +
-                                                 "', so it has to be 'const'");
+                        requireChange (field, "nothing changes '" + field->name +
+                                                  "', so it has to be 'const'");
                     }
                 }
             }
@@ -1104,23 +1794,32 @@ namespace levain
                     requireNoReferences (node->firstChild, type);
                     return type;
                 }
-                if (node->firstChild != nullptr)
+                const Type* type = findType (node);
+                if (type == nullptr)
                 {
-                    unsupported (node, "a type in a module");
+                    failUnknown (node);
                 }
-                std::string_view name = node->lexeme.text;
-                const Type* basic = m_program.getBasicType (name);
-                if (basic != nullptr && basic != m_nothing && basic != m_none)
+                return type;
+            }
+
+            void
+            resolveSignatures (Symbol* symbol)
+            {
+                for (Node* node = symbol->node->firstChild->next; node != nullptr;
+                     node = node->next)
                 {
-                    return basic;
+                    if (node->kind == NodeKind::Const && node->symbol != nullptr &&
+                        m_constants.count (node->symbol) == 0)
+                    {
+                        m_beingChecked.insert (node->symbol);
+                        attempt ([&] { checkConstant (node); });
+                        m_beingChecked.erase (node->symbol);
+                    }
+                    else if (node->kind == NodeKind::Function && !node->symbol->isTemplate)
+                    {
+                        attempt ([&] { resolveSignature (node->symbol); });
+                    }
                 }
-                const Symbol* found = findClass (node, name);
-                if (found == nullptr)
-                {
-                    fail (node, "there is no type named '" + std::string (name) + "'" +
-                                    proposeImport (node, name));
-                }
-                return found->type;
             }
 
             void
@@ -1233,6 +1932,12 @@ namespace levain
                     written == nullptr
                         ? m_nothing
                         : resolveType (function->isReference ? written->firstChild : written);
+                if (function->isReference && !function->isMutable && isPlain (function->type) &&
+                    dependsOnTypes (written))
+                {
+                    function->isReference = false; // a value for these types, and copied
+                }
+                bool canBeOther = written != nullptr && dependsOnTypes (written);
                 if (function->isSingleton)
                 {
                     addSingleton (function, written);
@@ -1241,12 +1946,13 @@ namespace levain
                 {
                     checkReferenceResult (function, written);
                 }
-                else if (isPlain (function->type) && !result->isConst)
+                else if (isPlain (function->type) && !result->isConst && !canBeOther)
                 {
                     fail (result, "nobody can change this result, so write 'const " +
                                       function->type->name + "'");
                 }
-                else if (!isPlain (function->type) && result->isConst)
+                else if (!isPlain (function->type) && result->isConst &&
+                         written->kind != NodeKind::ReferenceType)
                 {
                     fail (result, "this result belongs to the caller, who can change it, so leave "
                                   "out 'const'");
@@ -1400,20 +2106,34 @@ namespace levain
                     {
                         continue;
                     }
-                    report (parameter->node,
-                            parameter->name == "this"
-                                ? "'" + function->name + "' does not change its object, so write "
-                                                         "'const' after the ')'"
-                                : "nothing changes '" + parameter->name +
-                                      "', so it has to be 'const'");
+                    requireChangeLater (parameter,
+                                        parameter->name == "this"
+                                            ? "'" + function->name +
+                                                  "' does not change its object, so write "
+                                                  "'const' after the ')'"
+                                            : "nothing changes '" + parameter->name +
+                                                  "', so it has to be 'const'");
                 }
                 for (const Symbol* local : m_locals)
                 {
                     if (local->isMutable && m_changed.count (local) == 0)
                     {
-                        report (local->node, "nothing changes '" + local->name +
-                                                 "', so it has to be 'const'");
+                        requireChangeLater (local, "nothing changes '" + local->name +
+                                                       "', so it has to be 'const'");
                     }
+                }
+            }
+
+            void
+            requireChangeLater (const Symbol* symbol, const std::string& message)
+            {
+                if (symbol->node->instance != nullptr)
+                {
+                    m_unchanged.emplace_back (symbol, message); // other types are still to come
+                }
+                else
+                {
+                    report (symbol->node, message);
                 }
             }
 
@@ -1933,17 +2653,106 @@ namespace levain
                     fail (value, "this value can be released before the singleton '" + owner->name +
                                      "'; use 'promote' to keep it");
                 }
-                if ((owner == nullptr || owner->isParameter) && region != STATIC_REGION)
+                if (owner == nullptr && region != STATIC_REGION)
                 {
                     fail (value, "this value can be released before '" +
-                                     getRoot (place)->symbol->name + "', which belongs to " +
-                                     (owner == nullptr ? "somebody else"
-                                                       : "the caller; return it instead"));
+                                     getRoot (place)->symbol->name +
+                                     "', which belongs to somebody else");
+                }
+                if (owner != nullptr && owner->isParameter && region == 0)
+                {
+                    // the caller knows whether the object lives in the same context
+                    if (!isFresh (value))
+                    {
+                        fail (value, "'" + owner->name +
+                                         "' belongs to the caller, and others can "
+                                         "still change this array; use 'copy'");
+                    }
+                    const_cast<Symbol*> (owner)->keepsMemory = true;
                 }
                 if (owner != nullptr && region > owner->depth)
                 {
                     fail (value, "this value is released at the end of its context, before '" +
                                      owner->name + "'; use 'promote' to keep it");
+                }
+            }
+
+            /** An object that a function can change, in the call of it. */
+            struct Handed
+            {
+                const Node* value;
+                const Symbol* function;
+                const Symbol* parameter;
+                Symbol* owner; // whose object it is, or nothing if nobody knows
+                int context;
+            };
+
+            std::vector<Handed> m_handed;
+
+            /** Remembers an argument that can get new memory, until all functions are known. */
+            void
+            addHanded (const Node* value, const Symbol* function, Symbol* parameter)
+            {
+                if (!holdsPointers (parameter->type) || getRoot (value) == nullptr)
+                {
+                    return;
+                }
+                if (function->isVirtual)
+                {
+                    parameter->keepsMemory = true; // nobody knows what the others do
+                }
+                Symbol* owner = const_cast<Symbol*> (getOwner (value));
+                m_handed.push_back (Handed{value, function, parameter, owner, m_context});
+            }
+
+            /**
+             * Checks that an object lives in the current context where a function leaves memory in
+             * it, since that is released with this context.
+             */
+            void
+            requireSameContext ()
+            {
+                bool isNew = true;
+                while (isNew)
+                {
+                    isNew = false;
+                    for (const Handed& handed : m_handed)
+                    {
+                        Symbol* owner = handed.owner;
+                        if (handed.parameter->keepsMemory && owner != nullptr &&
+                            owner->isParameter && !owner->keepsMemory)
+                        {
+                            owner->keepsMemory = true;
+                            isNew = true;
+                        }
+                    }
+                }
+                for (const Handed& handed : m_handed)
+                {
+                    const Symbol* owner = handed.owner;
+                    if (!handed.parameter->keepsMemory ||
+                        (owner != nullptr && owner->maker == nullptr &&
+                         owner->depth == handed.context))
+                    {
+                        continue;
+                    }
+                    std::string what =
+                        "'" + handed.function->name + "' can keep memory of this context in ";
+                    if (owner == nullptr)
+                    {
+                        report (handed.value, what + "this object, which belongs to somebody else");
+                    }
+                    else if (owner->maker != nullptr)
+                    {
+                        report (handed.value, what + "the singleton '" + owner->name +
+                                                  "', which is there for longer");
+                    }
+                    else
+                    {
+                        report (handed.value, what + "'" + owner->name +
+                                                  "', which is there for longer; call it after the "
+                                                  "'@context' block");
+                    }
                 }
             }
 
@@ -3097,10 +3906,11 @@ namespace levain
 
             /** A constant of a class, as in Account.MAX_BALANCE. It is a plain name afterwards. */
             const Type*
-            inferConstant (Node* node, const Node* object, const std::string& name)
+            inferConstant (Node* node, Node* object, const std::string& name)
             {
-                std::string className (object->lexeme.text);
-                const Symbol* owner = findClass (object, className);
+                const Type* type = findType (object);
+                std::string className = describeType (object, type);
+                const Symbol* owner = getClass (type);
                 if (owner == nullptr)
                 {
                     fail (object, "there is no class named '" + className + "'" +
@@ -3416,7 +4226,7 @@ namespace levain
                 std::string name (callee->lexeme.text);
                 if (callee->kind == NodeKind::TypeName)
                 {
-                    return inferConstruction (node, callee, name);
+                    return inferConstruction (node, callee);
                 }
                 if (callee->kind == NodeKind::Member)
                 {
@@ -3469,10 +4279,12 @@ namespace levain
             }
 
             const Type*
-            inferConstruction (Node* node, Node* callee, const std::string& name)
+            inferConstruction (Node* node, Node* callee)
             {
-                const Type* basic = m_program.getBasicType (name);
-                if (basic != nullptr)
+                const Type* basic = findType (callee);
+                std::string name = describeType (callee, basic);
+                Symbol* found = getClass (basic);
+                if (basic != nullptr && found == nullptr)
                 {
                     if (!basic->is (TypeKind::Int) && !basic->is (TypeKind::Float))
                     {
@@ -3481,7 +4293,6 @@ namespace levain
                     setCallee (node, m_builtins["convert"]);
                     return inferConversion (node, basic);
                 }
-                Symbol* found = findClass (callee, name);
                 if (found == nullptr)
                 {
                     fail (callee,
@@ -3510,8 +4321,10 @@ namespace levain
             const Type*
             inferStaticCall (Node* node, Node* callee, const std::string& name)
             {
-                std::string owner (callee->firstChild->lexeme.text);
-                const Type* basic = m_program.getBasicType (owner);
+                const Type* named = findType (callee->firstChild);
+                std::string owner = describeType (callee->firstChild, named);
+                Symbol* found = getClass (named);
+                const Type* basic = found == nullptr ? named : nullptr;
                 if (basic != nullptr && basic->is (TypeKind::Int) && name == "truncate")
                 {
                     setCallee (node, m_builtins[name]);
@@ -3574,7 +4387,6 @@ namespace levain
                     setCallee (node, m_builtins["memoryUsed"]);
                     return m_i64;
                 }
-                Symbol* found = findClass (callee, owner);
                 if (found != nullptr && found->kind == SymbolKind::Enum && name == "fromNumber")
                 {
                     const Type* type = found->type;
@@ -3606,6 +4418,7 @@ namespace levain
                     fail (callee,
                           "'" + function->name + "' is a test, and only 'levain test' calls those");
                 }
+                function = chooseInstance (node, function);
                 setCallee (node, function);
                 checkArguments (node, function->parameters, true);
                 if (function->isSingleton)
@@ -3674,6 +4487,7 @@ namespace levain
                 {
                     fail (callee, "'" + function->name + "' is static, so call it with its class");
                 }
+                function = chooseInstance (node, function);
                 setCallee (node, function, object);
                 object->isMarked = function->parameters[0]->isMutable;
                 checkArguments (node, function->parameters, true);
@@ -3707,6 +4521,18 @@ namespace levain
                     fail (value, "this may be null; check that it is not first");
                 }
                 return node->symbol->name == "contains" ? m_bool : m_program.getOptional (m_i64);
+            }
+
+            void
+            requireCount (const Node* call, const std::string& name, std::size_t count,
+                          std::size_t expected)
+            {
+                if (count != expected)
+                {
+                    fail (call, "'" + name + "' takes " + std::to_string (expected) +
+                                    (expected == 1 ? " argument" : " arguments") + ", not " +
+                                    std::to_string (count));
+                }
             }
 
             const Type*
@@ -3779,22 +4605,12 @@ namespace levain
             checkArguments (Node* node, const std::vector<Symbol*>& parameters, bool isFunction)
             {
                 std::string name = node->symbol->name;
-                std::size_t count = 0;
-                for (Node* child = node->firstChild->next; child != nullptr; child = child->next)
-                {
-                    ++count;
-                }
-                if (count != parameters.size ())
-                {
-                    // the object is an argument too, but nobody writes it as one
-                    std::size_t objects = isFunction && !node->symbol->node->isStatic;
-                    std::size_t expected = parameters.size () - objects;
-                    fail (node, "'" + name + "' takes " + std::to_string (expected) +
-                                    (expected == 1 ? " argument" : " arguments") + ", not " +
-                                    std::to_string (count - objects));
-                }
+                // the object is an argument too, but nobody writes it as one
+                std::size_t objects = isFunction && !node->symbol->node->isStatic;
+                requireCount (node, name, countChildren (node) - 1 - objects,
+                              parameters.size () - objects);
                 Node* child = node->firstChild->next;
-                for (const Symbol* parameter : parameters)
+                for (Symbol* parameter : parameters)
                 {
                     checkArgumentName (child, name, parameter, parameters);
                     Node* value = valueOf (child);
@@ -3817,6 +4633,7 @@ namespace levain
                                          "to be " + parameter->type->name + " exactly");
                         }
                         requireMark (value, name);
+                        addHanded (value, node->symbol, parameter);
                     }
                     else
                     {
@@ -4041,6 +4858,14 @@ namespace levain
                     const Type* type = infer (argument, hint);
                     bool isObject = (type->is (TypeKind::Optional) ? type->element : type)
                                         ->is (TypeKind::Class);
+                    if (!holdsPointers (type) && !isObject && node->instance != nullptr)
+                    {
+                        // other types need it, and here it is the value itself
+                        Node* next = node->next;
+                        *node = *argument;
+                        node->next = next;
+                        return type;
+                    }
                     if (!holdsPointers (type) && !isObject)
                     {
                         fail (node, type->name + " is always copied, so '" + name +

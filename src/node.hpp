@@ -31,7 +31,7 @@ namespace levain
     // clang-format off
 #define LEVAIN_NODE_KINDS(X)                                                                       \
     X (File) X (Import) X (Function) X (Class) X (Const) X (Field) X (Doc) X (Annotations)                   \
-    X (Annotation) X (Enum) X (EnumValue) X (Switch) X (Case) X (Default)                                                                  \
+    X (Annotation) X (Template) X (Enum) X (EnumValue) X (Switch) X (Case) X (Default)                                                                  \
     X (Parameters) X (Parameter) X (Result)                                            \
     X (Contracts) X (Requires) X (Ensures) X (FailsOnly) X (Never) X (Invariants) X (Invariant)    \
     X (TypeName) X (SliceType) X (OptionalType) X (ReferenceType)                                  \
@@ -45,6 +45,7 @@ namespace levain
     // clang-format on
 
     class SyntaxTree;
+    struct Instance;
     struct Symbol;
     struct Type;
 
@@ -79,6 +80,13 @@ namespace levain
         bool isInParentheses = false;
         /** The type of the variable of a 'for', 'forall' or 'exists'. */
         Node* declaredType = nullptr;
+
+        // set for the code of a template with its types
+
+        /** What the parameter of a template stands for here. */
+        const Type* bound = nullptr;
+        /** The template with its types that this is a part of. */
+        const Instance* instance = nullptr;
 
         // set by the checker
 

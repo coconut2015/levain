@@ -44,6 +44,10 @@ is now. This file has what they do not: the rules for changes, and where the lan
   is in an `lv::Box`, and a parameter is a reference to the object itself.
 - **For a function that others can replace, only what is written counts.** Its facts say that it can do all that its
   parameters allow, and each body is compared with what the replaced ones say.
+- **A template is only checked with its types.** `Program::templates` has the ones without, whose nodes mean nothing
+  yet. Each instance has nodes of its own, and is in `classes` or `functions` like all others.
+- **New memory only goes into an object of the current context.** `Symbol::keepsMemory` says which parameters can get
+  some, and the type checker looks at each call.
 - The parser uses `ecs` tables: the compressed ones of CookCC 1.0 make parsers from cookcc-cpp loop
   forever.
 
@@ -75,8 +79,9 @@ single objects with counted references, and `?:`, bit operations, `enum`, `switc
 Singletons are done too, but for closing them, which comes with `Closeable`, and so are `float16` and `bfloat16`.
 So are modules with `import`, `public` and dependencies with `path`,
 tests with `@test`, `check` and `levain test`, also with coverage, debug builds that compile only what changed,
-the database with `levain query`, kept proofs, dependencies from Git, and inheritance. Next are templates and
-lambdas, step 8 of `design/syntax.md`.
+the database with `levain query`, kept proofs, dependencies from Git, inheritance, and templates with types. Next are
+the other parts of step 8 of `design/syntax.md`: constants as parameters of templates, lambdas, interfaces, iterators
+and `Closeable`.
 
 After them:
 

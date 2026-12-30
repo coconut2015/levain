@@ -37,9 +37,58 @@ namespace levain
         return symbol;
     }
 
+    namespace
+    {
+        bool
+        hasClass (const Type* type, const Symbol* symbol)
+        {
+            while (type->is (TypeKind::Slice) || type->is (TypeKind::Optional))
+            {
+                type = type->element;
+            }
+            return type->symbol != nullptr &&
+                   (type->symbol == symbol ||
+                    (type->symbol->instance != nullptr && type->symbol->instance->has (symbol)));
+        }
+    }
+
+    bool
+    Instance::has (const Symbol* symbol) const
+    {
+        return std::any_of (types.begin (), types.end (),
+                            [&] (const Type* type) { return hasClass (type, symbol); });
+    }
+
+    Instance*
+    Program::addInstance (Instance instance)
+    {
+        m_instances.push_back (std::move (instance));
+        return &m_instances.back ();
+    }
+
+    Diagnostic
+    diagnoseInside (const Node* node, std::string message)
+    {
+        if (node->instance != nullptr)
+        {
+            message += "\n    (in '" + node->instance->symbol->name + "')";
+        }
+        return Diagnostic{node->tree->getPath (), node->lexeme.line, node->lexeme.column,
+                          std::move (message), node->instance};
+    }
+
     Diagnostic
     diagnose (const Node* node, std::string message)
     {
+        if (node->instance != nullptr)
+        {
+            // the template can be right, and only does not work with these types
+            return diagnose (node->instance->use, "'" + node->instance->symbol->name +
+                                                      "' does not work: " + message + " (" +
+                                                      node->tree->getPath () + ":" +
+                                                      std::to_string (node->lexeme.line) + ":" +
+                                                      std::to_string (node->lexeme.column) + ")");
+        }
         return Diagnostic{node->tree->getPath (), node->lexeme.line, node->lexeme.column,
                           std::move (message)};
     }
@@ -51,6 +100,18 @@ namespace levain
         for (char& c : name)
         {
             c = c == ':' || c == '/' ? '_' : c;
+        }
+        // nor does one start with a digit
+        static const std::pair<const char*, const char*> SIGNS[] = {
+            {"<", "_0"}, {">", "_1"}, {", ", "_2"}, {"[max]", "_3"}, {"[]", "_4"}, {"?", "_5"}};
+        for (const auto& [sign, replacement] : SIGNS)
+        {
+            std::size_t found = name.find (sign);
+            while (found != std::string::npos)
+            {
+                name.replace (found, std::string_view (sign).size (), replacement);
+                found = name.find (sign, found);
+            }
         }
         return name;
     }

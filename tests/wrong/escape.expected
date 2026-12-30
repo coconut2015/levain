@@ -1,7 +1,6 @@
 escape.lev:14:21: error: this value is released at the end of its context, before 'outer'; use 'promote' to keep it
-escape.lev:16:24: error: this value can be released before 'box', which belongs to the caller; return it instead
+escape.lev:16:24: error: this value is released at the end of its context, before 'box'; use 'promote' to keep it
 escape.lev:17:20: error: this value is released at the end of its context, before the caller gets it; use 'promote' to keep it
-escape.lev:23:27: error: this value can be released before 'box', which belongs to the caller; return it instead
 escape.lev:34:24: error: this value is released at the end of its context, before the caller gets it; use 'promote' to keep it
 escape.lev:37:16: error: 'promote' only works inside an '@context' block, or for what a singleton keeps
 escape.lev:46:24: error: this value is released at the end of its context, before 'boxes'; use 'promote' to keep it

@@ -1,0 +1,67 @@
+// each type is proved by itself: what holds for one may not hold for another
+class Tools
+{
+    template <T>
+    static const T larger (const T first, const T second)
+        ensures result >= first
+    {
+        return first < second ? second : first
+    }
+
+    template <T>
+    static const T half (const T value)
+        ensures result <= value or value < 0
+    {
+        return value / 2
+    }
+
+    template <T>
+    static const T add (const T first, const T second)
+        requires first >= 0 and first < 100
+        requires second >= 0 and second < 100
+    {
+        return first + second
+    }
+}
+
+template <T>
+class Stack
+{
+    T[] items
+
+    void push (const T item)
+        ensures this.items.length == old (this.items.length) + 1
+    {
+        this.items.append (copy (item))
+    }
+
+    T pop ()
+        requires this.items.length > 0
+        ensures this.items.length == old (this.items.length) - 1
+    {
+        return this.items.removeLast ()
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        const int32 small = 4
+        const int8 tiny = 4
+        print (Tools.larger (first: 1, second: 2), Tools.larger (first: 1.0, second: 2.0))
+        print (Tools.half (small), Tools.half (2.0))
+        print (Tools.add (first: small, second: small), Tools.add (first: tiny, second: tiny))
+        Stack<String> names = Stack<String> (items: [])
+        names.push ("a")
+        names.push ("b")
+        const String last = names.pop ()
+        const String before = names.pop ()
+        print (last, before)
+        Stack<int64> numbers = Stack<int64> (items: [])
+        numbers.push (1)
+        const int64 one = numbers.pop ()
+        const int64 other = numbers.pop ()
+        print (one, other)
+    }
+}

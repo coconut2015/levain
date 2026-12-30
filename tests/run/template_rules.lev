@@ -1,0 +1,114 @@
+// what depends on the type in a template: references, results, and what changes
+class Counter
+{
+    int64 count
+
+    void touch ()
+    {
+        this.count++
+    }
+}
+
+class Label
+{
+    const String text
+
+    void touch () const
+    {
+        print (this.text)
+    }
+}
+
+template <T>
+class Holder
+{
+    const T& value
+
+    const T& get () const
+    {
+        return this.value
+    }
+}
+
+template <T>
+class Cell
+{
+    T value
+
+    const T& read () const
+    {
+        return this.value
+    }
+
+    T& change ()
+    {
+        return &this.value
+    }
+
+    void replace (const T value)
+    {
+        this.value = copy (value)
+    }
+}
+
+template <T>
+class Pair
+{
+    const T first
+    const T second
+
+    static const bool isPair ()
+    {
+        return true
+    }
+}
+
+class Tools
+{
+    template <T>
+    static void touch (T value)
+    {
+        value.touch ()
+    }
+
+    template <T>
+    static const int64 last (const T[] values)
+    {
+        int64 result = 0
+        for (const T value in values)
+        {
+            result = int64 (value)
+        }
+        return result
+    }
+
+    template <T>
+    static const int64 depth (const Cell<Cell<T>> cell, const T value)
+    {
+        return cell.value.value == value ? 2 : 1
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        Counter counter = Counter (count: 0)
+        Tools.touch (&counter)
+        Label label = Label (text: "label")
+        Tools.touch (&label)
+        const Holder<Counter> holder = Holder<Counter> (value: counter)
+        const Holder<int64> number = Holder<int64> (value: counter.count)
+        print (holder.get ().count, number.get ())
+        Cell<Counter> cell = Cell<Counter> (value: copy (counter))
+        cell.change ().count = 7
+        print (cell.read ().count, counter.count)
+        Cell<String> text = Cell<String> (value: "a")
+        text.replace (String.concat ("b", "c"))
+        print (text.read (), Pair<Pair<Pair<int64>>>.isPair ())
+        const int8[] bytes = [1, 2, 3]
+        print (Tools.last (bytes), Tools.last ([4, 5]))
+        const Cell<Cell<int64>> inner = Cell<Cell<int64>> (value: Cell<int64> (value: 5))
+        print (Tools.depth (cell: inner, value: 5))
+    }
+}

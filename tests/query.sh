@@ -686,6 +686,66 @@ E2
 grep -q ": *Hidden" "$work/output" && fail "nobody can use 'Hidden'"
 cd "$work/paint"
 
+# a template is there as it is written, and with each of its types
+mkdir -p "$work/lists/src"
+cd "$work/lists"
+printf 'name = "lists"\nversion = "1.0.0"\n' > module.toml
+cat > src/Box.lev <<'E2'
+/// Has one thing.
+template <T>
+public class Box
+{
+    public const T value
+
+    public const bool isIt (const T value) const
+    {
+        return this.value == value
+    }
+}
+E2
+cat > src/Main.lev <<'E2'
+import lists:Box
+
+class Main
+{
+    static void main ()
+    {
+        print (Box<int64> (value: 1).isIt (2))
+        print (Box<String> (value: "a").isIt ("b"))
+    }
+}
+E2
+expect module lists --no-proof <<'E2'
+module.toml: module lists 1.0.0
+src/Box.lev:3: template class lists:Box
+    /// Has one thing.
+    template <T>
+    public class Box
+src/Box.lev:5: field lists:Box.value
+    public const T value
+src/Box.lev:7: function lists:Box.isIt
+    public const bool isIt (const T value) const
+E2
+expect callers Box.isIt --no-proof <<'E2'
+src/Main.lev:7: lists:Main.main calls lists:Box<int64>.isIt
+src/Main.lev:8: lists:Main.main calls lists:Box<String>.isIt
+E2
+expect callers 'Box<String>.isIt' --no-proof <<'E2'
+src/Main.lev:8: lists:Main.main calls lists:Box<String>.isIt
+E2
+expect show 'Box<String>.isIt' --no-proof <<'E2'
+src/Box.lev:7: function lists:Box<String>.isIt
+    public const bool isIt (const T value) const
+      - changes nothing
+      - is known in its module to be: return this.value == value
+E2
+expect impact Box --no-proof <<'E2'
+src/Box.lev:7: function lists:Box<String>.isIt uses it
+src/Box.lev:7: function lists:Box<int64>.isIt uses it
+src/Main.lev:5: function lists:Main.main uses it
+E2
+cd "$work/paint"
+
 # it works without a place for the database
 rm -rf build
 chmod a-w .

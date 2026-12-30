@@ -1,0 +1,8 @@
+templates.lev:6:9: note: not proved: this 'ensures' holds
+    (in 'Tools.larger<float64>')
+templates.lev:13:9: note: not proved: this 'ensures' holds
+    (in 'Tools.half<float64>')
+templates.lev:23:22: note: not proved: the result of '+' fits into int8
+    (in 'Tools.add<int8>')
+templates.lev:64:37: note: not proved: 'Stack<int64>.pop' requires this.items.length > 0
+templates.lev: proved 21 of 25 checks; the program makes the other 4 when it runs

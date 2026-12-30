@@ -20,8 +20,8 @@ array_functions.lev:35:24: error: this copies an object, so write 'copy (...)'
 array_functions.lev:38:13: error: 'values' cannot change in a loop over it
 array_functions.lev:40:16: error: this cannot change
 array_functions.lev:41:16: error: 'int64[]' has no function named 'sort'
-array_functions.lev:50:44: error: this value can be released before 'names', which belongs to the caller; return it instead
-array_functions.lev:51:31: error: this value can be released before 'names', which belongs to the caller; return it instead
-array_functions.lev:52:45: error: this value can be released before 'names', which belongs to the caller; return it instead
-array_functions.lev:53:25: error: this value can be released before 'names', which belongs to the caller; return it instead
+array_functions.lev:50:44: error: this value is released at the end of its context, before 'names'; use 'promote' to keep it
+array_functions.lev:51:31: error: this value is released at the end of its context, before 'names'; use 'promote' to keep it
+array_functions.lev:52:45: error: this value is released at the end of its context, before 'names'; use 'promote' to keep it
+array_functions.lev:53:25: error: this value is released at the end of its context, before 'names'; use 'promote' to keep it
 array_functions.lev:62:26: error: this value is released at the end of its context, before the caller gets it; use 'promote' to keep it

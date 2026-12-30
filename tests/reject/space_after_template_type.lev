@@ -1,0 +1,7 @@
+class Main
+{
+    static void main ()
+    {
+        const Box<int64>[] boxes= []
+    }
+}
