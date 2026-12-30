@@ -1636,7 +1636,7 @@ has its own tables, so its parser has to show it again before any program is cha
 
   The mutex does not protect the counters of texts and arrays in that context. They would have to be atomic
   there, or threads get a copy of what they read. That is open.
-- Calling C and C++, and assembly. [unsafe.md](unsafe.md) has a proposal.
+- Calling C and C++, and assembly. It is decided, in [unsafe.md](unsafe.md), and not built.
 - Building with measured branches, as GCC and Clang can do, in place of writing in the source how likely a branch
   is
 

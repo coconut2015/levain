@@ -1,7 +1,7 @@
 # `@unsafe`: assembly, C and C++
 
-**Status: proposed.** Nothing here is implemented, and the syntax is a sketch. The questions for review are at the
-end. The examples use the syntax of [syntax.md](syntax.md).
+**Status: decided for now.** Nothing here is implemented, and details of the syntax can still change. The decisions are
+at the end. The examples use the syntax of [syntax.md](syntax.md).
 
 ## The idea
 
@@ -39,7 +39,7 @@ do something else with proofs than without. It costs little next to a call into 
 |---|---|
 | It changes each argument with `&` | `changes only buffer` |
 | It allocates memory | `never allocates` |
-| It can wait ([threads.md](https://github.com/coconut2015/levain/pull/49)) | `never waits` |
+| It can wait ([threads.md](threads.md)) | `never waits` |
 | It uses something that others change too, so tasks cannot call it at once | a limit for this, whose name is open |
 | It can throw any exception | `throws only`, `never throws` |
 | It may never return, so no contract can use it | open |
@@ -191,12 +191,17 @@ They come after errors that can be caught. The standard library needs the first 
 4. `@asm`, after configurations, since only they can choose a version
 5. Calls from C into Levain
 
-## Questions for review
+## Decisions
 
-1. **Only whole functions, and never Levain code in them.** Is there something in Levain itself that should be possible in an
-   `@unsafe` function?
+They hold for now, and can change once the first libraries are written with them.
+
+1. **Only whole functions, and never Levain code in them.**
 2. **`ensures` is checked in each build**, also in release builds. A compiled library in Levain is trusted there
    ([modules.md](modules.md)), since the compiler has proved it. Nobody has proved this.
 3. **C++ in files of its own**, and no declarations of C functions in Levain.
-4. **A program has to allow it for each module**, with `unsafe = true`.
+4. **A program has to allow it for each module**, with `unsafe = true`. The module `system` needs no permission, since it
+   comes with the compiler.
 5. **`@unproven` goes away.**
+
+Still open: the limit that says that several tasks can call a function at once, and the one that says that it always
+returns.
