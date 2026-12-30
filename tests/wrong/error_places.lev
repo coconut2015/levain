@@ -1,0 +1,21 @@
+import system:Error
+import system:IndexError
+
+/// No place can keep an error. Its texts can be kept.
+class Main
+{
+    static void changes (Error error)
+    {
+        print (error.message)
+    }
+
+    static IndexError[] all ()
+    {
+        return []
+    }
+
+    static void main ()
+    {
+        print (1)
+    }
+}

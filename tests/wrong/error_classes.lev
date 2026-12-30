@@ -1,0 +1,19 @@
+import system:Error
+import system:IndexError
+
+/// Nothing in a program inherits from an error.
+class MyIndex : IndexError
+{
+}
+
+class Bad : Error
+{
+}
+
+class Main
+{
+    static void main ()
+    {
+        print (1)
+    }
+}

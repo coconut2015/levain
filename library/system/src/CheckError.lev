@@ -1,0 +1,6 @@
+import system:Error
+
+/// A 'check' that does not hold.
+public class CheckError : Error
+{
+}

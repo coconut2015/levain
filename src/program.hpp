@@ -147,6 +147,23 @@ namespace levain
     /** Whether a class is the one that all exceptions inherit from. */
     bool isAnyException (const Symbol* symbol);
 
+    /** The kinds of errors that a check can make. Each has a class in the module 'system'. */
+    enum ErrorKind : unsigned
+    {
+        CHECK_ERROR = 1,
+        CONTRACT_ERROR = 2,
+        INDEX_ERROR = 4,
+        ARITHMETIC_ERROR = 8,
+        BROKEN_OBJECT_ERROR = 16,
+        OUT_OF_MEMORY_ERROR = 32,
+        /** What 'never errors' is about. */
+        PROVABLE_ERRORS = 15,
+        ALL_ERRORS = 63
+    };
+
+    /** The kinds that a class for errors stands for: all for 'Error', and else one. */
+    unsigned getErrorKinds (const Symbol* symbol);
+
     /** What a caller has to know about a function besides its contract. */
     struct Facts
     {
@@ -165,6 +182,7 @@ namespace levain
          */
         const Node* value = nullptr;
         std::string error; // the first check that is not proved, set by the prover
+        std::map<unsigned, std::string> errorsByKind; // the same for the checks of each kind
     };
 
     /** A template with the types that it is used with. It has code of its own. */
@@ -238,6 +256,7 @@ namespace levain
         bool isMain = false;
         bool isTest = false;         // 'levain test' runs it
         bool expectsError = false;   // a test that has to end with an error
+        const Node* expectedError = nullptr; // its kind, if it has to be of one
         const Node* expectedException =
             nullptr; // the class of the exception that a test has to end with
         std::string skipReason;              // why a test is not run, or nothing
@@ -266,6 +285,8 @@ namespace levain
         /** The functions and constants, by their names without the class. */
         std::map<std::string, Symbol*, std::less<>> members;
         bool isException = false;
+        /** Whether this is the class 'Error', or one that inherits from it. */
+        bool isError = false;
         Symbol* base = nullptr; // the class that it inherits from, whose fields come first
         /** Whether it is an interface, so only a promise about other classes. */
         bool isInterface = false;

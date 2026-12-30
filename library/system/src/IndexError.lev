@@ -1,0 +1,6 @@
+import system:Error
+
+/// An index, a range or a length that an array or a text cannot have.
+public class IndexError : Error
+{
+}

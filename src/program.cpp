@@ -744,11 +744,25 @@ namespace levain
                !getInvariants (function->owner).empty ();
     }
 
+    unsigned
+    getErrorKinds (const Symbol* symbol)
+    {
+        static const std::map<std::string, unsigned> kinds = {
+            {"CheckError", CHECK_ERROR},
+            {"ContractError", CONTRACT_ERROR},
+            {"IndexError", INDEX_ERROR},
+            {"ArithmeticError", ARITHMETIC_ERROR},
+            {"BrokenObjectError", BROKEN_OBJECT_ERROR},
+            {"OutOfMemoryError", OUT_OF_MEMORY_ERROR}};
+        auto found = kinds.find (std::string (symbol->node->lexeme.text));
+        return found == kinds.end () ? unsigned (ALL_ERRORS) : found->second;
+    }
+
     bool
     catchesErrors (const Node* handler)
     {
         return handler->kind == NodeKind::Catch && handler->firstChild != nullptr &&
-               handler->firstChild->symbol != nullptr && !handler->firstChild->symbol->isException;
+               handler->firstChild->symbol != nullptr && handler->firstChild->symbol->isError;
     }
 
     bool

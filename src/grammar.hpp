@@ -614,10 +614,11 @@ namespace levain
 
         // 'throws' is no name, since contracts have it too
         [[cookcc::rule (annotation_argument, "THROWS ':' type_name", args = (1, 3))]]
+        [[cookcc::rule (annotation_argument, "NAME ':' type_name", args = (1, 3))]]
         Node*
-        throwsArgument (Lexeme name, Node* exception)
+        typeArgument (Lexeme name, Node* type)
         {
-            return node (NodeKind::Argument, name, {exception});
+            return node (NodeKind::Argument, name, {type});
         }
 
         [[cookcc::rule (annotation_argument, "NAME ':' ADD", args = (1, 3))]]

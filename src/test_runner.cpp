@@ -98,7 +98,7 @@ namespace levain
                                             : "";
             if (code == 4)
             {
-                return ""; // only a test that expects this exception ends so
+                return ""; // only a test that expects this one ends so
             }
             if (found.empty ())
             {
@@ -111,6 +111,12 @@ namespace levain
                                       : code == 3
                                           ? "with another exception than '" + exception + "'"
                                           : found + " and not with '" + exception + "'");
+            }
+            if (test->expectedError != nullptr)
+            {
+                const std::string& error = test->expectedError->symbol->name;
+                return "it ended " + (code == 1 ? "with another error than '" + error + "'"
+                                                : found + " and not with '" + error + "'");
             }
             return code == (test->expectsError ? 1 : 0) ? "" : "it ended " + found;
         }

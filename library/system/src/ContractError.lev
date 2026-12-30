@@ -1,0 +1,6 @@
+import system:Error
+
+/// A 'requires', 'ensures' or 'invariant' that does not hold, or another promise that is broken.
+public class ContractError : Error
+{
+}

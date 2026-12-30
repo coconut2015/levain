@@ -1323,8 +1323,8 @@ namespace levain
                 // what a contract evaluates is not what the program does
                 const Symbol* covered = m_covered;
                 m_covered = nullptr;
-                line ("lv::check (" + value (node->firstChild) + ", " + lineOf (node) + ", " +
-                      quote (m_program.getSourceLine (node)) + ");");
+                line ("lv::check<lv::ContractError> (" + value (node->firstChild) + ", " +
+                      lineOf (node) + ", " + quote (m_program.getSourceLine (node)) + ");");
                 m_covered = covered;
             }
 
@@ -1400,6 +1400,15 @@ namespace levain
                 close ();
             }
 
+            /** What the runtime throws for a kind of errors. */
+            static std::string
+            getErrorClass (const Symbol* symbol)
+            {
+                return "lv::" + (getErrorKinds (symbol) == ALL_ERRORS
+                                     ? "Unwind"
+                                     : std::string (symbol->node->lexeme.text));
+            }
+
             /** How many classes a class inherits from. */
             static int
             getDepth (const Symbol* symbol)
@@ -1452,6 +1461,13 @@ namespace levain
                               lineOf (function->node) + ", " + quote (name) +
                               ", exception.f_message.view ());");
                     }
+                    close ();
+                }
+                if (function->expectedError != nullptr)
+                {
+                    line ("catch (const " + getErrorClass (function->expectedError->symbol) + "&)");
+                    open ();
+                    line ("throw lv::ExpectedException ();");
                     close ();
                 }
                 line ("catch (const lv::Unwind&)");
@@ -1922,21 +1938,27 @@ namespace levain
                 emitTryBlock (node);
             }
 
-            /** Whether a 'catch' for errors has a name for the error, and so can read its message.
+            /**
+             * Says for each kind who gets to know the message. C++ takes the first 'catch' that
+             * fits, so that one is written last.
              */
-            static bool
-            readsError (const Node* node)
+            void
+            emitQuietScopes (const Node* handler)
             {
-                for (const Node* handler = node->firstChild->next;
-                     handler != nullptr && handler->kind == NodeKind::Catch;
-                     handler = handler->next)
+                if (handler == nullptr || handler->kind != NodeKind::Catch)
                 {
-                    if (catchesErrors (handler) && handler->symbol != nullptr)
-                    {
-                        return true;
-                    }
+                    return;
                 }
-                return false;
+                emitQuietScopes (handler->next);
+                if (!catchesErrors (handler))
+                {
+                    return;
+                }
+                const Symbol* symbol = handler->firstChild->symbol;
+                bool isAny = getErrorKinds (symbol) == ALL_ERRORS;
+                line ("lv::QuietScope " + unique ("quiet") +
+                      " (lv::Report::" + (handler->symbol != nullptr ? "Keep" : "Nobody") +
+                      (isAny ? "" : ", " + getErrorClass (symbol) + "::kind") + ");");
             }
 
             void
@@ -1947,8 +1969,7 @@ namespace levain
                 open ();
                 if (keepsErrors (node))
                 {
-                    line ("lv::QuietScope " + unique ("quiet") +
-                          " (lv::Report::" + (readsError (node) ? "Keep" : "Nobody") + ");");
+                    emitQuietScopes (handler);
                 }
                 emitStatements (node->firstChild->firstChild);
                 close ();
@@ -1987,15 +2008,18 @@ namespace levain
             emitErrorHandler (const Node* handler)
             {
                 std::string error = unique ("error");
-                line ("catch (const lv::Unwind& " + error + ")");
+                const Symbol* symbol = handler->firstChild->symbol;
+                line ("catch (const " + getErrorClass (symbol) + "& " + error + ")");
                 open ();
                 line ("(void)" + error + ";");
                 if (handler->symbol != nullptr)
                 {
                     std::string name = "v_" + handler->symbol->name;
-                    line ("const S_" + getId (handler->firstChild->symbol->name) + " " + name +
-                          "{lv::messageOf (" + error + ", " + context (m_context) +
-                          "), lv::fileOf (" + error + "), " + error + ".line};");
+                    line ("const S_" + getId (symbol->name) + " " + name + " = " +
+                          makeFlat (symbol,
+                                    {"lv::messageOf (" + error + ", " + context (m_context) + ")",
+                                     "lv::fileOf (" + error + ")", error + ".line"}) +
+                          ";");
                     line ("(void)" + name + ";");
                 }
                 emitReach (handler, CoveragePoint::Statement);
@@ -2674,7 +2698,7 @@ namespace levain
                 if (condition->kind != NodeKind::Compare || !canPrint (condition->firstChild) ||
                     !canPrint (condition->lastChild))
                 {
-                    return "lv::check (" + value (condition) + ", " + place;
+                    return "lv::check<lv::CheckError> (" + value (condition) + ", " + place;
                 }
                 const Node* left = condition->firstChild;
                 const Node* right = condition->lastChild;
@@ -2682,7 +2706,7 @@ namespace levain
                     {{left, value (left)}, {right, value (right)}},
                     [&] (const std::vector<std::string>& texts)
                     {
-                        return "lv::check (" + texts[0] + " " +
+                        return "lv::check<lv::CheckError> (" + texts[0] + " " +
                                std::string (condition->lexeme.text) + " " + texts[1] + ", " +
                                join (texts) + ", " + place;
                     },

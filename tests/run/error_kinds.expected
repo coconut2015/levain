@@ -1,0 +1,29 @@
+index 62 there is no such element: index 3, length 3
+arithmetic 64 division by zero
+check 66 this does not hold: check (zero == 1)
+    left:  0
+    right: 1
+contract 38 this does not hold: requires number % 2 == 0
+memory 50 the context reached its limit
+contract 16 this does not hold: invariant this.left == this.right
+broken object 29 an error has left this object in the middle of a change: Pair
+index 79 the array is empty
+arithmetic 81 the result of '+' does not fit
+arithmetic 83 the number does not fit into the type
+arithmetic 85 there is no character with this number
+arithmetic 87 there are not so many bits to shift
+index 89 an array cannot have a negative length
+index 91 there are no such elements: from 2 to 1, length 3
+index 93 there is no such byte: index 4, length 4
+no error: -1
+inner
+finally
+finally
+outer 64 division by zero
+finally
+outer check
+finally
+outer 38 this does not hold: requires number % 2 == 0
+error_kinds.lev:64: error: division by zero
+finally
+exit code 1

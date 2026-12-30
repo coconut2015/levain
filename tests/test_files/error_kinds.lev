@@ -1,0 +1,66 @@
+import system:ArithmeticError
+import system:Error
+import system:Exception
+import system:IndexError
+
+/// A test can say which kind of error it has to end with.
+class OtherException : Exception
+{
+}
+
+class T
+{
+    static const int64 get (const int64[] values, const int64 i)
+    {
+        return 10 / values[i]
+    }
+
+    static void raise ()
+    {
+        throw OtherException ("other")
+    }
+
+    @test (errors: IndexError)
+    static void right ()
+    {
+        print (T.get ([1], 1))
+    }
+
+    @test (errors: Error)
+    static void any ()
+    {
+        print (T.get ([1], 1))
+    }
+
+    @test (errors: ArithmeticError)
+    static void other ()
+    {
+        print (T.get ([1], 1))
+    }
+
+    @test (errors: IndexError)
+    static void nothing ()
+    {
+        print (T.get ([1], 0))
+    }
+
+    @test (errors: IndexError)
+    static void exception ()
+    {
+        try T.raise ()
+    }
+
+    // the one that leaves the test in the end counts
+    @test (errors: ArithmeticError)
+    static void last ()
+    {
+        try
+        {
+            print (T.get ([1], 1))
+        }
+        finally
+        {
+            print (T.get ([0], 0))
+        }
+    }
+}

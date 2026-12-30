@@ -69,6 +69,8 @@ is now. This file has what they do not: the rules for changes, and where the lan
 - **A block that catches errors changes nothing from outside** but singletons (`requireInside`), since an error can stop it
   halfway. So what held before the block still holds after it. How much memory is left decides about some errors, so the
   result of such a function depends on more than its arguments.
+- **Each check knows its kind of error**: in C++ as the class that it throws (`lv::IndexError`), and in the prover with
+  `getKind`, for `never errors` after a `catch` for one kind. Both have to say the same. A new check needs one of them.
 - **A `return` cleans up before C++ returns** (`emitResult`), so an error in a `finally` or a `close ()` still finds the
   result, which is then freed, and closed if somebody has to. C++ would lose it.
 - **An exception has one name, and only its exact class is ever copied.** `throw` takes a new object, or the one of the

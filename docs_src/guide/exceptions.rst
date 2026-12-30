@@ -83,6 +83,39 @@ with the exit code 1, unless somebody catches it. An error in a ``finally`` bloc
 
    example.lev:8: error: there is no such element: index 3, length 3
 
+**No code throws an error. A check that fails makes it.** Some checks are written, such as a ``requires``. The
+compiler adds the others, such as the one for ``values[i]``, unless it is proved that they cannot fail. Each
+kind has a class in the module ``system`` that inherits from ``Error``:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 26 74
+
+   * - Class
+     - Made by
+   * - ``CheckError``
+     - ``check (...)``
+   * - ``ContractError``
+     - A ``requires``, ``ensures`` or ``invariant`` that does not hold, the same element for two parameters
+       that change, and a text that is not UTF-8
+   * - ``IndexError``
+     - An index, a range or a length that an array or a text cannot have. That includes ``removeLast``
+       without elements, a negative length, and a ``T[max]`` that is full.
+   * - ``ArithmeticError``
+     - A result that does not fit, a division by zero, too many bits to shift, and a conversion to a type
+       that does not have this value
+   * - ``BrokenObjectError``
+     - A call on an object that an earlier error has left in the middle of a change
+   * - ``OutOfMemoryError``
+     - A context that has reached its limit, or a computer without memory
+
+A program cannot make one, and nothing in it inherits from one. Whoever finds a mistake writes a ``check``.
+
+An exception and an error both leave a function on another way than its ``return``. **Each of these ways needs the
+same care as a result that says that something went wrong**: what is changed halfway, what has to be closed, and what
+the caller believes afterwards. A result is still a good way to say it, such as a ``T?`` for something that may be
+missing. Whoever writes the function decides.
+
 An error can leave an object in the middle of a change. See :ref:`invariants of a class <class-invariants>`.
 
 ``never errors`` promises that a function has none, and the compiler proves it.
@@ -107,7 +140,17 @@ Without a name, as in ``catch (const Error)``, it needs no memory. If the memory
 current context is used up, the message is only its first part, without the values. Of a text in a comparison that does
 not hold, it has at most the first 1000 bytes.
 
-An error can stop the block anywhere. So these rules hold:
+A ``catch`` can also be for one kind. The first one that fits gets the error, and the others go on:
+
+.. literalinclude:: ../../tests/docs/error_kinds.lev
+   :start-after: // [kinds]
+   :end-before: // [kinds end]
+   :dedent: 4
+
+After ``catch (const IndexError)``, a function with ``never errors`` still has to be without the other kinds.
+Like an exception, an error can only be the argument for a ``const`` parameter. Its texts can be kept.
+
+An error can stop the block anywhere. So these rules hold for each kind:
 
 - **The block cannot change anything from outside**: no variable, no parameter and not the
   object of the function. It can return a result, and all that it made itself is gone. So

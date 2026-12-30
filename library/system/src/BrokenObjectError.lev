@@ -1,0 +1,6 @@
+import system:Error
+
+/// The use of an object that an earlier error has left in the middle of a change.
+public class BrokenObjectError : Error
+{
+}
