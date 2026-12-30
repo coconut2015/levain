@@ -18,14 +18,14 @@ second this does not hold: check (n == 1)
     left:  2
     right: 1
 10
-40 division by zero
+41 division by zero
 14
-40 division by zero
+41 division by zero
 this does not hold: check (String.concat ("a", "b") == String.concat ("c", "d"))
     left:  "ab"
     right: "cd"
-40 division by zero
+41 division by zero
 an error has left this object in the middle of a change: Range
-37 an error has left this object in the middle of a change: Range
-catch_errors_later.lev:43: error: an error has left this object in the middle of a change: Range
+38 an error has left this object in the middle of a change: Range
+catch_errors_later.lev:44: error: an error has left this object in the middle of a change: Range
 exit code 1

@@ -25,6 +25,6 @@ class Account
         }
         this.balance -= amount
         to.balance += amount
-        Totals.getTotals ().add ()
+        Totals.getInstance ().add ()
     }
 }

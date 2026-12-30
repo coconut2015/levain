@@ -36,14 +36,25 @@ class Scanner
     }
 }
 
-class Main
+@singleton
+class Marks
 {
-    @singleton
-    static Shape& shape ()
+    int64[] marks
+
+    static Marks& getInstance ()
     {
-        return Shape (marks: [4])
+        return Marks (marks: [4])
     }
 
+    const int64 change ()
+    {
+        this.marks[0] = 9
+        return this.marks.length
+    }
+}
+
+class Main
+{
     static void main ()
     {
         const int64[] marks = [1, 2]
@@ -55,7 +66,7 @@ class Main
         const int64 later = Scanner.scan (marks).next ()
         print (next, later)
         const int64 copied = copy (Shape.wrap (marks)).change ()
-        const int64 single = Main.shape ().change ()
+        const int64 single = Marks.getInstance ().change ()
         print (copied, single)
         for (const int64 mark in Shape.wrap (marks).marks)
         {

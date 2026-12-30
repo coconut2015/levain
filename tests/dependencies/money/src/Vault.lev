@@ -35,7 +35,7 @@ public class Vault
         ensures this.total () == old (this.total ()) + amount
     {
         this.coins += amount
-        Log.getLog ().add ()
+        Log.getInstance ().add ()
     }
 
     public void take (const int64 amount)
@@ -47,6 +47,6 @@ public class Vault
             throw TooLittle (missing: amount - this.coins)
         }
         this.coins -= amount
-        Log.getLog ().add ()
+        Log.getInstance ().add ()
     }
 }

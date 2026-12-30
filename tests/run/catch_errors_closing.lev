@@ -8,7 +8,7 @@ class A : Closeable
 
     invariant this.x > 0
 
-    virtual void v () const
+    virtual void show () const
     {
     }
 
@@ -21,6 +21,7 @@ class A : Closeable
     {
     }
 
+    // an error can have left the object broken before, so 'helper' can end this
     void close ()
     {
         this.closed = true
@@ -35,12 +36,6 @@ class Sub : A
 
     invariant this.z > 0
 
-    @singleton
-    static Sub& get ()
-    {
-        return Sub (x: 1, closed: false, z: 1)
-    }
-
     void breakMe ()
     {
         this.z = 0
@@ -48,14 +43,46 @@ class Sub : A
     }
 }
 
+@singleton
+class Holder : Closeable
+{
+    Sub part
+
+    static Holder& getInstance ()
+    {
+        const Sub part = Sub (x: 1, closed: false, z: 1)
+        return Holder (part)
+    }
+
+    const bool isClosed () const
+    {
+        return this.part.isClosed ()
+    }
+
+    void close ()
+    {
+        this.part.close ()
+    }
+
+    void breakPart ()
+    {
+        this.part.breakMe ()
+    }
+
+    void ruin (B b)
+    {
+        b.ruin (&this.part)
+    }
+}
+
+@singleton
 class B
 {
     int64 y
 
     invariant this.y > 0
 
-    @singleton
-    static B& get ()
+    static B& getInstance ()
     {
         return B (y: 1)
     }
@@ -76,18 +103,19 @@ class B
     {
         try
         {
-            Sub.get ().breakMe ()
+            Holder.getInstance ().breakPart ()
         }
         catch (const Error)
         {
         }
         try
         {
-            B.get ().ruin (&Sub.get ())
+            Holder.getInstance ().ruin (&B.getInstance ())
         }
-        catch (const Error)
+        catch (const Error error)
         {
+            print (error.message)
         }
-        print (B.get ().div ())
+        print (B.getInstance ().div ())
     }
 }

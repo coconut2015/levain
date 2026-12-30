@@ -9,12 +9,12 @@ class Failure
 }
 
 @implements (Closeable)
+@singleton
 class Own
 {
     int64 count
 
-    @singleton
-    static Own& getOwn ()
+    static Own& getInstance ()
     {
         return Own (0)
     }
@@ -26,17 +26,17 @@ class Own
 
     void close ()
     {
-        Own.getOwn ().count += 1
+        Own.getInstance ().count += 1
     }
 }
 
 @implements (Closeable)
+@singleton
 class First
 {
     int64 count
 
-    @singleton
-    static First& getFirst ()
+    static First& getInstance ()
     {
         return First (0)
     }
@@ -48,17 +48,17 @@ class First
 
     void close ()
     {
-        Second.getSecond ().count += 1
+        Second.getInstance ().count += 1
     }
 }
 
 @implements (Closeable)
+@singleton
 class Second
 {
     int64 count
 
-    @singleton
-    static Second& getSecond ()
+    static Second& getInstance ()
     {
         return Second (0)
     }
@@ -70,18 +70,18 @@ class Second
 
     void close ()
     {
-        First.getFirst ().count += 1
+        First.getInstance ().count += 1
     }
 }
 
+@singleton
 class Settings
 {
     const int64 size
 
-    @singleton
-    static const Settings& getSettings ()
+    static const Settings& getInstance ()
     {
-        if (Own.getOwn ().count == 0)
+        if (Own.getInstance ().count == 0)
         {
             throw Failure (1)
         }
@@ -90,12 +90,12 @@ class Settings
 }
 
 @implements (Closeable)
+@singleton
 class Cache
 {
     int64 count
 
-    @singleton
-    static Cache& getCache ()
+    static Cache& getInstance ()
         never throws
     {
         return Cache (0)
@@ -110,7 +110,7 @@ class Cache
     {
         try
         {
-            const Settings settings = try Settings.getSettings ()
+            const Settings settings = try Settings.getInstance ()
             this.count = settings.size
         }
         catch (const Failure exception)
@@ -124,7 +124,7 @@ class Main
 {
     static void main ()
     {
-        Cache.getCache ().count += 1
-        print (Own.getOwn ().count)
+        Cache.getInstance ().count += 1
+        print (Own.getInstance ().count)
     }
 }

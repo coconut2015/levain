@@ -1,11 +1,11 @@
 // [class]
+@singleton
 class Statistics
 {
     int64 requests
     String lastUser
 
-    @singleton
-    static Statistics& getStatistics ()
+    static Statistics& getInstance ()
     {
         return Statistics (requests: 0, lastUser: "")
     }
@@ -17,8 +17,8 @@ class Singletons
     // [use]
     static void countRequest (const String user)
     {
-        Statistics.getStatistics ().requests += 1
-        Statistics.getStatistics ().lastUser = promote (user)
+        Statistics.getInstance ().requests += 1
+        Statistics.getInstance ().lastUser = promote (user)
     }
     // [use end]
 
@@ -26,6 +26,6 @@ class Singletons
     {
         Singletons.countRequest ("Ann")
         Singletons.countRequest ("Bob")
-        print (Statistics.getStatistics ().requests, Statistics.getStatistics ().lastUser)
+        print (Statistics.getInstance ().requests, Statistics.getInstance ().lastUser)
     }
 }

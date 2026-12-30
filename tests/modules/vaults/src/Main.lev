@@ -27,8 +27,8 @@ class Main
         print (pair.first + pair.second)
         print (Currency.EURO == Currency.DOLLAR, Currency.EURO.index)
         print (Limits.LARGEST, MoneyLimits.LARGEST)
-        Log.getLog ().add ()
-        print ("lines", Log.getLog ().getCount ())
+        Log.getInstance ().add ()
+        print ("lines", Log.getInstance ().getCount ())
         Vault second = copy (vault)
         second.label = "second"
         second.put (0 - vault.total ())

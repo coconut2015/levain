@@ -1,11 +1,11 @@
 import system:Error
 
+@singleton
 class Store
 {
     int64[] numbers
 
-    @singleton
-    static Store& getStore ()
+    static Store& getInstance ()
     {
         return Store (numbers: [])
     }
@@ -52,8 +52,8 @@ class Main
                 try
                 {
                     print (Main.fill (i))
-                    Store.getStore ().numbers.append (i)
-                    print (1 / (Store.getStore ().numbers.length - 1))
+                    Store.getInstance ().numbers.append (i)
+                    print (1 / (Store.getInstance ().numbers.length - 1))
                 }
                 catch (const Error error)
                 {
@@ -61,6 +61,6 @@ class Main
                 }
             }
         }
-        print (Store.getStore ().numbers.length)
+        print (Store.getInstance ().numbers.length)
     }
 }

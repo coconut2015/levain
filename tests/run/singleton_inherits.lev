@@ -1,0 +1,100 @@
+import system:Closeable
+
+/// A singleton can have interfaces, and refer to another one. What others inherit from is a field of it.
+interface Named
+{
+    const String getName () const
+        never throws
+}
+
+class Base
+{
+    int64 changes
+
+    virtual const int64 count () const
+        never throws
+    {
+        return this.changes
+    }
+
+    void change ()
+    {
+        this.changes += 1
+    }
+}
+
+class Times : Base
+{
+    override const int64 count () const
+        never throws
+    {
+        return this.changes * 10
+    }
+}
+
+@implements (Named)
+@singleton
+class Log : Closeable
+{
+    Base base
+    bool isOpen
+
+    static Log& getInstance ()
+    {
+        if (Main.isEarly ())
+        {
+            return Log (base: Times (changes: 5), isOpen: true)
+        }
+        return Log (base: Times (changes: 50), isOpen: true)
+    }
+
+    const String getName () const
+    {
+        return "log"
+    }
+
+    const bool isClosed () const
+    {
+        return not this.isOpen
+    }
+
+    void close ()
+    {
+        this.isOpen = false
+        print ("closed", this.base.count ())
+    }
+}
+
+class View
+{
+    Log& log
+
+    void change ()
+    {
+        this.log.base.change ()
+    }
+}
+
+class Main
+{
+    static const bool isEarly ()
+    {
+        return true
+    }
+
+    static const String nameOf (const Log log)
+    {
+        return log.getName ()
+    }
+
+    static void main ()
+    {
+        Log.getInstance ().base.change ()
+        View view = View (log: &Log.getInstance ())
+        view.change ()
+        print (Log.getInstance ().base.count (), Main.nameOf (Log.getInstance ()))
+        Base mine = copy (Log.getInstance ().base)
+        mine.change ()
+        print (Log.getInstance ().base.count (), mine.count ())
+    }
+}

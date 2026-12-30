@@ -1,0 +1,26 @@
+/// The same without a type that is written, and more than one object while it is made.
+@singleton
+class Log
+{
+    int64 x
+
+    static const Log& getInstance ()
+    {
+        const Log first = Log (x: 2)
+        return Log (x: Log (x: 3).x + first.x)
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        const int64 count = [Log.getInstance ()].length
+        const int64 more = array (2, Log.getInstance ()).length
+        const Log[1] fixed = [Log.getInstance ()]
+        const Log? maybe = Log.getInstance ()
+        const Log log = Log.getInstance ()
+        const Log copied = copy (log)
+        print (count, more, fixed.length, maybe == null, copied.x)
+    }
+}

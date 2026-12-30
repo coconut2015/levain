@@ -1,4 +1,4 @@
-finally_after_broken.lev:11: error: division by zero
-finally_after_broken.lev:14: error: an error has left this object in the middle of a change: Part
-finally_after_broken.lev:41: error: an error has left this object in the middle of a change: Whole
+finally_after_broken.lev:12: error: division by zero
+finally_after_broken.lev:15: error: an error has left this object in the middle of a change: Part
+finally_after_broken.lev:42: error: an error has left this object in the middle of a change: Whole
 exit code 1

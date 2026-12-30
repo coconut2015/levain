@@ -27,6 +27,7 @@ class Door : Closeable
     }
 }
 
+@singleton
 class Range
 {
     int64 low
@@ -45,8 +46,7 @@ class Range
         return this.high - this.low
     }
 
-    @singleton
-    static Range& getRange ()
+    static Range& getInstance ()
     {
         return Range (low: 0, high: 10)
     }
@@ -145,7 +145,7 @@ class Main
     {
         try
         {
-            Range.getRange ().move (by, divisor: divisor)
+            Range.getInstance ().move (by, divisor: divisor)
         }
         catch (const Error error)
         {
@@ -194,22 +194,22 @@ class Main
         Main.inner (1)
         Main.inner (2)
         Main.range (by: 3, divisor: 1)
-        print (Range.getRange ().size ())
+        print (Range.getInstance ().size ())
         Main.range (by: -4, divisor: 0)
-        print (Range.getRange ().size ())
+        print (Range.getInstance ().size ())
         Main.range (by: 4, divisor: 0)
         Main.range (by: 4, divisor: 1)
         print (Main.keep ())
         Main.range (by: 20, divisor: 0)
         try
         {
-            print (Range.getRange ().size ())
+            print (Range.getInstance ().size ())
         }
         catch (const Error error)
         {
             print (error.message)
         }
         Main.range (by: 1, divisor: 1)
-        print (Range.getRange ().size ())
+        print (Range.getInstance ().size ())
     }
 }

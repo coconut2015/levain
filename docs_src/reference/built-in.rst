@@ -60,6 +60,6 @@ Annotations
    * - ``@noAlloc``
      - A function, a block or a loop that must not allocate memory
    * - ``@singleton``
-     - A ``static`` function that makes the one object of the whole program
+     - A class with one object in the whole program, which ``getInstance`` gives to everybody
    * - ``@unproven ("reason")``
      - A block. It only documents the reason for now.

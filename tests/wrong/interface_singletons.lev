@@ -1,11 +1,11 @@
 /// The function behind an interface changes the same singleton.
+@singleton
 class Global
 {
     int64 count
     int64[] names
 
-    @singleton
-    static Global& get ()
+    static Global& getInstance ()
         never throws
     {
         return Global (count: 0, names: [1])
@@ -22,8 +22,8 @@ class Counting : Task
 {
     void run ()
     {
-        Global.get ().count = 5
-        Global.get ().names.append (2)
+        Global.getInstance ().count = 5
+        Global.getInstance ().names.append (2)
     }
 }
 
@@ -40,9 +40,9 @@ class Main
     {
         Task task = Counting ()
         const int64[] values = [1]
-        const int64 before = Global.get ().count
+        const int64 before = Global.getInstance ().count
         task.run ()
-        const int64 seen = Main.look (one: Global.get (), &task)
-        print (seen, values.length, before, Global.get ().count)
+        const int64 seen = Main.look (one: Global.getInstance (), &task)
+        print (seen, values.length, before, Global.getInstance ().count)
     }
 }

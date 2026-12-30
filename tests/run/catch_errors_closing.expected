@@ -1,3 +1,5 @@
-catch_errors_closing.lev:70: error: an error has left this object in the middle of a change: B
+an error has left this object in the middle of a change: A
+catch_errors_closing.lev:97: error: an error has left this object in the middle of a change: B
+catch_errors_closing.lev:20: error: an error has left this object in the middle of a change: A
 catch_errors_closing.lev:20: error: an error has left this object in the middle of a change: A
 exit code 1

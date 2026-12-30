@@ -1,11 +1,11 @@
 import system:Error
 
+@singleton
 class Counter
 {
     int64 count
 
-    @singleton
-    static Counter& getCounter ()
+    static Counter& getInstance ()
     {
         return Counter (count: 0)
     }
@@ -71,15 +71,15 @@ class Main
 
     static void counter ()
     {
-        Counter.getCounter ().count = 1
+        Counter.getInstance ().count = 1
         try
         {
-            Counter.getCounter ().count = 2
-            check (Counter.getCounter ().count == 3)
+            Counter.getInstance ().count = 2
+            check (Counter.getInstance ().count == 3)
         }
         catch (const Error)
         {
-            check (Counter.getCounter ().count == 1)
+            check (Counter.getInstance ().count == 1)
         }
     }
 

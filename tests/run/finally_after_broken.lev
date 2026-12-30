@@ -1,3 +1,4 @@
+@singleton
 class Part
 {
     int64 a
@@ -17,13 +18,13 @@ class Part
         this.b = 2
     }
 
-    @singleton
-    static Part& getPart ()
+    static Part& getInstance ()
     {
         return Part (a: 0, b: 0)
     }
 }
 
+@singleton
 class Whole
 {
     int64 position
@@ -34,7 +35,7 @@ class Whole
     void move ()
     {
         this.position = 1000
-        Part.getPart ().touch ()
+        Part.getInstance ().touch ()
         this.position = 0
     }
 
@@ -43,8 +44,7 @@ class Whole
         return this.items[this.position]
     }
 
-    @singleton
-    static Whole& getWhole ()
+    static Whole& getInstance ()
     {
         return Whole (position: 0, items: [42])
     }
@@ -56,11 +56,11 @@ class Main
     {
         try
         {
-            Whole.getWhole ().move ()
+            Whole.getInstance ().move ()
         }
         finally
         {
-            print (Whole.getWhole ().get ())
+            print (Whole.getInstance ().get ())
         }
     }
 
@@ -68,7 +68,7 @@ class Main
     {
         try
         {
-            Part.getPart ().spoil (0)
+            Part.getInstance ().spoil (0)
         }
         finally
         {

@@ -72,13 +72,6 @@ class Lists
     }
 
     template <T>
-    @singleton
-    static Account& change (const T value)
-    {
-        return Account (id: 1)
-    }
-
-    template <T>
     virtual void replace (const T value)
     {
         print (true)

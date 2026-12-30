@@ -517,6 +517,7 @@ namespace levain
                         }
                         checkInterfaces (symbol);
                         attempt ([&] { checkCloseable (symbol); });
+                        attempt ([&] { checkNamesOfSingleton (symbol); });
                 }
                 m_stage = before;
                 m_classesAreKnown = wereKnown;
@@ -2351,9 +2352,15 @@ namespace levain
                     {
                         checkImplements (node);
                     }
-                    else if (name == "singleton" && owner->kind == NodeKind::Function)
+                    else if (name == "singleton" && owner->kind == NodeKind::Class)
                     {
                         owner->symbol->isSingleton = true;
+                    }
+                    else if (name == "singleton" && owner->kind == NodeKind::Function)
+                    {
+                        fail (node,
+                              "'@singleton' stands before a class, whose object everybody gets "
+                              "from its 'getInstance'");
                     }
                     else if (name == "test")
                     {
@@ -2537,6 +2544,12 @@ namespace levain
                 {
                     addInterface (symbol, base, node, true);
                     return;
+                }
+                if (base->isSingleton)
+                {
+                    fail (node, "'" + base->name +
+                                    "' is a singleton, and an object of another class would be a "
+                                    "second one, so nothing inherits from it");
                 }
                 if (base->isException || symbol->isException)
                 {
@@ -3231,6 +3244,7 @@ namespace levain
                             member->isTemplate = line != nullptr;
                             (line != nullptr ? m_program.templates : m_program.functions)
                                 .push_back (member);
+                            member->isSingleton = symbol->isSingleton && name == INSTANCE_NAME;
                             member->isVirtual = node->isVirtual;
                             member->isAbstract = node->isAbstract;
                             if (!node->isStatic)
@@ -3243,6 +3257,27 @@ namespace levain
                                 checkFunctionTemplate (member, line);
                             }
                         });
+                }
+                attempt ([&] { checkSingletonClass (symbol); });
+            }
+
+            void
+            checkSingletonClass (const Symbol* symbol)
+            {
+                if (!symbol->isSingleton)
+                {
+                    return;
+                }
+                if (symbol->isException)
+                {
+                    fail (symbol->node, "each 'throw' makes an exception, so none is a singleton");
+                }
+                auto found = symbol->members.find (INSTANCE_NAME);
+                if (found == symbol->members.end () || !found->second->isSingleton)
+                {
+                    fail (symbol->node,
+                          "a singleton needs a function that makes its object: 'static " +
+                              symbol->name + "& getInstance ()'");
                 }
             }
 
@@ -3295,6 +3330,12 @@ namespace levain
                 {
                     field->isReference = false; // it is only another object for other types
                 }
+                if (!field->isReference && isSingletonType (field->type))
+                {
+                    fail (type, "'" + field->type->name +
+                                    "' is a singleton, and this field would hold a second one; "
+                                    "write '&' after its type to refer to it");
+                }
                 if (field->isReference && !field->isMutable && isPlain (field->type))
                 {
                     fail (type, field->type->name + " is always copied, so leave out '&'");
@@ -3310,6 +3351,15 @@ namespace levain
                 }
             }
 
+            static bool
+            isSingletonType (const Type* type)
+            {
+                return type->is (TypeKind::Class) && type->symbol->isSingleton;
+            }
+
+            /** What a 'getInstance' returns, which is the only place that makes its object. */
+            const Node* m_instance = nullptr;
+
             // what refers to others stays where it was made, so that nobody loses sight of it
             void
             requireNoCloseable (const Node* node, const Type* type)
@@ -3317,6 +3367,13 @@ namespace levain
                 while (type->element != nullptr)
                 {
                     type = type->element;
+                    if (isSingletonType (type))
+                    {
+                        fail (node,
+                              "'" + type->name +
+                                  "' is a singleton, and this would hold a second one; use '" +
+                                  type->name + ".getInstance ()' where you need it");
+                    }
                     if (isCloseable (type))
                     {
                         unsupported (node, "an array or a '?' with objects that are closed");
@@ -3721,6 +3778,12 @@ namespace levain
                 {
                     checkReferenceResult (function, written);
                 }
+                else if (isSingletonType (function->type))
+                {
+                    fail (written, "'" + function->type->name +
+                                       "' is a singleton, so nobody can return a new one; use '" +
+                                       function->type->name + ".getInstance ()'");
+                }
                 else if (isPlain (function->type) && !result->isConst && !canBeOther)
                 {
                     fail (result, "nobody can change this result, so write 'const " +
@@ -3780,14 +3843,19 @@ namespace levain
                 const Node* node = function->node;
                 if (!node->isStatic || !function->parameters.empty ())
                 {
-                    fail (node, "a singleton is made by a 'static' function without parameters");
+                    fail (node, "'getInstance' of a singleton is 'static' and has no parameters");
                 }
                 if (!function->isReference)
                 {
                     fail (written == nullptr ? node : written,
                           "everybody gets the same singleton, so write '&' after its type");
                 }
-                if (!function->type->is (TypeKind::Class) || holdsReferences (function->type))
+                if (function->type != function->owner->type)
+                {
+                    fail (written, "'getInstance' gives the object of its own class, '" +
+                                       function->owner->name + "'");
+                }
+                if (holdsReferences (function->type))
                 {
                     fail (written, "a singleton is an object that does not refer to others");
                 }
@@ -3816,7 +3884,10 @@ namespace levain
                 if (function->node->isStatic)
                 {
                     fail (written, "a 'static' function has no object that it could hand out a "
-                                   "part of, so leave out '&'");
+                                   "part of, so leave out '&'" +
+                                       std::string (function->node->lexeme.text == INSTANCE_NAME
+                                                        ? ", or mark the class with '@singleton'"
+                                                        : ""));
                 }
                 if (!function->isMutable && isPlain (function->type))
                 {
@@ -4464,6 +4535,38 @@ namespace levain
                 return calls;
             }
 
+            /**
+             * Checks that a singleton is not used as an object of a type that can be copied, since
+             * nobody sees there what is copied. What is closed can never be copied.
+             */
+            void
+            checkNamesOfSingleton (const Symbol* symbol)
+            {
+                if (!symbol->isSingleton)
+                {
+                    return;
+                }
+                if (symbol->base != nullptr && !isCloseable (symbol->base->type))
+                {
+                    fail (symbol->node, "'" + symbol->name +
+                                            "' is a singleton, and could be copied "
+                                            "as a '" +
+                                            symbol->base->name +
+                                            "', so it cannot inherit from it; use a field of this "
+                                            "type");
+                }
+                for (const Symbol* interface : symbol->open)
+                {
+                    if (!isCloseable (interface->type))
+                    {
+                        fail (symbol->node,
+                              "'" + symbol->name + "' is a singleton, and could be copied as a '" +
+                                  interface->name + "', so write '@implements (" + interface->name +
+                                  ")', or use a field of this type");
+                    }
+                }
+            }
+
             /** Checks that no object of a class can lose its 'close'. */
             void
             checkCloseable (Symbol* symbol)
@@ -4942,6 +5045,13 @@ namespace levain
                 {
                     const Type* type = object->type;
                     type = type->is (TypeKind::Optional) ? type->element : type;
+                    if (isSingletonType (type))
+                    {
+                        fail (object, "'" + type->name +
+                                          "' is a singleton that can change, so it has no other "
+                                          "name; use '" +
+                                          type->name + ".getInstance ()' where you need it");
+                    }
                     fail (object, std::string ("this copies an ") +
                                       (isFixed (type) ? "array" : "object") +
                                       ", so write 'copy (...)'");
@@ -5244,6 +5354,7 @@ namespace levain
                     fail (value, "only a result with '&' after its type is a part that can change, "
                                  "so leave out '&'");
                 }
+                m_instance = m_function->isSingleton ? value : nullptr;
                 m_target = nullptr;
                 m_hasTarget = true;
                 std::set<const Symbol*> gone = m_gone; // other ways through the function go on
@@ -7124,6 +7235,13 @@ namespace levain
                                       "' has no body; make one of a class that "
                                       "inherits from it");
                 }
+                if (found->isSingleton && node != m_instance)
+                {
+                    fail (callee, "'" + found->name +
+                                      "' is a singleton, so only the 'return' of its 'getInstance' "
+                                      "makes one; use '" +
+                                      found->name + ".getInstance ()'");
+                }
                 setCallee (node, found);
                 checkArguments (node, found->fields, false);
                 return found->type;
@@ -7811,6 +7929,13 @@ namespace levain
                     {
                         fail (node, type->name + " is always copied, so '" + name +
                                         "' does nothing");
+                    }
+                    if (isSingletonType (type))
+                    {
+                        fail (node,
+                              "'" + type->name +
+                                  "' is a singleton, so there is no second one; copy what you "
+                                  "need of it");
                     }
                     if (holdsMutableReferences (type))
                     {

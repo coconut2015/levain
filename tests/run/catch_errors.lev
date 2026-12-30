@@ -6,13 +6,13 @@ class Bad
     const int64 code
 }
 
+@singleton
 class Counter
 {
     int64 count
     int64[] seen
 
-    @singleton
-    static Counter& getCounter ()
+    static Counter& getInstance ()
     {
         return Counter (count: 0, seen: [])
     }
@@ -57,16 +57,16 @@ class Main
         }
         try
         {
-            Counter.getCounter ().count++
-            Counter.getCounter ().seen.append (3)
-            const int64 zero = Counter.getCounter ().count - 1
+            Counter.getInstance ().count++
+            Counter.getInstance ().seen.append (3)
+            const int64 zero = Counter.getInstance ().count - 1
             print (1 / zero)
         }
         catch (const Error)
         {
             print ("nothing written")
         }
-        print (Counter.getCounter ().count, Counter.getCounter ().seen.length)
+        print (Counter.getInstance ().count, Counter.getInstance ().seen.length)
         try
         {
             check (values[0] == 11)

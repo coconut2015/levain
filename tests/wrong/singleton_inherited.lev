@@ -1,0 +1,52 @@
+/// An object of the other class would be a second one, and under another name it could be copied.
+interface Named
+{
+    const String getName () const
+        never throws
+}
+
+class Base
+{
+    int64 x
+
+    virtual Base clone () const
+        never throws
+    {
+        return copy (this)
+    }
+}
+
+@singleton
+class Log : Base
+{
+    static const Log& getInstance ()
+    {
+        return Log (x: 0)
+    }
+}
+
+@singleton
+class Names : Named
+{
+    const int64 x
+
+    static const Names& getInstance ()
+    {
+        return Names (x: 0)
+    }
+
+    const String getName () const
+    {
+        return "names"
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        Base base = Log.getInstance ().clone ()
+        base.x += 1
+        print (base.x, Names.getInstance ().getName ())
+    }
+}

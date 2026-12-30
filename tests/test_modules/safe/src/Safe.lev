@@ -20,6 +20,6 @@ public class Safe
         ensures this.total () == old (this.total ()) + amount
     {
         this.coins += amount
-        Log.getLog ().add ()
+        Log.getInstance ().add ()
     }
 }

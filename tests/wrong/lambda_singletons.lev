@@ -1,17 +1,17 @@
 /// A singleton is around every lambda, so no lambda can change it.
+@singleton
 class Store
 {
     int64[] values
 
-    @singleton
-    static Store& get ()
+    static Store& getInstance ()
     {
         return Store ([2, 1])
     }
 
     static const bool empty ()
     {
-        Store.get ().values.clear ()
+        Store.getInstance ().values.clear ()
         return true
     }
 }
@@ -23,6 +23,6 @@ class Main
         int64[] values = [1]
         values.sort ((const int64 a, const int64 b) => Store.empty ())
         values.removeIf ((const int64 a) => Store.empty ())
-        values.sort ((const int64 a, const int64 b) => a < Store.get ().values[0])
+        values.sort ((const int64 a, const int64 b) => a < Store.getInstance ().values[0])
     }
 }
