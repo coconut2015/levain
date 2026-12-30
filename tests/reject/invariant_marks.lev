@@ -1,0 +1,7 @@
+class Pair
+{
+    const int64 left
+
+    @noAlloc
+    invariant this.left > 0
+}

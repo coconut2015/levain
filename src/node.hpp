@@ -46,6 +46,9 @@ namespace levain
     X (Name) X (Number) X (Character) X (Size) X (Duration) X (String) X (True) X (False) X (None)
     // clang-format on
 
+    /** The name of the function that has the invariants of a class. Nobody can write it. */
+    inline constexpr std::string_view INVARIANT_NAME = "invariant";
+
     class SyntaxTree;
     struct Instance;
     struct Symbol;
@@ -110,6 +113,12 @@ namespace levain
         bool isProved = false;
         /** Whether all that a function requires is proved for this call of it. */
         bool keepsRequired = false;
+        /** Whether this is the whole object of a function that can change it, for others to use. */
+        bool isWholeObject = false;
+        /** Whether the invariants of an object are proved here, where others could rely on them. */
+        bool keepsInvariant = false;
+        /** Of a function: the same for each exception that leaves it. */
+        bool keepsInvariantIfThrown = false;
         bool isVirtual = false;  // of a function, also with 'override'
         bool isOverride = false;
         bool isAbstract = false; // a function without a body, or an interface

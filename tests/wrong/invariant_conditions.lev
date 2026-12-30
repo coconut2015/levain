@@ -1,0 +1,72 @@
+/// An invariant can only be about the object itself.
+class Limits
+{
+    int64 most
+
+    @singleton
+    static Limits& get ()
+    {
+        return Limits (1)
+    }
+
+    void change ()
+    {
+        this.most++
+    }
+}
+
+class Base
+{
+    int64 width
+    const int64 height
+
+    virtual void grow ()
+    {
+        this.width++
+    }
+}
+
+class Derived : Base
+{
+    int64 depth
+
+    invariant this.depth >= this.height
+
+    invariant this.depth >= this.width
+
+    void change ()
+    {
+        this.depth++
+    }
+}
+
+class Other
+{
+    const Base& base
+    int64[] values
+
+    invariant this.isGood ()
+
+    invariant Other.isFine (this)
+
+    invariant this.base.height > 0
+
+    invariant this.values.length
+
+    invariant this.missing > 1
+
+    const bool isGood () const
+    {
+        return this.values.length > 0
+    }
+
+    static const bool isFine (const Other other)
+    {
+        return other.values.length > 0
+    }
+
+    void change ()
+    {
+        this.values.clear ()
+    }
+}

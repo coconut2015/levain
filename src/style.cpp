@@ -175,7 +175,7 @@ namespace levain
                 {
                     --depth;
                 }
-                else if (CONTRACTS.count (word) != 0)
+                else if (CONTRACTS.count (word) != 0 && !(word == "invariant" && m_blocks == 1))
                 {
                     ++depth;
                 }

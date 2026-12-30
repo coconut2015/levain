@@ -1,0 +1,11 @@
+class_invariants.lev:12:22: error: 'Pair' has an invariant about 'values', so nobody else can get it to change it
+class_invariants.lev:17:15: error: 'Pair' has an invariant about 'left', so only its own functions can change that
+class_invariants.lev:25:14: error: 'Pair' has an invariant about 'values', so only its own functions can change that
+class_invariants.lev:30:38: error: 'Pair' has an invariant about 'values', so nobody else can get it to change it
+class_invariants.lev:50:23: error: 'Pair' has an invariant about 'left', so only its own functions can change that
+class_invariants.lev:65:14: error: 'Pair' has an invariant about 'left', so only its own functions can change that
+class_invariants.lev:66:14: error: 'Pair' has an invariant about 'left', so only its own functions can change that
+class_invariants.lev:67:14: error: 'Pair' has an invariant about 'values', so only its own functions can change that
+class_invariants.lev:69:26: error: 'Pair' has an invariant about 'values', so only its own functions can change that
+class_invariants.lev:70:35: error: 'Pair' has an invariant about 'values', so only its own functions can change that
+class_invariants.lev:75:24: error: 'Pair' has an invariant about 'left', so only its own functions can change that

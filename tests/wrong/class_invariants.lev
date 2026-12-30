@@ -1,0 +1,77 @@
+/// Only the functions of a class can change what its invariants are about.
+class Pair
+{
+    int64 left
+    int64[] values
+    int64 free
+
+    invariant this.left == this.values.length
+
+    int64[]& handOut ()
+    {
+        return &this.values
+    }
+
+    void mix (Pair other)
+    {
+        other.left = 1
+        this.free = 2
+        this.left = 3
+        this.values.append (4)
+    }
+
+    static void reset (Pair pair)
+    {
+        pair.values.clear ()
+    }
+
+    Holder hold ()
+    {
+        return Holder (values: &this.values)
+    }
+}
+
+class Holder
+{
+    int64[]& values
+
+    void clear ()
+    {
+        this.values.clear ()
+    }
+}
+
+class Outer
+{
+    Pair[] pairs
+
+    void change ()
+    {
+        this.pairs[0].left = 1
+        this.pairs[0].free = 1
+    }
+}
+
+class Main
+{
+    static void fill (int64[] values)
+    {
+        values.append (1)
+    }
+
+    static void main ()
+    {
+        Pair pair = Pair (left: 0, values: [], free: 1)
+        pair.left = 1
+        pair.left++
+        pair.values.append (1)
+        pair.free = 5
+        Main.fill (&pair.values)
+        for (int64& value in pair.values)
+        {
+            value = 2
+        }
+        Outer outer = Outer ([copy (pair)])
+        outer.pairs[0].left = 3
+    }
+}

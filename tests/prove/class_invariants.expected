@@ -1,0 +1,8 @@
+class_invariants.lev:54:16: note: not proved: invariant this.keys.length == this.values.length, here, where others get the object
+class_invariants.lev:59:10: note: not proved: invariant this.keys.length == this.values.length, at the end of 'Table.half'
+class_invariants.lev:77:9: note: not proved: invariant this.keys.length == this.values.length, if this throws
+class_invariants.lev:82:10: note: not proved: invariant this.used >= 0 and this.used <= this.keys.length, at the end of 'Table.cleanup'
+class_invariants.lev:97:22: note: not proved: there is such an element
+class_invariants.lev:107:25: note: not proved: there is such an element
+class_invariants.lev:135:29: note: not proved: invariant this.used >= 0 and this.used <= this.keys.length, for this new object
+class_invariants.lev: proved 29 of 36 checks; the program makes the other 7 when it runs

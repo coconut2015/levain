@@ -1,0 +1,46 @@
+/// An exception cannot leave an object in the middle of a change.
+@exception
+class Bad
+{
+}
+
+class Pair
+{
+    int64 left
+    int64 right
+
+    invariant this.left == this.right
+
+    void set (const int64 value)
+    {
+        this.left = value
+        try Pair.check (value)
+        this.right = value
+    }
+
+    static void check (const int64 value)
+    {
+        if (value > 10)
+        {
+            throw Bad ()
+        }
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        Pair pair = Pair (left: 1, right: 1)
+        try
+        {
+            pair.set (5)
+            print (pair.left)
+            pair.set (50)
+        }
+        catch (const Bad bad)
+        {
+            print ("not here")
+        }
+    }
+}

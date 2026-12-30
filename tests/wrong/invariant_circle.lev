@@ -1,0 +1,25 @@
+/// An invariant that makes such an object itself would never come to an end.
+class One
+{
+    const int64 size
+
+    invariant One.isGood (this.size)
+
+    static const bool isGood (const int64 size)
+    {
+        const One other = One (size + 1)
+        return other.size > size
+    }
+}
+
+class Two
+{
+    int64[] values
+
+    invariant this.values.capacity > 1
+
+    void change ()
+    {
+        this.values.clear ()
+    }
+}

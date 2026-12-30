@@ -1,0 +1,5 @@
+finally
+2
+finally
+invariant_at_end.lev:7: error: this does not hold: invariant this.left == this.right
+exit code 1

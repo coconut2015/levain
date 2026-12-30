@@ -1,0 +1,138 @@
+/// What the prover knows because of the invariants of a class, and what it must not know.
+@exception
+class Bad
+{
+}
+
+class Table
+{
+    int64[] keys
+    int64[] values
+    int64 used
+
+    invariant this.keys.length == this.values.length
+
+    invariant this.used >= 0 and this.used <= this.keys.length
+
+    // proved
+    const int64 at (const int64 i) const
+        requires i >= 0 and i < this.used
+        never errors
+    {
+        return this.keys[i] ^ this.values[i]
+    }
+
+    // proved, also in the loop with an invariant of its own
+    void addAll (const int64[] others)
+        never errors
+    {
+        for (const int64 other in others)
+            invariant this.keys.length == this.values.length
+            invariant this.used <= this.keys.length
+        {
+            this.keys.append (other)
+            this.values.append (other)
+        }
+    }
+
+    // proved: it is whole again before it calls another one, and that one keeps it so
+    void addTwo ()
+    {
+        this.keys.append (1)
+        this.values.append (1)
+        this.addAll ([1, 2])
+        if (this.keys.length > 0)
+        {
+            this.keys[0] = this.values[0]
+        }
+    }
+
+    // not proved: the lengths differ when another function gets the object
+    void early ()
+    {
+        this.keys.append (1)
+        print (this.count ())
+        this.values.append (1)
+    }
+
+    // not proved: the lengths differ at the end
+    void half ()
+    {
+        this.keys.append (1)
+    }
+
+    // not proved: the exception comes too early; the one that is caught does not count
+    void thrown (const int64 n)
+    {
+        this.keys.append (n)
+        try
+        {
+            throw Bad ()
+        }
+        catch (const Bad bad)
+        {
+            this.values.append (n)
+        }
+        this.values.append (n)
+        try Table.risky (n)
+        this.keys.append (n)
+    }
+
+    // not proved: 'finally' runs after the 'return'
+    void cleanup ()
+    {
+        try
+        {
+            return
+        }
+        finally
+        {
+            this.used = -1
+        }
+    }
+
+    // not proved: nothing is known about another object
+    static const int64 other (const Table table)
+    {
+        return table.values[table.keys.length - 1]
+    }
+
+    // not proved: in the middle of a change, the invariants are only what they were at the start
+    void middle ()
+    {
+        this.values.clear ()
+        this.used = 0
+        for (int64 i = 0; i < this.keys.length; i++)
+        {
+            print (this.values[i])
+        }
+        this.keys.clear ()
+    }
+
+    const int64 count () const
+        ensures result >= 0
+    {
+        return this.used
+    }
+
+    static void risky (const int64 n)
+    {
+        if (n > 3)
+        {
+            throw Bad ()
+        }
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        Table table = Table (keys: [1], values: [2], used: 1)
+        print (table.at (0))
+        table.addTwo ()
+        // not proved: a new object has to keep them too
+        const Table wrong = Table (keys: [1], values: [2], used: 2)
+        print (wrong.count ())
+    }
+}

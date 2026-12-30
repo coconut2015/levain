@@ -225,8 +225,8 @@ namespace levain
             isCovered (const Symbol* function) const
             {
                 const SyntaxTree* tree = function->node->tree;
-                return m_program.hasCoverage && !function->isTest && !tree->isTest () &&
-                       tree->getModule () == m_program.getModule ();
+                return m_program.hasCoverage && !isInvariant (function) && !function->isTest &&
+                       !tree->isTest () && tree->getModule () == m_program.getModule ();
             }
 
             /**
@@ -756,6 +756,11 @@ namespace levain
                 {
                     line (typeOf (symbol->fields[i]) + " f_" + symbol->fields[i]->name + ";");
                 }
+                if (symbol->invariant != nullptr &&
+                    (symbol->base == nullptr || getInvariants (symbol->base).empty ()))
+                {
+                    line ("bool isBroken = false; // also of the classes that inherit from this");
+                }
                 line ("");
                 line ("explicit " + name + " (" + parameters + ")");
                 line ("    : " + base + " (" + outer + ")" + values);
@@ -766,7 +771,18 @@ namespace levain
                 {
                     line ("lv::Object* copyTo (lv::Context& context) const override");
                     open ();
-                    line ("return lv::New<" + name + ">{context, 0" + copies + "}.box.release ();");
+                    std::string copy =
+                        "lv::New<" + name + ">{context, 0" + copies + "}.box.release ();";
+                    if (getInvariants (symbol).empty ())
+                    {
+                        line ("return " + copy);
+                    }
+                    else
+                    {
+                        line ("auto* result = " + copy);
+                        line ("result->isBroken = isBroken;");
+                        line ("return result;");
+                    }
                     close ();
                 }
                 for (const Symbol* function : m_program.functions)
@@ -886,6 +902,11 @@ namespace levain
                     copies += (copies.empty () ? "" : ", ") +
                               (field->isReference ? name : "lv::copy (context, " + name + ")");
                 }
+                if (!getInvariants (symbol).empty ())
+                {
+                    line ("bool isBroken = false;");
+                    copies += std::string (copies.empty () ? "" : ", ") + "isBroken";
+                }
                 line ("");
                 line ("S_" + getId (symbol->name) + " copyTo (lv::Context& context) const");
                 open ();
@@ -980,6 +1001,8 @@ namespace levain
             emitFunction (const Symbol* function)
             {
                 std::vector<Node*> contracts = getContracts (function);
+                m_owner = function->owner;
+                m_isInClose = isClosing (function);
                 m_context = 0;
                 m_isReference = function->isReference;
                 m_old.clear ();
@@ -994,11 +1017,16 @@ namespace levain
                 {
                     emitEntry (function);
                 }
+                emitWholeCheck (function);
                 for (const Node* node : contracts)
                 {
                     if (node->kind == NodeKind::Requires)
                     {
                         emitCheck (node);
+                    }
+                    else if (node->kind == NodeKind::Invariant)
+                    {
+                        writeCheck (node); // whoever knows that it holds does not call this
                     }
                 }
                 std::string arguments;
@@ -1025,6 +1053,7 @@ namespace levain
                         line ("(void)context0;");
                         emitEntry (function);
                     }
+                    emitWholeCheck (function);
                 }
                 if (function->isVirtual)
                 {
@@ -1044,9 +1073,102 @@ namespace levain
                     line ("lv::Context& context0 = lv::current ();");
                     line ("(void)context0;");
                     emitEntry (function);
+                    emitWholeCheck (function);
                 }
                 emitChecked (function, contracts);
                 close ();
+            }
+
+            /**
+             * A function relies on the invariants of its object. They only do not hold here if an
+             * error has left the object in the middle of a change. Closing it has to work even
+             * then.
+             */
+            void
+            emitWholeCheck (const Symbol* function)
+            {
+                if (function->enclosing != nullptr || function->node->isStatic ||
+                    isInvariant (function) || function->owner->isInterface || isClosing (function))
+                {
+                    return;
+                }
+                if (!getInvariants (function->owner).empty ())
+                {
+                    line ("lv::checkWhole (lv::object (v_this).isBroken, " +
+                          lineOf (function->node) + ", " + quote (function->owner->name) + ");");
+                }
+            }
+
+            /** The checks that an object keeps its invariants, for the ones that are not proved. */
+            static std::string
+            checkInvariants (const Symbol* symbol, bool isProved)
+            {
+                std::string result;
+                for (const Symbol* invariant : getInvariants (symbol))
+                {
+                    bool isNeeded = !isProved;
+                    for (const Node* node : getContracts (invariant))
+                    {
+                        isNeeded = isNeeded || node->mustRun;
+                    }
+                    if (isNeeded)
+                    {
+                        result += (result.empty () ? "" : ", ") + nameOf (invariant) + " (v_this)";
+                    }
+                }
+                return result;
+            }
+
+            /** Whether no other class adds an invariant to those of an object of this class. */
+            bool
+            knowsAllInvariants (const Symbol* symbol) const
+            {
+                for (const Symbol* other : m_program.classes)
+                {
+                    const Symbol* base = other->invariant == nullptr ? nullptr : other->base;
+                    while (base != nullptr && base != symbol)
+                    {
+                        base = base->base;
+                    }
+                    if (base != nullptr)
+                    {
+                        return false;
+                    }
+                }
+                return true;
+            }
+
+            /** Whether nothing can leave a function in the middle of a change. */
+            static bool
+            isWithoutError (const Symbol* function)
+            {
+                // that something is proved also says that the prover was there
+                return function->node->keepsInvariant && function->facts.error.empty () &&
+                       !function->allocates;
+            }
+
+            /** The body of a function, which has to keep the invariants of its object. */
+            void
+            emitKeeping (const Symbol* function, const Node* first)
+            {
+                std::string atEnd =
+                    checkInvariants (function->owner, function->node->keepsInvariant);
+                std::string ifThrown =
+                    function->exceptions.empty ()
+                        ? ""
+                        : checkInvariants (function->owner, function->node->keepsInvariantIfThrown);
+                if (!canBreakInvariant (function) ||
+                    (atEnd.empty () && ifThrown.empty () && isWithoutError (function)))
+                {
+                    emitBody (function, first);
+                    return;
+                }
+                line ("return lv::keep (v_this, [&] () -> " + typeOf (function));
+                open ();
+                emitBody (function, first);
+                close (", [&] { " + atEnd + (atEnd.empty () ? "" : "; ") + "}, [&] { " + ifThrown +
+                       (ifThrown.empty () ? "" : "; ") + "}, [&] { " +
+                       checkInvariants (function->owner, false) + "; });");
             }
 
             /** The body of a function, with what it has to ensure around it. */
@@ -1071,14 +1193,14 @@ namespace levain
                 const Node* first = function->node->lastChild->firstChild;
                 if (checks.empty ())
                 {
-                    emitBody (function, first);
+                    emitKeeping (function, first);
                     return;
                 }
                 bool hasResult = !function->type->is (TypeKind::Nothing);
                 line (std::string (hasResult ? "decltype (auto) v_result = " : "") + "[&] () -> " +
                       typeOf (function));
                 open ();
-                emitBody (function, first);
+                emitKeeping (function, first);
                 close (" ();");
                 for (const Node* node : checks)
                 {
@@ -1129,6 +1251,8 @@ namespace levain
                 m_covered = nullptr;
             }
 
+            const Symbol* m_owner = nullptr; // the class of the function
+            bool m_isInClose = false;        // whether it closes its object
             static constexpr const char* KNOWN = "_known";
 
             /**
@@ -1751,8 +1875,9 @@ namespace levain
                     case NodeKind::TryCall:
                         return value (node); // what a function hands out
                     default:
-                        return node->symbol->maker != nullptr ? name (node)
-                                                              : "v_" + node->symbol->name;
+                        return node->symbol->maker != nullptr || node->isWholeObject
+                                   ? name (node)
+                                   : "v_" + node->symbol->name;
                 }
             }
 
@@ -2005,6 +2130,17 @@ namespace levain
                     return nameOfSingleton (node->symbol->maker) + " ()";
                 }
                 std::string name = "v_" + node->symbol->name;
+                if (node->isWholeObject)
+                {
+                    std::string checks = checkInvariants (m_owner, node->keepsInvariant);
+                    if (m_isInClose && knowsAllInvariants (m_owner))
+                    {
+                        // whatever an error has left there, the object is whole again
+                        checks +=
+                            std::string (checks.empty () ? "" : ", ") + "v_this.isBroken = false";
+                    }
+                    return checks.empty () ? name : "(" + checks + ", " + name + ")";
+                }
                 name = node->present ? "(*" + name + ")" : name;
                 return node->isLastUse ? "std::move (" + name + ")" : name;
             }
@@ -2239,9 +2375,10 @@ namespace levain
                     if (symbol->isOpen)
                     {
                         fields.insert (fields.begin (), {context (node->context), lineOf (node)});
-                        return "lv::New<S_" + getId (symbol->name) + ">{" + join (fields) + "}.box";
+                        return whole (node, "lv::New<S_" + getId (symbol->name) + ">{" +
+                                                join (fields) + "}.box");
                     }
-                    return "S_" + getId (symbol->name) + "{" + join (fields) + "}";
+                    return whole (node, "S_" + getId (symbol->name) + "{" + join (fields) + "}");
                 }
                 bool isChecked = elements.size () > 1 && !node->isProved;
                 return inOrder (
@@ -2264,6 +2401,17 @@ namespace levain
                                "), " + result + ")";
                     },
                     isChecked, symbol->isReference);
+            }
+
+            /** A new object, which has to keep its invariants from the start. */
+            static std::string
+            whole (const Node* node, const std::string& object)
+            {
+                std::string checks = checkInvariants (node->symbol, node->keepsInvariant);
+                return checks.empty ()
+                           ? object
+                           : "lv::whole (" + object + ", [&] (const S_" +
+                                 getId (node->symbol->name) + "& v_this) { " + checks + "; })";
             }
 
             /** A comparison also tells both values if it is wrong. */

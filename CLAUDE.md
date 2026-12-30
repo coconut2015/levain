@@ -62,6 +62,10 @@ is now. This file has what they do not: the rules for changes, and where the lan
 - **Closing is a `try` with a `finally` that nobody wrote** (`checkRest`), around the rest of the block, and in `close ()` around
   its body for the fields. The variable is a `Symbol::isOwner`: it can be `const` and still changes at the end. An object has one
   owner, and `getHandedOver` says where it gets another one. Only there the emitter turns the closing off.
+- **An invariant of a class is a function that nobody wrote** (`Symbol::invariant`, called `invariant`). The prover assumes it
+  when a function of the object starts, so it has to be proved or checked wherever the function ends, throws, or uses the
+  whole `this` (`Node::isWholeObject`), and for new objects. Only the functions of the class can change what it reads
+  (`requireOwnChange`). After an error, `isBroken` in the object says that nobody can rely on it any more (`lv::keep`).
 - **New memory only goes into an object of the current context.** `Symbol::keepsMemory` says which parameters can get
   some, and the type checker looks at each call.
 - The parser uses `ecs` tables: the compressed ones of CookCC 1.0 make parsers from cookcc-cpp loop

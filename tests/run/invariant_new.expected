@@ -1,0 +1,3 @@
+2
+invariant_new.lev:6: error: this does not hold: invariant this.left == this.right
+exit code 1

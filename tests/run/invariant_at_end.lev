@@ -1,0 +1,38 @@
+/// The check comes after the 'finally' block, and before what the function ensures.
+class Pair
+{
+    int64 left
+    int64 right
+
+    invariant this.left == this.right
+
+    const bool isEven () const
+    {
+        return this.left % 2 == 0
+    }
+
+    void set (const int64 left, const int64 right)
+        ensures this.isEven ()
+    {
+        try
+        {
+            this.left = left
+        }
+        finally
+        {
+            this.right = right
+            print ("finally")
+        }
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        Pair pair = Pair (left: 1, right: 1)
+        pair.set (left: 2, right: 2)
+        print (pair.left)
+        pair.set (left: 3, right: 4)
+    }
+}

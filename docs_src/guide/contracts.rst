@@ -16,7 +16,8 @@ and the body.
    * - ``ensures c``
      - ``c`` is true when the function returns. ``result`` is what it returns.
    * - ``invariant c``
-     - On a loop: ``c`` is true before every round and after the last one.
+     - On a loop: ``c`` is true before every round and after the last one. In a class: ``c`` is true
+       for each object, except while one of its functions changes it; see :ref:`below <class-invariants>`.
    * - ``throws only E``
      - No exception but ``E`` leaves the function; see :doc:`exceptions`.
    * - ``never throws``
@@ -49,3 +50,36 @@ In conditions
   end: ``invariant i <= count`` holds, and ``invariant i < count`` does not.
 
 A condition cannot print, change anything or throw.
+
+.. _class-invariants:
+
+Invariants of a class
+---------------------
+
+.. literalinclude:: ../../tests/docs/invariants.lev
+   :language: levain
+   :lines: 6-34
+
+Each function of the class knows this when it starts, so ``this.prices[i]`` in ``find`` is proved without a check. In
+return, the invariant has to hold again
+
+- when a function that changes the object ends,
+- when an exception leaves it. If the ``throw`` in ``add`` came after the first ``append``, the compiler would point at it,
+- before it hands the whole object to somebody else, as with ``this.find (name)`` or ``Main.show (this)``,
+- for each new object.
+
+What is not proved is checked when the program runs, and is an error if it does not hold.
+
+The rules for it:
+
+- Only the functions of the class can change the fields that an invariant reads. Nobody else does it, not even with
+  ``&`` or a reference. If it only reads the ``length`` of an array, others can still change its elements.
+- It can only depend on the object: on its fields, and on what they contain. It cannot use a singleton, or a field that
+  refers to somebody else's object with ``&``. It cannot allocate memory, and it has to come to an end.
+- A class that inherits keeps the invariants of the other class and can add its own. Those cannot read an inherited field
+  that can change, since the functions of the other class do not know them.
+- An invariant is not part of what other modules see, so it can speak of fields that are not public.
+
+An error can come at any place, also in the middle of a change. If the invariant does not hold then, each later call of
+a function of the object is an error too, as in a ``finally`` block. Only ``close ()`` still works, and does not know the
+invariant. An object whose invariant holds stays in use.

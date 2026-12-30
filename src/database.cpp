@@ -312,6 +312,10 @@ namespace levain
         getComment (const Node* node)
         {
             std::string result;
+            if (node->lexeme.text == INVARIANT_NAME)
+            {
+                return result; // each invariant shows its own
+            }
             const Node* annotations = getAnnotations (node);
             for (const Node* child = annotations == nullptr ? nullptr : annotations->firstChild;
                  child != nullptr; child = child->next)
@@ -335,6 +339,22 @@ namespace levain
                 return Program::getLambdaText (symbol);
             }
             std::string result;
+            if (symbol->node->lexeme.text == INVARIANT_NAME)
+            {
+                const Node* contracts = symbol->node->firstChild->next->next->next;
+                const Node* comment = symbol->node->firstChild->firstChild;
+                for (const Node* child = contracts->firstChild; child != nullptr;
+                     child = child->next)
+                {
+                    for (; comment != nullptr && comment->lexeme.line < child->lexeme.line;
+                         comment = comment->next)
+                    {
+                        result += std::string (trim (comment->lexeme.text)) + "\n";
+                    }
+                    result += Program::getSourceLine (child) + (child->next == nullptr ? "" : "\n");
+                }
+                return result;
+            }
             const Node* annotations = getAnnotations (symbol->node);
             for (const Node* child = annotations == nullptr ? nullptr : annotations->firstChild;
                  child != nullptr; child = child->next)
@@ -358,10 +378,11 @@ namespace levain
             switch (symbol->kind)
             {
                 case SymbolKind::Function:
-                    return symbol->isTemplate             ? "template function"
-                           : symbol->isTest               ? "test"
-                           : symbol->enclosing != nullptr ? "lambda"
-                                                          : "function";
+                    return symbol->isTemplate                            ? "template function"
+                           : symbol->isTest                              ? "test"
+                           : symbol->node->lexeme.text == INVARIANT_NAME ? "invariant"
+                           : symbol->enclosing != nullptr                ? "lambda"
+                                                                         : "function";
                 case SymbolKind::Class:
                     return symbol->isTemplate
                                ? (symbol->isInterface ? "template interface" : "template class")

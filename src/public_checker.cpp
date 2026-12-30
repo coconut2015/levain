@@ -55,7 +55,7 @@ namespace levain
                     if (function->instance != nullptr || function->enclosing != nullptr)
                     {
                         checkUses (function->node);
-                        if (isPublic (function))
+                        if (isPublic (function) && !isInvariant (function))
                         {
                             checkFunction (function);
                         }

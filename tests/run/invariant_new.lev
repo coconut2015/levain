@@ -1,0 +1,25 @@
+class Pair
+{
+    int64 left
+    int64 right
+
+    invariant this.left == this.right
+
+    void set (const int64 value)
+    {
+        this.left = value
+        this.right = value
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        Pair pair = Pair (left: 1, right: 1)
+        pair.set (2)
+        print (pair.left)
+        const Pair other = Pair (left: 1, right: 2)
+        print (other.left)
+    }
+}

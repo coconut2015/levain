@@ -969,6 +969,16 @@ namespace levain
     {
         for (const Symbol* function : program.functions)
         {
+            if (isInvariant (function) &&
+                (function->facts.looksAround || function->facts.mayNotEnd))
+            {
+                program.diagnostics.push_back (diagnose (
+                    function->node, function->facts.looksAround
+                                        ? "an invariant can only depend on the object, and this "
+                                          "depends on more"
+                                        : "an invariant has to come to an end, and this one may "
+                                          "need itself or run forever"));
+            }
             ReferenceChecker (program, function).check ();
         }
     }

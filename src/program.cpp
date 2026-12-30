@@ -1023,6 +1023,42 @@ namespace levain
         return fields;
     }
 
+    std::vector<const Symbol*>
+    getInvariants (const Symbol* symbol)
+    {
+        std::vector<const Symbol*> result;
+        for (; symbol != nullptr; symbol = symbol->base)
+        {
+            if (symbol->invariant != nullptr)
+            {
+                result.insert (result.begin (), symbol->invariant);
+            }
+        }
+        return result;
+    }
+
+    bool
+    isInvariant (const Symbol* function)
+    {
+        return function->owner != nullptr && function->owner->invariant == function;
+    }
+
+    bool
+    isClosing (const Symbol* function)
+    {
+        return function->owner != nullptr && function->owner->close == function;
+    }
+
+    bool
+    canBreakInvariant (const Symbol* function)
+    {
+        return function->kind == SymbolKind::Function && function->owner != nullptr &&
+               function->enclosing == nullptr && !function->node->isStatic &&
+               !function->isAbstract && !function->parameters.empty () &&
+               function->parameters[0]->isMutable && (!function->handsOut () || function->isStep) &&
+               !getInvariants (function->owner).empty ();
+    }
+
     namespace
     {
         bool

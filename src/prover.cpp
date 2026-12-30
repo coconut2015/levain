@@ -176,6 +176,11 @@ namespace levain
             std::map<Required, std::vector<std::size_t>> m_required; // the questions of each
             std::set<Required> m_unclearRequired;
             std::set<Required> m_unprovedRequired;
+            /** A place where an object has to keep an invariant, and the questions about it. */
+            std::map<Required, std::vector<std::size_t>> m_keptInvariants;
+            std::set<Required> m_unclearInvariants;
+            std::set<Required> m_unprovedInvariants;
+            std::vector<std::set<const Symbol*>> m_caught; // by the 'try' blocks around this place
             std::map<std::string, std::string> m_literals;
             std::set<std::string> m_declared;
             int m_unique = 0;
@@ -708,6 +713,7 @@ namespace levain
                 m_state = State ();
                 m_loops.clear ();
                 m_cleanups.clear ();
+                m_caught.clear ();
                 m_visited.clear ();
                 for (const Symbol* parameter : function->parameters)
                 {
@@ -718,10 +724,11 @@ namespace levain
                     m_state.values[singleton] = makeUnknown (singleton->name, singleton->type);
                 }
                 bindReplaced (function, m_state.values);
+                assumeWhole (function);
                 std::vector<Node*> contracts = getContracts (function);
                 for (const Node* node : contracts)
                 {
-                    if (node->kind == NodeKind::Requires)
+                    if (node->kind == NodeKind::Requires || node->kind == NodeKind::Invariant)
                     {
                         std::string condition = evaluateOrGiveUp (node->firstChild);
                         if (!condition.empty ())
@@ -748,6 +755,153 @@ namespace levain
                 {
                     checkEnsures ("");
                 }
+            }
+
+            /**
+             * Adds the invariants of the object of a function. The program checks at the start that
+             * no error has left the object in the middle of a change, and nobody else can see it
+             * there. Closing an object is there for that too, so it does not know them.
+             */
+            void
+            assumeWhole (const Symbol* function)
+            {
+                if (function->enclosing != nullptr || function->node->isStatic ||
+                    isInvariant (function) || isClosing (function))
+                {
+                    return;
+                }
+                const Symbol* object = function->parameters[0];
+                for (const Symbol* invariant : getInvariants (function->owner))
+                {
+                    for (const Node* node : getContracts (invariant))
+                    {
+                        std::string condition =
+                            evaluateFor (invariant, node, m_state.values.at (object), object->type);
+                        if (!condition.empty ())
+                        {
+                            addFact (condition);
+                        }
+                    }
+                }
+            }
+
+            /** What an invariant says about an object. Its term can come from the values that
+             * change here. */
+            std::string
+            evaluateFor (const Symbol* invariant, const Node* node, const std::string object,
+                         const Type* type)
+            {
+                const Symbol* parameter = invariant->parameters[0];
+                Environment inside;
+                inside[parameter] = wrap (object, type, parameter->type);
+                return evaluateInside (node->firstChild, inside, inside, "");
+            }
+
+            /** Asks whether an object keeps its invariants at a place. Afterwards they are facts.
+             */
+            void
+            requireWhole (const Node* place, const std::string object, const Type* type)
+            {
+                if (m_isQuiet || !m_state.isReachable)
+                {
+                    return;
+                }
+                for (const Symbol* invariant : getInvariants (type->symbol))
+                {
+                    for (const Node* node : getContracts (invariant))
+                    {
+                        std::string condition = evaluateFor (invariant, node, object, type);
+                        if (condition.empty () || m_isBound)
+                        {
+                            m_unclearInvariants.insert ({place, node});
+                            continue;
+                        }
+                        m_keptInvariants[{place, node}].push_back (m_questions.size ());
+                        m_questions.push_back (
+                            Question{node, m_state.facts, condition, getWatched ()});
+                        addFact (condition);
+                    }
+                }
+            }
+
+            /** Notes that nothing can be said about the invariants of an object at a place. */
+            void
+            giveUpWhole (const Node* place, const Symbol* symbol)
+            {
+                for (const Symbol* invariant : getInvariants (symbol))
+                {
+                    for (const Node* node : getContracts (invariant))
+                    {
+                        m_unclearInvariants.insert ({place, node});
+                    }
+                }
+            }
+
+            /** The same for the object of this function, at each place where an exception leaves
+             * it.
+             */
+            void
+            requireWholeIfThrown (const Node* code)
+            {
+                if (m_function == nullptr || !canBreakInvariant (m_function) || !canLeave (code))
+                {
+                    return;
+                }
+                State before = m_state;
+                forget (findChangesBeforeException (code));
+                for (const Node* cleanup : m_cleanups)
+                {
+                    forget (cleanup);
+                }
+                const Symbol* object = m_function->parameters[0];
+                requireWhole (code, m_state.values.at (object), object->type);
+                m_thrown[m_function].insert (code);
+                m_state = before;
+            }
+
+            /** Where exceptions can leave each function. */
+            std::map<const Symbol*, std::set<const Node*>> m_thrown;
+
+            /** Whether an exception in a piece of code gets past all 'catch' of this function. */
+            bool
+            canLeave (const Node* code) const
+            {
+                if (code->kind == NodeKind::Throw && !isCaught (code->firstChild->type->symbol))
+                {
+                    return true;
+                }
+                const Symbol* called = getCalled (code);
+                if (called != nullptr)
+                {
+                    for (const auto& exception : called->exceptions)
+                    {
+                        if (!isCaught (exception.first))
+                        {
+                            return true;
+                        }
+                    }
+                }
+                for (const Node* child = code->firstChild; child != nullptr; child = child->next)
+                {
+                    if (canLeave (child))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            bool
+            isCaught (const Symbol* exception) const
+            {
+                for (const std::set<const Symbol*>& caught : m_caught)
+                {
+                    if (caught.count (exception) != 0)
+                    {
+                        return true;
+                    }
+                }
+                return false;
             }
 
             /**
@@ -821,6 +975,11 @@ namespace levain
                     forget (cleanup);
                 }
                 m_result = result;
+                if (canBreakInvariant (m_function))
+                {
+                    const Symbol* object = m_function->parameters[0];
+                    requireWhole (m_function->node, m_state.values.at (object), object->type);
+                }
                 bindReplaced (m_function, m_state.values);
                 for (const Node* node : getContracts (m_function))
                 {
@@ -903,6 +1062,24 @@ namespace levain
                 switch (node->kind)
                 {
                     case NodeKind::Let:
+                    case NodeKind::Assign:
+                    case NodeKind::CallStatement:
+                    case NodeKind::Return:
+                        requireWholeIfThrown (node);
+                        break;
+                    case NodeKind::If:
+                    case NodeKind::Switch:
+                    case NodeKind::For:
+                    case NodeKind::Count:
+                    case NodeKind::While:
+                        giveUpIfThrown (node);
+                        break;
+                    default:
+                        break;
+                }
+                switch (node->kind)
+                {
+                    case NodeKind::Let:
                         m_state.values[node->symbol] =
                             evaluateOrUnknown (node->lastChild, node->symbol->type,
                                                node->symbol->name);
@@ -929,6 +1106,7 @@ namespace levain
                     }
                     case NodeKind::Throw:
                         evaluateOrGiveUp (node->firstChild);
+                        requireWholeIfThrown (node);
                         m_state.isReachable = false;
                         break;
                     case NodeKind::Break:
@@ -971,6 +1149,27 @@ namespace levain
                         break;
                     default:
                         break;
+                }
+            }
+
+            /** An exception that comes from the head of a statement, and not from its blocks. */
+            void
+            giveUpIfThrown (const Node* node)
+            {
+                if (m_function == nullptr || !canBreakInvariant (m_function))
+                {
+                    return;
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    if (child->kind == NodeKind::Block || child->kind == NodeKind::If ||
+                        child->kind == NodeKind::Case || child->kind == NodeKind::Default ||
+                        !canLeave (child))
+                    {
+                        continue;
+                    }
+                    giveUpWhole (child, m_function->owner);
+                    m_thrown[m_function].insert (child);
                 }
             }
 
@@ -1566,7 +1765,16 @@ namespace levain
                 {
                     m_cleanups.push_back (cleanup);
                 }
+                std::set<const Symbol*> caught;
+                for (const Node* handler = node->firstChild->next;
+                     handler != nullptr && handler->kind == NodeKind::Catch;
+                     handler = handler->next)
+                {
+                    caught.insert (handler->firstChild->symbol);
+                }
+                m_caught.push_back (caught);
                 execute (node->firstChild->firstChild);
+                m_caught.pop_back ();
                 states.push_back (m_state);
                 // an exception can come from anywhere in the block, but not before it was changed
                 for (const Node* handler = node->firstChild->next;
@@ -1643,6 +1851,12 @@ namespace levain
             giveUpAll (const Node* node)
             {
                 giveUp (node);
+                bool isNew = node->kind == NodeKind::Call && node->symbol != nullptr &&
+                             node->symbol->kind == SymbolKind::Class;
+                if ((isNew || node->isWholeObject) && !m_isQuiet)
+                {
+                    giveUpWhole (node, isNew ? node->symbol : node->type->symbol);
+                }
                 if (node->kind == NodeKind::Call && node->symbol != nullptr &&
                     node->symbol->kind == SymbolKind::Function)
                 {
@@ -1846,6 +2060,10 @@ namespace levain
                 {
                     term = "(val " + term + ")";
                     addTypeFacts (term, node->type);
+                }
+                if (node->isWholeObject)
+                {
+                    requireWhole (node, term, node->type);
                 }
                 return term;
             }
@@ -2252,7 +2470,9 @@ namespace levain
                         }
                         child = child->next;
                     }
-                    return make (symbol, arguments);
+                    std::string object = make (symbol, arguments);
+                    requireWhole (node, object, symbol->type);
+                    return object;
                 }
                 return evaluateFunction (node, arguments);
             }
@@ -2299,6 +2519,7 @@ namespace levain
                 if (!m_isQuiet && !m_isBound)
                 {
                     assumeEnsures (function, before, inside, result);
+                    assumeKept (function, inside);
                 }
                 // what it ensures is only true until the caller changes the result
                 child = node->firstChild->next;
@@ -2436,6 +2657,30 @@ namespace levain
                     m_required[{call, node}].push_back (m_questions.size ());
                     m_questions.push_back (Question{node, m_state.facts, condition, watched});
                     addFact (condition);
+                }
+            }
+
+            /** A function that returns has kept the invariants of its object. */
+            void
+            assumeKept (const Symbol* function, const Environment& after)
+            {
+                if (function->node->isStatic || function->enclosing != nullptr ||
+                    !function->parameters[0]->isMutable || isClosing (function))
+                {
+                    return;
+                }
+                const Symbol* object = function->parameters[0];
+                for (const Symbol* invariant : getInvariants (function->owner))
+                {
+                    for (const Node* node : getContracts (invariant))
+                    {
+                        std::string condition =
+                            evaluateFor (invariant, node, after.at (object), object->type);
+                        if (!condition.empty ())
+                        {
+                            addFact (condition);
+                        }
+                    }
                 }
             }
 
@@ -3324,6 +3569,7 @@ namespace levain
                     }
                 }
                 markRequired ();
+                markInvariants ();
                 std::sort (m_program.unproved.begin (), m_program.unproved.end (),
                            [] (const Diagnostic& a, const Diagnostic& b)
                            {
@@ -3399,6 +3645,64 @@ namespace levain
                         addUnproved (required.first, "", describe (required));
                     }
                 }
+            }
+
+            /** The same for the places where an object has to keep its invariants. */
+            void
+            markInvariants ()
+            {
+                for (const auto& [kept, questions] : m_keptInvariants)
+                {
+                    const_cast<Node*> (kept.first)->keepsInvariant = true;
+                }
+                for (const auto& [kept, questions] : m_keptInvariants)
+                {
+                    std::string example;
+                    if (areProved (questions, example) && m_unclearInvariants.count (kept) == 0)
+                    {
+                        countProved (kept.first);
+                        continue;
+                    }
+                    m_unprovedInvariants.insert (kept);
+                    addUnproved (kept.first, example, describeInvariant (kept));
+                }
+                for (const Required& kept : m_unclearInvariants)
+                {
+                    m_unprovedInvariants.insert (kept);
+                    if (m_keptInvariants.count (kept) == 0)
+                    {
+                        addUnproved (kept.first, "", describeInvariant (kept));
+                    }
+                }
+                for (const Required& kept : m_unprovedInvariants)
+                {
+                    const_cast<Node*> (kept.first)->keepsInvariant = false;
+                }
+                for (const Symbol* function : m_program.functions)
+                {
+                    bool isKept = true;
+                    for (const Node* place : m_thrown[function])
+                    {
+                        // one that was never asked about cannot be reached
+                        auto unproved =
+                            m_unprovedInvariants.lower_bound (Required (place, nullptr));
+                        isKept = isKept && (unproved == m_unprovedInvariants.end () ||
+                                            unproved->first != place);
+                    }
+                    function->node->keepsInvariantIfThrown = isKept;
+                }
+            }
+
+            std::string
+            describeInvariant (const Required& kept) const
+            {
+                const Node* place = kept.first;
+                std::string when = place->kind == NodeKind::Function
+                                       ? "at the end of '" + place->symbol->name + "'"
+                                   : place->kind == NodeKind::Call ? "for this new object"
+                                   : place->isWholeObject ? "here, where others get the object"
+                                                          : "if this throws";
+                return "not proved: " + m_program.getSourceLine (kept.second) + ", " + when;
             }
 
             std::string
@@ -3606,6 +3910,11 @@ namespace levain
                 {
                     return m_program.getPlace (node) + ", " + describe (node);
                 }
+                auto unproved = m_unprovedInvariants.lower_bound (Required (node, nullptr));
+                if (unproved != m_unprovedInvariants.end () && unproved->first == node)
+                {
+                    return m_program.getPlace (node) + ", " + describeInvariant (*unproved);
+                }
                 const Symbol* called = getCalled (node);
                 if (called != nullptr && node->kind == NodeKind::Call && !node->keepsRequired)
                 {
@@ -3757,6 +4066,10 @@ namespace levain
                     for (const Node* node : getContracts (function))
                     {
                         // a contract goes away only if nobody can notice that it is not evaluated
+                        if (node->kind == NodeKind::Invariant)
+                        {
+                            keepIfNoticed (node, true); // each place proves it for itself
+                        }
                         if ((node->kind == NodeKind::Requires || node->kind == NodeKind::Ensures))
                         {
                             // those that replace a function prove what it ensures for themselves
