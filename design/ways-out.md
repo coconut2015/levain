@@ -2,7 +2,8 @@
 
 **Status: proposed.** Nothing here is implemented. It builds on errors that can be caught and on the classes of
 [exceptions.md](exceptions.md), and comes before the steps of [threads.md](threads.md). The examples use the syntax of
-[syntax.md](syntax.md).
+[syntax.md](syntax.md). "Today" is the compiler with errors that can be caught,
+https://github.com/coconut2015/levain/pull/52.
 
 ## The rule
 
@@ -84,19 +85,22 @@ promise with a footnote is not worth much, and here the compiler can know better
 ### When an object can be broken
 
 **A function that is called can expect the objects to be whole that it needs whole.** That is a fact which the compiler
-infers: the classes whose functions it calls, also through other functions, and its own class. So `touch` still never
+infers: its own object, and the classes whose functions it calls, also through other functions. So `touch` still never
 errors. If it gets a broken object, that is the mistake of whoever calls it, as with a `requires`. At run time it is
 checked where it is today, when a function of the object is called.
 
-A function that only reads fields needs nothing whole. So a broken object can still be looked at, for a message, and
-`close ()` can still be called. The fact goes into what other modules know about a function, like the others.
+- **Each function of an object needs it whole**, also one that only returns a field. Only `close ()` does not.
+- Reading a field from outside, such as `part.a`, needs nothing whole. So a broken object can still be looked at, for a
+  message.
+- The fact goes into what other modules know about a function, like the others.
 
 Two facts decide about the caller:
 
-1. **Whether a class can be broken at all.** It can if it has an invariant, and one of its functions that change what the
-   invariant reads can have an error, allocates memory or waits. That includes `close ()`: it can be called on a broken
-   object, but it can also break one. A class for which this is never so stays whole whatever happens, and many small
-   classes are like that.
+1. **Whether a class can be broken at all.** It can if it has an invariant, and one of its functions that change what
+   the invariant reads can have an error, allocates memory or waits. It also can if such a function needs another object
+   whole that can be broken: with a broken argument it stops in the middle of its change, although it has no error by
+   itself. That includes `close ()`: it can be called on a broken object, but it can also break one. A class for which
+   this is never so stays whole whatever happens, and many small classes are like that.
 2. **Whether the function can meet such an object.** An error that nobody has caught ends the function anyway. A block that
    catches errors can change nothing outside of it but singletons. So a broken object can only come from a singleton that
    the function uses, also through other functions.
@@ -116,6 +120,11 @@ More details:
   that others can replace, what is written counts, as everywhere. So it can need all that its parameters contain whole.
 - Both facts depend on `never errors`, and `never errors` on them. The compiler starts with no errors and goes on until
   nothing is new, as it does for errors today.
+- **A `finally` and a `close ()` can meet each object that the block before can have changed**, if that block can have
+  an error or wait. No singleton is needed for that: a local `part.spoil (0)` breaks it, and `part.touch ()` in the
+  `finally` is then an error too. So it counts as one there.
+- **A contract that is proved still runs if it calls a function of an object that can be broken.** The prover knows what the
+  function answers, and not that it stops. It is built already, since a program would do something else with proofs.
 - In `close ()` the object itself can be broken. So a call of another function of `this` there is a possible error, if the
   class can be broken.
 - With threads there are more sources: an object that was lent to a task which was stopped or had an error, and what is
@@ -161,7 +170,8 @@ static const bool tryRefresh ()
   promise is: *a call of this function has no error, unless memory is used up during the call.*
 - **A stack that is too deep** ends the program, and cannot be caught.
 - **The compiler does not trust `never errors` more than now.** It leaves out what marks an object as broken only if the
-  function also needs no other object to be whole. Its caller can have made the mistake, and that is only found inside.
+  function also needs no other object to be whole. It also has to be a function that does not wait, since a task can be
+  stopped there in the middle of a change. Its caller can have made the mistake, and that is only found inside.
 - The program does the same as before. Only more programs are rejected, and only with `never errors`.
 
 ## 2. What holds after an exception
@@ -175,6 +185,8 @@ class NoMoneyException : Exception
 class Account
 {
     int64 balance
+
+    invariant this.balance >= 0
 
     void take (const int64 amount)
         requires amount > 0
@@ -234,10 +246,12 @@ The compiler points at the second call. This is a mistake that people overlook e
 - **It is a mistake if neither an exception with a name nor one that inherits from it can leave the function**, as for a
   `catch` of something that nobody throws. That is so where it is written, and only for a function with a body. It is no
   mistake for an instance of a template, or for a class that gets it from its interface. A function without a body, or
-  one that others can replace, can name what its `throws only` allows, or any exception if it has none.
-- **`ensures (throws)` is never a mistake**, also if nothing is thrown now. It is a promise for later, and most useful in an
-  interface.
-- **A function that replaces another one keeps it**, for the exceptions that it can throw, as it keeps `ensures`.
+  one that others can replace, can name what its `throws only` allows, or any exception if it has none. That is so too
+  if it has a body, since what is written counts for it.
+- **`ensures (throws)`, or `ensures (throws Exception)`, is never a mistake**, also if nothing is thrown now. It is a
+  promise for later, and most useful in an interface.
+- **A function that replaces another one keeps it**, for all exceptions that it can throw and that inherit from the one
+  in the promise, as it keeps `ensures`.
 - **It says nothing about errors.** After one, only a block that catches errors goes on, and it has changed nothing outside
   but singletons.
 - It is a part of the contract, so other modules see it, and it cannot speak of what they cannot see.
@@ -248,9 +262,18 @@ The compiler points at the second call. This is a mistake that people overlook e
 
 Today the prover forgets all that the block can have changed before an exception. **Proposed:** it looks at each place
 in the block where the exception can come from. There it forgets only what this one call can have changed, and adds what
-the called function ensures for the exception. If the call can throw several that fit, only what is ensured for each of
-them counts. For one that the function can throw without a name in its contract, that is what `ensures (throws)` says. A
-`catch` then knows what holds for all of these places:
+the called function ensures for the exception. A `catch` then knows what holds for all of these places.
+
+**Which promises count for a call** depends on what it can throw that gets to this `catch`. That is a list of entries, as in
+[exceptions.md](exceptions.md), without those that a `catch` before it takes:
+
+- For an entry with an exact class, all promises for this class and for those that it inherits from.
+- For an open entry, such as "any `BankException`", only the promises for `BankException` and for those that it inherits
+  from. What is promised for a `NoMoneyException` does not count, also if no other class exists yet. Another module can
+  have one.
+- If the `catch` is for a narrower class than the entry, the entry is as narrow as the `catch`. So a
+  `catch (const NoMoneyException exception)` gets both promises.
+- If several entries fit, only what holds for each of them.
 
 ```
 try
