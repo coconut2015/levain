@@ -36,13 +36,14 @@ The iterator refers to the container with a field that has a ``&``, so nothing i
    :start-after: // [iterator]
    :end-before: // [iterator end]
 
-- **Nothing can change the container inside of the loop.** In C++ that is a bug that nobody sees, and in Java an exception.
-  Here ``queue.add ("dry")`` in the loop is an error of the compiler. Reading it is fine, also with a second loop.
+- **Nothing can change the container while the loop goes on.** In C++ that is a bug that nobody sees, and in Java an
+  exception. Here ``queue.add ("dry")`` in the loop is an error of the compiler. Reading it is fine, also with a second loop.
 - **The elements are not copied.** ``next`` hands them out for reading, and they refer to the container, not to the
   iterator.
 - A loop can also get the iterator itself, for a class that has several ways to go through it, as in
   ``for (const String task in queue.getReadIterator ())``. It has to be a new one, since the loop uses it up.
 - The container needs a name, since the iterator refers to it.
+- For a class that is both ``Iterable`` and an ``Iterator``, the loop gets a new iterator.
 - For an array, there is no iterator. The prover knows that such a loop ends, and that each index exists. For all others it
   only knows what ``hasNext`` and ``next`` say.
 

@@ -1,0 +1,35 @@
+import system:Iterator
+
+/// The lambda in the header of a loop is only made once.
+@implements (Iterator<int64>)
+class Steps
+{
+    int64 n
+
+    const bool hasNext () const
+    {
+        return this.n > 0
+    }
+
+    const int64 next ()
+    {
+        --this.n
+        return this.n
+    }
+}
+
+class Main
+{
+    static Steps make (const int64 (const int64) f)
+    {
+        return Steps (f (2))
+    }
+
+    static void main ()
+    {
+        for (const int64 step in Main.make ((const int64 i) => i))
+        {
+            print (step)
+        }
+    }
+}

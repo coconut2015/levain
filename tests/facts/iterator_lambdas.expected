@@ -1,0 +1,18 @@
+Steps.hasNext
+    changes nothing
+    is known in its module to be: return this.n > 0
+Steps.next
+    changes this.n
+Main.main
+    changes nothing
+    prints
+    may run forever
+system:Iterator<int64>.hasNext
+    has no body, so each class with this interface has to have it
+system:Iterator<int64>.next
+    has no body, so each class with this interface has to have it
+Main.main.lambda1
+    changes nothing
+    is known to be: (const int64 i) => i
+Main.make<Main.main.lambda1>
+    changes nothing

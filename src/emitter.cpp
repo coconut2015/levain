@@ -1305,7 +1305,10 @@ namespace levain
             emitStatement (const Node* node)
             {
                 markLine (node);
-                emitReach (node, CoveragePoint::Statement);
+                if (!node->isAdded)
+                {
+                    emitReach (node, CoveragePoint::Statement);
+                }
                 switch (node->kind)
                 {
                     case NodeKind::Let:

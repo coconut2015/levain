@@ -73,6 +73,7 @@ namespace levain
         const SyntaxTree* tree = nullptr;
         /** Whether '&' is in front of this argument, since the function can change it. */
         bool isMarked = false;
+        bool isAdded = false; // a statement that is a part of another one, and that nobody wrote
         bool isPublic = false;
         bool isStatic = false;
         bool isConst = false;

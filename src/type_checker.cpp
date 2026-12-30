@@ -336,7 +336,8 @@ namespace levain
                 std::string other (name.substr (0, name.find (':')));
                 if (node->tree->getName ().empty () && other != SYSTEM_MODULE)
                 {
-                    fail (node, "this file is in no module, so it cannot import anything");
+                    fail (node, "a file outside of a module can only import from '" +
+                                    std::string (SYSTEM_MODULE) + "'");
                 }
                 if (name == last)
                 {
@@ -2117,6 +2118,13 @@ namespace levain
             std::string
             proposeImport (const Node* node, std::string_view name) const
             {
+                for (const auto& [own, symbol] : m_classes.at (node->tree))
+                {
+                    if (symbol->node->tree != node->tree && getSimpleName (symbol->name) == name)
+                    {
+                        return "; this file calls it '" + std::string (own) + "'";
+                    }
+                }
                 std::string result;
                 std::string system = std::string (SYSTEM_MODULE) + ":" + std::string (name);
                 if (isSystemClass (name) && m_fullNames.count (system) == 0)
@@ -4734,11 +4742,10 @@ namespace levain
                 Node* invariants = values->next;
                 Node* body = invariants->next;
                 checkAnnotations (node, annotations);
-                Node* written = clone (values, node->instance, {});
                 const Type* type = infer (values, nullptr);
                 if (!type->is (TypeKind::Slice))
                 {
-                    checkIteratorLoop (node, written);
+                    checkIteratorLoop (node);
                     return;
                 }
                 requireElementType (node, type->element);
@@ -4796,13 +4803,21 @@ namespace levain
             static bool
             hasSystemInterface (const Symbol* symbol, const std::string& name)
             {
+                std::set<const Symbol*> seen; // many ways can lead to the same one
+                return hasSystemInterface (symbol, name, seen);
+            }
+
+            static bool
+            hasSystemInterface (const Symbol* symbol, const std::string& name,
+                                std::set<const Symbol*>& seen)
+            {
                 std::string start = std::string (SYSTEM_MODULE) + ":" + name + "<";
-                for (; symbol != nullptr; symbol = symbol->base)
+                for (; symbol != nullptr && seen.insert (symbol).second; symbol = symbol->base)
                 {
                     if (symbol->name.compare (0, start.size (), start) == 0 ||
                         std::any_of (symbol->interfaces.begin (), symbol->interfaces.end (),
                                      [&] (const Symbol* other)
-                                     { return hasSystemInterface (other, name); }))
+                                     { return hasSystemInterface (other, name, seen); }))
                     {
                         return true;
                     }
@@ -4815,7 +4830,7 @@ namespace levain
              * iterator. So it becomes that one, and nothing else has to know about it.
              */
             void
-            checkIteratorLoop (Node* node, Node* written)
+            checkIteratorLoop (Node* node)
             {
                 Node* annotations = node->firstChild;
                 Node* values = annotations->next;
@@ -4823,8 +4838,9 @@ namespace levain
                 Node* body = invariants->next;
                 const Type* type = values->type;
                 const Symbol* symbol = getClass (type);
-                bool isIterator = hasSystemInterface (symbol, "Iterator");
-                if (!isIterator && !hasSystemInterface (symbol, "Iterable"))
+                // the elements of what is both are those of a new iterator
+                bool isIterator = !hasSystemInterface (symbol, "Iterable");
+                if (isIterator && !hasSystemInterface (symbol, "Iterator"))
                 {
                     fail (values, "this loop needs an array or an object with the interface "
                                   "'Iterable', and this is " +
@@ -4839,6 +4855,14 @@ namespace levain
                     fail (values, "the loop would change this iterator; use 'while' with 'hasNext' "
                                   "and 'next', or give the loop what the iterator goes through");
                 }
+                if (find (std::string (node->lexeme.text)) != nullptr)
+                {
+                    fail (node, "there is already something named '" +
+                                    std::string (node->lexeme.text) + "'; choose another name");
+                }
+                Node* written = values;
+                values->next = nullptr;
+                m_known.insert (values); // a lambda in it is only made once
                 if (!isIterator)
                 {
                     type = findInherited (symbol, "getReadIterator")->type;
@@ -4868,7 +4892,12 @@ namespace levain
                 body->firstChild = element;
                 body->lastChild = body->lastChild == nullptr ? element : body->lastChild;
                 annotations->next = nullptr;
-                Node* loop = makeNode (node, NodeKind::While, "while", {annotations});
+                Node* loop = makeNode (node, NodeKind::While, "while",
+                                       {makeNode (node, NodeKind::Annotations, "")});
+                for (Node* added : {iterator, loop, element})
+                {
+                    added->isAdded = true;
+                }
                 invariants->next = nullptr;
                 body->next = nullptr;
                 for (Node* child : {makeCall ("hasNext"), invariants, body})
@@ -4879,7 +4908,7 @@ namespace levain
                 node->declaredType = nullptr;
                 node->firstChild = nullptr;
                 node->lastChild = nullptr;
-                for (Node* child : {makeNode (node, NodeKind::Annotations, ""), iterator, loop})
+                for (Node* child : {annotations, iterator, loop})
                 {
                     addChild (node, child);
                 }
@@ -5566,10 +5595,16 @@ namespace levain
                 fail (node, message);
             }
 
+            std::set<const Node*> m_known; // expressions that move after they got their types
+
             /** Finds the type of an expression. The hint gives a literal its type. */
             const Type*
             infer (Node* node, const Type* hint)
             {
+                if (m_known.count (node) != 0)
+                {
+                    return node->type;
+                }
                 node->context = m_context;
                 node->type = inferKind (node, hint);
                 return node->type;

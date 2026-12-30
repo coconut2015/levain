@@ -1,0 +1,344 @@
+/// Many ways lead to the same interface, and each is only looked at once.
+interface First0
+{
+}
+
+interface Second0
+{
+}
+
+interface First1 : First0, Second0
+{
+}
+
+interface Second1 : First0, Second0
+{
+}
+
+interface First2 : First1, Second1
+{
+}
+
+interface Second2 : First1, Second1
+{
+}
+
+interface First3 : First2, Second2
+{
+}
+
+interface Second3 : First2, Second2
+{
+}
+
+interface First4 : First3, Second3
+{
+}
+
+interface Second4 : First3, Second3
+{
+}
+
+interface First5 : First4, Second4
+{
+}
+
+interface Second5 : First4, Second4
+{
+}
+
+interface First6 : First5, Second5
+{
+}
+
+interface Second6 : First5, Second5
+{
+}
+
+interface First7 : First6, Second6
+{
+}
+
+interface Second7 : First6, Second6
+{
+}
+
+interface First8 : First7, Second7
+{
+}
+
+interface Second8 : First7, Second7
+{
+}
+
+interface First9 : First8, Second8
+{
+}
+
+interface Second9 : First8, Second8
+{
+}
+
+interface First10 : First9, Second9
+{
+}
+
+interface Second10 : First9, Second9
+{
+}
+
+interface First11 : First10, Second10
+{
+}
+
+interface Second11 : First10, Second10
+{
+}
+
+interface First12 : First11, Second11
+{
+}
+
+interface Second12 : First11, Second11
+{
+}
+
+interface First13 : First12, Second12
+{
+}
+
+interface Second13 : First12, Second12
+{
+}
+
+interface First14 : First13, Second13
+{
+}
+
+interface Second14 : First13, Second13
+{
+}
+
+interface First15 : First14, Second14
+{
+}
+
+interface Second15 : First14, Second14
+{
+}
+
+interface First16 : First15, Second15
+{
+}
+
+interface Second16 : First15, Second15
+{
+}
+
+interface First17 : First16, Second16
+{
+}
+
+interface Second17 : First16, Second16
+{
+}
+
+interface First18 : First17, Second17
+{
+}
+
+interface Second18 : First17, Second17
+{
+}
+
+interface First19 : First18, Second18
+{
+}
+
+interface Second19 : First18, Second18
+{
+}
+
+interface First20 : First19, Second19
+{
+}
+
+interface Second20 : First19, Second19
+{
+}
+
+interface First21 : First20, Second20
+{
+}
+
+interface Second21 : First20, Second20
+{
+}
+
+interface First22 : First21, Second21
+{
+}
+
+interface Second22 : First21, Second21
+{
+}
+
+interface First23 : First22, Second22
+{
+}
+
+interface Second23 : First22, Second22
+{
+}
+
+interface First24 : First23, Second23
+{
+}
+
+interface Second24 : First23, Second23
+{
+}
+
+interface First25 : First24, Second24
+{
+}
+
+interface Second25 : First24, Second24
+{
+}
+
+interface First26 : First25, Second25
+{
+}
+
+interface Second26 : First25, Second25
+{
+}
+
+interface First27 : First26, Second26
+{
+}
+
+interface Second27 : First26, Second26
+{
+}
+
+interface First28 : First27, Second27
+{
+}
+
+interface Second28 : First27, Second27
+{
+}
+
+interface First29 : First28, Second28
+{
+}
+
+interface Second29 : First28, Second28
+{
+}
+
+interface First30 : First29, Second29
+{
+}
+
+interface Second30 : First29, Second29
+{
+}
+
+interface First31 : First30, Second30
+{
+}
+
+interface Second31 : First30, Second30
+{
+}
+
+interface First32 : First31, Second31
+{
+}
+
+interface Second32 : First31, Second31
+{
+}
+
+interface First33 : First32, Second32
+{
+}
+
+interface Second33 : First32, Second32
+{
+}
+
+interface First34 : First33, Second33
+{
+}
+
+interface Second34 : First33, Second33
+{
+}
+
+interface First35 : First34, Second34
+{
+}
+
+interface Second35 : First34, Second34
+{
+}
+
+interface First36 : First35, Second35
+{
+}
+
+interface Second36 : First35, Second35
+{
+}
+
+interface First37 : First36, Second36
+{
+}
+
+interface Second37 : First36, Second36
+{
+}
+
+interface First38 : First37, Second37
+{
+}
+
+interface Second38 : First37, Second37
+{
+}
+
+interface First39 : First38, Second38
+{
+}
+
+interface Second39 : First38, Second38
+{
+}
+
+interface First40 : First39, Second39
+{
+}
+
+interface Second40 : First39, Second39
+{
+}
+
+class Deep : First40
+{
+    const int64 depth
+}
+
+class Main
+{
+    static void main ()
+    {
+        for (const int64 item in Deep (1))
+        {
+            print (item)
+        }
+    }
+}
