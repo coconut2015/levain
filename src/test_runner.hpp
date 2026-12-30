@@ -49,11 +49,14 @@ namespace levain
      *
      * @param   only
      *          names, each of a test, a class or a directory. Without any, all tests are chosen.
+     * @param   module
+     *          the directory of the module, where the names of directories can begin
      * @param   unknown
      *          gets the names that fit no test
      */
     std::vector<Test> findTests (const Program& program, const std::vector<std::string>& only,
-                                 bool hasProofs, std::vector<std::string>& unknown);
+                                 const std::filesystem::path& module, bool hasProofs,
+                                 std::vector<std::string>& unknown);
 
     /**
      * Runs each test in a process of its own, several at once, and writes what comes out in the

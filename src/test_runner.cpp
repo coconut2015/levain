@@ -237,6 +237,13 @@ namespace levain
                         dup2 (file, 2) >= 0 &&
                         setenv ("LEVAIN_COVERAGE", coverage.c_str (), 1) == 0)
                     {
+                        for (int opened : {input, file})
+                        {
+                            if (opened > 2)
+                            {
+                                close (opened);
+                            }
+                        }
                         execv (m_executable.c_str (), arguments);
                     }
                     _exit (127);
@@ -272,7 +279,7 @@ namespace levain
                     }
                     test.seconds = time.count ();
                     test.failure =
-                        run.isLate && WIFSIGNALED (status)
+                        run.isLate && WIFSIGNALED (status) && WTERMSIG (status) == SIGKILL
                             ? "it took longer than " + describe (test.function->timeLimit)
                             : findFailure (test.function, status);
                     if (!test.failure.empty ())
@@ -347,16 +354,38 @@ namespace levain
             return isTooLong || isNone ? 0 : length;
         }
 
-        /** Whether a test is in a directory or a file such as 'test/fast'. */
-        bool
-        isBelow (const Symbol* test, const std::string& name)
+        /** The same for each way to write a path that begins at a directory. */
+        fs::path
+        resolve (const fs::path& directory, const fs::path& path)
         {
-            fs::path path = fs::path (name).lexically_normal ();
-            path = path.has_filename () ? path : path.parent_path ();
-            fs::path file = fs::path (test->node->tree->getPath ()).lexically_normal ();
-            auto [end, place] =
-                std::mismatch (path.begin (), path.end (), file.begin (), file.end ());
-            return !name.empty () && end == path.end ();
+            std::error_code error;
+            fs::path result = fs::weakly_canonical (fs::absolute (directory / path), error);
+            return result.has_filename () ? result : result.parent_path ();
+        }
+
+        /**
+         * Whether a test is in a directory or a file such as 'test/fast', from the current
+         * directory or from the one of the module.
+         */
+        bool
+        isBelow (const Symbol* test, const std::string& name, const fs::path& module)
+        {
+            if (name.empty ())
+            {
+                return false;
+            }
+            fs::path file = resolve (".", test->node->tree->getPath ());
+            for (const fs::path& directory : {fs::path ("."), module})
+            {
+                fs::path path = resolve (directory, name);
+                auto [end, place] =
+                    std::mismatch (path.begin (), path.end (), file.begin (), file.end ());
+                if (end == path.end ())
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         /** Text for XML, which has no way to write most control characters. */
@@ -404,8 +433,8 @@ namespace levain
     }
 
     std::vector<Test>
-    findTests (const Program& program, const std::vector<std::string>& only, bool hasProofs,
-               std::vector<std::string>& unknown)
+    findTests (const Program& program, const std::vector<std::string>& only, const fs::path& module,
+               bool hasProofs, std::vector<std::string>& unknown)
     {
         std::vector<Test> tests;
         std::vector<bool> isKnown (only.size ());
@@ -419,7 +448,7 @@ namespace levain
             bool isChosen = only.empty ();
             for (std::size_t i = 0; i < only.size (); ++i)
             {
-                if (fits (function->name, only[i]) || isBelow (function, only[i]))
+                if (fits (function->name, only[i]) || isBelow (function, only[i], module))
                 {
                     isChosen = true;
                     isKnown[i] = true;
@@ -447,6 +476,7 @@ namespace levain
     runTests (std::vector<Test>& tests, const fs::path& executable, const fs::path& directory,
               const std::string& name)
     {
+        stoppedBy = 0;
         SignalCatcher interrupt (SIGINT);
         SignalCatcher quit (SIGQUIT);
         SignalCatcher terminate (SIGTERM);
@@ -471,6 +501,10 @@ namespace levain
             std::cout << ", " << skipped << " skipped";
         }
         std::cout << std::endl;
+        if (stoppedBy != 0)
+        {
+            return 128 + stoppedBy; // while the last lines were written
+        }
         return failed == 0 ? 0 : 1;
     }
 
