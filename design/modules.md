@@ -55,6 +55,8 @@ money = { path = "../money" }
 A source directory is below the module file, and none is inside another one, so each file has one name. What
 starts with a dot is skipped, and links are errors.
 
+The name `system` is only for what comes with Levain, see [syntax.md](syntax.md). A module file never names it.
+
 A module is the only unit there is. It is what gets built, has a version, is depended on and is shipped
 as a library. There is no package or project besides it.
 

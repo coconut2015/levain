@@ -11,7 +11,7 @@ is now. This file has what they do not: the rules for changes, and where the lan
 | `src/grammar.hpp` | Lexer and parser, as a class for cookcc-cpp. `src/levain_parser.hpp` is generated. |
 | `src/module.cpp` | Module files, and the source files of a module |
 | `src/git.cpp` | Gets modules from Git, and checks their hash |
-| `src/system/` | The module `system`, written in Levain: `Iterator`, and `sort` and the like. `src/system.cpp` has the sources. A new file goes into `CMakeLists.txt` too. |
+| `library/system/` | The module `system`, written in Levain: `Iterator`, and `sort` and the like. `src/system.cpp` has the sources. A new file goes into `CMakeLists.txt` too. |
 | `src/style.cpp` | The spaces, after the parser |
 | `src/type_checker.cpp` | Names, types, `const`, one owner for arrays that change, and the escape check |
 | `src/public_checker.cpp` | What other modules can use, and what a public contract can speak of |
@@ -103,7 +103,7 @@ After them:
 
 1. Proved specialization (`specialize sum<int32>` with `proves same_as sum`)
 2. Going over a context limit as an exception that can be caught
-3. Tasks that share nothing: each has its own context, and sending a value hands over its memory
+3. Tasks: each has its own context, and what they share is only read, locked or handed over (`design/threads.md`)
 4. Configurations of a module (`design/modules.md`) in place of `@config` and `@when`, and `@asm`. All three are parsed
    but not supported
 

@@ -664,10 +664,10 @@ It is an error if a `close ()` uses its own singleton, or two of them use each o
 - The object itself has a fixed place, so making it only allocates if the function does. One that does cannot be used
   where memory is not allowed, since any use can be the first.
 
-**Open:** how threads share one that changes. `requests += 1` reads, adds and writes, so two threads can lose one of the
-additions. Texts and arrays have counters without locks, also those of a singleton that nobody can change, since
-another name for one counts too. The compiler knows which functions change a singleton, so
-it can reject what is not protected once there are threads.
+**Decided:** a task can only use one that changes if it is locked, see [threads.md](threads.md). `requests += 1` reads,
+adds and writes, so two threads can lose one of the additions. Texts and arrays have counters without locks, also those
+of a singleton that nobody can change, so a task copies what it keeps of one. The compiler knows which functions change
+a singleton, so it can reject what is not protected.
 
 ### Inheritance
 
@@ -1586,11 +1586,29 @@ computer follow with the standard library.
 **Decided: `String` and `print` need no `import`**, as with `java.lang`. Each text in quotes is a `String`, so the
 compiler has to know it anyway. Everything else in `system` is imported like the classes of any other module.
 
+**Decided: `system` is the only name for what comes with Levain**, and no other module can have it. So an import shows who
+made something:
+
+```
+import system:Iterator
+import system:collections/HashMap
+import system:files/File
+import bank:transfer/Limits
+```
+
+- What comes later gets a directory in `system`, such as `collections` and `files`, and not a module of its own.
+- A program does not name `system` in its module file. It is built into the compiler, so both always have the same
+  version. Only the files that a program needs are compiled.
+- Its source is in `library/system/src/`, as in any module, but without a module file, since it is built into the compiler.
+  It follows the same rules as all other modules. The one exception is `characterAt`, a function of `String` that only
+  `system:Characters` can call. `text.chars ()` is built on it.
+- Only what nearly every program could need belongs there. A driver for a database or a GUI is a module like all others,
+  also if it is made by the same people.
+
 Proposed, and not decided:
 
 - `copy`, `promote`, `array`, `check`, `old` and `visited` stay a part of the language. They are no functions that somebody
   could write in Levain, since they work with any type or only have a meaning for the prover.
-- No other module can be named `system`. The compiler already says so, since the functions of arrays are in it.
 
 ## Can it be parsed?
 
@@ -1624,7 +1642,7 @@ has its own tables, so its parser has to show it again before any program is cha
   - Rounding is always written, as in `Decimal.divide (a, b, places: 2, rounding: HalfEven)`.
   - Formulas with money are the best reason to allow operators for number types of the standard library. That is
     still open, as for `int128`.
-- Threads, and with them singletons that change and are used by several threads.
+- Threads, and with them singletons that change and are used by several threads. They are decided, in [threads.md](threads.md), and not built.
 - **Decided: the global context has a simple mutex**, since each thread can allocate in it, for a singleton and for an
   array that grows in one. The shared pool of CookMem 2.0 replaces it later. All other contexts belong to one thread and
   stay without locks.
@@ -1634,8 +1652,7 @@ has its own tables, so its parser has to show it again before any program is cha
 
   The mutex comes with threads. Until then nobody else can allocate there.
 
-  The mutex does not protect the counters of texts and arrays in that context. They would have to be atomic
-  there, or threads get a copy of what they read. That is open.
+  The mutex does not protect the counters of texts and arrays in that context. A task writes `copy` for what it keeps.
 - Calling C and C++, and assembly. It is decided, in [unsafe.md](unsafe.md), and not built.
 - Building with measured branches, as GCC and Clang can do, in place of writing in the source how likely a branch
   is
