@@ -183,23 +183,24 @@ namespace levain
             bool
             identify ()
             {
+                // with '-c' as when it compiles, in case a script looks at that
                 std::optional<std::string> steps =
-                    getOutput (m_compiler + " '-###' -S -x c++ /dev/null -o /dev/null 2>&1");
-                std::optional<std::string> runtime = getOutput (
-                    m_compiler + " -E -dD -x c++ " +
-                    quote ((m_include / "levain_runtime.hpp").string ()) + " 2>/dev/null");
+                    getOutput (m_compiler + " '-###' -c -S -x c++ /dev/null -o /dev/null 2>&1");
+                std::optional<std::string> runtime =
+                    getOutput ("echo '#include <levain_runtime.hpp>' | " + m_compiler +
+                               " -c -E -dD -x c++ - 2>/dev/null");
                 if (!steps || steps->empty () || !runtime || runtime->empty ())
                 {
                     return false;
                 }
-                m_isClang = steps->find ("clang") != std::string::npos;
+                m_isClang = steps->find ("clang version") != std::string::npos;
                 // where levain runs does not matter, since all paths are absolute
                 static const std::regex PLACE (
                     "\"-f(debug|coverage)-compilation-dir(=|\" \")[^\"]*\"");
                 std::string key;
                 for (const std::string& text :
                      {m_directory.string (), m_compiler, std::regex_replace (*steps, PLACE, ""),
-                      getStamp (findProgram (*steps)), *runtime})
+                      getStamp (findProgram (*steps)), withoutPlace (*runtime)})
                 {
                     key += std::to_string (text.size ()) + ":" + text;
                 }
@@ -235,6 +236,10 @@ namespace levain
                 if (status != 0 && !areAllNew)
                 {
                     // an object can be damaged, or another build has removed it
+                    for (std::size_t i = 0; i < files.size (); ++i)
+                    {
+                        replace (m_directory / (names[i] + ".cpp"), files[i].code);
+                    }
                     status = compileAll (names) ? link (names, temporary, true) : 2;
                 }
                 status = finish (status, temporary, output);
@@ -268,6 +273,23 @@ namespace levain
                     }
                 }
                 return "";
+            }
+
+            /** GCC writes near the beginning where it runs, such as '# 1 "/home/bank//"'. */
+            static std::string
+            withoutPlace (const std::string& text)
+            {
+                std::size_t start = 0;
+                for (int i = 0; i < 5 && start < text.size (); ++i)
+                {
+                    std::size_t end = std::min (text.find ('\n', start), text.size ());
+                    if (end - start > 3 && text.compare (end - 3, 3, "//\"") == 0)
+                    {
+                        return text.substr (0, start) + text.substr (end);
+                    }
+                    start = end + 1;
+                }
+                return text;
             }
 
             /** Tells whether somebody has replaced a file. */
@@ -536,6 +558,10 @@ namespace levain
                     bool isHeader = !isList && parts[2] == ".hpp" && fs::exists (compiled, error);
                     File file (fs::last_write_time (isHeader ? compiled : entry.path (), error),
                                entry.path ());
+                    if (error)
+                    {
+                        continue; // another build has removed it
+                    }
                     if (isList || parts[3].matched)
                     {
                         old.push_back (file);

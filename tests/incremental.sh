@@ -93,6 +93,14 @@ export EXTRA_FLAGS=-DEXTRA
 expect "$all"
 expect ""
 unset EXTRA_FLAGS
+# and a runtime that comes before that of levain
+mkdir other
+cp "$(dirname "$levain")/include/levain/levain_runtime.hpp" other/
+export CXX="$compiler -I$PWD/other"
+expect "$all"
+echo '#define SOMETHING_ELSE' >> other/levain_runtime.hpp
+expect "$all"
+export CXX="$PWD/wrapper -include $PWD/config.hpp @$PWD/options"
 # what does not compile must not work because of old objects
 echo '#error changed' > config.hpp
 if "$levain" build --no-proof -o program 2> output
@@ -102,13 +110,22 @@ fi
 export CXX="$before"
 expect ""
 
+# where levain runs does not matter
+(cd src && "$levain" build --no-proof -o ../program)
+expect ""
+
 # several builds at once
+processes=
 rm -r build
 for i in 1 2 3 4
 do
     "$levain" build --no-proof -o "program$i" &
+    processes="$processes $!"
 done
-wait
+for process in $processes
+do
+    wait "$process" || fail "a build failed next to others"
+done
 for i in 1 2 3 4
 do
     "./program$i" > output 2>&1 || true
@@ -126,7 +143,7 @@ expect "logging_Log money_Coins program vaults_Limits "
 writes "^lines 3"
 
 # a damaged object is made again
-for file in build/objects/vaults_Limits-*.o
+for file in build/objects/vaults_Limits-*.o build/objects/vaults_Limits-*.cpp
 do
     : > "$file"
 done
@@ -170,17 +187,24 @@ then
     [ ! -d build ] || fail "the directory could change"
 fi
 chmod u+w .
-chmod a-x build/objects 2>/dev/null || mkdir -p build/objects
+mkdir -p build/objects
+chmod a-x build/objects
 "$levain" build --no-proof -o program
 writes "^Lines 3"
 chmod a+x build/objects
 
 # several builds of one executable
+rm program
+processes=
 for i in 1 2 3 4
 do
     "$levain" build --no-proof -o program &
+    processes="$processes $!"
 done
-wait
+for process in $processes
+do
+    wait "$process" || fail "a build failed next to others"
+done
 writes "^Lines 3"
 
 # names that look like options
@@ -204,11 +228,14 @@ rm -r "src/$long"
 rm -r build
 for options in --debug --release
 do
-    if "$levain" build --no-proof $options -o build 2> output
-    then
-        fail "the executable is where the objects should be"
-    fi
-    grep -q "build: error: levain keeps its objects there" output || fail "$(cat output)"
+    for place in build build/ build/objects ./src/../build
+    do
+        if "$levain" build --no-proof $options -o "$place" 2> output
+        then
+            fail "the executable is where the objects should be"
+        fi
+        grep -q "$place: error: levain keeps its objects there" output || fail "$(cat output)"
+    done
 done
 mkdir vaults
 if "$levain" build --no-proof 2> output

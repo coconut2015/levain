@@ -456,6 +456,20 @@ namespace
         return failed == 0 ? 0 : 1;
     }
 
+    /** Whether a path is where a module keeps its objects, also if nothing is there yet. */
+    bool
+    isInBuild (const std::filesystem::path& path, const std::filesystem::path& module)
+    {
+        std::error_code error;
+        std::filesystem::path plain = path.has_filename () ? path : path.parent_path ();
+        std::filesystem::path place =
+            std::filesystem::weakly_canonical (std::filesystem::absolute (plain), error);
+        std::filesystem::path build =
+            std::filesystem::weakly_canonical (std::filesystem::absolute (module / "build"), error);
+        std::filesystem::path inside = place.lexically_relative (build);
+        return inside == "." || (!inside.empty () && *inside.begin () == "objects");
+    }
+
     /** The text of a file, or nothing if any part of it cannot be read. A stream would not tell. */
     std::optional<std::string>
     readFile (const std::string& path)
@@ -585,13 +599,9 @@ namespace
             {
                 output = sources.output;
             }
+            bool isForObjects = !sources.module.empty () && isInBuild (output, sources.directory);
             std::error_code error;
-            bool isForObjects =
-                !sources.module.empty () &&
-                std::filesystem::weakly_canonical (output, error) ==
-                    std::filesystem::weakly_canonical (
-                        std::filesystem::absolute (sources.directory) / "build", error);
-            if (isForObjects || std::filesystem::is_directory (output))
+            if (isForObjects || std::filesystem::is_directory (output, error))
             {
                 std::cerr << output << ": error: "
                           << (isForObjects ? "levain keeps its objects there"
