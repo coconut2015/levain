@@ -261,23 +261,24 @@ the way more important here than elsewhere:
 - **AI writes the code and looks for the mistakes in it**, and there is no debugger. So the trace is most of what it has.
 - **A service has its mistakes far away from whoever repairs them.** What they get are the logs.
 
-**A setting decides who gets a trace, in each build.** Nothing has to be compiled again:
+**Nothing is collected unless a setting asks for it.** That is so in a debug build and in a release build. The setting
+is the environment variable `LEVAIN_TRACE`, which is read when the program starts, so nothing has to be compiled again:
 
 | `LEVAIN_TRACE` | Who gets a trace |
 |---|---|
-| `off` | nobody |
-| `errors` | each error. This is the default of a release build |
-| `all` | each error and each exception. This is the default of a debug build |
+| not set | nobody |
+| `errors` | each error |
+| `all` | each error and each exception |
 | `errors,bank:BankException` | each error, and the exceptions of this class with all that inherit from it |
 
-- The environment variable is read when the program starts. The logging of the module `system` can change the setting while
-  the program runs, so a service can offer that to those who run it.
-- **An error is a mistake, so the way to it is on by default.** An exception is expected and can come often. If the setting
-  does not name it, a `throw` costs one look at the setting more than today.
-- A trace is a list of the last 32 addresses, of a fixed size, in the error or exception itself. So it works when memory is
-  used up too. Names and lines are only looked up when it is written.
-- **Each call is a line of its own, with function, file and line**, the innermost first, so that a tool can read it. The
-  names are those of Levain, as in `bank:Account.take`, and `levain query` takes them as they are:
+- **Without it, a failed check and a `throw` cost one look at the setting**, and nothing else. What does not fail costs
+  nothing in either case.
+- **A service and the tests that an AI runs should set it to `errors`.** An error is rare, so it costs them nothing that
+  matters. Without it, the first failure leaves only its message, file and line. `levain test` prints how to set it when a
+  test ends with an error.
+- An exception is expected and can come often, so `all` is for looking for something.
+
+### What is in it
 
 ```
 error: there is no such element: index 7, length 2
@@ -286,36 +287,70 @@ error: there is no such element: index 7, length 2
     at app:Main.main (src/Main.lev:12)
 ```
 
-- **A release build has the same names and lines.** They are in a file next to the program, since they are large and nobody
-  needs them while it runs. If that file is not there, the trace has the addresses, and `levain trace` turns them into names
-  later, with the file of the same build. Calls that the C++ compiler has built into others can be missing.
+- **Each call is a line of its own, with function, file and line**, the innermost first, so that a tool can read it. The
+  names are those of Levain, and `levain query` takes them as they are.
+- **It is collected where the check fails or the `throw` is**, before anything is left, since the calls are gone later.
+  If something throws the same exception again, it keeps the trace that it has, or has none. An exception that C++ makes
+  gets it when it is made.
+- It is a list of the last 32 addresses. Names and lines are looked up when it is written. In a release build they are
+  in a file next to the program. If that is not there, the trace has the addresses, and `levain trace` turns them into
+  names later, with the file of the same build. Calls that the C++ compiler has built into others can be missing.
+- **Collecting and writing a trace never fails**, and takes no memory of a context. The place for it is reserved for each
+  thread when the program starts with the setting. If there is something that cannot be found out, the trace is shorter or
+  missing, and the error or exception goes on as it would without.
+- **A task hands its trace on in each way that an error or exception can leave it**: through `get ()`, at the end of the
+  block, after `stop ()` and out of `@parallel`. The places where the tasks were started come after it, the innermost
+  first, at most eight, in a list of their own.
+- **A compiled library follows the setting of the program.** It gets it with the context, and gives the trace back in the
+  table of the object, for errors as well. What a library must not tell is not in it: calls of its private functions are
+  one line, with the public function that was called and a number for its maker, as in [modules.md](modules.md).
 
-**The program can write a trace, and not read it:**
+### Writing it
+
+**A program can write a trace, and not read it.** It depends on the build and the setting. If a program could decide
+something with it, it would do different things in two builds, and that must never be. So there is no field and no text with
+the trace:
 
 ```
-catch (const Error error)
+static void handle (const Request request)
+    never throws
 {
-    Log.error ("request failed", error)
-    return "failed"
+    try
+    {
+        Service.answer (request)
+    }
+    catch (const Error error)
+    {
+        Log.error ("request failed", error)
+    }
 }
 ```
 
-- `Log` is the logging of the standard library, which is not designed yet. It writes the message, the file, the line and the
-  trace, wherever the logs go. It takes an exception in the same way. Only the module `system` can turn a trace into text,
-  and a library with its own logs hands the error on to it.
-- `error.printTrace ()` writes to the error output, also without any logging.
-- **There is no field and no text with the trace.** It depends on the build and the setting. If a program could decide
-  something with it, it would do different things in the two builds, and that must never be.
+- `error.printTrace ()` writes to the error output. Exceptions have it too. If there is no trace, it writes only the
+  message and the place.
+- **The place of the `throw` is always known**, also without the setting, as the file and the line of an error are. It is a
+  constant, so it costs nothing.
+- Both functions print. So they follow the rules for `print`, whatever the setting is: a function that only answers
+  something cannot call them, and neither can a contract.
 - An error or exception that nobody catches prints its trace by itself, after the message.
-- An error that nobody can read, as with `catch (const Error)`, collects nothing.
-- Through `get ()` of a task, the trace stays the one of the task. For an error, the place where the task was started comes
-  after it. An exception that goes through a compiled library keeps its trace too.
+- The message stays as it is. The trace is written apart from it, and tests do not compare it.
 
 **What a `catch` hides from the logs is a question for people.** An error that is caught prints nothing by itself, since
 the program has taken care of it. `levain query exceptions` marks each `catch` for errors that does not hand its error
 to anybody.
 
-The message stays as it is. The trace is written apart from it, and tests do not compare it.
+### Logging
+
+**`Log` is a library in `system`, written in Levain.** The compiler and the runtime only collect the trace. `system` can
+turn it into text, and a library with its own logs hands the error on to `Log`. It comes with the standard library. Its
+model is log4j, which has proved itself in Java:
+
+- A logger for each module and class, with a level. What has none gets it from what it is in, so `bank` counts for
+  `bank:Account`.
+- Where the logs go and how a line looks are apart from the code that logs, and there can be several of them.
+- A configuration that can change while the program runs. It can change who gets a trace too.
+- **What is logged is only text.** Log4j 2 also looked for commands in it, such as `${jndi:...}`, and that was its
+  well-known security hole.
 
 ## What the compiler knows
 
@@ -419,7 +454,7 @@ these are the places to look at.
 1. `Exception` with one level and the names, in place of `@exception`
 2. Several levels, `catch` by a base class, and `throw` of a caught object
 3. The kinds of errors
-4. Backtraces, and the setting for them. Writing them to logs comes with the logging of the standard library
+4. Backtraces, and the setting for them. `Log` comes with the standard library
 
 Then `ways-out.md`, and the threads.
 
@@ -434,5 +469,6 @@ Then `ways-out.md`, and the threads.
 7. **Code in `system` names the kind at a `requires` or a `check`**, with `errors IndexError`. That libraries in Levain
    can make errors is decided. The form is recommended, and so is that only `system` can do it, and only for
    `IndexError` and `ArithmeticError`.
-8. **Backtraces**: a setting says who gets one, in each build. By default it is errors in a release build, and
-   exceptions too in a debug build. A program can write one to its logs, and not read it. Recommended.
+8. **Backtraces only with a setting**, which is read when the program starts, in both builds. Decided. So is that
+   logging is a library, with log4j as its model. How a trace looks, and that a program can write it but not read it, is
+   recommended.
