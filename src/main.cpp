@@ -21,6 +21,7 @@
 #include "module.hpp"
 #include "parser.hpp"
 #include "program.hpp"
+#include "system.hpp"
 #include "test_runner.hpp"
 
 #include <algorithm>
@@ -1008,6 +1009,13 @@ namespace
         {
             levain::print (std::cout, trees.front ().getRoot ());
             return 0;
+        }
+        if (std::any_of (trees.begin (), trees.end (), levain::needsArrays))
+        {
+            pointers.push_back (
+                &trees.emplace_back (std::string (levain::getArraysSource ()), "system/Arrays.lev",
+                                     std::string (levain::SYSTEM_MODULE) + ":Arrays"));
+            levain::parse (trees.back ());
         }
         std::optional<levain::Database> database;
         std::string stamp;

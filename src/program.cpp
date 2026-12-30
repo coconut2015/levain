@@ -16,6 +16,7 @@
 #include "program.hpp"
 
 #include "../runtime/levain_float.hpp"
+#include "system.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -155,7 +156,12 @@ namespace levain
     Program::getPlace (const Node* node) const
     {
         std::string line = std::to_string (node->lexeme.line);
-        return m_trees.size () == 1 ? "line " + line : node->tree->getPath () + ":" + line;
+        std::size_t count = 0; // of the files that somebody wrote for this program
+        for (const SyntaxTree* tree : m_trees)
+        {
+            count += tree->getModule () != SYSTEM_MODULE ? 1 : 0;
+        }
+        return count == 1 ? "line " + line : node->tree->getPath () + ":" + line;
     }
 
     std::string

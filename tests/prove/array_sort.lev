@@ -1,0 +1,48 @@
+/// What is known after sorting, taking out and searching. The functions themselves never fault.
+class Main
+{
+    static void sort (int64[] values)
+        ensures values.length == old (values.length)
+        never faults
+        never allocates
+    {
+        values.sort ((const int64 a, const int64 b) => a < b)
+    }
+
+    static void remove (int64[] values)
+        ensures values.length <= old (values.length)
+        never faults
+        never allocates
+    {
+        values.removeIf ((const int64 a) => a == 3)
+    }
+
+    static const int64 find (const int64[] values, const int64 value)
+        never faults
+        never allocates
+    {
+        const int64? index = values.binarySearch (value, less: (const int64 a, const int64 b) => a < b)
+        return index == null ? 0 : values[index]
+    }
+
+    /// Not proved: the first one can be another one now.
+    static void first (int64[] values)
+        requires values.length > 0
+        requires values[0] == 1
+        ensures values[0] == 1
+    {
+        values.sort ((const int64 a, const int64 b) => a < b)
+    }
+
+    /// Not proved: some can be gone.
+    static void gone (int64[] values)
+        ensures values.length == old (values.length)
+    {
+        values.removeIf ((const int64 a) => a == 3)
+    }
+
+    static void main ()
+    {
+        print (0)
+    }
+}

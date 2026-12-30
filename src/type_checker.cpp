@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "program.hpp"
+#include "system.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -959,7 +960,7 @@ namespace levain
 
             /** The function that a call means, if that depends on the types of its arguments. */
             Symbol*
-            chooseInstance (Node* call, Symbol* function)
+            chooseInstance (Node* call, Symbol* function, Bindings bindings = {})
             {
                 if (!function->isTemplate)
                 {
@@ -974,7 +975,6 @@ namespace levain
                     --expected;
                 }
                 requireCount (call, function->name, countChildren (call) - 1, expected);
-                Bindings bindings;
                 Node* value = call->firstChild->next;
                 for (const Node* parameter = first; parameter != nullptr;
                      parameter = parameter->next, value = value->next)
@@ -5835,6 +5835,14 @@ namespace levain
                 {
                     fail (callee, "the length of " + type->name + " never changes");
                 }
+                if (type->is (TypeKind::Slice) && isSystemArrayFunction (name))
+                {
+                    if (isFixed (type) && name == "removeIf")
+                    {
+                        fail (callee, "the length of " + type->name + " never changes");
+                    }
+                    return inferSystemCall (node, name);
+                }
                 bool isSearch = name == "contains" || name == "indexOf";
                 if (type->is (TypeKind::Slice) &&
                     (isSearch || getArrayFunctions ().count (name) != 0))
@@ -5860,6 +5868,29 @@ namespace levain
                 function = chooseInstance (node, function);
                 setCallee (node, function, object);
                 object->isMarked = function->parameters[0]->isMutable;
+                checkArguments (node, function->parameters, true);
+                return function->type;
+            }
+
+            /** Calls a function of system:Arrays for an array, as in 'values.sort (less)'. */
+            const Type*
+            inferSystemCall (Node* node, const std::string& name)
+            {
+                Node* callee = node->firstChild;
+                Node* array = callee->firstChild;
+                Symbol* function =
+                    m_fullNames.at (std::string (SYSTEM_MODULE) + ":Arrays")->members.at (name);
+                requireCount (node, name, countChildren (node) - 1,
+                              countChildren (function->node->firstChild->next) - 1);
+                Bindings bindings;
+                const Node* parameter = getFirstType (function->node);
+                bindings[parameter->lexeme.text] = array->type;
+                bindings[parameter->next->lexeme.text] = array->type->element;
+                array->next = callee->next;
+                callee->next = array;
+                array->isMarked = !function->node->firstChild->next->firstChild->isConst;
+                function = chooseInstance (node, function, bindings);
+                setCallee (node, function);
                 checkArguments (node, function->parameters, true);
                 return function->type;
             }
@@ -6204,7 +6235,8 @@ namespace levain
                             {
                                 fail (values[i], "a lambda of this call uses '" +
                                                      root->symbol->name + "', so '" +
-                                                     node->symbol->name + "' cannot change it");
+                                                     node->symbol->instance->source->name +
+                                                     "' cannot change it");
                             }
                             fail (values[j], "'" + root->symbol->name +
                                                  "' is also changed through '" +

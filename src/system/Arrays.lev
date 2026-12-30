@@ -1,0 +1,195 @@
+/// What arrays can do with a function. The compiler calls these for 'values.sort (less)' and the like, where A is the
+/// type of the array and T that of its elements. Each has to be right for any function, also for one that contradicts
+/// itself: then the order is not clear, but every index still exists.
+public class Arrays
+{
+    /// Sorts in place. Equal elements can change places.
+    template <A, T>
+    public static void sort (A values, const bool (const T, const T) less)
+    {
+        int64 depth = 0
+        int64 rest = values.length
+        while (rest > 1)
+            invariant depth >= 0 and depth <= values.length
+            invariant rest >= 0 and rest <= values.length - depth
+        {
+            rest = rest / 2
+            ++depth
+        }
+        Arrays.sortPart (&values, from: 0, to: values.length, depth: depth, less)
+    }
+
+    /// Quicksort. After too many bad pivots it goes on with heapsort, so it is never slower than n * log (n).
+    template <A, T>
+    static void sortPart (A values, const int64 from, const int64 to, const int64 depth,
+                          const bool (const T, const T) less)
+        requires from >= 0 and from <= to and to <= values.length
+    {
+        int64 end = to
+        int64 left = depth
+        while (end - from > 16)
+            invariant end >= from and end <= to
+        {
+            if (left <= 0)
+            {
+                Arrays.sortHeap (&values, from: from, to: end, less)
+                return
+            }
+            --left
+            const int64 middle = Arrays.split (&values, from: from, to: end, less)
+            Arrays.sortPart (&values, from: middle + 1, to: end, depth: left, less)
+            end = middle
+        }
+        for (int64 i = from; i < end; ++i)
+        {
+            int64 j = i
+            while (j > from and less (values[j], values[j - 1]))
+                invariant j >= from and j <= i
+            {
+                values.swap (j, j - 1)
+                --j
+            }
+        }
+    }
+
+    /// Puts what is less than one of the elements in front of it, and gives back where that one is then.
+    template <A, T>
+    static const int64 split (A values, const int64 from, const int64 to, const bool (const T, const T) less)
+        requires from >= 0 and from <= to and to <= values.length
+        requires to - from > 2
+        ensures result >= from and result < to
+    {
+        // the one in the middle of three comes first
+        const int64 middle = from + (to - from) / 2
+        if (less (values[middle], values[from]))
+        {
+            values.swap (middle, from)
+        }
+        if (less (values[to - 1], values[middle]))
+        {
+            values.swap (to - 1, middle)
+            if (less (values[middle], values[from]))
+            {
+                values.swap (middle, from)
+            }
+        }
+        values.swap (from, middle)
+        int64 low = from + 1
+        int64 high = to - 1
+        while (low <= high)
+            invariant low > from and low <= to
+            invariant high >= from and high < to
+        {
+            while (low <= high and less (values[low], values[from]))
+                invariant low > from and low <= to
+            {
+                ++low
+            }
+            while (low <= high and less (values[from], values[high]))
+                invariant high >= from and high < to
+            {
+                --high
+            }
+            if (low <= high)
+            {
+                values.swap (low, high)
+                ++low
+                --high
+            }
+        }
+        values.swap (from, high)
+        return high
+    }
+
+    template <A, T>
+    static void sortHeap (A values, const int64 from, const int64 to, const bool (const T, const T) less)
+        requires from >= 0 and from <= to and to <= values.length
+    {
+        const int64 count = to - from
+        int64 start = count / 2
+        while (start > 0)
+            invariant start >= 0 and start <= count
+        {
+            --start
+            Arrays.sink (&values, from: from, start: start, count: count, less)
+        }
+        int64 last = count - 1
+        while (last > 0)
+            invariant last < count
+        {
+            values.swap (from, from + last)
+            Arrays.sink (&values, from: from, start: 0, count: last, less)
+            --last
+        }
+    }
+
+    /// Moves an element of a heap down until both below it are not larger.
+    template <A, T>
+    static void sink (A values, const int64 from, const int64 start, const int64 count,
+                      const bool (const T, const T) less)
+        requires from >= 0 and start >= 0 and count >= 0
+        requires count <= values.length - from
+    {
+        int64 parent = start
+        while (parent < count / 2)
+            invariant parent >= 0
+        {
+            int64 child = 2 * parent + 1
+            if (child + 1 < count and less (values[from + child], values[from + child + 1]))
+            {
+                ++child
+            }
+            if (not less (values[from + parent], values[from + child]))
+            {
+                return
+            }
+            values.swap (from + parent, from + child)
+            parent = child
+        }
+    }
+
+    /// Takes out all elements for which 'test' holds. The others keep their order.
+    template <A, T>
+    public static void removeIf (A values, const bool (const T) test)
+        ensures values.length <= old (values.length)
+    {
+        int64 kept = 0
+        for (int64 i = 0; i < values.length; ++i)
+            invariant kept >= 0 and kept <= i
+        {
+            if (not test (values[i]))
+            {
+                values.swap (kept, i)
+                ++kept
+            }
+        }
+        values.truncate (kept)
+    }
+
+    /// Finds the first element that is neither less nor greater than a value. The array has to be sorted.
+    template <A, T>
+    public static const int64? binarySearch (const A values, const T value, const bool (const T, const T) less)
+        ensures result == null or (result >= 0 and result < values.length)
+    {
+        int64 low = 0
+        int64 high = values.length
+        while (low < high)
+            invariant low >= 0 and low <= high and high <= values.length
+        {
+            const int64 middle = low + (high - low) / 2
+            if (less (values[middle], value))
+            {
+                low = middle + 1
+            }
+            else
+            {
+                high = middle
+            }
+        }
+        if (low < values.length and not less (value, values[low]))
+        {
+            return low
+        }
+        return null
+    }
+}

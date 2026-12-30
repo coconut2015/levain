@@ -11,6 +11,7 @@ is now. This file has what they do not: the rules for changes, and where the lan
 | `src/grammar.hpp` | Lexer and parser, as a class for cookcc-cpp. `src/levain_parser.hpp` is generated. |
 | `src/module.cpp` | Module files, and the source files of a module |
 | `src/git.cpp` | Gets modules from Git, and checks their hash |
+| `src/system/` | What is a part of Levain, but written in it: `sort` and the like. `src/system.cpp` adds it to a program. |
 | `src/style.cpp` | The spaces, after the parser |
 | `src/type_checker.cpp` | Names, types, `const`, one owner for arrays that change, and the escape check |
 | `src/public_checker.cpp` | What other modules can use, and what a public contract can speak of |
@@ -84,8 +85,8 @@ Singletons are done too, but for closing them, which comes with `Closeable`, and
 So are modules with `import`, `public` and dependencies with `path`,
 tests with `@test`, `check` and `levain test`, also with coverage, debug builds that compile only what changed,
 the database with `levain query`, kept proofs, dependencies from Git, inheritance, templates with types and
-constants, `T[SIZE]`, and lambdas. Next are
-the other parts of step 8 of `design/syntax.md`: array functions that take lambdas, interfaces, iterators
+constants, `T[SIZE]`, lambdas, and what arrays can do with them. Next are
+the other parts of step 8 of `design/syntax.md`: interfaces, iterators
 and `Closeable`.
 
 After them:

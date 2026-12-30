@@ -46,8 +46,15 @@ add_executable (levain
     src/reference_checker.cpp
     src/borrow_finder.cpp
     src/style.cpp
+    src/system.cpp
     src/type_checker.cpp)
 target_link_libraries (levain PRIVATE cookmem::cookmem)
+
+# what is a part of Levain, but written in it, is built into the compiler
+file (READ src/system/Arrays.lev ARRAYS_SOURCE)
+configure_file (src/system/system_sources.hpp.in generated/system_sources.hpp @ONLY)
+set_property (DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS src/system/Arrays.lev)
+target_include_directories (levain PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 
 # toml++ 3.4.0 reads module files; only src/module.cpp includes it
 target_include_directories (levain SYSTEM PRIVATE third_party/tomlplusplus)

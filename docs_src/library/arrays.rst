@@ -71,6 +71,16 @@ arrays in it, and ``copy`` makes one of its own that can change.
    * - ``values.reverse ()``
      - Turns the order around
      - no
+   * - ``values.sort (less)``
+     - Puts the elements in the order that ``less`` says. Equal ones can change places.
+     - no
+   * - ``values.removeIf (test)``
+     - Takes out all elements for which ``test`` holds. The others keep their order.
+     - no
+   * - ``values.binarySearch (x, less: less)``
+     - The index of the first element that is neither less nor greater than ``x``, or ``null``. The array has
+       to be sorted by ``less``, and then this is much faster than ``indexOf``.
+     - no
    * - ``values.capacity``
      - How many elements there is room for. Equal arrays can have different room, so the
        prover only knows that it is not less than the length.
@@ -188,6 +198,27 @@ cap is a fault, unless it is proved that it cannot happen, as with the ``if`` ab
 It has all other functions of a ``T[]`` but ``capacity``, ``reserve`` and ``shrinkToFit``.
 The two types never change into each other. A function that takes a ``const T[]`` can read a
 ``T[max]`` with ``values.slice (from: 0, to: values.length)``, and ``appendAll`` takes both.
+
+Sorting and searching
+---------------------
+
+Some functions of arrays take a :doc:`lambda <../guide/lambdas>`:
+
+.. literalinclude:: ../../tests/docs/arrays.lev
+   :start-after: // [sort]
+   :end-before: // [sort end]
+   :dedent: 8
+
+- ``less (a, b)`` says whether ``a`` has to be in front of ``b``. If neither is less than the other, they count as equal.
+- ``sort`` works in place, and is never slower than about *n* log *n* steps. The order of equal elements can change, so
+  if it matters, ``less`` has to compare something else too.
+- If ``less`` contradicts itself, the order is not clear, but nothing else goes wrong. In C++, ``std::sort`` can then write
+  outside the array.
+- The prover knows how the length changes, but not that an array is sorted.
+- ``sort`` and ``binarySearch`` also work for a ``T[max]`` and a ``T[SIZE]``, and ``removeIf`` for a ``T[max]``.
+
+They are written in Levain, in the class ``Arrays`` of the module ``system``, which is built into the compiler. So no other
+module can have the name ``system``. ``levain facts`` and ``levain query`` show them as ``system:Arrays.sort``.
 
 Arrays with a fixed length
 --------------------------

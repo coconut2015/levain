@@ -1,4 +1,4 @@
-lambda_changes.lev:23:20: error: a lambda of this call uses 'total', so 'Main.add<Main.main.lambda1>' cannot change it
-lambda_changes.lev:24:21: error: a lambda of this call uses 'values', so 'Main.push<Main.main.lambda2>' cannot change it
+lambda_changes.lev:23:20: error: a lambda of this call uses 'total', so 'Main.add' cannot change it
+lambda_changes.lev:24:21: error: a lambda of this call uses 'values', so 'Main.push' cannot change it
 lambda_changes.lev:25:50: error: a lambda can use 'values', but not change it
 lambda_changes.lev:26:62: error: a lambda can use 'values', but not change it

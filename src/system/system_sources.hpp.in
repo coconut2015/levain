@@ -1,0 +1,9 @@
+// made by CMake from src/system
+#pragma once
+
+#include <string_view>
+
+namespace levain
+{
+    constexpr std::string_view ARRAYS_SOURCE = R"levain(@ARRAYS_SOURCE@)levain";
+}
