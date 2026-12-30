@@ -1,0 +1,23 @@
+/// What a lambda returns is checked like the result of a function.
+class Main
+{
+    template <T>
+    static const int64 count (const T[] values, const bool (const T) test)
+    {
+        int64 found = 0
+        for (const T value in values)
+        {
+            if (test (value))
+            {
+                ++found
+            }
+        }
+        return found
+    }
+
+    static void main ()
+    {
+        const int64[] values = [1]
+        print (Main.count (values, (const int64 value) => value))
+    }
+}

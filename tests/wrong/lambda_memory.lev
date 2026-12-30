@@ -1,0 +1,19 @@
+/// A function cannot keep the text of a lambda for longer than its context.
+class Main
+{
+    static void fill (String[] results, const String (const int64) make)
+    {
+        results.append (make (1))
+    }
+
+    static void main ()
+    {
+        String[] results = []
+        @context
+        {
+            const String inner = String.concat ("a", "b")
+            Main.fill (&results, (const int64 i) => inner)
+        }
+        print (results[0])
+    }
+}

@@ -1,0 +1,8 @@
+lambda_types.lev:32:21: error: 'test' has to be 'const bool (const int64)', and this lambda is 'const bool (const int32)'
+lambda_types.lev:33:21: error: 'test' has to be 'const bool (const int64)', and this lambda is 'const bool (const int64, const int64)'
+lambda_types.lev:34:36: error: 'test' is a function, so this has to be a lambda, as in '(const int64 a) => a + 1'
+lambda_types.lev:35:36: error: expected the argument 'test' here
+lambda_types.lev:36:49: error: there is already something named 'values'; choose another name
+lambda_types.lev:37:43: error: 'first' and 'second' are both functions, so name them: 'first: ...'
+lambda_types.lev:38:33: error: this does not say which type the lambda returns
+lambda_types.lev:39:48: error: a lambda cannot be stored; it is only an argument for a parameter that is a function

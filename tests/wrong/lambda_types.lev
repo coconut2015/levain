@@ -1,0 +1,41 @@
+/// A lambda has to be what the parameter says.
+class Main
+{
+    template <T>
+    static const int64 count (const T[] values, const bool (const T) test)
+    {
+        int64 found = 0
+        for (const T value in values)
+        {
+            if (test (value))
+            {
+                ++found
+            }
+        }
+        return found
+    }
+
+    static const int64 both (const int64 (const int64) first, const int64 (const int64) second)
+    {
+        return first (second (1))
+    }
+
+    template <T>
+    static const T make (const T () value)
+    {
+        return value ()
+    }
+
+    static void main ()
+    {
+        const int64[] values = [1]
+        print (Main.count (values, (const int32 value) => value > 1))
+        print (Main.count (values, (const int64 a, const int64 b) => a > b))
+        print (Main.count (values, 5))
+        print (Main.count (values, tests: (const int64 value) => value > 1))
+        print (Main.count (values, (const int64 values) => values > 1))
+        print (Main.both ((const int64 a) => a, (const int64 a) => a))
+        print (Main.make (() => null))
+        const int64 kept = (const int64 value) => value
+    }
+}

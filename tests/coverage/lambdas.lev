@@ -1,0 +1,27 @@
+/// A lambda that no test calls is not covered.
+class Tools
+{
+    static const int64 apply (const int64 value, const int64 (const int64) change)
+    {
+        if (value < 0)
+        {
+            return 0
+        }
+        return change (value)
+    }
+}
+
+class ToolsTests
+{
+    @test
+    static void changes ()
+    {
+        check (Tools.apply (2, (const int64 value) => value * 2) == 4)
+    }
+
+    @test
+    static void neverCalls ()
+    {
+        check (Tools.apply (-1, (const int64 value) => value * 3) == 1)
+    }
+}

@@ -340,8 +340,9 @@ namespace levain
                     result += Program::getSourceLine (child) + "\n";
                 }
             }
-            bool hasBlock = symbol->kind == SymbolKind::Function ||
-                            symbol->kind == SymbolKind::Class || symbol->kind == SymbolKind::Enum;
+            bool hasBlock =
+                (symbol->kind == SymbolKind::Function && symbol->enclosing == nullptr) ||
+                symbol->kind == SymbolKind::Class || symbol->kind == SymbolKind::Enum;
             return result + (hasBlock ? getDeclaration (symbol->node)
                                       : Program::getSourceLine (symbol->node));
         }
@@ -352,9 +353,10 @@ namespace levain
             switch (symbol->kind)
             {
                 case SymbolKind::Function:
-                    return symbol->isTemplate ? "template function"
-                           : symbol->isTest   ? "test"
-                                              : "function";
+                    return symbol->isTemplate             ? "template function"
+                           : symbol->isTest               ? "test"
+                           : symbol->enclosing != nullptr ? "lambda"
+                                                          : "function";
                 case SymbolKind::Class:
                     return symbol->isTemplate ? "template class"
                            : symbol->isError  ? "error"
@@ -844,6 +846,10 @@ namespace levain
                 for (const Symbol* function : m_program.functions)
                 {
                     const Node* node = function->node;
+                    if (function->enclosing != nullptr)
+                    {
+                        continue; // it is a part of a line of another one
+                    }
                     functions[{node->tree->getPath (), node->instance}][node->lexeme.line] =
                         function;
                 }

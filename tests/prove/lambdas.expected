@@ -1,0 +1,5 @@
+lambdas.lev:26:9: note: not proved: this 'ensures' holds
+lambdas.lev:42:21: note: not proved: 'Main.require<Main.same.lambda1>' requires isRight (value)
+lambdas.lev:52:21: note: not proved: 'Main.require<Main.changed.lambda2>' requires isRight (value)
+lambdas.lev:59:55: note: not proved: there is such an element
+lambdas.lev: proved 6 of 10 checks; the program makes the other 4 when it runs

@@ -540,6 +540,7 @@ namespace levain
                                typeOf (type->element) + ">";
                     case TypeKind::Optional:
                         return "std::optional<" + typeOf (type->element) + ">";
+                    case TypeKind::Function:
                     case TypeKind::Constant:
                     case TypeKind::Range:
                         return "lv::Range<" + typeOf (type->element) + ">";

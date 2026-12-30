@@ -1,0 +1,45 @@
+/// A parameter that is a function can only be called or handed on.
+class Main
+{
+    static const int64 keep (const int64 (const int64) change)
+    {
+        const int64 kept = change
+        return kept
+    }
+
+    static const int64 hide (const int64 (const int64) change)
+    {
+        const int64 change = 1
+        return 1
+    }
+
+    static const int64 name (const int64 (const int64) change)
+    {
+        return change (value: 1)
+    }
+
+    static const int64 miss (const int64 (const int64) change)
+    {
+        return change ()
+    }
+
+    static const int64 endless (const int64 count, const int64 (const int64) change)
+    {
+        return count == 0 ? 0 : Main.endless (count - 1, (const int64 a) => change (a) + 1)
+    }
+
+    static const int64 free (int64 (const int64) change)
+    {
+        return change (1)
+    }
+
+    static void main ()
+    {
+        print (Main.keep ((const int64 a) => a))
+        print (Main.hide ((const int64 a) => a))
+        print (Main.name ((const int64 a) => a))
+        print (Main.miss ((const int64 a) => a))
+        print (Main.endless (3, (const int64 a) => a))
+        print (Main.free ((const int64 a) => a))
+    }
+}

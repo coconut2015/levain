@@ -217,6 +217,7 @@ namespace levain
             bool m_inEnsures = false;
             bool m_inOld = false;
             bool m_inInvariant = false;
+            bool m_inContract = false;
             bool m_inFinally = false;
 
             ////////////////////////////////////////////////////////////////////
@@ -438,6 +439,7 @@ namespace levain
                 bool inEnsures = std::exchange (m_inEnsures, false);
                 bool inOld = std::exchange (m_inOld, false);
                 bool inInvariant = std::exchange (m_inInvariant, false);
+                bool inContract = std::exchange (m_inContract, false);
                 bool inFinally = std::exchange (m_inFinally, false);
                 const Symbol* target = std::exchange (m_target, nullptr);
                 bool hasTarget = std::exchange (m_hasTarget, false);
@@ -452,6 +454,7 @@ namespace levain
                 m_inEnsures = inEnsures;
                 m_inOld = inOld;
                 m_inInvariant = inInvariant;
+                m_inContract = inContract;
                 m_inFinally = inFinally;
                 m_target = target;
                 m_hasTarget = hasTarget;
@@ -560,6 +563,34 @@ namespace levain
                 return nullptr;
             }
 
+            /** The first type or constant that a template takes. One with functions may have none.
+             */
+            static const Node*
+            getFirstType (const Node* declaration)
+            {
+                const Node* line = getTemplate (declaration);
+                return line == nullptr ? nullptr : line->firstChild;
+            }
+
+            /** The first parameter that is a function, or nothing. */
+            static const Node*
+            getFunctionParameter (const Node* declaration)
+            {
+                if (declaration->kind != NodeKind::Function)
+                {
+                    return nullptr;
+                }
+                for (const Node* node = declaration->firstChild->next->firstChild; node != nullptr;
+                     node = node->next)
+                {
+                    if (node->lastChild->kind == NodeKind::FunctionType)
+                    {
+                        return node;
+                    }
+                }
+                return nullptr;
+            }
+
             /**
              * Checks what is clear about a template without its types: the names of other types.
              * All else is checked for each type that it is used with.
@@ -567,8 +598,8 @@ namespace levain
             void
             checkTemplate (const Node* declaration, std::set<std::string_view> names)
             {
-                const Node* parameters = getTemplate (declaration);
-                for (const Node* node = parameters->firstChild; node != nullptr; node = node->next)
+                const Node* first = getFirstType (declaration);
+                for (const Node* node = first; node != nullptr; node = node->next)
                 {
                     std::string name (node->lexeme.text);
                     requireNewName (node, name);
@@ -592,8 +623,7 @@ namespace levain
                 }
                 if (declaration->kind == NodeKind::Function)
                 {
-                    for (const Node* node = parameters->firstChild; node != nullptr;
-                         node = node->next)
+                    for (const Node* node = first; node != nullptr; node = node->next)
                     {
                         if (!usesName (declaration->firstChild->next, node->lexeme.text))
                         {
@@ -794,13 +824,15 @@ namespace levain
                     m_program.addInstance (Instance{source, types, nullptr, use, {use}});
                 Bindings bindings;
                 std::string name = source->name + "<";
-                const Node* parameter = getTemplate (source->node)->firstChild;
+                const Node* parameter = getFirstType (source->node);
                 for (const Type* type : types)
                 {
-                    bindings[parameter->lexeme.text] = type;
-                    name += (parameter == getTemplate (source->node)->firstChild ? "" : ", ") +
-                            type->name;
-                    parameter = parameter->next;
+                    name += (name.back () == '<' ? "" : ", ") + type->name;
+                    if (parameter != nullptr) // the functions come after them
+                    {
+                        bindings[parameter->lexeme.text] = type;
+                        parameter = parameter->next;
+                    }
                 }
                 name += ">";
                 Node* node = clone (source->node, instance, bindings);
@@ -829,7 +861,13 @@ namespace levain
                         [&]
                         {
                             m_class = symbol->owner;
-                            attempt ([&] { resolveSignature (symbol); });
+                            attempt (
+                                [&]
+                                {
+                                    addFunctions (symbol, use);
+                                    resolveSignature (symbol);
+                                    linkCaptures (symbol);
+                                });
                         });
                 }
                 if (m_program.diagnostics.size () != mistakes)
@@ -858,8 +896,10 @@ namespace levain
                 }
                 if (count > 10)
                 {
-                    fail (first, "'" + source->name +
-                                     "' needs itself with other types, and that never ends");
+                    fail (first, "'" + source->name + "' needs itself with other " +
+                                     (getFunctionParameter (source->node) != nullptr ? "lambdas"
+                                                                                     : "types") +
+                                     ", and that never ends");
                 }
             }
 
@@ -944,14 +984,26 @@ namespace levain
                 }
                 // a number has the type that it needs, so it says something only if nothing else
                 // does
+                std::vector<const Type*> lambdas = findLambdas (call, first);
                 for (bool takesFlexible : {false, true})
                 {
+                    std::size_t next = 0;
+                    for (const Node* parameter = first; takesFlexible && parameter != nullptr;
+                         parameter = parameter->next)
+                    {
+                        if (parameter->lastChild->kind == NodeKind::FunctionType)
+                        {
+                            bindFunction (parameter->lastChild, lambdas[next++]->symbol,
+                                          function->node, bindings);
+                        }
+                    }
                     Node* argument = call->firstChild->next;
                     for (const Node* parameter = first; parameter != nullptr;
                          parameter = parameter->next, argument = argument->next)
                     {
                         const Node* pattern = parameter->firstChild->next;
-                        if (isFlexible (argument) == takesFlexible && !saysNothing (argument) &&
+                        if (pattern->kind != NodeKind::FunctionType &&
+                            isFlexible (argument) == takesFlexible && !saysNothing (argument) &&
                             isOpenFor (function->node, pattern, bindings))
                         {
                             bind (pattern, infer (valueOf (argument), nullptr), function->node,
@@ -959,8 +1011,9 @@ namespace levain
                         }
                     }
                 }
+                findResults (first, lambdas, function, bindings);
                 std::vector<const Type*> types;
-                for (const Node* node = getTemplate (function->node)->firstChild; node != nullptr;
+                for (const Node* node = getFirstType (function->node); node != nullptr;
                      node = node->next)
                 {
                     auto found = bindings.find (node->lexeme.text);
@@ -991,7 +1044,506 @@ namespace levain
                     }
                     types.push_back (found->second);
                 }
-                return instantiate (function, types, call);
+                types.insert (types.end (), lambdas.begin (), lambdas.end ());
+                Symbol* instance = instantiate (function, types, call);
+                replaceFunctions (call, instance);
+                return instance;
+            }
+
+            static bool
+            isFunction (const Symbol* symbol)
+            {
+                return symbol->type != nullptr && symbol->type->is (TypeKind::Function);
+            }
+
+            static Node*
+            makeNode (const Node* place, NodeKind kind, std::string_view text,
+                      std::initializer_list<Node*> children = {})
+            {
+                SyntaxTree* tree = const_cast<SyntaxTree*> (place->tree);
+                Node* node = tree->create (kind, place->lexeme);
+                node->lexeme.text = text;
+                node->instance = place->instance;
+                for (Node* child : children)
+                {
+                    addChild (node, child);
+                }
+                return node;
+            }
+
+            static void
+            addChild (Node* node, Node* child)
+            {
+                (node->firstChild == nullptr ? node->firstChild : node->lastChild->next) = child;
+                node->lastChild = child;
+            }
+
+            /** A parameter that nobody wrote, for something that a lambda uses. */
+            Node*
+            makeCapture (const Node* place, std::string_view name, const Type* type)
+            {
+                Node* written = makeNode (place, NodeKind::TypeName, name);
+                written->bound = type;
+                Node* node = makeNode (place, NodeKind::Parameter, name,
+                                       {makeNode (place, NodeKind::Annotations, ""), written});
+                node->isConst = true;
+                return node;
+            }
+
+            Symbol*
+            addCapture (Symbol* function, const Node* place, std::string_view name,
+                        const Type* type)
+            {
+                Node* node = makeCapture (place, name, type);
+                addChild (function->node->firstChild->next, node);
+                Symbol* symbol =
+                    m_program.addSymbol (SymbolKind::Variable, std::string (name), node);
+                symbol->isParameter = true;
+                symbol->isCaptured = true;
+                symbol->type = type;
+                node->symbol = symbol;
+                function->parameters.push_back (symbol);
+                return symbol;
+            }
+
+            /** The lambdas that a call hands over, for the parameters that are functions. */
+            std::vector<const Type*>
+            findLambdas (Node* call, const Node* first)
+            {
+                std::vector<const Type*> lambdas;
+                Node* argument = call->firstChild->next;
+                for (const Node* parameter = first; parameter != nullptr;
+                     parameter = parameter->next, argument = argument->next)
+                {
+                    if (parameter->lastChild->kind != NodeKind::FunctionType)
+                    {
+                        continue;
+                    }
+                    std::string name (parameter->lexeme.text);
+                    if (argument->kind == NodeKind::Argument && argument->lexeme.text != name)
+                    {
+                        fail (argument, "expected the argument '" + name + "' here");
+                    }
+                    for (const Node* other = first;
+                         argument->kind != NodeKind::Argument && other != nullptr;
+                         other = other->next)
+                    {
+                        if (other != parameter && other->lastChild->kind == NodeKind::FunctionType)
+                        {
+                            fail (argument,
+                                  "'" + name + "' and '" + std::string (other->lexeme.text) +
+                                      "' are both functions, so name them: '" + name + ": ...'");
+                        }
+                    }
+                    Node* value = const_cast<Node*> (valueOf (argument));
+                    requireNoMark (value, std::string (call->firstChild->lexeme.text));
+                    Symbol* known =
+                        value->kind == NodeKind::Name ? find (value->lexeme.text) : nullptr;
+                    if (known != nullptr && isFunction (known))
+                    {
+                        lambdas.push_back (known->type);
+                        continue;
+                    }
+                    if (value->kind != NodeKind::Lambda)
+                    {
+                        fail (value, "'" + name +
+                                         "' is a function, so this has to be a lambda, "
+                                         "as in '(const int64 a) => a + 1'");
+                    }
+                    lambdas.push_back (m_program.getFunction (makeFunction (value)));
+                }
+                return lambdas;
+            }
+
+            /**
+             * Makes a function of a lambda. What it uses of the function around it are parameters
+             * too, which cannot change. So all that holds for functions holds for it.
+             */
+            Symbol*
+            makeFunction (Node* lambda)
+            {
+                if (lambda->symbol != nullptr)
+                {
+                    return lambda->symbol;
+                }
+                if (m_function == nullptr)
+                {
+                    unsupported (lambda, "a lambda outside of a function");
+                }
+                if (m_inContract || m_inInvariant)
+                {
+                    unsupported (lambda, "a lambda in a contract");
+                }
+                Node* body = lambda->lastChild;
+                Node* written = lambda->firstChild;
+                Node* parameters = makeNode (lambda, NodeKind::Parameters, "");
+                Node* result = makeNode (lambda, NodeKind::Result, "");
+                Node* node = makeNode (lambda, NodeKind::Function, "lambda",
+                                       {makeNode (lambda, NodeKind::Annotations, ""), parameters,
+                                        result, makeNode (lambda, NodeKind::Contracts, "")});
+                node->isConst = true;
+                Symbol* symbol = m_program.addSymbol (
+                    SymbolKind::Function,
+                    m_function->name + ".lambda" + std::to_string (++m_function->lambdaCount),
+                    node);
+                node->symbol = symbol;
+                symbol->owner = m_class;
+                symbol->enclosing = m_function;
+                std::vector<Symbol*> used;
+                findUsed (body, used);
+                auto object = std::find_if (used.begin (), used.end (), [] (const Symbol* other)
+                                            { return other->name == "this"; });
+                node->isStatic = object == used.end ();
+                if (object != used.end ())
+                {
+                    std::rotate (used.begin (), object, object + 1);
+                    capture (symbol, lambda, used.front ());
+                    used.erase (used.begin ());
+                }
+                std::set<std::string_view> names;
+                for (Node* parameter = written->firstChild; parameter != nullptr;)
+                {
+                    Node* next = std::exchange (parameter->next, nullptr);
+                    checkAnnotations (parameter, parameter->firstChild);
+                    std::string name (parameter->lexeme.text);
+                    if (find (name) != nullptr || !names.insert (parameter->lexeme.text).second)
+                    {
+                        fail (parameter, "there is already something named '" + name +
+                                             "'; choose another name");
+                    }
+                    addChild (parameters, parameter);
+                    Symbol* own = m_program.addSymbol (SymbolKind::Variable, name, parameter);
+                    own->isParameter = true;
+                    own->type = resolveType (parameter->lastChild);
+                    parameter->symbol = own;
+                    symbol->parameters.push_back (own);
+                    parameter = next;
+                }
+                for (Symbol* other : used)
+                {
+                    if (!isFunction (other))
+                    {
+                        capture (symbol, lambda, other);
+                        continue;
+                    }
+                    Symbol* own = m_program.addSymbol (SymbolKind::Variable, other->name, node);
+                    own->type = other->type;
+                    for (const Symbol* inner : other->captures)
+                    {
+                        own->captures.push_back (addCapture (
+                            symbol, lambda, m_program.keepName (inner->name), inner->type));
+                        symbol->captures.push_back (own->captures.back ());
+                        symbol->sources.push_back (inner);
+                    }
+                    symbol->functions.push_back (own);
+                }
+                addChild (node, makeNode (lambda, NodeKind::Block, "",
+                                          {makeNode (lambda, NodeKind::Return, "return", {body})}));
+                lambda->symbol = symbol;
+                return symbol;
+            }
+
+            void
+            capture (Symbol* function, const Node* lambda, Symbol* used)
+            {
+                std::string_view name = m_program.keepName (used->name);
+                Node* use = makeNode (lambda, NodeKind::Name, name);
+                const Type* type =
+                    infer (use, nullptr); // without '?' if it is known not to be null
+                function->captures.push_back (addCapture (function, lambda, name, type));
+                function->sources.push_back (used);
+            }
+
+            /** Finds what an expression uses of the function around it. */
+            void
+            findUsed (const Node* node, std::vector<Symbol*>& used)
+            {
+                if (node->kind == NodeKind::Name)
+                {
+                    Symbol* symbol = find (node->lexeme.text);
+                    if (symbol != nullptr &&
+                        std::find (used.begin (), used.end (), symbol) == used.end ())
+                    {
+                        used.push_back (symbol);
+                    }
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    findUsed (child, used);
+                }
+            }
+
+            /** Compares a parameter that is a function with its lambda, as far as they agree. */
+            void
+            bindFunction (const Node* pattern, const Symbol* lambda, const Node* declaration,
+                          Bindings& bindings)
+            {
+                const Node* parameter = pattern->lastChild->firstChild;
+                for (const Symbol* own : lambda->parameters)
+                {
+                    if (!own->isCaptured && parameter != nullptr)
+                    {
+                        bind (parameter, own->type, declaration, bindings);
+                        parameter = parameter->next;
+                    }
+                }
+            }
+
+            /** Finds what the lambdas of a call return, which can say what a template needs. */
+            void
+            findResults (const Node* first, const std::vector<const Type*>& lambdas,
+                         const Symbol* function, Bindings& bindings)
+            {
+                std::size_t next = 0;
+                for (const Node* parameter = first; parameter != nullptr;
+                     parameter = parameter->next)
+                {
+                    if (parameter->lastChild->kind != NodeKind::FunctionType)
+                    {
+                        continue;
+                    }
+                    Symbol* lambda = lambdas[next++]->symbol;
+                    const Node* pattern = parameter->lastChild->firstChild->firstChild;
+                    if (lambda->type == nullptr)
+                    {
+                        findResult (lambda, pattern, function, bindings);
+                    }
+                    bind (pattern, lambda->type, function->node, bindings);
+                }
+            }
+
+            void
+            findResult (Symbol* lambda, const Node* pattern, const Symbol* function,
+                        const Bindings& bindings)
+            {
+                std::size_t mistakes = m_program.diagnostics.size ();
+                bool isKnown = !isOpenFor (function->node, pattern, bindings);
+                stepOut (
+                    [&]
+                    {
+                        attempt (
+                            [&]
+                            {
+                                if (isKnown)
+                                {
+                                    m_class = function->owner;
+                                    lambda->type =
+                                        resolveType (clone (pattern, pattern->instance, bindings));
+                                    return;
+                                }
+                                m_function = lambda;
+                                m_scopes.assign (1, Scope ());
+                                for (const auto* symbols :
+                                     {&lambda->parameters, &lambda->functions})
+                                {
+                                    for (Symbol* symbol : *symbols)
+                                    {
+                                        addToScope (symbol);
+                                    }
+                                }
+                                Node* value = lambda->node->lastChild->firstChild->firstChild;
+                                const Type* type = infer (value, nullptr);
+                                if (type == m_nothing || type == m_none)
+                                {
+                                    fail (value, "this does not say which type the lambda returns");
+                                }
+                                lambda->type = type;
+                            });
+                    });
+                if (m_program.diagnostics.size () != mistakes)
+                {
+                    throw Mistake ();
+                }
+                Node* result = lambda->node->firstChild->next->next;
+                Node* written = makeNode (lambda->node, NodeKind::TypeName, "");
+                written->bound = lambda->type;
+                addChild (result, written);
+                result->isConst = isPlain (lambda->type);
+                m_program.functions.push_back (lambda); // its body comes later
+            }
+
+            /** What a function looks like as a parameter: 'const bool (const T, const T)'. */
+            static std::string
+            describeFunction (const Type* result, const std::vector<const Type*>& parameters)
+            {
+                std::string text = (isPlain (result) ? "const " : "") + result->name + " (";
+                for (std::size_t i = 0; i < parameters.size (); ++i)
+                {
+                    text += (i == 0 ? "const " : ", const ") + parameters[i]->name;
+                }
+                return text + ")";
+            }
+
+            /**
+             * Takes the parameters that are functions away from an instance, since each only stands
+             * for one lambda. What the lambdas use comes in at the end in their place.
+             */
+            void
+            addFunctions (Symbol* instance, const Node* use)
+            {
+                Node* parameters = instance->node->firstChild->next;
+                std::vector<Node*> functions;
+                Node* child = std::exchange (parameters->firstChild, nullptr);
+                parameters->lastChild = nullptr;
+                while (child != nullptr)
+                {
+                    Node* next = std::exchange (child->next, nullptr);
+                    if (child->lastChild->kind == NodeKind::FunctionType)
+                    {
+                        functions.push_back (child);
+                    }
+                    else
+                    {
+                        addChild (parameters, child);
+                    }
+                    child = next;
+                }
+                const std::vector<const Type*>& types = instance->instance->types;
+                std::size_t next = types.size () - functions.size ();
+                for (Node* node : functions)
+                {
+                    checkAnnotations (node, node->firstChild);
+                    Symbol* lambda = types[next++]->symbol;
+                    std::string name (node->lexeme.text);
+                    Symbol* symbol = m_program.addSymbol (SymbolKind::Variable, name, node);
+                    symbol->type = m_program.getFunction (lambda);
+                    node->symbol = symbol;
+                    instance->functions.push_back (symbol);
+                    checkFunctionType (node, lambda, use);
+                    for (const Symbol* inner : lambda->captures)
+                    {
+                        // nobody can write a name with a '_' in it
+                        std::string_view own = m_program.keepName (name + "_" + inner->name);
+                        addChild (parameters, makeCapture (node, own, inner->type));
+                    }
+                }
+            }
+
+            void
+            checkFunctionType (const Node* parameter, const Symbol* lambda, const Node* use)
+            {
+                Node* result = parameter->lastChild->firstChild;
+                const Type* type = resolveType (result->firstChild);
+                if (isPlain (type) != result->isConst && !dependsOnTypes (result))
+                {
+                    fail (result,
+                          isPlain (type)
+                              ? "nobody can change this result, so write 'const " + type->name + "'"
+                              : "this result belongs to the caller, who can "
+                                "change it, so leave out 'const'");
+                }
+                std::vector<const Type*> expected;
+                for (Node* node = result->next->firstChild; node != nullptr; node = node->next)
+                {
+                    expected.push_back (resolveType (node));
+                }
+                std::vector<const Type*> actual;
+                for (const Symbol* own : lambda->parameters)
+                {
+                    if (!own->isCaptured)
+                    {
+                        actual.push_back (own->type);
+                    }
+                }
+                if (type != lambda->type || expected != actual)
+                {
+                    fail (use, "'" + std::string (parameter->lexeme.text) + "' has to be '" +
+                                   describeFunction (type, expected) + "', and this lambda is '" +
+                                   describeFunction (lambda->type, actual) + "'");
+                }
+            }
+
+            /** Hands over what the lambdas of a call use, in place of the lambdas themselves. */
+            void
+            replaceFunctions (Node* call, Symbol* instance)
+            {
+                if (instance->functions.empty ())
+                {
+                    return;
+                }
+                Node* child = std::exchange (call->firstChild->next, nullptr);
+                call->lastChild = call->firstChild;
+                std::vector<const Symbol*> used;
+                while (child != nullptr)
+                {
+                    Node* next = std::exchange (child->next, nullptr);
+                    const Node* value = valueOf (child);
+                    const Symbol* known =
+                        value->kind == NodeKind::Name ? find (value->lexeme.text) : nullptr;
+                    if (value->kind == NodeKind::Lambda)
+                    {
+                        const std::vector<const Symbol*>& sources = value->symbol->sources;
+                        used.insert (used.end (), sources.begin (), sources.end ());
+                    }
+                    else if (known != nullptr && isFunction (known))
+                    {
+                        used.insert (used.end (), known->captures.begin (), known->captures.end ());
+                    }
+                    else
+                    {
+                        addChild (call, child);
+                    }
+                    child = next;
+                }
+                for (const Symbol* symbol : used)
+                {
+                    addChild (call,
+                              makeNode (call, NodeKind::Name, m_program.keepName (symbol->name)));
+                }
+            }
+
+            /** Marks the parameters that came in for the lambdas, which are the last ones. */
+            static void
+            linkCaptures (Symbol* instance)
+            {
+                std::size_t count = 0;
+                for (const Symbol* function : instance->functions)
+                {
+                    count += function->type->symbol->captures.size ();
+                }
+                std::size_t next = instance->parameters.size () - count;
+                for (Symbol* function : instance->functions)
+                {
+                    for (std::size_t i = 0; i < function->type->symbol->captures.size (); ++i)
+                    {
+                        Symbol* parameter = instance->parameters[next++];
+                        parameter->isCaptured = true;
+                        function->captures.push_back (parameter);
+                    }
+                }
+            }
+
+            /** Calls a parameter that is a function. The lambda that it stands for is known. */
+            const Type*
+            inferLambdaCall (Node* node, const Symbol* function)
+            {
+                Symbol* lambda = function->type->symbol;
+                std::size_t expected = lambda->parameters.size () - lambda->captures.size ();
+                requireCount (node, function->name, countChildren (node) - 1, expected);
+                for (const Node* child = node->firstChild->next; child != nullptr;
+                     child = child->next)
+                {
+                    if (child->kind == NodeKind::Argument)
+                    {
+                        fail (child, "the parameters of '" + function->name + "' have no names");
+                    }
+                }
+                Node* object = nullptr;
+                for (const Symbol* used : function->captures)
+                {
+                    Node* name = makeNode (node, NodeKind::Name, m_program.keepName (used->name));
+                    if (object == nullptr && !lambda->node->isStatic)
+                    {
+                        object = name;
+                    }
+                    else
+                    {
+                        addChild (node, name);
+                    }
+                }
+                setCallee (node, lambda, object);
+                checkArguments (node, lambda->parameters, true);
+                return lambda->type;
             }
 
             /** Whether a value has the type that it needs: a number that is written, or '[]'. */
@@ -1048,7 +1600,7 @@ namespace levain
             static bool
             isParameter (const Node* declaration, const Node* type)
             {
-                for (const Node* node = getTemplate (declaration)->firstChild; node != nullptr;
+                for (const Node* node = getFirstType (declaration); node != nullptr;
                      node = node->next)
                 {
                     if ((type->kind == NodeKind::TypeName || type->kind == NodeKind::Name) &&
@@ -2074,6 +2626,7 @@ namespace levain
                             }
                             Symbol* member = addMember (symbol, node);
                             const Node* line = getTemplate (node);
+                            line = line == nullptr ? getFunctionParameter (node) : line;
                             member->isTemplate = line != nullptr;
                             (line != nullptr ? m_program.templates : m_program.functions)
                                 .push_back (member);
@@ -2095,6 +2648,11 @@ namespace levain
             void
             checkFunctionTemplate (const Symbol* function, const Node* line)
             {
+                if (function->isVirtual && line->kind == NodeKind::Parameter)
+                {
+                    fail (line, "a function that others can replace takes no function, since "
+                                "nobody knows which ones it gets");
+                }
                 if (function->isVirtual)
                 {
                     fail (line, "a function that others can replace is no template, since nobody "
@@ -2106,7 +2664,8 @@ namespace levain
                     fail (line, "nobody gives this function any arguments, so nothing says what "
                                 "its types are");
                 }
-                for (const Node* node = line->firstChild; node != nullptr; node = node->next)
+                for (const Node* node = getFirstType (function->node); node != nullptr;
+                     node = node->next)
                 {
                     if (function->owner->members.count (node->lexeme.text) != 0)
                     {
@@ -2647,14 +3206,19 @@ namespace levain
                 m_returned.clear ();
                 m_scopes.assign (1, Scope ());
                 std::size_t mistakes = m_program.diagnostics.size ();
-                for (Symbol* parameter : function->parameters)
+                for (const auto* parameters : {&function->parameters, &function->functions})
                 {
-                    attempt ([&] { addToScope (parameter); });
+                    for (Symbol* parameter : *parameters)
+                    {
+                        attempt ([&] { addToScope (parameter); });
+                    }
                 }
                 Node* contracts = function->node->firstChild->next->next->next;
                 for (Node* node = contracts->firstChild; node != nullptr; node = node->next)
                 {
+                    m_inContract = true;
                     attempt ([&] { checkContract (node); });
+                    m_inContract = false;
                 }
                 if (function->isAbstract)
                 {
@@ -4215,6 +4779,11 @@ namespace levain
                 {
                     fail (place, "this cannot change");
                 }
+                if (node->symbol->isCaptured)
+                {
+                    fail (place,
+                          "a lambda can use '" + node->symbol->name + "', but not change it");
+                }
                 if (!node->symbol->isMutable)
                 {
                     fail (place, node->symbol->name == "this"
@@ -4394,7 +4963,8 @@ namespace levain
                     case NodeKind::Call:
                         return inferCall (node, hint);
                     case NodeKind::Lambda:
-                        unsupported (node, "a lambda");
+                        fail (node, "a lambda cannot be stored; it is only an argument for a "
+                                    "parameter that is a function");
                     case NodeKind::Size:
                         fail (node, "a size can only be the limit of a context");
                     case NodeKind::Duration:
@@ -4516,6 +5086,11 @@ namespace levain
                             ? "; a 'static' function has no object"
                             : "";
                     fail (node, "there is nothing named '" + std::string (name) + "'" + hint);
+                }
+                if (isFunction (symbol))
+                {
+                    fail (node, "'" + symbol->name +
+                                    "' is a function, so it can only be called or handed on");
                 }
                 node->symbol = symbol;
                 if (symbol->kind == SymbolKind::Constant)
@@ -4976,6 +5551,11 @@ namespace levain
                 {
                     unsupported (callee, "a call of anything but a named function");
                 }
+                const Symbol* function = find (name);
+                if (function != nullptr && isFunction (function))
+                {
+                    return inferLambdaCall (node, function);
+                }
                 static const std::set<std::string> PLAIN = {"print",   "copy",  "promote", "old",
                                                             "visited", "array", "check"};
                 if (PLAIN.count (name) == 0)
@@ -5355,7 +5935,10 @@ namespace levain
                 Node* child = node->firstChild->next;
                 for (Symbol* parameter : parameters)
                 {
-                    checkArgumentName (child, name, parameter, parameters);
+                    if (!parameter->isCaptured && node->symbol->enclosing == nullptr)
+                    {
+                        checkArgumentName (child, name, parameter, parameters);
+                    }
                     Node* value = valueOf (child);
                     expect (value, parameter->type);
                     if (parameter->name == "this" && isFunction && getRoot (value) == nullptr)
@@ -5519,7 +6102,7 @@ namespace levain
                 for (const Symbol* other : parameters)
                 {
                     if (other != parameter && other->type == parameter->type &&
-                        other->name != "this")
+                        !other->isCaptured && other->name != "this")
                     {
                         fail (argument, "'" + parameter->name + "' and '" + other->name + "' of '" +
                                             function + "' are both " + parameter->type->name +
@@ -5564,10 +6147,18 @@ namespace levain
                                              getOverlap (values[i], values[j]) != Overlap::Unknown);
                         requireUnused (values[i], values[j]);
                         const Type* type = parameters[j]->type;
+                        // a lambda would still see a number as it was before
                         bool isShared = parameters[j]->isMutable || holdsSlices (type) ||
+                                        parameters[j]->isCaptured ||
                                         (!isPlain (type) && getRoot (values[j]) != nullptr);
                         if (!bothElements && isShared && uses (values[j], root->symbol))
                         {
+                            if (parameters[j]->isCaptured)
+                            {
+                                fail (values[i], "a lambda of this call uses '" +
+                                                     root->symbol->name + "', so '" +
+                                                     node->symbol->name + "' cannot change it");
+                            }
                             fail (values[j], "'" + root->symbol->name +
                                                  "' is also changed through '" +
                                                  parameters[i]->name + "'");

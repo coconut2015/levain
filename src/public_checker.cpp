@@ -52,7 +52,7 @@ namespace levain
                 }
                 for (const Symbol* function : m_program.functions)
                 {
-                    if (function->instance != nullptr)
+                    if (function->instance != nullptr || function->enclosing != nullptr)
                     {
                         checkUses (function->node);
                         if (isPublic (function))

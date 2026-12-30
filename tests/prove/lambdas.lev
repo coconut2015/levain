@@ -1,0 +1,66 @@
+/// Within the function that gets it, all of a lambda is known. In a lambda, only its parameters are.
+class Main
+{
+    static const int64 choose (const int64 value, const bool (const int64) isRight)
+        ensures isRight (value) ? result == value : result == 0
+    {
+        return isRight (value) ? value : 0
+    }
+
+    static const int64 require (const int64 value, const bool (const int64) isRight)
+        requires isRight (value)
+    {
+        return value
+    }
+
+    /// Proved: the lambda says so.
+    static const int64 good (const int64 limit)
+        requires limit > 3
+        ensures result == limit
+    {
+        return Main.choose (limit, (const int64 value) => value > 3)
+    }
+
+    /// Not proved: it can be 0.
+    static const int64 bad (const int64 limit)
+        ensures result == limit
+    {
+        return Main.choose (limit, (const int64 value) => value > 3)
+    }
+
+    /// Proved: it depends on a value from around the lambda.
+    static const int64 around (const int64 value, const int64 limit)
+        requires value < limit
+    {
+        return Main.require (value, (const int64 each) => each < limit)
+    }
+
+    /// Not proved: they can be the same.
+    static const int64 same (const int64 value, const int64 limit)
+        requires value <= limit
+    {
+        return Main.require (value, (const int64 each) => each < limit)
+    }
+
+    /// Proved for the first value of 'limit', and not for the second one.
+    static const int64 changed (const int64 start)
+        requires start > 10
+    {
+        int64 limit = 10
+        const int64 first = Main.require (start, (const int64 each) => each > limit)
+        limit = 20
+        return Main.require (first, (const int64 each) => each > limit)
+    }
+
+    /// Not proved: a lambda does not know that 'index' is right.
+    static const int64 inside (const int64[] values, const int64 index)
+        requires index >= 0 and index < values.length
+    {
+        return Main.choose (1, (const int64 value) => values[index] > value)
+    }
+
+    static void main ()
+    {
+        print (0)
+    }
+}

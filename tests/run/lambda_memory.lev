@@ -1,0 +1,103 @@
+/// Texts and arrays that lambdas use and make.
+class Item
+{
+    const String name
+    const String[] parts
+}
+
+class Shape
+{
+    const String name
+
+    virtual const String describe () const
+        never fails
+    {
+        return this.name
+    }
+
+    const int64 countLonger (const String[] names) const
+    {
+        return Lists.count (names, (const String name) => name.byteLength > this.name.byteLength)
+    }
+}
+
+class Lists
+{
+    template <T>
+    static const int64 count (const T[] values, const bool (const T) test)
+    {
+        int64 found = 0
+        for (const T value in values)
+        {
+            if (test (value))
+            {
+                ++found
+            }
+        }
+        return found
+    }
+
+    template <T, U>
+    static U[] change (const T[] values, U (const T) convert)
+    {
+        U[] results = []
+        for (const T value in values)
+        {
+            results.append (convert (value))
+        }
+        return results
+    }
+
+    template <T, U>
+    static const U last (const T[] values, const U (const T) convert)
+    {
+        U result = convert (values[0])
+        for (const T value in values)
+        {
+            result = convert (value)
+        }
+        return result
+    }
+
+    static void fill (String[] results, const String (const int64) make)
+    {
+        for (int64 i = 0; i < 3; ++i)
+        {
+            results.append (make (i))
+        }
+    }
+}
+
+class Main
+{
+    static const String join (const String a, const String b)
+    {
+        const String text = String.concat (a, b)
+        return Lists.last ([a, b], (const String each) => String.concat (each, text))
+    }
+
+    static void main ()
+    {
+        String text = String.concat ("a", "b")
+        const String[] names = [String.concat ("x", "y"), String.concat (text, text)]
+        const String same = Lists.last (names, (const String each) => each)
+        const String own = Lists.last (names, (const String name) => text)
+        text = String.concat ("new", "text")
+        print (same, own, text)
+        String[] results = []
+        @context
+        {
+            const String inner = String.concat ("in", "ner")
+            print (Lists.count (names, (const String name) => name == inner))
+            const Item[] items = Lists.change (names,
+                (const String name) => Item (String.concat (name, inner), parts: [name, inner]))
+            print (items[1].name, items[1].parts[1], items.length)
+        }
+        Lists.fill (&results, (const int64 i) => i == 0 ? text : String.concat (own, text))
+        text = String.concat ("t", "t")
+        print (results[0], results[2], Main.join (a: text, b: own))
+        const Shape shape = Shape (String.concat ("s", "h"))
+        const String name = shape.describe ()
+        print (shape.countLonger (names), name)
+    }
+}

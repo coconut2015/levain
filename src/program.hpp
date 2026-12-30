@@ -41,6 +41,7 @@ namespace levain
         Optional,
         Range,
         None,     // of the value null, before it is known what is missing
+        Function, // of a parameter that is a function: the one lambda that it stands for
         Constant, // no type, but a value in the place of one, as in Grid<int64, 8>
     };
 
@@ -55,7 +56,7 @@ namespace levain
         std::int64_t length = -1;      // of a slice: that of a T[SIZE], which is kept in place
         // of a slice, an optional, a range or a constant; the numbers of an enum
         const Type* element = nullptr;
-        Symbol* symbol = nullptr; // of a class, an enum or a constant
+        Symbol* symbol = nullptr; // of a class, an enum, a constant or a lambda
 
         bool
         is (TypeKind other) const
@@ -162,6 +163,7 @@ namespace levain
         /** The function that makes the object, if this variable stands for a singleton. */
         Symbol* maker = nullptr;
         bool isParameter = false;
+        bool isCaptured = false; // a parameter that nobody wrote, for what a lambda uses
         /**
          * Whether the function can leave something in this parameter that is released with the
          * current context: what it made, or another argument.
@@ -174,6 +176,18 @@ namespace levain
 
         // functions
         std::vector<Symbol*> parameters;
+        /** The function that a lambda is written in. A lambda is a function of its own. */
+        Symbol* enclosing = nullptr;
+        int lambdaCount = 0; // how many are written in this one
+        /** The parameters that are functions. The others are all that is left when running. */
+        std::vector<Symbol*> functions;
+        /**
+         * Of a lambda: the parameters that hold what it uses of the function around it. Of a
+         * parameter that is a function: the ones that hold the same for its lambda.
+         */
+        std::vector<Symbol*> captures;
+        /** Of a lambda: the variables of the function around it that these are. */
+        std::vector<const Symbol*> sources;
         std::map<Symbol*, std::string> errors; // each error, and the way it takes
         bool allocates = false;
         bool prints = false;
@@ -388,6 +402,8 @@ namespace levain
         Instance* addInstance (Instance instance);
         Symbol* addSymbol (SymbolKind kind, std::string name, Node* node);
         const Type* getType (Type type);
+        /** Keeps a name that is in no file. */
+        std::string_view keepName (std::string name);
         const Type* getBasicType (std::string_view name);
         const Type* getSlice (const Type* element);
         const Type* getCapped (const Type* element);
@@ -403,6 +419,8 @@ namespace levain
          */
         const Type* getConstant (const Type* type, const std::string& value,
                                  const Symbol* enumValue, const Node* use);
+        /** Stands for a lambda, where a template has a type. */
+        const Type* getFunction (Symbol* lambda);
         const Type* getOptional (const Type* element);
         const Type* getRange (const Type* element);
 
@@ -413,6 +431,7 @@ namespace levain
         std::set<std::string> m_testDependencies;
         std::deque<Symbol> m_symbols;
         std::deque<Instance> m_instances;
+        std::deque<std::string> m_names;
         std::map<std::string, Type> m_types;
     };
 

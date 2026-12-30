@@ -1,0 +1,29 @@
+/// A lambda can use what is around it, but not change it. Nor can the function that calls it.
+class Main
+{
+    static void add (int64 total, const int64 (const int64) step)
+    {
+        total = step (total)
+    }
+
+    static void push (int64[] values, const int64 (const int64) step)
+    {
+        values.append (step (1))
+    }
+
+    static const int64 take (int64[] values)
+    {
+        return values.removeLast ()
+    }
+
+    static void main ()
+    {
+        int64 total = 1
+        int64[] values = [1, 2]
+        Main.add (&total, (const int64 value) => value + total)
+        Main.push (&values, (const int64 value) => value + values[0])
+        Main.add (&total, (const int64 value) => values.removeLast ())
+        Main.add (&total, (const int64 value) => Main.take (&values))
+        print (total, values[0])
+    }
+}

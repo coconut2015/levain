@@ -42,6 +42,15 @@ namespace levain
         bool
         hasClass (const Type* type, const Symbol* symbol)
         {
+            if (type->is (TypeKind::Function))
+            {
+                // its own function hands over all that it uses
+                const std::vector<Symbol*>& parameters = type->symbol->parameters;
+                return hasClass (type->symbol->type, symbol) ||
+                       std::any_of (parameters.begin (), parameters.end (),
+                                    [&] (const Symbol* parameter)
+                                    { return hasClass (parameter->type, symbol); });
+            }
             while (type->is (TypeKind::Slice) || type->is (TypeKind::Optional))
             {
                 type = type->element;
@@ -309,6 +318,21 @@ namespace levain
             constant.symbol->type = type;
         }
         return &constant;
+    }
+
+    const Type*
+    Program::getFunction (Symbol* lambda)
+    {
+        Type type{TypeKind::Function, lambda->name};
+        type.symbol = lambda;
+        return getType (type);
+    }
+
+    std::string_view
+    Program::keepName (std::string name)
+    {
+        m_names.push_back (std::move (name));
+        return m_names.back ();
     }
 
     const Type*

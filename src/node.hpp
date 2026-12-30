@@ -34,7 +34,7 @@ namespace levain
     X (Annotation) X (Template) X (Enum) X (EnumValue) X (Switch) X (Case) X (Default)                                                                  \
     X (Parameters) X (Parameter) X (Result)                                            \
     X (Contracts) X (Requires) X (Ensures) X (FailsOnly) X (Never) X (Invariants) X (Invariant)    \
-    X (TypeName) X (SliceType) X (OptionalType) X (ReferenceType)                                  \
+    X (TypeName) X (FunctionType) X (SliceType) X (OptionalType) X (ReferenceType)                                  \
     X (Block) X (Let) X (Assign) X (CallStatement) X (Return) X (Fail) X (Break)           \
     X (Continue)                                                                                   \
     X (If) X (For) X (Count) X (While) X (Try) X (Catch) X (Finally)                               \
