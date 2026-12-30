@@ -43,5 +43,17 @@ A debug build of a module compiles only what is different since the last one. ``
 - Several files are compiled at once.
 - Objects that nobody used for a day go away, but for the last few of each file.
 
+Proofs are kept too, for every command and both kinds of builds, in ``build/levain.db``:
+
+- The questions about the functions of a class are asked again only if they are different. That is so if
+  one of these functions changes, or the contract of a function that they call, or the fields of a class that
+  they use. A comment proves nothing again, and neither does a change back to what was there before.
+- Another version of Z3 proves everything again.
+- What cannot be proved is kept as well, so the same mistake is reported at once.
+- Each question has a limit of steps and not of time, so a slow computer proves the same as a fast one.
+- Proofs that nobody used for 30 days go away.
+
+A program that is a single file keeps nothing.
+
 A release build is one C++ file, so that any function can become a part of its caller. So is a program
 that is a single file.

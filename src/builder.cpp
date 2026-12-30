@@ -622,6 +622,23 @@ namespace levain
     }
 
     int
+    readCommand (const std::string& command, std::string& output)
+    {
+        FILE* pipe = popen (command.c_str (), "r");
+        if (pipe == nullptr)
+        {
+            throw std::runtime_error ("cannot start another program");
+        }
+        char buffer[4096];
+        std::size_t count = 0;
+        while ((count = std::fread (buffer, 1, sizeof (buffer), pipe)) > 0)
+        {
+            output.append (buffer, count);
+        }
+        return pclose (pipe);
+    }
+
+    int
     runCommand (const std::string& command)
     {
         int status = std::system (command.c_str ());

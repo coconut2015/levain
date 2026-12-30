@@ -83,13 +83,19 @@ namespace levain
         Maximum, // all of it, also the largest length of a T[max]
     };
 
+    /** Keeps symbols in the order in which they were made, so not by their places in memory. */
+    struct ByOrder
+    {
+        bool operator() (const Symbol* left, const Symbol* right) const;
+    };
+
     /** What is changed of a variable. */
     struct Change
     {
         bool isWhole = false;            // any part of it
         Extent extent = Extent::Elements; // of an array
         /** Only these, of an object, and how much of them if they are arrays. */
-        std::map<const Symbol*, Extent> fields;
+        std::map<const Symbol*, Extent, ByOrder> fields;
 
         /** Returns whether there was something new in it. */
         bool add (const Change& other);
@@ -104,9 +110,10 @@ namespace levain
     /** What a caller has to know about a function besides its contract. */
     struct Facts
     {
-        std::map<const Symbol*, Change> changes; // by parameter
-        std::map<const Symbol*, Change> changesBeforeError;
-        std::map<const Symbol*, Change> handedOut; // what others can change through the result
+        std::map<const Symbol*, Change, ByOrder> changes; // by parameter
+        std::map<const Symbol*, Change, ByOrder> changesBeforeError;
+        std::map<const Symbol*, Change, ByOrder>
+            handedOut;                         // what others can change through the result
         std::set<const Symbol*> resultOrigins; // the parameters whose memory the result can use
         bool looksAround = false; // its result depends on more than its arguments
         bool mayNotEnd = false;
@@ -122,6 +129,7 @@ namespace levain
     struct Symbol
     {
         SymbolKind kind;
+        std::size_t order = 0; // how many symbols were made before it
         std::string name; // with the class in front, as in Account.withdraw
         Node* node = nullptr;
         Symbol* owner = nullptr; // the class of a function or a constant
@@ -461,13 +469,29 @@ namespace levain
      */
     void checkPublic (Program& program);
 
+    /** Answers of the solver from before. */
+    class KeptProofs
+    {
+    public:
+        virtual ~KeptProofs () = default;
+
+        /** The answer to a question with this hash, if it is known. */
+        virtual std::optional<std::string> findProof (const std::string& question) = 0;
+    };
+
     /**
      * Proves that checks can never fail, so that the program does not have to make them.
      *
      * @param   solver
      *          the command that starts Z3
+     * @param   version
+     *          what Z3 says about itself, since another version can have other answers
+     * @param   kept
+     *          answers from before, or nullptr
+     * @return  the new answers, by a hash of everything that Z3 was asked
      */
-    void prove (Program& program, const std::string& solver);
+    std::map<std::string, std::string> prove (Program& program, const std::string& solver,
+                                              const std::string& version, KeptProofs* kept);
 
     /**
      * Writes a program without mistakes as C++.

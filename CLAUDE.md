@@ -17,11 +17,11 @@ is now. This file has what they do not: the rules for changes, and where the lan
 | `src/facts.cpp` | What callers know about a function besides its contract. Nothing after it looks into the body of a called function. |
 | `src/reference_checker.cpp` | Nothing changes or goes away while another name still refers to it |
 | `src/borrow_finder.cpp` | Which names for texts do not have to count them |
-| `src/prover.cpp` | Turns checks into questions for Z3 |
+| `src/prover.cpp` | Turns checks into questions for Z3, a script for each class |
 | `src/emitter.cpp` | Writes C++, as one file or as one for each few files of a module |
 | `src/builder.cpp` | Runs the C++ compiler, and keeps the objects of modules by their hashes |
 | `src/test_runner.cpp` | Runs the tests, several at once, and writes what comes out |
-| `src/database.cpp` | What `levain query` knows, in SQLite, and its answers |
+| `src/database.cpp` | What `levain query` knows, in SQLite, and its answers. Also the kept proofs |
 | `src/coverage.cpp` | What the tests reach. The emitter chooses the places. |
 | `runtime/levain_runtime.hpp` | What the generated C++ needs, on CookMem |
 | `runtime/levain_float.hpp` | `float16` and `bfloat16`, also for the literals in the compiler |
@@ -70,7 +70,8 @@ single objects with counted references, and `?:`, bit operations, `enum`, `switc
 Singletons are done too, but for closing them, which comes with `Closeable`, and so are `float16` and `bfloat16`.
 So are modules with `import`, `public` and dependencies with `path`,
 tests with `@test`, `check` and `levain test`, also with coverage, debug builds that compile only what changed,
-and the database with `levain query`. Next are kept proofs, the next step of `design/modules.md`.
+the database with `levain query`, and kept proofs. Next are dependencies from Git, the next step of
+`design/modules.md`.
 
 After them:
 

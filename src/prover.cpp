@@ -13,11 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include "builder.hpp"
+#include "facts.hpp"
+#include "hash.hpp"
 #include "program.hpp"
 
-#include "facts.hpp"
-
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -25,8 +28,11 @@
 #include <memory>
 #include <sstream>
 #include <stdexcept>
+#include <string_view>
+#include <thread>
 #include <tuple>
 #include <unistd.h>
+#include <unordered_map>
 
 namespace levain
 {
@@ -37,7 +43,7 @@ namespace levain
         {
         };
 
-        typedef std::map<const Symbol*, std::string> Environment;
+        typedef std::map<const Symbol*, std::string, ByOrder> Environment;
 
         /** What is known at a place in a function. */
         struct State
@@ -63,6 +69,26 @@ namespace levain
         };
 
         /**
+         * Everything that is asked about the functions of a class, which says nothing about other
+         * classes. One for each function would be better still, but to start again takes the solver
+         * longer than most functions do.
+         */
+        struct Script
+        {
+            std::size_t firstQuestion;
+            std::size_t questionCount;
+            std::string text;
+            std::string key;    // a hash of the text and the version of the solver
+            std::string answer; // a line for each question
+        };
+
+        // so many steps for a question, and not a time, since computers differ. That is about 2
+        // seconds, and what can be proved usually takes less than a tenth of it.
+        constexpr const char* LIMIT = "(set-option :rlimit 3000000)\n";
+        // some steps of the solver take long, so this ends what would go on forever
+        constexpr int LONGEST_SECONDS = 60;
+
+        /**
          * Proves that checks cannot fail.
          *
          * It goes through each function once and keeps what every variable is, as a term of the
@@ -80,30 +106,40 @@ namespace levain
         class Prover
         {
         public:
-            Prover (Program& program, const std::string& solver)
+            Prover (Program& program, const std::string& solver, const std::string& version,
+                    KeptProofs* kept)
                 : m_program (program)
                 , m_solver (solver)
+                , m_version (version)
+                , m_kept (kept)
             {
             }
 
-            void
+            /** Returns the new answers. */
+            std::map<std::string, std::string>
             prove ()
             {
-                declareTypes ();
+                describeTypes ();
                 for (Symbol* constant : m_program.constants)
                 {
                     m_function = nullptr;
                     m_state = State ();
+                    startFunction (constant);
                     evaluateOrGiveUp (constant->node->lastChild);
+                    finishFunction ();
                 }
                 for (Symbol* function : m_program.functions)
                 {
+                    startFunction (function);
                     proveFunction (function);
+                    finishFunction ();
                 }
-                ask ();
+                finishScript ();
+                std::map<std::string, std::string> answers = ask ();
                 markProved ();
                 findFaults ();
                 checkNeverFaults ();
+                return answers;
             }
 
         private:
@@ -117,8 +153,15 @@ namespace levain
 
             Program& m_program;
             std::string m_solver;
-            std::string m_types;
-            std::string m_declarations;
+            std::string m_version;
+            KeptProofs* m_kept;
+            std::vector<Script> m_scripts;
+            const Symbol* m_class = nullptr; // which the current script is about
+            std::string m_script;
+            std::size_t m_firstQuestion = 0;    // of the script
+            std::size_t m_writtenQuestions = 0; // of all scripts
+            std::string m_types;                // of the current function
+            std::string m_declarations;         // the same
             std::vector<Question> m_questions;
             std::map<const Node*, std::vector<std::size_t>> m_checks; // the questions of each node
             std::set<const Node*> m_unclear; // nodes with a check that cannot even be asked
@@ -137,7 +180,7 @@ namespace levain
             Environment m_entry; // the values at the start of the function
             std::vector<Loop> m_loops;
             std::vector<const Node*> m_cleanups; // the finally blocks around this place
-            std::map<const Symbol*, std::string> m_visited; // how far the loops over slices are
+            Environment m_visited;               // how far the loops over slices are
             std::string m_result;
             bool m_isQuiet = false; // no questions: the check belongs to another place
             bool m_isBound = false; // inside a quantifier, where terms cannot get names
@@ -312,53 +355,134 @@ namespace levain
                 return term;
             }
 
-            void
-            declareTypes ()
+            /** Something that the solver has to know, if a function uses it. */
+            struct Declaration
             {
-                m_types = "(declare-sort Str 0)\n"
-                          "(declare-sort F16 0)\n"
-                          "(declare-sort B16 0)\n"
-                          "(declare-sort F32 0)\n"
-                          "(declare-sort F64 0)\n"
+                std::string name; // only of a class
+                std::string sorts;
+                std::string body; // of a class, and what else it needs is found in it
+                std::string functions;
+            };
+
+            std::vector<Declaration> m_known;                          // classes come last
+            std::unordered_map<std::string, std::size_t> m_knownNames; // by all that means it
+
+            void
+            addKnown (const std::string& sorts, std::initializer_list<const char*> names)
+            {
+                for (const char* name : names)
+                {
+                    m_knownNames[name] = m_known.size ();
+                }
+                m_known.push_back (Declaration{"", sorts, "", ""});
+            }
+
+            void
+            describeTypes ()
+            {
+                addKnown ("(declare-sort F16 0)\n", {"F16"});
+                addKnown ("(declare-sort B16 0)\n", {"B16"});
+                addKnown ("(declare-sort F32 0)\n", {"F32"});
+                addKnown ("(declare-sort F64 0)\n", {"F64"});
+                addKnown ("(declare-sort Str 0)\n"
                           "(declare-fun length (Str) Int)\n"
-                          "(declare-fun join (Str Str) Str)\n"
-                          "(declare-datatypes ((Slice 1)) ((par (T) "
-                          "((slice (data (Array Int T)) (len Int) (cap Int))))))\n"
-                          "(declare-datatypes ((Opt 1)) ((par (T) ((missing) (some (val T))))))\n"
-                          "(define-fun quotient ((a Int) (b Int)) Int "
+                          "(declare-fun join (Str Str) Str)\n",
+                          {"Str", "length", "join"});
+                addKnown ("(declare-datatypes ((Slice 1)) ((par (T) "
+                          "((slice (data (Array Int T)) (len Int) (cap Int))))))\n",
+                          {"Slice", "slice", "data", "len", "cap"});
+                addKnown ("(declare-datatypes ((Opt 1)) ((par (T) ((missing) (some (val T))))))\n",
+                          {"Opt", "missing", "some", "val"});
+                addKnown ("(define-fun quotient ((a Int) (b Int)) Int "
                           "(ite (>= a 0) (div a b) (- (div (- a) b))))\n"
                           "(define-fun remainder ((a Int) (b Int)) Int "
-                          "(- a (* b (quotient a b))))\n";
-                // all at once, since structs can refer to each other through slices
-                if (m_program.classes.empty ())
-                {
-                    return;
-                }
-                std::string names;
-                std::string bodies;
-                std::string boxes;
+                          "(- a (* b (quotient a b))))\n",
+                          {"quotient", "remainder"});
                 for (const Symbol* symbol : m_program.classes)
                 {
-                    names += "(S_" + getId (symbol->name) + " 0) ";
+                    Declaration known;
+                    std::string id = getId (symbol->name);
+                    known.name = "(S_" + id + " 0) ";
+                    m_knownNames["S_" + id] = m_known.size ();
+                    m_knownNames["make_" + id] = m_known.size ();
                     if (isBoxed (symbol->type))
                     {
                         const Type* optional = m_program.getOptional (symbol->type);
                         for (const Type* element : {symbol->type, optional})
                         {
-                            m_types += "(declare-sort " + sortOfElement (element) + " 0)\n";
-                            boxes += "(declare-fun |open " + element->name + "| (" +
-                                     sortOfElement (element) + ") " + sortOf (element) + ")\n";
+                            std::string sort = sortOfElement (element);
+                            std::string open = "|open " + element->name + "|";
+                            known.sorts += "(declare-sort " + sort + " 0)\n";
+                            known.functions += "(declare-fun " + open + " (" + sort + ") " +
+                                               sortOf (element) + ")\n";
+                            m_knownNames[sort] = m_known.size ();
+                            m_knownNames[open] = m_known.size ();
                         }
                     }
-                    bodies += "((make_" + getId (symbol->name);
+                    known.body = "((make_" + id;
                     for (const Symbol* field : symbol->fields)
                     {
-                        bodies += " (" + fieldOf (symbol, field->name) + " " +
-                                  sortOf (field->type) + ")";
+                        std::string name = fieldOf (symbol, field->name);
+                        known.body += " (" + name + " " + sortOf (field->type) + ")";
+                        m_knownNames[name] = m_known.size ();
                     }
-                    bodies += ")) ";
+                    known.body += ")) ";
+                    m_known.push_back (known);
                 }
-                m_types += "(declare-datatypes (" + names + ") (" + bodies + "))\n" + boxes;
+            }
+
+            /** Adds what a text for the solver speaks of, also through the fields of classes. */
+            void
+            addNeeded (std::string_view text, std::set<std::size_t>& needed) const
+            {
+                constexpr std::string_view ENDS = " ()\n";
+                for (std::size_t i = 0; i < text.size ();)
+                {
+                    if (ENDS.find (text[i]) != std::string_view::npos)
+                    {
+                        ++i;
+                        continue;
+                    }
+                    std::size_t end =
+                        text[i] == '|' ? text.find ('|', i + 1) + 1 : text.find_first_of (ENDS, i);
+                    end = std::min (end, text.size ());
+                    auto found = m_knownNames.find (std::string (text.substr (i, end - i)));
+                    if (found != m_knownNames.end () && needed.insert (found->second).second)
+                    {
+                        const Declaration& known = m_known[found->second];
+                        addNeeded (known.body, needed);
+                        addNeeded (known.functions, needed);
+                    }
+                    i = end;
+                }
+            }
+
+            /**
+             * Only what the text needs, so that other classes can change without another proof. It
+             * also saves time, since the solver reads this again for each function.
+             */
+            std::string
+            declareTypes (std::string_view text) const
+            {
+                std::set<std::size_t> needed;
+                addNeeded (text, needed);
+                std::string sorts;
+                std::string names;
+                std::string bodies;
+                std::string functions;
+                for (std::size_t i : needed)
+                {
+                    const Declaration& known = m_known[i];
+                    sorts += known.sorts;
+                    names += known.name;
+                    bodies += known.body;
+                    functions += known.functions;
+                }
+                // all classes at once, since they can refer to each other through slices
+                return sorts +
+                       (names.empty () ? ""
+                                       : "(declare-datatypes (" + names + ") (" + bodies + "))\n") +
+                       functions;
             }
 
             static std::string
@@ -2631,100 +2755,302 @@ namespace levain
             };
 
             void
+            startFunction (const Symbol* symbol)
+            {
+                if (symbol->owner != m_class)
+                {
+                    finishScript ();
+                    m_class = symbol->owner;
+                }
+            }
+
+            /** Writes what is asked about the current function, and forgets it for the next one. */
+            void
+            finishFunction ()
+            {
+                if (m_questions.size () > m_writtenQuestions)
+                {
+                    m_script += "(push)\n" + m_types + m_declarations;
+                    if (m_literals.size () > 1)
+                    {
+                        m_script += "(assert (distinct";
+                        for (const auto& literal : m_literals)
+                        {
+                            m_script += " " + literal.second;
+                        }
+                        m_script += "))\n";
+                    }
+                    for (; m_writtenQuestions < m_questions.size (); ++m_writtenQuestions)
+                    {
+                        writeQuestion (m_questions[m_writtenQuestions]);
+                    }
+                    m_script += "(pop)\n";
+                }
+                m_types.clear ();
+                m_declarations.clear ();
+                m_literals.clear ();
+                m_declared.clear ();
+                m_unique = 0;
+            }
+
+            void
+            writeQuestion (Question& question)
+            {
+                m_script += "(echo \"@\")\n(push)\n";
+                for (const std::string& fact : question.facts)
+                {
+                    m_script += "(assert " + fact + ")\n";
+                }
+                m_script += "(assert (not " + question.goal + "))\n(check-sat)\n";
+                for (const auto& [name, term] : question.watched)
+                {
+                    m_script += "(echo \"= " + name + "\")\n(eval " + term + " :completion true)\n";
+                }
+                m_script += "(pop)\n";
+                question = Question{question.node, {}, "", {}};
+            }
+
+            void
+            finishScript ()
+            {
+                if (!m_script.empty ())
+                {
+                    std::string text = LIMIT + declareTypes (m_script) + m_script;
+                    m_scripts.push_back (Script{m_firstQuestion,
+                                                m_writtenQuestions - m_firstQuestion, text,
+                                                getHash (m_version + '\n' + text), ""});
+                }
+                m_script.clear ();
+                m_firstQuestion = m_writtenQuestions;
+            }
+
+            /** Finds the answers to all questions, and returns those that were not known before. */
+            std::map<std::string, std::string>
             ask ()
             {
                 m_answers.assign (m_questions.size (), Answer ());
-                if (m_questions.empty ())
+                if (const char* path = std::getenv ("LEVAIN_KEEP_SMT"))
                 {
-                    return;
+                    std::ofstream out (path);
+                    for (const Script& script : m_scripts)
+                    {
+                        out << "(reset)\n" << script.text;
+                    }
                 }
-                TemporaryFile file;
+                std::map<std::string, std::vector<Script*>> unknown; // the same can be asked twice
+                std::vector<Script*> asked;
+                for (Script& script : m_scripts)
                 {
-                    std::ofstream out (file.path);
-                    out << "(set-option :timeout 2000)\n" << m_types << m_declarations;
-                    std::vector<std::string> names;
-                    for (const auto& literal : m_literals)
+                    std::optional<std::string> answer =
+                        m_kept == nullptr ? std::nullopt : m_kept->findProof (script.key);
+                    if (answer && takeAnswer (script, *answer))
                     {
-                        names.push_back (literal.second);
+                        continue;
                     }
-                    if (names.size () > 1)
+                    std::vector<Script*>& same = unknown[script.key];
+                    if (same.empty ())
                     {
-                        out << "(assert (distinct";
-                        for (const std::string& name : names)
-                        {
-                            out << ' ' << name;
-                        }
-                        out << "))\n";
+                        asked.push_back (&script);
                     }
-                    for (std::size_t i = 0; i < m_questions.size (); ++i)
+                    same.push_back (&script);
+                }
+                std::map<std::string, std::string> answers;
+                for (const Script* script : askSolvers (asked))
+                {
+                    answers.emplace (script->key, script->answer);
+                }
+                for (const Script* script : asked)
+                {
+                    for (const Script* same : unknown[script->key])
                     {
-                        const Question& question = m_questions[i];
-                        out << "(echo \"@" << i << "\")\n(push)\n";
-                        for (const std::string& fact : question.facts)
+                        takeAnswer (*same, script->answer);
+                    }
+                }
+                return answers;
+            }
+
+            /** Returns whether it is an answer to these questions. A file can be damaged. */
+            bool
+            takeAnswer (const Script& script, const std::string& answer)
+            {
+                std::istringstream lines (answer);
+                std::string line;
+                std::vector<Answer> answers;
+                while (std::getline (lines, line))
+                {
+                    if (line == "proved")
+                    {
+                        answers.push_back (Answer{true, ""});
+                    }
+                    else if (line.compare (0, 9, "unproved ") == 0)
+                    {
+                        answers.push_back (Answer{false, line.substr (9)});
+                    }
+                    else
+                    {
+                        return false;
+                    }
+                }
+                if (answers.size () != script.questionCount)
+                {
+                    return false;
+                }
+                std::copy (answers.begin (), answers.end (),
+                           m_answers.begin () + std::ptrdiff_t (script.firstQuestion));
+                return true;
+            }
+
+            /**
+             * Asks several solvers at once.
+             *
+             * @return  those whose answers are the same each time
+             */
+            std::vector<const Script*>
+            askSolvers (const std::vector<Script*>& scripts)
+            {
+                // to start one takes as long as many questions
+                static const std::size_t ENOUGH = 100000;
+                std::size_t size = 0;
+                for (const Script* script : scripts)
+                {
+                    size += script->text.size ();
+                }
+                std::size_t limit = std::max (1u, std::thread::hardware_concurrency ());
+                // more parts than processors, since these can differ in speed
+                std::size_t share = std::max (ENOUGH, size / (limit * 3) + 1);
+                std::vector<std::vector<Script*>> parts;
+                std::size_t used = share;
+                for (Script* script : scripts)
+                {
+                    if (used >= share)
+                    {
+                        parts.emplace_back ();
+                        used = 0;
+                    }
+                    parts.back ().push_back (script);
+                    used += script->text.size ();
+                }
+                std::vector<std::string> outputs (parts.size ());
+                std::vector<std::string> mistakes (parts.size ());
+                std::vector<char> isRepeatable (parts.size ());
+                std::atomic<std::size_t> next = 0;
+                auto work = [&] ()
+                {
+                    for (std::size_t i = next++; i < parts.size (); i = next++)
+                    {
+                        try
                         {
-                            out << "(assert " << fact << ")\n";
+                            auto start = std::chrono::steady_clock::now ();
+                            outputs[i] = runSolver (parts[i]);
+                            isRepeatable[i] = std::chrono::steady_clock::now () - start <
+                                              std::chrono::seconds (LONGEST_SECONDS);
                         }
-                        out << "(assert (not " << question.goal << "))\n(check-sat)\n";
-                        for (const auto& [name, term] : question.watched)
+                        catch (const std::exception& error)
                         {
-                            out << "(echo \"= " << name << "\")\n(eval " << term
-                                << " :completion true)\n";
+                            mistakes[i] = error.what ();
                         }
-                        out << "(pop)\n";
+                    }
+                };
+                std::vector<std::thread> threads;
+                for (std::size_t i = 1; i < std::min (limit, parts.size ()); ++i)
+                {
+                    threads.emplace_back (work);
+                }
+                work ();
+                for (std::thread& thread : threads)
+                {
+                    thread.join ();
+                }
+                std::vector<const Script*> result;
+                for (std::size_t i = 0; i < parts.size (); ++i)
+                {
+                    if (!mistakes[i].empty ())
+                    {
+                        throw std::runtime_error (mistakes[i]);
+                    }
+                    readAnswers (outputs[i], parts[i]);
+                    if (isRepeatable[i] != 0)
+                    {
+                        result.insert (result.end (), parts[i].begin (), parts[i].end ());
+                    }
+                }
+                return result;
+            }
+
+            std::string
+            runSolver (const std::vector<Script*>& scripts) const
+            {
+                TemporaryFile questions;
+                {
+                    std::ofstream out (questions.path);
+                    for (const Script* script : scripts)
+                    {
+                        // nothing is left of the class before it, which could change an answer
+                        out << "(reset)\n(set-option :timeout " << LONGEST_SECONDS * 1000
+                            << ")\n(echo \"#\")\n"
+                            << script->text;
                     }
                     if (!out.flush ())
                     {
                         throw std::runtime_error ("cannot write a temporary file");
                     }
                 }
-                if (std::getenv ("LEVAIN_KEEP_SMT") != nullptr)
-                {
-                    std::ifstream in (file.path);
-                    std::ofstream (std::getenv ("LEVAIN_KEEP_SMT")) << in.rdbuf ();
-                }
-                std::string command = m_solver + " -smt2 '" + file.path + "' 2>&1";
-                FILE* pipe = popen (command.c_str (), "r");
-                if (pipe == nullptr)
-                {
-                    throw std::runtime_error ("cannot start the solver");
-                }
+                // it fails if any model is missing, so only what it writes tells whether it worked
                 std::string output;
-                char buffer[4096];
-                std::size_t count = 0;
-                while ((count = std::fread (buffer, 1, sizeof (buffer), pipe)) > 0)
-                {
-                    output.append (buffer, count);
-                }
-                pclose (pipe);
-                readAnswers (output);
+                readCommand (m_solver + " -smt2 " + quote (questions.path) + " 2>&1", output);
+                return output;
             }
 
-            void
-            readAnswers (const std::string& output)
+            static void
+            readAnswers (const std::string& output, const std::vector<Script*>& scripts)
             {
                 std::istringstream lines (output);
                 std::string line;
-                std::size_t current = m_answers.size ();
+                std::size_t script = 0; // counts from 1
+                std::vector<Answer> answers;
                 std::string name;
                 bool isExample = false;
-                std::size_t seen = 0;
+                auto finish = [&] ()
+                {
+                    if (script == 0)
+                    {
+                        return;
+                    }
+                    if (script > scripts.size () ||
+                        answers.size () != scripts[script - 1]->questionCount)
+                    {
+                        throw std::runtime_error ("the solver did not answer all questions; its "
+                                                  "last words were: " +
+                                                  line);
+                    }
+                    for (const Answer& answer : answers)
+                    {
+                        scripts[script - 1]->answer +=
+                            answer.isProved ? "proved\n" : "unproved " + answer.example + "\n";
+                    }
+                    answers.clear ();
+                };
                 while (std::getline (lines, line))
                 {
-                    if (line[0] == '@')
+                    if (line == "#")
                     {
-                        current = std::stoul (line.substr (1));
+                        finish ();
+                        ++script;
+                    }
+                    else if (line == "@")
+                    {
+                        answers.emplace_back ();
                         name.clear ();
                         isExample = false;
-                        ++seen;
                     }
-                    else if (current == m_answers.size ())
+                    else if (answers.empty ())
                     {
                         throw std::runtime_error ("the solver does not understand the program: " +
                                                   line);
                     }
                     else if (line == "unsat")
                     {
-                        m_answers[current].isProved = true;
+                        answers.back ().isProved = true;
                     }
                     else if (line == "sat")
                     {
@@ -2741,16 +3067,17 @@ namespace levain
                         {
                             value = "-" + value.substr (3, value.size () - 4);
                         }
-                        std::string& example = m_answers[current].example;
+                        std::string& example = answers.back ().example;
                         example += (example.empty () ? "" : ", ") + name + " = " + value;
                     }
-                    else if (line.compare (0, 6, "(error") == 0 && !m_answers[current].isProved &&
+                    else if (line.compare (0, 6, "(error") == 0 &&
                              line.find ("model is not available") == std::string::npos)
                     {
                         throw std::runtime_error ("the solver reports a mistake: " + line);
                     }
                 }
-                if (seen != m_questions.size ())
+                finish ();
+                if (script != scripts.size ())
                 {
                     throw std::runtime_error ("the solver did not answer all questions; its last "
                                               "words were: " + line);
@@ -3209,9 +3536,10 @@ namespace levain
         };
     }
 
-    void
-    prove (Program& program, const std::string& solver)
+    std::map<std::string, std::string>
+    prove (Program& program, const std::string& solver, const std::string& version,
+           KeptProofs* kept)
     {
-        Prover (program, solver).prove ();
+        return Prover (program, solver, version, kept).prove ();
     }
 }

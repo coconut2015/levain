@@ -54,7 +54,7 @@ namespace levain
      * What is known about a program, so that a question needs no reading of its files. It is only a
      * cache: without the file, the next check makes it again.
      */
-    class Database
+    class Database : public KeptProofs
     {
     public:
         /**
@@ -89,6 +89,11 @@ namespace levain
         std::string update (const Program& program, const std::vector<ModuleEntry>& modules,
                             const std::string& stamp, bool hasProofs);
 
+        std::optional<std::string> findProof (const std::string& question) override;
+
+        /** Keeps new answers of the solver, and removes those that nobody used for long. */
+        void keepProofs (const std::map<std::string, std::string>& answers);
+
         struct Answer
         {
             bool isCurrent = false; // otherwise there is no answer
@@ -119,6 +124,11 @@ namespace levain
         };
 
         std::unique_ptr<sqlite3, Closer> m_database;
+        bool m_isReadOnly;
+        std::vector<std::string> m_usedProofs; // for the first time today
+
+        bool hasTables () const;
+        void makeTables ();
 
         std::int64_t getPragma (const std::string& name) const;
         bool find (std::ostream& out, std::ostream& errors, const Question& question,

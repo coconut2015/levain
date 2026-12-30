@@ -108,10 +108,25 @@ Levain is compiled to C++, and nothing should cost more than it does there.
 Code as a database
 ------------------
 
-*Planned:* the compiler keeps what it knows about a program in a database: each
-class and function with its place in the source, its contract, who calls it, which
-errors it can raise and what is not proved. AI asks it with ``levain query`` and gets
-the exact place, in place of searching through text:
+AI can already search through source code, and finds texts, names and comments that way.
+What it cannot find by searching is what somebody has to work out first, by reading and
+combining many places. That is invaluable, and it is what code as a database strives to
+provide. The compiler works it out anyway:
+
+- **contracts that are proved**, and which checks are not proved,
+- **call graphs**: who calls a function, also through others,
+- **uses**: who reads, changes, makes or only names something, and on which line,
+- **errors**: which ones a function can raise, and the way each one takes,
+- **facts** that nobody wrote down: what a function changes, whether it allocates, whether
+  it can stop with a fault, and which singletons it uses,
+- **each** ``switch`` **over an enum**, and what it does with each value,
+- **impact**: what a change of a contract touches.
+
+*Planned:* which tests reach a function, and whether each call is proved to keep what is
+required.
+
+All of this is in a database next to the program, which is always up to date and which
+nobody has to maintain. AI asks it with ``levain query`` and gets the exact place:
 
 .. code-block:: text
 

@@ -34,6 +34,14 @@ namespace levain
     /** The file that levain itself is. */
     std::filesystem::path getExecutable ();
 
+    /**
+     * Runs a command and reads what it writes. Several threads can do that at once, unlike with
+     * runCommand (), which waits for others on some systems.
+     *
+     * @return  0 if it succeeded
+     */
+    int readCommand (const std::string& command, std::string& output);
+
     /** Runs a command of the shell. Returns its exit code, or 128 and the signal that ended it. */
     int runCommand (const std::string& command);
 
