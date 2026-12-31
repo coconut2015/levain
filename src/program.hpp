@@ -674,6 +674,9 @@ namespace levain
     /** Whether a value is passed on and named by a reference in C++, if it has a place. */
     bool isLarge (const Type* type);
 
+    /** Whether a call can replace a text that is passed to it, where that comes from. */
+    bool canReplaceTexts (const Symbol* function);
+
     /** Whether a new variable is only a reference in C++, so it counts nothing. */
     bool isReferenceInCpp (const Node* let);
 

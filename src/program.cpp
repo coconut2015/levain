@@ -994,6 +994,18 @@ namespace levain
     }
 
     bool
+    canReplaceTexts (const Symbol* function)
+    {
+        return function->changesSingletons ||
+               std::any_of (function->parameters.begin (), function->parameters.end (),
+                            [] (const Symbol* parameter)
+                            {
+                                return (parameter->isMutable && holdsPointers (parameter->type)) ||
+                                       holdsMutableReferences (parameter->type);
+                            });
+    }
+
+    bool
     isReferenceInCpp (const Node* let)
     {
         const Symbol* symbol = let->symbol;

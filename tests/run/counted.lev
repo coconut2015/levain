@@ -204,7 +204,40 @@ class Shop
         return text == null ? 0 : 1
     }
 
-    // and this does not
+    // through a new object that only refers to something
+    const int64 through () const
+    {
+        const String name = Shop.firstOf (Elements<Item> (values: this.items, index: 0))
+        return name.byteLength
+    }
+
+    static const String firstOf (const Elements<Item> elements)
+    {
+        return elements.values[0].name
+    }
+
+    const int64 parted () const
+    {
+        String[] all = []
+        all.appendAll (this.tags[0].slice (from: 0, to: 1))
+        return all.length
+    }
+
+    // and these do not
+    const int64 numbersOnly () const
+    {
+        int64[] all = []
+        all.appendAll (this.numbers)
+        int64 steps = 0
+        Shop.step (steps: &steps, text: this.title)
+        return all.length + steps
+    }
+
+    static void step (int64 steps, const String text)
+    {
+        steps += text.byteLength
+    }
+
     void fail () const
     {
         throw NoItemException (message: "none")
@@ -267,6 +300,7 @@ class Main
         shop.show ()
         shop.double ()
         print (shop.first (), shop.again (), shop.last (), shop.choose (true), shop.names (), shop.list (), shop.optional ())
+        print (shop.through (), shop.parted (), shop.numbersOnly ())
         try
         {
             try shop.fail ()

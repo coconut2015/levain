@@ -77,6 +77,27 @@ Shop.optional
 Shop.lengthOf
     changes nothing
     is known in its module to be: return text == null ? 0 : 1
+Shop.through
+    changes nothing
+    counts texts or arrays of this
+    can stop with an error: line 216, not proved: there is such an element
+Shop.firstOf
+    changes nothing
+    counts texts or arrays of elements
+    result refers to elements
+    can stop with an error: line 216, not proved: there is such an element
+Shop.parted
+    changes nothing
+    counts texts or arrays of this
+    allocates memory
+    can stop with an error: line 222, not proved: there are such elements
+Shop.numbersOnly
+    changes nothing
+    allocates memory
+    can stop with an error: line 238, not proved: the result of '+' fits into int64
+Shop.step
+    changes steps
+    can stop with an error: line 238, not proved: the result of '+' fits into int64
 Shop.fail
     changes nothing
     can throw NoItemException, after changing nothing

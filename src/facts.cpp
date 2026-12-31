@@ -529,9 +529,16 @@ namespace levain
                 if (value != nullptr && value->type != nullptr && holdsPointers (value->type) &&
                     !isNew (value))
                 {
-                    Symbols more = originsOfPlace (value);
-                    counted.insert (more.begin (), more.end ());
+                    countInside (value);
                 }
+            }
+
+            /** Something that a value refers to is counted, also if the value itself is new. */
+            void
+            countInside (const Node* value)
+            {
+                Symbols more = originsOfPlace (value);
+                counted.insert (more.begin (), more.end ());
             }
 
             void
@@ -653,7 +660,14 @@ namespace levain
                 {
                     const std::string& name = node->symbol->name;
                     bool isMoving = name == "swap" || name == "reverse";
-                    countAll (values->next);
+                    if (name != "appendAll")
+                    {
+                        countAll (values->next);
+                    }
+                    else if (holdsPointers (values->type->element))
+                    {
+                        countInside (valueOf (values->next)); // each element is copied
+                    }
                     if (!isMoving && (name != "fill" || holdsPointers (values->type->element)))
                     {
                         refill (values);
@@ -680,7 +694,11 @@ namespace levain
                 }
                 for (const Symbol* field : structure->fields)
                 {
-                    if (!field->isReference || isCounted)
+                    if (isCounted)
+                    {
+                        countInside (valueOf (argument));
+                    }
+                    else if (!field->isReference)
                     {
                         count (valueOf (argument));
                     }
@@ -691,19 +709,17 @@ namespace levain
             void
             findInArguments (const Symbol* called, const Node* argument)
             {
-                bool canChange = called->changesSingletons;
-                for (const Symbol* parameter : called->parameters)
-                {
-                    canChange = canChange || parameter->isMutable ||
-                                holdsMutableReferences (parameter->type);
-                }
+                bool canChange = canReplaceTexts (called);
                 for (const Symbol* parameter : called->parameters)
                 {
                     const Node* value = valueOf (argument);
                     // a text is counted if the function could replace it where it comes from, and
                     // so is what becomes a 'T?' only here
-                    if (called->facts.counted.count (parameter) != 0 ||
-                        (canChange && isPlain (parameter->type)) || value->type != parameter->type)
+                    if (called->facts.counted.count (parameter) != 0)
+                    {
+                        countInside (value);
+                    }
+                    if ((canChange && isPlain (parameter->type)) || value->type != parameter->type)
                     {
                         count (value);
                     }

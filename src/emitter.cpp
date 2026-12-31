@@ -2686,13 +2686,7 @@ namespace levain
                 const std::vector<Symbol*>& parameters =
                     symbol->kind == SymbolKind::Class ? symbol->fields : symbol->parameters;
                 std::vector<std::size_t> elements; // that the function changes
-                bool canChange = symbol->changesSingletons;
-                for (const Symbol* parameter : parameters)
-                {
-                    canChange = canChange ||
-                                (parameter->isMutable && holdsPointers (parameter->type)) ||
-                                holdsMutableReferences (parameter->type);
-                }
+                bool canChange = symbol->kind == SymbolKind::Function && canReplaceTexts (symbol);
                 const Node* child = first;
                 for (const Symbol* parameter : parameters)
                 {
