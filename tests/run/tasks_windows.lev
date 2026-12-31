@@ -1,0 +1,29 @@
+import system:Task
+
+// a file with the line endings of Windows
+class Main
+{
+    static const int64 one ()
+    {
+        return 1
+    }
+
+    static void main ()
+    {
+        const int64 tasks = 1
+        const int64 start = 2
+        print (tasks, start)
+        print (Main.tasks (3))
+        tasks
+        {
+            const Task<int64> t = start Main.one ()
+            print (t.get ())
+        }
+        print (start)
+    }
+
+    static const int64 tasks (const int64 start)
+    {
+        return start
+    }
+}

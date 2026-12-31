@@ -122,6 +122,35 @@ class Main
         return item.value
     }
 
+    static const int64 bothWays (const int64 way)
+    {
+        Item item = Item (value: 0, numbers: [1])
+        tasks
+        {
+            const Task<int64> task = start Main.changed (&item)
+            if (way == 0)
+            {
+                print (task.get ())
+            }
+            else if (way == 1)
+            {
+                return task.get () + 10
+            }
+            else
+            {
+                const int64 one = way == 2 ? task.get () : task.get () + 1
+                print (one, item.value)
+            }
+            print (item.value)
+            const Task<int64> other = start Main.read (item)
+            if (way == 2)
+            {
+                return other.get ()
+            }
+            return other.get () + 20
+        }
+    }
+
     static void main ()
     {
         for (int64 way = 0; way < 3; way++)
@@ -139,5 +168,9 @@ class Main
         Main.nested (true)
         Main.inBranches (true)
         Main.inBranches (false)
+        for (int64 way = 0; way < 4; way++)
+        {
+            print (Main.bothWays (way))
+        }
     }
 }

@@ -165,6 +165,67 @@ class Main
         }
     }
 
+    static void oneWay (const int64 number)
+    {
+        Item item = Item (value: 0)
+        tasks
+        {
+            const Task<void> task = start Main.change (&item)
+            if (number == 0)
+            {
+                task.get ()
+            }
+            else if (number == 1)
+            {
+                return
+            }
+            print (item.value)
+        }
+    }
+
+    static void breaksInBoth (const int64 number)
+    {
+        Item item = Item (value: 0)
+        tasks
+        {
+            const Task<void> other = start Main.change (&item)
+            for (int64 i = 0; i < 2; i++)
+            {
+                if (i == number)
+                {
+                    break
+                }
+                else
+                {
+                    other.get ()
+                    break
+                }
+            }
+            print (item.value)
+        }
+    }
+
+    static void afterReturn (const int64 number)
+    {
+        const Item item = Item (value: 0)
+        tasks
+        {
+            const Task<int64> task = start Main.read (item)
+            try
+            {
+                if (number == 0)
+                {
+                    print (task.get ())
+                    return
+                }
+            }
+            finally
+            {
+                print (task.get ())
+            }
+        }
+    }
+
     static const bool isDone (Item item)
     {
         item.value = 1
@@ -180,6 +241,9 @@ class Main
         Main.conditional (false)
         Main.fallsThrough (2)
         Main.apartInLoop (2)
+        Main.oneWay (2)
+        Main.breaksInBoth (0)
+        Main.afterReturn (0)
         Main.twiceInSwitch (1)
     }
 }

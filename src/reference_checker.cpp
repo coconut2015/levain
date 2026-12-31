@@ -127,6 +127,7 @@ namespace levain
                 int position;
                 Branches branches;
                 std::vector<std::size_t> regions; // those around it
+                bool isReturn = false;            // nothing of the function comes after its part
             };
 
             /** What a task was given, which it uses until its end. */
@@ -150,6 +151,7 @@ namespace levain
             {
                 std::size_t firstTask;
                 std::size_t loops; // how many are around it
+                std::size_t tries;
             };
 
             Program& m_program;
@@ -362,11 +364,13 @@ namespace levain
                         for (const Node* child = node->firstChild->next; child != nullptr;
                              child = child->next)
                         {
-                            std::size_t region = openRegion ();
                             m_branches.emplace_back (node, child == node->lastChild);
                             visit (child);
                             m_branches.pop_back ();
-                            closeRegion (region);
+                        }
+                        if (node->kind == NodeKind::Conditional)
+                        {
+                            joinWays (node, false, false);
                         }
                         break;
                     case NodeKind::Member:
@@ -612,7 +616,55 @@ namespace levain
             void
             addEnd (Task& task, const Node* node)
             {
-                task.ends.push_back (End{node, ++m_position, m_branches, m_openRegions});
+                task.ends.push_back (End{node, ++m_position, m_branches, m_openRegions, false});
+            }
+
+            /**
+             * After two ways of which the program takes one: a task has ended if it has in both, or
+             * if the other one never comes here. The ways are the parts 0 and 1 of a node.
+             */
+            void
+            joinWays (const Node* node, bool isFirstLeft, bool isSecondLeft)
+            {
+                for (Task& task : m_tasks)
+                {
+                    bool hasEnded[2] = {isFirstLeft, isSecondLeft};
+                    bool isNew = false;
+                    for (const End& end : task.ends)
+                    {
+                        if (end.branches.size () == m_branches.size () + 1 &&
+                            end.branches.back ().first == node &&
+                            startsWith (end.branches, m_branches) &&
+                            startsWith (m_openRegions, end.regions))
+                        {
+                            hasEnded[end.branches.back ().second] = true;
+                            isNew = true;
+                        }
+                    }
+                    if (isNew && hasEnded[0] && hasEnded[1])
+                    {
+                        addEnd (task, node);
+                    }
+                }
+            }
+
+            /** Notes that the function ends after a part, unless a 'finally' comes after it. */
+            void
+            endWith (const Node* part, int position)
+            {
+                const Node* last = part->lastChild;
+                if (last == nullptr || last->kind != NodeKind::Return || m_groups.empty () ||
+                    m_openTries.size () != m_groups.back ().tries)
+                {
+                    return;
+                }
+                for (Task& task : m_tasks)
+                {
+                    for (End& end : task.ends)
+                    {
+                        end.isReturn = end.isReturn || end.position > position;
+                    }
+                }
             }
 
             void
@@ -650,6 +702,7 @@ namespace levain
                         {
                             if (task.ends[i].node->kind == NodeKind::Get &&
                                 task.ends[j].node->kind == NodeKind::Get &&
+                                !task.ends[j].isReturn &&
                                 !areApart (task.ends[i].branches, task.ends[j].branches))
                             {
                                 report (task.ends[i].node,
@@ -663,8 +716,9 @@ namespace levain
                 }
             }
 
+            template <class T>
             static bool
-            startsWith (const Branches& branches, const Branches& first)
+            startsWith (const std::vector<T>& branches, const std::vector<T>& first)
             {
                 return first.size () <= branches.size () &&
                        std::equal (first.begin (), first.end (), branches.begin ());
@@ -734,13 +788,27 @@ namespace levain
                 return false;
             }
 
+            /** Whether an 'else' never comes to its end, which can be an 'if' again. */
+            static bool
+            leaves (const Node* part)
+            {
+                if (part->kind != NodeKind::If)
+                {
+                    return leavesCase (part);
+                }
+                const Node* first = part->firstChild->next;
+                return leavesCase (first) && first->next != nullptr && leaves (first->next);
+            }
+
             void
             visitIf (const Node* node)
             {
                 const Node* body = node->firstChild->next;
                 visit (node->firstChild);
                 m_branches.emplace_back (node, 0);
+                const int position = m_position;
                 visit (body);
+                endWith (body, position);
                 m_branches.back ().second = 1;
                 if (body->next != nullptr)
                 {
@@ -748,9 +816,12 @@ namespace levain
                     {
                         checkStatement (body->next);
                     }
+                    const int start = m_position;
                     visit (body->next);
+                    endWith (body->next, start);
                 }
                 m_branches.pop_back ();
+                joinWays (node, leavesCase (body), body->next != nullptr && leaves (body->next));
             }
 
             void
@@ -791,7 +862,8 @@ namespace levain
                 const bool hasTasks = isTasks (node);
                 if (hasTasks)
                 {
-                    m_groups.push_back (Group{m_tasks.size (), m_openLoops.size ()});
+                    m_groups.push_back (
+                        Group{m_tasks.size (), m_openLoops.size (), m_openTries.size () + 1});
                 }
                 m_openTries.push_back (m_openLoops.size ());
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
