@@ -15,7 +15,18 @@ fail ()
     echo "$2"
     echo "--- got"
     echo "$3"
+    explain
     exit 1
+}
+
+# what the tool of the system says about the module in a release build, to see why names are missing
+explain ()
+{
+    [ "$(uname)" = Linux ] && cd "$directory/shop" || return
+    "$levain" build --release --no-proof -o "$directory/explained" >/dev/null 2>&1 || return
+    echo "--- the tool"
+    LEVAIN_TRACE=all "$directory/explained" 2>&1 | sed -n 's/^    at .* +\(0x[0-9a-f]*\)$/\1/p' |
+        xargs addr2line -a -C -f -i -e "$directory/explained"
 }
 
 # expect <what> <text> <what it is>
