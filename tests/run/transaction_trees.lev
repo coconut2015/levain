@@ -1,0 +1,78 @@
+import system:Exception
+
+class FailedException : Exception
+{
+}
+
+// an object of a class can be in an array in another one
+class Tree
+{
+    String name
+    Tree[] children
+}
+
+class Label
+{
+    String text
+    int64 changes
+}
+
+@singleton
+class Forest
+{
+    Label[] labels
+
+    static Forest& getInstance ()
+    {
+        return Forest (labels: [])
+    }
+}
+
+class Main
+{
+    // what is put back stays after the '@context' block
+    static void failInContext ()
+    {
+        @context
+        {
+            for (Label& label in Forest.getInstance ().labels)
+            {
+                try
+                {
+                    transaction (label)
+                    {
+                        label.text = "changed"
+                        label.changes += 1
+                        throw FailedException (message: "in the forest")
+                    }
+                }
+                catch (const FailedException failed)
+                {
+                    print (failed.message)
+                }
+            }
+        }
+    }
+
+    static void main ()
+    {
+        Tree root = Tree (name: "root", children: [Tree (name: "leaf", children: [])])
+        try
+        {
+            transaction (root)
+            {
+                root.children.append (Tree (name: "new", children: []))
+                root.name = "changed"
+                throw FailedException (message: "no tree")
+            }
+        }
+        catch (const FailedException failed)
+        {
+            print (failed.message, root.name, root.children.length, root.children[0].name)
+        }
+        Forest.getInstance ().labels.append (
+            promote (Label (text: String.concat ("a long text ", "in the global memory"), changes: 0)))
+        Main.failInContext ()
+        print (Forest.getInstance ().labels[0].text, Forest.getInstance ().labels[0].changes)
+    }
+}

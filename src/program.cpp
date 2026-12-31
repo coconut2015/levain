@@ -1495,25 +1495,36 @@ namespace levain
                hasSystemInterface (type->symbol, "Closeable");
     }
 
+    namespace
+    {
+        // an array can have objects of the class that it is in
+        bool
+        holdsCloseable (const Type* type, std::set<const Symbol*>& seen)
+        {
+            if (type->element != nullptr)
+            {
+                return holdsCloseable (type->element, seen);
+            }
+            if (!type->is (TypeKind::Class) || !seen.insert (type->symbol).second)
+            {
+                return false;
+            }
+            for (const Symbol* field : type->symbol->fields)
+            {
+                if (!field->isReference && holdsCloseable (field->type, seen))
+                {
+                    return true;
+                }
+            }
+            return isCloseable (type);
+        }
+    }
+
     bool
     holdsCloseable (const Type* type)
     {
-        if (type->element != nullptr)
-        {
-            return holdsCloseable (type->element);
-        }
-        if (!type->is (TypeKind::Class))
-        {
-            return false;
-        }
-        for (const Symbol* field : type->symbol->fields)
-        {
-            if (!field->isReference && holdsCloseable (field->type))
-            {
-                return true;
-            }
-        }
-        return isCloseable (type);
+        std::set<const Symbol*> seen;
+        return holdsCloseable (type, seen);
     }
 
     bool

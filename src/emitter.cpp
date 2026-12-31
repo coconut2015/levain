@@ -2047,8 +2047,7 @@ namespace levain
                     const Type* type = listed->type;
                     std::string target = place (listed);
                     std::string kept = unique ("kept");
-                    const Symbol* maker = getRoot (listed)->symbol->maker;
-                    std::string memory = context (maker != nullptr ? STATIC_REGION : m_context);
+                    std::string memory = context (listed->context);
                     bool isObject = listed->kind == NodeKind::Name && type->is (TypeKind::Class);
                     if (isObject)
                     {

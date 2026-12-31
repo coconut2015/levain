@@ -6315,6 +6315,7 @@ namespace levain
                         fail (place, "this is in the parentheses already");
                     }
                 }
+                place->context = m_context;
                 if (holdsPointers (type) || canBeOpen (type))
                 {
                     requireSameMemory (place);
@@ -6323,12 +6324,13 @@ namespace levain
 
             /** Checks that what is put back later can be in the current context. */
             void
-            requireSameMemory (const Node* place)
+            requireSameMemory (Node* place)
             {
                 const Symbol* owner = getOwner (place);
                 if (owner != nullptr && owner->maker != nullptr)
                 {
-                    return; // the copy is made in the memory of the singletons
+                    place->context = STATIC_REGION; // where the original is
+                    return;
                 }
                 if (owner == nullptr)
                 {
