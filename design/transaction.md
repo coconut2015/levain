@@ -160,7 +160,7 @@ After a failure, the `Transaction` gets the last one, when all is closed and bef
 If a value in step 2 cannot be made, all is closed in the usual order, the last one declared first.
 
 If a `close ()` in step 3 fails, the transaction has failed and no variable is set. The rest is still closed in the usual order, and after that what was to be
-handed over, also the last one declared first. Nothing refers to those any more, so they can wait. Each object is closed once, and the last error goes on, as today.
+handed over, also the last one declared first. Nothing refers to those any more, so they can wait. Each object is closed once, and the `Transaction` gets the last error.
 
 **A stop before step 4 does the same as a failure**: the copies are freed, and all that is still open is closed once, also what was to be handed over. It never
 interrupts a `close ()`. If the task is asked to stop during one in step 3, that one ends first, and the stop takes effect before step 4. From step 4 on, nothing waits.
