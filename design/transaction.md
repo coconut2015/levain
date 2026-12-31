@@ -58,7 +58,8 @@ Each line sets one variable from outside of the block, and nothing else. On the 
 - `variable = promote (name)` for what is in the memory of the block. It is copied to where the variable is.
 - `variable = name` for a number, a `bool`, a `char` or an `enum`.
 
-Calculations belong to the first part. So nothing in `success` can fail but getting memory, and the order of the lines does not matter.
+Calculations belong to the first part. So nothing in `success` can fail but getting memory. The
+values are made in the order of the lines, and an error has the line of its `promote`.
 
 **What can be set** is a local variable of the same function. A parameter, a field, the element of a loop or of an array, and a singleton cannot. So
 `this.config = promote (config)` is a mistake, and is written after the block. The usual rules for an assignment stay: a variable with a value
@@ -82,6 +83,9 @@ Each variable can be set once.
   `promote`, since what that refers to would be gone.
 - **`opened` stays the owner until all variables are set.** Up to then, the copies are only memory: if anything fails, they are freed and never
   closed, and `opened` is closed as always. Setting the variables changes the owner, which cannot fail.
+- **Nothing else may still refer to `opened`** when `success` begins. A `close ()` at the end of the block counts as a use. So if another object of
+  the block has a field `File& file` for it and is closed at the end, handing `opened` over is a mistake: that `close ()` could close the file
+  after its copy was made.
 
 ## Variables without a value
 
@@ -102,8 +106,10 @@ A variable that has a value already can be set too. After a failure it still has
 4. The variables are set.
 5. The memory of the block is released.
 
-If a `close ()` in step 3 fails, the transaction has failed: no variable is set, the others are still closed in their order, and so is what was to be handed over.
-Which error goes on is as today: the last one.
+If a value in step 2 cannot be made, all is closed in the usual order, the last one declared first.
+
+If a `close ()` in step 3 fails, the transaction has failed and no variable is set. The rest is still closed in the usual order, and after that what was to be
+handed over, also the last one declared first. Nothing refers to those any more, so they can wait. Each object is closed once, and the last error goes on, as today.
 
 **After step 4 the transaction is done, and stays done.** If something fails after it, the variables keep their new values.
 
@@ -133,15 +139,17 @@ catch (const Error error)
 ```
 
 **So a `catch` finds the old or the new value.** If more follows the transaction in the same `try`, that can fail as well, when `total` is set already. The prover
-forgets each variable that a `success` in the `try` can set. It keeps the old value only if the transaction is all that is in the `try`. The same goes for a
-`finally`. Today it relies on the block changing nothing, so this rule in `CLAUDE.md` and [syntax.md](syntax.md) changes when it is built.
+forgets each variable that a `success` in the `try` can set. It keeps the old value in the `catch` only if the transaction is all that is in the `try`.
+
+**A `finally` also runs after a success**, so there each such variable is always forgotten, unless the new value is the old one. Today the prover relies on the block changing nothing, so this rule in `CLAUDE.md` and [syntax.md](syntax.md) changes when it is built.
 
 ## What the compiler needs
 
-- **Prover:** after the block, each variable has the value of its name in the first part. A `catch` and a `finally` as said above. `reserve` keeps the
-  length and the elements, and nothing about the capacity.
+- **Prover:** after the block, each variable has the value of its name in the first part. A `catch` and a `finally` as said above. After a `reserve`, the
+  length and the elements are known as before, and the capacity is not.
 - **Type checker:** the forms above, and for each variable without a value whether it has one, has none, or both can be.
-- **Facts:** what the block changes, but for `reserve`, and whether a function closes something that it was given.
+- **Facts:** what the block changes, and whether a function closes something that it was given. `reserve` stays a change there, also through calls, since the
+  reference checker needs it. A fact of its own says that a function only reserves, and only the check of the first part looks at it.
 - **C++:** the `@context` block that exists, with the two steps before its end.
 
 ## Left out
@@ -155,9 +163,10 @@ forgets each variable that a `success` in the `try` can set. It keeps the old va
 ## Tests
 
 - `run/`: a failure in the first part, in each `promote`, and in a `close ()`. Files that are closed, and one that is handed over. One transaction in another one.
-- `wrong/`: each rule above, also with a change in a called function, by a `close ()`, and past an outer transaction.
+- `wrong/`: each rule above, also with a change in a called function, by a `close ()`, and past an outer transaction. A name for an
+  element that is used after a called function reserved, and handing over a file that another object still closes.
 - `prove/`: what is known after the block and in a `catch`. What must not be proved: the old value in a `catch`
-  if something follows the transaction, and the old capacity after `reserve`.
+  if something follows the transaction, the old value in a `finally`, and the old capacity after `reserve`.
 - The sanitizer, since values move from one memory to another.
 
 ## Steps
