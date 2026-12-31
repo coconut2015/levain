@@ -51,8 +51,22 @@ class Main
         error.printTrace ()
     }
 
+    static void failLater ()
+    {
+        throw (
+            NoMoneyException ("from the line with 'throw'", 1))
+    }
+
     static void main ()
     {
+        try
+        {
+            try Main.failLater ()
+        }
+        catch (const NoMoneyException exception)
+        {
+            exception.printTrace ()
+        }
         for (int64 i = 0; i < 2; ++i)
         {
             try

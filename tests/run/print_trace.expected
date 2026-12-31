@@ -1,11 +1,12 @@
+print_trace.lev:56: NoMoneyException: from the line with 'throw'
 not enough
 caught
 print_trace.lev:27: NoMoneyException: not enough
 caught
 print_trace.lev:21: LimitException: too much
-print_trace.lev:71: error: there is no such element: index 2, length 2
-print_trace.lev:71: error: there is no such element: index 2, length 2
-print_trace.lev:80: error: this does not hold: check (values.length == 3)
+print_trace.lev:85: error: there is no such element: index 2, length 2
+print_trace.lev:85: error: there is no such element: index 2, length 2
+print_trace.lev:94: error: this does not hold: check (values.length == 3)
     left:  2
     right: 3
 exit code 0

@@ -1502,16 +1502,17 @@ namespace levain
 
             /** Throws an exception, which gets its trace here. */
             std::string
-            throwNew (const Node* exception)
+            throwNew (const Node* node)
             {
+                const Node* exception = node->firstChild;
                 std::vector<std::string> names;
                 for (const Symbol* symbol = exception->type->symbol; symbol != nullptr;
                      symbol = symbol->base)
                 {
                     names.push_back (quote (symbol->name));
                 }
-                return "throw lv::thrown (" + value (exception) + ", " + lineOf (exception) +
-                       ", {" + join (names) + "});";
+                return "throw lv::thrown (" + value (exception) + ", " + lineOf (node) + ", {" +
+                       join (names) + "});";
             }
 
             void
@@ -1574,7 +1575,7 @@ namespace levain
                         break;
                     case NodeKind::Throw:
                         // C++ would only copy the part that the name shows
-                        line (node->isRethrown ? "throw;" : throwNew (node->firstChild));
+                        line (node->isRethrown ? "throw;" : throwNew (node));
                         break;
                     case NodeKind::Break:
                         line ("break;");
