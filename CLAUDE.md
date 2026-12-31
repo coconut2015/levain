@@ -35,6 +35,8 @@ is now. This file has what they do not: the rules for changes, and where the lan
   removes a check that can never fail. Everything else is still checked at run time.
 - **When in doubt, the prover says "not proved"** and the checker says no. A program that is rejected
   is an annoyance; a wrong proof is a bug that nobody sees.
+- **A proof has to hold on every way out of a function**: a return, an exception and an error, and later also when a task
+  is stopped. `design/ways-out.md` has what that means for contracts.
 - **The prover treats arrays and objects as plain values.** That is right only because nothing changes while
   a second name for it is still used, which the type checker and the reference checker enforce. A new feature
   that allows it breaks the proofs.

@@ -1,8 +1,8 @@
 # Syntax
 
-**Status: steps 1 to 3 are done**: the new form of what exists, facts in place of bodies, and passing without copies. The rest is decided, but not there yet. `docs_src/` describes the
-language as it is. Modules, libraries and the database are in
-[modules.md](modules.md).
+**Status: steps 1 to 3 are done**: the new form of what exists, facts in place of bodies, and passing without copies.
+The rest is decided, but not there yet. `docs_src/` describes the language as it is. Modules, libraries and the database
+are in [modules.md](modules.md).
 
 Everything here is **decided**. What still needs a design of its own is under "Not designed yet".
 
@@ -579,10 +579,107 @@ public class File : Closeable
   `FileWidget` could be used as a `Widget`, which can be copied and is never closed. So a GUI has a `Widget` that
   is `Closeable`. An interface can have others after a `:`, as in `interface Clickable : Closeable`.
 - `promote` of such an object is an error, like `copy`. The same holds for each class that has one as a field.
-- **An object is handed over to a field by its name**: `return Holder (file: file)`, or `Holder holder = Holder (file: file)`
-  in the block of `file`. The name is gone then. `Holder (file: File.open (path))` is an error, since nobody would
-  close the file if a later argument fails.
+- **An object is handed over to a field by its name**: `return Holder (file: file)`, or `Holder holder = Holder (file:
+  file)` in the block of `file`. The name is gone then. `Holder (file: File.open (path))` is an error, since nobody
+  would close the file if a later argument fails.
 - The arrays of such an object are its own, as for a class with `virtual` functions, and a result needs a name.
+
+#### A class that only contains such objects
+
+**Proposed, and not implemented:** only what holds something from outside, such as a file, has to say how it is closed.
+A class that only *contains* such objects gets both functions from the compiler:
+
+```
+public class Copier : Closeable
+{
+    const File source
+    const File target
+}
+```
+
+This is the same as if somebody had written:
+
+```
+    public const bool isClosed () const
+    {
+        return this.source.isClosed () and this.target.isClosed ()
+    }
+
+    public void close ()
+    {
+    }
+```
+
+The body is empty since the fields are closed after it in any case, the last one first, as said above.
+
+**The fields that count** are those that the object owns and whose class is `Closeable`, also the ones that it inherits. One
+with `&` belongs to somebody else. It is not closed today, and does not count here either. The same fields decide whether
+there is a default, what `isClosed ()` says, and what is closed.
+
+- **`Closeable` is still written at the class**, or comes from its base class or an interface, in each way that works
+  today. So everybody sees that its objects have one owner and are never copied. The message for a class without it says
+  that nothing more is needed.
+- **All ways out are covered as for a `close ()` that somebody wrote.** It runs after a `return`, an exception and an
+  error, and if closing one field has an error, the others are closed all the same.
+- **All checks are those of a function that somebody wrote.** If the class has an invariant that does not hold any more
+  when a field is closed, that is an error at the end of `close ()`, and it counts for `never errors`.
+- **Whoever writes `close ()` can leave out `isClosed ()`**, for example to print something first. As in every `close
+  ()`, that is only right if the object is not closed yet, since it can run twice:
+
+```
+    public void close ()
+    {
+        if (not this.isClosed ())
+        {
+            print ("closing")
+        }
+    }
+```
+
+- The fields are closed after `close ()`, also if it has an error. `this.isClosed ()` works there also after an error
+  that has left the object in the middle of a change, as `ways-out.md` (https://github.com/coconut2015/levain/pull/53)
+  proposes it. So no `isClosed ()` can rely on the invariants of its class, as no `close ()` can. Other functions of the
+  object do not work there.
+- The other way round is a mistake: a class with an `isClosed ()` of its own has something else that has to be closed, and
+  only its own `close ()` can do that. That is so too if it inherits a default `close ()` and adds no field that counts.
+
+**There is no default where it would hide that something stays open.** Then whatever is missing has to be written, as today:
+
+| Class | What the message says |
+|---|---|
+| No field counts | write `close ()` and `isClosed ()`, since the compiler cannot know what has to be closed |
+| It has a `NativeHandle` ([unsafe.md](unsafe.md)), also an inherited one, and one of the two is missing | write both, since the compiler knows nothing about the handle. In a class below, those of the class with the handle count, if they still fit |
+| It inherits a `close ()` that somebody wrote, and adds a field that counts | write `close ()`, since it replaces the one of the base class, and only a person knows what that did |
+
+A number that stands for something open, such as a port, looks like each other number. The compiler cannot warn about it,
+and `NativeHandle` is there for that.
+
+**With inheritance:**
+
+- Whether others can inherit from a class is decided by the functions that somebody wrote. If they can, a function that
+  the compiler writes is `virtual`, and otherwise not. So a default never makes a class one that others can inherit
+  from. What somebody wrote stays as it is. So a class below it that has to replace a function which is not `virtual` is
+  a mistake, as today.
+- **Each of the two is decided by itself.** If a class adds a field that counts, a function that the compiler wrote is
+  replaced by a new one for all fields, and one that somebody wrote is not. So below a `close ()` that somebody wrote,
+  the class has to write its own, as today, and can get a new `isClosed ()`. An `isClosed ()` that somebody wrote stays,
+  as today.
+- If it adds no such field, it keeps what it inherits.
+- **In another module it works too.** The new function asks the one of the base class for the fields there, and the
+  fields of the base class are closed after those of the class below, as today. So a compiled library only tells whether
+  the compiler wrote the two, and not which fields it has.
+- **A function without a body, as in `virtual void close () = 0`, stays one.** Whoever writes it wants each class below
+  to say how it is closed. So neither this class nor one below gets a default in its place, and somebody has to write
+  it.
+- An abstract class without such a line gets a default like any other, and an interface gets none.
+
+**The prover knows as much as for a function that somebody wrote**, and nothing more. There is no contract with the names of
+the fields, since those may not be public, and a field can have a class that others replace.
+
+Both functions can be seen where the class and the interface can be seen. `levain query` shows that the compiler wrote them,
+and coverage does not count them.
+
+It changes no program that is right today.
 - `close ()` cannot throw, since nobody could catch the exception. What can throw comes before, such as
   `try file.flush ()`.
 
@@ -654,8 +751,9 @@ used another while it was made is closed before that one.
 `Database` was made would be closed first, and could not be used in `Database.close ()`. The compiler knows what a
 `close ()` uses, also through other functions. So no singleton is made while the program ends.
 
-It is an error if a `close ()` uses its own singleton, or two of them use each other. If making the `Log` can throw, making the
-`Database` can throw too. There is one list for now, and one for each library comes with the libraries in step 9.
+It is an error if a `close ()` uses its own singleton, or two of them use each other. If making the `Log` can throw,
+making the `Database` can throw too. There is one list for now, and one for each library comes with the libraries in
+step 9.
 
 **Decided:** the rules for using one:
 
@@ -739,6 +837,7 @@ for (const Widget widget in widgets)
 
 - **Only a class with a `virtual` function can be inherited from.** All other classes stay as
   fast as they are: each call has one target, and an array has the objects themselves.
+  [exceptions.md](exceptions.md) proposes the one exception from this rule: exceptions, which are never copied or stored.
 - If the base class is not public, its public functions still belong to `Button` for others, as if they were
   written there. So `button.getWidth ()` works, and nothing shows where it comes from.
 - **`override` is mandatory**, and only a `virtual` function can be replaced.
@@ -1206,9 +1305,10 @@ class Prices
   object ends, when an exception leaves it, before the whole object goes to somebody else, and for a new object.
   The prover looks at each of these places, and what it cannot prove is checked at run time.
 - So an exception never leaves an object in the middle of a change. The compiler points at the `throw`.
-- An error can, since it can come anywhere. An object whose invariant does not hold afterwards cannot be used
-  any more: each call is an error. One whose invariant holds stays in use. `close ()` works for both, and does not
-  rely on the invariant.
+- An error can, since it can come anywhere. An object whose invariant does not hold afterwards cannot be used any more:
+  each call is an error. One whose invariant holds stays in use. `close ()` works for both, and does not rely on the
+  invariant. **Proposed:** so does `isClosed ()` of a `Closeable`. `ways-out.md`
+  (https://github.com/coconut2015/levain/pull/53) has the rules for it.
 - Only the functions of the class change what an invariant reads. One about the `length` of an array does not
   mind changes of the elements.
 - It depends on nothing but the object. Otherwise somebody else could break it.
@@ -1222,6 +1322,9 @@ An `invariant` for a function, for variables that belong together, can follow wh
 
 An `ensures` is about a normal return. After an exception that was caught, only what always holds is known,
 and what the function can have changed before the exception has to be taken as changed.
+
+**Proposed**, in [ways-out.md](ways-out.md): `ensures (throws X)` says what holds after an exception, and `never errors` counts
+objects that an earlier error has left in the middle of a change.
 
 ### When the compiler may leave out or repeat something
 
@@ -1413,6 +1516,8 @@ for (const Clickable item in items)
   written contract, and an object is never cut off.
 - If a class only has `@implements` and is used as a `Clickable`, the error says to write it after the `:`.
 - An exception class cannot have one after the `:`, since an exception is only caught by its own class.
+  With [exceptions.md](exceptions.md) one can also be caught by a base class. It stays so, since a program never keeps an
+  exception, and a name with the type of an interface could be kept.
 - If a function of an interface returns another interface, the result in such a class needs that one after its `:` too.
 
 ### Iterators
@@ -1700,7 +1805,8 @@ has its own tables, so its parser has to show it again before any program is cha
   - Rounding is always written, as in `Decimal.divide (a, b, places: 2, rounding: HalfEven)`.
   - Formulas with money are the best reason to allow operators for number types of the standard library. That is
     still open, as for `int128`.
-- Threads, and with them singletons that change and are used by several threads. They are decided, in [threads.md](threads.md), and not built.
+- Threads, and with them singletons that change and are used by several threads. They are decided, in
+  [threads.md](threads.md), and not built.
 - **Decided: the global context has a simple mutex**, since each thread can allocate in it, for a singleton and for an
   array that grows in one. The shared pool of CookMem 2.0 replaces it later. All other contexts belong to one thread and
   stay without locks.
@@ -1729,7 +1835,9 @@ has its own tables, so its parser has to show it again before any program is cha
 6. **Modules**, steps 3 to 8 of [modules.md](modules.md). A program in a single file can have several classes until
    then and after.
 7. **Inheritance** (done)
-8. **Templates** (done for types and constants), `T[SIZE]` (done), lambdas (done), `sort` and the like (done), interfaces with `@implements` and after a `:` (done), loops through iterators (done), `char` and `text.chars ()` (done), `Closeable`, also for singletons (done)
+8. **Templates** (done for types and constants), `T[SIZE]` (done), lambdas (done), `sort` and the like (done),
+   interfaces with `@implements` and after a `:` (done), loops through iterators (done), `char` and `text.chars ()`
+   (done), `Closeable`, also for singletons (done)
 9. **Libraries**, steps 9 and 10 of [modules.md](modules.md), since they need the tables of virtual functions
 10. **Constants computed by the compiler, and `if const`**
 11. **Processing annotations**, with a design of its own, and the calculator as the test
