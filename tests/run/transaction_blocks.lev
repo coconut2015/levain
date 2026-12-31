@@ -310,6 +310,75 @@ class Main
         }
     }
 
+    /// Without a 'break', the first case goes on with the next one.
+    static void through (const int64 number)
+    {
+        const String text
+        const Transaction t
+        switch (number)
+        {
+            case 3:
+                print (3)
+            default:
+                transaction (t)
+                {
+                    const String made = String.concat ("a", "b")
+                }
+                complete
+                {
+                    text = promote (made)
+                }
+        }
+        print (t.isSuccessful () ? text : "")
+    }
+
+    /// Each way has a value where it leaves.
+    static void breaks (const int64 number)
+    {
+        const String text
+        const Transaction t
+        switch (number)
+        {
+            case 3:
+                transaction (t)
+                {
+                    const String made = String.concat ("a", "b")
+                }
+                complete
+                {
+                    text = promote (made)
+                }
+                break
+            default:
+                return
+        }
+        print (t.isSuccessful () ? text : "")
+    }
+
+    /// This 'break' only leaves the loop.
+    static void loopInCase (const int64 number)
+    {
+        const String text
+        const Transaction t
+        switch (number)
+        {
+            default:
+                for (int64 i = 0; i < 2; i++)
+                {
+                    break
+                }
+                transaction (t)
+                {
+                    const String made = String.concat ("a", "b")
+                }
+                complete
+                {
+                    text = promote (made)
+                }
+        }
+        print (t.isSuccessful () ? text : "")
+    }
+
     /// Both ways know the same.
     static void known (const int64 number)
     {
@@ -356,6 +425,9 @@ class Main
         Main.inFinally (3)
         Main.cases (3)
         Main.step (3)
+        Main.through (3)
+        Main.breaks (3)
+        Main.loopInCase (3)
         Main.known (3)
     }
 }

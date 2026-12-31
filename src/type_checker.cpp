@@ -214,6 +214,7 @@ namespace levain
             /** Variables of transactions that have a value, or nothing if no path comes there. */
             typedef std::optional<std::set<Symbol*>> Carried;
             Carried m_carried; // where the last block has ended
+            Carried* m_atBreak = nullptr; // for the 'switch' that a 'break' leaves, and no loop
             std::map<Symbol*, int> m_classState;
             std::vector<Loop> m_loops;
             /** Variables that can change and whose elements are returned, and where. */
@@ -4843,6 +4844,10 @@ namespace levain
                             requireNoTransaction (node);
                             fail (node, "there is no loop to leave here");
                         }
+                        if (node->kind == NodeKind::Break && m_atBreak != nullptr)
+                        {
+                            meet (*m_atBreak, getCarried (false));
+                        }
                         return true;
                     case NodeKind::If:
                         return checkIf (node);
@@ -5984,7 +5989,8 @@ namespace levain
                 std::set<std::string> numbers;
                 bool ends = false;
                 bool canBreak = false;
-                Carried carried;
+                Carried carried; // where this ends: after the last case, and at each 'break'
+                Carried* atBreak = std::exchange (m_atBreak, &carried);
                 for (Node* part = value->next; part != nullptr; part = part->next)
                 {
                     for (Node* label = part->firstChild->firstChild; label != nullptr;
@@ -5996,9 +6002,10 @@ namespace levain
                     ends = checkBlock (part->lastChild, part->lastChild->firstChild);
                     --m_switchDepth;
                     canBreak = canBreak || hasBreak (part->lastChild);
-                    meet (carried, m_carried);
                 }
-                if (!canBreak && coversAll (node))
+                m_atBreak = atBreak;
+                meet (carried, m_carried); // the other cases go on with the next one
+                if (coversAll (node))
                 {
                     addCarried (carried);
                 }
@@ -6133,9 +6140,11 @@ namespace levain
                     });
                 ++m_loopDepth;
                 ++m_rounds;
+                Carried* atBreak = std::exchange (m_atBreak, nullptr);
                 checkBlock (body, body->firstChild);
                 --m_loopDepth;
                 --m_rounds;
+                m_atBreak = atBreak;
                 m_scopes.pop_back ();
                 m_loops.pop_back ();
             }
@@ -6312,6 +6321,7 @@ namespace levain
                         checkInvariants (invariants);
                         ++m_loopDepth;
                         ++m_rounds;
+                        Carried* atBreak = std::exchange (m_atBreak, nullptr);
                         std::set<Symbol*> present = m_present;
                         addPresent (condition, true);
                         // other variables can be null again when the step comes
@@ -6320,6 +6330,7 @@ namespace levain
                         m_present = present;
                         --m_loopDepth;
                         --m_rounds;
+                        m_atBreak = atBreak;
                         addCarried (carried);
                         checkAssign (step);
                         m_present = present;
@@ -6340,9 +6351,11 @@ namespace levain
                 addPresent (condition, true);
                 ++m_loopDepth;
                 ++m_rounds;
+                Carried* atBreak = std::exchange (m_atBreak, nullptr);
                 checkBlock (body, body->firstChild);
                 --m_loopDepth;
                 --m_rounds;
+                m_atBreak = atBreak;
                 m_present = present;
             }
 

@@ -200,7 +200,56 @@ class Main
         {
             case 1:
                 print (1)
+                break
             default:
+                transaction (t)
+                {
+                    const String made = String.concat ("a", "b")
+                }
+                complete
+                {
+                    text = promote (made)
+                }
+        }
+        print (t.isSuccessful () ? text : "")
+    }
+
+    static void skipped (const int64 number)
+    {
+        const String text
+        const Transaction t
+        switch (number)
+        {
+            case 1:
+                transaction (t)
+                {
+                    const String made = String.concat ("a", "b")
+                }
+                complete
+                {
+                    text = promote (made)
+                }
+            default:
+                print (1)
+        }
+        print (t.isSuccessful () ? text : "")
+    }
+
+    static void inLoop (const int64 number)
+    {
+        const String text
+        const Transaction t
+        switch (number)
+        {
+            default:
+                if (number > 5)
+                {
+                    break
+                }
+                for (int64 i = 0; i < 2; i++)
+                {
+                    break
+                }
                 transaction (t)
                 {
                     const String made = String.concat ("a", "b")
@@ -344,6 +393,8 @@ class Main
         Main.handler (3)
         Main.handlers (3)
         Main.cases (3)
+        Main.skipped (3)
+        Main.inLoop (3)
         Main.missing (3)
         Main.broken (3)
         Main.step (3)
