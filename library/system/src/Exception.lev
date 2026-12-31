@@ -11,4 +11,13 @@ public class Exception
 {
     /// What happened, for whoever does not know the class. It is a literal.
     public const String message
+
+    /// Writes the message to the error output, with the file and the line of the 'throw'. If the environment
+    /// variable LEVAIN_TRACE asks for it, the calls that led there come after it. A program can write them, but not
+    /// read them, since they depend on how it was built.
+    public void printTrace () const
+        never throws
+    {
+        this.writeTrace ()
+    }
 }

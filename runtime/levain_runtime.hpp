@@ -88,6 +88,7 @@ namespace lv
         std::string detail = {}; // comes after the message, if there is one
         const char* file = "";
         int line = 0;
+        std::shared_ptr<const Trace> trace = nullptr; // only if somebody can ask for it later
     };
 
     // Each check makes one of these. They are the classes of the module 'system' with these names.
@@ -216,7 +217,12 @@ namespace lv
                 printTrace (trace);
             }
         }
-        throw Kind{{message, std::move (detail), line.getFile (), line.line}};
+        std::shared_ptr<const Trace> trace;
+        if (report == Report::Keep && TraceSetting::get ().hasErrors ())
+        {
+            trace = keepTrace ();
+        }
+        throw Kind{{message, std::move (detail), line.getFile (), line.line, std::move (trace)}};
     }
 
     template <class Kind>
@@ -234,6 +240,29 @@ namespace lv
         {
             error<Kind> (line, "this does not hold", contract);
         }
+    }
+
+    /** An error for the one who catches it, who can ask for its trace. */
+    template <class T>
+    T
+    caught (T error, const Unwind& from)
+    {
+        error.origin = {"error", from.file, from.line, from.trace};
+        return error;
+    }
+
+    /**
+     * An exception where it is thrown, with its trace if the setting asks for one. The names are
+     * those of its class and of all that it inherits from.
+     */
+    template <class T>
+    T
+    thrown (T exception, Place place, std::initializer_list<const char*> names)
+    {
+        // it can be a copy of one that was thrown before
+        exception.origin = {*names.begin (), place.getFile (), place.line,
+                            TraceSetting::get ().hasOne (names) ? keepTrace () : nullptr};
+        return exception;
     }
 
     /** Unwinds a test after the exception that it has to end with. */

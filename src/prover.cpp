@@ -2790,7 +2790,7 @@ namespace levain
                     }
                     return found->second;
                 }
-                if (name == "print")
+                if (name == "print" || name == "writeTrace")
                 {
                     for (const Node* child = first; child != nullptr; child = child->next)
                     {

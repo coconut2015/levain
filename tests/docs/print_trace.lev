@@ -1,0 +1,32 @@
+import system:Error
+
+class Main
+{
+    static const int64 getLine (const int64[] lines, const int64 index)
+    {
+        return lines[index]
+    }
+
+    // [catch]
+    static void answer (const int64[] lines, const int64 index)
+        never throws
+    {
+        try
+        {
+            print (Main.getLine (lines, index))
+        }
+        catch (const Error error)
+        {
+            print ("this request failed")
+            error.printTrace ()
+        }
+    }
+    // [catch end]
+
+    static void main ()
+    {
+        const int64[] lines = [10, 20]
+        Main.answer (lines, 1)
+        Main.answer (lines, 7)
+    }
+}

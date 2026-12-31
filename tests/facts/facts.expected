@@ -1,3 +1,6 @@
+system:Exception.printTrace
+    changes nothing
+    prints
 Pair.count
     changes this.changes
     can stop with an error: line 18, not proved: the result of '+' fits into int64

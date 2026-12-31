@@ -260,8 +260,8 @@ For a container, what a function promises decides, and one class can have severa
 
 ## Backtraces and logs
 
-**Proposed.** The file and the line say where something went wrong, and not how the program got there. Two things make
-the way more important here than elsewhere:
+**The traces are built, with `printTrace ()`. The rest is proposed.** The file and the line say where something went
+wrong, and not how the program got there. Two things make the way more important here than elsewhere:
 
 - **AI writes the code and looks for the mistakes in it**, and there is no debugger. So the trace is most of what it has.
 - **A service has its mistakes far away from whoever repairs them.** What they get are the logs.
@@ -302,11 +302,12 @@ error: there is no such element: index 7, length 2
   other `throw` is a new one, also if a variable with the same exception was thrown before.
 - **For C++** it is where the exception of Levain is made there. One that Levain does not know, such as
   `std::bad_alloc`, is only seen at the border, so the border is its place, and the trace starts there.
-- It is a list of the last 32 calls. **A program writes only positions**: each line has the program or library, the number of
-  its build, and the position in it, which is the same in each run. `levain trace` turns that into names and lines, and
-  `levain run` and `levain test` do so at once. It needs what the C++ compiler writes for debuggers, in the program or next
-  to it, which a release build has too. So a program needs no other file or tool to write a trace. A call at the end of a
-  function can be missing in a release build.
+- It is a list of the last 64 calls, including those of the runtime, which are not written. **A program writes only
+  positions**: each line has the program or library, the number of its build, and the position in it, which is the same
+  in each run. `levain trace` turns that into names and lines, and `levain run` and `levain test` do so at once. It
+  needs what the C++ compiler writes for debuggers, in the program or next to it, which a release build has too. So a
+  program needs no other file or tool to write a trace. A call at the end of a function can be missing in a release
+  build.
 - **The list belongs to the one error or exception**, for as long as that is there. So two of them never share a list,
   also if one comes from a task that has ended.
 - **Collecting and writing a trace never fails**, and takes no memory of a context. If there is no room for the list, or
@@ -496,5 +497,6 @@ Then `ways-out.md`, and the threads.
    can make errors is decided. The form is recommended, and so is that only `system` can do it, and only for
    `IndexError` and `ArithmeticError`.
 8. **Backtraces only with a setting**, which is read when the program starts, in both builds. Decided. So is that
-   logging is a library, with log4j as its model. How a trace looks, and that a program can write it but not read it, is
-   recommended.
+   logging is a library, with log4j as its model. **That a program writes only positions, which `levain trace` names, is
+   decided too.** A customer does not see much in a log then, and whoever has the build sees everything. How a trace
+   looks, and that a program can write it but not read it, is recommended.

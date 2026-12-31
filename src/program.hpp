@@ -147,6 +147,9 @@ namespace levain
     /** Whether a class is the one that all exceptions inherit from. */
     bool isAnyException (const Symbol* symbol);
 
+    /** Whether it is the class 'Error' or 'Exception', whose objects know where they are from. */
+    bool hasOrigin (const Symbol* symbol);
+
     /** The kinds of errors that a check can make. Each has a class in the module 'system'. */
     enum ErrorKind : unsigned
     {

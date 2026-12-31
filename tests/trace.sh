@@ -268,6 +268,75 @@ do
         fail "no setting $build" "no trace" "$(./moved/program 2>&1)"
 done
 
+# what is caught writes nothing by itself, and with 'printTrace ()' as much as the setting asks for
+cd "$directory" || exit 1
+cat > caught.lev <<'EOF'
+import system:Error
+import system:Exception
+
+class OddException : Exception
+{
+}
+
+class Main
+{
+    static void fail (const int64 number)
+    {
+        if (number == 1)
+        {
+            throw OddException ("odd")
+        }
+        check (number == 2)
+    }
+
+    static void run (const int64 number)
+    {
+        try
+        {
+            try Main.fail (number)
+        }
+        catch (const OddException exception)
+        {
+            exception.printTrace ()
+        }
+        catch (const Error error)
+        {
+            error.printTrace ()
+        }
+    }
+
+    static void main ()
+    {
+        Main.run (1)
+        Main.run (3)
+    }
+}
+EOF
+odd="caught.lev:14: OddException: odd"
+oddTrace="
+    at Main.fail (caught.lev:14)
+    at Main.run (caught.lev:23)
+    at Main.main (caught.lev:37)"
+wrong="
+caught.lev:16: error: this does not hold: check (number == 2)
+    left:  3
+    right: 2"
+wrongTrace="
+    at Main.fail (caught.lev:16)
+    at Main.run (caught.lev:23)
+    at Main.main (caught.lev:38)"
+runCaught ()
+{
+    LEVAIN_TRACE=$1 "$levain" run $2 --no-proof caught.lev 2>&1
+}
+for build in --debug --release
+do
+    expect "caught, no setting $build" "$odd$wrong" "$(runCaught '' $build)"
+    expect "caught, errors $build" "$odd$wrong$wrongTrace" "$(runCaught errors $build)"
+    expect "caught, the class $build" "$odd$oddTrace$wrong" "$(runCaught OddException $build)"
+    expect "caught, all $build" "$odd$oddTrace$wrong$wrongTrace" "$(runCaught all $build)"
+done
+
 if [ "$(uname)" = Darwin ]
 then
     # what belongs to debuggers is replaced only with the program, and nothing else goes away

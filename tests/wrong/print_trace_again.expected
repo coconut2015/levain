@@ -1,0 +1,1 @@
+print_trace_again.lev:6:10: error: 'SameException' inherits 'printTrace' from 'system:Exception', so this needs another name

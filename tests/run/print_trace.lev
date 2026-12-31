@@ -1,0 +1,101 @@
+// what 'printTrace ()' writes without a setting: the place and the message
+import system:Error
+import system:Exception
+import system:IndexError
+
+class NoMoneyException : Exception
+{
+    const int64 missing
+}
+
+class LimitException : NoMoneyException
+{
+}
+
+class Main
+{
+    static void pay (const int64 missing)
+    {
+        if (missing > 100)
+        {
+            throw LimitException ("too much", missing)
+        }
+        if (missing > 0)
+        {
+            const NoMoneyException exception = NoMoneyException ("not enough", missing)
+            exception.printTrace ()
+            throw exception
+        }
+    }
+
+    static void payAgain (const int64 missing)
+    {
+        try
+        {
+            try Main.pay (missing)
+        }
+        catch (const NoMoneyException exception)
+        {
+            // the same object, so it is still from the first place
+            throw exception
+        }
+    }
+
+    static void report (const Exception exception)
+    {
+        exception.printTrace ()
+    }
+
+    static void tell (const Error error)
+    {
+        error.printTrace ()
+    }
+
+    static void failLater ()
+    {
+        throw (
+            NoMoneyException ("from the line with 'throw'", 1))
+    }
+
+    static void main ()
+    {
+        try
+        {
+            try Main.failLater ()
+        }
+        catch (const NoMoneyException exception)
+        {
+            exception.printTrace ()
+        }
+        for (int64 i = 0; i < 2; ++i)
+        {
+            try
+            {
+                try Main.payAgain (i * 200 + 7)
+            }
+            catch (const Exception exception)
+            {
+                print ("caught")
+                Main.report (exception)
+            }
+        }
+        const int64[] values = [1, 2]
+        try
+        {
+            print (values[values.length])
+        }
+        catch (const IndexError error)
+        {
+            error.printTrace ()
+            Main.tell (error)
+        }
+        try
+        {
+            check (values.length == 3)
+        }
+        catch (const Error error)
+        {
+            error.printTrace ()
+        }
+    }
+}

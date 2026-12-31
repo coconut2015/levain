@@ -282,28 +282,45 @@ namespace lv
     }
 #endif
 
-    /**
-     * An exception where it is thrown, with its trace if the setting asks for one. The names are
-     * those of its class and of all that it inherits from.
-     */
-    template <class T>
-    T
-    thrown (T exception, std::initializer_list<const char*> names)
+    /** A trace for later, or nothing if there is no memory for it. */
+    inline std::shared_ptr<const Trace>
+    keepTrace ()
     {
-        exception.trace = nullptr; // it can be a copy of one that was thrown before
-        if (TraceSetting::get ().hasOne (names))
+        try
         {
-            try
-            {
-                auto trace = std::make_shared<Trace> ();
-                collect (*trace);
-                exception.trace = std::move (trace);
-            }
-            catch (const std::bad_alloc&)
-            {
-                // it goes on without
-            }
+            auto trace = std::make_shared<Trace> ();
+            collect (*trace);
+            return trace;
         }
-        return exception;
+        catch (const std::bad_alloc&)
+        {
+            return nullptr;
+        }
+    }
+
+    /** Where an error or an exception is from. One that was only made has none of it. */
+    struct Origin
+    {
+        const char* name = ""; // of its class, or only that it is an error
+        const char* file = "";
+        int line = 0;
+        std::shared_ptr<const Trace> trace = nullptr;
+    };
+
+    /** What 'printTrace ()' of the classes 'Error' and 'Exception' does. */
+    inline void
+    printTrace (const Origin& origin, std::string_view message)
+    {
+        std::fflush (stdout);
+        if (*origin.name != 0)
+        {
+            std::fprintf (stderr, "%s:%d: %s: ", origin.file, origin.line, origin.name);
+        }
+        std::fwrite (message.data (), 1, message.size (), stderr);
+        std::fputc ('\n', stderr);
+        if (origin.trace != nullptr)
+        {
+            printTrace (*origin.trace);
+        }
     }
 }
