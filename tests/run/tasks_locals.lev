@@ -224,7 +224,7 @@ class Main
             }
             catch (const SmallException exception)
             {
-                print (exception.message)
+                print (exception.getMessage ())
             }
         }
         Main.nested (true)

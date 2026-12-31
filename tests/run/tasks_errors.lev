@@ -54,11 +54,11 @@ class Main
         }
         catch (const SmallException exception)
         {
-            print ("exception", exception.message)
+            print ("exception", exception.getMessage ())
         }
         catch (const Error error)
         {
-            print ("error", error.message)
+            print ("error", error.getMessage ())
         }
     }
 

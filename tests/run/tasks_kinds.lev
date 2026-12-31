@@ -181,7 +181,7 @@ class Main
         }
         catch (const CheckError error)
         {
-            print ("caught", error.message)
+            print ("caught", error.getMessage ())
         }
         tasks
         {
@@ -207,7 +207,7 @@ class Main
         }
         catch (const Error error)
         {
-            print ("caught at the end", error.message)
+            print ("caught at the end", error.getMessage ())
         }
         return found
     }
