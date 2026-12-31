@@ -417,8 +417,8 @@ each such call. That is open.
 
 ## Steps
 
-They come after class invariants and errors that can be caught, since `lock` and the errors of tasks need them, and before
-the standard library.
+They come after class invariants and errors that can be caught, since `lock` and the errors of tasks need them, after
+[transaction.md](transaction.md), and before the standard library.
 
 Each step that brings a new way to wait also makes it a place where a task can stop.
 
