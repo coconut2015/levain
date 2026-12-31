@@ -146,6 +146,25 @@ class Main
         return item.value
     }
 
+    static void apartInLoop (const int64 number)
+    {
+        Item item = Item (value: 0)
+        tasks
+        {
+            for (int64 i = 0; i < 3; i++)
+            {
+                if (i == number)
+                {
+                    start Main.change (&item)
+                }
+                else
+                {
+                    print (item.value)
+                }
+            }
+        }
+    }
+
     static const bool isDone (Item item)
     {
         item.value = 1
@@ -160,6 +179,7 @@ class Main
         Main.withSwitchInLoop (2)
         Main.conditional (false)
         Main.fallsThrough (2)
+        Main.apartInLoop (2)
         Main.twiceInSwitch (1)
     }
 }

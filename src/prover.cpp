@@ -4556,9 +4556,104 @@ namespace levain
              * The first check in a piece of code, or in what it calls, that is not proved. Only the
              * ones that make an error of these kinds count.
              */
+            /**
+             * Whether a 'get ()' certainly gets the result or the error of a task. Nothing can keep
+             * the program from it, not even too little memory.
+             */
+            bool
+            isTaken (const Node* statement, const Symbol* task)
+            {
+                while (statement != nullptr)
+                {
+                    if (statement->kind == NodeKind::Try && !isTasks (statement))
+                    {
+                        statement = statement->firstChild->firstChild;
+                        continue;
+                    }
+                    if (statement->kind != NodeKind::Let && statement->kind != NodeKind::Assign &&
+                        statement->kind != NodeKind::Return &&
+                        statement->kind != NodeKind::CallStatement)
+                    {
+                        return false;
+                    }
+                    if (takesFirst (statement, task))
+                    {
+                        return true;
+                    }
+                    if (statement->kind == NodeKind::Return || canThrowInside (statement) ||
+                        findAllocation (statement) != nullptr ||
+                        !findError (statement, ~0u).empty ())
+                    {
+                        return false;
+                    }
+                    statement = statement->next;
+                }
+                return false;
+            }
+
+            /** Whether some code always waits for a task before it does anything else. */
+            bool
+            takesFirst (const Node* code, const Symbol* task)
+            {
+                if (code->kind == NodeKind::Get)
+                {
+                    return code->symbol == task;
+                }
+                if (code->kind == NodeKind::Conditional || code->lexeme.text == "and" ||
+                    code->lexeme.text == "or")
+                {
+                    return false;
+                }
+                const Node* rest = nullptr;
+                for (const Node* child = code->firstChild; child != nullptr; child = child->next)
+                {
+                    if (child->firstChild == nullptr && child->kind != NodeKind::Get)
+                    {
+                        if (!findError (child, ~0u).empty ())
+                        {
+                            return false;
+                        }
+                    }
+                    else if (std::exchange (rest, child) != nullptr)
+                    {
+                        return false;
+                    }
+                }
+                return rest != nullptr && takesFirst (rest, task);
+            }
+
+            /** Adds the tasks whose errors never come out at the end of their block. */
+            void
+            addTaken (const Node* code, std::set<const Node*>& taken)
+            {
+                for (const Node* child = code->firstChild; child != nullptr; child = child->next)
+                {
+                    if (child->kind == NodeKind::Let && child->lastChild->kind == NodeKind::Start &&
+                        isTaken (child->next, child->symbol))
+                    {
+                        taken.insert (child->lastChild);
+                    }
+                    addTaken (child, taken);
+                }
+            }
+
             std::string
             findError (const Node* node, unsigned kinds)
             {
+                if (node->kind == NodeKind::Start)
+                {
+                    // here only the arguments can fail; for the rest, see below
+                    const Node* argument = node->firstChild->firstChild->next;
+                    for (; argument != nullptr; argument = argument->next)
+                    {
+                        std::string found = findError (argument, kinds);
+                        if (!found.empty ())
+                        {
+                            return found;
+                        }
+                    }
+                    return "";
+                }
                 if (isCheck (node) && (getKind (node) & kinds) != 0 && !node->isProved &&
                     m_checks.count (node) + m_unclear.count (node) > 0)
                 {
@@ -4616,9 +4711,18 @@ namespace levain
                 {
                     starts = findStarts (node);
                 }
+                std::set<const Node*> taken;
+                if (!starts.empty () && node->kind != NodeKind::Get)
+                {
+                    addTaken (node, taken);
+                }
                 for (const Node* start : starts)
                 {
-                    std::string found = findError (start, kinds);
+                    if (taken.count (start) != 0)
+                    {
+                        continue; // its error is one of its 'get ()', which is in the block
+                    }
+                    std::string found = findError (start->firstChild, kinds);
                     if (!found.empty ())
                     {
                         return found;

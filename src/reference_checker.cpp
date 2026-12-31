@@ -139,6 +139,7 @@ namespace levain
                 std::vector<std::size_t> regions;
                 std::size_t loops; // how many are around it
                 int round;         // where the next round of a loop in the block begins, or 0
+                std::size_t loop;  // that loop
                 bool isRepeated;   // that round can begin before the end of this one
                 std::vector<End> ends;
                 int end; // of its block, or 0 as long as this is in it
@@ -362,7 +363,9 @@ namespace levain
                              child = child->next)
                         {
                             std::size_t region = openRegion ();
+                            m_branches.emplace_back (node, child == node->lastChild);
                             visit (child);
+                            m_branches.pop_back ();
                             closeRegion (region);
                         }
                         break;
@@ -600,6 +603,7 @@ namespace levain
                                         m_openRegions,
                                         m_openLoops.size (),
                                         isInLoop ? m_loops[m_openLoops[outer]].begin : 0,
+                                        isInLoop ? m_openLoops[outer] : 0,
                                         isRepeated,
                                         {},
                                         0});
@@ -674,10 +678,11 @@ namespace levain
                 {
                     return false;
                 }
-                if (event.position < task.position)
+                if (event.position < task.position || areApart (event.branches, task.branches))
                 {
                     // it can be the one of the round before
                     return task.round != 0 && event.position >= task.round &&
+                           event.position <= m_loops[task.loop].end &&
                            (task.isRepeated || std::none_of (task.ends.begin (), task.ends.end (),
                                                              [&] (const End& end)
                                                              {

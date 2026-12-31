@@ -93,6 +93,35 @@ class Main
         }
     }
 
+    static void inBranches (const bool isLeft)
+    {
+        Item item = Item (value: 3, numbers: [1])
+        tasks
+        {
+            if (isLeft)
+            {
+                start Main.change (&item)
+            }
+            else
+            {
+                item.value = 4
+                print (item.value)
+            }
+        }
+        const Item other = Item (value: 5, numbers: [])
+        tasks
+        {
+            const Task<int64> task = start Main.read (other)
+            const int64 value = isLeft ? task.get () : task.get () + 1
+            print (value)
+        }
+    }
+
+    static const int64 read (const Item item)
+    {
+        return item.value
+    }
+
     static void main ()
     {
         for (int64 way = 0; way < 3; way++)
@@ -108,5 +137,7 @@ class Main
             }
         }
         Main.nested (true)
+        Main.inBranches (true)
+        Main.inBranches (false)
     }
 }

@@ -100,9 +100,29 @@ class Main
         }
     }
 
+    /// The error is gone after the 'get ()', so none is left for the end of the block.
+    static void taken (const int64 value)
+        never errors
+    {
+        tasks
+        {
+            const Task<int64> first = start Main.positive (value)
+            const int64 other = value
+            try
+            {
+                print (first.get ())
+            }
+            catch (const CheckError)
+            {
+                print (other)
+            }
+        }
+    }
+
     static void main ()
     {
         Main.known (1)
         Main.waited (0)
+        Main.taken (0)
     }
 }

@@ -1,0 +1,36 @@
+import system:CheckError
+import system:Task
+
+// the error of the first task skips the second 'get ()', so its error is left for the end
+class Main
+{
+    static const int64 positive (const int64 value)
+    {
+        check (value > 0)
+        return value
+    }
+
+    static void run (const int64 value)
+        never errors
+    {
+        tasks
+        {
+            const Task<int64> first = start Main.positive (value)
+            const Task<int64> second = start Main.positive (value)
+            try
+            {
+                print (first.get ())
+                print (second.get ())
+            }
+            catch (const CheckError)
+            {
+                print ("no")
+            }
+        }
+    }
+
+    static void main ()
+    {
+        Main.run (1)
+    }
+}
