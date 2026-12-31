@@ -1,0 +1,1 @@
+ensures_thrown_result.lev:10:26: error: there is nothing named 'result'

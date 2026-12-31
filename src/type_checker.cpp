@@ -4011,7 +4011,9 @@ namespace levain
                 for (const Node* contract = node->firstChild->next->next->next->firstChild;
                      contract != nullptr; contract = contract->next)
                 {
-                    if (contract->kind == NodeKind::Requires || contract->kind == NodeKind::Ensures)
+                    if (contract->kind == NodeKind::Requires ||
+                        contract->kind == NodeKind::Ensures ||
+                        contract->kind == NodeKind::EnsuresThrown)
                     {
                         unsupported (contract, "a condition for a singleton");
                     }
@@ -4455,6 +4457,20 @@ namespace levain
                     m_present = present;
                     m_inEnsures = false;
                     m_scopes.pop_back ();
+                }
+                else if (node->kind == NodeKind::EnsuresThrown)
+                {
+                    Node* exceptions = node->firstChild->next;
+                    for (Node* type = exceptions == nullptr ? nullptr : exceptions->firstChild;
+                         type != nullptr; type = type->next)
+                    {
+                        type->symbol = resolveException (type);
+                    }
+                    m_inEnsures = true;
+                    std::set<Symbol*> present = m_present;
+                    attempt ([&] { expect (node->firstChild, m_bool); });
+                    m_present = present;
+                    m_inEnsures = false;
                 }
                 else if (node->kind == NodeKind::ThrowsOnly)
                 {

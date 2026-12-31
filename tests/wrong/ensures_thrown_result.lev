@@ -1,0 +1,30 @@
+import system:Exception
+
+class FirstException : Exception
+{
+}
+
+class Main
+{
+    static const int64 go (const int64 by)
+        ensures (throws) result == 1
+    {
+        if (by == 1)
+        {
+            throw FirstException (message: "no")
+        }
+        return by
+    }
+
+    static void main ()
+    {
+        try
+        {
+            const int64 value = try Main.go (1)
+            print (value)
+        }
+        catch (const FirstException)
+        {
+        }
+    }
+}

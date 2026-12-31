@@ -1,0 +1,103 @@
+import system:Error
+import system:Exception
+
+// what holds when an exception leaves a function; 'transfer' keeps its promise for the
+// first call, and not for the second
+class NoMoneyException : Exception
+{
+    const int64 missing
+}
+
+class ClosedException : Exception
+{
+}
+
+class Account
+{
+    int64 balance
+    bool isOpen
+
+    invariant this.balance >= 0
+
+    void take (const int64 amount)
+        requires amount > 0
+        throws only NoMoneyException
+        ensures this.balance == old (this.balance) - amount
+        ensures (throws NoMoneyException) this.balance == old (this.balance)
+    {
+        if (this.balance < amount)
+        {
+            throw NoMoneyException (message: "not enough money", missing: amount - this.balance)
+        }
+        this.balance -= amount
+    }
+
+    void put (const int64 amount)
+        requires amount > 0
+        requires this.balance < 1000000
+        requires amount < 1000000
+        throws only ClosedException
+        ensures (throws) this.balance == old (this.balance)
+    {
+        if (not this.isOpen)
+        {
+            throw ClosedException (message: "closed")
+        }
+        this.balance += amount
+    }
+
+    void close ()
+    {
+        this.isOpen = false
+    }
+}
+
+class Main
+{
+    static void transfer (Account payer, Account receiver, const int64 amount)
+        requires amount > 0
+        requires amount < 1000000
+        requires receiver.balance < 1000000
+        throws only NoMoneyException, ClosedException
+        ensures (throws) payer.balance == old (payer.balance)
+    {
+        try payer.take (amount)
+        try receiver.put (amount)
+    }
+
+    static void main ()
+    {
+        Account mine = Account (balance: 5, isOpen: true)
+        Account yours = Account (balance: 5, isOpen: true)
+        try
+        {
+            try Main.transfer (payer: &mine, receiver: &yours, amount: 7)
+        }
+        catch (const NoMoneyException exception)
+        {
+            print (exception.message, exception.missing, mine.balance)
+        }
+        catch (const ClosedException exception)
+        {
+            print (exception.message)
+        }
+        yours.close ()
+        try
+        {
+            Account other = Account (balance: 5, isOpen: true)
+            Account shut = Account (balance: 5, isOpen: false)
+            try
+            {
+                try Main.transfer (payer: &other, receiver: &shut, amount: 2)
+            }
+            catch (const Exception exception)
+            {
+                print ("never here", exception.message)
+            }
+        }
+        catch (const Error error)
+        {
+            print (error.message)
+        }
+    }
+}

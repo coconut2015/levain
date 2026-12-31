@@ -1,0 +1,298 @@
+import system:Error
+import system:Exception
+
+// what is not proved is checked for each exception that leaves, by its real class
+class AException : Exception
+{
+}
+
+class BException : AException
+{
+}
+
+class OtherException : Exception
+{
+}
+
+interface Step
+{
+    void go (const int64 by)
+        throws only AException, OtherException
+        ensures (throws AException) this.size () == old (this.size ())
+
+    const int64 size () const
+        never throws
+}
+
+class Good : Step
+{
+    int64 n
+
+    void go (const int64 by)
+    {
+        if (by == 0)
+        {
+            throw BException (message: "b")
+        }
+        this.n += 1
+        if (by == 1)
+        {
+            throw OtherException (message: "other")
+        }
+    }
+
+    const int64 size () const
+    {
+        return this.n
+    }
+}
+
+class Bad : Step
+{
+    int64 n
+
+    void go (const int64 by)
+    {
+        this.n += 1
+        if (by == 0)
+        {
+            throw BException (message: "b")
+        }
+    }
+
+    const int64 size () const
+    {
+        return this.n
+    }
+}
+
+class Base
+{
+    int64 n
+
+    virtual void run (const int64 by)
+        throws only AException
+        ensures (throws BException) this.n == old (this.n)
+        ensures (throws) this.n <= old (this.n) + 1
+    {
+        if (by == 0)
+        {
+            throw BException (message: "base")
+        }
+        this.n += 0
+    }
+}
+
+class Derived : Base
+{
+    override void run (const int64 by)
+    {
+        this.n += by
+        if (by == 1)
+        {
+            throw AException (message: "derived a")
+        }
+        if (by == 2)
+        {
+            throw BException (message: "derived b")
+        }
+        if (by == 3)
+        {
+            throw AException (message: "derived 3")
+        }
+    }
+}
+
+class Cell
+{
+    int64 n
+
+    // the 'finally' restores it
+    void restore (const int64 by)
+        ensures (throws) this.n == old (this.n)
+    {
+        const int64 before = this.n
+        this.n = 100
+        try
+        {
+            try Main.fail (by)
+        }
+        finally
+        {
+            this.n = before
+        }
+    }
+
+    // the 'finally' spoils it
+    void spoil (const int64 by)
+        ensures (throws) this.n == old (this.n)
+    {
+        try
+        {
+            try Main.fail (by)
+        }
+        finally
+        {
+            this.n = 100
+        }
+    }
+
+    // only the ones that leave count
+    void catchOne (const int64 by)
+        ensures (throws AException) this.n == 7
+    {
+        try
+        {
+            this.n = 7
+            try Main.fail (by)
+        }
+        catch (const OtherException)
+        {
+        }
+    }
+
+    void again (const int64 by)
+        ensures (throws BException) this.n == 8
+        ensures (throws AException) this.n >= 8
+    {
+        try
+        {
+            try Main.fail (by)
+        }
+        catch (const AException exception)
+        {
+            this.n = 8 + by
+            throw exception
+        }
+    }
+
+    void inHead (const int64 by)
+        ensures (throws) this.n == old (this.n)
+    {
+        const bool isGood = try Main.isGood (by)
+        if (isGood)
+        {
+            this.n = 3
+        }
+    }
+
+    // computed when it starts, whether something is thrown or not
+    void divide (const int64 by)
+        ensures (throws) this.n >= old (1 / by) - 10
+    {
+        this.n = 4
+    }
+}
+
+class Main
+{
+    static void fail (const int64 by)
+    {
+        if (by == 0)
+        {
+            throw BException (message: "zero")
+        }
+        if (by == 1)
+        {
+            throw AException (message: "one")
+        }
+        if (by == 2)
+        {
+            throw OtherException (message: "two")
+        }
+    }
+
+    static const bool isGood (const int64 by)
+    {
+        if (by == 0)
+        {
+            throw BException (message: "bad")
+        }
+        return true
+    }
+
+    static void step (Step step, const int64 by)
+    {
+        try step.go (by)
+    }
+
+    static void run (Base base, const int64 by)
+    {
+        try base.run (by)
+    }
+
+    static void one (const int64 what, const int64 by)
+    {
+        Cell cell = Cell (n: 1)
+        if (what == 0)
+        {
+            Good good = Good (n: 0)
+            try Main.step (step: &good, by: by)
+        }
+        else if (what == 1)
+        {
+            Bad bad = Bad (n: 0)
+            try Main.step (step: &bad, by: by)
+        }
+        else if (what == 2)
+        {
+            Base base = Base (n: 0)
+            try Main.run (base: &base, by: by)
+        }
+        else if (what == 3)
+        {
+            Derived derived = Derived (n: 0)
+            try Main.run (base: &derived, by: by)
+        }
+        else if (what == 4)
+        {
+            try cell.restore (by)
+        }
+        else if (what == 5)
+        {
+            try cell.spoil (by)
+        }
+        else if (what == 6)
+        {
+            try cell.catchOne (by)
+        }
+        else if (what == 7)
+        {
+            try cell.again (by)
+        }
+        else if (what == 8)
+        {
+            try cell.inHead (by)
+        }
+        else
+        {
+            cell.divide (by)
+        }
+    }
+
+    static void main ()
+    {
+        for (int64 what = 0; what < 10; ++what)
+        {
+            for (int64 by = 0; by < 4; ++by)
+            {
+                try
+                {
+                    try
+                    {
+                        try Main.one (what: what, by: by)
+                        print (what, by, "ok")
+                    }
+                    catch (const Exception exception)
+                    {
+                        print (what, by, "exception:", exception.message)
+                    }
+                }
+                catch (const Error error)
+                {
+                    print (what, by, "error:", error.message)
+                }
+            }
+        }
+    }
+}

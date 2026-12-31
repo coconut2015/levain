@@ -1,0 +1,36 @@
+import system:Exception
+
+class FirstException : Exception
+{
+}
+
+class Count
+{
+    int64 value
+
+    void add (const int64 by)
+        never errors
+        ensures (throws) this.value == old (this.value)
+    {
+        this.value = by
+        if (by == 1)
+        {
+            throw FirstException (message: "no")
+        }
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        Count count = Count (value: 0)
+        try
+        {
+            try count.add (1)
+        }
+        catch (const FirstException)
+        {
+        }
+    }
+}

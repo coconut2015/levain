@@ -777,12 +777,36 @@ namespace levain
                     }
                     else if (isOwn)
                     {
+                        if (contract->kind == NodeKind::EnsuresThrown)
+                        {
+                            requireThrown (function, contract);
+                        }
                         checkCondition (contract->firstChild);
                     }
                 }
                 if (hasMark (function, "noAlloc"))
                 {
                     requireNoAllocation (function->node);
+                }
+            }
+
+            /** Checks that there are the exceptions that an 'ensures (throws ...)' is about. */
+            void
+            requireThrown (const Symbol* function, const Node* contract)
+            {
+                if (contract->instance != nullptr || contract->firstChild->next == nullptr)
+                {
+                    return; // others can throw it, or it is about all, also later
+                }
+                for (const Node* exception = contract->lastChild->firstChild; exception != nullptr;
+                     exception = exception->next)
+                {
+                    if (exception->symbol != nullptr && !isAnyException (exception->symbol) &&
+                        !canThrow (function->exceptions, exception->symbol))
+                    {
+                        report (exception, "'" + function->name + "' can never throw '" +
+                                               exception->symbol->name + "'");
+                    }
                 }
             }
 

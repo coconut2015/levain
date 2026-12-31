@@ -102,7 +102,7 @@ namespace levain
             const Node* contracts = function->node->firstChild->next->next->next;
             for (const Node* node = contracts->firstChild; node != nullptr; node = node->next)
             {
-                if (node->kind == NodeKind::Ensures)
+                if (node->kind == NodeKind::Ensures || node->kind == NodeKind::EnsuresThrown)
                 {
                     return " (proved: it never errors, and keeps its 'ensures')";
                 }
