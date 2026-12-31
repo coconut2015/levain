@@ -6666,7 +6666,8 @@ namespace levain
                 }
                 m_hasTarget = false;
                 const Type* type = value->type;
-                if (value->kind == NodeKind::Name && (holdsPointers (type) || isInPlace (type)))
+                const Type* inner = type->is (TypeKind::Optional) ? type->element : type;
+                if (value->kind == NodeKind::Name && (holdsPointers (type) || isInPlace (inner)))
                 {
                     fail (value, "the memory of the block goes away, so write 'promote (" +
                                      std::string (value->lexeme.text) + ")'");

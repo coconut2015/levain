@@ -21,6 +21,11 @@ class Config
     const String name
 }
 
+class Point
+{
+    const int64 x
+}
+
 class Main
 {
     Config config
@@ -111,6 +116,22 @@ class Main
         complete
         {
             print ("done")
+        }
+        Point? point = null
+        int64[2]? pair = null
+        int64? number = null
+        const Transaction optional
+        transaction (optional)
+        {
+            const Point? made = Point (x: 1)
+            const int64[2]? two = [1, 2]
+            const int64? one = 1
+        }
+        complete
+        {
+            number = one
+            point = made
+            pair = two
         }
     }
 }
