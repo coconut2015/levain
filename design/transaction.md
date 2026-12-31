@@ -65,9 +65,14 @@ transaction (payer, receiver)
 - **The copy has the same capacity**, for each array in it, also for an empty one. `copy` does not keep it, so this is a copy of its
   own kind. Otherwise, `values.capacity` would be another one afterwards, and an `append` could need memory that it did not
   need before.
-- **An object of a class that others inherit from** is put back by a function of its real class, which the compiler writes for
-  each such class, next to the one that copies it. It moves all fields, also those that only the real class has, into the object
-  itself. So the object stays where it is, and `this` stays right. That works for a parameter whose class is an interface too.
+- **An object is put back field by field, into its place.** So it stays where it is, and `this` stays right. A field with `const &`
+  keeps what it refers to, which cannot change.
+- For an object of a class that others inherit from, a function of its real class does that, which the compiler writes for each
+  such class, next to the one that copies it. It knows the fields that only the real class has. That works for a parameter whose
+  class is an interface too.
+- **The real class must be the same as before.** So a variable for such an object, also a `Shape?`, cannot get another object in the
+  block if it is in the parentheses: `shape = Rectangle (...)` is a mistake there. Its fields can change. For parameters it is
+  one already.
 
 The other way is to change the copies and to put them in place at the end. For whoever writes the block both are the same,
 but it is worse here:
@@ -122,6 +127,9 @@ if it is.
 ### What the block can change
 
 - What is in the parentheses, and what it declares itself.
+- **In an inner `transaction`, the lists of all outer ones count too.** What it changes has to be in each of them, also if a called
+  function has the inner one. Its own list can name more than that, such as the whole object, if the block does not change the
+  rest.
 - **Closing or handing over something from outside** cannot be undone, so neither is possible in the block. That a called function
   can do it is a new fact, `closes file`, which goes up through all calls. Otherwise only the field `closed` would seem to change,
   and putting it back would make a closed file look open. For a function that others can replace, it counts for each parameter
@@ -191,9 +199,12 @@ What follows from it:
 - `break` and `continue` that leave the block are a normal end.
 - **One in another one works by itself.** If the outer one fails, it also undoes what the inner one has finished. The same
   holds for one in a called function.
-- An inner one with `account` in an outer one with `account.balance` is fine. An object is put back into its place, field by field,
-  so the outer one still finds the balance there. What is in an array can move, and nothing in it can be in the parentheses while
-  somebody puts back the array: a name for an element is in use until the end of the outer block.
+- An inner one with `account` in an outer one with `account.balance` is fine, if it changes only the balance. The object is put
+  back into its place, so the outer one still finds the balance there.
+- **What is in the parentheses is in use until the end of the block**, as by a name that refers to it. So nothing in the block can
+  replace something that contains it. If `item` is an element of `account.items`, an inner `transaction (account)` is a mistake,
+  since putting back the account frees the array with the item. The fact `can replace account` says so for calls, also if the
+  function changes only a number.
 
 ### Invariants and broken objects
 
@@ -230,8 +241,9 @@ catch (const Error error)
 - **A `transaction` that is finished stays finished**, if the error comes later in the same `try`. So the `catch` finds each of
   them done completely or not at all, and never halfway.
 - Outside of a `transaction`, a block that catches errors can still change singletons without one, as today. **In a `transaction` it
-  cannot**, since the half of a change would stay without the block failing. If a called function does that inside, it is as
-  without a `transaction`: it has caught the error, so nothing is undone.
+  cannot**, since the half of a change would stay without the block failing. That is about the code in
+  the block itself. **A called function that catches an error in it has ended normally**, so nothing is undone, and what it has left in a
+  singleton stays, as it does without a `transaction`. Only what leaves the block is all or nothing.
 
 This is what a service needs: a bad request changes nothing, and the next one finds everything whole.
 
