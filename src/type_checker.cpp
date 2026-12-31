@@ -6733,6 +6733,7 @@ namespace levain
             makeHandOver (const Node* place, std::initializer_list<Symbol*> symbols)
             {
                 Node* result = makeNode (place, NodeKind::HandOver, "");
+                result->isAdded = true;
                 for (Symbol* symbol : symbols)
                 {
                     Node* name =

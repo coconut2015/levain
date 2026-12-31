@@ -1,0 +1,48 @@
+import system:Closeable
+import system:Transaction
+
+// what the compiler writes to hand over a file is no statement of the program
+class File : Closeable
+{
+    bool isDone
+    const bool isBad
+
+    const bool isClosed () const
+    {
+        return this.isDone
+    }
+
+    void close ()
+    {
+        this.isDone = true
+        check (not this.isBad)
+    }
+}
+
+class Main
+{
+    static const bool open (const bool isBad)
+    {
+        const File file
+        const Transaction t
+        transaction (t)
+        {
+            const File other = File (isDone: false, isBad: isBad)
+            const File opened = File (isDone: false, isBad: false)
+        }
+        complete
+        {
+            file = promote (opened)
+        }
+        return t.isSuccessful ()
+    }
+}
+
+class MainTest
+{
+    @test
+    static void failsAtClose ()
+    {
+        check (Main.open (true))
+    }
+}
