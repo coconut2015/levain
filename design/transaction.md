@@ -59,13 +59,14 @@ written so that little is left that could fail: here the config is in the right 
 - All but the first need a transaction that has failed (`requires !this.isSuccessful ()`).
 - **A variable of `complete` that had no value can only be used where `isSuccessful ()` is known**: in the `if`, or after an `if (!loading.isSuccessful ())` that
   leaves the function or the round of a loop. The type checker decides that by the form of the code, as for `null`.
-- **Never asking `isSuccessful ()` is a mistake.** Otherwise a failure could go unnoticed. Passing the object on is not asking.
+- **Who does not care whether it worked does nothing with it.** That is no mistake, also not as a variable that nobody uses. The failure is then dropped, and nothing
+  is printed.
 - It is always `const`, belongs to one block, and is never copied. In a loop, it is declared in the loop.
 - Its texts are in the memory where the variable is. If there is none left, `message` is only its first part, as for a caught error.
 - It has no fields of the exception itself, such as how much money is missing. Who needs them catches that exception in the first part.
   Later, `instanceof` could give them here, which is not designed.
 
-**Each `transaction` has one.** So whoever reads the block sees where the answer is, and no failure leaves the block unseen. Who wants the caller to know throws an
+**Each `transaction` has one.** So whoever reads the block sees that it can fail, and where the answer is. Who wants the caller to know throws an
 exception of its own:
 
 ```
@@ -211,7 +212,7 @@ or a `close ()` on the way there can have changed, as before. The prover now rel
   reserved. Both ways go on after
   the block, and `isSuccessful ()` tells them apart. A `catch` and a `finally` as said above. After a `reserve`, the
   length and the elements are known as before, and the capacity is not: after a success, after a failure, in a `catch` and in a `finally`.
-- **Type checker:** the forms above, that somebody asks `isSuccessful ()`, and for each variable without a value whether it has one, has none, or both can be.
+- **Type checker:** the forms above, and for each variable without a value whether it has one, has none, or both can be.
 - **Facts:** `looksAround` for a `transaction`, also for all callers and if the function is `never errors`. What the block changes, and whether a function closes something that it was given. `reserve` stays a change there, also through calls, since the
   reference checker needs it. A fact of its own says that a function only reserves, and only the check of the first part looks at it.
 - **C++:** the `@context` block that exists, with the two steps before its end.
@@ -227,10 +228,10 @@ or a `close ()` on the way there can have changed, as before. The prover now rel
 
 ## Tests
 
-- `run/`: a failure in the first part, in each `promote`, and in a `close ()`. Files that are closed, and one that is handed over. One transaction in another one.
+- `run/`: a `Transaction` that nobody asks, a failure in the first part, in each `promote`, and in a `close ()`. Files that are closed, and one that is handed over. One transaction in another one.
 - `wrong/`: each rule above, also with a change in a called function, by a `close ()`, and past an outer transaction. A name for an
   element that is used after a called function reserved, and handing over a file that another object still closes.
-  Using a variable without asking, and never asking.
+  Using a variable without asking.
 - `prove/`: what is known after the block and in a `catch`. What must not be proved: the old value in a `catch`
   around the transaction, the old value in a `finally`, the old capacity after `reserve`, also after a
   failure, and that two equal calls with a `transaction` give the same.
