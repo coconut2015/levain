@@ -6401,6 +6401,7 @@ namespace levain
                 if (call->symbol == nullptr || call->symbol->kind != SymbolKind::Function ||
                     object == nullptr || object->kind != NodeKind::Name ||
                     !isTransactionType (object->type) ||
+                    call->symbol->owner != object->type->symbol || // others can have the name too
                     call->symbol->node->lexeme.text != "isSuccessful")
                 {
                     return;
