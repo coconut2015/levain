@@ -7,11 +7,13 @@ What works is described in the guide. This is what does not work yet.
 ``@when``, ``@config`` and annotations of libraries. The compiler says so when it finds
 one.
 
-**Not there yet:** constructors, critical sections, ``StringBuilder``, tasks, files and a standard library.
+**Not there yet:** constructors, critical sections, ``StringBuilder``, files and a standard library.
 
 **Limits of what is there:**
 
 - A module can use others by their path or from Git, but not as a compiled library.
+- An exception cannot leave a task, a task cannot be stopped, and tasks cannot share anything that changes. See
+  :doc:`../guide/tasks`.
 - ``levain query`` does not know which tests reach a place; ``levain test --covers`` does.
 - Going over the limit of a context is an error like all others. It is meant to be an exception,
   so that a program can tell it apart.

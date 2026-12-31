@@ -1072,6 +1072,11 @@ namespace
         }
         levain::findBorrows (program);
         levain::findCounted (program);
+        levain::checkTasks (program);
+        if (report (program.diagnostics) != 0)
+        {
+            return 1;
+        }
         if (command != "query" && !sources.module.empty () &&
             (command == "check" || options.hasProofs))
         {

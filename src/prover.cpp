@@ -1472,6 +1472,12 @@ namespace levain
                 switch (node->kind)
                 {
                     case NodeKind::Let:
+                        if (node->lastChild->kind == NodeKind::Start)
+                        {
+                            start (node->lastChild, node->symbol);
+                            finishStatement (node, before);
+                            break;
+                        }
                         m_state.values[node->symbol] =
                             evaluateOrUnknown (node->lastChild, node->symbol->type,
                                                node->symbol->name);
@@ -1547,6 +1553,84 @@ namespace levain
                         break;
                     default:
                         break;
+                }
+            }
+
+            /**
+             * What each task with a name ensures, which is only true after its end. The arguments
+             * and the result are the same as those of a call at the start, since nobody else can
+             * see or change them until then.
+             */
+            std::map<const Symbol*, std::vector<std::string>> m_ensured;
+            bool m_isStarting = false; // in the call of a task
+
+            void
+            start (const Node* node, const Symbol* task)
+            {
+                m_ensured[task].clear ();
+                std::string result = evaluateOrGiveUp (node);
+                const Type* type = node->type->element;
+                if (result.empty ())
+                {
+                    forget (node);
+                    result = type->is (TypeKind::Nothing) ? "true" : makeUnknown (task->name, type);
+                }
+                else
+                {
+                    m_ensured[task] = std::move (m_laterFacts);
+                }
+                m_laterFacts.clear ();
+                m_state.values[task] =
+                    type->is (TypeKind::Nothing) ? result : nameTerm (result, type);
+            }
+
+            std::vector<std::string> m_laterFacts; // of the task that was started last
+
+            std::string
+            evaluateStart (const Node* node)
+            {
+                const Node* call = node->firstChild;
+                std::vector<std::string> arguments;
+                const Node* child = call->firstChild->next;
+                for (const Symbol* parameter : call->symbol->parameters)
+                {
+                    arguments.push_back (evaluate (valueOf (child), parameter->type));
+                    child = child->next;
+                }
+                m_laterFacts.clear ();
+                m_isStarting = true;
+                try
+                {
+                    std::string result = evaluateFunction (call, arguments);
+                    m_isStarting = false;
+                    return result;
+                }
+                catch (const Opaque&)
+                {
+                    m_isStarting = false;
+                    throw;
+                }
+            }
+
+            std::string
+            evaluateGet (const Node* node)
+            {
+                for (const std::string& fact : m_ensured[node->symbol])
+                {
+                    addFact (fact);
+                }
+                return m_state.values.at (node->symbol);
+            }
+
+            /** Moves the facts from a position on to those that a task ensures. */
+            void
+            keepForLater (bool isStarting, std::size_t first)
+            {
+                if (isStarting)
+                {
+                    auto begin = m_state.facts.begin () + std::ptrdiff_t (first);
+                    m_laterFacts.insert (m_laterFacts.end (), begin, m_state.facts.end ());
+                    m_state.facts.erase (begin, m_state.facts.end ());
                 }
             }
 
@@ -2417,6 +2501,10 @@ namespace levain
                     case NodeKind::ForAll:
                     case NodeKind::Exists:
                         return evaluateQuantifier (node);
+                    case NodeKind::Start:
+                        return evaluateStart (node);
+                    case NodeKind::Get:
+                        return evaluateGet (node);
                     case NodeKind::Argument:
                         return evaluate (node->firstChild);
                     case NodeKind::Call:
@@ -2920,6 +3008,7 @@ namespace levain
             evaluateFunction (const Node* node, const std::vector<std::string>& arguments)
             {
                 const Symbol* function = node->symbol;
+                const bool isStarting = std::exchange (m_isStarting, false);
                 checkSeparateElements (node);
 
                 // what the contract of the function means here
@@ -2931,7 +3020,9 @@ namespace levain
                 bindReplaced (function, inside);
                 if (!m_isQuiet)
                 {
+                    const std::size_t count = m_state.facts.size ();
                     checkRequires (node, inside);
+                    keepForLater (isStarting, count); // if it fails, the task ends, and not this
                     if (!m_isBound && m_function != nullptr && canThrow (node))
                     {
                         followCall (node, inside);
@@ -2961,8 +3052,10 @@ namespace levain
                 forgetSingletons (function, function->facts.changes);
                 if (!m_isQuiet && !m_isBound)
                 {
+                    const std::size_t count = m_state.facts.size ();
                     assumeEnsures (function, before, inside, result);
                     assumeKept (function, inside);
+                    keepForLater (isStarting, count);
                 }
                 // what it ensures is only true until the caller changes the result
                 child = node->firstChild->next;
@@ -4508,6 +4601,24 @@ namespace levain
                     node->symbol->kind == SymbolKind::Constant && node->symbol->number.empty ())
                 {
                     std::string found = findError (node->symbol->node, kinds);
+                    if (!found.empty ())
+                    {
+                        return found;
+                    }
+                }
+                // the error of a task comes out where it is waited for
+                std::vector<const Node*> starts;
+                if (node->kind == NodeKind::Get)
+                {
+                    starts.push_back (node->symbol->node->lastChild);
+                }
+                else if (isTasks (node))
+                {
+                    starts = findStarts (node);
+                }
+                for (const Node* start : starts)
+                {
+                    std::string found = findError (start, kinds);
                     if (!found.empty ())
                     {
                         return found;

@@ -1,0 +1,6 @@
+tasks.lev:24:9: note: not proved: this 'check' holds
+tasks.lev:56:13: note: not proved: this 'check' holds
+tasks.lev:61:9: note: not proved: this 'check' holds
+tasks.lev:68:50: note: not proved: 'Main.next' requires value < 100
+tasks.lev:69:13: note: not proved: this 'check' holds
+tasks.lev: proved 15 of 20 checks; the program makes the other 5 when it runs

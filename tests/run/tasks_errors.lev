@@ -1,0 +1,101 @@
+import system:CheckError
+import system:Error
+import system:Exception
+
+// what comes out when a task and the one who started it both fail, and what an error leaves behind
+class SmallException : Exception
+{
+}
+
+class Pair
+{
+    int64 low
+    int64 high
+
+    invariant this.low <= this.high
+
+    void set (const int64 low, const int64 high)
+    {
+        this.low = low
+        this.high = high
+    }
+
+    const int64 size () const
+    {
+        return this.high - this.low
+    }
+}
+
+class Main
+{
+    static void bad (const int64 value)
+    {
+        check (value == 0)
+    }
+
+    static void fail (const int64 value)
+    {
+        if (value > 0)
+        {
+            throw SmallException ("small")
+        }
+    }
+
+    static void both (const int64 value, const bool isError)
+    {
+        try
+        {
+            tasks
+            {
+                start Main.bad (1)
+                Main.fail (value)
+                check (not isError)
+            }
+        }
+        catch (const SmallException exception)
+        {
+            print ("exception", exception.message)
+        }
+        catch (const Error error)
+        {
+            print ("error", error.message)
+        }
+    }
+
+    static void broken (const int64 value)
+    {
+        try
+        {
+            Pair pair = Pair (low: 1, high: 2)
+            try
+            {
+                tasks
+                {
+                    start pair.set (low: value, high: 3)
+                }
+            }
+            finally
+            {
+                print (pair.high)
+                print (pair.size ())
+            }
+        }
+        catch (const CheckError)
+        {
+        }
+    }
+
+    static void main ()
+    {
+        Main.both (0, isError: false)
+        Main.both (1, isError: false)
+        Main.both (0, isError: true)
+        Main.broken (2)
+        tasks
+        {
+            start Main.bad (0)
+            start Main.bad (2)
+            start Main.bad (3)
+        }
+    }
+}

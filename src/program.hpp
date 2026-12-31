@@ -45,6 +45,7 @@ namespace levain
         None,     // of the value null, before it is known what is missing
         Function, // of a parameter that is a function: the one lambda that it stands for
         Constant, // no type, but a value in the place of one, as in Grid<int64, 8>
+        Task,     // a call that runs at the same time, with the type of its result
     };
 
     /** A type. Each type exists once, so types are compared by their addresses. */
@@ -56,7 +57,7 @@ namespace levain
         bool isSigned = false;
         bool isCapped = false;         // of a slice: a T[max], which never gets longer than that
         std::int64_t length = -1;      // of a slice: that of a T[SIZE], which is kept in place
-        // of a slice, an optional, a range or a constant; the numbers of an enum
+        // of a slice, an optional, a range, a constant or a task; the numbers of an enum
         const Type* element = nullptr;
         Symbol* symbol = nullptr; // of a class, an enum, a constant or a lambda
 
@@ -149,6 +150,14 @@ namespace levain
 
     /** Whether a class is the one that all exceptions inherit from. */
     bool isAnyException (const Symbol* symbol);
+
+    /**
+     * Whether this is the 'try' that a 'tasks' block becomes, whose 'finally' waits for the tasks.
+     */
+    bool isTasks (const Node* statement);
+
+    /** The tasks that a piece of code starts, but for those of other 'tasks' blocks in it. */
+    std::vector<const Node*> findStarts (const Node* code);
 
     /** Whether a type is the class that says what became of a 'transaction'. */
     bool isTransactionType (const Type* type);
@@ -553,6 +562,7 @@ namespace levain
         /** Stands for a lambda, where a template has a type. */
         const Type* getFunction (Symbol* lambda);
         const Type* getOptional (const Type* element);
+        const Type* getTask (const Type* result);
         const Type* getRange (const Type* element);
 
     private:
@@ -759,6 +769,12 @@ namespace levain
      * it calls. This needs the facts of all functions.
      */
     void checkTransactions (Program& program);
+
+    /**
+     * Checks that no task changes a counter or gets memory that belongs to somebody else, and that
+     * none uses a singleton that can change. It needs what findCounted finds.
+     */
+    void checkTasks (Program& program);
 
     /**
      * Checks that nothing changes or goes away while another name refers to it. This needs the facts

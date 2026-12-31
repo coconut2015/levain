@@ -38,6 +38,9 @@ KINDS = {
 for contract in ('REQUIRES', 'ENSURES', 'INVARIANT', 'THROWS', 'ONLY', 'NEVER', 'FORALL', 'EXISTS'):
     KINDS[contract] = Keyword.Declaration
 
+# words that are names everywhere else, with what has to come after them
+PLACES = {'tasks': '\n{', 'start': ' Main.run ()'}
+
 
 def find_words():
     """The words in the rules of the compiler that make a token.
@@ -61,8 +64,8 @@ for name in ('import', 'template', 'bool', 'float64', '@asm', 'in'):
     if name not in words:
         mistakes.append(f"'{name}' was not found in src/grammar.hpp")
 for word, kind in sorted(words.items()):
-    tokens = [token for token in lexer.get_tokens(word) if token[1].strip()]
-    if tokens != [(kind, word)]:
+    tokens = [token for token in lexer.get_tokens(word + PLACES.get(word, '')) if token[1].strip()]
+    if tokens[:1 if word in PLACES else None] != [(kind, word)]:
         mistakes.append(f"'{word}' should be {kind}, and it is {tokens}")
 for path in sorted((root / 'tests').rglob('*.lev')):
     if 'reject' not in path.parts:
@@ -74,6 +77,7 @@ for path in sorted((root / 'tests').rglob('*.lev')):
 EXAMPLES = {
     '@asm (arch: "x86_64")\n{\n    add $1   ; not Levain\n}\nreturn': [Name.Decorator, Keyword],
     'i++// not': [],
+    'start = tasks (start)': [],
     'print  (x)': [],
 }
 for source, expected in EXAMPLES.items():

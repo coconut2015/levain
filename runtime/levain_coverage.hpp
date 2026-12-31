@@ -30,11 +30,12 @@ namespace lv
     inline void
     reach (bool& isReached, const char* function, int place)
     {
-        if (isReached)
+        // several tasks can come here at once
+        if (__atomic_load_n (&isReached, __ATOMIC_RELAXED) ||
+            __atomic_exchange_n (&isReached, true, __ATOMIC_RELAXED))
         {
             return;
         }
-        isReached = true;
         static const char* const path = std::getenv ("LEVAIN_COVERAGE");
         static const int file =
             path == nullptr ? -1 : open (path, O_WRONLY | O_CREAT | O_APPEND, 0600);

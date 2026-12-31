@@ -31,7 +31,7 @@ memory for one label at a time, however many names there are.
   use of the name. If a name is used for the last time where its text is kept, as in
   ``names.append (name)``, it hands the text over. When the compiler cannot easily see
   this, for example because the last use is inside an ``if``, it counts.
-- **No locks.** A context belongs to one thread, so its counters do too.
+- **No locks.** A context belongs to one :doc:`task <tasks>`, so its counters do too.
 
 There are no cycles of objects in Levain, so nothing is left over.
 
@@ -152,5 +152,5 @@ copied there with ``promote``.
 - A contract cannot use one, and the prover knows nothing about the values in it at the start of a
   function.
 
-Several threads that make the first call at once will get the same finished object. Levain has
-no threads yet, and how they share one that changes is not decided.
+Several :doc:`tasks <tasks>` that make the first call at once get the same finished object. A task cannot use one that can
+change yet.

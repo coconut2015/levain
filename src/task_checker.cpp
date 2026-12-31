@@ -1,0 +1,193 @@
+/*
+ * Copyright (c) 2026, Heng Yuan
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#include "facts.hpp"
+
+#include "facts.hpp"
+
+namespace levain
+{
+    namespace
+    {
+        /**
+         * Checks what tasks do with what others can see. The type checker and the reference checker
+         * know that nobody changes it, but texts and arrays have counters without locks, and each
+         * context belongs to one thread.
+         */
+        class TaskChecker
+        {
+        public:
+            explicit TaskChecker (Program& program)
+                : m_program (program)
+            {
+            }
+
+            void
+            visit (const Node* node)
+            {
+                if (node->kind == NodeKind::Start)
+                {
+                    check (node->firstChild);
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    visit (child);
+                }
+            }
+
+        private:
+            Program& m_program;
+
+            void
+            report (const Node* node, const std::string& message)
+            {
+                m_program.diagnostics.push_back (diagnose (node, message));
+            }
+
+            void
+            check (const Node* call)
+            {
+                const Symbol* function = call->symbol;
+                const std::string name = "'" + function->name + "'";
+                if (!function->exceptions.empty ())
+                {
+                    report (call, name + " can throw, and an exception cannot leave a task yet; "
+                                         "catch it in the task");
+                }
+                for (const Symbol* singleton : function->singletons)
+                {
+                    const std::string what = "the singleton '" + singleton->type->name + "'";
+                    if (singleton->isMutable)
+                    {
+                        report (call, name + " uses " + what +
+                                          ", which can change, so it cannot be a task");
+                    }
+                    else if (function->facts.counted.count (singleton) != 0)
+                    {
+                        report (call, name + " keeps a part of " + what +
+                                          ", so it cannot be a task; let it keep a 'copy'");
+                    }
+                }
+                const Node* child = call->firstChild->next;
+                for (const Symbol* parameter : function->parameters)
+                {
+                    checkArgument (function, parameter, valueOf (child));
+                    child = child->next;
+                }
+            }
+
+            void
+            checkArgument (const Symbol* function, const Symbol* parameter, const Node* value)
+            {
+                bool isCounted = function->facts.counted.count (parameter) != 0;
+                bool isRefilled = function->facts.refilled.count (parameter) != 0;
+                if ((!isCounted && !isRefilled) || belongsToTask (value))
+                {
+                    return;
+                }
+                const std::string name = parameter->name == "this" ? "its object"
+                                                                   : "'" + parameter->name + "'";
+                report (value, isRefilled
+                                   ? "'" + function->name + "' gets or frees memory of " + name +
+                                         ", which belongs to whoever starts the task; let it return "
+                                         "something new"
+                                   : "'" + function->name + "' keeps a part of " + name +
+                                         ", which others can use at the same time; give the task a "
+                                         "'copy', or let it keep one");
+            }
+
+            /** Whether nobody else has a new value, or any text or array in it. */
+            static bool
+            belongsToTask (const Node* value)
+            {
+                value = valueOf (value);
+                if (!holdsPointers (value->type) && !holdsReferences (value->type))
+                {
+                    return true;
+                }
+                switch (value->kind)
+                {
+                    case NodeKind::String:
+                    case NodeKind::None:
+                    case NodeKind::Get:
+                        return true;
+                    case NodeKind::Array:
+                        return belongToTask (value->firstChild);
+                    case NodeKind::Conditional:
+                        return belongToTask (value->firstChild->next);
+                    case NodeKind::Call:
+                        break;
+                    default:
+                        return false;
+                }
+                const Symbol* function = value->symbol;
+                if (isReferenceCall (value))
+                {
+                    return false;
+                }
+                if (function->kind == SymbolKind::Builtin &&
+                    (function->name == "copy" || function->name == "promote" ||
+                     function->name == "concat"))
+                {
+                    return true;
+                }
+                if (function->kind != SymbolKind::Function)
+                {
+                    return belongToTask (value->firstChild->next);
+                }
+                for (const Symbol* singleton : function->singletons)
+                {
+                    if (function->facts.counted.count (singleton) != 0)
+                    {
+                        return false;
+                    }
+                }
+                const Node* child = value->firstChild->next;
+                for (const Symbol* parameter : function->parameters)
+                {
+                    if (function->facts.counted.count (parameter) != 0 && !belongsToTask (child))
+                    {
+                        return false;
+                    }
+                    child = child->next;
+                }
+                return true;
+            }
+
+            static bool
+            belongToTask (const Node* first)
+            {
+                for (const Node* value = first; value != nullptr; value = value->next)
+                {
+                    if (!belongsToTask (value))
+                    {
+                        return false;
+                    }
+                }
+                return true;
+            }
+        };
+    }
+
+    void
+    checkTasks (Program& program)
+    {
+        TaskChecker checker (program);
+        for (const Symbol* function : program.functions)
+        {
+            checker.visit (function->node);
+        }
+    }
+}

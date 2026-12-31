@@ -1,0 +1,13 @@
+tasks_skipped.lev:23:24: error: 'item.value' cannot be used here, since the task 'task' can change it until its end
+tasks_skipped.lev:26:65: error: 'item' cannot be used here, since the task 'task' can change it until its end
+tasks_skipped.lev:26:56: error: 'item.value' cannot be used here, since the task 'task' can change it until its end
+tasks_skipped.lev:46:28: error: 'item.value' cannot be used here, since the task 'task' can change it until its end
+tasks_skipped.lev:47:65: error: 'item' cannot be used here, since the task 'task' can change it until its end
+tasks_skipped.lev:47:56: error: 'item.value' cannot be used here, since the task 'task' can change it until its end
+tasks_skipped.lev:72:20: error: 'item.value' cannot be used here, since the task 'task' can change it until its end
+tasks_skipped.lev:83:24: error: 'item.value' cannot be used here, since the task 'task' can change it until its end
+tasks_skipped.lev:87:69: error: 'item' cannot be used here, since the task 'task' can change it until its end
+tasks_skipped.lev:87:60: error: 'item.value' cannot be used here, since the task 'task' can change it until its end
+tasks_skipped.lev:108:20: error: 'item.value' cannot be used here, since the task 'task' can change it until its end
+tasks_skipped.lev:123:28: error: 'item.value' cannot be used here, since the task 'task' can change it until its end
+tasks_skipped.lev:139:33: error: 'task.get ()' is above already, and each task has only one; give the result a name

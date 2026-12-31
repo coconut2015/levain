@@ -1,0 +1,116 @@
+import system:Exception
+import system:Task
+
+// an exception can leave out a 'get ()' too
+class SmallException : Exception
+{
+}
+
+class Item
+{
+    int64 value
+}
+
+class Main
+{
+    static void change (Item item)
+    {
+        item.value = 1
+    }
+
+    static void fail (const int64 value)
+    {
+        if (value > 0)
+        {
+            throw SmallException ("small")
+        }
+    }
+
+    static void atFinally (const int64 value)
+    {
+        Item item = Item (value: 0)
+        tasks
+        {
+            const Task<void> task = start Main.change (&item)
+            try
+            {
+                Main.fail (value)
+                task.get ()
+            }
+            finally
+            {
+                print (item.value)
+            }
+        }
+    }
+
+    static void atCatch (const int64 value)
+    {
+        Item item = Item (value: 0)
+        tasks
+        {
+            const Task<void> task = start Main.change (&item)
+            try
+            {
+                Main.fail (value)
+                task.get ()
+            }
+            catch (const SmallException)
+            {
+                print (item.value)
+            }
+            print (item.value)
+        }
+    }
+
+    static void getInFinally (const int64 value)
+    {
+        Item item = Item (value: 0)
+        tasks
+        {
+            const Task<void> task = start Main.change (&item)
+            try
+            {
+                Main.fail (value)
+            }
+            finally
+            {
+                task.get ()
+                print (item.value)
+            }
+            print (item.value)
+        }
+    }
+
+    static void getInBoth (const int64 value)
+    {
+        const Item item = Item (value: 0)
+        tasks
+        {
+            const Task<void> task = start Main.show (item)
+            try
+            {
+                task.get ()
+                Main.fail (value)
+            }
+            catch (const SmallException)
+            {
+                task.get ()
+            }
+        }
+    }
+
+    static void show (const Item item)
+    {
+        print (item.value)
+    }
+
+    static void main ()
+        throws only SmallException
+    {
+        Main.atFinally (0)
+        Main.atCatch (0)
+        Main.getInFinally (0)
+        Main.getInBoth (0)
+    }
+}

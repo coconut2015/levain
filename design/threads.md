@@ -1,6 +1,6 @@
 # Threads
 
-**Status: decided.** Only the facts about counters and memory are built, and details of the syntax can still change. The decisions are at the
+**Status: decided.** The first part of step 1 is built: `tasks`, `start` and `get ()`. Details of the syntax can still change. The decisions are at the
 end. The examples use the syntax of [syntax.md](syntax.md).
 
 It covers tasks, data that several of them share, waiting, and the known patterns: async, producer and consumer, one
@@ -431,7 +431,12 @@ They come after class invariants and errors that can be caught, since `lock` and
 Each step that brings a new way to wait also makes it a place where a task can stop.
 
 1. `tasks`, `start`, `get ()` and `stop ()` with threads of the operating system, contexts for tasks, and the checks for
-   counters and memory
+   counters and memory. **Built** but for exceptions that leave a task, and for stopping. What the first part decides:
+   - `tasks` and `start` are only words where nothing else can be meant, and names elsewhere. `Task` comes from `system`.
+   - The memory of a task without a name is released at a later `start` or at the end of the block, since whoever has started
+     it frees its arguments. A few that have ended can wait for that.
+   - A task cannot return something that has to be closed.
+   - A `catch` in a `tasks` block cannot be around the `get ()` of a task that changes something from outside.
 2. `Locked` with `lock` and `when`, `never waits`, and singletons
 3. `MessageQueue`, `wait` and time limits
 4. `@parallel`

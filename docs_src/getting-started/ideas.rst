@@ -46,7 +46,7 @@ They stand on classes and functions, and also on **blocks and loops**:
   block or a loop to allocate any.
 - *Planned:* ``@asm`` for a block of assembly inside a function.
 - *Planned:* an annotation that marks a block as a critical section. It comes with
-  threads, which are not designed yet.
+  data that several :doc:`tasks <../guide/tasks>` change.
 - *Planned:* ``@implements (Clickable)`` checks that a class has all functions of an
   interface, without inheriting anything from it. The check is made when compiling,
   and costs nothing when the program runs.
@@ -120,7 +120,7 @@ Levain is compiled to C++, and nothing should cost more than it does there.
   have its own, which is released in one step. See :doc:`../guide/memory`.
 - **References are counted only where something is kept.** Passing a text to a function or
   reading it from an array does not count.
-- **No locks that nobody needs.** A context belongs to one thread, so allocating
+- **No locks that nobody needs.** A context belongs to one task, so allocating
   memory does not have to be synchronized with others.
 - **A check that is proved is not made** when the program runs.
 

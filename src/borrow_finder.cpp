@@ -79,7 +79,8 @@ namespace levain
                         last = statement;
                     }
                 }
-                symbol->isBorrowed = !symbol->isMutable && last != nullptr && canBorrow (let, last);
+                symbol->isBorrowed = !symbol->isMutable && last != nullptr &&
+                                     !isGivenToTask (let, symbol) && canBorrow (let, last);
                 if (symbol->isBorrowed)
                 {
                     return;
@@ -92,6 +93,38 @@ namespace levain
                                 last->kind == NodeKind::CallStatement ||
                                 last->kind == NodeKind::Return;
                 symbol->isHandedOver = isSimple && handOver (last, symbol);
+            }
+
+            /** A task uses what it was given for longer than its line. */
+            static bool
+            isGivenToTask (const Node* let, const Symbol* symbol)
+            {
+                for (const Node* statement = let->next; statement != nullptr;
+                     statement = statement->next)
+                {
+                    if (hasStart (statement, symbol))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            static bool
+            hasStart (const Node* node, const Symbol* symbol)
+            {
+                if (node->kind == NodeKind::Start && countUses (node, symbol) != 0)
+                {
+                    return true;
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    if (hasStart (child, symbol))
+                    {
+                        return true;
+                    }
+                }
+                return false;
             }
 
             ////////////////////////////////////////////////////////////////////

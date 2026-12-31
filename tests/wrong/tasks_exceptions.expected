@@ -1,0 +1,4 @@
+tasks_exceptions.lev:42:24: error: 'item.value' cannot be used here, since the task 'task' can change it until its end
+tasks_exceptions.lev:60:24: error: 'item.value' cannot be used here, since the task 'task' can change it until its end
+tasks_exceptions.lev:62:20: error: 'item.value' cannot be used here, since the task 'task' can change it until its end
+tasks_exceptions.lev:98:22: error: 'task.get ()' is above already, and each task has only one; give the result a name

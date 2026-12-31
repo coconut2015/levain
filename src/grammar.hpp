@@ -82,6 +82,8 @@ namespace levain
             TRY [[cookcc::token_name ("'try'")]],
             TRANSACTION [[cookcc::token_name ("'transaction'")]],
             COMPLETE [[cookcc::token_name ("'complete'")]],
+            TASKS [[cookcc::token_name ("'tasks'")]],
+            START [[cookcc::token_name ("'start'")]],
             CATCH [[cookcc::token_name ("'catch'")]],
             FINALLY [[cookcc::token_name ("'finally'")]],
             REQUIRES [[cookcc::token_name ("'requires'")]],
@@ -236,6 +238,10 @@ namespace levain
         [[cookcc::lex ("try", token = TRY, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("transaction", token = TRANSACTION, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("complete", token = COMPLETE, state = "INITIAL,NESTED")]]
+        // these two are names everywhere else: 'tasks' without a block after it, and 'start' without a call
+        [[cookcc::lex (R"("tasks"/[ \t]*{comment}?(\n[ \t\r]*{comment}?)*\n[ \t\r]*"{")", token = TASKS)]]
+        [[cookcc::lex (R"("start"/[ ]+("and"|"or")[^a-zA-Z0-9])", token = NAME)]]
+        [[cookcc::lex (R"("start"/[ ]+[a-zA-Z])", token = START)]]
         [[cookcc::lex ("catch", token = CATCH, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("finally", token = FINALLY, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("requires", token = REQUIRES, state = "INITIAL,NESTED")]]
@@ -1312,6 +1318,7 @@ namespace levain
         [[cookcc::rule (type_name, "TYPE")]]
         [[cookcc::rule (template_parameter, "TYPE")]]
         [[cookcc::rule (type_name, "BASIC")]]
+        [[cookcc::rule (type_argument, "VOID")]]
         Node*
         typeName (Lexeme name)
         {
@@ -1486,6 +1493,28 @@ namespace levain
             Node* result = variable (type, name, value);
             result->isConst = true;
             return result;
+        }
+
+        [[cookcc::rule (statement, "type NAME ASSIGN START value NEWLINE", args = (1, 2, 4, 5))]]
+        Node*
+        task (Node* type, Lexeme name, Lexeme word, Node* call)
+        {
+            return variable (type, name, start (word, call));
+        }
+
+        [[cookcc::rule (statement, "CONST type NAME ASSIGN START value NEWLINE",
+                        args = (2, 3, 5, 6))]]
+        Node*
+        constTask (Node* type, Lexeme name, Lexeme word, Node* call)
+        {
+            return constVariable (type, name, start (word, call));
+        }
+
+        [[cookcc::rule (statement, "START value NEWLINE")]]
+        Node*
+        unnamedTask (Lexeme word, Node* call)
+        {
+            return node (NodeKind::CallStatement, {}, {start (word, call)});
         }
 
         // a 'transaction' gives it a value
@@ -1801,6 +1830,13 @@ namespace levain
         {
             return node (NodeKind::Transaction, at (word),
                          {node (NodeKind::Name, name), body, complete});
+        }
+
+        [[cookcc::rule (statement, "TASKS NEWLINE block NEWLINE", args = (1, 3))]]
+        Node*
+        tasks (Lexeme word, Node* body)
+        {
+            return node (NodeKind::Tasks, at (word), {body});
         }
 
         [[cookcc::rule (statement, "TRY NEWLINE block NEWLINE catches opt_finally",
@@ -2130,6 +2166,7 @@ namespace levain
         }
 
         [[cookcc::rule (primary, "NAME")]]
+        [[cookcc::rule (primary, "TASKS")]]
         [[cookcc::rule (primary, "CONSTANT")]]
         [[cookcc::rule (type_argument, "CONSTANT")]]
         [[cookcc::rule (primary, "THIS")]]
@@ -2455,6 +2492,16 @@ namespace levain
         }
 
         // the position of a word, without its text
+        Node*
+        start (Lexeme word, Node* call)
+        {
+            if (call->kind != NodeKind::Call)
+            {
+                fail (word, "'start' stands in front of a call, as in 'start Main.sum (values)'");
+            }
+            return node (NodeKind::Start, word, {call});
+        }
+
         static Lexeme
         at (Lexeme lexeme)
         {

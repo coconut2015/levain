@@ -1,0 +1,280 @@
+import system:Arrays
+import system:CheckError
+import system:Closeable
+import system:Error
+import system:Task
+import system:Transaction
+
+// arguments and results of all kinds, errors of tasks, and the order in which things are closed
+class Shape
+{
+    const int64 size
+
+    virtual const int64 area () const
+        never throws
+    {
+        return this.size
+    }
+}
+
+class Square : Shape
+{
+    override const int64 area () const
+    {
+        return this.size * this.size
+    }
+}
+
+class File : Closeable
+{
+    const String name
+    bool isDone
+
+    const bool isClosed () const
+    {
+        return this.isDone
+    }
+
+    void close ()
+    {
+        this.isDone = true
+        print ("close", this.name)
+    }
+}
+
+class Counter
+{
+    int64 count
+
+    void add (const int64 number)
+    {
+        this.count = int64.wrappingAdd (this.count, number)
+    }
+
+    const int64 get () const
+    {
+        return this.count
+    }
+}
+
+@singleton
+class Settings
+{
+    const int64 width
+    const String[] names
+
+    static const Settings& getInstance ()
+    {
+        return Settings (width: 80, names: ["one", "two"])
+    }
+}
+
+class Main
+{
+    static const int64 area (const Shape shape)
+    {
+        return shape.area ()
+    }
+
+    static Shape grown (const Shape shape)
+    {
+        return Square (size: int64.wrappingAdd (shape.size, 1))
+    }
+
+    static const int64 orZero (const int64? value)
+    {
+        return value == null ? 0 : value
+    }
+
+    static const int64 lengthOf (const String? text)
+    {
+        return text == null ? 0 : text.byteLength
+    }
+
+    static const int64 third (const int64[4] values)
+    {
+        return values[2]
+    }
+
+    static const String nameOf (const File file)
+    {
+        check (not file.isClosed ())
+        return copy (file.name)
+    }
+
+    static const int64 widthTimes (const int64 number)
+    {
+        const Settings settings = Settings.getInstance ()
+        return settings.width * number + settings.names.length
+    }
+
+    static const int64 checked (const int64 value)
+    {
+        check (value > 0)
+        return value
+    }
+
+    static void sort (int64[] values)
+    {
+        Arrays.sort (&values, (const int64 a, const int64 b) => a < b)
+    }
+
+    static void arguments ()
+    {
+        const Shape shape = Square (size: 3)
+        const int64[4] four = [1, 2, 3, 4]
+        const int64? some = 5
+        const String? text = null
+        int64[] values = [3, 1, 2]
+        Counter counter = Counter (count: 1)
+        tasks
+        {
+            const Task<int64> area = start Main.area (copy (shape))
+            const Task<int64> other = start Main.area (Square (size: 4))
+            const Task<int64> direct = start Square (size: 2).area ()
+            const Task<Shape> grown = start Main.grown (shape)
+            const Task<int64> number = start Main.orZero (some)
+            const Task<int64> missing = start Main.orZero (null)
+            const Task<int64> wrapped = start Main.orZero (four[1])
+            const Task<int64> length = start Main.lengthOf (text)
+            const Task<int64> literal = start Main.lengthOf ("literal")
+            const Task<int64> third = start Main.third (four)
+            const Task<void> sorted = start Main.sort (&values)
+            const Task<void> added = start counter.add (4)
+            print (area.get (), other.get (), direct.get ())
+            const Shape larger = grown.get ()
+            print (larger.area ())
+            print (number.get (), missing.get (), wrapped.get (), length.get (), literal.get (), third.get ())
+            sorted.get ()
+            print (values[0], values[1], values[2])
+            added.get ()
+            print (counter.get ())
+        }
+    }
+
+    static void closing ()
+    {
+        const File outer = File (name: "outer", isDone: false)
+        tasks
+        {
+            const Task<String> first = start Main.nameOf (outer)
+            const File inner = File (name: "inner", isDone: false)
+            const Task<String> second = start Main.nameOf (inner)
+            print ("both", first.get ())
+        }
+        print ("end")
+    }
+
+    static const int64 failing (const int64 value)
+    {
+        int64 found = 0
+        try
+        {
+            tasks
+            {
+                const Task<int64> first = start Main.checked (value)
+                const Task<int64> second = start Main.checked (1)
+                print (second.get ())
+                print (first.get ())
+            }
+            return 1
+        }
+        catch (const CheckError error)
+        {
+            print ("caught", error.message)
+        }
+        tasks
+        {
+            const Task<int64> first = start Main.checked (value)
+            try
+            {
+                print (first.get ())
+            }
+            catch (const Error)
+            {
+                print ("caught at get")
+            }
+            found = 2
+        }
+        try
+        {
+            tasks
+            {
+                const File file = File (name: "file", isDone: false)
+                const Task<int64> first = start Main.checked (value)
+                print ("nobody asks")
+            }
+        }
+        catch (const Error error)
+        {
+            print ("caught at the end", error.message)
+        }
+        return found
+    }
+
+    static void inTransaction ()
+    {
+        const int64 sum
+        const Transaction t
+        transaction (t)
+        {
+            int64 total = 0
+            tasks
+            {
+                const Task<int64> first = start Main.widthTimes (2)
+                const Task<int64> second = start Main.widthTimes (3)
+                total = first.get () + second.get ()
+            }
+        }
+        complete
+        {
+            sum = total
+        }
+        if (t.isSuccessful ())
+        {
+            print (sum)
+        }
+    }
+
+    static const int64 leaving (const int64[] values)
+    {
+        for (const int64 value in values)
+        {
+            tasks
+            {
+                const Task<int64> task = start Main.checked (value)
+                if (value == 2)
+                {
+                    continue
+                }
+                if (value == 3)
+                {
+                    break
+                }
+                const int64 result = task.get ()
+                if (result == 4)
+                {
+                    return result
+                }
+                print ("round", result)
+            }
+        }
+        return 0
+    }
+
+    static void main ()
+    {
+        Main.arguments ()
+        Main.closing ()
+        print (Main.failing (0))
+        Main.inTransaction ()
+        print (Main.leaving ([1, 2, 1, 3, 1]))
+        print (Main.leaving ([1, 4, 1]))
+        tasks
+        {
+            const Task<int64> last = start Main.checked (0)
+            print ("before the error")
+        }
+        print ("never")
+    }
+}

@@ -1,0 +1,179 @@
+import system:Closeable
+import system:Error
+import system:Task
+
+// what tasks can be, and what they can use
+class Item
+{
+    int64 value
+}
+
+class Viewer
+{
+    const Item& item
+}
+
+class File : Closeable
+{
+    bool isDone
+
+    const bool isClosed () const
+    {
+        return this.isDone
+    }
+
+    void close ()
+    {
+        this.isDone = true
+    }
+}
+
+@singleton
+class Shared
+{
+    int64 count
+
+    static Shared& getInstance ()
+    {
+        return Shared (count: 0)
+    }
+}
+
+class Main
+{
+    static const int64 twice (const int64 value)
+    {
+        return int64.wrappingAdd (value, value)
+    }
+
+    static void change (Item item)
+    {
+        item.value = 1
+    }
+
+    static const int64 read (const Item item)
+    {
+        return item.value
+    }
+
+    static const int64 view (const Viewer viewer)
+    {
+        return viewer.item.value
+    }
+
+    static const int64 count (const Shared shared)
+    {
+        return shared.count
+    }
+
+    static File open ()
+    {
+        return File (isDone: false)
+    }
+
+    static const int64 length (const String text)
+    {
+        return text.byteLength
+    }
+
+    static void outside ()
+    {
+        start Main.twice (2)
+    }
+
+    static void unnamed ()
+    {
+        tasks
+        {
+            start Main.twice (2)
+        }
+    }
+
+    static void otherType ()
+    {
+        tasks
+        {
+            const Task<bool> first = start Main.twice (2)
+            const int64 second = start Main.twice (2)
+            const Task<int64> third = Main.twice (2)
+            Task<int64> fourth = start Main.twice (2)
+            const Task fifth = start Main.twice (2)
+        }
+    }
+
+    static void asValue (const int64[] values)
+    {
+        tasks
+        {
+            const Task<int64> first = start Main.twice (2)
+            const Task<int64> second = first
+            print (first)
+            first.start ()
+            print (first.get (1))
+            start print (1)
+            start Item (value: 1)
+        }
+    }
+
+    static void tooShort (const String[] lines, const Item[] items)
+    {
+        tasks
+        {
+            for (const String line in lines)
+            {
+                const Task<int64> length = start Main.length (line)
+                print (length.get ())
+            }
+            {
+                Item item = Item (value: 0)
+                start Main.change (&item)
+            }
+            const Item kept = Item (value: 2)
+            const Task<int64> viewed = start Main.view (Viewer (item: kept))
+            print (viewed.get ())
+            @context
+            {
+                const Task<int64> made = start Main.twice (4)
+                print (made.get ())
+            }
+        }
+    }
+
+    static void singleton ()
+    {
+        tasks
+        {
+            const Task<int64> count = start Main.count (Shared.getInstance ())
+            print (count.get ())
+            const Task<File> file = start Main.open ()
+        }
+    }
+
+    static void caught ()
+    {
+        Item item = Item (value: 0)
+        tasks
+        {
+            const Task<void> changed = start Main.change (&item)
+            try
+            {
+                changed.get ()
+            }
+            catch (const Error)
+            {
+                print (item.value)
+            }
+        }
+    }
+
+    static void main ()
+    {
+        Main.outside ()
+        Main.unnamed ()
+        Main.otherType ()
+        Main.asValue ([])
+        Main.tooShort ([], items: [])
+        Main.singleton ()
+        Main.caught ()
+    }
+}

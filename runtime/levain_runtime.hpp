@@ -33,6 +33,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <exception>
 #include <functional>
 #include <initializer_list>
 #include <levain_float.hpp>
@@ -41,10 +42,12 @@
 #include <mutex>
 #include <new>
 #include <optional>
+#include <pthread.h>
 #include <string>
 #include <string_view>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 // Of a function that only one C++ file knows. GCC writes the whole name of a function for debuggers
 // only if it is not 'static', so 'levain' leaves that out where it tells GCC the same with an
@@ -90,6 +93,7 @@ namespace lv
         int line = 0;
         std::shared_ptr<const Trace> trace = nullptr; // only if somebody can ask for it later
         const char* name = "";                        // of its class, with the module
+        int number = 0;                               // the kind of its class
     };
 
     // Each check makes one of these. They are the classes of the module 'system' with these names.
@@ -185,6 +189,24 @@ namespace lv
         return place;
     }
 
+    inline void
+    printError (const Unwind& error)
+    {
+        std::fflush (stdout);
+        std::string text = std::string (error.file) + ":" + std::to_string (error.line) +
+                           ": error: " + error.message;
+        if (!error.detail.empty ())
+        {
+            text += ": " + error.detail;
+        }
+        text += '\n';
+        std::fwrite (text.data (), 1, text.size (), stderr);
+        if (error.trace != nullptr)
+        {
+            printTrace (*error.trace);
+        }
+    }
+
     /**
      * Unwinds the task. The detail is only made if somebody reads it. If there is no memory for it,
      * the error goes on without.
@@ -230,7 +252,7 @@ namespace lv
             trace = keepTrace ();
         }
         throw Kind{{message, std::move (detail), line.getFile (), line.line, std::move (trace),
-                    Kind::fullName}};
+                    Kind::fullName, Kind::kind}};
     }
 
     template <class Kind>
@@ -309,6 +331,9 @@ namespace lv
 
         /** Whether the next thing that happens to it is that all of its memory is released. */
         bool isEnding = false;
+
+        /** Whether several threads use it, as the one of the singletons. */
+        bool isShared = false;
     };
 
     inline Context*&
@@ -340,6 +365,35 @@ namespace lv
     {
         return *globalPointer ();
     }
+
+    /** Keeps others away from a context that several threads use. All others need no lock. */
+    class SharedLock
+    {
+    public:
+        explicit SharedLock (const Context& context)
+            : m_isLocked (context.isShared)
+        {
+            if (m_isLocked)
+            {
+                s_mutex.lock ();
+            }
+        }
+
+        SharedLock (const SharedLock&) = delete;
+        SharedLock& operator= (const SharedLock&) = delete;
+
+        ~SharedLock ()
+        {
+            if (m_isLocked)
+            {
+                s_mutex.unlock ();
+            }
+        }
+
+    private:
+        static inline std::mutex s_mutex;
+        bool m_isLocked;
+    };
 
     /** Makes the global context the current one, while a singleton is made. */
     class GlobalScope
@@ -591,7 +645,11 @@ namespace lv
         // for AddressSanitizer, which cannot see who uses memory of CookMem after it is freed
         void* memory = std::malloc (size);
 #else
-        void* memory = context.allocateAligned (size, alignof (std::max_align_t));
+        void* memory = nullptr;
+        {
+            SharedLock lock (context);
+            memory = context.allocateAligned (size, alignof (std::max_align_t));
+        }
 #endif
         if (memory == nullptr)
         {
@@ -614,6 +672,7 @@ namespace lv
 #else
         if (!header->context->isEnding)
         {
+            SharedLock lock (*header->context);
             header->context->deallocate (header);
         }
 #endif
@@ -1273,7 +1332,11 @@ namespace lv
                 void* memory = std::realloc (static_cast<void*> (headerOf (m_data)), size);
 #else
                 // CookMem grows it in place when the memory after it is free
-                void* memory = m_context->reallocate (static_cast<void*> (headerOf (m_data)), size);
+                void* memory = nullptr;
+                {
+                    SharedLock lock (*m_context);
+                    memory = m_context->reallocate (static_cast<void*> (headerOf (m_data)), size);
+                }
 #endif
                 if (memory == nullptr)
                 {
@@ -2308,6 +2371,312 @@ namespace lv
         return Finally<Action> (std::move (action));
     }
 
+    ////////////////////////////////////////////////////////////////////////////
+    // Tasks
+    ////////////////////////////////////////////////////////////////////////////
+
+    /** A call that runs in a thread of its own, with a context of its own. */
+    class AnyTask
+    {
+    public:
+        AnyTask () = default;
+        AnyTask (const AnyTask&) = delete;
+        AnyTask& operator= (const AnyTask&) = delete;
+
+        virtual ~AnyTask () = default;
+
+        Context context;
+        bool isNamed = false;
+
+        void
+        start (Place line)
+        {
+            // as large as the stack of 'main' usually is, since other threads can get much less
+            constexpr std::size_t STACK = std::size_t (8) << 20;
+            pthread_attr_t options;
+            bool isStarted = pthread_attr_init (&options) == 0;
+            if (isStarted)
+            {
+                pthread_attr_setstacksize (&options, STACK);
+                isStarted = pthread_create (&m_thread, &options, &AnyTask::runThread, this) == 0;
+                pthread_attr_destroy (&options);
+            }
+            if (!isStarted)
+            {
+                error<OutOfMemoryError> (line, "there is no room for one more task");
+            }
+            m_isRunning = true;
+        }
+
+        /** Waits for the end. After that, all that the task has done can be seen here. */
+        void
+        wait ()
+        {
+            if (m_isRunning)
+            {
+                pthread_join (m_thread, nullptr);
+                m_isRunning = false;
+            }
+        }
+
+        bool
+        hasEnded () const
+        {
+            return m_hasEnded.load (std::memory_order_acquire);
+        }
+
+        bool
+        hasError () const
+        {
+            return m_error != nullptr;
+        }
+
+        /** Tests want to know if the compiler has let a second 'get ()' through. */
+        void
+        take ()
+        {
+#ifdef LEVAIN_CHECK_FREED
+            if (std::exchange (m_isTaken, true))
+            {
+                std::abort ();
+            }
+#endif
+            wait ();
+            passError ();
+        }
+
+        /** Lets an error of the task go on here. Only one who waits for it gets it. */
+        void
+        passError ()
+        {
+            if (m_error == nullptr)
+            {
+                return;
+            }
+            std::exception_ptr error = std::exchange (m_error, nullptr);
+            try
+            {
+                std::rethrow_exception (error);
+            }
+            catch (const Unwind& unwind)
+            {
+                // the task did not know whether somebody catches it here
+                if (reports ()[std::size_t (unwind.number)] == Report::Print)
+                {
+                    printError (unwind);
+                }
+                throw;
+            }
+        }
+
+    protected:
+        virtual void run () = 0;
+
+    private:
+        pthread_t m_thread = {};
+        bool m_isRunning = false; // or nobody has waited for it yet
+        std::atomic<bool> m_hasEnded{false};
+        std::exception_ptr m_error;
+#ifdef LEVAIN_CHECK_FREED
+        bool m_isTaken = false;
+#endif
+
+        static void*
+        runThread (void* pointer)
+        {
+            AnyTask& task = *static_cast<AnyTask*> (pointer);
+            currentPointer () = &task.context;
+            reports ().fill (Report::Keep);
+            try
+            {
+                task.run ();
+            }
+            catch (...)
+            {
+                task.m_error = std::current_exception ();
+            }
+            task.m_hasEnded.store (true, std::memory_order_release);
+            return nullptr;
+        }
+    };
+
+    template <class T> class Task : public AnyTask
+    {
+    public:
+        T
+        get ()
+        {
+            take ();
+            return std::move (*m_result);
+        }
+
+    protected:
+        std::optional<T> m_result;
+    };
+
+    template <> class Task<void> : public AnyTask
+    {
+    public:
+        void
+        get ()
+        {
+            take ();
+        }
+    };
+
+    /** A task with its arguments. Whoever has started it makes them, and frees them. */
+    template <class T, class Action> class StartedTask final : public Task<T>
+    {
+    public:
+        std::optional<Action> action;
+
+    protected:
+        void
+        run () override
+        {
+            if constexpr (std::is_void<T>::value)
+            {
+                (*action) ();
+            }
+            else
+            {
+                this->m_result.emplace ((*action) ());
+            }
+        }
+    };
+
+    /** The tasks of a 'tasks' block. All of this runs in the thread of the block. */
+    class Tasks
+    {
+    public:
+        Tasks () = default;
+        Tasks (const Tasks&) = delete;
+        Tasks& operator= (const Tasks&) = delete;
+
+        ~Tasks ()
+        {
+            wait ();
+            m_tasks.clear ();
+        }
+
+        /** 'make' gets the context of the task, and returns the call with its arguments. */
+        template <class T, class Make>
+        Task<T>&
+        start (Place line, Make make, bool isNamed)
+        {
+            typedef StartedTask<T, decltype (make (std::declval<Context&> ()))> Started;
+            release ();
+            try
+            {
+                auto task = std::make_unique<Started> ();
+                task->isNamed = isNamed;
+                {
+                    Context* outer = std::exchange (currentPointer (), &task->context);
+                    struct Reset
+                    {
+                        Context* outer;
+
+                        ~Reset ()
+                        {
+                            currentPointer () = outer;
+                        }
+                    } reset{outer};
+                    task->action.emplace (make (task->context));
+                }
+                Started& result = *task;
+                m_tasks.push_back (std::move (task));
+                try
+                {
+                    result.start (line);
+                }
+                catch (...)
+                {
+                    m_tasks.pop_back ();
+                    throw;
+                }
+                return result;
+            }
+            catch (const std::bad_alloc&)
+            {
+                error<OutOfMemoryError> (line, "out of memory");
+            }
+        }
+
+        void
+        wait ()
+        {
+            for (const auto& task : m_tasks)
+            {
+                task->wait ();
+            }
+        }
+
+        /**
+         * Waits for all, and lets the first error go on that nobody has got yet. Of the others,
+         * only the messages are left.
+         */
+        void
+        finish ()
+        {
+            wait ();
+            AnyTask* first = nullptr;
+            for (const auto& task : m_tasks)
+            {
+                if (first == nullptr && task->hasError ())
+                {
+                    first = task.get ();
+                }
+                else if (task->hasError ())
+                {
+                    try
+                    {
+                        task->passError ();
+                    }
+                    catch (const Unwind&)
+                    {
+                    }
+                }
+            }
+            if (first != nullptr)
+            {
+                first->passError ();
+            }
+        }
+
+    private:
+        std::vector<std::unique_ptr<AnyTask>> m_tasks;
+        std::size_t m_limit = 16; // how many there can be before it looks for those that ended
+
+        /**
+         * Releases the tasks without a name that have ended, so that a server can start one for
+         * each request. An error stays until the end of the block.
+         */
+        void
+        release ()
+        {
+            if (m_tasks.size () < m_limit)
+            {
+                return;
+            }
+            std::size_t count = 0;
+            for (auto& task : m_tasks)
+            {
+                if (!task->isNamed && task->hasEnded ())
+                {
+                    task->wait ();
+                    if (!task->hasError ())
+                    {
+                        task.reset ();
+                        continue;
+                    }
+                }
+                std::swap (m_tasks[count++], task);
+            }
+            m_tasks.resize (count);
+            m_limit = std::max (std::size_t (16), 2 * count);
+        }
+    };
+
     /** Whether the exception that a 'catch' has now is of a class, or of one that inherits from it.
      */
     template <class Exception>
@@ -2720,6 +3089,19 @@ namespace lv
     void
     print (const T&... values)
     {
+        // the lines of several tasks do not mix
+        struct Line
+        {
+            Line ()
+            {
+                flockfile (stdout);
+            }
+
+            ~Line ()
+            {
+                funlockfile (stdout);
+            }
+        } line;
         bool isFirst = true;
         (void)isFirst;
         ((isFirst ? void () : void (std::fputc (' ', stdout)), isFirst = false, printOne (values)),
@@ -2739,6 +3121,7 @@ namespace lv
         }
         TraceSetting::get (); // what the program does later does not change it
         Context global; // it is released last
+        global.isShared = true;
         globalPointer () = &global;
         Context context;
         currentPointer () = &context;

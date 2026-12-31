@@ -1,0 +1,108 @@
+import system:CheckError
+import system:Task
+
+// what a task ensures is known after its 'get ()', and not before it
+class Item
+{
+    int64 value
+}
+
+class Main
+{
+    static const int64 next (const int64 value)
+        requires value < 100
+        ensures result == value + 1
+    {
+        return value + 1
+    }
+
+    /// If 'value' is not positive, this ends with an error.
+    static const int64 positive (const int64 value)
+        ensures value > 0
+        ensures result == value
+    {
+        check (value > 0)
+        return value
+    }
+
+    static void set (Item item, const int64 value)
+        ensures item.value == value
+    {
+        item.value = value
+    }
+
+    static void known (const int64 start)
+        requires start < 100
+    {
+        Item item = Item (value: 5)
+        tasks
+        {
+            const Task<int64> first = start Main.next (start)
+            const Task<void> second = start Main.set (&item, value: 7)
+            const int64 next = first.get ()
+            check (next == start + 1)
+            second.get ()
+            check (item.value == 7)
+        }
+        check (item.value == 7)
+    }
+
+    static void unknown (const int64 value)
+    {
+        Item item = Item (value: 5)
+        tasks
+        {
+            const Task<int64> first = start Main.positive (value)
+            check (value > 0)
+            const int64 same = first.get ()
+            check (value > 0 and same == value)
+            start Main.set (&item, value: 7)
+        }
+        check (item.value == 5)
+    }
+
+    static void required (const int64 value)
+    {
+        tasks
+        {
+            const Task<int64> first = start Main.next (value)
+            check (value < 100)
+            const int64 next = first.get ()
+            check (value < 100 and next > value)
+        }
+    }
+
+    static const int64 quiet (const int64 value)
+        requires value < 100
+        never errors
+    {
+        tasks
+        {
+            const Task<int64> first = start Main.next (value)
+            return first.get ()
+        }
+    }
+
+    static void waited (const int64 value)
+        never errors
+    {
+        try
+        {
+            tasks
+            {
+                const Task<int64> first = start Main.positive (value)
+                print (first.get ())
+            }
+        }
+        catch (const CheckError)
+        {
+            print ("yes")
+        }
+    }
+
+    static void main ()
+    {
+        Main.known (1)
+        Main.waited (0)
+    }
+}

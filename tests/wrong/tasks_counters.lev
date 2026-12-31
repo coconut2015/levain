@@ -1,0 +1,126 @@
+import system:Exception
+import system:Task
+
+// a counter belongs to one task, and so does the memory of each context
+class LateException : Exception
+{
+}
+
+class Item
+{
+    String name
+    int64[] values
+}
+
+@singleton
+class Settings
+{
+    int64 count
+
+    static Settings& getInstance ()
+    {
+        return Settings (count: 0)
+    }
+}
+
+@singleton
+class Names
+{
+    const String first
+
+    static const Names& getInstance ()
+    {
+        return Names (first: String.concat ("a", "b"))
+    }
+}
+
+class Main
+{
+    static const String nameOf (const Item item)
+    {
+        return item.name
+    }
+
+    static const String copied (const Item item)
+    {
+        return copy (item.name)
+    }
+
+    static void rename (Item item)
+    {
+        item.name = "b"
+    }
+
+    static void grow (Item item)
+    {
+        item.values.append (1)
+    }
+
+    static void set (Item item)
+        requires item.values.length > 0
+    {
+        item.values[0] = 2
+    }
+
+    static const int64 count ()
+    {
+        return Settings.getInstance ().count
+    }
+
+    static const String firstName ()
+    {
+        return Names.getInstance ().first
+    }
+
+    static const int64 firstLength ()
+    {
+        return Names.getInstance ().first.byteLength
+    }
+
+    static void fail (const bool isLate)
+    {
+        if (isLate)
+        {
+            throw LateException ("late")
+        }
+    }
+
+    static Item make (const String name)
+    {
+        return Item (name: name, values: [])
+    }
+
+    static void main ()
+    {
+        Item item = Item (name: "a", values: [1])
+        const String name = String.concat (item.name, "b")
+        Settings.getInstance ().count = 1
+        tasks
+        {
+            const Task<String> first = start Main.nameOf (item)
+            const Task<String> second = start Main.copied (item)
+            const Task<String> third = start Main.nameOf (copy (item))
+            const Task<String> fourth = start Main.nameOf (Item (name: name, values: []))
+            const Task<String> fifth = start Main.nameOf (Main.make (name))
+            const Task<String> sixth = start Main.nameOf (Main.make (copy (name)))
+            print (first.get (), second.get (), third.get (), fourth.get (), fifth.get (), sixth.get ())
+        }
+        tasks
+        {
+            const Task<void> first = start Main.rename (&item)
+            first.get ()
+            const Task<void> second = start Main.grow (&item)
+            second.get ()
+            const Task<void> third = start Main.set (&item)
+            third.get ()
+        }
+        tasks
+        {
+            const Task<int64> first = start Main.count ()
+            const Task<String> second = start Main.firstName ()
+            const Task<int64> third = start Main.firstLength ()
+            print (first.get (), second.get (), third.get ())
+            start Main.fail (true)
+        }
+    }
+}

@@ -20,6 +20,7 @@ is now. This file has what they do not: the rules for changes, and where the lan
 | `src/broken_objects.cpp` | Which objects an earlier error can have left broken, and who can meet one, for `never errors` |
 | `src/transaction_checker.cpp` | The first part of a `transaction` changes nothing from outside, also in what it calls |
 | `src/reference_checker.cpp` | Nothing changes or goes away while another name still refers to it |
+| `src/task_checker.cpp` | What a task calls counts, gets and frees nothing of others, and uses no singleton that can change |
 | `src/borrow_finder.cpp` | Which names for texts do not have to count them. `findCounted` in `src/facts.cpp` needs that |
 | `src/prover.cpp` | Turns checks into questions for Z3, a script for each class |
 | `src/emitter.cpp` | Writes C++, as one file or as one for each few files of a module |
@@ -107,6 +108,14 @@ is now. This file has what they do not: the rules for changes, and where the lan
   innermost `catch` (`Node::isRethrown`, a `throw;` in C++), so nothing cuts off a part. What a function can throw is a
   set of `Thrown`: exact ones, and open ones that stand for all that inherit from a class, also later.
   `exceptionsNow` is what the program can throw as it is, and only for finding exceptions that are not public.
+- **A `tasks` block is a `try` around an `@context` block that nobody wrote** (`isTasks`), whose `finally` waits for the tasks
+  (`NodeKind::Join`). What is closed in the block waits before that too, with a `Join` that is added (`Node::isAdded`) and
+  tells of no errors.
+- **Nothing locks for a task.** So the reference checker keeps others away from what a task changes until its `get ()`, and
+  `src/task_checker.cpp` needs `Facts::counted` and `Facts::refilled` to be complete. Whoever starts a task makes and frees its
+  arguments. Only the global context has a lock (`Context::isShared`).
+- **What a task does counts at its `start` for the prover**, since nobody can look before its end. But what it ensures is only
+  true after `get ()` (`m_ensured`), since it can end with an error.
 - **New memory only goes into an object of the current context.** `Symbol::keepsMemory` says which parameters can get
   some, and the type checker looks at each call.
 - The parser uses `ecs` tables: the compressed ones of CookCC 1.0 make parsers from cookcc-cpp loop
@@ -144,14 +153,14 @@ Singletons are done too, and so are `float16` and
 `levain test`, also with coverage, debug builds that compile only what changed, the database with `levain
 query`, kept proofs, dependencies from Git, inheritance, templates with types and constants, `T[SIZE]`, lambdas,
 what arrays can do with them, interfaces with `@implements` or after the `:` of a class, loops through
-iterators, `char` with `text.chars ()`, and `Closeable`. Next is step 9 of `design/syntax.md`: libraries.
+iterators, `char` with `text.chars ()`, `Closeable`, and `transaction`. Of tasks, `tasks`, `start` and `get ()` are done, and
+the rest is next (`design/threads.md`). After that comes step 9 of `design/syntax.md`: libraries.
 
 After them:
 
 1. Proved specialization (`specialize sum<int32>` with `proves same_as sum`)
 2. Going over a context limit as an exception that can be caught
-3. Tasks: each has its own context, and what they share is only read, locked or handed over (`design/threads.md`)
-4. Configurations of a module (`design/modules.md`) in place of `@config` and `@when`, and `@asm`. All three are parsed
+3. Configurations of a module (`design/modules.md`) in place of `@config` and `@when`, and `@asm`. All three are parsed
    but not supported
 
 Not designed yet: changing cyclic data safely.

@@ -1,0 +1,45 @@
+import system:Task
+
+// what a task does counts for whoever starts it, and its arguments are lent until its end
+class Item
+{
+    int64 value
+}
+
+class Main
+{
+    static void set (Item item)
+    {
+        item.value = 1
+    }
+
+    static const int64 one ()
+    {
+        print ("one")
+        return 1
+    }
+
+    static void changes (Item item)
+    {
+        tasks
+        {
+            start Main.set (&item)
+        }
+    }
+
+    static const int64 prints ()
+    {
+        tasks
+        {
+            const Task<int64> task = start Main.one ()
+            return task.get ()
+        }
+    }
+
+    static void main ()
+    {
+        Item item = Item (value: 0)
+        Main.changes (&item)
+        print (item.value, Main.prints ())
+    }
+}

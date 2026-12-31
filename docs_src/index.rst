@@ -71,6 +71,7 @@ Levain is licensed under the `Apache License 2.0
    guide/every-path
    guide/transactions
    guide/memory
+   guide/tasks
    guide/modules
    guide/tests
    guide/questions
