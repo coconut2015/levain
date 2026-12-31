@@ -1,0 +1,11 @@
+import system:Closeable as CloseException
+import system:Error as Mistake
+import system:Exception as Failure
+
+class Main
+{
+    static void main ()
+    {
+        print (1)
+    }
+}

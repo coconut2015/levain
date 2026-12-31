@@ -1,6 +1,7 @@
+import system:Exception
+
 /// What the prover knows because of the invariants of a class, and what it must not know.
-@exception
-class Bad
+class BadException : Exception
 {
 }
 
@@ -67,9 +68,9 @@ class Table
         this.keys.append (n)
         try
         {
-            throw Bad ()
+            throw BadException (message: "bad")
         }
-        catch (const Bad bad)
+        catch (const BadException bad)
         {
             this.values.append (n)
         }
@@ -119,7 +120,7 @@ class Table
     {
         if (n > 3)
         {
-            throw Bad ()
+            throw BadException (message: "bad")
         }
     }
 }

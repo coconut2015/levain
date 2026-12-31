@@ -1,7 +1,7 @@
-exceptions.lev:29:15: error: 'Exceptions.outer' can throw 'Broken', through 'Exceptions.middle', 'Exceptions.inner'
-exceptions.lev:31:20: error: 'Exceptions.middle' can throw 'Broken', through 'Exceptions.inner'; write 'try' before it, or catch the exception
-exceptions.lev:35:21: error: 'Exceptions.limited' can also throw 'Broken', through 'Exceptions.middle', 'Exceptions.inner'
-exceptions.lev:42:9: error: this call cannot throw, so it needs no 'try'
-exceptions.lev:47:22: error: nothing in this 'try' block throws 'Lost'
-exceptions.lev:62:9: error: a 'finally' block cannot let an exception escape, and this can throw 'Broken', through 'Exceptions.inner'
-exceptions.lev:75:31: error: 'Exceptions.number' can throw, so give its result a name on its own line first
+exceptions.lev:28:15: error: 'Exceptions.outer' can throw 'BrokenException', through 'Exceptions.middle', 'Exceptions.inner'
+exceptions.lev:30:20: error: 'Exceptions.middle' can throw 'BrokenException', through 'Exceptions.inner'; write 'try' before it, or catch the exception
+exceptions.lev:34:21: error: 'Exceptions.limited' can also throw 'BrokenException', through 'Exceptions.middle', 'Exceptions.inner'
+exceptions.lev:41:9: error: this call cannot throw, so it needs no 'try'
+exceptions.lev:46:22: error: nothing in this 'try' block throws 'LostException'
+exceptions.lev:61:9: error: a 'finally' block cannot let an exception escape, and this can throw 'BrokenException', through 'Exceptions.inner'
+exceptions.lev:74:31: error: 'Exceptions.number' can throw, so give its result a name on its own line first

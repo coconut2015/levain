@@ -1,3 +1,5 @@
+import system:Exception
+
 // Objects that refer to others are only made new, and are never a part of something.
 class Bank
 {
@@ -9,8 +11,7 @@ class Count
     const int64& number
 }
 
-@exception
-class Lost
+class LostException : Exception
 {
     const Bank& bank
 }

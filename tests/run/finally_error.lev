@@ -1,4 +1,4 @@
-class FinallyError
+class FinallyFails
 {
     static const int64 divide (const int64 n)
     {
@@ -18,7 +18,7 @@ class FinallyError
     {
         try
         {
-            print (FinallyError.divide (1 - 1))
+            print (FinallyFails.divide (1 - 1))
         }
         finally
         {

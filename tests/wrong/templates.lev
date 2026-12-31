@@ -1,3 +1,5 @@
+import system:Exception
+
 class Account
 {
     const int64 id
@@ -52,8 +54,7 @@ class Outer
 }
 
 template <T>
-@exception
-class Failure
+class FailureException : Exception
 {
 }
 

@@ -1,0 +1,70 @@
+import system:Exception
+
+/// An exception has a message, and what it needs besides. It can have functions and interfaces.
+interface Described
+{
+    const int64 getCode () const
+}
+
+@implements (Described)
+class NoMoneyException : Exception
+{
+    const int64 missing
+
+    const int64 getCode () const
+    {
+        return this.missing * 10
+    }
+
+    const bool isEmpty () const
+    {
+        return this.message.byteLength == 0
+    }
+}
+
+class ClosedException : Exception
+{
+}
+
+class ExceptionClass
+{
+    static void take (const int64 amount)
+        throws only ClosedException, NoMoneyException
+    {
+        if (amount > 100)
+        {
+            throw ClosedException ("the bank is closed")
+        }
+        if (amount > 10)
+        {
+            const NoMoneyException problem = NoMoneyException (message: "not enough money", missing: amount - 10)
+            throw problem
+        }
+        print ("took", amount)
+    }
+
+    static void tryToTake (const int64 amount)
+        never throws
+    {
+        try
+        {
+            try ExceptionClass.take (amount)
+        }
+        catch (const NoMoneyException exception)
+        {
+            print (exception.message, exception.missing, exception.getCode (), exception.isEmpty ())
+        }
+        catch (const ClosedException exception)
+        {
+            print (exception.message)
+        }
+    }
+
+    static void main ()
+    {
+        ExceptionClass.tryToTake (5)
+        ExceptionClass.tryToTake (15)
+        ExceptionClass.tryToTake (500)
+        try ExceptionClass.take (12)
+    }
+}

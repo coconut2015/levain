@@ -2,7 +2,7 @@ import logging:Log
 import money:Currency
 import money:Limits as MoneyLimits
 import money:Pair
-import money:TooLittle
+import money:TooLittleException
 import money:Vault
 import vaults:Limits
 
@@ -17,7 +17,7 @@ class Main
         {
             try vault.take (50)
         }
-        catch (const TooLittle exception)
+        catch (const TooLittleException exception)
         {
             print ("missing", exception.missing)
         }

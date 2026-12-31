@@ -1,5 +1,6 @@
-@exception
-class TooMuch
+import system:Exception
+
+class TooMuchException : Exception
 {
 }
 
@@ -15,7 +16,7 @@ class Prices
     {
         if (price > 1000)
         {
-            throw TooMuch ()
+            throw TooMuchException (message: "too much")
         }
         this.names.append (name)
         this.prices.append (price)

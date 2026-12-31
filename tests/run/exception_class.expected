@@ -1,0 +1,5 @@
+took 5
+not enough money 5 50 false
+the bank is closed
+exception_class.lev: 'main' threw 'NoMoneyException': not enough money
+exit code 1

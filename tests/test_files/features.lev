@@ -1,11 +1,11 @@
+import system:Exception
+
 /// How a test can end, and what is written if it is wrong.
-@exception
-class TooLittle
+class TooLittleException : Exception
 {
 }
 
-@exception
-class Other
+class OtherException : Exception
 {
 }
 
@@ -15,27 +15,27 @@ class T
     {
         if (n == 1)
         {
-            throw TooLittle ()
+            throw TooLittleException (message: "too little")
         }
         if (n == 2)
         {
-            throw Other ()
+            throw OtherException (message: "other")
         }
     }
 
-    @test (throws: TooLittle)
+    @test (throws: TooLittleException)
     static void right ()
     {
         try T.raise (1)
     }
 
-    @test (throws: TooLittle)
+    @test (throws: TooLittleException)
     static void another ()
     {
         try T.raise (2)
     }
 
-    @test (throws: TooLittle)
+    @test (throws: TooLittleException)
     static void nothing ()
     {
         try T.raise (3)
@@ -106,7 +106,7 @@ class T
         check (other != null)
     }
 
-    @test (throws: TooLittle)
+    @test (throws: TooLittleException)
     static void errorInstead ()
     {
         check (1 == 2)

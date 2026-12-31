@@ -1424,17 +1424,20 @@ namespace levain
                 }
                 for (const Symbol* exception : exceptions)
                 {
-                    line ("catch (const S_" + getId (exception->name) + "&)");
+                    bool isExpected = function->expectedException != nullptr &&
+                                      function->expectedException->symbol == exception;
+                    line ("catch (const S_" + getId (exception->name) +
+                          (isExpected ? "&)" : "& exception)"));
                     open ();
-                    if (function->expectedException != nullptr &&
-                        function->expectedException->symbol == exception)
+                    if (isExpected)
                     {
                         line ("throw lv::ExpectedException ();");
                     }
                     else
                     {
                         line ("lv::uncaught (" + quote (exception->name) + ", " +
-                              lineOf (function->node) + ", " + quote (name) + ");");
+                              lineOf (function->node) + ", " + quote (name) +
+                              ", exception.f_message.view ());");
                     }
                     close ();
                 }

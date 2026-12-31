@@ -187,10 +187,12 @@ namespace lv
     };
 
     [[noreturn]] inline void
-    uncaught (const char* exception, Place place, const char* function)
+    uncaught (const char* exception, Place place, const char* function, std::string_view message)
     {
         std::fflush (stdout);
-        std::fprintf (stderr, "%s: '%s' threw '%s'\n", place.getFile (), function, exception);
+        std::fprintf (stderr, "%s: '%s' threw '%s': ", place.getFile (), function, exception);
+        std::fwrite (message.data (), 1, message.size (), stderr);
+        std::fputc ('\n', stderr);
         throw UncaughtException ();
     }
 

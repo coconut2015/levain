@@ -1,6 +1,7 @@
+import system:Exception
+
 /// Tests in a file with a program, which does not run them. 'levain test' does.
-@exception
-class Problem
+class ProblemException : Exception
 {
 }
 
@@ -51,7 +52,7 @@ class Tests
     @test
     static void exception ()
     {
-        throw Problem ()
+        throw ProblemException (message: "problem")
     }
 
     @test (errors: true)
@@ -70,7 +71,7 @@ class Tests
     @test (errors: true)
     static void exceptionAndNoError ()
     {
-        throw Problem ()
+        throw ProblemException (message: "problem")
     }
 
     /// Each test has singletons of its own.

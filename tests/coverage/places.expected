@@ -9,28 +9,28 @@ FAILED Places.late: it took longer than 300ms
 FAILED Places.crash: it crashed
 skipped Places.skipped: it does not count
 places.lev: 6 of 8 tests passed, 1 skipped
-places.lev:20: no test comes by here (proved: it never errors)
-places.lev:28: no test comes by here (proved: it never errors)
-places.lev:34: no test where the condition of this '?:' is true (proved: it never errors)
-places.lev:39: no test where the condition of this 'if' is false (proved: it never errors)
-places.lev:48: no test where the condition of this 'if' is true (proved: it never errors)
-places.lev:61-63: no test comes by here (proved: it never errors)
-places.lev:72-73: no test comes by here
-places.lev:81: no test where the condition of this 'if' is false (proved: it never errors)
-places.lev:85: no test comes by here (proved: it never errors)
-places.lev:93: no test where the condition of this '?:' is true (proved: it never errors)
-places.lev:97: no test calls Places.neverCalled (proved: it never errors, and keeps its 'ensures')
-places.lev:106: no test calls Places.canError
-places.lev:117: no test evaluates this '?:' (proved: it never errors)
-places.lev:122: no test where no 'case' of this 'switch' fits (proved: it never errors)
-places.lev:136: no test comes by here (proved: it never errors)
-places.lev:143: no test comes by here (proved: it never errors)
-places.lev:148: no test gets past the condition of this 'if'
-places.lev:155: no test gets past the value of this 'switch'
-places.lev:158: no test comes by here
-places.lev:168: no test comes by here (proved: it never errors)
-places.lev:177: no test comes by here (proved: it never errors)
-places.lev:185: no test comes by here
-places.lev:195: no test comes by here
-places.lev:201: no test comes by here
+places.lev:21: no test comes by here (proved: it never errors)
+places.lev:29: no test comes by here (proved: it never errors)
+places.lev:35: no test where the condition of this '?:' is true (proved: it never errors)
+places.lev:40: no test where the condition of this 'if' is false (proved: it never errors)
+places.lev:49: no test where the condition of this 'if' is true (proved: it never errors)
+places.lev:62-64: no test comes by here (proved: it never errors)
+places.lev:73-74: no test comes by here
+places.lev:82: no test where the condition of this 'if' is false (proved: it never errors)
+places.lev:86: no test comes by here (proved: it never errors)
+places.lev:94: no test where the condition of this '?:' is true (proved: it never errors)
+places.lev:98: no test calls Places.neverCalled (proved: it never errors, and keeps its 'ensures')
+places.lev:107: no test calls Places.canError
+places.lev:118: no test evaluates this '?:' (proved: it never errors)
+places.lev:123: no test where no 'case' of this 'switch' fits (proved: it never errors)
+places.lev:137: no test comes by here (proved: it never errors)
+places.lev:144: no test comes by here (proved: it never errors)
+places.lev:149: no test gets past the condition of this 'if'
+places.lev:156: no test gets past the value of this 'switch'
+places.lev:159: no test comes by here
+places.lev:169: no test comes by here (proved: it never errors)
+places.lev:178: no test comes by here (proved: it never errors)
+places.lev:186: no test comes by here
+places.lev:196: no test comes by here
+places.lev:202: no test comes by here
 the tests reach 34 of 52 statements, 12 of 30 branches and 19 of 21 functions

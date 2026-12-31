@@ -1,3 +1,5 @@
+import system:Exception
+
 /// What cannot be after the ':' of a class.
 interface Sized
 {
@@ -45,8 +47,7 @@ class Both : Other
 {
 }
 
-@exception
-class Broken : Other
+class BrokenException : Exception, Other
 {
 }
 

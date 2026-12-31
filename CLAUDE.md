@@ -88,6 +88,7 @@ is now. This file has what they do not: the rules for changes, and where the lan
 - Tedious to write is fine, since AI writes it. Tedious to read is not.
 - No implicit conversions, not even safe ones. No hidden copies. `null` only for a `T?`. No preprocessor.
 - Exceptions are expected. Errors are mistakes and end the task, unless a `catch (const Error error)` keeps it going.
+- An exception inherits from `Exception`, and only its name ends in that. Names that end in `Error` are for errors.
 - Lambdas are one expression. Longer ones are named local functions.
 
 ## Tests

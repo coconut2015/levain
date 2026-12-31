@@ -51,11 +51,9 @@ Annotations
 
    * - Annotation
      - Goes on
-   * - ``@exception``
-     - A class that ``throw`` can throw
    * - ``@context``, ``@context (limit: 64MB)``
      - A block that releases its memory at its end
-   * - ``@test``, ``@test (throws: TooLittle, limit: 10s)``
+   * - ``@test``, ``@test (throws: TooLittleException, limit: 10s)``
      - A ``static`` function that ``levain test`` runs
    * - ``@noAlloc``
      - A function, a block or a loop that must not allocate memory

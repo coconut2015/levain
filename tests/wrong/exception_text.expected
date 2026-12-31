@@ -1,3 +1,3 @@
-exception_text.lev:21:35: error: an exception outlives the memory of its function, so its text has to be a literal
-exception_text.lev:22:34: error: an exception outlives the memory of its function, so its text has to be a literal
-exception_text.lev:23:29: error: an exception outlives the memory of its function, so its text has to be a literal
+exception_text.lev:22:35: error: an exception outlives the memory of its function, so its text has to be a literal
+exception_text.lev:23:34: error: an exception outlives the memory of its function, so its text has to be a literal
+exception_text.lev:24:29: error: an exception outlives the memory of its function, so its text has to be a literal

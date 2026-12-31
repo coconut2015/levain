@@ -232,7 +232,6 @@ it is an error. Memory that is used up is the one error that needs no mistake.
 
    Decided, but not built yet:
 
-   - All exceptions inherit from a class ``Exception``, and their names end in ``Exception``.
    - Each kind of error has a class: ``CheckError``, ``ContractError``, ``IndexError``, ``ArithmeticError``,
      ``BrokenObjectError`` and ``OutOfMemoryError``. They inherit from ``Error``, and a ``catch`` can get them.
    - Only the library ``system`` can choose the kind of a check that it writes. It cannot throw an error either.

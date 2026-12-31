@@ -1,5 +1,5 @@
 /// What an annotation does not know is a mistake, so that nobody relies on it.
-@exception (throws: Missing)
+@exception
 class Problem
 {
 }

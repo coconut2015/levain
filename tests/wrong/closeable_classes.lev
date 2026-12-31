@@ -1,4 +1,5 @@
 import system:Closeable
+import system:Exception
 
 // Classes whose objects would not be closed.
 
@@ -99,9 +100,8 @@ class Holder
     const T value
 }
 
-@exception
 @implements (Closeable)
-class Bad
+class BadException : Exception
 {
     const int64 code
 

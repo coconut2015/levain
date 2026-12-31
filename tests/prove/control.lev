@@ -1,5 +1,6 @@
-@exception
-class Bad
+import system:Exception
+
+class BadException : Exception
 {
 }
 
@@ -11,7 +12,7 @@ class Control
         n = 7
         if (n > Control.oldLimit ())
         {
-            throw Bad ()
+            throw BadException (message: "bad")
         }
         n = 8
     }
@@ -30,7 +31,7 @@ class Control
         {
             Control.risky (&n)
         }
-        catch (const Bad)
+        catch (const BadException)
         {
             // n is not known here
             n = 0
@@ -46,7 +47,7 @@ class Control
         {
             Control.risky (&n)
         }
-        catch (const Bad)
+        catch (const BadException)
         {
         }
         return n

@@ -1,2 +1,2 @@
-exception_values.lev:15:9: error: 'Plain' is not an exception; mark the class '@exception'
-exception_values.lev:20:28: error: an exception outlives the memory of its function, so its text has to be a literal
+exception_values.lev:16:9: error: 'Plain' is not an exception, since it does not inherit from 'Exception'
+exception_values.lev:21:46: error: an exception outlives the memory of its function, so its text has to be a literal

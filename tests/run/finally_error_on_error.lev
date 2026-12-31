@@ -1,4 +1,4 @@
-class FinallyErrorOnError
+class FinallyFailsTwice
 {
     static void main ()
     {

@@ -1,16 +1,15 @@
-@exception
-class NoMoney
+import system:Exception
+
+class NoMoneyException : Exception
 {
     const int64 missing
 }
 
-@exception
-class AccountClosed
+class AccountClosedException : Exception
 {
 }
 
-@exception
-class AccountFull
+class AccountFullException : Exception
 {
 }
 
@@ -31,7 +30,7 @@ class Account
 
     void take (const int64 amount)
         requires amount > 0
-        throws only NoMoney
+        throws only NoMoneyException
     {
         try this.requireMoney (amount)
         this.balance -= amount
@@ -39,7 +38,7 @@ class Account
 
     void put (const int64 amount)
         requires amount > 0
-        throws only AccountClosed, AccountFull
+        throws only AccountClosedException, AccountFullException
     {
         try this.requireRoom (amount)
         this.balance += amount
@@ -63,17 +62,17 @@ class Account
     // [room]
     void requireRoom (const int64 amount) const
         requires amount > 0
-        throws only AccountClosed, AccountFull
+        throws only AccountClosedException, AccountFullException
         ensures not this.isClosed
         ensures amount <= 1_000_000_000 - this.balance
     {
         if (this.isClosed)
         {
-            throw AccountClosed ()
+            throw AccountClosedException (message: "account closed")
         }
         if (amount > 1_000_000_000 - this.balance)
         {
-            throw AccountFull ()
+            throw AccountFullException (message: "account full")
         }
     }
 
@@ -89,12 +88,12 @@ class Account
 
     void requireMoney (const int64 amount) const
         requires amount > 0
-        throws only NoMoney
+        throws only NoMoneyException
         ensures amount <= this.balance
     {
         if (this.balance < amount)
         {
-            throw NoMoney (amount - this.balance)
+            throw NoMoneyException (message: "no money", missing: amount - this.balance)
         }
     }
 
@@ -112,7 +111,7 @@ class Bank
     // [wrong]
     static void transfer (Account payer, Account receiver, const int64 amount)
         requires amount > 0
-        throws only NoMoney, AccountClosed, AccountFull
+        throws only NoMoneyException, AccountClosedException, AccountFullException
     {
         try payer.take (amount)
         try receiver.put (amount)
@@ -122,7 +121,7 @@ class Bank
     // [right]
     static void transferChecked (Account payer, Account receiver, const int64 amount)
         requires amount > 0
-        throws only NoMoney, AccountClosed, AccountFull
+        throws only NoMoneyException, AccountClosedException, AccountFullException
     {
         try payer.requireMoney (amount)
         try receiver.requireRoom (amount)
@@ -152,15 +151,15 @@ class EveryPath
             }
             print ("done", ada.balance, bob.balance)
         }
-        catch (const NoMoney exception)
+        catch (const NoMoneyException exception)
         {
             print ("missing", exception.missing, "left", ada.balance, bob.balance)
         }
-        catch (const AccountClosed)
+        catch (const AccountClosedException)
         {
             print ("closed", ada.balance, bob.balance)
         }
-        catch (const AccountFull)
+        catch (const AccountFullException)
         {
             print ("full", ada.balance, bob.balance)
         }

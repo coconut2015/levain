@@ -1,6 +1,7 @@
+import system:Exception
+
 /// Nobody writes 'try' for a lambda, so it cannot throw.
-@exception
-class Bad
+class BadException : Exception
 {
     const int64 code
 }
@@ -11,7 +12,7 @@ class Main
     {
         if (value > 3)
         {
-            throw Bad (value)
+            throw BadException (message: "bad", value)
         }
         return value
     }

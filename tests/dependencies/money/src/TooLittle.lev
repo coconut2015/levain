@@ -1,5 +1,0 @@
-@exception
-public class TooLittle
-{
-    public const int64 missing
-}

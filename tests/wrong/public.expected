@@ -1,18 +1,18 @@
-public.lev:9:24: error: 'Part' is not public, so nobody could reach this
-public.lev:11:31: error: 'Part' is not public, so nobody could reach this
-public.lev:32:25: error: this is public, and 'Part' is not
-public.lev:33:30: error: this is public, and 'Kind' is not
-public.lev:40:25: error: this is public, and 'Part' is not
-public.lev:40:42: error: this is public, and 'Part' is not
-public.lev:40:59: error: this is public, and 'Kind' is not
-public.lev:46:34: error: 'Public.HIDDEN' is not public, and this contract is
-public.lev:47:23: error: 'Public.coins' is not public, and this contract is
-public.lev:48:22: error: 'Public.secret' is not public, and this contract is
-public.lev:48:44: error: 'Public.secret' is not public, and this contract is
-public.lev:49:22: error: 'Kind.ONE' is not public, and this contract is
-public.lev:49:34: error: 'Kind.ONE' is not public, and this contract is
-public.lev:50:17: error: 'Part' is not public, and this contract is
-public.lev:51:25: error: 'Number' is not public, and this contract is
-public.lev:56:24: error: this is public and can throw 'Problem', which is not public
-public.lev:61:24: error: this is public and can throw 'Problem', which is not public; it comes from 'Public.stops'
-public.lev:67:21: error: 'Problem' is not public, and this function is
+public.lev:10:24: error: 'Part' is not public, so nobody could reach this
+public.lev:12:31: error: 'Part' is not public, so nobody could reach this
+public.lev:33:25: error: this is public, and 'Part' is not
+public.lev:34:30: error: this is public, and 'Kind' is not
+public.lev:41:25: error: this is public, and 'Part' is not
+public.lev:41:42: error: this is public, and 'Part' is not
+public.lev:41:59: error: this is public, and 'Kind' is not
+public.lev:47:34: error: 'Public.HIDDEN' is not public, and this contract is
+public.lev:48:23: error: 'Public.coins' is not public, and this contract is
+public.lev:49:22: error: 'Public.secret' is not public, and this contract is
+public.lev:49:44: error: 'Public.secret' is not public, and this contract is
+public.lev:50:22: error: 'Kind.ONE' is not public, and this contract is
+public.lev:50:34: error: 'Kind.ONE' is not public, and this contract is
+public.lev:51:17: error: 'Part' is not public, and this contract is
+public.lev:52:25: error: 'Number' is not public, and this contract is
+public.lev:57:24: error: this is public and can throw 'ProblemException', which is not public
+public.lev:62:24: error: this is public and can throw 'ProblemException', which is not public; it comes from 'Public.stops'
+public.lev:68:21: error: 'ProblemException' is not public, and this function is

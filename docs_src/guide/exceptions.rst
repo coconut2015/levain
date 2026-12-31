@@ -10,11 +10,22 @@ The words are those of Java.
 Exceptions
 ----------
 
-An exception is a class marked ``@exception``, and ``throw`` throws it:
+An exception is a class that inherits from ``Exception`` of the module ``system``, and ``throw``
+throws it:
 
 .. literalinclude:: ../../tests/docs/exceptions.lev
    :start-after: // [declare]
    :end-before: // [declare end]
+
+Each exception has a ``message``, for whoever does not know the class. What a program needs goes
+into fields of its own. ``Exception`` itself cannot be made, since it would not say what happened.
+
+**The name of an exception ends in** ``Exception``, and no other class, interface or enum has such a
+name. Names that end in ``Error`` are only for errors, and a program has none of its own. So
+everybody sees at a ``throw`` or a ``catch`` which of the two it is.
+
+For now, an exception cannot inherit from another one, and ``catch (const Exception exception)``
+does not work yet.
 
 The compiler finds out which exceptions a function can throw, so nobody has to
 write them down. A call that can throw is marked with ``try``, which passes the
@@ -30,7 +41,14 @@ the message of the compiler shows its way:
 
 .. code-block:: text
 
-   example.lev:29:15: error: 'Exceptions.outer' can throw 'Broken', through 'Exceptions.middle', 'Exceptions.inner'
+   example.lev:29:15: error: 'Exceptions.outer' can throw 'BrokenException', through 'Exceptions.middle', 'Exceptions.inner'
+
+An exception that nobody catches ends the program with the exit code 1, and writes its class and its
+message:
+
+.. code-block:: text
+
+   example.lev: 'main' threw 'TooYoungException': too young
 
 ``finally`` runs in any case, also after an error. It can neither return nor let
 an exception escape, so only an error of its own can take the place of an

@@ -1,4 +1,4 @@
-class ContractError
+class ContractFails
 {
     static const int64 half (const int64 value)
         requires value % 2 == 0
@@ -9,7 +9,7 @@ class ContractError
 
     static void main ()
     {
-        print (ContractError.half (10))
-        print (ContractError.half (7))
+        print (ContractFails.half (10))
+        print (ContractFails.half (7))
     }
 }

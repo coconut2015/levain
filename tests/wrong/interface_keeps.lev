@@ -1,6 +1,7 @@
+import system:Exception
+
 /// Functions that break what an interface promises about them.
-@exception
-class TooLarge
+class TooLargeException : Exception
 {
     const int64 size
 }
@@ -28,7 +29,7 @@ class Careless
     {
         if (size > 5)
         {
-            throw TooLarge (size)
+            throw TooLargeException (message: "too large", size)
         }
         return size
     }

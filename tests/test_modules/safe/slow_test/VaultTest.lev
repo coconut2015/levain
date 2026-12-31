@@ -1,5 +1,5 @@
 import logging:Log
-import money:TooLittle
+import money:TooLittleException
 import money:Vault
 import safe:Safe
 
@@ -33,7 +33,7 @@ class VaultTest
             try vault.take (20)
             check (false)
         }
-        catch (const TooLittle exception)
+        catch (const TooLittleException exception)
         {
             check (exception.missing == 20)
         }

@@ -1,9 +1,9 @@
 import system:Closeable
+import system:Exception
 
 // Singletons are closed when the program ends, the last one first, and also after an exception.
 
-@exception
-class Failure
+class FailureException : Exception
 {
     const int64 code
 }
@@ -104,7 +104,7 @@ class Settings
     {
         if (Log.getInstance ().lines > 100)
         {
-            throw Failure (1)
+            throw FailureException (message: "failure", 1)
         }
         return Settings (5)
     }
@@ -138,6 +138,6 @@ class Main
         const Settings settings = try Settings.getInstance ()
         print (settings.size)
         print ("main ends with an exception")
-        throw Failure (3)
+        throw FailureException (message: "failure", 3)
     }
 }

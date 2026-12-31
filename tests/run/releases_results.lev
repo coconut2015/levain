@@ -1,6 +1,7 @@
+import system:Exception
+
 /// A result takes its memory along, and a finally block does not free it.
-@exception
-class Bad
+class BadException : Exception
 {
     const int64 code
 }
@@ -17,7 +18,7 @@ class ReleasesResults
     {
         if (i == 2)
         {
-            throw Bad (text.byteLength)
+            throw BadException (message: "bad", text.byteLength)
         }
         return i
     }
@@ -128,7 +129,7 @@ class ReleasesResults
                     continue
                 }
             }
-            catch (const Bad bad)
+            catch (const BadException bad)
             {
                 print (bad.code, line)
             }

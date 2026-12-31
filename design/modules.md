@@ -34,7 +34,7 @@ bank/
     Main.lev
     transfer/
       Limits.lev
-      TooLittle.lev
+      TooLittleException.lev
   test/
     AccountTest.lev
 ```
@@ -153,7 +153,7 @@ next one runs all the same. `check (c)` is an error if `c` is false; the prover 
 check, and tells when a test is proved and could never fail. `@test (errors: true)` is for a test that
 has to end with an error, such as a call that breaks a `requires`.
 
-**Decided:** `throws: TooLittle`, `limit: 10s` and `skip: "the reason"` stand there too. `levain test` runs several
+**Decided:** `throws: TooLittleException`, `limit: 10s` and `skip: "the reason"` stand there too. `levain test` runs several
 tests at once, has `--only` and writes `--report` for other tools. A failed `check` of a comparison writes both
 values, so there is no list of functions such as `assertEquals`. Setup is a call of a function, and there is no
 mocking: a class with the same interface does that, once there are interfaces.

@@ -1,12 +1,11 @@
-@exception
-class Broken
+import system:Exception
+
+class BrokenException : Exception
 {
 }
 
-@exception
-class Lost
+class LostException : Exception
 {
-    const String text
 }
 
 class Plain
@@ -17,7 +16,7 @@ class Exceptions
 {
     static void inner ()
     {
-        throw Broken ()
+        throw BrokenException (message: "broken")
     }
 
     static void middle ()
@@ -32,7 +31,7 @@ class Exceptions
     }
 
     static void limited ()
-        throws only Lost
+        throws only LostException
     {
         try Exceptions.middle ()
     }
@@ -44,7 +43,7 @@ class Exceptions
         {
             Exceptions.quiet ()
         }
-        catch (const Lost)
+        catch (const LostException)
         {
         }
     }
@@ -67,7 +66,7 @@ class Exceptions
 
     static const int64 number ()
     {
-        throw Broken ()
+        throw BrokenException (message: "broken")
     }
 
     static const int64 nested ()

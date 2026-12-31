@@ -1,5 +1,6 @@
-@exception
-class PaintException
+import system:Exception
+
+class PaintException : Exception
 {
     const int64 code
 }
@@ -45,7 +46,7 @@ class Label : Widget
     {
         if (this.id == 3)
         {
-            throw PaintException (code: 42)
+            throw PaintException (message: "paint", code: 42)
         }
         return this.text
     }

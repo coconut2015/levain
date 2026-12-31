@@ -1,4 +1,4 @@
 cleanup 2
-finally_error_on_exception.lev:18: error: there is no such element: index 3, length 2
+finally_error_on_exception.lev:19: error: there is no such element: index 3, length 2
 outer
 exit code 1

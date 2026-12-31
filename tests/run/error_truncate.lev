@@ -1,5 +1,5 @@
 /// An array function that would leave the array is an error.
-class Error
+class Mistake
 {
     static void main ()
     {

@@ -1,10 +1,10 @@
 // The first error is the same one, whether a function stands above or below its caller.
-class FirstError
+class FirstMistake
 {
     static const int64 outer (const int64 n)
         never errors
     {
-        const int64 x = FirstError.inner (n)
+        const int64 x = FirstMistake.inner (n)
         return x + 1
     }
 
@@ -16,7 +16,7 @@ class FirstError
     static const int64 outerBelow (const int64 n)
         never errors
     {
-        const int64 x = FirstError.inner (n)
+        const int64 x = FirstMistake.inner (n)
         return x + 1
     }
 
@@ -24,7 +24,7 @@ class FirstError
     static const int64 ping (const int64 n)
         never errors
     {
-        const int64 x = FirstError.pong (n)
+        const int64 x = FirstMistake.pong (n)
         return x + 1
     }
 
@@ -35,15 +35,15 @@ class FirstError
         {
             return 0
         }
-        return FirstError.ping (n - 1)
+        return FirstMistake.ping (n - 1)
     }
 
     // the call of 'last' comes first, also if another function was looked at before it
     static const int64 two (const int64 n)
         never errors
     {
-        const int64 x = FirstError.last (n)
-        const int64 y = FirstError.inner (n)
+        const int64 x = FirstMistake.last (n)
+        const int64 y = FirstMistake.inner (n)
         return int64.wrappingAdd (x, y)
     }
 

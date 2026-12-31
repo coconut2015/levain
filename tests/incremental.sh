@@ -43,7 +43,7 @@ change ()
     mv changed "$1"
 }
 
-expect "logging_Log money_Coins program vaults_Limits "
+expect "logging_Log money_Coins program system_Exception vaults_Limits "
 writes "^lines 3"
 expect ""
 [ -f build/objects/.gitignore ] || fail "git would see the objects"
@@ -77,7 +77,7 @@ CXX="$compiler -DSOMETHING" "$levain" build --no-proof -o program
 [ "$(ls build/objects/logging_Log-*.o | wc -l)" -eq 2 ] || fail "the options do not matter"
 
 # so are other headers and options that only the compiler finds
-all="logging_Log money_Coins program vaults_Limits "
+all="logging_Log money_Coins program system_Exception vaults_Limits "
 echo '#define FIRST 1' > config.hpp
 echo '-DFIRST_OPTION' > options
 printf '#!/bin/sh\nexec %s $EXTRA_FLAGS "$@"\n' "$compiler" > wrapper
@@ -139,7 +139,7 @@ do
     echo damaged > "$file"
 done
 rm build/objects/*.o
-expect "logging_Log money_Coins program vaults_Limits "
+expect "logging_Log money_Coins program system_Exception vaults_Limits "
 writes "^lines 3"
 
 # a damaged object is made again

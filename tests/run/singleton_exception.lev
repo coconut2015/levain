@@ -1,6 +1,7 @@
+import system:Exception
+
 /// If making a singleton throws, the next use tries again.
-@exception
-class NotReady
+class NotReadyException : Exception
 {
 }
 
@@ -21,17 +22,17 @@ class Connection
     const int64 number
 
     static const Connection& getInstance ()
-        throws only NotReady
+        throws only NotReadyException
     {
         if (Tries.getInstance ().count < 3)
         {
-            throw NotReady ()
+            throw NotReadyException (message: "not ready")
         }
         return Connection (number: Tries.getInstance ().count)
     }
 }
 
-class SingletonException
+class SingletonThrows
 {
     static void main ()
     {
@@ -43,7 +44,7 @@ class SingletonException
                 const Connection connection = Connection.getInstance ()
                 print ("connected", connection.number)
             }
-            catch (const NotReady exception)
+            catch (const NotReadyException exception)
             {
                 print ("not ready", Tries.getInstance ().count)
             }

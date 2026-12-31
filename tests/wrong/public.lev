@@ -1,6 +1,7 @@
+import system:Exception
+
 /// What is public only speaks of what is public.
-@exception
-class Problem
+class ProblemException : Exception
 {
 }
 
@@ -55,7 +56,7 @@ public class Public
 
     public static void stops ()
     {
-        throw Problem ()
+        throw ProblemException (message: "problem")
     }
 
     public static void stopsLater ()
@@ -64,13 +65,13 @@ public class Public
     }
 
     public static void promises ()
-        throws only Problem
+        throws only ProblemException
     {
     }
 
     /// The body can use everything, and so can what is not public.
     public const int64 body () const
-        throws only Fine
+        throws only FineException
         ensures result == this.shown ()
     {
         return this.secret ()
@@ -82,7 +83,6 @@ public class Public
     }
 }
 
-@exception
-public class Fine
+public class FineException : Exception
 {
 }

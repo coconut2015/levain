@@ -384,6 +384,18 @@ namespace levain
                 {
                     own = alias->lexeme.text;
                 }
+                for (const char* ending : {EXCEPTION_NAME, ERROR_NAME})
+                {
+                    if (alias != nullptr && endsWith (own, ending) != endsWith (name, ending))
+                    {
+                        fail (alias, endsWith (own, ending)
+                                         ? "'" + std::string (name) +
+                                               "' has no name that ends in '" + ending +
+                                               "', so the other name cannot either"
+                                         : "the other name has to end in '" + std::string (ending) +
+                                               "' too");
+                    }
+                }
                 if (m_classes[node->tree].count (own) != 0 && alias == nullptr)
                 {
                     fail (node, "there is already something named '" + own +
@@ -2197,11 +2209,71 @@ namespace levain
                 return result;
             }
 
+            static bool
+            endsWith (std::string_view name, std::string_view ending)
+            {
+                return name.size () >= ending.size () &&
+                       name.substr (name.size () - ending.size ()) == ending;
+            }
+
+            /** What inherits from 'Exception' is not known yet, so that is checked later. */
+            void
+            requireFreeName (const Node* node, std::string_view name)
+            {
+                if (node->tree->getModule () == SYSTEM_MODULE)
+                {
+                    return;
+                }
+                if (endsWith (name, ERROR_NAME))
+                {
+                    fail (node, "only errors have a name that ends in 'Error', and a program has "
+                                "none of its own");
+                }
+                if (endsWith (name, EXCEPTION_NAME) &&
+                    (node->kind != NodeKind::Class || node->isAbstract ||
+                     node->declaredType == nullptr))
+                {
+                    fail (node, "only a class that inherits from 'Exception' has a name that ends "
+                                "in 'Exception'");
+                }
+            }
+
+            /** Whether a class is the one that all exceptions inherit from. */
+            static bool
+            isAnyException (const Symbol* symbol)
+            {
+                return symbol->name == std::string (SYSTEM_MODULE) + ":" + EXCEPTION_NAME;
+            }
+
+            void
+            resolveException (Symbol* symbol, Symbol* base)
+            {
+                if (!isAnyException (base))
+                {
+                    unsupported (symbol->node->declaredType,
+                                 "an exception that inherits from another one");
+                }
+                if (getTemplate (symbol->node) != nullptr)
+                {
+                    unsupported (getTemplate (symbol->node), "a template for exceptions");
+                }
+                if (!endsWith (symbol->node->lexeme.text, EXCEPTION_NAME))
+                {
+                    fail (symbol->node, "an exception has a name that ends in 'Exception', such as "
+                                        "'" +
+                                            std::string (symbol->node->lexeme.text) +
+                                            EXCEPTION_NAME + "'");
+                }
+                symbol->base = base;
+                symbol->isException = true;
+            }
+
             void
             declare (Node* node)
             {
                 std::string name (node->lexeme.text);
                 requireNewName (node, name);
+                requireFreeName (node, name);
                 bool isEnum = node->kind == NodeKind::Enum;
                 SymbolKind kind = isEnum ? SymbolKind::Enum : SymbolKind::Class;
                 Scope& names = m_classes[node->tree];
@@ -2224,7 +2296,7 @@ namespace levain
                     symbol->isTemplate = true;
                     m_program.templates.push_back (symbol);
                     checkAnnotations (node, node->firstChild);
-                    if (symbol->isException)
+                    if (endsWith (name, EXCEPTION_NAME))
                     {
                         unsupported (getTemplate (node), "a template for exceptions");
                     }
@@ -2339,14 +2411,14 @@ namespace levain
                     bool isBlock = owner->kind == NodeKind::Block;
                     bool isLoop = owner->kind == NodeKind::For || owner->kind == NodeKind::Count ||
                                   owner->kind == NodeKind::While;
-                    if (node->firstChild != nullptr &&
-                        (name == "exception" || name == "singleton" || name == "noAlloc"))
+                    if (node->firstChild != nullptr && (name == "singleton" || name == "noAlloc"))
                     {
                         fail (node, "'@" + std::string (name) + "' has no arguments");
                     }
                     if (name == "exception" && owner->kind == NodeKind::Class)
                     {
-                        owner->symbol->isException = true;
+                        fail (node, "an exception is a class that inherits from 'Exception', such "
+                                    "as 'class NoMoneyException : Exception'");
                     }
                     else if (name == "implements" && owner->kind == NodeKind::Class)
                     {
@@ -2540,6 +2612,20 @@ namespace levain
                 {
                     fail (node, "'" + base->name + "' is an enum, and nothing inherits from one");
                 }
+                if (m_stages[base] < BASE)
+                {
+                    takeStage (base, BASE); // it can come later, and be an exception
+                }
+                if (base->isException || isAnyException (base))
+                {
+                    resolveException (symbol, base);
+                    return;
+                }
+                if (endsWith (symbol->node->lexeme.text, EXCEPTION_NAME))
+                {
+                    fail (symbol->node, "only a class that inherits from 'Exception' has a name "
+                                        "that ends in 'Exception'");
+                }
                 if (base->isInterface)
                 {
                     addInterface (symbol, base, node, true);
@@ -2550,12 +2636,6 @@ namespace levain
                     fail (node, "'" + base->name +
                                     "' is a singleton, and an object of another class would be a "
                                     "second one, so nothing inherits from it");
-                }
-                if (base->isException || symbol->isException)
-                {
-                    fail (
-                        node,
-                        "an exception cannot inherit from a class, nor a class from an exception");
                 }
                 for (const Symbol* other = base; other != nullptr; other = other->base)
                 {
@@ -3524,6 +3604,10 @@ namespace levain
                 {
                     type->symbol->isUsed = true;
                 }
+                if (type->is (TypeKind::Class) && isAnyException (type->symbol))
+                {
+                    unsupported (node, "'Exception' as a type, also in a 'catch',");
+                }
                 return type;
             }
 
@@ -4228,7 +4312,8 @@ namespace levain
                 if (!type->is (TypeKind::Class) || !type->symbol->isException)
                 {
                     fail (node,
-                          "'" + type->name + "' is not an exception; mark the class '@exception'");
+                          "'" + type->name +
+                              "' is not an exception, since it does not inherit from 'Exception'");
                 }
                 return type->symbol;
             }
@@ -4352,7 +4437,8 @@ namespace levain
                         if (!type->is (TypeKind::Class) || !type->symbol->isException)
                         {
                             fail (node, "'" + type->name +
-                                            "' is not an exception; mark the class '@exception'");
+                                            "' is not an exception, since it does not inherit from "
+                                            "'Exception'");
                         }
                         return true;
                     }
@@ -7234,6 +7320,11 @@ namespace levain
                                       missing->name +
                                       "' has no body; make one of a class that "
                                       "inherits from it");
+                }
+                if (isAnyException (found))
+                {
+                    fail (callee, "nobody can make an 'Exception' itself, since it would not say "
+                                  "what happened; make one of a class that inherits from it");
                 }
                 if (found->isSingleton && node != m_instance)
                 {

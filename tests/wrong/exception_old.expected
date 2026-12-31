@@ -1,0 +1,1 @@
+exception_old.lev:2:2: error: an exception is a class that inherits from 'Exception', such as 'class NoMoneyException : Exception'

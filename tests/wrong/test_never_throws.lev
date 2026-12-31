@@ -1,35 +1,35 @@
+import system:Exception
+
 /// A test that expects an exception has to be able to throw it.
-@exception
-class Problem
+class ProblemException : Exception
 {
 }
 
-@exception
-class Other
+class OtherException : Exception
 {
 }
 
 class Tests
 {
-    @test (throws: Problem)
+    @test (throws: ProblemException)
     static void nothing ()
     {
     }
 
-    @test (throws: Problem)
+    @test (throws: ProblemException)
     static void another ()
     {
-        throw Other ()
+        throw OtherException (message: "other")
     }
 
-    @test (throws: Problem)
+    @test (throws: ProblemException)
     static void caught ()
     {
         try
         {
-            throw Problem ()
+            throw ProblemException (message: "problem")
         }
-        catch (const Problem problem)
+        catch (const ProblemException problem)
         {
         }
     }

@@ -1,5 +1,5 @@
 /// Going over the cap, or outside of the array, is an error.
-class Error
+class Mistake
 {
     static void main ()
     {

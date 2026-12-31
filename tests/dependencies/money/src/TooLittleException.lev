@@ -1,0 +1,6 @@
+import system:Exception
+
+public class TooLittleException : Exception
+{
+    public const int64 missing
+}

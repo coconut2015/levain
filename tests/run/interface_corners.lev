@@ -1,6 +1,7 @@
+import system:Exception
+
 /// An interface can be needed when another one is checked already, and classes come in any order.
-@exception
-class Oops
+class OopsException : Exception
 {
 }
 
@@ -45,7 +46,7 @@ interface Safe
 interface Risky
 {
     const int64 getSize () const
-        throws only Oops
+        throws only OopsException
 }
 
 interface Safest : Safe

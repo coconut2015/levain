@@ -1,9 +1,9 @@
 import system:Closeable
+import system:Exception
 
 // Objects that are closed at the end of the block that has them.
 
-@exception
-class Broken
+class BrokenException : Exception
 {
     const int64 code
 }
@@ -26,7 +26,7 @@ class Door
         const Door door = Door.open (name)
         if (code != 0)
         {
-            throw Broken (code)
+            throw BrokenException (message: "broken", code)
         }
         return door
     }
@@ -178,7 +178,7 @@ class Main
             const Door bad = try Door.openChecked (name: "bad", code: 7)
             print ("never here", bad.name)
         }
-        catch (const Broken exception)
+        catch (const BrokenException exception)
         {
             print ("broken", exception.code)
         }

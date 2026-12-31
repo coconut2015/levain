@@ -1,5 +1,0 @@
-@exception
-class TooLittle
-{
-    const int64 missing
-}
