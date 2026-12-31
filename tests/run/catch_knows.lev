@@ -1,0 +1,70 @@
+import system:Error
+import system:Exception
+
+// a check after a 'catch' that is proved is left out, so the program has to do the same
+class FirstException : Exception
+{
+}
+
+class SecondException : FirstException
+{
+}
+
+class Cell
+{
+    int64 n
+
+    void go (const int64 by)
+        ensures (throws) this.n == old (this.n) + by
+        ensures (throws SecondException) by == 1
+    {
+        this.n += by
+        if (by == 0)
+        {
+            throw FirstException (message: "first")
+        }
+        if (by == 1)
+        {
+            throw SecondException (message: "second")
+        }
+    }
+}
+
+class Main
+{
+    static void one (const int64 by)
+    {
+        Cell cell = Cell (n: 5)
+        try
+        {
+            try cell.go (by)
+            try cell.go (by - 1)
+            print (by, "nothing was thrown")
+        }
+        catch (const SecondException exception)
+        {
+            print (by, exception.message, cell.n)
+            check (cell.n > 5)
+        }
+        catch (const FirstException exception)
+        {
+            print (by, exception.message, cell.n)
+            check (cell.n == 5)
+        }
+    }
+
+    static void main ()
+    {
+        for (int64 by = 0; by < 4; ++by)
+        {
+            try
+            {
+                Main.one (by)
+            }
+            catch (const Error error)
+            {
+                print (by, error.message)
+            }
+        }
+    }
+}

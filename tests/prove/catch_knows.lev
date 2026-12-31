@@ -1,0 +1,195 @@
+import system:Exception
+
+// what a 'catch' knows: what each call in the block can have changed before the exception,
+// and what the called function ensures for it
+class NoMoneyException : Exception
+{
+}
+
+class ClosedException : NoMoneyException
+{
+}
+
+class OtherException : Exception
+{
+}
+
+class Account
+{
+    int64 balance
+    int64 tries
+
+    invariant this.balance >= 0
+
+    void take (const int64 amount)
+        requires amount > 0
+        throws only NoMoneyException
+        ensures (throws) this.balance == old (this.balance)
+        ensures (throws ClosedException) this.tries == 0
+    {
+        const int64 before = this.balance
+        this.balance = 0
+        this.tries = 1
+        if (before < amount)
+        {
+            this.balance = before
+            throw NoMoneyException (message: "not enough")
+        }
+        this.balance = before - amount
+        if (amount == 7)
+        {
+            this.balance = before
+            this.tries = 0
+            throw ClosedException (message: "closed")
+        }
+    }
+
+    // it does all or nothing if 'take' does
+    void takeOne ()
+        ensures (throws) this.balance == old (this.balance)
+    {
+        try this.take (1)
+    }
+
+    // not if something was taken before
+    void takeTwice ()
+        ensures (throws) this.balance == old (this.balance)
+    {
+        try this.take (1)
+        try this.take (1)
+    }
+
+    void change (const bool isOther)
+        ensures (throws NoMoneyException) this.tries == 5
+    {
+        this.tries = 5
+        if (isOther)
+        {
+            this.tries = 6
+            throw OtherException (message: "other")
+        }
+        throw NoMoneyException (message: "no")
+    }
+}
+
+class Main
+{
+    static void one (Account mine)
+        requires mine.balance == 5
+    {
+        try
+        {
+            try mine.take (7)
+        }
+        catch (const NoMoneyException)
+        {
+            check (mine.balance == 5)
+            check (mine.tries == 0) // not proved: only for the other exception
+        }
+    }
+
+    static void narrow (Account mine)
+        requires mine.balance == 5
+    {
+        try
+        {
+            try mine.take (7)
+        }
+        catch (const ClosedException)
+        {
+            check (mine.balance == 5 and mine.tries == 0)
+        }
+        catch (const NoMoneyException)
+        {
+            check (mine.balance == 5)
+        }
+    }
+
+    // two places: only what holds for both
+    static void two (Account mine)
+        requires mine.balance == 5
+    {
+        int64 step = 0
+        try
+        {
+            step = 1
+            try mine.take (3)
+            step = 2
+            try mine.take (3)
+            step = 3
+        }
+        catch (const NoMoneyException)
+        {
+            check (step == 1 or step == 2)
+            check (step == 2 or mine.balance == 5)
+            check (mine.balance == 5) // not proved: the first one took something
+        }
+    }
+
+    // a promise for one exception says nothing about the others
+    static void other (Account mine)
+    {
+        try
+        {
+            try mine.change (true)
+        }
+        catch (const NoMoneyException)
+        {
+            check (mine.tries == 5)
+        }
+        catch (const Exception)
+        {
+            check (mine.tries == 5) // not proved
+        }
+    }
+
+    // a 'finally' on the way changes something
+    static void inside (Account mine)
+        requires mine.balance == 5
+    {
+        int64 number = 1
+        try
+        {
+            try
+            {
+                try mine.take (7)
+            }
+            finally
+            {
+                number = 2
+            }
+        }
+        catch (const NoMoneyException)
+        {
+            check (mine.balance == 5)
+            check (number == 1) // not proved
+        }
+    }
+
+    static void rounds (Account mine)
+        requires mine.balance < 1000
+    {
+        int64 round = 0
+        try
+        {
+            while (round < 10)
+                invariant round >= 0
+                invariant round <= 10
+            {
+                try mine.take (1)
+                ++round
+            }
+        }
+        catch (const NoMoneyException)
+        {
+            check (round < 10)
+            check (round == 0) // not proved
+        }
+    }
+
+    static void main ()
+    {
+        Account mine = Account (balance: 5, tries: 1)
+        Main.one (&mine)
+    }
+}

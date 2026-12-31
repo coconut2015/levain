@@ -1307,7 +1307,7 @@ class Prices
 - So an exception never leaves an object in the middle of a change. The compiler points at the `throw`.
 - An error can, since it can come anywhere. An object whose invariant does not hold afterwards cannot be used any more:
   each call is an error. One whose invariant holds stays in use. `close ()` works for both, and does not rely on the
-  invariant. **Proposed:** so does `isClosed ()` of a `Closeable`. `ways-out.md`
+  invariant. So does `isClosed ()` of a `Closeable`. `ways-out.md`
   (https://github.com/coconut2015/levain/pull/53) has the rules for it.
 - Only the functions of the class change what an invariant reads. One about the `length` of an array does not
   mind changes of the elements.
@@ -1320,9 +1320,9 @@ An `invariant` for a function, for variables that belong together, can follow wh
 
 **Decided:** `changes only this.balance, other.balance` is a limit on that. It is never needed.
 
-An `ensures` is about a normal return, and `ensures (throws X)` about an exception that leaves the function. After an
-exception that was caught, only what always holds is known, and what the function can have changed before the exception has
-to be taken as changed. **Proposed**, in [ways-out.md](ways-out.md): a `catch` also knows what the function ensures for it.
+An `ensures` is about a normal return, and `ensures (throws X)` about an exception that leaves the function. A
+`catch` knows what the function ensures for its exception. Otherwise what the function can have changed before that is taken
+as changed. [ways-out.md](ways-out.md) has the details.
 
 ### When the compiler may leave out or repeat something
 

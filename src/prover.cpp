@@ -716,6 +716,9 @@ namespace levain
                 m_loops.clear ();
                 m_cleanups.clear ();
                 m_caught.clear ();
+                m_handlers.clear ();
+                m_everFollowed.clear ();
+                m_notFollowed.clear ();
                 m_visited.clear ();
                 for (const Symbol* parameter : function->parameters)
                 {
@@ -926,6 +929,283 @@ namespace levain
                 m_state = before;
             }
 
+            /** A 'try' around the place that is looked at, and what holds where its 'catch' start.
+             */
+            struct Handlers
+            {
+                const Node* statement;
+                std::size_t cleanups; // how many 'finally' blocks were around its block
+                std::map<const Node*, std::vector<State>> states;
+            };
+
+            typedef std::function<void (const std::vector<Thrown>&)> Assumption;
+
+            std::vector<Handlers> m_handlers;
+            const Node* m_statement = nullptr; // which is evaluated now
+            std::set<const Node*> m_followed;  // whose exceptions were followed, in this statement
+            std::set<const Node*> m_everFollowed;   // the same for the whole function
+            std::set<const Node*> m_notFollowed;    // at least once
+            static constexpr std::size_t MANY = 20; // ways to one 'catch', which only cost time
+
+            /**
+             * Follows exceptions from a place to each 'catch' that takes some of them, and out of
+             * the function. The state is the one when they leave the place.
+             *
+             * @param   assume
+             *          adds what is known if it is one of some exceptions
+             */
+            void
+            followExceptions (const Node* place, std::vector<Thrown> thrown,
+                              const Assumption& assume)
+            {
+                const State leaving = m_state;
+                for (auto handlers = m_handlers.rbegin (); handlers != m_handlers.rend ();
+                     ++handlers)
+                {
+                    for (const Node* handler = handlers->statement->firstChild->next;
+                         handler != nullptr && handler->kind == NodeKind::Catch;
+                         handler = handler->next)
+                    {
+                        std::vector<Thrown> caught;
+                        std::vector<Thrown> rest;
+                        for (const Thrown& exception : thrown)
+                        {
+                            if (auto part = getCaught (exception, handler->firstChild->symbol))
+                            {
+                                caught.push_back (*part);
+                            }
+                            if (auto part = getUncaught (exception, handler->firstChild->symbol))
+                            {
+                                rest.push_back (*part);
+                            }
+                        }
+                        thrown = rest;
+                        if (!caught.empty ())
+                        {
+                            m_state = leaving;
+                            assume (caught);
+                            forgetCleanups (handlers->cleanups);
+                            handlers->states[handler].push_back (m_state);
+                        }
+                    }
+                }
+                if (!thrown.empty ())
+                {
+                    leaveFunction (leaving, thrown, assume);
+                }
+                m_state = leaving;
+                m_followed.insert (place);
+                m_everFollowed.insert (place);
+            }
+
+            /** Asks for all that has to hold when some exceptions leave the function. */
+            void
+            leaveFunction (const State& leaving, const std::vector<Thrown>& thrown,
+                           const Assumption& assume)
+            {
+                if (canBreakInvariant (m_function))
+                {
+                    m_state = leaving;
+                    assume (thrown);
+                    forgetCleanups (0);
+                    const Symbol* object = m_function->parameters[0];
+                    requireWhole (m_statement, m_state.values.at (object), object->type);
+                    m_thrown[m_function].insert (m_statement);
+                }
+                for (const Node* promise : getContracts (m_function))
+                {
+                    if (promise->kind != NodeKind::EnsuresThrown)
+                    {
+                        continue;
+                    }
+                    std::vector<Thrown> fitting = getFitting (promise, thrown);
+                    if (fitting.empty ())
+                    {
+                        continue;
+                    }
+                    // they can be about different exceptions, so none helps to prove another one
+                    m_state = leaving;
+                    assume (fitting);
+                    forgetCleanups (0);
+                    assumeWhole (m_function); // the program has checked that before
+                    bindReplaced (m_function, m_state.values);
+                    checkPromise (m_statement, promise);
+                }
+            }
+
+            /** The part of some exceptions that an 'ensures (throws ...)' is about. */
+            static std::vector<Thrown>
+            getFitting (const Node* promise, const std::vector<Thrown>& thrown)
+            {
+                if (promise->firstChild->next == nullptr)
+                {
+                    return thrown;
+                }
+                std::vector<Thrown> fitting;
+                for (const Thrown& exception : thrown)
+                {
+                    for (const Node* name = promise->lastChild->firstChild; name != nullptr;
+                         name = name->next)
+                    {
+                        if (auto part = getCaught (exception, name->symbol))
+                        {
+                            fitting.push_back (*part);
+                        }
+                    }
+                }
+                return fitting;
+            }
+
+            /** Whether an 'ensures (throws ...)' is about each of some exceptions. */
+            static bool
+            coversEach (const Node* promise, const std::vector<Thrown>& thrown)
+            {
+                return std::all_of (thrown.begin (), thrown.end (),
+                                    [&] (const Thrown& exception)
+                                    {
+                                        if (promise->firstChild->next == nullptr)
+                                        {
+                                            return true;
+                                        }
+                                        for (const Node* name = promise->lastChild->firstChild;
+                                             name != nullptr; name = name->next)
+                                        {
+                                            if (isA (exception.symbol, name->symbol))
+                                            {
+                                                return true;
+                                            }
+                                        }
+                                        return false;
+                                    });
+            }
+
+            /**
+             * Follows the exceptions of a call. Its arguments are evaluated, and it has all that it
+             * requires.
+             */
+            void
+            followCall (const Node* node, const Environment& before)
+            {
+                const Symbol* function = node->symbol;
+                const State state = m_state;
+                try
+                {
+                    fixIndexes (node);
+                    Environment after = before;
+                    const Changes& changes = function->facts.changesBeforeException;
+                    const Node* child = node->firstChild->next;
+                    for (const Symbol* parameter : function->parameters)
+                    {
+                        auto found = changes.find (parameter);
+                        if (found != changes.end ())
+                        {
+                            after[parameter] = changeArgument (
+                                parameter, valueOf (child), before.at (parameter), found->second);
+                        }
+                        child = child->next;
+                    }
+                    bindReplaced (function, after);
+                    forgetSingletons (function, changes);
+                    std::vector<Thrown> thrown;
+                    for (const auto& [exception, way] : function->exceptions)
+                    {
+                        thrown.push_back (exception);
+                    }
+                    m_indexes.clear ();
+                    followExceptions (node, thrown,
+                                      [&] (const std::vector<Thrown>& exceptions)
+                                      {
+                                          assumePromises (function, before, after, exceptions);
+                                          assumeKept (function, after);
+                                      });
+                }
+                catch (const Opaque&)
+                {
+                    // whoever asks sees that these exceptions were not followed
+                }
+                m_indexes.clear ();
+                m_state = state;
+            }
+
+            /** Adds what a function ensures if one of some exceptions leaves it. */
+            void
+            assumePromises (const Symbol* function, const Environment& before,
+                            const Environment& after, const std::vector<Thrown>& exceptions)
+            {
+                for (const Node* node : getContracts (function))
+                {
+                    if (node->kind == NodeKind::EnsuresThrown && coversEach (node, exceptions))
+                    {
+                        std::string condition =
+                            evaluateInside (node->firstChild, before, after, "");
+                        if (!condition.empty ())
+                        {
+                            addFact (condition);
+                        }
+                    }
+                }
+            }
+
+            static bool
+            canThrow (const Node* node)
+            {
+                const Symbol* called = getCalled (node);
+                return node->kind == NodeKind::Throw ||
+                       (called != nullptr && !called->exceptions.empty ());
+            }
+
+            /** Whether some code has a place with exceptions that is in a set, or that is not. */
+            static bool
+            hasPlace (const Node* code, const std::set<const Node*>& places, bool isIn)
+            {
+                if (canThrow (code) && (places.count (code) != 0) == isIn)
+                {
+                    return true;
+                }
+                for (const Node* child = code->firstChild; child != nullptr; child = child->next)
+                {
+                    if (hasPlace (child, places, isIn))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            /** Notes the places in some code whose exceptions were not followed just now. */
+            void
+            addNotFollowed (const Node* code)
+            {
+                if (canThrow (code) && m_followed.count (code) == 0)
+                {
+                    m_notFollowed.insert (code);
+                }
+                for (const Node* child = code->firstChild; child != nullptr; child = child->next)
+                {
+                    addNotFollowed (child);
+                }
+            }
+
+            void
+            startStatement (const Node* node)
+            {
+                m_statement = node;
+                m_followed.clear ();
+            }
+
+            /** After a statement: what its exceptions need, if not all of them were followed. */
+            void
+            finishStatement (const Node* node, const State& before)
+            {
+                addNotFollowed (node);
+                if (hasPlace (node, m_followed, false))
+                {
+                    const State after = std::exchange (m_state, before);
+                    requireKeptIfThrown (node);
+                    m_state = after;
+                }
+            }
+
             /** Where each function has to keep what it promises for an exception. */
             std::map<const Symbol*, std::set<Required>> m_promised;
             std::map<Required, std::vector<std::size_t>> m_keptPromises;
@@ -946,16 +1226,12 @@ namespace levain
                         leaving.push_back (*rest);
                     }
                 };
-                if (code->kind == NodeKind::Throw && code->isRethrown)
+                if (code->kind == NodeKind::Throw)
                 {
-                    for (const auto& [exception, way] : code->firstChild->symbol->exceptions)
+                    for (const Thrown& exception : getThrown (code))
                     {
                         add (exception);
                     }
-                }
-                else if (code->kind == NodeKind::Throw)
-                {
-                    add (Thrown{code->firstChild->type->symbol, false, {}});
                 }
                 if (const Symbol* called = getCalled (code))
                 {
@@ -968,6 +1244,29 @@ namespace levain
                 {
                     collectLeaving (child, leaving);
                 }
+            }
+
+            /** What a 'throw' throws, which is more than one if it is caught already. */
+            static std::vector<Thrown>
+            getThrown (const Node* node)
+            {
+                if (!node->isRethrown)
+                {
+                    return {Thrown{node->firstChild->type->symbol, false, {}}};
+                }
+                std::vector<Thrown> thrown;
+                for (const auto& [exception, way] : node->firstChild->symbol->exceptions)
+                {
+                    thrown.push_back (exception);
+                }
+                return thrown;
+            }
+
+            static bool
+            canThrowInside (const Node* code)
+            {
+                static const std::set<const Node*> NONE;
+                return hasPlace (code, NONE, false);
             }
 
             /** Whether an exception in a piece of code gets past all 'catch' of this function. */
@@ -1149,13 +1448,15 @@ namespace levain
             void
             executeStatement (const Node* node)
             {
+                const State before = canThrowInside (node) ? m_state : State ();
                 switch (node->kind)
                 {
                     case NodeKind::Let:
                     case NodeKind::Assign:
                     case NodeKind::CallStatement:
                     case NodeKind::Return:
-                        requireKeptIfThrown (node);
+                    case NodeKind::Throw:
+                        startStatement (node);
                         break;
                     case NodeKind::If:
                     case NodeKind::Switch:
@@ -1173,15 +1474,18 @@ namespace levain
                         m_state.values[node->symbol] =
                             evaluateOrUnknown (node->lastChild, node->symbol->type,
                                                node->symbol->name);
+                        finishStatement (node, before);
                         break;
                     case NodeKind::Assign:
                         executeAssign (node);
+                        finishStatement (node, before);
                         break;
                     case NodeKind::CallStatement:
                         if (evaluateOrGiveUp (node->firstChild).empty ())
                         {
                             forget (node);
                         }
+                        finishStatement (node, before);
                         break;
                     case NodeKind::Return:
                     {
@@ -1191,24 +1495,17 @@ namespace levain
                             result = evaluateOrUnknown (node->firstChild, m_function->type,
                                                         "result");
                         }
+                        finishStatement (node, before);
                         checkEnsures (result);
                         break;
                     }
                     case NodeKind::Throw:
-                    {
-                        // if making the exception could throw too, nothing is known from that
-                        const State before = m_state;
                         evaluateOrGiveUp (node->firstChild);
-                        const State made = m_state;
-                        if (canLeave (node->firstChild))
-                        {
-                            m_state = before;
-                        }
-                        requireKeptIfThrown (node);
-                        m_state = made;
+                        followExceptions (node, getThrown (node),
+                                          [] (const std::vector<Thrown>&) {});
+                        finishStatement (node, before);
                         m_state.isReachable = false;
                         break;
-                    }
                     case NodeKind::Break:
                         forgetCleanups (m_loops.back ().cleanups);
                         m_loops.back ().breaks.push_back (m_state);
@@ -1263,8 +1560,13 @@ namespace levain
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
                     if (child->kind == NodeKind::Block || child->kind == NodeKind::If ||
-                        child->kind == NodeKind::Case || child->kind == NodeKind::Default ||
-                        !canLeave (child))
+                        child->kind == NodeKind::Case || child->kind == NodeKind::Default)
+                    {
+                        continue;
+                    }
+                    m_followed.clear ();
+                    addNotFollowed (child);
+                    if (!canLeave (child))
                     {
                         continue;
                     }
@@ -1407,13 +1709,13 @@ namespace levain
 
             /** Forgets what a function changes of the singletons. */
             void
-            forgetSingletons (const Symbol* function)
+            forgetSingletons (const Symbol* function, const Changes& all)
             {
                 Changes changes;
                 for (const Symbol* singleton : function->singletons)
                 {
-                    auto found = function->facts.changes.find (singleton);
-                    if (found != function->facts.changes.end ())
+                    auto found = all.find (singleton);
+                    if (found != all.end ())
                     {
                         changes[singleton] = found->second;
                     }
@@ -1881,10 +2183,14 @@ namespace levain
                     caught.insert (handler->firstChild->symbol);
                 }
                 m_caught.push_back (caught);
+                m_handlers.push_back (Handlers{node, m_cleanups.size (), {}});
                 execute (node->firstChild->firstChild);
+                std::map<const Node*, std::vector<State>> ways = m_handlers.back ().states;
+                m_handlers.pop_back ();
                 m_caught.pop_back ();
                 states.push_back (m_state);
-                // an exception can come from anywhere in the block, but not before it was changed
+                const bool isFollowed = !hasPlace (node->firstChild, m_everFollowed, false) &&
+                                        !hasPlace (node->firstChild, m_notFollowed, true);
                 for (const Node* handler = node->firstChild->next;
                      handler != nullptr && handler->kind == NodeKind::Catch;
                      handler = handler->next)
@@ -1894,8 +2200,13 @@ namespace levain
                     {
                         forget (node->firstChild); // an error can come from anywhere
                     }
+                    else if (isFollowed && !ways[handler].empty () && ways[handler].size () <= MANY)
+                    {
+                        merge (before, ways[handler]);
+                    }
                     else
                     {
+                        // it can come from anywhere in the block, but not before that was changed
                         forget (findChangesBeforeException (node->firstChild));
                     }
                     if (handler->symbol != nullptr)
@@ -2608,6 +2919,10 @@ namespace levain
                 if (!m_isQuiet)
                 {
                     checkRequires (node, inside);
+                    if (!m_isBound && m_function != nullptr && canThrow (node))
+                    {
+                        followCall (node, inside);
+                    }
                 }
 
                 std::string result = "true"; // of a function that returns nothing
@@ -2630,7 +2945,7 @@ namespace levain
                     child = child->next;
                 }
                 bindReplaced (function, inside);
-                forgetSingletons (function);
+                forgetSingletons (function, function->facts.changes);
                 if (!m_isQuiet && !m_isBound)
                 {
                     assumeEnsures (function, before, inside, result);

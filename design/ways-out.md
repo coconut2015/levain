@@ -1,8 +1,8 @@
 # Every way out of a function
 
-**Status:** all is built but what a `catch` knows, which is proposed. It builds on errors that can be caught and on the
-classes of [exceptions.md](exceptions.md), and comes before the steps of [threads.md](threads.md). The examples use the
-syntax of [syntax.md](syntax.md). "Today" is the compiler with errors that can be caught,
+**Status:** built, but for what comes with threads. It builds on errors that can be caught and on the classes of
+[exceptions.md](exceptions.md), and comes before the steps of [threads.md](threads.md). The examples use the syntax of
+[syntax.md](syntax.md). "Today" is the compiler with errors that can be caught,
 https://github.com/coconut2015/levain/pull/52.
 
 ## The rule
@@ -37,7 +37,7 @@ What the prover knows already:
 
 | Way out | Today | Missing |
 |---|---|---|
-| Exception | invariants are proved or checked at each place where one can leave | a `catch` knows only what cannot have changed |
+| Exception | invariants and `ensures (throws X)` are proved or checked at each place where one can leave, and a `catch` knows them | nothing |
 | Error | a `catch` knows nothing about what the block can have changed | nothing. An error can come from anywhere |
 | `finally` | has to be right after any part of the block | what it did is forgotten afterwards |
 | Broken objects | `never errors` counts them, see the first part below | nothing |
@@ -315,7 +315,7 @@ people overlook easily, since each line is right by itself.
 
 ### What a `catch` knows
 
-Today the prover forgets all that the block can have changed before an exception. **Proposed:** it looks at each place
+Before, the prover forgot all that the block can have changed before an exception. **Built:** it looks at each place
 in the block where the exception can come from. There it forgets only what this one call can have changed, and adds what
 the called function ensures for the exception. A `catch` then knows what holds for all of these places.
 
@@ -344,6 +344,9 @@ catch (const NoMoneyException exception)
 - What a `finally` on the way changes is forgotten, as today.
 - If the prover does not understand something in the block, it does all as today.
 - For a `catch` of errors nothing changes.
+- The promises of the function itself use the same: a function that only passes an exception on can promise what the called
+  one does.
+- If there are more than 20 places for one `catch`, it does all as before, since that only costs time.
 
 ## Left out
 
@@ -371,7 +374,7 @@ Each one is a pull request of its own:
 0. `isClosed ()` for a broken object. Done
 1. `never errors` counts broken objects. Done, but for threads
 2. `ensures (throws X)`, checked and proved where it is written. Done
-3. What a `catch` knows
+3. What a `catch` knows. Done
 
 Then the threads.
 
