@@ -57,7 +57,19 @@ Each line sets one variable that the function has declared before the block:
 - ``variable = name`` for a number, a ``bool``, a ``char`` or an ``enum``.
 
 Calculations belong to the first part. First all values are made, which can fail, and then all variables are set, which
-cannot. An object that has to be closed cannot be handed over yet.
+cannot.
+
+**What has to be closed is handed over**, such as a file that stays open after the block:
+
+.. literalinclude:: ../../tests/docs/transactions.lev
+   :start-after: // [closing]
+   :end-before: // [closing end]
+   :dedent: 4
+
+This is the only place where ``promote`` takes such an object. After a success, ``file`` closes it at the end of its own block.
+After a failure it is closed with the rest. So it is closed once, whatever happens. It has to be a variable of the first part that
+closes it itself, it can only be handed over once, and nothing else in the block may still refer to it. ``file`` is declared without
+a value, so that there is nothing else to close.
 
 **In another transaction**, the variable and the ``Transaction`` have to be declared in the first part of the outer one. Otherwise they
 would be set although the outer one can still fail.

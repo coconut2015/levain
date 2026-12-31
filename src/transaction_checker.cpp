@@ -40,6 +40,10 @@ namespace levain
                 if (isTransaction (node))
                 {
                     const Node* part = node->firstChild->firstChild;
+                    while (part->kind == NodeKind::Try && part->isAdded)
+                    {
+                        part = part->firstChild->firstChild; // around it, the copies are closed
+                    }
                     Symbols own;
                     addDeclared (part, own);
                     check (part, own);

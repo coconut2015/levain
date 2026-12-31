@@ -1,0 +1,59 @@
+import system:Closeable
+import system:Transaction
+
+class File : Closeable
+{
+    const String name
+    bool isDone
+
+    const bool isClosed () const
+    {
+        return this.isDone
+    }
+
+    void close ()
+        ensures this.isDone
+    {
+        this.isDone = true
+        print ("close", this.name)
+    }
+}
+
+class Main
+{
+    static File open ()
+        ensures not result.isDone
+        ensures result.name.byteLength == 1
+    {
+        return File (name: "a", isDone: false)
+    }
+
+    static void run ()
+    {
+        const File file
+        const Transaction t
+        transaction (t)
+        {
+            const File opened = Main.open ()
+        }
+        complete
+        {
+            file = promote (opened)
+        }
+        if (t.isSuccessful ())
+        {
+            check (not file.isDone)
+            check (file.name.byteLength == 1)
+        }
+        if (t.isSuccessful ())
+        {
+            // must not be proved: it is still open
+            check (file.isDone)
+        }
+    }
+
+    static void main ()
+    {
+        Main.run ()
+    }
+}

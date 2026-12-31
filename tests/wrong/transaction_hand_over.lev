@@ -1,0 +1,145 @@
+import system:Closeable
+import system:Transaction
+
+class File : Closeable
+{
+    const String name
+    bool isDone
+
+    const bool isClosed () const
+    {
+        return this.isDone
+    }
+
+    void close ()
+        ensures this.isDone
+    {
+        this.isDone = true
+        print ("close", this.name)
+    }
+}
+
+/// It closes the file of somebody else.
+@implements (Closeable)
+class Closer
+{
+    File& file
+    bool isDone
+
+    const bool isClosed () const
+    {
+        return this.isDone
+    }
+
+    void close ()
+    {
+        this.isDone = true
+        this.file.close ()
+    }
+}
+
+class Main
+{
+    static File open ()
+    {
+        return File (name: "a", isDone: false)
+    }
+
+    static void twice ()
+    {
+        const File first
+        const File second
+        const Transaction t
+        transaction (t)
+        {
+            const File opened = Main.open ()
+        }
+        complete
+        {
+            first = promote (opened)
+            second = promote (opened)
+        }
+    }
+
+    static void outside (const File other)
+    {
+        const File outer = Main.open ()
+        const File first
+        const Transaction t
+        transaction (t)
+        {
+        }
+        complete
+        {
+            first = promote (outer)
+        }
+        const File second
+        const Transaction u
+        transaction (u)
+        {
+        }
+        complete
+        {
+            second = promote (other)
+        }
+    }
+
+    static void withValue ()
+    {
+        File file = Main.open ()
+        const Transaction t
+        transaction (t)
+        {
+            const File opened = Main.open ()
+        }
+        complete
+        {
+            file = promote (opened)
+        }
+    }
+
+    static void withoutPromote ()
+    {
+        const File file
+        const Transaction t
+        transaction (t)
+        {
+            const File opened = Main.open ()
+        }
+        complete
+        {
+            file = opened
+        }
+    }
+
+    static void withReference ()
+    {
+        File outer = Main.open ()
+        const Closer closer
+        const Transaction t
+        transaction (t)
+        {
+            const int64 one = 1
+        }
+        complete
+        {
+            closer = promote (one)
+        }
+    }
+
+    static void unknown ()
+    {
+        const File file
+        const Transaction t
+        transaction (t)
+        {
+            const File opened = Main.open ()
+        }
+        complete
+        {
+            file = promote (opened)
+        }
+        print (file.name)
+        file.close ()
+    }
+}

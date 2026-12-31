@@ -1,0 +1,2 @@
+transaction_closing.lev:51:13: note: not proved: this 'check' holds
+transaction_closing.lev: proved 7 of 8 checks; the program makes the other 1 when it runs

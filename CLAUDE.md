@@ -94,6 +94,9 @@ is now. This file has what they do not: the rules for changes, and where the lan
   `src/transaction_checker.cpp` knows it. The block ends with the values for `complete`, which go to hidden variables around the
   `try`. An `if (t.isSuccessful ())` after it moves them, which cannot fail. A variable without a value (`isLater`) is an
   `lv::Later` in C++, and can only be used where it is in `m_present`.
+- **`complete` hands a `Closeable` over in two steps** (`NodeKind::HandOver`): when all values are made, the copies get the duty to
+  close, and at the end of the block the variables get it. Neither can fail. Whether something without a value from the start has
+  to be closed, only the program knows (`NodeKind::MustClose`), so the prover must not believe that it is closed.
 - **Each check knows its kind of error**: in C++ as the class that it throws (`lv::IndexError`), and in the prover with
   `getKind`, for `never errors` after a `catch` for one kind. Both have to say the same. A new check needs one of them.
   Only code in `system` can name one, at a `requires` or a `check` (`Node::error`). `levain_for_tests` is the compiler with

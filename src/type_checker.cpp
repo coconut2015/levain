@@ -4862,6 +4862,9 @@ namespace levain
                     case NodeKind::While:
                         checkWhile (node);
                         return false;
+                    case NodeKind::HandOver:
+                        checkHandOver (node);
+                        return false;
                     case NodeKind::Transaction:
                         checkTransaction (node);
                         return false;
@@ -4938,12 +4941,14 @@ namespace levain
             void
             checkClosing (const std::vector<Node*>& calls)
             {
+                Carried carried = m_carried; // of the block that this comes after
                 m_isClosing = true;
                 for (Node* call : calls)
                 {
                     attempt ([&] { checkStatement (call); });
                 }
                 m_isClosing = false;
+                m_carried = std::move (carried);
             }
 
             /** Closes the object of a new variable after the rest of its block. */
@@ -4959,7 +4964,8 @@ namespace levain
                 Node* object = makeNode (variable, NodeKind::Name, variable->lexeme.text);
                 object->symbol = symbol;
                 object->type = symbol->type;
-                Node* close = makeClose (variable, object);
+                Node* close = isLater (symbol) ? makeCloseIfOwned (variable, symbol)
+                                               : makeClose (variable, object);
                 Node* closing = makeClosing (variable, rest, {close});
                 closing->symbol = symbol;
                 addChild (block, closing);
@@ -6368,6 +6374,8 @@ namespace levain
             bool m_isReserve = false; // what changes now only gets more room
             /** What a 'transaction' has set, by the 'Transaction' that says whether it did. */
             std::map<const Symbol*, std::set<Symbol*>> m_completed;
+            std::map<const Symbol*, Symbol*> m_originals; // of copies that have to be closed
+            std::set<const Symbol*> m_handedOver;         // objects that somebody else closes now
             std::set<const Symbol*> m_setLater;         // of those without a value, which get one
             std::map<const Symbol*, int> m_laterRounds; // the loops around where one is declared
             /** The fields of a 'Transaction' that can be null, for m_present. */
@@ -6395,10 +6403,6 @@ namespace levain
                         fail (node, "a variable that can be null gets a value from the start, such "
                                     "as '= null'");
                     }
-                    if (isCloseable (type))
-                    {
-                        unsupported (node, "handing over what a 'transaction' has to close");
-                    }
                     if (isSingletonType (type) || holdsReferences (type))
                     {
                         fail (node, "a 'transaction' cannot copy a '" + type->name +
@@ -6412,6 +6416,11 @@ namespace levain
                 }
                 Symbol* symbol = addVariable (node, type, !node->isConst, m_context);
                 node->lastChild->type = type;
+                symbol->isOwner = isCloseable (type);
+                if (symbol->isOwner)
+                {
+                    m_ownerBlocks[symbol] = m_blocks.back ();
+                }
                 m_laterRounds[symbol] = m_rounds;
                 if (!node->isAdded)
                 {
@@ -6422,9 +6431,9 @@ namespace levain
             void
             requireValue (const Node* place, const Symbol* symbol)
             {
-                if (m_present.count (const_cast<Symbol*> (symbol)) != 0)
+                if (m_present.count (const_cast<Symbol*> (symbol)) != 0 || m_isClosing)
                 {
-                    return;
+                    return; // it is only closed if it has a value
                 }
                 if (isTransactionType (symbol->type))
                 {
@@ -6659,6 +6668,82 @@ namespace levain
                 node->type = symbol->type;
             }
 
+            bool m_isHandingOver = false; // 'promote' gives the copy the duty to close it
+
+            /** Only what the first part has to close can be handed over, and only once. */
+            void
+            requireOwnOwner (const Node* name, const Symbol* copy)
+            {
+                Symbol* symbol = find (std::string (name->lexeme.text));
+                if (symbol == nullptr || symbol->type == nullptr)
+                {
+                    return; // that is reported for any name
+                }
+                bool isInside = false;
+                for (std::size_t i = m_firstPart; i < m_scopes.size (); ++i)
+                {
+                    auto found = m_scopes[i].find (symbol->name);
+                    isInside = isInside || (found != m_scopes[i].end () && found->second == symbol);
+                }
+                if (!isInside || !symbol->isOwner)
+                {
+                    fail (name, "only an object that the first part has made and closes itself can "
+                                "be handed over");
+                }
+                m_originals[copy] = symbol;
+                if (!m_handedOver.insert (symbol).second)
+                {
+                    fail (name, "'" + symbol->name +
+                                    "' is handed over twice, and only one variable can close it");
+                }
+            }
+
+            /** 'if (it has to be closed) { it.close () }', which only the program knows. */
+            Node*
+            makeCloseIfOwned (const Node* place, Symbol* symbol)
+            {
+                std::string_view name = m_program.keepName (symbol->name);
+                Node* object = makeNode (place, NodeKind::Name, name);
+                becomeVariable (object, symbol);
+                Node* asked = makeNode (place, NodeKind::MustClose, name);
+                asked->symbol = symbol;
+                asked->type = m_bool;
+                Node* result = makeNode (
+                    place, NodeKind::If, "if",
+                    {asked, makeNode (place, NodeKind::Block, "{", {makeClose (place, object)})});
+                result->isAdded = true;
+                return result;
+            }
+
+            /** Comes after the values of 'complete', which say whose copy it is. */
+            void
+            checkHandOver (Node* node)
+            {
+                auto original = m_originals.find (node->firstChild->symbol);
+                if (original != m_originals.end ())
+                {
+                    Node* name = makeNode (node, NodeKind::Name,
+                                           m_program.keepName (original->second->name));
+                    becomeVariable (name, original->second);
+                    addChild (node, name);
+                }
+            }
+
+            Node*
+            makeHandOver (const Node* place, std::initializer_list<Symbol*> symbols)
+            {
+                Node* result = makeNode (place, NodeKind::HandOver, "");
+                result->isAdded = true;
+                for (Symbol* symbol : symbols)
+                {
+                    Node* name =
+                        makeNode (place, NodeKind::Name, m_program.keepName (symbol->name));
+                    becomeVariable (name, symbol);
+                    addChild (result, name);
+                }
+                return result;
+            }
+
             /** A value of the first part that 'complete' needs, which goes to a place for it. */
             void
             checkKept (Node* node)
@@ -6666,6 +6751,12 @@ namespace levain
                 Node* target = node->firstChild;
                 Node* value = node->lastChild;
                 becomeVariable (target, find (std::string (target->lexeme.text)));
+                bool isPromoted = value->kind == NodeKind::Call;
+                if (isCloseable (target->type) && isPromoted)
+                {
+                    requireOwnOwner (value->lastChild, target->symbol);
+                    m_isHandingOver = true;
+                }
                 m_target = target->symbol;
                 m_hasTarget = true;
                 try
@@ -6675,9 +6766,11 @@ namespace levain
                 catch (const Mistake&)
                 {
                     m_hasTarget = false;
+                    m_isHandingOver = false;
                     throw;
                 }
                 m_hasTarget = false;
+                m_isHandingOver = false;
                 const Type* type = value->type;
                 const Type* inner = type->is (TypeKind::Optional) ? type->element : type;
                 if (value->kind == NodeKind::Name && (holdsPointers (type) || isInPlace (inner)))
@@ -6754,6 +6847,38 @@ namespace levain
             }
 
             /**
+             * If something in the block ends with an error after the copies got their owners,
+             * these close them, the last one of the block first.
+             */
+            void
+            closeCopies (const Node* place, Node* body, Node* attempted,
+                         const std::vector<Node*>& handed)
+            {
+                std::map<const Symbol*, Symbol*, ByOrder> copies; // by what they are copies of
+                for (Node* handing : handed)
+                {
+                    if (handing->firstChild->next != nullptr)
+                    {
+                        copies[handing->lastChild->symbol] = handing->firstChild->symbol;
+                    }
+                }
+                Node* inner = body;
+                for (auto copy = copies.rbegin (); copy != copies.rend (); ++copy)
+                {
+                    Symbol* symbol = copy->second;
+                    Node* close = makeCloseIfOwned (place, symbol);
+                    checkClosing ({close});
+                    // all went well, so the variable of 'complete' gets it
+                    Node* block = makeNode (place, NodeKind::Block, "{",
+                                            {inner, makeHandOver (place, {symbol})});
+                    inner = makeClosing (place, block, {close});
+                    inner->symbol = symbol;
+                }
+                attempted->firstChild = inner;
+                attempted->lastChild = inner;
+            }
+
+            /**
              * Turns a 'transaction' into what somebody could nearly write, so nothing after this
              * knows it: a block with a context of its own in a 'try' that catches everything. The
              * block ends with a copy of each value for 'complete', which goes to a place for it
@@ -6793,9 +6918,11 @@ namespace levain
                 annotations->next = body->firstChild;
                 body->lastChild = body->firstChild == nullptr ? annotations : body->lastChild;
                 body->firstChild = annotations;
+                body->lexeme.line = node->lexeme.line; // for whoever debugs the C++
                 body->next = nullptr;
                 m_scopes.emplace_back ();
                 Node* changes = makeNode (node, NodeKind::Block, "{");
+                std::vector<Node*> handed;
                 for (const auto& [statement, symbol] : targets)
                 {
                     std::string_view kept = m_program.keepName ("kept_" + symbol->name);
@@ -6812,6 +6939,16 @@ namespace levain
                     addChild (changes, makeCompletion (statement, symbol, value));
                     Node* copy = statement->lastChild;
                     addChild (body, makeCompletion (statement, place->symbol, copy));
+                    if (isCloseable (symbol->type))
+                    {
+                        // the copies are only memory until all of them are made
+                        Node* handing = makeHandOver (statement, {place->symbol});
+                        handed.push_back (handing);
+                    }
+                }
+                for (Node* handing : handed)
+                {
+                    addChild (body, handing);
                 }
 
                 std::size_t catching = std::exchange (m_catching, m_scopes.size ());
@@ -6828,9 +6965,9 @@ namespace levain
                 m_switchDepth = switchDepth;
                 m_inFinally = inFinally;
 
-                Node* attempted =
-                    makeNode (node, NodeKind::Block, "{",
-                              {body, makeOutcome (node, transaction, nullptr, nullptr)});
+                Node* attempted = makeNode (node, NodeKind::Block, "{", {body});
+                closeCopies (node, body, attempted, handed);
+                addChild (attempted, makeOutcome (node, transaction, nullptr, nullptr));
                 Node* statement =
                     makeNode (node, NodeKind::Try, "try",
                               {attempted, makeFailure (node, transaction, EXCEPTION_NAME),
@@ -7604,6 +7741,8 @@ namespace levain
                 }
                 switch (node->kind)
                 {
+                    case NodeKind::MustClose:
+                        return node->type;
                     case NodeKind::Number:
                         return inferNumber (node, hint, false);
                     case NodeKind::Character:
@@ -9090,7 +9229,7 @@ namespace levain
                                         "' can change what it refers to, and only "
                                         "one object may do that, so it cannot be copied");
                     }
-                    if (isCloseable (type))
+                    if (isCloseable (type) && !m_isHandingOver)
                     {
                         fail (node, "'" + type->name +
                                         "' is closed by its owner, and each copy would close the "

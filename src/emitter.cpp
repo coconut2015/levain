@@ -1667,6 +1667,9 @@ namespace levain
                     case NodeKind::While:
                         emitWhile (node);
                         break;
+                    case NodeKind::HandOver:
+                        emitHandOver (node);
+                        break;
                     case NodeKind::Try:
                         emitTry (node);
                         break;
@@ -1722,6 +1725,24 @@ namespace levain
                 }
                 line (isLater (symbol) ? "later_" + symbol->name + ".set (" + text + ");"
                                        : "v_" + symbol->name + " = " + text + ";");
+                if (symbol->isOwner && !symbol->node->isAdded)
+                {
+                    line ("later_" + symbol->name + ".own ();");
+                }
+            }
+
+            /** Neither can fail: a copy gets its owner, or the last owner gets it. */
+            void
+            emitHandOver (const Node* node)
+            {
+                const Symbol* copy = node->firstChild->symbol;
+                if (node->firstChild == node->lastChild)
+                {
+                    line (m_closing.at (copy) + ".dismiss ();");
+                    return;
+                }
+                line (m_closing.at (node->lastChild->symbol) + ".dismiss ();");
+                line ("later_" + copy->name + ".own ();");
             }
 
             void
@@ -2427,6 +2448,8 @@ namespace levain
                         return binary (node);
                     case NodeKind::Compare:
                         return compare (node);
+                    case NodeKind::MustClose:
+                        return "later_" + node->symbol->name + ".mustClose ()";
                     case NodeKind::Conditional:
                     {
                         const Node* first = node->firstChild->next;

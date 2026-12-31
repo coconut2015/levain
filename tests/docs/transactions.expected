@@ -3,4 +3,8 @@ nothing added: a line is too short
 2 9
 left out: -
 9
+close list
+only this one is open: names
+close names
+close list
 exit code 0
