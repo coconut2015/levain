@@ -134,6 +134,7 @@ namespace levain
     getNameOfId (const std::string& id)
     {
         std::string name;
+        bool isInside = false; // of a module, after its own name
         bool isModule = !id.empty () && std::islower (static_cast<unsigned char> (id[0])) != 0;
         for (std::size_t i = 0; i < id.size (); ++i)
         {
@@ -157,13 +158,16 @@ namespace levain
             {
                 name += sign->first;
                 ++i;
+                isInside = false;
                 isModule = i + 1 < id.size () &&
                            std::islower (static_cast<unsigned char> (id[i + 1])) != 0;
             }
             else
             {
-                name += isModule && isNext ? ':' : '.'; // a class comes after its module
-                isModule = false;
+                // the class comes after its module, with the directories that it is in
+                name += !isModule ? '.' : isInside ? '/' : ':';
+                isInside = isModule;
+                isModule = isModule && !isNext;
             }
         }
         return name;

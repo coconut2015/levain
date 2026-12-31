@@ -151,6 +151,32 @@ namespace levain
             return status == 0 ? 0 : reportFailure ();
         }
 
+        /**
+         * On macOS, what the compiler writes for debuggers is a directory next to the executable,
+         * with the name of that in two places. If it cannot move, the program is all the same
+         * complete.
+         */
+        void
+        moveDebugInformation (const fs::path& temporary, const fs::path& output)
+        {
+            std::error_code error;
+            fs::path from = temporary.string () + ".dSYM";
+            fs::path to = output.string () + ".dSYM";
+            if (!fs::is_directory (from, error))
+            {
+                return;
+            }
+            if (!fs::exists (output, error))
+            {
+                fs::remove_all (from, error);
+                return;
+            }
+            fs::path files = from / "Contents/Resources/DWARF";
+            fs::rename (files / temporary.filename (), files / output.filename (), error);
+            fs::remove_all (to, error);
+            fs::rename (from, to, error);
+        }
+
         /** So that a path never looks like an option or a list of files. */
         fs::path
         getPlainPath (const fs::path& path)
@@ -669,9 +695,16 @@ namespace levain
             fs::rename (temporarySource, source);
         }
         // a debugger finds what belongs to the executable by the name that it had first
+        // a debugger finds what belongs to the executable by the name that it had first
+        fs::path temporary = isRelease ? getTemporaryOutput (target) : target;
         int status = runCommand (getCompiler (isRelease) + " " + quote (source.string ()) + " -o " +
-                                 quote (target.string ()) + LINK_OPTIONS);
-        return finish (status, target, target);
+                                 quote (temporary.string ()) + LINK_OPTIONS);
+        status = finish (status, temporary, target);
+        if (temporary != target)
+        {
+            moveDebugInformation (temporary, target);
+        }
+        return status;
     }
 
     std::optional<int>

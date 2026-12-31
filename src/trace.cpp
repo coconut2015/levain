@@ -18,6 +18,7 @@
 #include "builder.hpp"
 #include "program.hpp"
 
+#include <algorithm>
 #include <cerrno>
 #include <csignal>
 #include <fstream>
@@ -113,13 +114,18 @@ namespace levain
             return result.empty () || *result.begin () == ".." ? path.string () : result.string ();
         }
 
-        /** The function of Levain in the name of one in C++, or nothing. */
+        /**
+         * The function of Levain that a function in C++ is, or nothing. The lambdas inside of one
+         * have its name too, as in "fn_Main_main()::$_0::operator()() const", but nobody wrote them.
+         */
         std::string
         getId (const std::string& function)
         {
             std::smatch parts;
-            static const std::regex FUNCTION ("(?:^|[^A-Za-z0-9_])fn_([A-Za-z0-9_]+)");
-            return std::regex_search (function, parts, FUNCTION) ? parts[1].str () : "";
+            static const std::regex FUNCTION ("fn_([A-Za-z0-9_]+)(\\(.*)?");
+            bool isInside = function.find (")::") != std::string::npos ||
+                            function.find (") const::") != std::string::npos;
+            return !isInside && std::regex_match (function, parts, FUNCTION) ? parts[1].str () : "";
         }
 
         /**
@@ -159,7 +165,7 @@ namespace levain
                 }
             }
 #else
-            std::string arguments = " -a -f -i -e " + path;
+            std::string arguments = " -a -C -f -i -e " + path;
             for (const Position* position : positions)
             {
                 arguments += " 0x" + position->offset;
@@ -211,7 +217,9 @@ namespace levain
             bool isKnown = false;
             for (const std::vector<Call>& some : calls)
             {
-                isKnown = isKnown || !some.empty ();
+                // without the information for debuggers, there can be calls that have no names
+                isKnown = isKnown || std::any_of (some.begin (), some.end (),
+                                                  [] (const Call& call) { return !call.id.empty (); });
             }
             if (!isKnown)
             {

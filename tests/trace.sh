@@ -24,7 +24,7 @@ expect ()
     [ "$2" = "$3" ] || fail "$1" "$2" "$3"
 }
 
-mkdir -p shop/src shop/test
+mkdir -p shop/src/store/room shop/test
 cat > shop/module.toml <<'EOF'
 name = "shop"
 version = "1.0.0"
@@ -72,6 +72,15 @@ class Shelf
     }
 }
 EOF
+cat > shop/src/store/room/Box.lev <<'EOF'
+class Box
+{
+    static const int64 get (const int64[] values)
+    {
+        return values[9]
+    }
+}
+EOF
 cat > shop/src/Main.lev <<'EOF'
 import shop:Shelf
 
@@ -93,6 +102,7 @@ EOF
 cat > shop/test/ShelfTest.lev <<'EOF'
 import shop:Main
 import shop:Shelf
+import shop:store/room/Box
 
 class ShelfTest
 {
@@ -106,6 +116,12 @@ class ShelfTest
     static void contract ()
     {
         Main.show (7)
+    }
+
+    @test
+    static void inside ()
+    {
+        check (Box.get ([1]) == 1)
     }
 
     @test
@@ -151,12 +167,16 @@ do
         "length 2
     at shop:Shelf.pick<String> (src/Shelf.lev:9)
     at shop:Main.show (src/Main.lev:8)
-    at shop:ShelfTest.index (test/ShelfTest.lev:9)
+    at shop:ShelfTest.index (test/ShelfTest.lev:10)
+FAILED" \
+        "length 1
+    at shop:store/room/Box.get (src/store/room/Box.lev:5)
+    at shop:ShelfTest.inside (test/ShelfTest.lev:22)
 FAILED" \
         "requires index != 7
     at shop:Shelf.pick<String> (src/Shelf.lev:7)
     at shop:Main.show (src/Main.lev:8)
-    at shop:ShelfTest.contract (test/ShelfTest.lev:15)
+    at shop:ShelfTest.contract (test/ShelfTest.lev:16)
 FAILED"
     do
         case "$output" in
@@ -168,6 +188,8 @@ FAILED"
     echo "$output" | grep -q "at system:Arrays.sort.*system/Arrays.lev:" &&
         echo "$output" | grep -q "at shop:Shelf.countBad (src/Shelf.lev:2[2-4])" ||
         fail "sorting with a lambda $build" "calls in system:Arrays" "$output"
+    # what C++ puts into a function is no call
+    [ "$(echo "$output" | grep "^    at" | uniq -d)" = "" ] || fail "calls that are there twice $build" "" "$output"
     case "$output" in
         *LEVAIN_TRACE*) fail "a hint although there is a setting" "" "$output" ;;
     esac
@@ -220,6 +242,15 @@ do
     }
 }' > other.lev
         "$levain" build $build --no-proof other.lev -o other >/dev/null 2>&1 || exit 1
+        # nothing for a debugger, but the same build
+        cp moved/program stripped
+        if strip stripped 2>/dev/null && [ ! -d stripped.dSYM ] && [ "$(uname)" = Linux ]
+        then
+            expect "a program without names" "$raw" "$(echo "$raw" | "$levain" trace stripped)"
+        fi
+        # an executable is replaced at once, and nothing else stays
+        expect "the files of a release build" "$(ls -d moved/program moved/program.cpp moved/program.dSYM 2>/dev/null)" \
+            "$(ls -d moved/program*)"
         expect "another build" "$raw" "$(echo "$raw" | "$levain" trace other)"
     fi
     [ "$(./moved/program 2>&1)" = "index.lev:5: error: there is no such element: index 5, length 2" ] ||
