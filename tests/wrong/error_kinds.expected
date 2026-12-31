@@ -1,0 +1,6 @@
+error_kinds.lev:11:34: error: only a check that fails makes an error, such as 'check (...)'
+error_kinds.lev:17:15: error: only a check that fails makes an error, such as 'check (...)'
+error_kinds.lev:40:22: error: 'system:CheckError' is already caught above, since it inherits from 'system:Error'
+error_kinds.lev:55:38: error: 'system:IndexError' is an error, which is only caught and given to functions as a 'const' argument, so nothing else can keep or return one; its texts can be kept
+error_kinds.lev:60:13: error: 'system:Error' is not an exception, since it does not inherit from 'Exception'
+error_kinds.lev:70:13: error: this block catches errors, so it cannot change 'count' from outside: an error could stop it halfway

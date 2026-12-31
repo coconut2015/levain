@@ -1,0 +1,46 @@
+import system:Error
+import system:OutOfMemoryError
+
+class Service
+{
+    static const int64 count (const int64 size)
+    {
+        int64[] all = []
+        for (int64 i = 0; i < size; ++i)
+        {
+            all.append (i)
+        }
+        return all.length / (size - 7)
+    }
+
+    // [kinds]
+    static const String answer (const int64 size)
+        never throws
+    {
+        try
+        {
+            @context (limit: 1MB)
+            {
+                print ("counted", Service.count (size))
+            }
+            return "fine"
+        }
+        catch (const OutOfMemoryError)
+        {
+            return "too large"
+        }
+        catch (const Error error)
+        {
+            print ("a bug:", error.line, error.message)
+            return "failed"
+        }
+    }
+    // [kinds end]
+
+    static void main ()
+    {
+        print (Service.answer (8))
+        print (Service.answer (7))
+        print (Service.answer (1000000))
+    }
+}

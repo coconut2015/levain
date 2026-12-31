@@ -141,12 +141,12 @@ set_tests_properties (module/none PROPERTIES
 add_test (NAME emit/endless
     COMMAND levain emit --proof "${CMAKE_CURRENT_SOURCE_DIR}/prove/endless.lev")
 set_tests_properties (emit/endless PROPERTIES TIMEOUT 200
-    PASS_REGULAR_EXPRESSION "lv::check \\(\\(fn_Endless_spin")
+    PASS_REGULAR_EXPRESSION "lv::check<lv::ContractError> \\(\\(fn_Endless_spin")
 
 add_test (NAME emit/endless_count
     COMMAND levain emit --proof "${CMAKE_CURRENT_SOURCE_DIR}/prove/endless_count.lev")
 set_tests_properties (emit/endless_count PROPERTIES TIMEOUT 200
-    PASS_REGULAR_EXPRESSION "lv::check \\(\\(fn_EndlessCount_spin")
+    PASS_REGULAR_EXPRESSION "lv::check<lv::ContractError> \\(\\(fn_EndlessCount_spin")
 
 # optimizing hides the crash that a wrong order of evaluation leads to
 add_golden_test (run_proved_debug/order_in run order_in run --proof --debug)

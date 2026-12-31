@@ -1,0 +1,6 @@
+import system:Error
+
+/// A context that has reached its limit, or a computer without memory.
+public class OutOfMemoryError : Error
+{
+}

@@ -1,0 +1,197 @@
+import system:ArithmeticError
+import system:CheckError
+import system:ContractError
+import system:Error
+import system:IndexError
+import system:OutOfMemoryError
+
+/// After a 'catch' for one kind of errors, 'never errors' still needs the others.
+class Shape
+{
+    virtual void draw () const
+    {
+    }
+}
+
+class Main
+{
+    // the index is caught, and the sum is not
+    static const int64 sum (const int64[] values, const int64 i)
+        never errors
+    {
+        try
+        {
+            return values[i] + 1
+        }
+        catch (const IndexError)
+        {
+            return 0
+        }
+    }
+
+    static const int64 both (const int64[] values, const int64 i)
+        never errors
+    {
+        try
+        {
+            return values[i] + 1
+        }
+        catch (const IndexError)
+        {
+            return 0
+        }
+        catch (const ArithmeticError)
+        {
+            return 1
+        }
+    }
+
+    static const int64 half (const int64 number)
+        requires number % 2 == 0
+    {
+        return number / 2
+    }
+
+    static const int64 inCall (const int64 number)
+        never errors
+    {
+        try
+        {
+            return Main.half (number)
+        }
+        catch (const ArithmeticError)
+        {
+            return 0
+        }
+    }
+
+    static const int64 inCallCaught (const int64 number)
+        never errors
+    {
+        try
+        {
+            return Main.half (number)
+        }
+        catch (const ContractError)
+        {
+            return 0
+        }
+    }
+
+    // a function of another function, in a circle
+    static const int64 down (const int64[] values, const int64 i)
+    {
+        if (i <= 0)
+        {
+            return values[i]
+        }
+        check (i != 7)
+        return Main.down (values, i - 1)
+    }
+
+    static const int64 circle (const int64[] values, const int64 i)
+        never errors
+    {
+        try
+        {
+            return Main.down (values, i)
+        }
+        catch (const IndexError)
+        {
+            return 0
+        }
+    }
+
+    static const int64 circleCaught (const int64[] values, const int64 i)
+        never errors
+    {
+        try
+        {
+            return Main.down (values, i)
+        }
+        catch (const IndexError)
+        {
+            return 0
+        }
+        catch (const CheckError)
+        {
+            return 1
+        }
+    }
+
+    // the one that replaces it can have each kind
+    static void open (const Shape shape)
+        never errors
+    {
+        try
+        {
+            shape.draw ()
+        }
+        catch (const IndexError)
+        {
+        }
+        catch (const ArithmeticError)
+        {
+        }
+        catch (const ContractError)
+        {
+        }
+    }
+
+    // memory is not a part of 'never errors', so a 'catch' for it takes nothing away
+    static const int64 memory (const int64[] values, const int64 i)
+        never errors
+    {
+        try
+        {
+            return values[i]
+        }
+        catch (const OutOfMemoryError)
+        {
+            return 0
+        }
+    }
+
+    static const int64 nested (const int64[] values, const int64 i)
+        never errors
+    {
+        try
+        {
+            try
+            {
+                return values[i] + 1
+            }
+            catch (const IndexError)
+            {
+                return values[0]
+            }
+        }
+        catch (const ArithmeticError)
+        {
+            return 0
+        }
+    }
+
+    static const int64 all (const int64[] values, const int64 i)
+        never errors
+    {
+        try
+        {
+            check (i > 3)
+            return values[i] + 1
+        }
+        catch (const IndexError)
+        {
+            return 0
+        }
+        catch (const Error)
+        {
+            return 1
+        }
+    }
+
+    static void main ()
+    {
+        print (Main.sum ([1], 3))
+    }
+}

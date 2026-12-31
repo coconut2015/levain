@@ -2280,6 +2280,7 @@ namespace levain
                 Symbol* symbol = names[name];
                 symbol->isInterface = !isEnum && node->isAbstract;
                 symbol->isException = isAnyException (symbol);
+                symbol->isError = symbol->name == std::string (SYSTEM_MODULE) + ":" + ERROR_NAME;
                 node->symbol = symbol;
                 if (!isEnum && getTemplate (node) != nullptr)
                 {
@@ -2499,6 +2500,11 @@ namespace levain
                 {
                     test->expectsError = true;
                 }
+                else if (name == "errors" && value->kind == NodeKind::TypeName)
+                {
+                    test->expectsError = true;
+                    test->expectedError = value; // it gets its class when all of them are known
+                }
                 else if (name == "throws")
                 {
                     test->expectedException = value; // it gets its class when all of them are known
@@ -2514,7 +2520,8 @@ namespace levain
                 }
                 else
                 {
-                    fail (argument, "a test can have 'errors: true', 'throws: SomeException', "
+                    fail (argument, "a test can have 'errors: true', 'errors: IndexError', "
+                                    "'throws: SomeException', "
                                     "'limit: 10s' and 'skip: \"the reason\"'");
                 }
             }
@@ -2609,6 +2616,19 @@ namespace levain
                 if (base->isException)
                 {
                     resolveException (symbol, base);
+                    return;
+                }
+                if (base->isError)
+                {
+                    if (symbol->node->tree->getModule () != SYSTEM_MODULE)
+                    {
+                        fail (node,
+                              "only a check makes an error, and it knows which one, so nothing "
+                              "inherits from '" +
+                                  base->name + "'");
+                    }
+                    symbol->base = base;
+                    symbol->isError = true;
                     return;
                 }
                 if (endsWith (symbol->node->lexeme.text, EXCEPTION_NAME))
@@ -3473,6 +3493,12 @@ namespace levain
             }
 
             static bool
+            isErrorType (const Type* type)
+            {
+                return type->is (TypeKind::Class) && type->symbol->isError;
+            }
+
+            static bool
             isExceptionType (const Type* type)
             {
                 return type->is (TypeKind::Class) && type->symbol->isException;
@@ -3491,6 +3517,14 @@ namespace levain
                                     "' is an exception, which is only thrown, caught and given to "
                                     "functions as a 'const' argument, so nothing else can keep or "
                                     "return one");
+                }
+                if (isErrorType (type))
+                {
+                    fail (node,
+                          "'" + type->name +
+                              "' is an error, which is only caught and given to functions as a "
+                              "'const' argument, so nothing else can keep or return one; its "
+                              "texts can be kept");
                 }
             }
 
@@ -3913,6 +3947,16 @@ namespace levain
                         fail (function->node, "a test takes no parameters and returns nothing");
                     }
                     requireNoRequires (function->node, "'levain test' calls this");
+                    if (function->expectedError != nullptr)
+                    {
+                        Node* error = const_cast<Node*> (function->expectedError);
+                        const Type* type = resolveType (error);
+                        if (!isErrorType (type))
+                        {
+                            fail (error, "'" + type->name + "' is not an error");
+                        }
+                        error->symbol = type->symbol;
+                    }
                     if (function->expectedException != nullptr)
                     {
                         Node* exception = const_cast<Node*> (function->expectedException);
@@ -4928,6 +4972,10 @@ namespace levain
                     if (isExceptionType (type))
                     {
                         requireNewException (node, type, child);
+                    }
+                    else
+                    {
+                        requireNoException (child, type); // an error
                     }
                     isOwner = isCloseable (type) && (isMutable || !isConstSingleton (child));
                     if (isOwner)
@@ -5955,9 +6003,7 @@ namespace levain
             resolveCaught (Node* name)
             {
                 const Type* type = resolveType (name);
-                bool isError = type->is (TypeKind::Class) &&
-                               type->symbol->name == std::string (SYSTEM_MODULE) + ":Error";
-                return isError ? type->symbol : resolveException (name);
+                return isErrorType (type) ? type->symbol : resolveException (name);
             }
 
             /**
@@ -7416,6 +7462,10 @@ namespace levain
                 {
                     fail (callee, "nobody can make an 'Exception' itself, since it would not say "
                                   "what happened; make one of a class that inherits from it");
+                }
+                if (found->isError)
+                {
+                    fail (callee, "only a check that fails makes an error, such as 'check (...)'");
                 }
                 if (found->isSingleton && node != m_instance)
                 {

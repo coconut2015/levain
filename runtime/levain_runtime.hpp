@@ -23,6 +23,7 @@
  * one in its place and releases it at the end, all at once.
  */
 
+#include <array>
 #include <atomic>
 #include <charconv>
 #include <cmath>
@@ -81,6 +82,38 @@ namespace lv
         int line = 0;
     };
 
+    // Each check makes one of these. They are the classes of the module 'system' with these names.
+
+    struct CheckError : Unwind
+    {
+        static constexpr int kind = 0;
+    };
+
+    struct ContractError : Unwind
+    {
+        static constexpr int kind = 1;
+    };
+
+    struct IndexError : Unwind
+    {
+        static constexpr int kind = 2;
+    };
+
+    struct ArithmeticError : Unwind
+    {
+        static constexpr int kind = 3;
+    };
+
+    struct BrokenObjectError : Unwind
+    {
+        static constexpr int kind = 4;
+    };
+
+    struct OutOfMemoryError : Unwind
+    {
+        static constexpr int kind = 5;
+    };
+
     /** Who gets to know what an error says. */
     enum class Report
     {
@@ -89,10 +122,12 @@ namespace lv
         Nobody, // that there was one is enough
     };
 
-    inline Report&
-    report ()
+    typedef std::array<Report, 6> Reports; // for each kind
+
+    inline Reports&
+    reports ()
     {
-        thread_local Report current = Report::Print;
+        thread_local Reports current = {}; // print all
         return current;
     }
 
@@ -100,10 +135,18 @@ namespace lv
     class QuietScope
     {
     public:
+        /** For errors of all kinds. */
         explicit QuietScope (Report current)
-            : m_before (report ())
+            : m_before (reports ())
         {
-            report () = current;
+            reports ().fill (current);
+        }
+
+        /** Only for one kind. The others go on, so somebody else has to know what they say. */
+        QuietScope (Report current, int kind)
+            : m_before (reports ())
+        {
+            reports ()[std::size_t (kind)] = current;
         }
 
         QuietScope (const QuietScope&) = delete;
@@ -111,11 +154,11 @@ namespace lv
 
         ~QuietScope ()
         {
-            report () = m_before;
+            reports () = m_before;
         }
 
     private:
-        Report m_before;
+        Reports m_before;
     };
 
     /** Where the copy is that is made just now, since what it calls does not know that. */
@@ -130,13 +173,14 @@ namespace lv
      * Unwinds the task. The detail is only made if somebody reads it. If there is no memory for it,
      * the error goes on without.
      */
-    template <class Detail>
+    template <class Kind, class Detail>
     [[noreturn]] void
     unwind (Place line, const char* message, Detail getDetail)
     {
+        const Report report = reports ()[std::size_t (Kind::kind)];
         line = line.line == 0 ? placeOfCopy () : line;
         std::string detail;
-        if (report () != Report::Nobody)
+        if (report != Report::Nobody)
         {
             try
             {
@@ -147,7 +191,7 @@ namespace lv
                 detail.clear ();
             }
         }
-        if (report () == Report::Print)
+        if (report == Report::Print)
         {
             std::fflush (stdout);
             std::fprintf (stderr, "%s:%d: error: %s", line.getFile (), line.line, message);
@@ -158,21 +202,23 @@ namespace lv
             }
             std::fputc ('\n', stderr);
         }
-        throw Unwind{message, std::move (detail), line.getFile (), line.line};
+        throw Kind{{message, std::move (detail), line.getFile (), line.line}};
     }
 
-    [[noreturn]] inline void
+    template <class Kind>
+    [[noreturn]] void
     error (Place line, const char* message, const char* detail = nullptr)
     {
-        unwind (line, message, [&] { return std::string (detail == nullptr ? "" : detail); });
+        unwind<Kind> (line, message, [&] { return std::string (detail == nullptr ? "" : detail); });
     }
 
-    inline void
+    template <class Kind>
+    void
     check (bool condition, Place line, const char* contract)
     {
         if (!condition)
         {
-            error (line, "this does not hold", contract);
+            error<Kind> (line, "this does not hold", contract);
         }
     }
 
@@ -281,8 +327,8 @@ namespace lv
             s_first = &closer;
         }
 
-        /** Whether all of them were closed without an error. */
-        static bool closeAll ();
+        /** Closes all of them. Gives the exit code for the last one that fails, or 0. */
+        template <class Expected> static int closeAll ();
 
     private:
         static inline std::mutex s_mutex;
@@ -385,8 +431,9 @@ namespace lv
     [[noreturn]] inline void
     outOfMemory (Context& context, Place line)
     {
-        error (line, context.getFootprintLimit () != 0 ? "the context reached its limit"
-                                                       : "out of memory");
+        error<OutOfMemoryError> (line, context.getFootprintLimit () != 0
+                                           ? "the context reached its limit"
+                                           : "out of memory");
     }
 
     /**
@@ -431,7 +478,7 @@ namespace lv
         std::int64_t most = std::numeric_limits<std::int64_t>::max () - sizeof (Header);
         if (count > most / std::int64_t (sizeof (T)))
         {
-            error (line, "out of memory");
+            error<OutOfMemoryError> (line, "out of memory");
         }
         std::size_t size = sizeof (Header) + std::size_t (count) * sizeof (T);
 #ifdef LEVAIN_CHECK_FREED
@@ -778,7 +825,7 @@ namespace lv
         {
             if (m_length == 0)
             {
-                error (line, "the array is empty");
+                error<IndexError> (line, "the array is empty");
             }
             T value = std::move (m_data[m_length - 1]);
             drop (m_length - 1);
@@ -823,7 +870,8 @@ namespace lv
                 char text[64];
                 std::snprintf (text, sizeof (text), "from %lld to %lld", (long long)m_length,
                                (long long)length);
-                error (line, "'truncate' cannot make an array longer or negative", text);
+                error<IndexError> (line, "'truncate' cannot make an array longer or negative",
+                                   text);
             }
             drop (length);
         }
@@ -839,7 +887,7 @@ namespace lv
         {
             if (length < 0)
             {
-                error (line, "an array cannot have a negative length");
+                error<IndexError> (line, "an array cannot have a negative length");
             }
             if (length <= m_length)
             {
@@ -894,7 +942,7 @@ namespace lv
         {
             if (count < 0)
             {
-                error (line, "an array cannot have a negative length");
+                error<IndexError> (line, "an array cannot have a negative length");
             }
             if (count > m_capacity)
             {
@@ -1020,7 +1068,7 @@ namespace lv
             char text[96];
             std::snprintf (text, sizeof (text), "from %lld to %lld, length %lld", (long long)from,
                            (long long)to, (long long)m_length);
-            error (line, "there are no such elements", text);
+            error<IndexError> (line, "there are no such elements", text);
         }
 
         [[noreturn]] void
@@ -1029,7 +1077,7 @@ namespace lv
             char text[64];
             std::snprintf (text, sizeof (text), "index %lld, length %lld", (long long)index,
                            (long long)m_length);
-            error (line, "there is no such element", text);
+            error<IndexError> (line, "there is no such element", text);
         }
 
         /**
@@ -1082,7 +1130,7 @@ namespace lv
             std::int64_t most = std::numeric_limits<std::int64_t>::max ();
             if (count > most - m_length || m_capacity > most / 2)
             {
-                error (line, "out of memory");
+                error<OutOfMemoryError> (line, "out of memory");
             }
             std::int64_t capacity = m_capacity < 4 ? 8 : m_capacity * 2;
             std::int64_t needed = m_length + count;
@@ -1111,7 +1159,7 @@ namespace lv
                 std::int64_t most = std::numeric_limits<std::int64_t>::max () - sizeof (Header);
                 if (capacity > most / std::int64_t (sizeof (T)))
                 {
-                    error (line, "out of memory");
+                    error<OutOfMemoryError> (line, "out of memory");
                 }
                 // no text, array or object knows where it is itself, so all can be moved as bytes
                 std::size_t size = sizeof (Header) + std::size_t (capacity) * sizeof (T);
@@ -1142,7 +1190,7 @@ namespace lv
         {
             if (count < 0)
             {
-                error (line, "an array cannot have a negative length");
+                error<IndexError> (line, "an array cannot have a negative length");
             }
             if (count > 0)
             {
@@ -1199,7 +1247,7 @@ namespace lv
                 char text[64];
                 std::snprintf (text, sizeof (text), "from %lld to %lld", (long long)this->m_length,
                                (long long)count);
-                error (line, "'setMaxLength' cannot make an array shorter", text);
+                error<IndexError> (line, "'setMaxLength' cannot make an array shorter", text);
             }
             if (count == 0)
             {
@@ -1220,7 +1268,7 @@ namespace lv
                 char text[96];
                 std::snprintf (text, sizeof (text), "length %lld, largest length %lld",
                                (long long)this->m_length, (long long)this->m_capacity);
-                error (line, "the array has no room for this", text);
+                error<IndexError> (line, "the array has no room for this", text);
             }
             if (count > 0 && headerOf (this->m_data)->count != 1)
             {
@@ -1399,7 +1447,7 @@ namespace lv
             char detail[64];
             std::snprintf (detail, sizeof (detail), "index %lld, length %lld", (long long)index,
                            (long long)length (text));
-            error (line, "there is no such byte", detail);
+            error<IndexError> (line, "there is no such byte", detail);
         }
         return static_cast<std::uint8_t> (text[std::size_t (index)]);
     }
@@ -1443,7 +1491,7 @@ namespace lv
     {
         if (count < 0)
         {
-            error (line, "an array cannot have a negative length");
+            error<IndexError> (line, "an array cannot have a negative length");
         }
         if (count == 0)
         {
@@ -1827,7 +1875,7 @@ namespace lv
         T result;
         if (__builtin_add_overflow (left, right, &result))
         {
-            error (line, "the result of '+' does not fit");
+            error<ArithmeticError> (line, "the result of '+' does not fit");
         }
         return result;
     }
@@ -1839,7 +1887,7 @@ namespace lv
         T result;
         if (__builtin_sub_overflow (left, right, &result))
         {
-            error (line, "the result of '-' does not fit");
+            error<ArithmeticError> (line, "the result of '-' does not fit");
         }
         return result;
     }
@@ -1851,7 +1899,7 @@ namespace lv
         T result;
         if (__builtin_mul_overflow (left, right, &result))
         {
-            error (line, "the result of '*' does not fit");
+            error<ArithmeticError> (line, "the result of '*' does not fit");
         }
         return result;
     }
@@ -1862,7 +1910,7 @@ namespace lv
     {
         if (right == 0)
         {
-            error (line, "division by zero");
+            error<ArithmeticError> (line, "division by zero");
         }
         if (std::is_signed<T>::value && right == T (-1))
         {
@@ -1889,7 +1937,7 @@ namespace lv
     {
         if (right == 0)
         {
-            error (line, "division by zero");
+            error<ArithmeticError> (line, "division by zero");
         }
         return remainder<T> (left, right);
     }
@@ -1924,7 +1972,7 @@ namespace lv
     {
         if (count < Count (0) || std::uint64_t (count) >= sizeof (T) * 8)
         {
-            error (line, "there are not so many bits to shift");
+            error<ArithmeticError> (line, "there are not so many bits to shift");
         }
     }
 
@@ -2001,7 +2049,7 @@ namespace lv
         bool isTooShort = number < (more == 1 ? 0x80u : more == 2 ? 0x800u : 0x10000u);
         if (!isValid || isTooShort || number > 0x10ffff || (number >= 0xd800 && number < 0xe000))
         {
-            error (line, "this text is not UTF-8"); // each text should be
+            error<ContractError> (line, "this text is not UTF-8"); // each text should be
         }
         return number;
     }
@@ -2015,7 +2063,7 @@ namespace lv
         bool isTooLong = __builtin_add_overflow (value, From (0), &number);
         if (isTooLong || number > 0x10ffff || (number >= 0xd800 && number < 0xe000))
         {
-            error (line, "there is no character with this number");
+            error<ArithmeticError> (line, "there is no character with this number");
         }
         return char32_t (number);
     }
@@ -2041,7 +2089,7 @@ namespace lv
             bool fits = value >= (std::is_signed<To>::value ? -end : From (0)) && value < end;
             if (!fits)
             {
-                error (line, "the number does not fit into the type");
+                error<ArithmeticError> (line, "the number does not fit into the type");
             }
             return static_cast<To> (value);
         }
@@ -2050,7 +2098,7 @@ namespace lv
             To result;
             if (__builtin_add_overflow (value, From (0), &result))
             {
-                error (line, "the number does not fit into the type");
+                error<ArithmeticError> (line, "the number does not fit into the type");
             }
             return result;
         }
@@ -2090,7 +2138,8 @@ namespace lv
             {
                 if (*i == *j)
                 {
-                    error (line, "the same element is changed through two parameters");
+                    error<ContractError> (line,
+                                          "the same element is changed through two parameters");
                 }
             }
         }
@@ -2159,7 +2208,8 @@ namespace lv
     {
         if (isBroken)
         {
-            error (line, "an error has left this object in the middle of a change", name);
+            error<BrokenObjectError> (
+                line, "an error has left this object in the middle of a change", name);
         }
     }
 
@@ -2412,22 +2462,25 @@ namespace lv
     }
 
     /** Checks a comparison, and tells both values if it is wrong. */
-    template <class Left, class Right>
+    template <class Kind, class Left, class Right>
     void
     check (bool condition, const Left& left, const Right& right, Place line, const char* contract)
     {
         if (!condition)
         {
-            unwind (line, "this does not hold",
-                    [&]
-                    {
-                        // a message that somebody catches must not need much more memory than its
-                        // context allows
-                        std::size_t limit =
-                            report () == Report::Print ? std::string::npos : std::size_t (1000);
-                        return std::string (contract) + "\n    left:  " + describe (left, limit) +
-                               "\n    right: " + describe (right, limit);
-                    });
+            unwind<Kind> (line, "this does not hold",
+                          [&]
+                          {
+                              // a message that somebody catches must not need much more memory than
+                              // its context allows
+                              std::size_t limit =
+                                  reports ()[std::size_t (Kind::kind)] == Report::Print
+                                      ? std::string::npos
+                                      : std::size_t (1000);
+                              return std::string (contract) +
+                                     "\n    left:  " + describe (left, limit) +
+                                     "\n    right: " + describe (right, limit);
+                          });
         }
     }
 
@@ -2465,25 +2518,33 @@ namespace lv
         return Str (error.file, std::strlen (error.file));
     }
 
-    inline bool
+    template <class Expected>
+    int
     Closers::closeAll ()
     {
         GlobalScope scope;
-        bool isClosed = true;
+        int code = 0;
         while (s_first != nullptr) // no other thread is left
         {
             Closer* closer = s_first;
             s_first = closer->next;
             try
             {
-                closer->close (closer->singleton);
+                try
+                {
+                    closer->close (closer->singleton);
+                }
+                catch (const Expected&)
+                {
+                    code = 4;
+                }
             }
             catch (const Unwind&)
             {
-                isClosed = false; // the others are closed all the same
+                code = 1; // the others are closed all the same
             }
         }
-        return isClosed;
+        return code;
     }
 
     /** Runs 'main', and gives the exit code of the program. */
@@ -2522,7 +2583,8 @@ namespace lv
         std::fputc ('\n', stdout);
     }
 
-    template <class Main>
+    /** A test can expect an error of one kind, also when the singletons are closed. */
+    template <class Expected = ExpectedException, class Main>
     int
     run (Main main, bool isTest = false)
     {
@@ -2536,7 +2598,7 @@ namespace lv
         Context context;
         currentPointer () = &context;
         int code = runMain (main, isTest);
-        bool isClosed = Closers::closeAll ();
-        return code == 0 && !isClosed ? 1 : code;
+        int closing = Closers::closeAll<Expected> ();
+        return code == 0 ? closing : code;
     }
 }

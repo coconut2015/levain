@@ -1,0 +1,2 @@
+error_classes.lev:5:17: error: only a check makes an error, and it knows which one, so nothing inherits from 'system:IndexError'
+error_classes.lev:9:13: error: only a check makes an error, and it knows which one, so nothing inherits from 'system:Error'

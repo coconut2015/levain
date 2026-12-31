@@ -1,0 +1,15 @@
+import system:Error
+
+/// No object can keep an error. Its texts can be kept.
+class Kept
+{
+    const Error error
+}
+
+class Main
+{
+    static void main ()
+    {
+        print (1)
+    }
+}

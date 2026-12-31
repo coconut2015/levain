@@ -388,6 +388,7 @@ namespace levain
                                ? (symbol->isInterface ? "template interface" : "template class")
                            : symbol->isInterface ? "interface"
                            : symbol->isException ? "exception"
+                           : symbol->isError     ? "error"
                                                  : "class";
                 case SymbolKind::Enum:
                     return "enum";

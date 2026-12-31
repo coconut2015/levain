@@ -1,0 +1,208 @@
+import system:ArithmeticError
+import system:BrokenObjectError
+import system:CheckError
+import system:ContractError
+import system:Error
+import system:IndexError
+import system:OutOfMemoryError
+
+/// Each check makes an error of its own class, and a 'catch' for one lets the others go on.
+@singleton
+class Pair
+{
+    int64 left
+    int64 right
+
+    invariant this.left == this.right
+
+    static Pair& getInstance ()
+    {
+        return Pair (left: 0, right: 0)
+    }
+
+    void set (const int64 value, const int64 divisor)
+    {
+        this.left = value
+        this.right = value / divisor
+    }
+
+    const int64 get () const
+    {
+        return this.left
+    }
+}
+
+class ErrorKinds
+{
+    static const int64 half (const int64 number)
+        requires number % 2 == 0
+    {
+        return number / 2
+    }
+
+    static const int64 fill (const int64 count)
+    {
+        @context (limit: 1MB)
+        {
+            int64[] all = []
+            for (int64 i = 0; i < count; ++i)
+            {
+                all.append (i)
+            }
+            return all.length
+        }
+    }
+
+    static const int64 fail (const int64 way, const int64 zero)
+    {
+        const int64[] values = [1, 2, 3]
+        switch (way)
+        {
+            case 0:
+                return values[zero + 3]
+            case 1:
+                return 1 / zero
+            case 2:
+                check (zero == 1)
+                return 0
+            case 3:
+                return ErrorKinds.half (zero + 1)
+            case 4:
+                return ErrorKinds.fill (1000000)
+            case 5:
+                Pair.getInstance ().set (value: zero + 2, divisor: 2)
+                return 0
+            case 6:
+                return Pair.getInstance ().get ()
+            case 7:
+                int64[] empty = []
+                return empty.removeLast ()
+            case 8:
+                return 9223372036854775807 + (zero + 1)
+            case 9:
+                return int64 (int8 (zero + 200))
+            case 10:
+                return int64 (uint32 (char (zero + 0xd800)))
+            case 11:
+                return 1 << (zero + 64)
+            case 12:
+                return array (zero - 1, 0).length
+            case 13:
+                return values.slice (from: zero + 2, to: 1).length
+            case 14:
+                return int64 ("text"[zero + 4])
+            default:
+                return -1
+        }
+    }
+
+    static void show (const String kind, const Error error)
+    {
+        print (kind, error.line, error.message)
+    }
+
+    // the first 'catch' that fits gets it
+    static void one (const int64 way)
+    {
+        try
+        {
+            const int64 result = ErrorKinds.fail (way, zero: 0)
+            print ("no error:", result)
+        }
+        catch (const IndexError error)
+        {
+            ErrorKinds.show (kind: "index", error)
+        }
+        catch (const ArithmeticError error)
+        {
+            ErrorKinds.show (kind: "arithmetic", error)
+        }
+        catch (const CheckError error)
+        {
+            ErrorKinds.show (kind: "check", error)
+        }
+        catch (const ContractError error)
+        {
+            ErrorKinds.show (kind: "contract", error)
+        }
+        catch (const BrokenObjectError error)
+        {
+            ErrorKinds.show (kind: "broken object", error)
+        }
+        catch (const OutOfMemoryError error)
+        {
+            ErrorKinds.show (kind: "memory", error)
+        }
+    }
+
+    // one of another kind goes on, with what it says
+    static void inner (const int64 way)
+    {
+        try
+        {
+            const int64 result = ErrorKinds.fail (way, zero: 0)
+            print ("no error:", result)
+        }
+        catch (const IndexError)
+        {
+            print ("inner")
+        }
+        finally
+        {
+            print ("finally")
+        }
+    }
+
+    static void outer (const int64 way)
+    {
+        try
+        {
+            ErrorKinds.inner (way)
+        }
+        catch (const CheckError)
+        {
+            print ("outer check")
+        }
+        catch (const Error error)
+        {
+            ErrorKinds.show (kind: "outer", error)
+        }
+    }
+
+    // nobody catches the first one, so it is written, and the other one is caught
+    static void replaced ()
+    {
+        const int64[] values = [1]
+        try
+        {
+            const int64 zero = 0
+            try
+            {
+                print (1 / zero)
+            }
+            finally
+            {
+                print (values[zero + 1])
+            }
+        }
+        catch (const IndexError error)
+        {
+            ErrorKinds.show (kind: "last", error)
+        }
+    }
+
+    static void main ()
+    {
+        for (int64 way = 0; way < 16; ++way)
+        {
+            ErrorKinds.one (way)
+        }
+        for (int64 way = 0; way < 4; ++way)
+        {
+            ErrorKinds.outer (way)
+        }
+        ErrorKinds.replaced ()
+        // nobody catches this one, so it is written
+        ErrorKinds.inner (1)
+    }
+}

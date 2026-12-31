@@ -1,0 +1,113 @@
+import system:ArithmeticError
+import system:Closeable
+import system:Error
+import system:Exception
+import system:IndexError
+
+/// A test can say which kind of error it has to end with.
+class OtherException : Exception
+{
+}
+
+/// It is closed after the test, and that has an error.
+@singleton
+class Bad : Closeable
+{
+    bool closed
+
+    static Bad& getInstance ()
+    {
+        return Bad (closed: false)
+    }
+
+    void touch ()
+    {
+        this.closed = false
+    }
+
+    const bool isClosed () const
+    {
+        return this.closed
+    }
+
+    void close ()
+    {
+        this.closed = true
+        print (T.get ([], 0))
+    }
+}
+
+class T
+{
+    static const int64 get (const int64[] values, const int64 i)
+    {
+        return 10 / values[i]
+    }
+
+    static void raise ()
+    {
+        throw OtherException ("other")
+    }
+
+    @test (errors: IndexError)
+    static void right ()
+    {
+        print (T.get ([1], 1))
+    }
+
+    @test (errors: Error)
+    static void any ()
+    {
+        print (T.get ([1], 1))
+    }
+
+    @test (errors: ArithmeticError)
+    static void other ()
+    {
+        print (T.get ([1], 1))
+    }
+
+    @test (errors: IndexError)
+    static void nothing ()
+    {
+        print (T.get ([1], 0))
+    }
+
+    @test (errors: IndexError)
+    static void exception ()
+    {
+        try T.raise ()
+    }
+
+    @test (errors: IndexError)
+    static void closing ()
+    {
+        Bad.getInstance ().touch ()
+    }
+
+    @test (errors: Error)
+    static void closingAny ()
+    {
+        Bad.getInstance ().touch ()
+    }
+
+    @test (errors: ArithmeticError)
+    static void closingOther ()
+    {
+        Bad.getInstance ().touch ()
+    }
+
+    // the one that leaves the test in the end counts
+    @test (errors: ArithmeticError)
+    static void last ()
+    {
+        try
+        {
+            print (T.get ([1], 1))
+        }
+        finally
+        {
+            print (T.get ([0], 0))
+        }
+    }
+}

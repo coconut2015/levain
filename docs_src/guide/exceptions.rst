@@ -84,6 +84,16 @@ with the exit code 1, unless somebody catches it. An error in a ``finally`` bloc
 
    example.lev:8: error: there is no such element: index 3, length 3
 
+**No code throws an error. A check that fails makes it.** Some checks are written, such as a ``requires``. The
+compiler adds the others, such as the one for ``values[i]``, unless it is proved that they cannot fail. Each
+kind has a class that inherits from ``Error``: ``CheckError``, ``ContractError``, ``IndexError``,
+``ArithmeticError``, ``BrokenObjectError`` and ``OutOfMemoryError``. :ref:`This list <kinds-of-errors>` has what makes each.
+
+A program cannot make one, and nothing in it inherits from one. Whoever finds a mistake writes a ``check``.
+
+An exception and an error both leave a function on another way than its ``return``. :doc:`every-path` shows why each of
+these ways needs the same care as a result that says that something went wrong.
+
 An error can leave an object in the middle of a change. See :ref:`invariants of a class <class-invariants>`.
 
 ``never errors`` promises that a function has none, and the compiler proves it.
@@ -108,7 +118,17 @@ Without a name, as in ``catch (const Error)``, it needs no memory. If the memory
 current context is used up, the message is only its first part, without the values. Of a text in a comparison that does
 not hold, it has at most the first 1000 bytes.
 
-An error can stop the block anywhere. So these rules hold:
+A ``catch`` can also be for one kind. The first one that fits gets the error, and the others go on:
+
+.. literalinclude:: ../../tests/docs/error_kinds.lev
+   :start-after: // [kinds]
+   :end-before: // [kinds end]
+   :dedent: 4
+
+After ``catch (const IndexError)``, a function with ``never errors`` still has to be without the other kinds.
+Like an exception, an error can only be the argument for a ``const`` parameter. Its texts can be kept.
+
+An error can stop the block anywhere. So these rules hold for each kind:
 
 - **The block cannot change anything from outside**: no variable, no parameter and not the
   object of the function. It can return a result, and all that it made itself is gone. So
@@ -117,6 +137,7 @@ An error can stop the block anywhere. So these rules hold:
   request to the next. One with an :ref:`invariant <class-invariants>` that does not hold after
   the error cannot be used any more. Without an invariant, it stays as the error has left it.
 - The ``finally`` blocks and each ``close ()`` run before the ``catch``. If one of them has an
-  error too, that one is caught, and the first one is lost.
+  error too, that one takes the place of the first one, and goes to the ``catch`` for its kind. The first
+  one is lost. If no ``catch`` is for its kind, its message is written all the same.
 - It is only for errors. An exception goes on, unless it has a ``catch`` of its own.
 - A stack that is too deep still ends the program.

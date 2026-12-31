@@ -1,0 +1,6 @@
+import system:Error
+
+/// A result that does not fit into its type, a division by zero, or a conversion that is not possible.
+public class ArithmeticError : Error
+{
+}

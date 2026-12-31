@@ -34,6 +34,8 @@ What a test can say
 
    * - ``@test (errors: true)``
      - It has to end with an error, such as a call that breaks a ``requires``. An exception does not count.
+   * - ``@test (errors: IndexError)``
+     - It has to end with an error of this kind.
    * - ``@test (throws: TooLittleException)``
      - It has to end with this exception. That the test can throw it at all is checked when compiling.
    * - ``@test (limit: 10s)``

@@ -1,10 +1,10 @@
-test_arguments.lev:10:12: error: a test can have 'errors: true', 'throws: SomeException', 'limit: 10s' and 'skip: "the reason"'
-test_arguments.lev:15:12: error: a test can have 'errors: true', 'throws: SomeException', 'limit: 10s' and 'skip: "the reason"'
-test_arguments.lev:20:12: error: a test can have 'errors: true', 'throws: SomeException', 'limit: 10s' and 'skip: "the reason"'
+test_arguments.lev:10:12: error: a test can have 'errors: true', 'errors: IndexError', 'throws: SomeException', 'limit: 10s' and 'skip: "the reason"'
+test_arguments.lev:15:12: error: a test can have 'errors: true', 'errors: IndexError', 'throws: SomeException', 'limit: 10s' and 'skip: "the reason"'
+test_arguments.lev:20:12: error: a test can have 'errors: true', 'errors: IndexError', 'throws: SomeException', 'limit: 10s' and 'skip: "the reason"'
 test_arguments.lev:25:19: error: the limit of a test is from 1ms to 3600s
 test_arguments.lev:30:19: error: the limit of a test is from 1ms to 3600s
 test_arguments.lev:35:19: error: the limit of a test is from 1ms to 3600s
-test_arguments.lev:40:12: error: a test can have 'errors: true', 'throws: SomeException', 'limit: 10s' and 'skip: "the reason"'
-test_arguments.lev:45:12: error: a test can have 'errors: true', 'throws: SomeException', 'limit: 10s' and 'skip: "the reason"'
+test_arguments.lev:40:12: error: a test can have 'errors: true', 'errors: IndexError', 'throws: SomeException', 'limit: 10s' and 'skip: "the reason"'
+test_arguments.lev:45:12: error: a test can have 'errors: true', 'errors: IndexError', 'throws: SomeException', 'limit: 10s' and 'skip: "the reason"'
 test_arguments.lev:50:23: error: 'limit' is there twice
 test_arguments.lev:55:6: error: a test ends with an error or with an exception, not with both

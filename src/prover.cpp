@@ -3920,22 +3920,69 @@ namespace levain
             // never errors
             ////////////////////////////////////////////////////////////////////
 
-            /** The first check in a piece of code, or in what it calls, that is not proved. */
-            std::string
-            findError (const Node* node)
+            /** The kind of error that the check of a node makes. */
+            static unsigned
+            getKind (const Node* node)
             {
-                if (isCheck (node) && !node->isProved &&
+                switch (node->kind)
+                {
+                    case NodeKind::Assign:
+                    case NodeKind::Binary:
+                    case NodeKind::Unary:
+                        return ARITHMETIC_ERROR;
+                    case NodeKind::Index:
+                        return INDEX_ERROR;
+                    case NodeKind::Call:
+                        return changesSeveralElements (node)     ? CONTRACT_ERROR
+                               : isBuiltin (node, "check")       ? CHECK_ERROR
+                               : isBuiltin (node, "convert")     ? ARITHMETIC_ERROR
+                               : isBuiltin (node, "characterAt") ? INDEX_ERROR | CONTRACT_ERROR
+                                                                 : INDEX_ERROR;
+                    default:
+                        return CONTRACT_ERROR;
+                }
+            }
+
+            /** The first check of these kinds in what a function does, or nothing. */
+            static std::string
+            getError (const Symbol* called, unsigned kinds)
+            {
+                if (kinds == PROVABLE_ERRORS)
+                {
+                    return called->facts.error;
+                }
+                for (const auto& [kind, error] : called->facts.errorsByKind)
+                {
+                    if ((kind & kinds) != 0 && !error.empty ())
+                    {
+                        return error;
+                    }
+                }
+                return "";
+            }
+
+            /**
+             * The first check in a piece of code, or in what it calls, that is not proved. Only the
+             * ones that make an error of these kinds count.
+             */
+            std::string
+            findError (const Node* node, unsigned kinds)
+            {
+                if (isCheck (node) && (getKind (node) & kinds) != 0 && !node->isProved &&
                     m_checks.count (node) + m_unclear.count (node) > 0)
                 {
                     return m_program.getPlace (node) + ", " + describe (node);
                 }
+                const bool hasContracts = (kinds & CONTRACT_ERROR) != 0;
                 auto unproved = m_unprovedInvariants.lower_bound (Required (node, nullptr));
-                if (unproved != m_unprovedInvariants.end () && unproved->first == node)
+                if (hasContracts && unproved != m_unprovedInvariants.end () &&
+                    unproved->first == node)
                 {
                     return m_program.getPlace (node) + ", " + describeInvariant (*unproved);
                 }
                 const Symbol* called = getCalled (node);
-                if (called != nullptr && node->kind == NodeKind::Call && !node->keepsRequired)
+                if (hasContracts && called != nullptr && node->kind == NodeKind::Call &&
+                    !node->keepsRequired)
                 {
                     for (const Node* contract : getContracts (called))
                     {
@@ -3947,15 +3994,15 @@ namespace levain
                         }
                     }
                 }
-                if (called != nullptr && !called->facts.error.empty () &&
-                    !(m_skipsUnknown && called->facts.error == UNKNOWN))
+                const std::string error = called == nullptr ? "" : getError (called, kinds);
+                if (!error.empty () && !(m_skipsUnknown && error == UNKNOWN))
                 {
-                    return called->facts.error;
+                    return error;
                 }
                 if (node->kind == NodeKind::Name && node->symbol != nullptr &&
                     node->symbol->kind == SymbolKind::Constant && node->symbol->number.empty ())
                 {
-                    std::string found = findError (node->symbol->node);
+                    std::string found = findError (node->symbol->node, kinds);
                     if (!found.empty ())
                     {
                         return found;
@@ -3964,11 +4011,23 @@ namespace levain
                 const Node* first = node->firstChild;
                 if (keepsErrors (node))
                 {
-                    first = first->next; // the errors of the block stay in it
+                    // some errors of the block stay in it
+                    unsigned rest = kinds;
+                    for (const Node* part = first->next; part != nullptr; part = part->next)
+                    {
+                        rest &=
+                            catchesErrors (part) ? ~getErrorKinds (part->firstChild->symbol) : ~0u;
+                    }
+                    std::string found = rest == 0 ? "" : findError (first, rest);
+                    if (!found.empty ())
+                    {
+                        return found;
+                    }
+                    first = first->next;
                 }
                 for (const Node* child = first; child != nullptr; child = child->next)
                 {
-                    std::string found = findError (child);
+                    std::string found = findError (child, kinds);
                     if (!found.empty ())
                     {
                         return found;
@@ -3979,13 +4038,14 @@ namespace levain
 
             /** The same for a function, which also has to keep what the ones it replaces ensure. */
             std::string
-            findError (const Symbol* function)
+            findError (const Symbol* function, unsigned kinds)
             {
-                std::string found = findError (function->node);
+                const bool hasContracts = (kinds & CONTRACT_ERROR) != 0;
+                std::string found = findError (function->node, kinds);
                 // a 'catch' for errors does not keep an exception, and what is checked when that
                 // leaves the function comes after it
                 auto thrown = m_thrown.find (function);
-                if (found.empty () && thrown != m_thrown.end ())
+                if (found.empty () && hasContracts && thrown != m_thrown.end ())
                 {
                     for (const Node* place : thrown->second)
                     {
@@ -4009,11 +4069,11 @@ namespace levain
                         continue;
                     }
                     Required required (function->node, contract);
-                    if (m_unprovedRequired.count (required) != 0)
+                    if (hasContracts && m_unprovedRequired.count (required) != 0)
                     {
                         return m_program.getPlace (function->node) + ", " + describe (required);
                     }
-                    found = findError (contract);
+                    found = findError (contract, kinds);
                 }
                 return found;
             }
@@ -4043,13 +4103,31 @@ namespace levain
             void
             findErrors ()
             {
+                // a 'catch' can be for some kinds, so those that are left have to be known first
+                for (unsigned kind :
+                     {CHECK_ERROR, CONTRACT_ERROR, INDEX_ERROR, ARITHMETIC_ERROR, PROVABLE_ERRORS})
+                {
+                    findErrors (kind);
+                }
+            }
+
+            static std::string&
+            errorOf (Symbol* function, unsigned kinds)
+            {
+                return kinds == PROVABLE_ERRORS ? function->facts.error
+                                                : function->facts.errorsByKind[kinds];
+            }
+
+            void
+            findErrors (unsigned kinds)
+            {
                 for (Symbol* function : m_program.functions)
                 {
                     if (canHaveErrorLater (function))
                     {
-                        function->facts.error = "'" + function->name +
-                                                "' can be replaced, and does not say "
-                                                "'never errors'";
+                        errorOf (function, kinds) = "'" + function->name +
+                                                    "' can be replaced, and does not say "
+                                                    "'never errors'";
                     }
                 }
                 // functions can call each other in circles, so go on until nothing is new
@@ -4059,35 +4137,36 @@ namespace levain
                     isNew = false;
                     for (Symbol* function : m_program.functions)
                     {
-                        if (function->facts.error.empty () && !findError (function).empty ())
+                        if (errorOf (function, kinds).empty () &&
+                            !findError (function, kinds).empty ())
                         {
-                            function->facts.error = UNKNOWN;
+                            errorOf (function, kinds) = UNKNOWN;
                             isNew = true;
                         }
                     }
                 }
                 // in a circle none is described first, so there a call of the others does not count
-                while (describeErrors (false) || describeErrors (true))
+                while (describeErrors (kinds, false) || describeErrors (kinds, true))
                 {
                 }
             }
 
             /** Returns whether it could describe one. */
             bool
-            describeErrors (bool skipsUnknown)
+            describeErrors (unsigned kinds, bool skipsUnknown)
             {
                 for (Symbol* function : m_program.functions)
                 {
-                    if (function->facts.error != UNKNOWN)
+                    if (errorOf (function, kinds) != UNKNOWN)
                     {
                         continue;
                     }
                     m_skipsUnknown = skipsUnknown;
-                    std::string error = findError (function);
+                    std::string error = findError (function, kinds);
                     m_skipsUnknown = false;
                     if (!error.empty () && error != UNKNOWN)
                     {
-                        function->facts.error = error;
+                        errorOf (function, kinds) = error;
                         return true;
                     }
                 }
@@ -4153,7 +4232,7 @@ namespace levain
                 // what is required is proved for each call, and not here
                 bool isProved = node->isProved || isForOthers || node->kind == NodeKind::Requires;
                 if (isProved &&
-                    (!findError (node->firstChild).empty () ||
+                    (!findError (node->firstChild, PROVABLE_ERRORS).empty () ||
                      findAllocation (node->firstChild) != nullptr || mayNotEnd (node->firstChild) ||
                      needsWhole (node->firstChild, isOwnWhole)))
                 {

@@ -1,0 +1,97 @@
+import system:CheckError
+import system:Error
+import system:Exception
+import system:IndexError
+
+/// Only a check makes an error, and nobody keeps one.
+class Kinds
+{
+    static void make ()
+    {
+        const IndexError error = IndexError (message: "", file: "", line: 1)
+        print (error.message)
+    }
+
+    static void raise ()
+    {
+        throw Error (message: "", file: "", line: 1)
+    }
+
+    static const int64 fail (const int64[] values)
+    {
+        return values[0]
+    }
+
+    static void order ()
+    {
+        try
+        {
+            const int64 first = Kinds.fail ([])
+            print (first)
+        }
+        catch (const IndexError)
+        {
+            print ("index")
+        }
+        catch (const Error)
+        {
+            print ("any")
+        }
+        catch (const CheckError)
+        {
+            print ("too late")
+        }
+    }
+
+    static void keep ()
+    {
+        try
+        {
+            const int64 first = Kinds.fail ([])
+            print (first)
+        }
+        catch (const IndexError error)
+        {
+            const IndexError other = error
+            print (other.line)
+        }
+        catch (const Error error)
+        {
+            throw error
+        }
+    }
+
+    // a block that catches one kind has the same rules as for all
+    static void outside ()
+    {
+        int64 count = 0
+        try
+        {
+            count = Kinds.fail ([])
+        }
+        catch (const IndexError)
+        {
+            print (count)
+        }
+    }
+
+    // no exception is an error
+    static void exceptions ()
+        never throws
+    {
+        try
+        {
+            const int64 first = Kinds.fail ([])
+            print (first)
+        }
+        catch (const Exception)
+        {
+            print ("never")
+        }
+    }
+
+    static void main ()
+    {
+        print (1)
+    }
+}
