@@ -130,7 +130,7 @@ counters stay as they are, and a task writes `copy`. It was not measured on x86.
   task stops, that wait ends as it would without stopping. The task stops right after it. So nothing is closed halfway, or twice. A `close ()` that can wait for
   long has to have a time limit itself.
 - **An error in a `finally` or `close ()` takes the place of the stop, and ends the task.** Nothing that the stop would have passed can catch it: no `catch`, and no
-  `transaction` with a name. The runtime remembers that the task is being stopped, also if another error follows. The one who started the task gets
+  `transaction`. The runtime remembers that the task is being stopped, also if another error follows. The one who started the task gets
   the error, as any error of a task.
 - **For `never errors`**, such an error leaves the function, whatever is around it. So a `finally` or `close ()` in a function that can wait must
   not have errors, or the function is not `never errors`.

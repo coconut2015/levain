@@ -1,6 +1,6 @@
 # All or nothing
 
-**Status: proposed.** Nothing here is built. It replaces an earlier design, in which the block changed objects from outside and put
+**Status: decided.** Nothing here is built. It replaces an earlier design, in which the block changed objects from outside and put
 copies back after a failure. It comes before the steps of [threads.md](threads.md).
 
 ## The idea
@@ -62,26 +62,20 @@ written so that little is left that could fail: here the config is in the right 
 - **Never asking `isSuccessful ()` is a mistake.** Otherwise a failure could go unnoticed. Passing the object on is not asking.
 - It is always `const`, belongs to one block, and is never copied. In a loop, it is declared in the loop.
 - Its texts are in the memory where the variable is. If there is none left, `message` is only its first part, as for a caught error.
-- It has no fields of the exception itself, such as how much money is missing. Who needs them leaves the name out, and catches the exception.
+- It has no fields of the exception itself, such as how much money is missing. Who needs them catches that exception in the first part.
+  Later, `instanceof` could give them here, which is not designed.
 
-**Without a name, the failure goes on**, after all is closed and freed. That is for a function that can do nothing about it, or if a caller needs a certain
-exception:
+**Each `transaction` has one.** So whoever reads the block sees where the answer is, and no failure leaves the block unseen. Who wants the caller to know throws an
+exception of its own:
 
 ```
-transaction
+if (!loading.isSuccessful ())
 {
-    const Config config = Config.read (path)
+    throw NotLoadedException (message: "the configuration could not be read")
 }
-complete
-{
-    newConfig = promote (config)
-}
-this.config = newConfig
 ```
 
-The last line is only reached after a success, so nobody has to ask.
-
-**A task that is stopped** ([threads.md](threads.md)) is neither a success nor a failure, and goes on through each `transaction`, also one with a name:
+**A task that is stopped** ([threads.md](threads.md)) is neither a success nor a failure, and goes on through each `transaction`:
 
 - No variable is set, and the `Transaction` neither. So what runs on that way, such as a `finally` around the block, cannot use them.
 - An error on that way ends the task, and is not caught by a `transaction` or a `catch` around it ([threads.md](threads.md), "Stopping").
@@ -142,8 +136,8 @@ Each variable can be set once.
 
 `const Config newConfig` without a `=` is new. Only a `complete` can set such a variable, and only the block itself a `Transaction`.
 
-- **It can only be used where it has a value for certain**, on each way there: after `isSuccessful ()`, or right after a
-  transaction without a name. In a `catch` around that one, using it is a mistake.
+- **It can only be used where it has a value for certain**, on each way there: where
+  `isSuccessful ()` is known.
 - **It can only be set where it has none for certain.** So a transaction in a loop cannot set one that is declared outside of the loop, since
   the second round would set it again. In the loop, it is declared there.
 - **A `Transaction` has a value wherever the program goes on after its block**, after a success and after a failure. In a `finally` or a `close ()` around the block it has
@@ -175,7 +169,7 @@ interrupts a `close ()`. If the task is asked to stop during one in step 3, that
 
 ## Catching errors
 
-A `transaction` with a name catches exceptions and errors. A `catch` for errors cannot change variables from outside, since an error could stop its block halfway.
+A `transaction` catches exceptions and errors. A `catch` for errors cannot change variables from outside, since an error could stop its block halfway.
 Here that cannot happen, since `complete` sets all of them or none:
 
 ```
@@ -199,16 +193,14 @@ for (const String line in lines)
 }
 ```
 
-**What a function with a named `transaction` returns depends on more than its arguments**, since how much memory is left can decide about the result. So two equal
+**What a function with a `transaction` returns depends on more than its arguments**, since how much memory is left can decide about the result. So two equal
 calls need not give the same, as for each function that catches errors (`Facts::looksAround`).
 
-**`never throws` and `never errors`** count what goes on after the block. With a name, that is what fails outside of it, and for `never errors`
+**`never throws` and `never errors`** count what fails outside of the block, and for `never errors`
 also what can fail in a `finally` or `close ()` in it while the task is stopped.
 
-A `transaction` without a name can be in a `try` that catches errors, and set variables from outside of it.
-
-**So a `catch` finds the old or the new value.** If more follows the transaction in the same `try`, that can fail as well, when `total` is set already. The prover
-forgets each variable that a `complete` in the `try` can set. It keeps the old value in the `catch` only if the transaction is all that is in the `try`.
+**A `transaction` in a `try` that catches errors** can set variables from outside of that `try`. If something fails after it in the `try`, they are set already. So in the `catch`,
+the prover forgets each variable that a `complete` in the `try` can set.
 
 **A `finally` also runs after a success**, so there each such variable is always forgotten. So is what a `catch`
 or a `close ()` on the way there can have changed, as before. The prover now relies on a block that catches errors changing nothing, so this rule in `CLAUDE.md` and [syntax.md](syntax.md) changes when it is built.
@@ -216,11 +208,11 @@ or a `close ()` on the way there can have changed, as before. The prover now rel
 ## What the compiler needs
 
 - **Prover:** after a success, each variable has the value of its name in the first part. After a failure, all is as before, but for the capacity of what was
-  reserved. With a name, both ways go on after
+  reserved. Both ways go on after
   the block, and `isSuccessful ()` tells them apart. A `catch` and a `finally` as said above. After a `reserve`, the
   length and the elements are known as before, and the capacity is not: after a success, after a failure, in a `catch` and in a `finally`.
 - **Type checker:** the forms above, that somebody asks `isSuccessful ()`, and for each variable without a value whether it has one, has none, or both can be.
-- **Facts:** `looksAround` for a `transaction` with a name, also for all callers and if the function is `never errors`. What the block changes, and whether a function closes something that it was given. `reserve` stays a change there, also through calls, since the
+- **Facts:** `looksAround` for a `transaction`, also for all callers and if the function is `never errors`. What the block changes, and whether a function closes something that it was given. `reserve` stays a change there, also through calls, since the
   reference checker needs it. A fact of its own says that a function only reserves, and only the check of the first part looks at it.
 - **C++:** the `@context` block that exists, with the two steps before its end.
 
@@ -229,22 +221,22 @@ or a `close ()` on the way there can have changed, as before. The prover now rel
 - **Changing objects from outside in the block, and undoing it.** It needs a copy of everything that could change, or something for each kind of change that
   takes it back. The earlier design did the first. Its rules were long: what can be put back, who still refers to it, and what is closed.
 - **Reserving memory in a context.** Memory is only reserved for arrays, which know how many places they need. For the rest, `promote` tries it.
+- **A `transaction` without a `Transaction`**, which would pass the failure on. One form is enough, and with it everybody sees that the block can fail.
 - **More than setting variables in `complete`.** It would need undoing again.
 - **Setting a variable that has a `Closeable`.** The old one would have to be closed, which can fail.
 
 ## Tests
 
-- `run/`: with and without a name, a failure in the first part, in each `promote`, and in a `close ()`. Files that are closed, and one that is handed over. One transaction in another one.
+- `run/`: a failure in the first part, in each `promote`, and in a `close ()`. Files that are closed, and one that is handed over. One transaction in another one.
 - `wrong/`: each rule above, also with a change in a called function, by a `close ()`, and past an outer transaction. A name for an
   element that is used after a called function reserved, and handing over a file that another object still closes.
   Using a variable without asking, and never asking.
 - `prove/`: what is known after the block and in a `catch`. What must not be proved: the old value in a `catch`
-  if something follows the transaction, the old value in a `finally`, the old capacity after `reserve`, also after a
-  failure, and that two equal calls with a named `transaction` give the same.
+  around the transaction, the old value in a `finally`, the old capacity after `reserve`, also after a
+  failure, and that two equal calls with a `transaction` give the same.
 - The sanitizer, since values move from one memory to another.
 
 ## Steps
 
-1. Variables without a value, and the block with `complete`, without a name
-2. `Transaction`
-3. Handing over a `Closeable`
+1. Variables without a value, `Transaction`, and the block with `complete`
+2. Handing over a `Closeable`
