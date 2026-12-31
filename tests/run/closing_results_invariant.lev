@@ -51,7 +51,7 @@ class Main
         }
         catch (const Error error)
         {
-            print (error.message)
+            print (error.getMessage ())
         }
     }
 }

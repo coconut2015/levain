@@ -10,13 +10,13 @@ class Main
     static const bool ask (const Exception exception)
     {
         exception.printTrace ()
-        return exception.message.byteLength > 0
+        return exception.getMessage ().byteLength > 0
     }
 
     static void use (const Exception exception)
         requires Main.ask (exception)
     {
-        print (exception.message)
+        print (exception.getMessage ())
     }
 
     static void main ()

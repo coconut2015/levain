@@ -107,7 +107,7 @@ class Main
         complete
         {
         }
-        print (t.error.message)
+        print (t.error.getMessage ())
         const Transaction other = t
         if (t.exception != null)
         {

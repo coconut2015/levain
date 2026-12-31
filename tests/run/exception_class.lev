@@ -18,7 +18,7 @@ class NoMoneyException : Exception
 
     const bool isEmpty () const
     {
-        return this.message.byteLength == 0
+        return this.getMessage ().byteLength == 0
     }
 }
 
@@ -52,11 +52,11 @@ class ExceptionClass
         }
         catch (const NoMoneyException exception)
         {
-            print (exception.message, exception.missing, exception.getCode (), exception.isEmpty ())
+            print (exception.getMessage (), exception.missing, exception.getCode (), exception.isEmpty ())
         }
         catch (const ClosedException exception)
         {
-            print (exception.message)
+            print (exception.getMessage ())
         }
     }
 

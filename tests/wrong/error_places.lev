@@ -6,7 +6,7 @@ class Main
 {
     static void changes (Error error)
     {
-        print (error.message)
+        print (error.getMessage ())
     }
 
     static IndexError[] all ()

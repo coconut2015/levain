@@ -1,3 +1,8 @@
+system:Exception.getMessage
+    changes nothing
+    counts texts or arrays of this
+    result refers to this
+    is known in its module to be: return this.message
 system:Exception.getName
     changes nothing
     result refers to nothing else

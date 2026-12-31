@@ -24,8 +24,8 @@ class CatchLongText
         }
         catch (const Error error)
         {
-            print (error.message.byteLength)
-            print (error.message)
+            print (error.getMessage ().byteLength)
+            print (error.getMessage ())
         }
         try
         {

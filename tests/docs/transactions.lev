@@ -57,7 +57,7 @@ class Shop
         }
         else if (adding.exception != null)
         {
-            print ("nothing added:", adding.exception.message)
+            print ("nothing added:", adding.exception.getMessage ())
         }
         else if (adding.error != null)
         {

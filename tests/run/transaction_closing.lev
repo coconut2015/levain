@@ -57,7 +57,7 @@ class Main
         }
         else if (opening.error != null)
         {
-            print (opening.error.message)
+            print (opening.error.getMessage ())
         }
     }
 

@@ -9,7 +9,7 @@ class Kinds
     static void make ()
     {
         const IndexError error = IndexError (message: "", file: "", line: 1)
-        print (error.message)
+        print (error.getMessage ())
     }
 
     static void raise ()
@@ -53,7 +53,7 @@ class Kinds
         catch (const IndexError error)
         {
             const IndexError other = error
-            print (other.line)
+            print (other.getLine ())
         }
         catch (const Error error)
         {

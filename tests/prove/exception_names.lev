@@ -12,7 +12,7 @@ class Main
 {
     /// For the prover both exceptions are equal, but they have different classes.
     static const bool isSame (const Exception first, const Exception second)
-        requires first.message == second.message
+        requires first.getMessage () == second.getMessage ()
     {
         const String name = first.getName ()
         const String other = second.getName ()

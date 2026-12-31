@@ -20,7 +20,7 @@ class Service
         }
         catch (const Error error)
         {
-            print ("request", request, "failed:", error.message)
+            print ("request", request, "failed:", error.getMessage ())
         }
     }
     // [catch end]

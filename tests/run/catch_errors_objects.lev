@@ -63,7 +63,7 @@ class Pool : Closeable
         }
         catch (const Error error)
         {
-            print ("in close:", error.message)
+            print ("in close:", error.getMessage ())
         }
         this.open = 0
     }
@@ -86,7 +86,7 @@ class Main
         }
         catch (const Error error)
         {
-            return Shape (name: copy (error.message), sizes: [7])
+            return Shape (name: copy (error.getMessage ()), sizes: [7])
         }
     }
 
@@ -113,7 +113,7 @@ class Main
             }
             catch (const Error error)
             {
-                print (i, error.message)
+                print (i, error.getMessage ())
             }
             sum += i
         }
@@ -129,7 +129,7 @@ class Main
         }
         catch (const Error error)
         {
-            print ("caught", error.message)
+            print ("caught", error.getMessage ())
         }
     }
 
@@ -144,7 +144,7 @@ class Main
         }
         catch (const Error error)
         {
-            print (error.message, values[0])
+            print (error.getMessage (), values[0])
         }
     }
 

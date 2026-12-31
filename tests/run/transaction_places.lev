@@ -55,7 +55,7 @@ class Main
             }
             if (t.error != null)
             {
-                print (t.error.getName (), t.error.message)
+                print (t.error.getName (), t.error.getMessage ())
             }
             print (total, all.length, all[0])
         }
@@ -126,7 +126,7 @@ class Main
             }
             if (second.exception != null)
             {
-                print (second.exception.message)
+                print (second.exception.getMessage ())
             }
         }
     }

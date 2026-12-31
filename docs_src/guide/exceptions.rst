@@ -17,7 +17,7 @@ throws it:
    :start-after: // [declare]
    :end-before: // [declare end]
 
-Each exception has a ``message``, for whoever does not know the class. What a program needs goes
+Each exception has a message, which ``getMessage ()`` returns, for whoever does not know the class. What a program needs goes
 into fields of its own. ``Exception`` itself cannot be made, since it would not say what happened.
 
 ``getName ()`` returns the full name of its class: the module and the path, as in an ``import``. It is the one of the real
@@ -206,7 +206,7 @@ catch errors, with the class ``Error`` of the module ``system``:
    :end-before: // [catch end]
    :dedent: 4
 
-Nothing is written then. The error has a ``message``, a ``file`` and a ``line``.
+Nothing is written then. ``getMessage ()``, ``getFile ()`` and ``getLine ()`` tell what was wrong, and where.
 Without a name, as in ``catch (const Error)``, it needs no memory. If the memory of the
 current context is used up, the message is only its first part, without the values. Of a text in a comparison that does
 not hold, it has at most the first 1000 bytes.

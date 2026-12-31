@@ -31,7 +31,7 @@ class Service
         }
         catch (const Error error)
         {
-            print ("a bug:", error.line, error.message)
+            print ("a bug:", error.getLine (), error.getMessage ())
             return "failed"
         }
     }
