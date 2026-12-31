@@ -6746,6 +6746,7 @@ namespace levain
                 std::size_t firstPart = std::exchange (m_firstPart, m_scopes.size ());
                 int loopDepth = std::exchange (m_loopDepth, 0);
                 int switchDepth = std::exchange (m_switchDepth, 0);
+                bool inFinally = std::exchange (m_inFinally, false); // a 'throw' stays in here
                 ++m_context;
                 checkBlock (body, annotations->next);
                 --m_context;
@@ -6753,6 +6754,7 @@ namespace levain
                 m_firstPart = firstPart;
                 m_loopDepth = loopDepth;
                 m_switchDepth = switchDepth;
+                m_inFinally = inFinally;
 
                 Node* attempted =
                     makeNode (node, NodeKind::Block, "{",

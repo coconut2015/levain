@@ -1,0 +1,36 @@
+import system:Exception
+import system:Transaction
+
+class LateException : Exception
+{
+}
+
+class Main
+{
+    static const int64 run ()
+    {
+        try
+        {
+            print ("block")
+        }
+        finally
+        {
+            const Transaction t
+            transaction (t)
+            {
+                return 1
+            }
+            complete
+            {
+            }
+            throw LateException (message: "after the transaction")
+        }
+        return 2
+    }
+
+    static void main ()
+    {
+        const int64 result = Main.run ()
+        print (result)
+    }
+}

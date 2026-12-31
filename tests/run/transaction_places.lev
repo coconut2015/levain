@@ -1,5 +1,10 @@
 import system:Error
+import system:Exception
 import system:Transaction
+
+class GivenUpException : Exception
+{
+}
 
 /// A template makes a transaction of its own for each type.
 template <T>
@@ -109,6 +114,19 @@ class Main
             if (t.isSuccessful ())
             {
                 print (text)
+            }
+            // giving up only ends the transaction, and not the 'finally' block
+            const Transaction second
+            transaction (second)
+            {
+                throw GivenUpException (message: "given up")
+            }
+            complete
+            {
+            }
+            if (second.exception != null)
+            {
+                print (second.exception.message)
             }
         }
     }

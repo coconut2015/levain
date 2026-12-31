@@ -1,0 +1,2 @@
+transaction_in_finally.lev:21:17: error: nothing leaves a 'transaction' halfway but an exception or an error; use 'throw' to give up
+transaction_in_finally.lev:26:13: error: a 'finally' block cannot let an exception escape
