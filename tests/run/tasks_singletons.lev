@@ -1,0 +1,86 @@
+import system:Task
+
+// two tasks make a singleton at the same time, and both use the memory of all singletons
+@singleton
+class Names
+{
+    const String first
+
+    static const Names& getInstance ()
+    {
+        return Names (first: String.concat ("a", "b"))
+    }
+}
+
+@singleton
+class Left
+{
+    const int64 size
+    const String[] names
+
+    static const Left& getInstance ()
+    {
+        return Left (size: Main.measure (3), names: Main.build ())
+    }
+}
+
+@singleton
+class Right
+{
+    const int64 size
+    const String[] names
+
+    static const Right& getInstance ()
+    {
+        return Right (size: Main.measure (4), names: Main.build ())
+    }
+}
+
+class Main
+{
+    static const int64 measure (const int64 n)
+    {
+        int64 total = 0
+        for (int64 i = 0; i < 500; i++)
+        {
+            @context
+            {
+                const int64[] values = array (50000, n)
+                total = int64.wrappingAdd (total, values[i])
+            }
+        }
+        return total
+    }
+
+    /// Each 'copy' is a text of its own, since others can count the one of the singleton.
+    static String[] build ()
+    {
+        String[] names = []
+        for (int64 i = 0; i < 20000; i++)
+        {
+            names.append (copy (Names.getInstance ().first))
+        }
+        return names
+    }
+
+    static const int64 left ()
+    {
+        return int64.wrappingAdd (Left.getInstance ().size, Left.getInstance ().names.length)
+    }
+
+    static const int64 right ()
+    {
+        return int64.wrappingAdd (Right.getInstance ().size, Right.getInstance ().names.length)
+    }
+
+    static void main ()
+    {
+        tasks
+        {
+            const Task<int64> left = start Main.left ()
+            const Task<int64> right = start Main.right ()
+            print (left.get (), right.get ())
+        }
+        print (Names.getInstance ().first)
+    }
+}

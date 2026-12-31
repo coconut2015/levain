@@ -15,8 +15,6 @@
  */
 #include "facts.hpp"
 
-#include "facts.hpp"
-
 namespace levain
 {
     namespace
@@ -76,7 +74,7 @@ namespace levain
                     }
                     else if (function->facts.counted.count (singleton) != 0)
                     {
-                        report (call, name + " keeps a part of " + what +
+                        report (call, name + " can count one more name for a part of " + what +
                                           ", so it cannot be a task; let it keep a 'copy'");
                     }
                 }
@@ -103,9 +101,9 @@ namespace levain
                                    ? "'" + function->name + "' gets or frees memory of " + name +
                                          ", which belongs to whoever starts the task; let it return "
                                          "something new"
-                                   : "'" + function->name + "' keeps a part of " + name +
-                                         ", which others can use at the same time; give the task a "
-                                         "'copy', or let it keep one");
+                                   : "'" + function->name + "' can count one more name for a part of " +
+                                         name + ", which others can use at the same time; give the "
+                                                "task a 'copy', or let it keep one");
             }
 
             /** Whether nobody else has a new value, or any text or array in it. */

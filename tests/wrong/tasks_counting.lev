@@ -1,0 +1,54 @@
+import system:Task
+
+// an iterator and a 'virtual' function count one more name for what a task was given
+class Shape
+{
+    const String name
+
+    virtual const int64 getArea () const = 0
+        never throws
+}
+
+class Square : Shape
+{
+    const int64 width
+
+    override const int64 getArea () const
+    {
+        return int64.wrappingMul (this.width, this.width)
+    }
+}
+
+class Main
+{
+    static const int64 countVowels (const String text)
+    {
+        int64 count = 0
+        for (const char c in text.chars ())
+        {
+            if (c == 'a')
+            {
+                ++count
+            }
+        }
+        return count
+    }
+
+    static const int64 getArea (const Shape shape)
+    {
+        return shape.getArea ()
+    }
+
+    static void main ()
+    {
+        const String text = String.concat ("banana", " and")
+        const Shape shape = Square (name: "small", width: 2)
+        tasks
+        {
+            const Task<int64> first = start Main.countVowels (text)
+            const Task<int64> second = start Main.getArea (shape)
+            const Task<int64> third = start Main.countVowels (copy (text))
+            print (first.get (), second.get (), third.get ())
+        }
+    }
+}

@@ -516,7 +516,7 @@ namespace lv
     {
     public:
         explicit ContextScope (std::size_t limit)
-            : context (current (), true)
+            : context (current (), !current ().isShared) // other threads use its arena too
             , m_outer (currentPointer ())
         {
             context.setFootprintLimit (limit);
@@ -783,6 +783,13 @@ namespace lv
         isIn (const Context& context) const
         {
             return !m_isCounted || headerOf (m_data)->context == &context;
+        }
+
+        /** Whether it has a counter, as all but literals. */
+        bool
+        isCounted () const
+        {
+            return m_isCounted;
         }
 
         friend bool
@@ -1924,10 +1931,12 @@ namespace lv
     template <class T>
     std::optional<T> copy (Context& context, const std::optional<T>& value);
 
+    /** In a context that several threads use, one more name would change a counter of others. */
     inline Str
     copy (Context& context, const Str& text)
     {
-        return text.isIn (context) ? text : join (context, text, Str (), 0);
+        const bool canCount = text.isIn (context) && !(text.isCounted () && context.isShared);
+        return canCount ? text : join (context, text, Str (), 0);
     }
 
     template <class T>

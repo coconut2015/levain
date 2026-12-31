@@ -45,6 +45,8 @@ results:
      :dedent: 4
 
   Whoever starts the task can also give it a copy, as in ``start Main.sort (copy (names))``.
+- **It cannot loop over the** ``chars ()`` **of a lent text**, over a lent object with an :doc:`iterator <iterators>`, or call a
+  ``virtual`` function of a lent object, since these can count one more name too. Give the task a copy for that.
 - **It cannot make a lent array longer, or replace a text in a lent object.** Its elements and numbers can change. For
   all else, return something new.
 

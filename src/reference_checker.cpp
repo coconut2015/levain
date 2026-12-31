@@ -156,6 +156,20 @@ namespace levain
                 bool isLeft;       // it is over then
             };
 
+            /** A loop or a 'switch' around a piece of code. */
+            struct Target
+            {
+                int number;
+                bool isLoop;
+            };
+
+            /** A 'break' or a 'continue', and what it is for. */
+            struct Exit
+            {
+                int position;
+                int target;
+            };
+
             /** A 'tasks' block around a piece of code. */
             struct Group
             {
@@ -172,6 +186,9 @@ namespace levain
             std::vector<Task> m_tasks;
             std::vector<Group> m_groups;
             std::vector<Jump> m_jumps;
+            std::vector<Target> m_openTargets;
+            std::vector<Exit> m_exits;
+            int m_targets = 0; // how many there were so far
             std::set<std::tuple<const SyntaxTree*, int, int>> m_reported;
             std::vector<Event> m_events;
             std::vector<Loop> m_loops;
@@ -551,6 +568,14 @@ namespace levain
                 const bool isForSwitch = node->kind == NodeKind::Break &&
                                          !m_openSwitches.empty () &&
                                          m_openSwitches.back () == m_openLoops.size ();
+                for (std::size_t i = m_openTargets.size (); i-- > 0;)
+                {
+                    if (node->kind == NodeKind::Break || m_openTargets[i].isLoop)
+                    {
+                        m_exits.push_back (Exit{++m_position, m_openTargets[i].number});
+                        break;
+                    }
+                }
                 if (!m_openLoops.empty ())
                 {
                     m_jumps.push_back (Jump{++m_position, m_openLoops.size (), m_openLoops.back (),
@@ -581,15 +606,20 @@ namespace levain
             {
                 std::size_t number = m_loops.size ();
                 std::size_t region = openRegion ();
+                const int target = ++m_targets;
+                const int begin = ++m_position;
                 m_openLoops.push_back (number);
-                m_loops.push_back (Loop{++m_position, 0});
+                m_openTargets.push_back (Target{target, true});
+                m_loops.push_back (Loop{begin, 0});
                 for (const Node* node = first; node != nullptr; node = node->next)
                 {
                     visit (node);
                 }
                 m_loops[number].end = ++m_position;
                 m_openLoops.pop_back ();
+                m_openTargets.pop_back ();
                 closeRegion (region);
+                passEnds (begin, target, region, m_branches);
             }
 
             std::size_t
@@ -666,8 +696,59 @@ namespace levain
             }
 
             /**
+             * After a piece of code that does not have to run: a task that was started in it has
+             * ended if it always does so there. But a 'break' or a 'continue' can go around that
+             * and still come here. The region is the one of the code itself.
+             */
+            void
+            passEnds (int begin, int target, std::size_t region, const Branches& branches)
+            {
+                std::vector<std::size_t> regions = m_openRegions;
+                regions.push_back (region);
+                for (Task& task : m_tasks)
+                {
+                    const bool isEnded =
+                        task.position > begin &&
+                        std::any_of (task.ends.begin (), task.ends.end (),
+                                     [&] (const End& end)
+                                     {
+                                         return end.regions == regions &&
+                                                end.branches == branches &&
+                                                !hasExit (target, task.position, end.position);
+                                     });
+                    if (isEnded)
+                    {
+                        addEnd (task, m_function->node);
+                    }
+                }
+            }
+
+            bool
+            hasExit (int target, int from, int to) const
+            {
+                return std::any_of (m_exits.begin (), m_exits.end (),
+                                    [&] (const Exit& exit)
+                                    {
+                                        return exit.target == target && exit.position > from &&
+                                               exit.position < to;
+                                    });
+            }
+
+            /** Which part of a node a task was started in, or -1. */
+            int
+            findPart (const Task& task, const Node* node) const
+            {
+                const std::size_t depth = m_branches.size ();
+                const bool isInside = task.branches.size () > depth &&
+                                      startsWith (task.branches, m_branches) &&
+                                      task.branches[depth].first == node;
+                return isInside ? task.branches[depth].second : -1;
+            }
+
+            /**
              * After two ways of which the program takes one: a task has ended if it has in both, or
-             * if the other one never comes here. The ways are the parts 0 and 1 of a node.
+             * if the other one never comes here or does not start it. The ways are the parts 0 and
+             * 1 of a node.
              */
             void
             joinWays (const Node* node, bool isFirstLeft, bool isSecondLeft)
@@ -676,6 +757,11 @@ namespace levain
                 {
                     bool hasEnded[2] = {isFirstLeft, isSecondLeft};
                     bool isNew = false;
+                    const int part = findPart (task, node);
+                    if (part != -1)
+                    {
+                        hasEnded[1 - part] = true;
+                    }
                     for (const End& end : task.ends)
                     {
                         if (end.branches.size () == m_branches.size () + 1 &&
@@ -712,6 +798,25 @@ namespace levain
                     if (std::any_of (
                             task.ends.begin (), task.ends.end (), [&] (const End& end)
                             { return end.regions == regions && end.branches == m_branches; }))
+                    {
+                        addEnd (task, node);
+                    }
+                }
+            }
+
+            /** The same after a 'catch' for the tasks that it has started. */
+            void
+            passCatches (const Node* node)
+            {
+                for (Task& task : m_tasks)
+                {
+                    const int part = findPart (task, node);
+                    Branches branches = m_branches;
+                    branches.emplace_back (node, part);
+                    if (part != -1 &&
+                        std::any_of (
+                            task.ends.begin (), task.ends.end (), [&] (const End& end)
+                            { return end.regions == m_openRegions && end.branches == branches; }))
                     {
                         addEnd (task, node);
                     }
@@ -806,19 +911,22 @@ namespace levain
                 {
                     return false;
                 }
-                if (event.position < task.position || areApart (event.branches, task.branches))
+                // the one of the round before is another task, also after the 'get ()' of this
+                // round
+                const bool isEarlier =
+                    task.round != 0 && event.position >= task.round &&
+                    event.position <= m_loops[task.loop].end &&
+                    (task.isRepeated ||
+                     std::none_of (task.ends.begin (), task.ends.end (),
+                                   [&] (const End& end)
+                                   {
+                                       return startsWith (task.branches, end.branches) &&
+                                              end.regions == task.regions && !canSkip (task, end);
+                                   }));
+                if (isEarlier || event.position < task.position ||
+                    areApart (event.branches, task.branches))
                 {
-                    // it can be the one of the round before
-                    return task.round != 0 && event.position >= task.round &&
-                           event.position <= m_loops[task.loop].end &&
-                           (task.isRepeated ||
-                            std::none_of (task.ends.begin (), task.ends.end (),
-                                          [&] (const End& end)
-                                          {
-                                              return startsWith (task.branches, end.branches) &&
-                                                     end.regions == task.regions &&
-                                                     !canSkip (task, end);
-                                          }));
+                    return isEarlier;
                 }
                 for (const End& end : task.ends)
                 {
@@ -904,6 +1012,10 @@ namespace levain
             {
                 visit (node->firstChild);
                 m_openSwitches.push_back (m_openLoops.size ());
+                const int target = ++m_targets;
+                const int begin = ++m_position;
+                m_openTargets.push_back (Target{target, false});
+                std::vector<std::pair<std::size_t, int>> parts;
                 int number = 0;
                 for (const Node* part = node->firstChild->next; part != nullptr; part = part->next)
                 {
@@ -913,9 +1025,17 @@ namespace levain
                     visit (part->lastChild);
                     closeRegion (region);
                     m_branches.pop_back ();
+                    parts.emplace_back (region, number);
                     number += leavesCase (part->lastChild);
                 }
                 m_openSwitches.pop_back ();
+                m_openTargets.pop_back ();
+                for (const auto& [region, part] : parts)
+                {
+                    Branches branches = m_branches;
+                    branches.emplace_back (node, part);
+                    passEnds (begin, target, region, branches);
+                }
             }
 
             /** What refers to an object that goes to another owner refers to the old place. */
@@ -984,6 +1104,7 @@ namespace levain
                 m_openTries.pop_back ();
                 m_writtenTries -= hasTasks ? 0 : 1;
                 passTry (node, body);
+                passCatches (node);
                 if (hasTasks)
                 {
                     ++m_position;

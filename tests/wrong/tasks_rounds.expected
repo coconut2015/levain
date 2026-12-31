@@ -1,0 +1,7 @@
+tasks_rounds.lev:32:26: error: 'item.value' cannot change here, since the task 'task' uses it until its end
+tasks_rounds.lev:49:21: error: 'items' cannot change here, since the task 'task' uses it until its end
+tasks_rounds.lev:68:22: error: 'item.value' cannot change here, since the task 'task' uses it until its end
+tasks_rounds.lev:87:20: error: 'item.value' cannot be used here, since the task 'task' can change it until its end
+tasks_rounds.lev:109:20: error: 'item.value' cannot be used here, since the task 'task' can change it until its end
+tasks_rounds.lev:131:20: error: 'item.value' cannot be used here, since the task 'task' can change it until its end
+tasks_rounds.lev:148:20: error: 'item.value' cannot be used here, since the task 'task' can change it until its end
