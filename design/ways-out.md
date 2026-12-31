@@ -19,7 +19,8 @@ https://github.com/coconut2015/levain/pull/52.
 - The invariants of a class hold after a return and after an exception. After an error, or when a task is stopped, an
   object whose invariant does not hold is **broken**, and each later call of its functions is an error. Only `close ()`
   and `isClosed ()` can still be called, see [below](#closing-a-broken-object). `close ()` then neither expects the
-  invariant nor promises it, so the object is as broken as before and nobody learns anything from its return.
+  invariant nor promises it, and nobody learns anything from its return. If the invariants hold at its end, the object
+  is whole again.
 - A `finally` or `close ()` runs on all four, and can itself end with an error. That error takes the place of whatever
   was on its way, also when a task is stopped: the task then ends with an error, as in [threads.md](threads.md).
 - Whoever changes the prover, or leaves out a check because of a proof, has to look at all four.

@@ -1,3 +1,2 @@
 closed_in_change.lev:32: error: this does not hold: invariant this.count >= 0
-closed_in_change.lev:34: error: an error has left this object in the middle of a change: Pair
 exit code 1

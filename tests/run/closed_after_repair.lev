@@ -1,7 +1,7 @@
 import system:Closeable
 import system:Error
 
-// 'close' repairs the object, and then 'isClosed' can use its other functions again
+// 'close' repairs the object, and then 'isClosed' can use its other functions again, also at the end of 'close'
 class Files : Closeable
 {
     int64[] ids
@@ -37,12 +37,57 @@ class Files : Closeable
     }
 }
 
+class Folders : Closeable
+{
+    int64[] ids
+    int64 count
+
+    invariant this.count == this.ids.length
+
+    void open (const int64 id)
+    {
+        this.count++
+        this.ids.append (100 / id)
+    }
+
+    const int64 getCount () const
+    {
+        return this.count
+    }
+
+    const bool isClosed () const
+    {
+        return this.getCount () == 0
+    }
+
+    void close ()
+    {
+        print ("closing folders", this.count, "and", this.ids.length)
+        this.ids.clear ()
+        this.count = 0
+    }
+}
+
 class Main
 {
     static void use (const int64 id)
     {
         Files files = Files (ids: [], count: 0)
         files.open (id)
+    }
+
+    static void useFolders (const int64 id)
+    {
+        Folders folders = Folders (ids: [], count: 0)
+        try
+        {
+            folders.open (id)
+        }
+        finally
+        {
+            folders.close ()
+            print ("it can be used again:", folders.getCount ())
+        }
     }
 
     static void main ()
@@ -52,6 +97,14 @@ class Main
             try
             {
                 Main.use (1 - i)
+            }
+            catch (const Error error)
+            {
+                print (error.message)
+            }
+            try
+            {
+                Main.useFolders (1 - i)
             }
             catch (const Error error)
             {

@@ -1165,8 +1165,10 @@ namespace levain
                     function->exceptions.empty ()
                         ? ""
                         : checkInvariants (function->owner, function->node->keepsInvariantIfThrown);
+                // the object can be whole again at the end, also if it was broken before
+                bool canMend = isClosing (function) && knowsAllInvariants (function->owner);
                 if (!canBreakInvariant (function) ||
-                    (atEnd.empty () && ifThrown.empty () && isWithoutError (function)))
+                    (!canMend && atEnd.empty () && ifThrown.empty () && isWithoutError (function)))
                 {
                     emitBody (function, first);
                     return;
@@ -1175,12 +1177,17 @@ namespace levain
                 std::string closing =
                     function->isReference ? "" : closeOf (function->type, "result");
                 closing = closing.empty () ? "" : ", [&] (auto& result) { " + closing + " }";
-                line ("return lv::keep (v_this, [&] () -> " + typeOf (function));
+                std::string check = "[&] { " + checkInvariants (function->owner, false) + "; }";
+                line (std::string (canMend ? "" : "return ") + "lv::keep (v_this, [&] () -> " +
+                      typeOf (function));
                 open ();
                 emitBody (function, first);
                 close (", [&] { " + atEnd + (atEnd.empty () ? "" : "; ") + "}, [&] { " + ifThrown +
-                       (ifThrown.empty () ? "" : "; ") + "}, [&] { " +
-                       checkInvariants (function->owner, false) + "; }" + closing + ");");
+                       (ifThrown.empty () ? "" : "; ") + "}, " + check + closing + ");");
+                if (canMend)
+                {
+                    line ("lv::mend (v_this, " + check + ");");
+                }
             }
 
             /** The body of a function, with what it has to ensure around it. */

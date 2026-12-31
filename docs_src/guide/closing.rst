@@ -26,7 +26,8 @@ of a class with the interface ``Closeable`` of the module ``system``:
 - It does so whatever happens: after an exception, an error, a ``return``, a ``break`` or a ``continue``.
 - ``close ()`` and ``isClosed ()`` also run if an error has left the object in the middle of a change. So they know nothing
   from its :ref:`invariants <class-invariants>`. If they call another function of the object, that is an error then. A
-  contract of ``isClosed ()`` can only use the fields.
+  contract of ``isClosed ()`` can only use the fields. If the invariants hold again at the end of ``close ()``, the object is
+  as good as any other.
 - ``close ()`` can also be called by hand. It is called at the end all the same, so it does nothing if the object is closed
   already. An object that was opened again is closed again.
 - It cannot throw, since nobody could catch the exception. What can throw comes before, as in ``try file.flush ()``.
