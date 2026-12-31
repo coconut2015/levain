@@ -187,7 +187,8 @@ namespace levain
         {
             count += tree->getModule () != SYSTEM_MODULE ? 1 : 0;
         }
-        return count == 1 ? "line " + line : node->tree->getPath () + ":" + line;
+        bool isClear = count == 1 && node->tree->getModule () != SYSTEM_MODULE;
+        return isClear ? "line " + line : node->tree->getPath () + ":" + line;
     }
 
     std::string
@@ -756,6 +757,14 @@ namespace levain
             {"OutOfMemoryError", OUT_OF_MEMORY_ERROR}};
         auto found = kinds.find (std::string (symbol->node->lexeme.text));
         return found == kinds.end () ? unsigned (ALL_ERRORS) : found->second;
+    }
+
+    ErrorKind
+    getErrorKind (const Node* condition)
+    {
+        return condition->error != nullptr         ? ErrorKind (getErrorKinds (condition->error))
+               : condition->kind == NodeKind::Call ? CHECK_ERROR
+                                                   : CONTRACT_ERROR;
     }
 
     bool

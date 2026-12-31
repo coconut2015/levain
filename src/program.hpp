@@ -164,6 +164,9 @@ namespace levain
     /** The kinds that a class for errors stands for: all for 'Error', and else one. */
     unsigned getErrorKinds (const Symbol* symbol);
 
+    /** The kind of error of a contract, or of a call of 'check', if it does not hold. */
+    ErrorKind getErrorKind (const Node* condition);
+
     /** What a caller has to know about a function besides its contract. */
     struct Facts
     {

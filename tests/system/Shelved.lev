@@ -1,0 +1,9 @@
+import system:IndexError
+
+/// Only for the tests: whoever has this interface gets the kind with the condition.
+public interface Shelved
+{
+    const int64 find (const int64 index) const
+        requires (errors IndexError) index >= 0 and index < 10
+        never throws
+}

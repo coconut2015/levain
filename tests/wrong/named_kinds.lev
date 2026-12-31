@@ -1,0 +1,31 @@
+import system:CheckError
+import system:Exception
+import system:IndexError
+
+class SomeException : Exception
+{
+}
+
+class Main
+{
+    static void a (const int64 n)
+        requires (errors IndexError) n > 0
+    {
+        check (n > 1, errors: IndexError)
+        check (n > 1, errors: CheckError)
+        check (n > 1, errors: SomeException)
+        check (n > 1, kind: IndexError)
+        check (n > 1, errors: 3)
+    }
+
+    static void b (const int64 n)
+        requires (errors CheckError) n > 0
+    {
+    }
+
+    static void main ()
+    {
+        Main.a (n: IndexError)
+        Main.a (2)
+    }
+}

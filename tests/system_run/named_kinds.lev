@@ -1,0 +1,103 @@
+import system:ArithmeticError
+import system:ContractError
+import system:Error
+import system:IndexError
+import system:Shelf
+import system:Shelved
+
+class Own : Shelved
+{
+    const int64 find (const int64 index) const
+    {
+        return index * 2
+    }
+}
+
+/// The same, if nobody knows the class by its interface.
+@implements (Shelved)
+class Other
+{
+    const int64 find (const int64 index) const
+    {
+        return index * 3
+    }
+}
+
+class NamedKinds
+{
+    static const int64 findIn (const Shelved shelved, const int64 index)
+    {
+        return shelved.find (index)
+    }
+
+    static void show (const int64 step)
+    {
+        const Own own = Own ()
+        const String[] texts = ["a", "b"]
+        try
+        {
+            Shelf shelf = Shelf (values: [1, 2, 3], count: 4)
+            if (step == 0)
+            {
+                print (shelf.get (3))
+            }
+            else if (step == 1)
+            {
+                print (shelf.get (1))
+            }
+            else if (step == 2)
+            {
+                shelf.take (5)
+            }
+            else if (step == 3)
+            {
+                print (shelf.divide (number: 1, by: 0))
+            }
+            else if (step == 4)
+            {
+                print (shelf.divide (number: 30, by: 2))
+            }
+            else if (step == 5)
+            {
+                print (Shelf.choose (texts, 2))
+            }
+            else if (step == 6)
+            {
+                print (Other ().find (10))
+            }
+            else if (step == 7)
+            {
+                print (NamedKinds.findIn (own, 11))
+            }
+            else
+            {
+                shelf.take (4)
+                print (shelf.get (2), Shelf.choose (texts, 1), Other ().find (4), NamedKinds.findIn (own, 9))
+            }
+        }
+        catch (const IndexError error)
+        {
+            print (step, "index", error.message)
+        }
+        catch (const ArithmeticError error)
+        {
+            print (step, "arithmetic", error.message)
+        }
+        catch (const ContractError error)
+        {
+            print (step, "contract", error.message)
+        }
+        catch (const Error error)
+        {
+            print (step, "another", error.message)
+        }
+    }
+
+    static void main ()
+    {
+        for (int64 step = 0; step < 9; step++)
+        {
+            NamedKinds.show (step)
+        }
+    }
+}

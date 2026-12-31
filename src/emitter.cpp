@@ -1316,6 +1316,16 @@ namespace levain
                 }
             }
 
+            /** The function that makes the error if a condition does not hold. */
+            static std::string
+            getCheck (const Node* node)
+            {
+                std::string error = node->error != nullptr ? getErrorClass (node->error)
+                                    : getErrorKind (node) == CHECK_ERROR ? "lv::CheckError"
+                                                                         : "lv::ContractError";
+                return "lv::check<" + error + ">";
+            }
+
             void
             writeCheck (const Node* node)
             {
@@ -1323,8 +1333,8 @@ namespace levain
                 // what a contract evaluates is not what the program does
                 const Symbol* covered = m_covered;
                 m_covered = nullptr;
-                line ("lv::check<lv::ContractError> (" + value (node->firstChild) + ", " +
-                      lineOf (node) + ", " + quote (m_program.getSourceLine (node)) + ");");
+                line (getCheck (node) + " (" + value (node->firstChild) + ", " + lineOf (node) +
+                      ", " + quote (m_program.getSourceLine (node)) + ");");
                 m_covered = covered;
             }
 
@@ -2702,7 +2712,7 @@ namespace levain
                 if (condition->kind != NodeKind::Compare || !canPrint (condition->firstChild) ||
                     !canPrint (condition->lastChild))
                 {
-                    return "lv::check<lv::CheckError> (" + value (condition) + ", " + place;
+                    return getCheck (node) + " (" + value (condition) + ", " + place;
                 }
                 const Node* left = condition->firstChild;
                 const Node* right = condition->lastChild;
@@ -2710,7 +2720,7 @@ namespace levain
                     {{left, value (left)}, {right, value (right)}},
                     [&] (const std::vector<std::string>& texts)
                     {
-                        return "lv::check<lv::CheckError> (" + texts[0] + " " +
+                        return getCheck (node) + " (" + texts[0] + " " +
                                std::string (condition->lexeme.text) + " " + texts[1] + ", " +
                                join (texts) + ", " + place;
                     },

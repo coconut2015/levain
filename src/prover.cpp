@@ -3934,7 +3934,7 @@ namespace levain
                         return INDEX_ERROR;
                     case NodeKind::Call:
                         return changesSeveralElements (node)     ? CONTRACT_ERROR
-                               : isBuiltin (node, "check")       ? CHECK_ERROR
+                               : isBuiltin (node, "check")       ? getErrorKind (node)
                                : isBuiltin (node, "convert")     ? ARITHMETIC_ERROR
                                : isBuiltin (node, "characterAt") ? INDEX_ERROR | CONTRACT_ERROR
                                                                  : INDEX_ERROR;
@@ -3981,14 +3981,14 @@ namespace levain
                     return m_program.getPlace (node) + ", " + describeInvariant (*unproved);
                 }
                 const Symbol* called = getCalled (node);
-                if (hasContracts && called != nullptr && node->kind == NodeKind::Call &&
-                    !node->keepsRequired)
+                if (called != nullptr && node->kind == NodeKind::Call && !node->keepsRequired)
                 {
                     for (const Node* contract : getContracts (called))
                     {
                         // one that was never asked about cannot be reached
                         Required required (node, contract);
-                        if (m_unprovedRequired.count (required) != 0)
+                        if ((getErrorKind (contract) & kinds) != 0 &&
+                            m_unprovedRequired.count (required) != 0)
                         {
                             return m_program.getPlace (node) + ", " + describe (required);
                         }

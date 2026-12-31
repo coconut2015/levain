@@ -1,0 +1,8 @@
+named_kinds.lev:12:26: error: only the module 'system' names the kind of an error, so that it always means the same
+named_kinds.lev:14:31: error: only the module 'system' names the kind of an error, so that it always means the same
+named_kinds.lev:15:31: error: only 'IndexError' and 'ArithmeticError' can be named; the others say who found the mistake
+named_kinds.lev:16:31: error: 'SomeException' is not an error
+named_kinds.lev:17:23: error: write 'errors' in front of the kind of an error
+named_kinds.lev:18:9: error: 'check' takes one argument, without a name
+named_kinds.lev:22:26: error: only 'IndexError' and 'ArithmeticError' can be named; the others say who found the mistake
+named_kinds.lev:28:20: error: 'IndexError' is a type, and not a value

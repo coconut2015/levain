@@ -1,0 +1,95 @@
+import system:ArithmeticError
+import system:ContractError
+import system:IndexError
+import system:Shelf
+
+class NamedKinds
+{
+    /// Right: all that can go wrong is caught.
+    static void index (const int64 index)
+        requires index != 1
+        never errors
+    {
+        const Shelf shelf = Shelf (values: [1, 2, 3], count: 4)
+        try
+        {
+            print (shelf.get (index))
+        }
+        catch (const IndexError)
+        {
+            print ("no")
+        }
+    }
+
+    /// Wrong: this 'requires' makes an error of another kind than the one that is caught.
+    static void indexAsContract (const int64 index)
+        requires index != 1
+        never errors
+    {
+        const Shelf shelf = Shelf (values: [1, 2, 3], count: 4)
+        try
+        {
+            print (shelf.get (index))
+        }
+        catch (const ContractError)
+        {
+            print ("no")
+        }
+    }
+
+    /// Wrong: the other 'requires' is still a contract.
+    static void contractAsIndex (const int64 index)
+        never errors
+    {
+        const Shelf shelf = Shelf (values: [1, 2, 3], count: 4)
+        try
+        {
+            print (shelf.get (index))
+        }
+        catch (const IndexError)
+        {
+            print ("no")
+        }
+    }
+
+    /// Right: the 'check' in it has this kind.
+    static void take (const int64 number)
+        requires number >= 0
+        never errors
+    {
+        try
+        {
+            Shelf shelf = Shelf (values: [1, 2, 3], count: 4)
+            shelf.take (number)
+        }
+        catch (const ArithmeticError)
+        {
+            print ("no")
+        }
+    }
+
+    /// Wrong: and not this one.
+    static void takeAsIndex (const int64 number)
+        requires number >= 0
+        never errors
+    {
+        try
+        {
+            Shelf shelf = Shelf (values: [1, 2, 3], count: 4)
+            shelf.take (number)
+        }
+        catch (const IndexError)
+        {
+            print ("no")
+        }
+    }
+
+    static void main ()
+    {
+        NamedKinds.index (3)
+        NamedKinds.indexAsContract (3)
+        NamedKinds.contractAsIndex (3)
+        NamedKinds.take (3)
+        NamedKinds.takeAsIndex (3)
+    }
+}
