@@ -81,9 +81,12 @@ this.config = newConfig
 
 The last line is only reached after a success, so nobody has to ask.
 
-**A task that is stopped** is not a failure. It also goes on through a `transaction` with a name, since stopping cannot be caught. If a
-`close ()` fails on that way, its error takes the place of the stop, as in [ways-out.md](ways-out.md), and goes on in the same way: no `transaction` that the
-stop would have left keeps the task going.
+**A task that is stopped** ([threads.md](threads.md)) is neither a success nor a failure, and goes on through each `transaction`, also one with a name:
+
+- No variable is set, and the `Transaction` neither. So what runs on that way, such as a `finally` around the block, cannot use them.
+- **An error on that way takes the place of the stop, and ends the task**, as in [ways-out.md](ways-out.md). It can come from a `close ()`, from a `finally`, or
+  from one after another. No `transaction` that the stop would have left keeps the task going. So the runtime has to remember that the task is being
+  stopped, also when an error has taken over, and `never errors` counts such an error as one that leaves the function.
 
 ## The first part
 
@@ -145,8 +148,8 @@ Each variable can be set once.
   transaction without a name. In a `catch` around that one, using it is a mistake.
 - **It can only be set where it has none for certain.** So a transaction in a loop cannot set one that is declared outside of the loop, since
   the second round would set it again. In the loop, it is declared there.
-- **A `Transaction` has a value wherever its block has ended**, after a success and after a failure. It has none where the block was not reached: if something
-  before it in the same `try` failed, a `finally` cannot ask it. Both rules above hold for it too, also for passing it on.
+- **A `Transaction` has a value wherever the program goes on after its block**, after a success and after a failure. In a `finally` or a `close ()` around the block it has
+  none for certain, since something before the block can have failed, or the task was stopped. Both rules above hold for it too, also for passing it on.
 - In C++ it is empty memory. The object begins when it is set, and only then it is freed and closed at the end.
 
 A variable that has a value already can be set too. After a failure it still has the one from right before `complete`. For an array that is the
@@ -166,6 +169,9 @@ If a value in step 2 cannot be made, all is closed in the usual order, the last 
 
 If a `close ()` in step 3 fails, the transaction has failed and no variable is set. The rest is still closed in the usual order, and after that what was to be
 handed over, also the last one declared first. Nothing refers to those any more, so they can wait. Each object is closed once, and the last error goes on, as today.
+
+**A stop before step 4 does the same as a failure**, also while a `close ()` in step 3 waits: the copies are freed, and all that is still open is closed once, also what was
+to be handed over. From step 4 on, nothing waits.
 
 **After step 4 the transaction is done, and stays done.** If something fails after it, the variables keep their new values.
 
