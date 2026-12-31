@@ -1,0 +1,7 @@
+transaction_blocks.lev:25:16: error: 't' has no value here, since its 'transaction' has not ended for certain
+transaction_blocks.lev:47:16: error: 't' has no value here, since its 'transaction' has not ended for certain
+transaction_blocks.lev:70:16: error: 't' has no value here, since its 'transaction' has not ended for certain
+transaction_blocks.lev:91:20: error: 't' has no value here, since its 'transaction' has not ended for certain
+transaction_blocks.lev:102:30: error: each round of the loop would set 't', so declare it in the loop
+transaction_blocks.lev:112:16: error: 't' has no value here, since its 'transaction' has not ended for certain
+transaction_blocks.lev:133:16: error: 'text' only has a value where 't.isSuccessful ()' is known to hold

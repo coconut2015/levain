@@ -151,7 +151,8 @@ Each variable can be set once.
 `const Config newConfig` without a `=` is new. Only a `complete` can set such a variable, and only the block itself a `Transaction`.
 
 - **It can only be used where it has a value for certain**, on each way there: where
-  `isSuccessful ()` is known.
+  `isSuccessful ()` is known. That goes on after a block that always runs, and after an `if` or a `try` whose other ways all leave.
+  After a `switch` it is not known, which can come later.
 - **It can only be set where it has none for certain.** So a transaction in a loop cannot set one that is declared outside of the loop, since
   the second round would set it again. In the loop, it is declared there.
 - **A `Transaction` has a value wherever the program goes on after its block**, after a success and after a failure. In a `finally` or a `close ()` around the block it has

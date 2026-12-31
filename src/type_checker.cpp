@@ -211,6 +211,8 @@ namespace levain
             std::set<const Symbol*> m_sharing; // the locals that share an object with another name
             std::vector<Scope> m_scopes;
             std::set<Symbol*> m_present; // optional variables that are known to have a value
+            /** The variables of transactions that have a value where the last block has ended. */
+            std::set<Symbol*> m_carried;
             std::map<Symbol*, int> m_classState;
             std::vector<Loop> m_loops;
             /** Variables that can change and whose elements are returned, and where. */
@@ -4745,7 +4747,16 @@ namespace levain
                         node->symbol->isOwner)
                     {
                         ends = checkRest (block, node);
+                        m_present.insert (m_carried.begin (), m_carried.end ());
                         break;
+                    }
+                }
+                m_carried.clear ();
+                for (Symbol* symbol : m_present)
+                {
+                    if (!ends && isLater (symbol))
+                    {
+                        m_carried.insert (symbol); // it never loses its value again
                     }
                 }
                 m_present = present;
@@ -5986,6 +5997,7 @@ namespace levain
                 std::set<Symbol*> present = m_present;
                 addPresent (condition, true);
                 bool bodyEnds = checkBlock (body, body->firstChild);
+                std::set<Symbol*> carried = m_carried;
                 m_present = present;
 
                 addPresent (condition, false);
@@ -5995,6 +6007,10 @@ namespace levain
                     otherwiseEnds = otherwise->kind == NodeKind::If
                                         ? checkIf (otherwise)
                                         : checkBlock (otherwise, otherwise->firstChild);
+                    if (otherwise->kind != NodeKind::If)
+                    {
+                        m_present.insert (m_carried.begin (), m_carried.end ());
+                    }
                 }
                 // after "if x == none { return }", x is present
                 if (!bodyEnds)
@@ -6003,6 +6019,7 @@ namespace levain
                 }
                 if (otherwiseEnds && !bodyEnds)
                 {
+                    m_present.insert (carried.begin (), carried.end ());
                     addPresent (condition, true);
                 }
                 return bodyEnds && otherwiseEnds;
@@ -6850,6 +6867,7 @@ namespace levain
                     }
                 }
                 bool ends = checkBlock (body, body->firstChild);
+                std::set<Symbol*> carried = m_carried;
                 m_catching = catching;
                 for (Node* child = body->next; child != nullptr; child = child->next)
                 {
@@ -6912,9 +6930,14 @@ namespace levain
                     Node* handler = exception->next;
                     child->alwaysLeaves = checkBlock (handler, handler->firstChild);
                     ends = child->alwaysLeaves && ends;
+                    if (!child->alwaysLeaves)
+                    {
+                        carried.clear (); // the block can have stopped before that
+                    }
                     m_caught.pop_back ();
                     m_scopes.pop_back ();
                 }
+                m_present.insert (carried.begin (), carried.end ());
                 return ends;
             }
 
@@ -6931,6 +6954,7 @@ namespace levain
                 m_context += hasContext;
                 bool ends = checkBlock (node, annotations->next);
                 m_context -= hasContext;
+                m_present.insert (m_carried.begin (), m_carried.end ());
                 return ends;
             }
 

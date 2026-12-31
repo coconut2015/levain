@@ -1,0 +1,145 @@
+import system:Error
+import system:Transaction
+
+class Main
+{
+    static void branch (const int64 number)
+    {
+        const String text
+        const Transaction t
+        if (number > 5)
+        {
+            print (1)
+        }
+        else
+        {
+            transaction (t)
+            {
+                const String made = String.concat ("a", "b")
+            }
+            complete
+            {
+                text = promote (made)
+            }
+        }
+        print (t.isSuccessful () ? text : "")
+    }
+
+    static void other (const int64 number)
+    {
+        const String text
+        const Transaction t
+        if (number < 5)
+        {
+            transaction (t)
+            {
+                const String made = String.concat ("a", "b")
+            }
+            complete
+            {
+                text = promote (made)
+            }
+        }
+        else if (number > 7)
+        {
+            return
+        }
+        print (t.isSuccessful () ? text : "")
+    }
+
+    static void caught (const int64 number)
+    {
+        const String text
+        const Transaction t
+        try
+        {
+            print (1)
+            transaction (t)
+            {
+                const String made = String.concat ("a", "b")
+            }
+            complete
+            {
+                text = promote (made)
+            }
+        }
+        catch (const Error)
+        {
+            print (2)
+        }
+        print (t.isSuccessful () ? text : "")
+    }
+
+    static void cleanup (const int64 number)
+    {
+        const String text
+        const Transaction t
+        try
+        {
+            print (1)
+            transaction (t)
+            {
+                const String made = String.concat ("a", "b")
+            }
+            complete
+            {
+                text = promote (made)
+            }
+        }
+        finally
+        {
+            print (t.isSuccessful () ? text : "")
+        }
+    }
+
+    static void loop (const int64 number)
+    {
+        const String text
+        const Transaction t
+        for (int64 i = 0; i < number; i++)
+        {
+            {
+                transaction (t)
+                {
+                    const String made = String.concat ("a", "b")
+                }
+                complete
+                {
+                    text = promote (made)
+                }
+            }
+        }
+        print (t.isSuccessful () ? text : "")
+    }
+
+    static void success (const int64 number)
+    {
+        const String text
+        const Transaction t
+        {
+            transaction (t)
+            {
+                const String made = String.concat ("a", "b")
+            }
+            complete
+            {
+                text = promote (made)
+            }
+            if (t.isSuccessful ())
+            {
+                print (text)
+            }
+        }
+        print (text)
+    }
+
+    static void main ()
+    {
+        Main.branch (3)
+        Main.other (3)
+        Main.caught (3)
+        Main.cleanup (3)
+        Main.loop (3)
+        Main.success (3)
+    }
+}
