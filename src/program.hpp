@@ -586,6 +586,12 @@ namespace levain
     /** Whether a function closes its object, which has to work even after an error. */
     bool isClosing (const Symbol* function);
 
+    /**
+     * Whether a function can be called for an object that an error has left in the middle of a
+     * change. Those are 'close' and 'isClosed'. They cannot rely on the invariants of the object.
+     */
+    bool worksIfBroken (const Symbol* function);
+
     /** Whether a value of the type has an object in it for which isOpen () holds. */
     bool holdsOpen (const Type* type);
 

@@ -1,0 +1,44 @@
+import system:Closeable
+
+// a contract from another interface
+interface Door
+{
+    const int64 getCount () const
+        ensures result >= 0
+
+    const bool isClosed () const
+        never throws
+        ensures result == (this.getCount () == 0)
+}
+
+@implements (Door)
+class Files : Closeable
+{
+    int64 count
+
+    invariant this.count >= 0
+
+    const int64 getCount () const
+    {
+        return this.count
+    }
+
+    const bool isClosed () const
+    {
+        return this.count == 0
+    }
+
+    void close ()
+    {
+        this.count = 0
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        const Files files = Files (count: 2)
+        print (files.isClosed ())
+    }
+}

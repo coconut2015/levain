@@ -1,0 +1,54 @@
+// a contract of 'isClosed' cannot rely on an object that is in the middle of a change
+import system:Closeable
+import system:Error
+
+class Files : Closeable
+{
+    int64 count
+
+    invariant this.count >= 0
+
+    const int64 getCount () const
+        ensures result >= 0
+    {
+        return this.count
+    }
+
+    const bool isClosed () const
+        ensures result == (this.getCount () == 0)
+    {
+        return this.count == 0
+    }
+
+    void close ()
+    {
+        this.count = 0
+    }
+
+    void spoil ()
+    {
+        this.count = -5
+        const bool closed = this.isClosed ()
+        check (this.count >= 0)
+        print (closed)
+        this.count = 1
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        Files files = Files (count: 2)
+        try
+        {
+            print (files.isClosed ())
+        }
+        catch (const Error error)
+        {
+            print (error.message)
+        }
+        files.spoil ()
+        print ("end")
+    }
+}

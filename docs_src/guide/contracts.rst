@@ -81,5 +81,5 @@ The rules for it:
 - An invariant is not part of what other modules see, so it can speak of fields that are not public.
 
 An error can come at any place, also in the middle of a change. If the invariant does not hold then, each later call of
-a function of the object is an error too, as in a ``finally`` block. Only ``close ()`` still works, and does not know the
-invariant. An object whose invariant holds stays in use.
+a function of the object is an error too, as in a ``finally`` block. Only ``close ()`` and ``isClosed ()`` of a
+``Closeable`` still work, and do not know the invariant. An object whose invariant holds stays in use.

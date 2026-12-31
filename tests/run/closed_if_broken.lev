@@ -1,0 +1,64 @@
+// 'isClosed' answers after an error in the middle of a change too, so the first error stays
+import system:Closeable
+import system:Error
+
+class Files : Closeable
+{
+    int64[] ids
+    int64 count
+    bool isOpen
+
+    invariant this.count == this.ids.length
+
+    void open (const int64 id)
+    {
+        this.count++
+        this.ids.append (100 / id)
+    }
+
+    const bool isClosed () const
+    {
+        return not this.isOpen
+    }
+
+    void close ()
+    {
+        if (this.isClosed ())
+        {
+            return
+        }
+        print ("closing", this.count, "and", this.ids.length)
+        this.isOpen = false
+    }
+}
+
+class Main
+{
+    static void use (const int64 id)
+    {
+        Files files = Files (ids: [], count: 0, isOpen: true)
+        try
+        {
+            files.open (id)
+        }
+        finally
+        {
+            print ("closed:", files.isClosed ())
+        }
+    }
+
+    static void main ()
+    {
+        for (int64 i = 0; i < 2; ++i)
+        {
+            try
+            {
+                Main.use (1 - i)
+            }
+            catch (const Error error)
+            {
+                print (error.message)
+            }
+        }
+    }
+}

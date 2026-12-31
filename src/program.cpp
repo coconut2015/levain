@@ -788,7 +788,7 @@ namespace levain
         // closing an object has to work even then
         return function->owner != nullptr && function->enclosing == nullptr &&
                !function->node->isStatic && !isInvariant (function) &&
-               !function->owner->isInterface && !isClosing (function) &&
+               !function->owner->isInterface && !worksIfBroken (function) &&
                !getInvariants (function->owner).empty ();
     }
 
@@ -1290,6 +1290,15 @@ namespace levain
     isClosing (const Symbol* function)
     {
         return function->owner != nullptr && function->owner->close == function;
+    }
+
+    bool
+    worksIfBroken (const Symbol* function)
+    {
+        return isClosing (function) ||
+               (function->owner != nullptr && function->owner->close != nullptr &&
+                function->enclosing == nullptr && !function->node->isStatic &&
+                function->node->lexeme.text == "isClosed");
     }
 
     bool

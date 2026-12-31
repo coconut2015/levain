@@ -70,6 +70,8 @@ is now. This file has what they do not: the rules for changes, and where the lan
   when a function of the object starts, so it has to be proved or checked wherever the function ends, throws, or uses the
   whole `this` (`Node::isWholeObject`), and for new objects. Only the functions of the class can change what it reads
   (`requireOwnChange`). After an error, `isBroken` in the object says that nobody can rely on it any more (`lv::keep`).
+- **`close` and `isClosed` also run for a broken object** (`worksIfBroken`), so they do not know its invariants. Whatever
+  they call that relies on them is checked there, since nobody checked it before.
 - **A block that catches errors changes nothing from outside** but singletons (`requireInside`), since an error can stop it
   halfway. So what held before the block still holds after it. How much memory is left decides about some errors, so the
   result of such a function depends on more than its arguments.

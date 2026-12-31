@@ -4077,7 +4077,23 @@ namespace levain
                 for (Node* node = contracts->firstChild; node != nullptr; node = node->next)
                 {
                     m_inContract = true;
-                    attempt ([&] { checkContract (node); });
+                    attempt (
+                        [&]
+                        {
+                            checkContract (node);
+                            if (isClosedCheck (function))
+                            {
+                                const Node* object = findWholeObject (node);
+                                if (object != nullptr)
+                                {
+                                    fail (object,
+                                          "'" + function->name +
+                                              "' also has to work after an error in the middle of "
+                                              "a change, so its contract can only use the fields "
+                                              "of the object");
+                                }
+                            }
+                        });
                     m_inContract = false;
                 }
                 if (isInvariant (function))
@@ -4106,7 +4122,8 @@ namespace levain
                 }
                 bool ends = checkBlock (written, written->firstChild);
                 checkClosing (closing);
-                if (canBreakInvariant (function))
+                if (canBreakInvariant (function) ||
+                    (isClosedCheck (function) && !getInvariants (function->owner).empty ()))
                 {
                     markWholeObjects (body);
                 }
@@ -4271,15 +4288,61 @@ namespace levain
                 }
             }
 
+            /** Whether this is the 'isClosed' of a 'Closeable'. */
+            static bool
+            isClosedCheck (const Symbol* function)
+            {
+                return worksIfBroken (function) && !isClosing (function);
+            }
+
+            /** Where some code uses its whole object, and not only a field, checked or not yet. */
+            static const Node*
+            findWholeObject (const Node* node, bool isCalled = false)
+            {
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    if (isThis (child) && (node->kind != NodeKind::Member || isCalled))
+                    {
+                        return child;
+                    }
+                    bool isCallee = node->kind == NodeKind::Call && child == node->firstChild;
+                    if (const Node* found = findWholeObject (child, isCallee))
+                    {
+                        return found;
+                    }
+                }
+                return nullptr;
+            }
+
+            /**
+             * Whether this only asks the object of a function if it is closed, and nothing there
+             * relies on the invariants. If the function that is called needs the whole object, it
+             * checks its invariants itself, but a base class does not know those that came later.
+             */
+            bool
+            asksIfClosed (const Node* call, const Node* object) const
+            {
+                if (call->kind != NodeKind::Call || call->symbol == nullptr ||
+                    call->symbol->kind != SymbolKind::Function ||
+                    call->firstChild->next != object || !isClosedCheck (call->symbol))
+                {
+                    return false;
+                }
+                return call->symbol->isAbstract ||
+                       getInvariants (call->symbol->owner) == getInvariants (m_class) ||
+                       findWholeObject (call->symbol->node) == nullptr;
+            }
+
             /** Marks where a function uses its whole object, and not only a field. */
-            static void
-            markWholeObjects (Node* node)
+            void
+            markWholeObjects (Node* node) const
             {
                 for (Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
                     if (isThis (child) && node->kind != NodeKind::Member)
                     {
-                        child->isWholeObject = true;
+                        bool isAsked = asksIfClosed (node, child);
+                        (isAsked ? child->isAskedIfClosed : child->isWholeObject) = true;
                     }
                     markWholeObjects (child);
                 }

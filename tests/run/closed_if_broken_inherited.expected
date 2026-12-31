@@ -1,0 +1,9 @@
+false false
+closing 1 1 false
+false false
+closing 1 0 false
+division by zero
+false false
+closing 1 -19 false
+this does not hold: invariant this.a == this.b
+exit code 0
