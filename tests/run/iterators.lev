@@ -165,7 +165,7 @@ class Main
         print (Main.find (queue: queue, length: 2), Main.find (queue: queue, length: 7))
         try
         {
-            try Main.limit (queue)
+            Main.limit (queue)
         }
         catch (const TooManyException exception)
         {

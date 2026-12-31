@@ -30,7 +30,7 @@ of a class with the interface ``Closeable`` of the module ``system``:
   as good as any other.
 - ``close ()`` can also be called by hand. It is called at the end all the same, so it does nothing if the object is closed
   already. An object that was opened again is closed again.
-- It cannot throw, since nobody could catch the exception. What can throw comes before, as in ``try file.flush ()``.
+- It cannot throw, since nobody could catch the exception. What can throw comes before, as in ``file.flush ()``.
 - A variable that nothing else changes is ``const``, although closing it changes the object.
 
 One owner

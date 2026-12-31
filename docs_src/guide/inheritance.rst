@@ -28,7 +28,7 @@ ensures. What it cannot prove is checked when the program runs.
 
 **For a virtual function, only what is written counts**, since nobody knows who will replace it:
 
-- Without ``never throws`` or ``throws only``, it can throw any exception, and each call needs a ``try``.
+- Without ``never throws`` or ``throws only``, it can throw any exception, and so can each function that calls it.
 - It can change everything that its parameters allow.
 - Its result is unknown but for what it ``ensures``, and two calls can return different values.
 - It can stop with an error, unless it says ``never errors``.

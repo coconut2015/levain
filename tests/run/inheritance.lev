@@ -63,7 +63,7 @@ class Box : Label
         for (const Widget part in this.parts)
         {
             all = String.concat (all, " ")
-            const String text = try part.getText ()
+            const String text = part.getText ()
             all = String.concat (all, text)
         }
         return all
@@ -90,7 +90,7 @@ class Main
     {
         try
         {
-            const String text = try widget.getText ()
+            const String text = widget.getText ()
             print (text)
         }
         catch (const PaintException exception)

@@ -1,6 +1,6 @@
 class_invariants.lev:55:16: note: not proved: invariant this.keys.length == this.values.length, here, where others get the object
 class_invariants.lev:60:10: note: not proved: invariant this.keys.length == this.values.length, at the end of 'Table.half'
-class_invariants.lev:78:9: note: not proved: invariant this.keys.length == this.values.length, if this throws
+class_invariants.lev:78:15: note: not proved: invariant this.keys.length == this.values.length, if this throws
 class_invariants.lev:83:10: note: not proved: invariant this.used >= 0 and this.used <= this.keys.length, at the end of 'Table.cleanup'
 class_invariants.lev:98:22: note: not proved: there is such an element
 class_invariants.lev:108:25: note: not proved: there is such an element

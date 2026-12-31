@@ -36,7 +36,7 @@ class Main
     {
         try
         {
-            const int64 area = try shape.getArea ()
+            const int64 area = shape.getArea ()
             print (area)
         }
         catch (const BrokenException exception)
@@ -47,8 +47,8 @@ class Main
 
     static void main ()
     {
-        try Main.show (Shape (width: 2))
-        try Main.show (Hole (width: 0))
-        try Main.show (Hole (width: 2))
+        Main.show (Shape (width: 2))
+        Main.show (Hole (width: 0))
+        Main.show (Hole (width: 2))
     }
 }

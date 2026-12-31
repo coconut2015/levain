@@ -163,7 +163,7 @@ class NeverReturns
     {
         try
         {
-            const int64 x = try NeverReturns.alwaysThrows (values)
+            const int64 x = NeverReturns.alwaysThrows (values)
             print (x)
         }
         catch (const BoomException exception)

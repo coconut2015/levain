@@ -324,7 +324,7 @@ class Main
         print (shop.through (), shop.parted (), shop.numbersOnly (), Checked.make (name: tag, size: 4))
         try
         {
-            try shop.fail ()
+            shop.fail ()
         }
         catch (const NoItemException exception)
         {

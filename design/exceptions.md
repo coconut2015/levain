@@ -14,7 +14,7 @@ There are two kinds of things that can go wrong, and each has a class in the mod
 | What it is | something that a program can expect | a mistake in the program, or memory that is used up |
 | Who makes one | `throw` | a check that fails, see [below](#kinds-of-errors) |
 | Classes of a program | inherit from `Exception` | none |
-| A call shows it | with `try`, in front of it or around it | no, since it can come from anywhere |
+| The compiler knows where it can come from | yes, and `throws only` limits it | only which checks are not proved |
 | `catch` | by its class, or by one that it inherits from | the same |
 
 **Neither inherits from the other.** So `catch (const Exception exception)` never hides a mistake such as a wrong index. In
@@ -46,7 +46,7 @@ And where somebody uses them:
 ```
 try
 {
-    try payer.take (amount)
+    payer.take (amount)
 }
 catch (const NoMoneyException exception)
 {
@@ -225,8 +225,9 @@ check (bytes.length % 2 == 0, errors: IndexError)
 
 ### An index is an error, and not an exception
 
-**Decided.** A wrong index is a mistake in the program. As an exception, each `values[i]` would need a `try`. Leaving
-that out where the index is proved would make it depend on the prover whether a program is right.
+**Decided.** A wrong index is a mistake in the program. As an exception, nearly each function could throw it, and
+`throws only` would have to name it everywhere. Leaving that out where the index is proved would make it depend on the prover
+whether a program is right.
 
 For a container, what a function promises decides, and one class can have several of these:
 
@@ -234,7 +235,7 @@ For a container, what a function promises decides, and one class can have severa
 |---|---|---|
 | It has to be there | `values[i]`, `map.get (key)` | an error |
 | It may be missing | `const T? value = map.find (key)` | `null` |
-| It is missing for a reason that somebody handles | `try config.require ("port")` | an exception |
+| It is missing for a reason that somebody handles | `config.require ("port")` | an exception |
 
 ### Rules
 

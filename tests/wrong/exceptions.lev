@@ -21,7 +21,7 @@ class Exceptions
 
     static void middle ()
     {
-        try Exceptions.inner ()
+        Exceptions.inner ()
     }
 
     static void outer ()
@@ -33,12 +33,12 @@ class Exceptions
     static void limited ()
         throws only LostException
     {
-        try Exceptions.middle ()
+        Exceptions.middle ()
     }
 
     static void unneeded ()
     {
-        try Exceptions.quiet ()
+        Exceptions.quiet ()
         try
         {
             Exceptions.quiet ()

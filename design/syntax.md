@@ -50,10 +50,12 @@ public class Account
 ```
 
 ```
-try ada.transferTo (&bob, 30)
+ada.transferTo (&bob, 30)
 ```
 
-`try` is there since the call can throw, as today.
+**Decided: a call that can throw looks like any other one**, as in C++ and Java. The compiler knows which exceptions can come, and
+`throws only` and `never throws` limit them. Before, such a call had `try` in front of it. A call that can throw is still a
+statement of its own, or the whole value after `=` or `return`.
 
 ## 1. Style
 
@@ -135,8 +137,8 @@ changed. A character can have several bytes.
   function. It counts Unicode code points: 3 for `"né!"`, which has 4 bytes.
 - `String.concat (a, b)` in place of `a + b`, since it allocates memory.
 - `\n`, `\t`, `\"`, `\\` and `\u{e9}`. Any other escape is an error. (Today its backslash is lost.)
-- The conversions are functions with the encoding in their name, such as `try String.fromUtf8 (bytes)` and
-  `try String.fromUtf16LittleEndian (bytes)`, from a `uint8[]`. They throw an exception if the bytes are not
+- The conversions are functions with the encoding in their name, such as `String.fromUtf8 (bytes)` and
+  `String.fromUtf16LittleEndian (bytes)`, from a `uint8[]`. They throw an exception if the bytes are not
   valid, and never put another character in their place. `text.toUtf16LittleEndian ()` goes the other way.
 
 #### Characters
@@ -243,7 +245,7 @@ public Account& accountAt (const int64 index)
 
 ```
 bank.accountAt (3).deposit (5)
-try Payment.pay (from: &bank.accountAt (3), to: &bob, amount: 5)
+Payment.pay (from: &bank.accountAt (3), to: &bob, amount: 5)
 ```
 
 The `&` after a type is for results, for the elements in a `for`, and for the fields described below. A parameter
@@ -502,7 +504,7 @@ So the base class sets its own fields, also those that are private in another mo
   on, and none of its functions can be called, also not through others. The class that inherits has not set its
   own fields yet. In C++ this calls the function of the wrong class.
 - If a constructor throws an exception, the fields that are made already and have a `close ()` are closed.
-- A constructor can have contracts and throw exceptions: `File file = try File ("data.txt")`.
+- A constructor can have contracts and throw exceptions: `File file = File ("data.txt")`.
 - **A class without a constructor** is made with all of its fields by name: `Account (id: 1, balance: 100)`. A
   missing one is an error. Only code that can see all of the fields can do that.
 - A static function such as `File.open` can make objects too, where a name says more.
@@ -514,7 +516,7 @@ called by itself at the end of the block that the object belongs to:
 
 ```
 {
-    File file = try File.open ("data.txt")
+    File file = File.open ("data.txt")
     ...
 }
 ```
@@ -681,7 +683,7 @@ and coverage does not count them.
 
 It changes no program that is right today.
 - `close ()` cannot throw, since nobody could catch the exception. What can throw comes before, such as
-  `try file.flush ()`.
+  `file.flush ()`.
 
 ### Singletons
 
@@ -769,7 +771,7 @@ step 9.
   contracts of others cannot use a singleton: a contract can be left out of a build, and then the object would be made
   at another moment.
 - **One that can change cannot throw while it is made.** Its uses are parts of other statements, where nobody could
-  catch the exception. A `const` one can: `const Settings settings = try Settings.getInstance ()`.
+  catch the exception. A `const` one can: `const Settings settings = Settings.getInstance ()`.
 - `promote` puts a text or an array into the global context when a singleton keeps it, also outside of `@context`.
 - **Making one cannot change another one.** Any use can be the first, also in the middle of an expression, where nobody
   would expect a change of something else. It can look at others. A function of its own can fill a list of others.
@@ -883,7 +885,7 @@ without `const` for a new value, and that is right for `int64` too.
 |---|---|
 | Only changes something | `void add (const T item)` |
 | There can be no answer, and that is normal | `const int64? find (...)` |
-| It could not do its work | throws an exception, and the call has `try` |
+| It could not do its work | throws an exception |
 | Several values | a class with names |
 
 A result that is not used is an error, as today. `discard queue.removeFirst ()` says that this is meant.
@@ -1424,7 +1426,7 @@ This is done, except in contracts. What follows from it:
   whether the lambda sees the old or the new value.
 - Its body knows nothing about the values around it, since it is proved like a function.
 - It cannot change a singleton, since that is around it too.
-- It cannot throw an exception. The function that calls it would have to write `try` for some lambdas, and not for others.
+- It cannot throw an exception. The function that calls it could be in the middle of a change, such as sorting.
 - `less (a, b)` has no names for its arguments, since the type has none.
 - A `virtual` function takes no functions, since nobody knows which ones it would get.
 

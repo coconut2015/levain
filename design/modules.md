@@ -90,7 +90,7 @@ class Payment
         requires amount > 0
     {
         Limits.checkAmount (amount)
-        try from.transferTo (&to, amount)
+        from.transferTo (&to, amount)
     }
 }
 ```
@@ -142,7 +142,7 @@ class AccountTest
     static void withdrawLeavesTheRest ()
     {
         Account mine = Account (id: 1, balance: 100)
-        try mine.withdraw (30)
+        mine.withdraw (30)
         check (mine.balance == 70)
     }
 }
@@ -247,7 +247,7 @@ Modules will write them down:
 | Fact | Who uses it |
 |---|---|
 | Parameters, result, contracts | everyone |
-| Exceptions that it can throw | `throws only`, `try` |
+| Exceptions that it can throw | `throws only`, `catch` |
 | Whether it allocates | `never allocates`, and which proved contracts stay |
 | Whether it prints | contracts, and the order of effects |
 | What it changes of each parameter that is not `const`: which fields, and whether the length of an array | the prover |

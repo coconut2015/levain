@@ -23,7 +23,7 @@ class Cell
         ensures (throws HighException) this.n == 0
     {
         this.n = 5
-        try Main.fail (by)
+        Main.fail (by)
     }
 }
 
@@ -47,7 +47,7 @@ class Main
                 try
                 {
                     Cell cell = Cell (n: 1)
-                    try cell.setBoth (by)
+                    cell.setBoth (by)
                 }
                 catch (const Exception exception)
                 {

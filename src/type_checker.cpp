@@ -4383,8 +4383,7 @@ namespace levain
                         found.push_back (node);
                     }
                     part = node;
-                    node = node->kind == NodeKind::Member || node->kind == NodeKind::Index ||
-                                   node->kind == NodeKind::TryCall
+                    node = node->kind == NodeKind::Member || node->kind == NodeKind::Index
                                ? node->firstChild
                            : isReferenceCall (node) ? node->firstChild->next
                                                     : nullptr;
@@ -5065,10 +5064,6 @@ namespace levain
             static bool
             isConstSingleton (const Node* value)
             {
-                while (value->kind == NodeKind::TryCall)
-                {
-                    value = value->firstChild;
-                }
                 return value->kind == NodeKind::Name && value->symbol->maker != nullptr &&
                        !value->symbol->isMutable;
             }
@@ -5078,10 +5073,6 @@ namespace levain
             requireOwner (const Node* value)
             {
                 value = valueOf (value);
-                while (value->kind == NodeKind::TryCall)
-                {
-                    value = value->firstChild;
-                }
                 if (value->kind != NodeKind::Call || isReferenceCall (value) ||
                     value->symbol->kind == SymbolKind::Builtin)
                 {
@@ -5133,10 +5124,6 @@ namespace levain
             expectKept (Node* value, const Type* type, bool isReturning)
             {
                 Node* keeper = valueOf (value);
-                while (keeper->kind == NodeKind::TryCall)
-                {
-                    keeper = keeper->firstChild;
-                }
                 const Node* before = std::exchange (m_keeper, keeper);
                 bool wasReturning = std::exchange (m_isReturning, isReturning);
                 auto reset = [&]
@@ -5313,8 +5300,7 @@ namespace levain
                 {
                     return false;
                 }
-                while (node->kind == NodeKind::Member || node->kind == NodeKind::Index ||
-                       node->kind == NodeKind::TryCall)
+                while (node->kind == NodeKind::Member || node->kind == NodeKind::Index)
                 {
                     if (node->kind == NodeKind::Member && getField (node) != nullptr &&
                         getField (node)->isReference)
@@ -5493,8 +5479,7 @@ namespace levain
                         }
                         continue;
                     }
-                    if (place->kind == NodeKind::Member || place->kind == NodeKind::Index ||
-                        place->kind == NodeKind::TryCall)
+                    if (place->kind == NodeKind::Member || place->kind == NodeKind::Index)
                     {
                         place = place->firstChild;
                     }
@@ -5598,10 +5583,6 @@ namespace levain
                 if (type->is (TypeKind::Optional))
                 {
                     type = type->element;
-                }
-                if (node->kind == NodeKind::TryCall)
-                {
-                    return findShared (node->firstChild, targetChanges);
                 }
                 if (isReferenceCall (node))
                 {
@@ -6450,8 +6431,6 @@ namespace levain
                     case NodeKind::Member:
                     case NodeKind::Index:
                         return regionOf (node->firstChild);
-                    case NodeKind::TryCall:
-                        return regionOf (node->firstChild);
                     case NodeKind::Conditional:
                         return std::max (regionOf (node->firstChild->next),
                                          regionOf (node->lastChild));
@@ -6503,10 +6482,6 @@ namespace levain
                 {
                     return areFresh (node, node->firstChild);
                 }
-                if (node->kind == NodeKind::TryCall)
-                {
-                    return isFresh (node->firstChild);
-                }
                 if (node->kind != NodeKind::Call)
                 {
                     return false;
@@ -6556,10 +6531,6 @@ namespace levain
                 if (!hasChangingSlices (node->type) || isFresh (node))
                 {
                     return false;
-                }
-                if (node->kind == NodeKind::TryCall)
-                {
-                    return canChangeOthers (node->firstChild);
                 }
                 if (node->kind == NodeKind::Name)
                 {
@@ -7026,8 +6997,6 @@ namespace levain
                     case NodeKind::ForAll:
                     case NodeKind::Exists:
                         return inferQuantifier (node);
-                    case NodeKind::TryCall:
-                        return infer (node->firstChild, hint);
                     case NodeKind::Call:
                         return inferCall (node, hint);
                     case NodeKind::TypeName:
@@ -8257,10 +8226,6 @@ namespace levain
                     return;
                 }
                 const Node* object = value;
-                while (object->kind == NodeKind::TryCall)
-                {
-                    object = object->firstChild;
-                }
                 if (object->kind != NodeKind::Call)
                 {
                     fail (value, "this cannot change");

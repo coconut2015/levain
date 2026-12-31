@@ -108,7 +108,7 @@ class Main
     {
         try
         {
-            try Main.fail (3)
+            Main.fail (3)
         }
         catch (const RangeException exception)
         {

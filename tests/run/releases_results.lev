@@ -122,7 +122,7 @@ class ReleasesResults
             const String line = String.concat ("l", "ine")
             try
             {
-                const int64 value = try ReleasesResults.throwAt (String.concat (line, "!"), i)
+                const int64 value = ReleasesResults.throwAt (String.concat (line, "!"), i)
                 kept = String.concat (kept, line)
                 if (value == 1)
                 {

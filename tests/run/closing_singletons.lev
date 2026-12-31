@@ -135,7 +135,7 @@ class Main
         }
         Database.getInstance ().run ()
         Log.getInstance ().add ("in main")
-        const Settings settings = try Settings.getInstance ()
+        const Settings settings = Settings.getInstance ()
         print (settings.size)
         print ("main ends with an exception")
         throw FailureException (message: "failure", 3)

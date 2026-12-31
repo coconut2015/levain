@@ -15,11 +15,10 @@ File
       Block
         Let file const
           TypeName File
-          TryCall
-            Call
-              Member open
-                TypeName File
-              Name path
+          Call
+            Member open
+              TypeName File
+            Name path
         Try
           Block
             Let text const

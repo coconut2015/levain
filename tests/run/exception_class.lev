@@ -48,7 +48,7 @@ class ExceptionClass
     {
         try
         {
-            try ExceptionClass.take (amount)
+            ExceptionClass.take (amount)
         }
         catch (const NoMoneyException exception)
         {
@@ -65,6 +65,6 @@ class ExceptionClass
         ExceptionClass.tryToTake (5)
         ExceptionClass.tryToTake (15)
         ExceptionClass.tryToTake (500)
-        try ExceptionClass.take (12)
+        ExceptionClass.take (12)
     }
 }

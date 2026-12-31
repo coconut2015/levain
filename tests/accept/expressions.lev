@@ -21,7 +21,7 @@ class Expressions
         }
         else if (x > 3)
         {
-            try Expressions.save (user.name)
+            Expressions.save (user.name)
         }
         else
         {

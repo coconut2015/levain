@@ -15,7 +15,7 @@ A test is a ``static`` function with ``@test``. ``levain test`` runs all of them
        right: 1000
    FAILED safe:SafeTest.isWrong: it ended with an error
 
-- **A test fails if it ends with an error or an exception,** unless it says that it has to. So it can use ``try`` without a ``catch``.
+- **A test fails if it ends with an error or an exception,** unless it says that it has to. So it needs no ``catch``.
 - **Several tests run at once**, each in a process of its own. The results have the order of the tests.
 - Each test runs in a process of its own. So they have singletons of their own, and the others run
   all the same if one fails or crashes.

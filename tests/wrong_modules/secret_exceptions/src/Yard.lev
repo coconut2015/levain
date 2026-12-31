@@ -10,7 +10,7 @@ public class Yard
     /// The 'catch' never runs, so nothing secret gets out.
     public static void isFine ()
     {
-        try Yard.climb (Fence ())
+        Yard.climb (Fence ())
     }
 
     static void climb (const Fence fence)
@@ -81,7 +81,7 @@ public class Yard
     public static void both (const Gate gate, const bool isSecret)
         throws only BankException
     {
-        try gate.open ()
+        gate.open ()
         if (isSecret)
         {
             throw SecretException ("")

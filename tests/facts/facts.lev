@@ -109,7 +109,7 @@ class Facts
 
     static void passOn (Pair pair, int64 count)
     {
-        try Facts.changeThenThrow (&pair, &count)
+        Facts.changeThenThrow (&pair, &count)
         pair.count ()
     }
 

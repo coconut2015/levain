@@ -148,7 +148,7 @@ class Shop
         requires this.limit < 100
     {
         this.limit = this.limit + 1
-        try this.prices.add (name, price: 7)
+        this.prices.add (name, price: 7)
     }
 }
 
@@ -172,7 +172,7 @@ class Main
     static void main ()
     {
         Prices prices = Prices (names: [], prices: [])
-        try prices.add ("tin", price: 5)
+        prices.add ("tin", price: 5)
         try
         {
             prices.add ("gold", price: 5000)
@@ -199,7 +199,7 @@ class Main
         square.grow (5)
         print (square.divide (100))
         Shop shop = Shop (prices: Prices (names: [], prices: []), limit: 0)
-        try shop.sell ("apple")
+        shop.sell ("apple")
         print (shop.prices.find ("apple"))
     }
 }

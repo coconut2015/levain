@@ -122,7 +122,7 @@ class Can
 
     static void use (Can can)
     {
-        try can.take (1)
+        can.take (1)
     }
 }
 E2
@@ -160,7 +160,7 @@ class Main
         Can can = Can (color: Color.RED, level: 3, uses: [0])
         try
         {
-            try Can.use (&can)
+            Can.use (&can)
         }
         catch (const EmptyException exception)
         {
@@ -181,7 +181,7 @@ class CanTest
     static void runsOut ()
     {
         Can can = Can (color: Color.BLUE, level: 0, uses: [0])
-        try Can.use (&can)
+        Can.use (&can)
     }
 }
 E2
@@ -615,12 +615,12 @@ class Main
 {
     static void show (const Shape shape)
     {
-        try shape.draw ()
+        shape.draw ()
     }
 
     static void main ()
     {
-        try Main.show (Square (width: 1))
+        Main.show (Square (width: 1))
     }
 }
 E2

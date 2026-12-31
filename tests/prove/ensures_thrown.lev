@@ -61,8 +61,8 @@ class Main
         throws only NoMoneyException, ClosedException
         ensures (throws) payer.balance == old (payer.balance)
     {
-        try payer.take (amount)
-        try receiver.put (amount)
+        payer.take (amount)
+        receiver.put (amount)
     }
 
     static void main ()
@@ -71,7 +71,7 @@ class Main
         Account yours = Account (balance: 5, isOpen: true)
         try
         {
-            try Main.transfer (payer: &mine, receiver: &yours, amount: 7)
+            Main.transfer (payer: &mine, receiver: &yours, amount: 7)
         }
         catch (const NoMoneyException exception)
         {
@@ -88,7 +88,7 @@ class Main
             Account shut = Account (balance: 5, isOpen: false)
             try
             {
-                try Main.transfer (payer: &other, receiver: &shut, amount: 2)
+                Main.transfer (payer: &other, receiver: &shut, amount: 2)
             }
             catch (const Exception exception)
             {

@@ -110,7 +110,7 @@ class Cache
     {
         try
         {
-            const Settings settings = try Settings.getInstance ()
+            const Settings settings = Settings.getInstance ()
             this.count = settings.size
         }
         catch (const FailureException exception)

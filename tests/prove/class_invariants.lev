@@ -75,7 +75,7 @@ class Table
             this.values.append (n)
         }
         this.values.append (n)
-        try Table.risky (n)
+        Table.risky (n)
         this.keys.append (n)
     }
 

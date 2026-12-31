@@ -99,12 +99,11 @@ File
               Number 3
             Block
               CallStatement
-                TryCall
-                  Call
-                    Member save
-                      TypeName Expressions
-                    Member name
-                      Name user
+                Call
+                  Member save
+                    TypeName Expressions
+                  Member name
+                    Name user
             Block
               Assign =
                 Name x

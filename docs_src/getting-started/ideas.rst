@@ -13,8 +13,7 @@ Familiar syntax
 
 The syntax is mainly borrowed from C++ and Java, and some of it from Rust. Types,
 ``const``, ``&`` and the loops are those of C++, and the names are written as in
-Java. As in Rust, the call of a function that can throw is marked with ``try``, and
-an array that can change has only one name.
+Java. As in Rust, an array that can change has only one name.
 
 Nothing that only saves typing
 ------------------------------
