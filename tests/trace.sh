@@ -256,3 +256,26 @@ do
     [ "$(./moved/program 2>&1)" = "index.lev:5: error: there is no such element: index 5, length 2" ] ||
         fail "no setting $build" "no trace" "$(./moved/program 2>&1)"
 done
+
+if [ "$(uname)" = Darwin ]
+then
+    # what belongs to debuggers is replaced only with the program, and nothing else goes away
+    rm -rf program program.*
+    "$levain" build --release --no-proof index.lev -o program >/dev/null 2>&1 || exit 1
+    raw=$(LEVAIN_TRACE=errors ./program 2>&1; echo "and more")
+    printf '#!/bin/sh\n"%s" "$@"\nexit 1\n' "${CXX:-c++}" > failing
+    chmod +x failing
+    CXX=$directory/failing "$levain" build --release --no-proof other.lev -o program >/dev/null 2>&1 &&
+        fail "a compiler that fails" "an error" "nothing"
+    expect "after a build that failed" "$named" "$(echo "$raw" | "$levain" trace)"
+    echo mine > program.dSYM/notes
+    "$levain" build --release --no-proof other.lev -o program >/dev/null 2>&1 || exit 1
+    "$levain" build --release --no-proof index.lev -o program >/dev/null 2>&1 || exit 1
+    raw=$(LEVAIN_TRACE=errors ./program 2>&1; echo "and more")
+    expect "after two more builds" "$named" "$(echo "$raw" | "$levain" trace)"
+    expect "a file of somebody else" mine "$(cat program.dSYM/notes)"
+    rm -rf program.dSYM && mkdir program.dSYM && echo mine > program.dSYM/notes
+    "$levain" build --release --no-proof index.lev -o program >/dev/null 2>&1 || exit 1
+    expect "a directory of somebody else" "notes mine" "$(ls program.dSYM) $(cat program.dSYM/notes)"
+    expect "nothing temporary" "" "$(ls | grep tmp)"
+fi

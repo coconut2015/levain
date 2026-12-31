@@ -157,24 +157,32 @@ namespace levain
          * complete.
          */
         void
-        moveDebugInformation (const fs::path& temporary, const fs::path& output)
+        moveDebugInformation (int status, const fs::path& temporary, const fs::path& output)
         {
             std::error_code error;
-            fs::path from = temporary.string () + ".dSYM";
-            fs::path to = output.string () + ".dSYM";
-            if (!fs::is_directory (from, error))
+            const fs::path from = temporary.string () + ".dSYM";
+            const fs::path to = output.string () + ".dSYM";
+            const fs::path place = "Contents/Resources/DWARF";
+            if (temporary == output || !fs::is_directory (from, error))
             {
                 return;
             }
-            if (!fs::exists (output, error))
+            if (status == 0)
             {
-                fs::remove_all (from, error);
-                return;
+                fs::rename (from / place / temporary.filename (), from / place / output.filename (),
+                            error);
+                if (!fs::exists (fs::symlink_status (to, error)))
+                {
+                    fs::rename (from, to, error);
+                }
+                else if (fs::is_directory (to / place, error))
+                {
+                    // only this file is replaced, since the rest can be from somebody else
+                    fs::rename (from / place / output.filename (), to / place / output.filename (),
+                                error);
+                }
             }
-            fs::path files = from / "Contents/Resources/DWARF";
-            fs::rename (files / temporary.filename (), files / output.filename (), error);
-            fs::remove_all (to, error);
-            fs::rename (from, to, error);
+            fs::remove_all (from, error); // what is left has the name of this process in it
         }
 
         /** So that a path never looks like an option or a list of files. */
@@ -700,10 +708,7 @@ namespace levain
         int status = runCommand (getCompiler (isRelease) + " " + quote (source.string ()) + " -o " +
                                  quote (temporary.string ()) + LINK_OPTIONS);
         status = finish (status, temporary, target);
-        if (temporary != target)
-        {
-            moveDebugInformation (temporary, target);
-        }
+        moveDebugInformation (status, temporary, target);
         return status;
     }
 
