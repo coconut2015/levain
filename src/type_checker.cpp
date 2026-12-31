@@ -4122,7 +4122,8 @@ namespace levain
                 }
                 bool ends = checkBlock (written, written->firstChild);
                 checkClosing (closing);
-                if (canBreakInvariant (function) || isClosedCheck (function))
+                if (canBreakInvariant (function) ||
+                    (isClosedCheck (function) && !getInvariants (function->owner).empty ()))
                 {
                     markWholeObjects (body);
                 }
@@ -4287,12 +4288,11 @@ namespace levain
                 }
             }
 
-            /** Whether this is the 'isClosed' of a class that has invariants. */
+            /** Whether this is the 'isClosed' of a 'Closeable'. */
             static bool
             isClosedCheck (const Symbol* function)
             {
-                return worksIfBroken (function) && !isClosing (function) &&
-                       !getInvariants (function->owner).empty ();
+                return worksIfBroken (function) && !isClosing (function);
             }
 
             /** Where some code uses its whole object, and not only a field, checked or not yet. */
@@ -4324,17 +4324,9 @@ namespace levain
             {
                 if (call->kind != NodeKind::Call || call->symbol == nullptr ||
                     call->symbol->kind != SymbolKind::Function ||
-                    call->firstChild->next != object || !worksIfBroken (call->symbol) ||
-                    isClosing (call->symbol))
+                    call->firstChild->next != object || !isClosedCheck (call->symbol))
                 {
                     return false;
-                }
-                for (const Node* contract : getContracts (call->symbol))
-                {
-                    if (findWholeObject (contract) != nullptr)
-                    {
-                        return false;
-                    }
                 }
                 return call->symbol->isAbstract ||
                        getInvariants (call->symbol->owner) == getInvariants (m_class) ||
@@ -4347,10 +4339,10 @@ namespace levain
             {
                 for (Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
-                    if (isThis (child) && node->kind != NodeKind::Member &&
-                        !asksIfClosed (node, child))
+                    if (isThis (child) && node->kind != NodeKind::Member)
                     {
-                        child->isWholeObject = true;
+                        bool isAsked = asksIfClosed (node, child);
+                        (isAsked ? child->isAskedIfClosed : child->isWholeObject) = true;
                     }
                     markWholeObjects (child);
                 }

@@ -2278,6 +2278,17 @@ namespace lv
         return true;
     }
 
+    /** While an object is closed: whatever an error has left there, it can be whole again. */
+    template <class Object, class Check>
+    void
+    mend (Object& object, Check check)
+    {
+        if (object.isBroken && holds (check))
+        {
+            object.isBroken = false;
+        }
+    }
+
     /** For results that nobody has to close when the caller does not get them. */
     struct LoseNothing
     {

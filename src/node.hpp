@@ -129,6 +129,8 @@ namespace levain
         bool keepsRequired = false;
         /** Whether this is the whole object of a function that can change it, for others to use. */
         bool isWholeObject = false;
+        /** Whether this is the object of a function that only asks whether it is closed. */
+        bool isAskedIfClosed = false;
         /** Whether the invariants of an object are proved here, where others could rely on them. */
         bool keepsInvariant = false;
         /** Of a function: the same for each exception that leaves it. */

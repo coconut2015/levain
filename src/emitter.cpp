@@ -2161,7 +2161,8 @@ namespace levain
                     case NodeKind::TryCall:
                         return value (node); // what a function hands out
                     default:
-                        return node->symbol->maker != nullptr || node->isWholeObject
+                        return node->symbol->maker != nullptr || node->isWholeObject ||
+                                       node->isAskedIfClosed
                                    ? name (node)
                                    : "v_" + node->symbol->name;
                 }
@@ -2416,6 +2417,12 @@ namespace levain
                     return nameOfSingleton (node->symbol->maker) + " ()";
                 }
                 std::string name = "v_" + node->symbol->name;
+                if (node->isAskedIfClosed && m_isInClose && knowsAllInvariants (m_owner))
+                {
+                    // the same if it is whole, and otherwise the question can still be asked
+                    return "(lv::mend (v_this, [&] { " + checkInvariants (m_owner, false) +
+                           "; }), " + name + ")";
+                }
                 if (node->isWholeObject)
                 {
                     std::string checks = checkInvariants (m_owner, node->keepsInvariant);

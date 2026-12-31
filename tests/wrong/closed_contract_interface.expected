@@ -1,0 +1,1 @@
+closed_contract_interface.lev:14:14: error: 'Files.isClosed' also has to work after an error in the middle of a change, so its contract can only use the fields of the object (from 'Door.isClosed', closed_contract_interface.lev:11:28)
