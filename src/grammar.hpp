@@ -1554,10 +1554,9 @@ namespace levain
         Node*
         callStatement (Node* value)
         {
-            Node* call = value->kind == NodeKind::TryCall ? value->firstChild : value;
-            if (call->kind != NodeKind::Call)
+            if (value->kind != NodeKind::Call)
             {
-                fail (call->lexeme, "this value is not used; a statement has to do something");
+                fail (value->lexeme, "this value is not used; a statement has to do something");
             }
             return node (NodeKind::CallStatement, {}, {value});
         }
@@ -1827,16 +1826,14 @@ namespace levain
         // Expressions, from the loosest to the tightest
         ////////////////////////////////////////////////////////////////////////
 
-        // "try f (x)" passes an exception to the caller, so it is a whole value and not a part of one
+        // only for the message, since other languages have it
         [[cookcc::rule (value, "TRY expr")]]
         Node*
-        tryCall (Lexeme word, Node* call)
+        tryCall (Lexeme word, Node*)
         {
-            if (call->kind != NodeKind::Call)
-            {
-                fail (word, "only a call can follow 'try'");
-            }
-            return node (NodeKind::TryCall, at (word), {call});
+            fail (word, "a call has no 'try' in front of it, also if it can throw; 'try' starts a "
+                        "block with a 'catch' or 'finally'");
+            return nullptr;
         }
 
         [[cookcc::rule (expr, "'(' lambda_parameters ')' FAT_ARROW expr", args = (2, 4, 5))]]

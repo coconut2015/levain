@@ -32,7 +32,7 @@ class Main
         const Shape[] shapes = [Shape (width: 1), Hole (width: 2)]
         for (const Shape shape in shapes)
         {
-            try shape.draw ()
+            shape.draw ()
         }
     }
 }

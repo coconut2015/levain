@@ -132,7 +132,7 @@ namespace levain
                     Node* body = getBody (function);
                     for (Node* node = body->firstChild; node != nullptr; node = node->next)
                     {
-                        checkStatement (node, false);
+                        checkStatement (node);
                     }
                 }
             }
@@ -937,46 +937,46 @@ namespace levain
             }
 
             void
-            checkBlock (const Node* first, bool isInTry)
+            checkBlock (const Node* first)
             {
                 for (const Node* node = first; node != nullptr; node = node->next)
                 {
-                    checkStatement (node, isInTry);
+                    checkStatement (node);
                 }
             }
 
             void
-            checkStatement (const Node* node, bool isInTry)
+            checkStatement (const Node* node)
             {
                 switch (node->kind)
                 {
                     case NodeKind::Let:
                     case NodeKind::CallStatement:
                     case NodeKind::Throw:
-                        checkValue (node->lastChild, isInTry);
+                        checkValue (node->lastChild);
                         break;
                     case NodeKind::Return:
                         if (node->firstChild != nullptr)
                         {
-                            checkValue (node->firstChild, isInTry);
+                            checkValue (node->firstChild);
                         }
                         break;
                     case NodeKind::Assign:
                         checkPart (node->firstChild);
-                        checkValue (node->lastChild, isInTry);
+                        checkValue (node->lastChild);
                         break;
                     case NodeKind::If:
                     {
                         const Node* body = node->firstChild->next;
                         checkPart (node->firstChild);
-                        checkBlock (body->firstChild, isInTry);
+                        checkBlock (body->firstChild);
                         if (body->next != nullptr && body->next->kind == NodeKind::If)
                         {
-                            checkStatement (body->next, isInTry);
+                            checkStatement (body->next);
                         }
                         else if (body->next != nullptr)
                         {
-                            checkBlock (body->next->firstChild, isInTry);
+                            checkBlock (body->next->firstChild);
                         }
                         break;
                     }
@@ -985,7 +985,7 @@ namespace levain
                         for (const Node* part = node->firstChild->next; part != nullptr;
                              part = part->next)
                         {
-                            checkBlock (part->lastChild->firstChild, isInTry);
+                            checkBlock (part->lastChild->firstChild);
                         }
                         break;
                     case NodeKind::For:
@@ -999,7 +999,7 @@ namespace levain
                         {
                             checkCondition (invariant->firstChild);
                         }
-                        checkBlock (node->lastChild->firstChild, isInTry);
+                        checkBlock (node->lastChild->firstChild);
                         break;
                     }
                     case NodeKind::Count:
@@ -1008,23 +1008,23 @@ namespace levain
                         const Node* condition = start->next;
                         const Node* step = condition->next;
                         checkMarks (node, node->firstChild);
-                        checkStatement (start, isInTry);
+                        checkStatement (start);
                         checkPart (condition);
-                        checkStatement (step, isInTry);
+                        checkStatement (step);
                         for (const Node* invariant = step->next->firstChild; invariant != nullptr;
                              invariant = invariant->next)
                         {
                             checkCondition (invariant->firstChild);
                         }
-                        checkBlock (node->lastChild->firstChild, isInTry);
+                        checkBlock (node->lastChild->firstChild);
                         break;
                     }
                     case NodeKind::Block:
                         checkMarks (node, node->firstChild);
-                        checkBlock (node->firstChild->next, isInTry);
+                        checkBlock (node->firstChild->next);
                         break;
                     case NodeKind::Try:
-                        checkTry (node, isInTry);
+                        checkTry (node);
                         break;
                     default:
                         break;
@@ -1032,11 +1032,11 @@ namespace levain
             }
 
             void
-            checkTry (const Node* node, bool isInTry)
+            checkTry (const Node* node)
             {
                 Exceptions exceptions = collectExceptions (node->firstChild);
                 const Exceptions all = exceptions;
-                checkBlock (node->firstChild->firstChild, true);
+                checkBlock (node->firstChild->firstChild);
                 for (const Node* child = node->firstChild->next; child != nullptr;
                      child = child->next)
                 {
@@ -1048,7 +1048,7 @@ namespace levain
                                            "this can throw " +
                                                describe (exception));
                         }
-                        checkBlock (child->firstChild->firstChild, true);
+                        checkBlock (child->firstChild->firstChild);
                         continue;
                     }
                     const Node* exception = child->firstChild;
@@ -1066,32 +1066,20 @@ namespace levain
                     {
                         child->symbol->exceptions = std::move (caught); // the prover needs it
                     }
-                    checkBlock (exception->next->firstChild, isInTry);
+                    checkBlock (exception->next->firstChild);
                 }
             }
 
             // a whole value: here a call can throw or change its arguments
             void
-            checkValue (const Node* node, bool isInTry)
+            checkValue (const Node* node)
             {
-                const Node* call = node->kind == NodeKind::TryCall ? node->firstChild : node;
-                const Symbol* called = getCalled (call);
-                bool isThrowing = called != nullptr && !called->exceptions.empty ();
-                if (node->kind == NodeKind::TryCall && !isThrowing)
+                const Symbol* called = getCalled (node);
+                int effects = called != nullptr && hasEffect (node, called);
+                effects += getChangedArray (node) != nullptr;
+                if (node->kind == NodeKind::Call)
                 {
-                    report (node, "this call cannot throw, so it needs no 'try'");
-                }
-                if (isThrowing && node->kind != NodeKind::TryCall && !isInTry)
-                {
-                    report (call, "'" + called->name + "' can throw " +
-                                      describe (*called->exceptions.begin ()) +
-                                      "; write 'try' before it, or catch the exception");
-                }
-                int effects = called != nullptr && hasEffect (call, called);
-                effects += getChangedArray (call) != nullptr;
-                if (call->kind == NodeKind::Call)
-                {
-                    for (const Node* child = call->firstChild->next; child != nullptr;
+                    for (const Node* child = node->firstChild->next; child != nullptr;
                          child = child->next)
                     {
                         effects += checkParts (child);
@@ -1099,7 +1087,7 @@ namespace levain
                 }
                 else if (called == nullptr)
                 {
-                    effects += checkParts (call);
+                    effects += checkParts (node);
                 }
                 requireOneEffect (node, effects);
             }

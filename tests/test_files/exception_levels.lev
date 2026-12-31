@@ -31,24 +31,24 @@ class T
     @test (throws: BankException)
     static void narrower ()
     {
-        try T.raise (0)
+        T.raise (0)
     }
 
     @test (throws: Exception)
     static void any ()
     {
-        try T.raise (2)
+        T.raise (2)
     }
 
     @test (throws: NoMoneyException)
     static void wider ()
     {
-        try T.raise (1)
+        T.raise (1)
     }
 
     @test (throws: BankException)
     static void another ()
     {
-        try T.raise (2)
+        T.raise (2)
     }
 }

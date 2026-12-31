@@ -6,5 +6,4 @@ singleton_effects.lev:89:24: error: 'Effects.next' can change a singleton, so gi
 singleton_effects.lev:89:42: error: 'Effects.next' can change a singleton, so give its result a name on its own line first
 singleton_effects.lev:89:9: error: more than one call here prints or changes something; give each its own line
 singleton_effects.lev:90:24: error: 'Failing.getInstance' can throw, so give its result a name on its own line first
-singleton_effects.lev:91:41: error: 'Failing.getInstance' can throw 'BrokenException'; write 'try' before it, or catch the exception
 singleton_effects.lev:95:15: error: 'Other.getInstance' can throw, so give its result a name on its own line first

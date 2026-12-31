@@ -37,8 +37,8 @@ class Main
         Cell cell = Cell (n: 5)
         try
         {
-            try cell.go (by)
-            try cell.go (by - 1)
+            cell.go (by)
+            cell.go (by - 1)
             print (by, "nothing was thrown")
         }
         catch (const SecondException exception)

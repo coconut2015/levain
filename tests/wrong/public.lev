@@ -61,7 +61,7 @@ public class Public
 
     public static void stopsLater ()
     {
-        try Public.stops ()
+        Public.stops ()
     }
 
     public static void promises ()

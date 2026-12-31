@@ -32,7 +32,7 @@ class Main
     {
         try
         {
-            try Main.pay (missing)
+            Main.pay (missing)
         }
         catch (const NoMoneyException exception)
         {
@@ -61,7 +61,7 @@ class Main
     {
         try
         {
-            try Main.failLater ()
+            Main.failLater ()
         }
         catch (const NoMoneyException exception)
         {
@@ -71,7 +71,7 @@ class Main
         {
             try
             {
-                try Main.payAgain (i * 200 + 7)
+                Main.payAgain (i * 200 + 7)
             }
             catch (const Exception exception)
             {

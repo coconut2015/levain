@@ -27,7 +27,7 @@ class Main
         Count count = Count (value: 0)
         try
         {
-            try count.add (1)
+            count.add (1)
         }
         catch (const FirstException)
         {

@@ -15,13 +15,13 @@ class Main
         vault.put (30)
         try
         {
-            try vault.take (50)
+            vault.take (50)
         }
         catch (const TooLittleException exception)
         {
             print ("missing", exception.missing)
         }
-        try vault.take (10)
+        vault.take (10)
         print (vault.id, vault.total (), Vault.LARGEST, vault.isFull ())
         const Pair pair = Pair (first: 1, second: 2)
         print (pair.first + pair.second)

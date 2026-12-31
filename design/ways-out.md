@@ -273,8 +273,8 @@ static void transfer (Account payer, Account receiver, const int64 amount)
     throws only NoMoneyException, ClosedException
     ensures (throws) payer.balance == old (payer.balance) and receiver.balance == old (receiver.balance)
 {
-    try payer.take (amount)
-    try receiver.put (amount)           // throws ClosedException: the payer has lost the money
+    payer.take (amount)
+    receiver.put (amount)           // throws ClosedException: the payer has lost the money
 }
 ```
 

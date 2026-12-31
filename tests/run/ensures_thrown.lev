@@ -115,7 +115,7 @@ class Cell
         this.n = 100
         try
         {
-            try Main.fail (by)
+            Main.fail (by)
         }
         finally
         {
@@ -129,7 +129,7 @@ class Cell
     {
         try
         {
-            try Main.fail (by)
+            Main.fail (by)
         }
         finally
         {
@@ -144,7 +144,7 @@ class Cell
         try
         {
             this.n = 7
-            try Main.fail (by)
+            Main.fail (by)
         }
         catch (const OtherException)
         {
@@ -157,7 +157,7 @@ class Cell
     {
         try
         {
-            try Main.fail (by)
+            Main.fail (by)
         }
         catch (const AException exception)
         {
@@ -169,7 +169,7 @@ class Cell
     void inHead (const int64 by)
         ensures (throws) this.n == old (this.n)
     {
-        const bool isGood = try Main.isGood (by)
+        const bool isGood = Main.isGood (by)
         if (isGood)
         {
             this.n = 3
@@ -213,12 +213,12 @@ class Main
 
     static void step (Step step, const int64 by)
     {
-        try step.go (by)
+        step.go (by)
     }
 
     static void run (Base base, const int64 by)
     {
-        try base.run (by)
+        base.run (by)
     }
 
     static void one (const int64 what, const int64 by)
@@ -227,42 +227,42 @@ class Main
         if (what == 0)
         {
             Good good = Good (n: 0)
-            try Main.step (step: &good, by: by)
+            Main.step (step: &good, by: by)
         }
         else if (what == 1)
         {
             Bad bad = Bad (n: 0)
-            try Main.step (step: &bad, by: by)
+            Main.step (step: &bad, by: by)
         }
         else if (what == 2)
         {
             Base base = Base (n: 0)
-            try Main.run (base: &base, by: by)
+            Main.run (base: &base, by: by)
         }
         else if (what == 3)
         {
             Derived derived = Derived (n: 0)
-            try Main.run (base: &derived, by: by)
+            Main.run (base: &derived, by: by)
         }
         else if (what == 4)
         {
-            try cell.restore (by)
+            cell.restore (by)
         }
         else if (what == 5)
         {
-            try cell.spoil (by)
+            cell.spoil (by)
         }
         else if (what == 6)
         {
-            try cell.catchOne (by)
+            cell.catchOne (by)
         }
         else if (what == 7)
         {
-            try cell.again (by)
+            cell.again (by)
         }
         else if (what == 8)
         {
-            try cell.inHead (by)
+            cell.inHead (by)
         }
         else
         {
@@ -280,7 +280,7 @@ class Main
                 {
                     try
                     {
-                        try Main.one (what: what, by: by)
+                        Main.one (what: what, by: by)
                         print (what, by, "ok")
                     }
                     catch (const Exception exception)

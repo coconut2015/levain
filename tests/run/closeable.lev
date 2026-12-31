@@ -173,9 +173,9 @@ class Main
         Main.byHand ()
         try
         {
-            const Door good = try Door.openChecked (name: "good", code: 0)
+            const Door good = Door.openChecked (name: "good", code: 0)
             print ("got", good.name)
-            const Door bad = try Door.openChecked (name: "bad", code: 7)
+            const Door bad = Door.openChecked (name: "bad", code: 7)
             print ("never here", bad.name)
         }
         catch (const BrokenException exception)

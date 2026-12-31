@@ -2405,7 +2405,6 @@ namespace levain
                     case NodeKind::ForAll:
                     case NodeKind::Exists:
                         return evaluateQuantifier (node);
-                    case NodeKind::TryCall:
                     case NodeKind::Argument:
                         return evaluate (node->firstChild);
                     case NodeKind::Call:

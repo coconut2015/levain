@@ -15,11 +15,11 @@ class Main
     {
         Account mine = Account.open (100)
         Account yours = Account (balance: 5, kind: Kind.SAVINGS)
-        try mine.transferTo (to: &yours, amount: 30)
+        mine.transferTo (to: &yours, amount: 30)
         print (mine.balance, yours.balance, yours.kind == Kind.SAVINGS)
         try
         {
-            try mine.transferTo (to: &yours, amount: 71)
+            mine.transferTo (to: &yours, amount: 71)
         }
         catch (const TooLittleException exception)
         {

@@ -20,7 +20,7 @@ class Main
     {
         try
         {
-            const int64 value = try Main.go (1)
+            const int64 value = Main.go (1)
             print (value)
         }
         catch (const FirstException)

@@ -172,6 +172,6 @@ class ExceptionLevels
                 print ("  out", exception.message)
             }
         }
-        try ExceptionLevels.afterInner ()
+        ExceptionLevels.afterInner ()
     }
 }

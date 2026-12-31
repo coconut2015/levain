@@ -37,7 +37,7 @@ class C
         this.x = 0
         try
         {
-            try C.bang ()
+            C.bang ()
         }
         catch (const Error)
         {
@@ -54,7 +54,7 @@ class C
         this.x = 0
         try
         {
-            try C.bang ()
+            C.bang ()
         }
         catch (const Error)
         {
