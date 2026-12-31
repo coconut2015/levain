@@ -839,7 +839,8 @@ for (const Widget widget in widgets)
 
 - **Only a class with a `virtual` function can be inherited from.** All other classes stay as
   fast as they are: each call has one target, and an array has the objects themselves.
-  [exceptions.md](exceptions.md) proposes the one exception from this rule: exceptions, which are never copied or stored.
+  [exceptions.md](exceptions.md) proposes the one exception from this rule: exceptions, which are never copied, and only
+  stored in a `Transaction` ([transaction.md](transaction.md)).
 - If the base class is not public, its public functions still belong to `Button` for others, as if they were
   written there. So `button.getWidth ()` works, and nothing shows where it comes from.
 - **`override` is mandatory**, and only a `virtual` function can be replaced.

@@ -1,339 +1,257 @@
 # All or nothing
 
-**Status: proposed.** Nothing here is built. The examples use the syntax of [syntax.md](syntax.md). It comes before the
-steps of [threads.md](threads.md).
-
-## The problem
-
-```
-payer.take (amount)
-receiver.put (amount)               // throws: the payer has lost the money
-```
-
-If a block fails, the language already cleans up what belongs to it: its memory is freed, and what it opened is closed.
-But **what it has changed outside stays changed**. `ensures (throws)` finds such a mistake
-([ways-out.md](ways-out.md)), and does not repair it.
-
-By hand, it takes two copies of each object today:
-
-```
-Account payerCopy = copy (payer)
-Account receiverCopy = copy (receiver)
-payerCopy.take (amount)
-receiverCopy.put (amount)
-payer = copy (payerCopy)
-receiver = copy (receiverCopy)      // if memory is used up here, the payer has lost the money
-```
-
-It is long, the last line can still go wrong, and it does not work at all for an object of a class that others can inherit
-from, since such an object cannot be replaced.
+**Status: decided.** Nothing here is built. It replaces an earlier design, in which the block changed objects from outside and put
+copies back after a failure. It comes before the steps of [threads.md](threads.md).
 
 ## The idea
 
+Some steps consist of many pieces: files are opened, texts are read, objects are built. If one of them fails, all of it should be
+gone. If everything works, a few results stay.
+
 ```
-transaction (payer, receiver)
+const Config newConfig
+const String[] newNames
+const Transaction loading
+
+transaction (loading)
 {
-    payer.take (amount)
-    receiver.put (amount)
+    const Config config = Config.read (path)
+    const String[] names = Names.read (path)
+    this.names.reserve (this.names.length + names.length)
+}
+complete
+{
+    newConfig = promote (config)
+    newNames = promote (names)
+}
+
+if (loading.isSuccessful ())
+{
+    this.config = newConfig
+    this.names.appendAll (newNames)
+}
+else
+{
+    print ("not loaded")
 }
 ```
 
-**Either the whole block happens, or what is in the parentheses is as it was before.**
+- **The first part does the work, in memory of its own**, as in an `@context` block. Everything from outside is read-only.
+- **`complete` says what stays.** It runs if the first part has worked, and only sets variables.
+- **If anything fails, in either part, none of these variables is set.** All that was made is closed and freed.
+- **The `Transaction` says whether it worked, and why not.** The program goes on after the block in both cases.
 
-| How the block ends | What happens |
+**Nothing has to be undone**, since nothing outside has changed. What is done with the results afterwards is ordinary code. It can be
+written so that little is left that could fail: here the config is in the right memory already, and the array has its room.
+
+## What became of it
+
+`Transaction` is a class of the module `system`. Only a `transaction` block can make one, for a variable that is declared without a value:
+
+| | |
 |---|---|
-| At its end, or with `return`, `break` or `continue` | The changes stay |
-| With an exception | They are undone, and the exception goes on |
-| With an error | They are undone, and the error goes on |
-| Its task is stopped, with [threads.md](threads.md) | They are undone |
-
-- **The parentheses say what is copied.** So there is no hidden copy, and whoever reads the code sees what can change.
-- **Changing anything else from outside is a mistake** that the compiler finds, also if a called function does it.
-- An exception that is caught inside the block does not end it, so it undoes nothing.
-
-## How it works
-
-**The block works with the objects themselves. A copy of each is made before the block starts, and put back if it fails.**
-
-1. The copies are made. If memory is used up here, nothing has changed yet.
-2. The block runs.
-3. If it fails, its variables are closed and each `finally` in it has run. Then the copies are put back.
-4. Otherwise the copies are freed.
-
-**Putting back cannot fail.** It moves the copy to its place and needs no memory.
-
-- **The copy has the same capacity**, for each array in it, also for an empty one. `copy` does not keep it, so this is a copy of its
-  own kind. Otherwise, `values.capacity` would be another one afterwards, and an `append` could need memory that it did not
-  need before.
-- **An object is put back field by field, into its place.** So it stays where it is, and `this` stays right. A field with `const &`
-  keeps what it refers to, which cannot change.
-- **For a name of a class that others inherit from**, a function of the real class does that, also for the fields that only the real
-  class has. The compiler writes it for each such class, next to the one that copies it. That works for a parameter whose class is
-  an interface too. The real class must be the same as before. So a variable that is in the parentheses cannot get another object
-  in the block: `shape = Rectangle (...)` is a mistake there. A function that gets the object cannot do that anyway.
-- **For a field that has an object of such a class itself, and for each `T?`**, what was kept goes back as a whole, and what is there is freed. So it does not
-  matter whether the block, or a function that it calls, has put an object of another class there, or `null`, or something where
-  `null` was.
-
-The other way is to change the copies and to put them in place at the end. For whoever writes the block both are the same,
-but it is worse here:
-
-| | The block changes the objects | The block changes copies |
-|---|---|---|
-| A function of the object, called in the block | sees what the block has done so far | sees the old state, if only one field is in the parentheses |
-| Only one field in the parentheses | works | does not, for the same reason |
-| An object with an open file | its other fields can be in the parentheses | cannot be used |
-| `return account.item` as a reference | stays right | would refer to the copy |
-
-[threads.md](threads.md) has the second way for `Published`, since other tasks still read the old version. No other task can see
-what a `transaction` changes, so it does not need that.
-
-## Rules
-
-### What can be in the parentheses
-
-- **A name, or a field of a name**: a variable, a parameter, `this`, the element of a loop, `this.count`, `account.balance`.
-  Also a field of a singleton, such as `Registry.getInstance ().last`, but not a whole one, since it cannot be copied.
-- There is no `&`, since the list always means that they change.
-- **No field of a `T?`**, such as `found.count` for an `Account? found`, since the block could make it `null`. The whole `found` is fine.
-- **Nothing deeper**, such as `bank.accounts[i].balance`. What a called function changes is known down to the first field, so the
-  compiler could not say whether a call fits. An element gets a name in a loop, or as the parameter of a function:
+| `isSuccessful ()` | All has worked, also each `promote` and each `close ()` |
+| `exception` | The exception that was the reason, or `null`. Its type is `Exception?` |
+| `error` | The error that was the reason, or `null`: a mistake in the program, or no memory. Its type is `Error?` |
 
 ```
-for (Account& account in this.accounts)
+if (loading.exception != null)
 {
-    transaction (account)
-    {
-        account.addInterest ()
-    }
+    print ("not loaded:", loading.exception.getName (), loading.exception.message)
+}
+else if (loading.error != null)
+{
+    loading.error.printTrace ()
 }
 ```
 
-- **A number costs nothing**, so `transaction (account, count)` is fine for a counter. It has to be there too, if the block
-  changes it.
-- The same place twice is a mistake, and so is a name together with one of its fields.
-- **What the block never changes is a mistake** in the parentheses, since the copy would be for nothing. For a call, what
-  the function can change counts, whether it does so or not.
-- What is `const` cannot be there, since it never changes.
+- After a success both are `null`, and after a failure exactly one is not. The prover knows that.
+- **The test counts for the field itself**, since nobody can change it. Today it only counts for variables, so this is new, and only for these two fields.
+- **The whole object is kept, with its real class.** An exception has only numbers and fixed texts, so it needs no memory of the block. An error keeps its texts
+  itself, also today. So nothing here can fail.
+- **It is the only place that keeps an exception or an error.** The `Transaction` owns it, and it lives as long as that. They still have no other name: the fields can be
+  read and given to functions as a `const` argument, and not be stored, returned or thrown again.
+- `getName ()` tells which class it was ([exceptions.md](exceptions.md)). The own fields of a class, such as how much money is missing, are only in a
+  `catch` for that class. So who needs them catches that exception in the first part.
+- **A variable of `complete` that had no value can only be used where `isSuccessful ()` is known**: in the `if`, or after an `if (!loading.isSuccessful ())` that
+  leaves the function or the round of a loop. The type checker decides that by the form of the code, as for `null`.
+- **Who does not care whether it worked does nothing with it.** That is no mistake, also not as a variable that nobody uses. The failure is then dropped, and nothing
+  is printed.
+- It is always `const`, belongs to one block, and is never copied. In a loop, it is declared in the loop.
 
-**What cannot be there, since a copy would not bring it back:**
-
-- An object that is `Closeable`, or that contains one. Its other fields can be there: `transaction (this.lines, this.count)`.
-- **A field that `isClosed ()` reads**, also through other functions. Putting it back would make a closed file look open, or a file
-  that was opened again look closed. So the block cannot call what opens an object again
-  and says so in such a field. If others inherit from a `Closeable` class, none of its fields can be there, since their `isClosed ()` could read it.
-- An object with a field with `&` that can change. The copy has the same reference, so what is behind it would stay
-  changed. That one has to be in the parentheses itself, where it has a name, and the block changes it through this name.
-  A change through the object that refers to it is a mistake.
-
-For a class that others inherit from, the class itself says enough: they cannot add a field with `&`, and can only be `Closeable`
-if it is.
-
-### What the block can change
-
-- What is in the parentheses, and what it declares itself.
-- **In an inner `transaction`, the lists of all outer ones count too.** What it changes has to be in each of them, also if a called
-  function has the inner one. For a variable, only the lists of those count that it is outside of: what the outer block has declared
-  does not have to be in the list of the outer one. Its own list can name more than that, such as the whole object, if the block does not change the
-  rest.
-- **Closing something from outside is a mistake**, and so is handing it over. `close ()` does not have to change a field, and can
-  fail before it does. So that a function closes something is a fact of its own, `closes file`, which goes up through all calls. A
-  function that others can replace can close each parameter that can change and has something to close.
-- **A singleton counts like all else from outside.**
-- **One that is used for the first time in the block is made there, and stays.** If its `getInstance` reads something that the
-  block has changed, it keeps what it has read. That is the one way in which something of a failed block can stay in the program.
-  Whoever minds uses the singleton once before the block.
-- **`print` is allowed.** What it has written stays. A message about what went wrong is often needed just there.
-- For what comes later: sending to a queue, changing what is in a `Locked`, and writing to a file or the network cannot be
-  undone. A program can need them in the block, so each step that brings one has to decide.
-
-**A function that is called counts with what it can change**, a fact that the compiler knows already. For `this.add (3)` with
-`transaction (this.count)`, `add` can change `this.count` and nothing else. A function that others can replace counts with
-all that its parameters allow.
-
-So a change in `add` can make the block wrong, also if `add` is in another module. The message then names the function and the
-field. With `transaction (this)` that cannot happen, for a larger copy.
-
-### Memory
-
-**The copy lives where the original lives**, since it can take its place.
-
-- If it needs memory, the rule is that of `append`: the original has to be in the current context. That is so if there are
-  texts or arrays in it, or an object of a class that others inherit from. **In an `@context` block, a `transaction` for an
-  array from outside is a mistake.** The other way round works: a `transaction` with an `@context` block in it.
-- **This is a fact about the function**, as for `append`: `keeps memory in values`. So a call from an `@context` block with an
-  array from outside is a mistake too, also if the block only changes a number in it.
-- For a field of a singleton that is named in the parentheses, the copy is made in the memory of the singletons. If a function gets
-  it as an argument and has the `transaction`, the rule for arguments counts, and such a call is a mistake as today.
-- The copy counts as memory that the function gets, for `never allocates` and for all that depends on whether memory can be used up.
-  It also counts texts, and frees memory of what is in the parentheses, for the facts about tasks.
-
-### References
-
-**After a failure, a text or an array is another one with the same content**, and the one before is freed. So whoever refers to a
-part of it would refer to freed memory:
+**Each `transaction` has one.** So whoever reads the block sees that it can fail, and where the answer is. Who wants the caller to know throws an
+exception of its own:
 
 ```
-const String name = account.owner
-Bank.pay (&account)                 // has a transaction for the account, and changes only its balance
-print (name)                        // the owner can have been put back
+if (!loading.isSuccessful ())
+{
+    throw NotLoadedException (message: "the configuration could not be read")
+}
 ```
 
-- So these parts of what is in the parentheses **count as replaced**, for names that refer to something in them: each text, each
-  array, each `T?`, and each **field** with an object of a class that others inherit from. A field with `const &` is none of them,
-  since it only refers to something, and stays as it is. In the block's own function that is so
-  at its start, and for a caller at the call.
-- **An object that is there by its name is not replaced**, whatever its class is, and neither are its other fields. (If others
-  inherit from its class, it can have texts and arrays that nobody sees here. So then all in it counts as replaced.) They are put back
-  in their place. So with `transaction (account)`, a name for a part of `account.items` is a mistake, and one for `account` or
-  `account.balance` is not.
-- It is a fact of its own, next to what a function changes: `can replace account.items`. The reference checker and the search for
-  names that do not count use it. The prover does not, since the content is the same.
-- **What a function can put back at all is a fact too**, `can put back account`, also for numbers. A call is a mistake if it can put
-  back a field that `isClosed ()` reads, such as `Helper.set (&this.open)` with a `transaction (open)` in `set`. If others inherit from the `Closeable` class, that
-  goes for each of its fields here too, also through several functions.
-- **A function that others can replace** counts with all that its parameters allow, as for what it changes. It can put back, and
-  replace, each part of each argument that it can change, also if no `transaction` is known. The same goes for each singleton
-  that it can change, as in its other facts. One thing it cannot put back: what
-  `isClosed ()` of such an argument or singleton reads, or any of its fields if others inherit from its class. The rule above holds for all code that knows this argument as `Closeable`, and a class can
-  only be `Closeable` if all that it inherits from is. So the caller can rely on it without knowing who replaces the function.
-- It goes up through all calls, as what a function changes does.
+**A task that is stopped** ([threads.md](threads.md)) is neither a success nor a failure, and goes on through each `transaction`:
 
-### Order
+- No variable is set, and the `Transaction` neither. So what runs on that way, such as a `finally` around the block, cannot use them.
+- An error on that way ends the task, and is not caught by a `transaction` or a `catch` around it ([threads.md](threads.md), "Stopping").
 
-When the block is left, whatever the reason:
+## The first part
 
-1. The value of a `return` is computed.
-2. Each `finally` in the block runs, and what the block has declared is closed, from the inside to the outside.
-3. **If all of this went well, the block is finished.** Its changes stay from here on. If anything failed, the copies are put
-   back.
-4. Then come each `finally`, `close ()` and `catch` around the block.
+**What comes from outside is read-only**: variables, parameters, `this` and singletons, also in the functions that the block calls. The compiler
+knows what a function changes, so it finds that too. Who wants to change an object makes a `copy` in the block.
 
-What follows from it:
+- **`reserve` is allowed for an array from outside**, since its elements and its length stay the same. Only the spare room grows, and stays if the
+  transaction fails. For all else it is a change as before: `capacity` can be another number, the function needs memory in the context
+  of the array, and no other name may refer to an element.
+- Nothing from outside can be closed or handed over.
+- **The rule also holds for each `close ()` that nobody wrote**, at the end of the block or after a failure. An object whose `close ()` changes a
+  singleton, or something that it refers to outside, cannot be made in the block. For a function that others can replace, all that its
+  parameters allow counts, as always.
+- **`print` is allowed**, and what it wrote stays. A singleton that is used for the first time is made, and stays too. Making one cannot change
+  another one, which is a rule already.
+- **`return`, and a `break` or `continue` that leaves the block, are mistakes.** They would be neither a success nor a failure. `throw` gives up.
 
-- What a `finally` or a `close ()` in the block changes is undone too. If one of them fails, everything is.
-- **If something around the block fails after it was finished, its changes stay.** Only the block itself is all or nothing.
-- If a `return` has a new object that must be closed, and a `finally` in the block fails, nobody gets the object. It is closed as
-  today, before the copies are put back. Which error goes on is also as today: the last one.
-- `break` and `continue` that leave the block are a normal end.
-- **One in another one works by itself.** If the outer one fails, it also undoes what the inner one has finished. The same
-  holds for one in a called function.
-- An inner one with `account` in an outer one with `account.balance` is fine, if it changes only the balance. The object is put
-  back into its place, so the outer one still finds the balance there. For a caller, `can replace` does not name the balance.
-- **What is in the parentheses is in use until the end of the block**, as by a name that refers to it. So nothing in the block can
-  replace an array that contains it. If `item` is an element of `account.items`, an inner `transaction (account)` is a mistake,
-  since putting back the account frees the array with the item. The fact `can replace account.items` says so for calls, also if the
-  function changes only a number.
+## `complete`
 
-### Invariants and broken objects
+Each line sets one variable from outside of the block, and nothing else. On the right is only a name from the first part:
 
-- The block can start while an invariant does not hold, in the middle of a function of the object. After a failure, that is
-  so again, and the checks at the end of this function are the same as today.
-- **Whether an object is broken is put back too**, to what it was before the block. That goes for each object in the parentheses,
-  and for **the object of a field that is there**: for `account.balance`, the account. A function of it that fails in the block can
-  have marked it as broken, although only the balance has changed.
-- An object that was broken before stays broken.
-- In a `finally` in the block, the objects can still be broken, since they are put back later.
+- `variable = promote (name)` for what is in the memory of the block. It is copied to where the variable is.
+- `variable = name` for a number, a `bool`, a `char` or an `enum`.
+
+Calculations belong to the first part. So nothing in `complete` can fail but getting memory. The
+values are made in the order of the lines, and an error has the line of its `promote`.
+
+**What can be set** is a local variable of the same function. A parameter, a field, the element of a loop or of an array, and a singleton cannot. So
+`this.config = promote (config)` is a mistake, and is written after the block. The usual rules for an assignment stay: a variable with a value
+must not be `const`, and nobody may still refer to what it has.
+
+**In an outer transaction**, the variable has to be declared in the first part of that one, and so has the `Transaction` of the inner one. Otherwise it would be set although the outer one can still fail.
+
+**It works in two steps**, so that it is all or nothing without undoing anything:
+
+1. All values are made, and none is set. This can fail, if there is no memory. Then it is a failure of the transaction, and the values that are done
+   already are freed.
+2. All variables are set. That only moves the values, so it cannot fail.
+
+Each variable can be set once.
+
+**A `Closeable` is handed over**, since it cannot be copied. `file = promote (opened)` is the only place where `promote` takes one:
+
+- `opened` is a variable of the first part that has to close the object, and can be handed over once.
+- `file` has no value before, so nothing has to be closed for it.
+- What the object has in the memory of the block, such as its name, is copied, for its real class. It cannot have a field with `&`, as for each
+  `promote`, since what that refers to would be gone.
+- **`opened` stays the owner until all variables are set.** Up to then, the copies are only memory: if anything fails, they are freed and never
+  closed, and `opened` is closed as always. Setting the variables changes the owner, which cannot fail.
+- **Nothing else may still refer to `opened`** when `complete` begins. A `close ()` at the end of the block counts as a use. So if another object of
+  the block has a field `File& file` for it and is closed at the end, handing `opened` over is a mistake: that `close ()` could close the file
+  after its copy was made.
+
+## Variables without a value
+
+`const Config newConfig` without a `=` is new. Only a `complete` can set such a variable, and only the block itself a `Transaction`.
+
+- **It can only be used where it has a value for certain**, on each way there: where
+  `isSuccessful ()` is known.
+- **It can only be set where it has none for certain.** So a transaction in a loop cannot set one that is declared outside of the loop, since
+  the second round would set it again. In the loop, it is declared there.
+- **A `Transaction` has a value wherever the program goes on after its block**, after a success and after a failure. In a `finally` or a `close ()` around the block it has
+  none for certain, since something before the block can have failed, or the task was stopped. Both rules above hold for it too, also for passing it on.
+- In C++ it is empty memory. The object begins when it is set, and only then it is freed and closed at the end.
+
+A variable that has a value already can be set too. After a failure it still has the one from right before `complete`. For an array that is the
+same one, but a `reserve` in the first part can have given it more room.
+
+## Order
+
+1. The first part runs. Its inner blocks end as always, with their `finally` and `close ()`.
+2. The values of `complete` are made.
+3. What the first part has declared is closed, but for what is handed over.
+4. The variables are set, and the `Transaction` says that it worked.
+5. The memory of the block is released.
+
+After a failure, the `Transaction` gets the last one, when all is closed and before the memory is released.
+
+If a value in step 2 cannot be made, all is closed in the usual order, the last one declared first.
+
+If a `close ()` in step 3 fails, the transaction has failed and no variable is set. The rest is still closed in the usual order, and after that what was to be
+handed over, also the last one declared first. Nothing refers to those any more, so they can wait. Each object is closed once, and the `Transaction` gets the last error.
+
+**A task can only stop in step 1.** Later nothing waits but a `close ()`, and that is never interrupted ([threads.md](threads.md), "Stopping"). So who is asked to stop in step 2 or 3 ends the
+transaction as usual, and stops at the next place where it waits. After a stop in step 1, all that is open is closed as after a failure.
+
+**After step 4 the transaction is done, and stays done.** If something fails after it, the variables keep their new values.
 
 ## Catching errors
 
-Today, a block that catches errors cannot change anything from outside, since an error could stop it halfway. In a
-`transaction`, nothing stays halfway. So **this becomes possible**:
+A `transaction` catches exceptions and errors. The block of a `try` that catches errors cannot change variables from outside, since an error
+could stop it halfway. The `catch` itself can. In a `transaction` that cannot happen, since `complete` sets all of them or none:
 
 ```
-try
+int64 total = 0
+for (const String line in lines)
 {
-    transaction (account)
+    const Transaction adding
+    transaction (adding)
     {
-        account.add (order.total ())
+        const Order order = Order.parse (line)
+        const int64 sum = total + order.total ()
+    }
+    complete
+    {
+        total = sum
+    }
+    if (!adding.isSuccessful ())
+    {
+        print ("order left out:", line)
     }
 }
-catch (const Error error)
-{
-    print ("order left out:", error.message)
-}
 ```
 
-- **The `transaction` has to be inside of the `try` that catches the error**, so that the error leaves it first. The other way
-  round is still a mistake: there the error would be caught before anything is undone, and the half of a change would stay.
-- If several `try` blocks catch errors, each one around the change needs one between itself and the change.
-- **A `transaction` that is finished stays finished**, if the error comes later in the same `try`. So the `catch` finds each of
-  them done completely or not at all, and never halfway.
-- Outside of a `transaction`, a block that catches errors can still change singletons without one, as today. **In a `transaction` it
-  cannot**, since the half of a change would stay without the block failing. That is about the code in
-  the block itself. **A called function that catches an error in it has ended normally**, so nothing is undone, and what it has left in a
-  singleton stays, as it does without a `transaction`. Only what leaves the block is all or nothing.
+**What a function with a `transaction` returns depends on more than its arguments**, since how much memory is left can decide about the result. So two equal
+calls need not give the same, as for each function that catches errors (`Facts::looksAround`).
 
-This is what a service needs: a bad request changes nothing, and the next one finds everything whole.
+**`never throws` and `never errors`** count what fails outside of the block, and for `never errors`
+also what can fail in it while the task is stopped, in the block or in what it calls.
 
-## What the prover knows
+**A `transaction` in a `try` that catches errors** can set variables from outside of that `try`. If something fails after it in the `try`, they are set already. So in the `catch`,
+the prover forgets each variable that a `complete` in the `try` can set.
 
-- **When the block starts and while it runs**: the same as without `transaction`.
-- **When an exception leaves the block**: what is in the parentheses has the value that it had at the start of this block. That
-  is what the program does, so the prover does the same at each place where an exception can come from, before it goes on with what
-  is around the block. With two blocks in a row, a failure of the second one leads back to what the first one has left.
-- **From there it follows the exception as today**, through each `finally`, `close ()` and `catch` around the block. So what these
-  change counts, and so do exceptions that come after the block.
-- `ensures (throws) account.balance == old (account.balance)` is then proved without looking at what the block does, if on each
-  way out nothing outside of the block has changed the account.
-- **After an error**, the prover does not know where it came from. It forgets all that the `try` block can have
-  changed, as today, also in singletons and in each `transaction`. There is one exception: if the block of the `try` is one
-  `transaction` and nothing else, what is in its parentheses is as before.
+**A `finally` also runs after a success**, so there each such variable is always forgotten. So is what a `catch`
+or a `close ()` on the way there can have changed, as before. The prover now relies on a block that catches errors changing nothing, so this rule in `CLAUDE.md` and [syntax.md](syntax.md) changes when it is built. [exceptions.md](exceptions.md) has it already.
 
-The prover treats objects as plain values. So putting one back is taking the value that it had, and needs nothing new.
+## What the compiler needs
 
-**`never errors` stays as strict as it is.** That a function changes an object only in a `transaction` is not enough to say that
-it cannot break it: with two blocks in a row, an error between them can leave an invariant that does not hold. An error in the
-block is still an error too. Later, the compiler could count a block of which it knows that nothing comes after it.
-
-A proof cannot remove the copy, even if nothing in the block can fail: memory can be used up everywhere. If nothing in the block
-allocates, throws, waits or has a possible error, the copy is for nothing, but the program would do something else with and
-without proofs if it was left out, since making it can use up the memory. So it stays.
-
-## What it costs
-
-- **A copy of all that is in the parentheses**, each time. Texts are not copied, only counted. For an array of 1,000 objects of
-  32 bytes, the copy takes about 0.4 µs, and for a million 0.5 ms (a C++ program on an Apple M6).
-- So a `transaction` for a large array in a loop is slow. Then it is better to have one for each element, or to do
-  first what can fail.
-- Code without a `transaction` costs the same as before.
-
-**Later**, the runtime could note single changes in place of a copy. That is cheaper for a few changes in a large array, and
-each change costs more. How it is done is not visible in a program, but for the memory that it needs.
+- **Prover:** after a success, each variable has the value of its name in the first part. After a failure, all is as before, but for the capacity of what was
+  reserved. Both ways go on after
+  the block, and `isSuccessful ()` tells them apart, as do `exception` and `error`. A `catch` and a `finally` as said above. After a `reserve`, the
+  length and the elements are known as before, and the capacity is not: after a success, after a failure, in a `catch` and in a `finally`.
+- **Type checker:** the forms above, and for each variable without a value whether it has one, has none, or both can be.
+- **Facts:** `looksAround` for a `transaction`, also for all callers and if the function is `never errors`. What the block changes, and whether a function closes something that it was given. `reserve` stays a change there, also through calls, since the
+  reference checker needs it. A fact of its own says that a function only reserves, and only the check of the first part looks at it.
+- **C++:** the `@context` block that exists, with the two steps before its end.
 
 ## Left out
 
-- **Undoing what is outside of the program.** For a file or a message, somebody has to say what the opposite is. A database has
-  transactions of its own, and its library can offer them as something `Closeable` that takes back what nobody confirmed.
-- **A list that the compiler fills in.** It would be shorter, and the copy would be hidden.
-- **Undoing on purpose**, without an exception. `throw` does it.
-- **A `catch` directly after the block.** It would save one pair of braces, and would be a second form of `try`.
-- **For a whole function**, as an annotation. A block around the body does the same.
+- **Changing objects from outside in the block, and undoing it.** It needs a copy of everything that could change, or something for each kind of change that
+  takes it back. The earlier design did the first. Its rules were long: what can be put back, who still refers to it, and what is closed.
+- **Reserving memory in a context.** Memory is only reserved for arrays, which know how many places they need. For the rest, `promote` tries it.
+- **A `transaction` without a `Transaction`**, which would pass the failure on. One form is enough, and with it everybody sees that the block can fail.
+- **More than setting variables in `complete`.** It would need undoing again.
+- **Setting a variable that has a `Closeable`.** The old one would have to be closed, which can fail.
 
 ## Tests
 
-- `run/`: each way to leave the block, and an error in a `close ()` and in a `finally` in it. The element of a loop, a field, a singleton, an object that is broken
-  before or in the block, the capacity of an array, a class that others inherit from, an array that grew, one in another one, and in a loop.
-- `wrong/`: each rule above, also with a change by a called function, by one in another module and by one that others can
-  replace.
-- `prove/`: what must not be proved: something changed before the block, two in a row, one that is finished before the error
-  comes, one in a loop, and a `finally` or `close ()` around it that changes something or fails.
-- **A comparison:** random programs with a `transaction` are compared with the same programs where each object is written out
-  before the block and after a failure.
-- The sanitizer runs with all of them, since putting back frees what the block has made.
+- `run/`: a `Transaction` that nobody asks, a failure in the first part, in each `promote`, and in a `close ()`. Files that are closed, and one that is handed over. One transaction in another one.
+- `wrong/`: each rule above, also with a change in a called function, by a `close ()`, and past an outer transaction. A name for an
+  element that is used after a called function reserved, and handing over a file that another object still closes.
+  Using a variable without asking, using `exception` or `error` without a test, and storing one.
+- `prove/`: what is known after the block and in a `catch`. What must not be proved: the old value in a `catch`
+  around the transaction, the old value in a `finally`, the old capacity after `reserve`, also after a
+  failure, and that two equal calls with a `transaction` give the same.
+- The sanitizer, since values move from one memory to another.
 
 ## Steps
 
-1. The statement, its rules, the facts, and what the program does. The prover forgets what is in the parentheses after a failure.
-2. The prover knows that nothing has changed.
-3. Blocks that catch errors can have one.
-
-## To decide
-
-1. **The word `transaction`.** Recommended, since everybody knows it from databases. `atomic` would be confused with
-   `Atomic` for threads.
-2. **A list in parentheses, and a mistake for each change that is not in it.** Recommended. The copy is visible, and a
-   forgotten object is found when compiling.
-3. **`print` is allowed in the block**, although it cannot be undone. Recommended, since messages about failures are needed there.
-4. **Blocks that catch errors can change something from outside in a `transaction`.** Recommended. It is the main use in a
-   service.
+1. `getName ()` for `Exception` and `Error`
+2. Variables without a value, `Transaction`, and the block with `complete`
+3. Handing over a `Closeable`
