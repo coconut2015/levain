@@ -4637,35 +4637,10 @@ namespace levain
                 }
             }
 
+            /** The errors of a called function, without those of its arguments. */
             std::string
-            findError (const Node* node, unsigned kinds)
+            findErrorInCalled (const Node* node, unsigned kinds)
             {
-                if (node->kind == NodeKind::Start)
-                {
-                    // here only the arguments can fail; for the rest, see below
-                    const Node* argument = node->firstChild->firstChild->next;
-                    for (; argument != nullptr; argument = argument->next)
-                    {
-                        std::string found = findError (argument, kinds);
-                        if (!found.empty ())
-                        {
-                            return found;
-                        }
-                    }
-                    return "";
-                }
-                if (isCheck (node) && (getKind (node) & kinds) != 0 && !node->isProved &&
-                    m_checks.count (node) + m_unclear.count (node) > 0)
-                {
-                    return m_program.getPlace (node) + ", " + describe (node);
-                }
-                const bool hasContracts = (kinds & CONTRACT_ERROR) != 0;
-                auto unproved = m_unprovedInvariants.lower_bound (Required (node, nullptr));
-                if (hasContracts && unproved != m_unprovedInvariants.end () &&
-                    unproved->first == node)
-                {
-                    return m_program.getPlace (node) + ", " + describeInvariant (*unproved);
-                }
                 if ((kinds & BROKEN_OBJECT_ERROR) != 0)
                 {
                     if (const Symbol* broken = m_broken.findNeeded (node, m_sources))
@@ -4691,6 +4666,53 @@ namespace levain
                 if (!error.empty () && !(m_skipsUnknown && error == UNKNOWN))
                 {
                     return error;
+                }
+                return "";
+            }
+
+            /** The error of a check that is not proved. */
+            std::string
+            findOwnError (const Node* node, unsigned kinds)
+            {
+                return isCheck (node) && (getKind (node) & kinds) != 0 && !node->isProved &&
+                               m_checks.count (node) + m_unclear.count (node) > 0
+                           ? m_program.getPlace (node) + ", " + describe (node)
+                           : "";
+            }
+
+            std::string
+            findError (const Node* node, unsigned kinds)
+            {
+                if (node->kind == NodeKind::Start)
+                {
+                    // here the arguments can fail, and that they are apart; for the rest, see below
+                    const Node* argument = node->firstChild->firstChild->next;
+                    for (; argument != nullptr; argument = argument->next)
+                    {
+                        std::string found = findError (argument, kinds);
+                        if (!found.empty ())
+                        {
+                            return found;
+                        }
+                    }
+                    return findOwnError (node->firstChild, kinds);
+                }
+                std::string own = findOwnError (node, kinds);
+                if (!own.empty ())
+                {
+                    return own;
+                }
+                const bool hasContracts = (kinds & CONTRACT_ERROR) != 0;
+                auto unproved = m_unprovedInvariants.lower_bound (Required (node, nullptr));
+                if (hasContracts && unproved != m_unprovedInvariants.end () &&
+                    unproved->first == node)
+                {
+                    return m_program.getPlace (node) + ", " + describeInvariant (*unproved);
+                }
+                std::string inCalled = findErrorInCalled (node, kinds);
+                if (!inCalled.empty ())
+                {
+                    return inCalled;
                 }
                 if (node->kind == NodeKind::Name && node->symbol != nullptr &&
                     node->symbol->kind == SymbolKind::Constant && node->symbol->number.empty ())
@@ -4722,7 +4744,7 @@ namespace levain
                     {
                         continue; // its error is one of its 'get ()', which is in the block
                     }
-                    std::string found = findError (start->firstChild, kinds);
+                    std::string found = findErrorInCalled (start->firstChild, kinds);
                     if (!found.empty ())
                     {
                         return found;

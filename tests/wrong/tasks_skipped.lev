@@ -226,6 +226,31 @@ class Main
         }
     }
 
+    static const int64 beforeFinally (const bool isShort)
+    {
+        const Item item = Item (value: 0)
+        tasks
+        {
+            const Task<int64> task = start Main.read (item)
+            try
+            {
+                tasks
+                {
+                    if (isShort)
+                    {
+                        print (task.get ())
+                        return 1
+                    }
+                }
+            }
+            finally
+            {
+                print (task.get ())
+            }
+        }
+        return 2
+    }
+
     static const int64 beforeReturn (const int64 number)
     {
         const Item item = Item (value: 0)
@@ -267,6 +292,7 @@ class Main
         Main.oneWay (2)
         Main.breaksInBoth (0)
         Main.afterReturn (0)
+        print (Main.beforeFinally (true))
         print (Main.beforeReturn (2))
         Main.twiceInSwitch (1)
     }

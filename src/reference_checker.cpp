@@ -141,6 +141,7 @@ namespace levain
                 std::size_t loops; // how many are around it
                 int round;         // where the next round of a loop in the block begins, or 0
                 std::size_t loop;  // that loop
+                int tries;         // around its block, of those that somebody wrote
                 bool isRepeated;   // that round can begin before the end of this one
                 std::vector<End> ends;
                 int end; // of its block, or 0 as long as this is in it
@@ -151,7 +152,7 @@ namespace levain
             {
                 std::size_t firstTask;
                 std::size_t loops; // how many are around it
-                std::size_t tries;
+                int tries;         // the same, of those that somebody wrote
             };
 
             Program& m_program;
@@ -173,6 +174,7 @@ namespace levain
             std::set<std::size_t> m_left;
             std::vector<std::size_t> m_openSwitches; // how many loops were open before each
             std::vector<std::size_t> m_openTries;    // how many loops were open at each 'try'
+            int m_writtenTries = 0;                  // those of them that somebody wrote
 
             /**
              * Any use of a singleton can be the one that makes it, also in the middle of an
@@ -608,6 +610,7 @@ namespace levain
                                         m_openLoops.size (),
                                         isInLoop ? m_loops[m_openLoops[outer]].begin : 0,
                                         isInLoop ? m_openLoops[outer] : 0,
+                                        m_groups.back ().tries,
                                         isRepeated,
                                         {},
                                         0});
@@ -678,13 +681,16 @@ namespace levain
             endWith (const Node* part, int position)
             {
                 const Node* last = part->lastChild;
-                if (last == nullptr || last->kind != NodeKind::Return || canSkip (part, true) ||
-                    m_groups.empty () || m_openTries.size () != m_groups.back ().tries)
+                if (last == nullptr || last->kind != NodeKind::Return || canSkip (part, true))
                 {
                     return;
                 }
                 for (Task& task : m_tasks)
                 {
+                    if (task.tries != m_writtenTries)
+                    {
+                        continue; // a 'finally' can come after the 'return', and use the task
+                    }
                     for (End& end : task.ends)
                     {
                         end.isReturn = end.isReturn || end.position > position;
@@ -888,8 +894,9 @@ namespace levain
                 if (hasTasks)
                 {
                     m_groups.push_back (
-                        Group{m_tasks.size (), m_openLoops.size (), m_openTries.size () + 1});
+                        Group{m_tasks.size (), m_openLoops.size (), m_writtenTries});
                 }
+                m_writtenTries += hasTasks ? 0 : 1;
                 m_openTries.push_back (m_openLoops.size ());
                 const std::size_t body = m_regions.size ();
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
@@ -931,6 +938,7 @@ namespace levain
                     }
                 }
                 m_openTries.pop_back ();
+                m_writtenTries -= hasTasks ? 0 : 1;
                 passTry (node, body);
                 if (hasTasks)
                 {

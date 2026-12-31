@@ -17,4 +17,5 @@ tasks_skipped.lev:162:28: error: 'item.value' cannot be used here, since a task 
 tasks_skipped.lev:182:20: error: 'item.value' cannot be used here, since the task 'task' can change it until its end
 tasks_skipped.lev:204:20: error: 'item.value' cannot be used here, since the task 'other' can change it until its end
 tasks_skipped.lev:224:29: error: 'task.get ()' is above already, and each task has only one; give the result a name
-tasks_skipped.lev:248:25: error: 'task.get ()' is above already, and each task has only one; give the result a name
+tasks_skipped.lev:248:29: error: 'task.get ()' is above already, and each task has only one; give the result a name
+tasks_skipped.lev:273:25: error: 'task.get ()' is above already, and each task has only one; give the result a name
