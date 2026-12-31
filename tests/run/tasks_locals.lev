@@ -151,6 +151,43 @@ class Main
         }
     }
 
+    static int64[] numbers (const int64 count)
+    {
+        return array (count, 2)
+    }
+
+    // the array has memory of the first task, and the second one has the array
+    static void handedOn ()
+    {
+        tasks
+        {
+            const Task<int64[]> first = start Main.numbers (10)
+            const Task<int64> second = start Main.slowSum (first.get ())
+            const Task<int64[]> third = start Main.numbers (3)
+            const Task<int64> fourth = start Main.count (third.get ())
+            print (second.get (), fourth.get ())
+        }
+    }
+
+    static void manyRounds ()
+    {
+        int64 sum = 0
+        tasks
+        {
+            for (int64 i = 0; i < 2000; i++)
+            {
+                const Task<int64> length = start Main.count (array (1000, i))
+                sum = int64.wrappingAdd (sum, length.get ())
+            }
+        }
+        print (sum)
+    }
+
+    static const int64 count (const int64[] values)
+    {
+        return values.length
+    }
+
     static void main ()
     {
         for (int64 way = 0; way < 3; way++)
@@ -168,6 +205,8 @@ class Main
         Main.nested (true)
         Main.inBranches (true)
         Main.inBranches (false)
+        Main.handedOn ()
+        Main.manyRounds ()
         for (int64 way = 0; way < 4; way++)
         {
             print (Main.bothWays (way))

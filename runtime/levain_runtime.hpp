@@ -2387,6 +2387,17 @@ namespace lv
 
         Context context;
         bool isNamed = false;
+        bool hasMemory = false; // whether its result can have memory of its context
+
+        /** Frees the arguments and the result. They can have memory of other tasks. */
+        virtual void clear () = 0;
+
+        /** Whether nothing refers to it or its memory any more. */
+        bool
+        isOver () const
+        {
+            return isNamed ? m_isTaken && !hasMemory : hasEnded ();
+        }
 
         void
         start (Place line)
@@ -2435,8 +2446,9 @@ namespace lv
         void
         take ()
         {
+            [[maybe_unused]] bool isSecond = std::exchange (m_isTaken, true);
 #ifdef LEVAIN_CHECK_FREED
-            if (std::exchange (m_isTaken, true))
+            if (isSecond)
             {
                 std::abort ();
             }
@@ -2477,9 +2489,7 @@ namespace lv
         bool m_isRunning = false; // or nobody has waited for it yet
         std::atomic<bool> m_hasEnded{false};
         std::exception_ptr m_error;
-#ifdef LEVAIN_CHECK_FREED
-        bool m_isTaken = false;
-#endif
+        bool m_isTaken = false; // whether its 'get ()' has come by
 
         static void*
         runThread (void* pointer)
@@ -2530,6 +2540,16 @@ namespace lv
     public:
         std::optional<Action> action;
 
+        void
+        clear () override
+        {
+            action.reset ();
+            if constexpr (!std::is_void<T>::value)
+            {
+                this->m_result.reset ();
+            }
+        }
+
     protected:
         void
         run () override
@@ -2556,6 +2576,10 @@ namespace lv
         ~Tasks ()
         {
             wait ();
+            for (const auto& task : m_tasks)
+            {
+                task->clear ();
+            }
             m_tasks.clear ();
         }
 
@@ -2570,6 +2594,8 @@ namespace lv
             {
                 auto task = std::make_unique<Started> ();
                 task->isNamed = isNamed;
+                task->hasMemory =
+                    !std::is_void<T>::value && !std::is_trivially_destructible<T>::value;
                 {
                     Context* outer = std::exchange (currentPointer (), &task->context);
                     struct Reset
@@ -2648,8 +2674,8 @@ namespace lv
         std::size_t m_limit = 16; // how many there can be before it looks for those that ended
 
         /**
-         * Releases the tasks without a name that have ended, so that a server can start one for
-         * each request. An error stays until the end of the block.
+         * Releases the tasks that are over, so that a server can start one for each request. An
+         * error stays until the end of the block, and so does the memory of a result.
          */
         void
         release ()
@@ -2661,7 +2687,7 @@ namespace lv
             std::size_t count = 0;
             for (auto& task : m_tasks)
             {
-                if (!task->isNamed && task->hasEnded ())
+                if (task->isOver ())
                 {
                     task->wait ();
                     if (!task->hasError ())
