@@ -81,7 +81,9 @@ this.config = newConfig
 
 The last line is only reached after a success, so nobody has to ask.
 
-**A task that is stopped** is not a failure. It also goes on through a `transaction` with a name, since stopping cannot be caught.
+**A task that is stopped** is not a failure. It also goes on through a `transaction` with a name, since stopping cannot be caught. If a
+`close ()` fails on that way, its error takes the place of the stop, as in [ways-out.md](ways-out.md), and goes on in the same way: no `transaction` that the
+stop would have left keeps the task going.
 
 ## The first part
 
@@ -137,15 +139,18 @@ Each variable can be set once.
 
 ## Variables without a value
 
-`const Config newConfig` without a `=` is new. Only a `complete` can set such a variable.
+`const Config newConfig` without a `=` is new. Only a `complete` can set such a variable, and only the block itself a `Transaction`.
 
 - **It can only be used where it has a value for certain**, on each way there: after `isSuccessful ()`, or right after a
   transaction without a name. In a `catch` around that one, using it is a mistake.
 - **It can only be set where it has none for certain.** So a transaction in a loop cannot set one that is declared outside of the loop, since
   the second round would set it again. In the loop, it is declared there.
+- **A `Transaction` has a value wherever its block has ended**, after a success and after a failure. It has none where the block was not reached: if something
+  before it in the same `try` failed, a `finally` cannot ask it. Both rules above hold for it too, also for passing it on.
 - In C++ it is empty memory. The object begins when it is set, and only then it is freed and closed at the end.
 
-A variable that has a value already can be set too. After a failure it still has the old one.
+A variable that has a value already can be set too. After a failure it still has the one from right before `complete`. For an array that is the
+same one, but a `reserve` in the first part can have given it more room.
 
 ## Order
 
@@ -190,6 +195,9 @@ for (const String line in lines)
 }
 ```
 
+**What a function with a named `transaction` returns depends on more than its arguments**, since how much memory is left can decide about the result. So two equal
+calls need not give the same, as for each function that catches errors (`Facts::looksAround`).
+
 **`never throws` and `never errors`** count what goes on after the block. With a name, that is only what fails outside of it.
 
 A `transaction` without a name can be in a `try` that catches errors, and set variables from outside of it.
@@ -197,15 +205,17 @@ A `transaction` without a name can be in a `try` that catches errors, and set va
 **So a `catch` finds the old or the new value.** If more follows the transaction in the same `try`, that can fail as well, when `total` is set already. The prover
 forgets each variable that a `complete` in the `try` can set. It keeps the old value in the `catch` only if the transaction is all that is in the `try`.
 
-**A `finally` also runs after a success**, so there each such variable is always forgotten, unless the new value is the old one. Today the prover relies on the block changing nothing, so this rule in `CLAUDE.md` and [syntax.md](syntax.md) changes when it is built.
+**A `finally` also runs after a success**, so there each such variable is always forgotten. So is what a `catch`
+or a `close ()` on the way there can have changed, as before. The prover now relies on a block that catches errors changing nothing, so this rule in `CLAUDE.md` and [syntax.md](syntax.md) changes when it is built.
 
 ## What the compiler needs
 
-- **Prover:** after a success, each variable has the value of its name in the first part. After a failure, all is as before. With a name, both ways go on after
+- **Prover:** after a success, each variable has the value of its name in the first part. After a failure, all is as before, but for the capacity of what was
+  reserved. With a name, both ways go on after
   the block, and `isSuccessful ()` tells them apart. A `catch` and a `finally` as said above. After a `reserve`, the
-  length and the elements are known as before, and the capacity is not.
+  length and the elements are known as before, and the capacity is not: after a success, after a failure, in a `catch` and in a `finally`.
 - **Type checker:** the forms above, that somebody asks `isSuccessful ()`, and for each variable without a value whether it has one, has none, or both can be.
-- **Facts:** what the block changes, and whether a function closes something that it was given. `reserve` stays a change there, also through calls, since the
+- **Facts:** `looksAround` for a `transaction` with a name, also for all callers and if the function is `never errors`. What the block changes, and whether a function closes something that it was given. `reserve` stays a change there, also through calls, since the
   reference checker needs it. A fact of its own says that a function only reserves, and only the check of the first part looks at it.
 - **C++:** the `@context` block that exists, with the two steps before its end.
 
@@ -224,7 +234,8 @@ forgets each variable that a `complete` in the `try` can set. It keeps the old v
   element that is used after a called function reserved, and handing over a file that another object still closes.
   Using a variable without asking, and never asking.
 - `prove/`: what is known after the block and in a `catch`. What must not be proved: the old value in a `catch`
-  if something follows the transaction, the old value in a `finally`, and the old capacity after `reserve`.
+  if something follows the transaction, the old value in a `finally`, the old capacity after `reserve`, also after a
+  failure, and that two equal calls with a named `transaction` give the same.
 - The sanitizer, since values move from one memory to another.
 
 ## Steps
