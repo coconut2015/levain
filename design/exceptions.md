@@ -157,6 +157,21 @@ public class Error
   `file` is the public function that was called, and `line` is the number for its maker, as in [modules.md](modules.md).
   That is so from the start, with and without the setting, and inside the library too.
 
+## `getName ()`
+
+**`Exception` and `Error` have `const String getName () const`**, which returns the full name of the real class: the module and the path, as in an `import`
+([modules.md](modules.md)). It is for logs, and for whoever only knows an `Exception` or an `Error`:
+
+```
+print (problem.getName (), problem.message)    // bank:transfer/NoMoneyException too little
+```
+
+- An `IndexError` returns `system:IndexError`. A class of a program without a module has only its own name.
+- The result is a fixed text. So it needs no memory, cannot fail, and is the same in debug and release builds.
+- No class can have a function `getName` of its own if it inherits from `Exception`. Otherwise the name could be wrong.
+- What leaves a library is public, so the name shows nothing private.
+- **There is no `instanceof`**, and no way from an `Exception` to the fields of its real class. A `catch` for that class gives them.
+
 ## Kinds of errors
 
 **Nobody throws an error. A check that fails makes it**, and each check knows its kind when the program is compiled. Some of

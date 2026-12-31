@@ -57,7 +57,7 @@ written so that little is left that could fail: here the config is in the right 
 ```
 if (loading.exception != null)
 {
-    print ("not loaded:", loading.exception.message)
+    print ("not loaded:", loading.exception.getName (), loading.exception.message)
 }
 else if (loading.error != null)
 {
@@ -71,8 +71,8 @@ else if (loading.error != null)
   itself, also today. So nothing here can fail.
 - **It is the only place that keeps an exception or an error.** They still have no other name: the fields can be read and given to functions as a `const`
   argument, and not be stored, returned or thrown again.
-- `exception` shows what each `Exception` has. The own fields of a class, such as how much money is missing, need a way to ask for the real class,
-  such as `instanceof`, which is not designed. Until then, who needs them catches that exception in the first part.
+- `getName ()` tells which class it was ([exceptions.md](exceptions.md)). The own fields of a class, such as how much money is missing, are only in a
+  `catch` for that class. So who needs them catches that exception in the first part.
 - **A variable of `complete` that had no value can only be used where `isSuccessful ()` is known**: in the `if`, or after an `if (!loading.isSuccessful ())` that
   leaves the function or the round of a loop. The type checker decides that by the form of the code, as for `null`.
 - **Who does not care whether it worked does nothing with it.** That is no mistake, also not as a variable that nobody uses. The failure is then dropped, and nothing
@@ -252,5 +252,6 @@ or a `close ()` on the way there can have changed, as before. The prover now rel
 
 ## Steps
 
-1. Variables without a value, `Transaction`, and the block with `complete`
-2. Handing over a `Closeable`
+1. `getName ()` for `Exception` and `Error`
+2. Variables without a value, `Transaction`, and the block with `complete`
+3. Handing over a `Closeable`
