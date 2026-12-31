@@ -69,8 +69,8 @@ else if (loading.error != null)
 - **The test counts for the field itself**, since nobody can change it. Today it only counts for variables, so this is new, and only for these two fields.
 - **The whole object is kept, with its real class.** An exception has only numbers and fixed texts, so it needs no memory of the block. An error keeps its texts
   itself, also today. So nothing here can fail.
-- **It is the only place that keeps an exception or an error.** They still have no other name: the fields can be read and given to functions as a `const`
-  argument, and not be stored, returned or thrown again.
+- **It is the only place that keeps an exception or an error.** The `Transaction` owns it, and it lives as long as that. They still have no other name: the fields can be
+  read and given to functions as a `const` argument, and not be stored, returned or thrown again.
 - `getName ()` tells which class it was ([exceptions.md](exceptions.md)). The own fields of a class, such as how much money is missing, are only in a
   `catch` for that class. So who needs them catches that exception in the first part.
 - **A variable of `complete` that had no value can only be used where `isSuccessful ()` is known**: in the `if`, or after an `if (!loading.isSuccessful ())` that
@@ -176,8 +176,8 @@ If a value in step 2 cannot be made, all is closed in the usual order, the last 
 If a `close ()` in step 3 fails, the transaction has failed and no variable is set. The rest is still closed in the usual order, and after that what was to be
 handed over, also the last one declared first. Nothing refers to those any more, so they can wait. Each object is closed once, and the `Transaction` gets the last error.
 
-**A stop before step 4 does the same as a failure**: the copies are freed, and all that is still open is closed once, also what was to be handed over. It never
-interrupts a `close ()`. If the task is asked to stop during one in step 3, that one ends first, and the stop takes effect before step 4. From step 4 on, nothing waits.
+**A task can only stop in step 1.** Later nothing waits but a `close ()`, and that is never interrupted ([threads.md](threads.md), "Stopping"). So who is asked to stop in step 2 or 3 ends the
+transaction as usual, and stops at the next place where it waits. After a stop in step 1, all that is open is closed as after a failure.
 
 **After step 4 the transaction is done, and stays done.** If something fails after it, the variables keep their new values.
 
@@ -211,13 +211,13 @@ for (const String line in lines)
 calls need not give the same, as for each function that catches errors (`Facts::looksAround`).
 
 **`never throws` and `never errors`** count what fails outside of the block, and for `never errors`
-also what can fail in a `finally` or `close ()` in it while the task is stopped.
+also what can fail in it while the task is stopped, in the block or in what it calls.
 
 **A `transaction` in a `try` that catches errors** can set variables from outside of that `try`. If something fails after it in the `try`, they are set already. So in the `catch`,
 the prover forgets each variable that a `complete` in the `try` can set.
 
 **A `finally` also runs after a success**, so there each such variable is always forgotten. So is what a `catch`
-or a `close ()` on the way there can have changed, as before. The prover now relies on a block that catches errors changing nothing, so this rule in `CLAUDE.md` and [syntax.md](syntax.md) changes when it is built.
+or a `close ()` on the way there can have changed, as before. The prover now relies on a block that catches errors changing nothing, so this rule in `CLAUDE.md` and [syntax.md](syntax.md) changes when it is built. [exceptions.md](exceptions.md) has it already.
 
 ## What the compiler needs
 

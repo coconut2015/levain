@@ -83,7 +83,8 @@ public class Exception
   have other functions, and interfaces with `@implements`, as today.
 - **A program never copies or keeps an exception.** It is made, thrown and caught, and a function can get it as a `const`
   argument. `copy` of one is an error, also of `this`, and no field, array, `?` or result has such a type. So no object can
-  lose the part that a wider name does not show. The one variable that can have an exception is described at
+  lose the part that a wider name does not show. Only the fields `exception` and `error` of a `Transaction` have one, with its real class
+  ([transaction.md](transaction.md)). The one variable that can have an exception is described at
   [`throw`](#catch). What the runtime does to get one out of a task or a library keeps the whole object.
 
 ## Names
@@ -147,7 +148,7 @@ public class Error
 
 - **Only a failed check makes one.** `IndexError (...)` in a program is a mistake, and so is `Error (...)`, which works
   today.
-- It is never copied or kept, as an exception. Its texts can be. It can be passed on as a `const` argument.
+- It is never copied or kept, as an exception, but for the field `error` of a `Transaction`. Its texts can be. It can be passed on as a `const` argument.
 - **An error that somebody catches prints nothing.** One that nobody catches prints its message, and ends the program.
 - The message can need memory, and that may be what is missing. Then it is only the part that is the same for all errors
   of its kind, such as `the context reached its limit`. That part, the file and the line are always there.
@@ -259,10 +260,11 @@ For a container, what a function promises decides, and one class can have severa
   `check`.
 - **A `catch` for one of them lets the others go on.** All that holds for `catch (const Error error)` holds for it too:
   - The `try` block, with all that it calls, changes nothing outside but singletons, also not `this`. The `catch` itself
-    can.
+    can. A `transaction` in the block can set variables outside, and give arrays more room ([transaction.md](transaction.md)).
   - A singleton that an error leaves in the middle of a change is marked before the `catch` starts, and nobody can use it.
   - In the `catch`, the prover knows nothing about singletons that the block can change, whichever kind it catches. An
-    error can come before or after each change. It keeps what it knew before the block about all else.
+    error can come before or after each change. The same goes for the variables that a `transaction` in the block can set, and for
+    the capacity of the arrays for which it reserves, also through calls. It keeps what it knew before the block about all else.
   - A function with such a `catch` can have another result for the same arguments, since that can depend on the memory
     that is left. So the prover never takes two calls for equal. That goes for its callers too, and through interfaces
     and libraries.
