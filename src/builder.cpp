@@ -60,12 +60,22 @@ namespace levain
             throw std::runtime_error ("the directory include/levain is missing next to levain");
         }
 
+        /**
+         * What a trace needs does not change the code. On Linux, the short form of it lacks
+         * functions that are a part of others, and 'addr2line' reads version 4 of the format best.
+         */
+#if defined(__APPLE__)
+        const char* const RELEASE_OPTIONS = " -O2 -g1";
+#else
+        const char* const RELEASE_OPTIONS = " -O2 -g -gdwarf-4";
+#endif
+
         /** The C++ compiler with its options, but without files. */
         std::string
         getCompiler (bool isRelease)
         {
             std::string command = getSetting ("CXX", LEVAIN_CXX);
-            command += isRelease ? " -O2 -g1" : " -O0 -g";
+            command += isRelease ? RELEASE_OPTIONS : " -O0 -g";
             command += " -std=c++17 -fno-strict-aliasing -w";
             // a * b + c is rounded twice everywhere, and a loop that never ends really does not end
             command += " -ffp-contract=off -fno-finite-loops";
