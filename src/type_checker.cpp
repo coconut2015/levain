@@ -7205,13 +7205,24 @@ namespace levain
                             }
                             return region;
                         }
-                        // a part of the object that the function belongs to
-                        return isReferenceCall (node) || takesOut (node)
+                        // a part of the object that the function belongs to; the message of an
+                        // exception is the same text for as long as the program runs
+                        return isReferenceCall (node) || takesOut (node) || isMessage (node->symbol)
                                    ? regionOf (node->firstChild->next)
                                    : node->context;
                     default:
                         return node->context;
                 }
+            }
+
+            /** Whether a function is the one that returns the message of an exception. */
+            static bool
+            isMessage (const Symbol* function)
+            {
+                return function->kind == SymbolKind::Function && function->node != nullptr &&
+                       function->node->lexeme.text == "getMessage" &&
+                       function->node->tree->getName () ==
+                           std::string (SYSTEM_MODULE) + ":" + EXCEPTION_NAME;
             }
 
             static Node*

@@ -71,11 +71,11 @@ class Main
         }
         else if (loading.exception != null)
         {
-            print ("exception:", loading.exception.getName (), loading.exception.message)
+            print ("exception:", loading.exception.getName (), loading.exception.getMessage ())
         }
         else if (loading.error != null)
         {
-            print ("error:", loading.error.getName (), loading.error.message, loading.error.line)
+            print ("error:", loading.error.getName (), loading.error.getMessage (), loading.error.getLine ())
         }
     }
 

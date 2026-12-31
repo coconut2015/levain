@@ -106,7 +106,7 @@ class Main
         }
         catch (const BankException exception)
         {
-            print (exception.message)
+            print (exception.getMessage ())
         }
     }
 
@@ -225,7 +225,7 @@ class Main
             }
             catch (const Exception other)
             {
-                print (other.message)
+                print (other.getMessage ())
             }
             throw exception
         }
@@ -275,7 +275,7 @@ class Main
         }
         catch (const BankException exception)
         {
-            print (exception.message)
+            print (exception.getMessage ())
             throw PoorException ("another one")
         }
     }

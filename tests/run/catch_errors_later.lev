@@ -93,7 +93,7 @@ class Main
         }
         catch (const Error error)
         {
-            print (error.message, whole)
+            print (error.getMessage (), whole)
         }
         return String.concat (whole, "?")
     }
@@ -125,20 +125,20 @@ class Main
             }
             catch (const Error error)
             {
-                print ("first", error.message)
+                print ("first", error.getMessage ())
                 check (n == 1)
                 print ("not again")
             }
         }
         catch (const Error error)
         {
-            print ("second", error.message)
+            print ("second", error.getMessage ())
         }
     }
 
     static void log (const Error error)
     {
-        print (error.line, error.message)
+        print (error.getLine (), error.getMessage ())
     }
 
     static void range (const int64 by, const int64 divisor)
@@ -164,7 +164,7 @@ class Main
             }
             catch (const Error error)
             {
-                kept = promote (error.message)
+                kept = promote (error.getMessage ())
             }
         }
         return kept
@@ -207,7 +207,7 @@ class Main
         }
         catch (const Error error)
         {
-            print (error.message)
+            print (error.getMessage ())
         }
         Main.range (by: 1, divisor: 1)
         print (Range.getInstance ().size ())

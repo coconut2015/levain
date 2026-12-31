@@ -11,7 +11,7 @@ class Main
         }
         catch (const Error error)
         {
-            print (error.line, error.file, error.message)
+            print (error.getLine (), error.getFile (), error.getMessage ())
         }
         return -1
     }

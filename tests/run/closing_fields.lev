@@ -50,7 +50,7 @@ class Main
         }
         catch (const Error error)
         {
-            print ("caught", error.message)
+            print ("caught", error.getMessage ())
         }
         try
         {

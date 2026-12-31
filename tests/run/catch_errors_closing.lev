@@ -114,7 +114,7 @@ class B
         }
         catch (const Error error)
         {
-            print (error.message)
+            print (error.getMessage ())
         }
         print (B.getInstance ().div ())
     }

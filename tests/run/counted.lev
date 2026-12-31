@@ -328,7 +328,7 @@ class Main
         }
         catch (const NoItemException exception)
         {
-            print (exception.message)
+            print (exception.getMessage ())
         }
         shop.rename (other)
         shop.clear ()

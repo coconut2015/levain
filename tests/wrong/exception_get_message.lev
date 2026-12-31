@@ -1,0 +1,17 @@
+import system:Exception
+
+// nobody can give an exception another message than the one it was made with
+class OtherException : Exception
+{
+    const String getMessage () const
+    {
+        return "other"
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+    }
+}

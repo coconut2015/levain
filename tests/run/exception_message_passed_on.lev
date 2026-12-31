@@ -1,0 +1,48 @@
+import system:Exception
+
+// the message of one exception can be that of another one
+class InnerException : Exception
+{
+}
+
+class OuterException : Exception
+{
+    const int64 number
+}
+
+class Main
+{
+    static void inner (const int64 number)
+    {
+        if (number > 1)
+        {
+            throw InnerException ("too much")
+        }
+    }
+
+    static void outer (const int64 number)
+        throws only OuterException
+    {
+        try
+        {
+            Main.inner (number)
+        }
+        catch (const InnerException exception)
+        {
+            const String message = exception.getMessage ()
+            throw OuterException (exception.getMessage (), number: message.byteLength)
+        }
+    }
+
+    static void main ()
+    {
+        try
+        {
+            Main.outer (2)
+        }
+        catch (const OuterException exception)
+        {
+            print (exception.getMessage (), exception.number)
+        }
+    }
+}

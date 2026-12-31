@@ -54,7 +54,7 @@ catch (const NoMoneyException exception)
 }
 catch (const Exception exception)
 {
-    print ("failed:", exception.message)
+    print ("failed:", exception.getMessage ())
 }
 ```
 
@@ -70,7 +70,7 @@ public class Exception
 }
 ```
 
-- **Every exception has a `message`**, so whoever catches one without knowing it has something to write down:
+- **Every exception has a message**, read with `getMessage ()`, so whoever catches one without knowing it has something to write down:
   `throw NoMoneyException (message: "not enough money", missing: 5)`. Values go into fields of their own, and the text is a
   literal for now, as for each text in an exception.
 - **`Exception` itself cannot be made**, since it would say nothing about what happened. All that inherit from it can,
@@ -154,8 +154,8 @@ public class Error
   of its kind, such as `the context reached its limit`. That part, the file and the line are always there.
 - **The texts of an error live as long as somebody uses them**, also after the task or the context that made it. If they
   cannot be kept, the message is the part that is the same for all of its kind.
-- **In a compiled library, `file` and `line` do not tell what is private.** For each check in it, also in a public function,
-  `file` is the public function that was called, and `line` is the number for its maker, as in [modules.md](modules.md).
+- **In a compiled library, `getFile ()` and `getLine ()` do not tell what is private.** For each check in it, also in a public function,
+  `getFile ()` is the public function that was called, and `getLine ()` is the number for its maker, as in [modules.md](modules.md).
   That is so from the start, with and without the setting, and inside the library too.
 
 ## `getName ()`
@@ -164,11 +164,13 @@ public class Error
 ([modules.md](modules.md)). It is for logs, and for whoever only knows an `Exception` or an `Error`:
 
 ```
-print (problem.getName (), problem.message)    // bank:transfer/NoMoneyException too little
+print (problem.getName (), problem.getMessage ())    // bank:transfer/NoMoneyException too little
 ```
 
 - An `IndexError` returns `system:IndexError`. A class of a program without a module has only its own name.
 - The result is a fixed text. So it needs no memory, cannot fail, and is the same in debug and release builds.
+- `getMessage ()`, and for an `Error` also `getFile ()` and `getLine ()`, are functions like `getName ()`, and the fields behind them are not
+  public. A public class of a library does not show how it keeps something.
 - No class can have a function `getName` of its own if it inherits from `Exception`. Otherwise the name could be wrong.
 - What leaves a library is public, so the name shows nothing private.
 - **There is no `instanceof`**, and no way from an `Exception` to the fields of its real class. A `catch` for that class gives them.
@@ -200,7 +202,7 @@ catch (const OutOfMemoryError error)
 }
 catch (const Error error)
 {
-    print ("a bug:", error.file, error.line, error.message)
+    print ("a bug:", error.getFile (), error.getLine (), error.getMessage ())
     return "failed"
 }
 ```

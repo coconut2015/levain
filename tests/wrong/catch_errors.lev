@@ -75,7 +75,7 @@ class Main
         }
         catch (const Error error)
         {
-            print (error.message)
+            print (error.getMessage ())
         }
         print (count)
     }
@@ -104,7 +104,7 @@ class Main
         }
         catch (const Error error)
         {
-            print (error.message)
+            print (error.getMessage ())
         }
     }
 
@@ -124,7 +124,7 @@ class Main
             }
             catch (const Error error)
             {
-                kept = error.message
+                kept = error.getMessage ()
             }
         }
         return kept

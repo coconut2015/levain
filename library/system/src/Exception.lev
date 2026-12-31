@@ -9,8 +9,14 @@
 /// Nobody can make an 'Exception' itself, since it would not say what happened.
 public class Exception
 {
+    const String message
+
     /// What happened, for whoever does not know the class. It is a literal.
-    public const String message
+    public const String getMessage () const
+        never throws
+    {
+        return this.message
+    }
 
     /// The full name of its class: the module and the path, as in an 'import'. It is the one of the real class, also
     /// where only an 'Exception' is known.

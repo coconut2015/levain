@@ -35,7 +35,7 @@ class Main
         }
         catch (const Error error)
         {
-            print (error.message)
+            print (error.getMessage ())
         }
         return false
     }
@@ -57,7 +57,7 @@ class Main
                 }
                 catch (const Error error)
                 {
-                    print (String.concat ("caught: ", error.message))
+                    print (String.concat ("caught: ", error.getMessage ()))
                 }
             }
         }

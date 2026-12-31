@@ -26,7 +26,7 @@ class ExceptionCopy
             @context
             {
                 const int64[] other = array (200, 6148914691236517205)
-                print (problem.message, other.length)
+                print (problem.getMessage (), other.length)
             }
         }
     }

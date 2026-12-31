@@ -77,19 +77,19 @@ class NamedKinds
         }
         catch (const IndexError error)
         {
-            print (step, "index", error.message)
+            print (step, "index", error.getMessage ())
         }
         catch (const ArithmeticError error)
         {
-            print (step, "arithmetic", error.message)
+            print (step, "arithmetic", error.getMessage ())
         }
         catch (const ContractError error)
         {
-            print (step, "contract", error.message)
+            print (step, "contract", error.getMessage ())
         }
         catch (const Error error)
         {
-            print (step, "another", error.message)
+            print (step, "another", error.getMessage ())
         }
     }
 

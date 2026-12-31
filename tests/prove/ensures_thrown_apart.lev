@@ -51,12 +51,12 @@ class Main
                 }
                 catch (const Exception exception)
                 {
-                    print (by, "exception:", exception.message)
+                    print (by, "exception:", exception.getMessage ())
                 }
             }
             catch (const Error error)
             {
-                print (by, "error:", error.message)
+                print (by, "error:", error.getMessage ())
             }
         }
     }
