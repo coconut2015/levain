@@ -116,6 +116,11 @@ class Main
         }
         tasks
         {
+            const Task<String> first = start Main.nameOf (Main.make (promote (name)))
+            print (first.get ())
+        }
+        tasks
+        {
             const Task<int64> first = start Main.count ()
             const Task<String> second = start Main.firstName ()
             const Task<int64> third = start Main.firstLength ()

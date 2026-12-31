@@ -138,10 +138,14 @@ namespace levain
                     return false;
                 }
                 if (function->kind == SymbolKind::Builtin &&
-                    (function->name == "copy" || function->name == "promote" ||
-                     function->name == "concat"))
+                    (function->name == "copy" || function->name == "concat"))
                 {
+                    // but not 'promote': outside of the task it can be one more name for the same text
                     return true;
+                }
+                if (function->kind == SymbolKind::Builtin && function->name == "promote")
+                {
+                    return false;
                 }
                 if (function->kind != SymbolKind::Function)
                 {

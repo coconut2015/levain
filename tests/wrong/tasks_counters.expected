@@ -3,6 +3,7 @@ tasks_counters.lev:103:60: error: 'Main.nameOf' keeps a part of 'item', which ot
 tasks_counters.lev:104:64: error: 'Main.nameOf' keeps a part of 'item', which others can use at the same time; give the task a 'copy', or let it keep one
 tasks_counters.lev:110:58: error: 'Main.rename' gets or frees memory of 'item', which belongs to whoever starts the task; let it return something new
 tasks_counters.lev:112:57: error: 'Main.grow' gets or frees memory of 'item', which belongs to whoever starts the task; let it return something new
-tasks_counters.lev:119:50: error: 'Main.count' uses the singleton 'Settings', which can change, so it cannot be a task
-tasks_counters.lev:120:52: error: 'Main.firstName' keeps a part of the singleton 'Names', so it cannot be a task; let it keep a 'copy'
-tasks_counters.lev:123:24: error: 'Main.fail' can throw, and an exception cannot leave a task yet; catch it in the task
+tasks_counters.lev:119:64: error: 'Main.nameOf' keeps a part of 'item', which others can use at the same time; give the task a 'copy', or let it keep one
+tasks_counters.lev:124:50: error: 'Main.count' uses the singleton 'Settings', which can change, so it cannot be a task
+tasks_counters.lev:125:52: error: 'Main.firstName' keeps a part of the singleton 'Names', so it cannot be a task; let it keep a 'copy'
+tasks_counters.lev:128:24: error: 'Main.fail' can throw, and an exception cannot leave a task yet; catch it in the task
