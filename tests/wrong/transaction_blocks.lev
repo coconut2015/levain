@@ -257,6 +257,55 @@ class Main
         print (t.isSuccessful () ? text : "")
     }
 
+    static void step (const int64 number)
+    {
+        const int64 more
+        const Transaction t
+        transaction (t)
+        {
+            const int64 two = number - 1
+        }
+        complete
+        {
+            more = two
+        }
+        for (int64 i = 0; i < 5; i += more)
+        {
+            if (t.isSuccessful ())
+            {
+                print (i)
+            }
+        }
+    }
+
+    static void afterLoop (const int64 number)
+    {
+        const int64 more
+        const Transaction t
+        transaction (t)
+        {
+            const int64 two = number - 1
+        }
+        complete
+        {
+            more = two
+        }
+        for (int64 i = 0; t.isSuccessful () and i < 5; i += more)
+        {
+            print (i)
+        }
+        print (more)
+    }
+
+    static void optional (const int64 number)
+    {
+        String? name = "a"
+        for (int64 i = 0; name != null and i < 5; i += name.byteLength)
+        {
+            name = null
+        }
+    }
+
     static void known (const int64 number)
     {
         const String text
@@ -297,6 +346,9 @@ class Main
         Main.cases (3)
         Main.missing (3)
         Main.broken (3)
+        Main.step (3)
+        Main.afterLoop (3)
+        Main.optional (3)
         Main.known (3)
     }
 }

@@ -287,6 +287,29 @@ class Main
         print (t.isSuccessful () ? text : "")
     }
 
+    /// The step only runs in rounds that began.
+    static void step (const int64 number)
+    {
+        const int64 more
+        const Transaction t
+        transaction (t)
+        {
+            const int64 two = number - 1
+        }
+        complete
+        {
+            more = two
+        }
+        for (int64 i = 0; t.isSuccessful () and i < 5; i += more)
+        {
+            if (i == 2)
+            {
+                continue
+            }
+            print (i)
+        }
+    }
+
     /// Both ways know the same.
     static void known (const int64 number)
     {
@@ -332,6 +355,7 @@ class Main
         Main.handlers (3)
         Main.inFinally (3)
         Main.cases (3)
+        Main.step (3)
         Main.known (3)
     }
 }

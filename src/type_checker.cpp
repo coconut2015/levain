@@ -6314,11 +6314,15 @@ namespace levain
                         ++m_rounds;
                         std::set<Symbol*> present = m_present;
                         addPresent (condition, true);
+                        // other variables can be null again when the step comes
+                        Carried carried = getCarried (false);
                         checkBlock (body, body->firstChild);
                         m_present = present;
                         --m_loopDepth;
                         --m_rounds;
+                        addCarried (carried);
                         checkAssign (step);
+                        m_present = present;
                     });
                 m_scopes.pop_back ();
             }

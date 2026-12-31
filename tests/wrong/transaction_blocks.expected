@@ -10,4 +10,7 @@ transaction_blocks.lev:192:16: error: 't' has no value here, since its 'transact
 transaction_blocks.lev:213:16: error: 't' has no value here, since its 'transaction' has not ended for certain
 transaction_blocks.lev:232:16: error: 't' has no value here, since its 'transaction' has not ended for certain
 transaction_blocks.lev:257:16: error: 't' has no value here, since its 'transaction' has not ended for certain
-transaction_blocks.lev:284:16: error: 'text' only has a value where 't.isSuccessful ()' is known to hold
+transaction_blocks.lev:272:39: error: 'more' only has a value where 't.isSuccessful ()' is known to hold
+transaction_blocks.lev:297:16: error: 'more' only has a value where 't.isSuccessful ()' is known to hold
+transaction_blocks.lev:303:56: error: this may be null; check that it is not before using '.byteLength'
+transaction_blocks.lev:333:16: error: 'text' only has a value where 't.isSuccessful ()' is known to hold
