@@ -648,13 +648,14 @@ namespace levain
                 }
             }
 
-            /** Notes that the function ends after a part, unless a 'finally' comes after it. */
+            /** Notes that the function ends after a part, unless something leads around its
+             * 'return'. */
             void
             endWith (const Node* part, int position)
             {
                 const Node* last = part->lastChild;
-                if (last == nullptr || last->kind != NodeKind::Return || m_groups.empty () ||
-                    m_openTries.size () != m_groups.back ().tries)
+                if (last == nullptr || last->kind != NodeKind::Return || canSkip (part, true) ||
+                    m_groups.empty () || m_openTries.size () != m_groups.back ().tries)
                 {
                     return;
                 }

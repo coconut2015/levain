@@ -226,6 +226,29 @@ class Main
         }
     }
 
+    static const int64 beforeReturn (const int64 number)
+    {
+        const Item item = Item (value: 0)
+        tasks
+        {
+            const Task<int64> task = start Main.read (item)
+            for (int64 i = 0; i < 2; i++)
+            {
+                if (number > 0)
+                {
+                    print (task.get ())
+                    if (number > 1)
+                    {
+                        break
+                    }
+                    return 1
+                }
+                break
+            }
+            return task.get ()
+        }
+    }
+
     static const bool isDone (Item item)
     {
         item.value = 1
@@ -244,6 +267,7 @@ class Main
         Main.oneWay (2)
         Main.breaksInBoth (0)
         Main.afterReturn (0)
+        print (Main.beforeReturn (2))
         Main.twiceInSwitch (1)
     }
 }
