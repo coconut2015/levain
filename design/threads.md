@@ -126,6 +126,14 @@ counters stay as they are, and a task writes `copy`. It was not measured on x86.
   afterwards, and an exception of this task is dropped. An error is not. A task that has ended already is not changed by it.
 - It stops at the next place where it waits. A long calculation asks `Task.isStopped ()` itself.
 - Stopping runs each `finally` and `close ()`, as an error does. It cannot be caught, and nothing is printed.
+- **It never interrupts a `finally` or a `close ()`**, nor what they call. If a task is asked to stop while one of them runs, or if one of them waits while the
+  task stops, that wait ends as it would without stopping. The task stops right after it. So nothing is closed halfway, or twice. A `close ()` that can wait for
+  long has to have a time limit itself.
+- **An error in a `finally` or `close ()` takes the place of the stop, and ends the task.** Nothing that the stop would have passed can catch it: no `catch`, and no
+  `transaction` with a name. The runtime remembers that the task is being stopped, also if another error follows. The one who started the task gets
+  the error, as any error of a task.
+- **For `never errors`**, such an error leaves the function, whatever is around it. So a `finally` or `close ()` in a function that can wait must
+  not have errors, or the function is not `never errors`.
 - It is not an exception. Otherwise each function that waits could throw one, and a `catch` could stop it from stopping.
 - **It leaves objects as an error does.** One that was lent and is in the middle of a change cannot be used any more if its
   invariant does not hold. Nothing waits with a lock, so what is in a `Locked` is never left like that by stopping.

@@ -84,9 +84,7 @@ The last line is only reached after a success, so nobody has to ask.
 **A task that is stopped** ([threads.md](threads.md)) is neither a success nor a failure, and goes on through each `transaction`, also one with a name:
 
 - No variable is set, and the `Transaction` neither. So what runs on that way, such as a `finally` around the block, cannot use them.
-- **An error on that way takes the place of the stop, and ends the task**, as in [ways-out.md](ways-out.md). It can come from a `close ()`, from a `finally`, or
-  from one after another. No `transaction` that the stop would have left keeps the task going. So the runtime has to remember that the task is being
-  stopped, also when an error has taken over, and `never errors` counts such an error as one that leaves the function.
+- An error on that way ends the task, and is not caught by a `transaction` or a `catch` around it ([threads.md](threads.md), "Stopping").
 
 ## The first part
 
@@ -170,8 +168,8 @@ If a value in step 2 cannot be made, all is closed in the usual order, the last 
 If a `close ()` in step 3 fails, the transaction has failed and no variable is set. The rest is still closed in the usual order, and after that what was to be
 handed over, also the last one declared first. Nothing refers to those any more, so they can wait. Each object is closed once, and the last error goes on, as today.
 
-**A stop before step 4 does the same as a failure**, also while a `close ()` in step 3 waits: the copies are freed, and all that is still open is closed once, also what was
-to be handed over. From step 4 on, nothing waits.
+**A stop before step 4 does the same as a failure**: the copies are freed, and all that is still open is closed once, also what was to be handed over. It never
+interrupts a `close ()`. If the task is asked to stop during one in step 3, that one ends first, and the stop takes effect before step 4. From step 4 on, nothing waits.
 
 **After step 4 the transaction is done, and stays done.** If something fails after it, the variables keep their new values.
 
@@ -204,7 +202,8 @@ for (const String line in lines)
 **What a function with a named `transaction` returns depends on more than its arguments**, since how much memory is left can decide about the result. So two equal
 calls need not give the same, as for each function that catches errors (`Facts::looksAround`).
 
-**`never throws` and `never errors`** count what goes on after the block. With a name, that is only what fails outside of it.
+**`never throws` and `never errors`** count what goes on after the block. With a name, that is what fails outside of it, and for `never errors`
+also what can fail in a `finally` or `close ()` in it while the task is stopped.
 
 A `transaction` without a name can be in a `try` that catches errors, and set variables from outside of it.
 
