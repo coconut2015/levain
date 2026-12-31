@@ -1059,13 +1059,13 @@ namespace lv
             return part;
         }
 
-        /** The same elements up to one of them. It must not be the last slice of them. */
+        /** The first elements, which it does not count either. */
         Slice
         first (std::int64_t count) const
         {
-            Slice slice = *this;
-            slice.m_length = count;
-            return slice;
+            Slice part = ofPart (m_data, count);
+            part.m_context = m_context;
+            return part;
         }
 
         bool

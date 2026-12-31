@@ -181,6 +181,13 @@ namespace levain
         std::map<const Symbol*, Change, ByOrder>
             handedOut;                         // what others can change through the result
         std::set<const Symbol*> resultOrigins; // the parameters whose memory the result can use
+        /**
+         * The parameters and singletons of which it can count a text or an array, since it keeps or
+         * returns a part of them. The counters have no locks.
+         */
+        std::set<const Symbol*> counted;
+        /** Those for which it can get or free memory, which belongs to somebody else. */
+        std::set<const Symbol*> refilled;
         bool looksAround = false; // its result depends on more than its arguments
         bool mayNotEnd = false;
         /** Whether it calls a function of another object that an error can have left broken. */
@@ -663,6 +670,15 @@ namespace levain
      * '&'. Nothing if it is a new value that belongs to no variable.
      */
     const Node* getRoot (const Node* place);
+
+    /** Whether a value is passed on and named by a reference in C++, if it has a place. */
+    bool isLarge (const Type* type);
+
+    /** Whether a call can replace a text that is passed to it, where that comes from. */
+    bool canReplaceTexts (const Symbol* function);
+
+    /** Whether a new variable is only a reference in C++, so it counts nothing. */
+    bool isReferenceInCpp (const Node* let);
 
     /** Whether a place is a part that a function handed out so that it can change. */
     bool isHandedOut (const Node* place);

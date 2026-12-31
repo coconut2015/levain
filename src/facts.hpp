@@ -56,6 +56,12 @@ namespace levain
     void findFacts (Program& program);
 
     /**
+     * Finds which functions count what they were given, and which need its memory. That depends on
+     * what findBorrows () finds.
+     */
+    void findCounted (Program& program);
+
+    /**
      * The facts of a function, each on a line.
      *
      * @param   isForOthers

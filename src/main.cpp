@@ -1069,6 +1069,8 @@ namespace
         {
             return 1;
         }
+        levain::findBorrows (program);
+        levain::findCounted (program);
         if (command != "query" && !sources.module.empty () &&
             (command == "check" || options.hasProofs))
         {
@@ -1125,7 +1127,6 @@ namespace
             return 0;
         }
 
-        levain::findBorrows (program);
         if (command == "emit")
         {
             std::cout << levain::emit (program, !options.isRelease, false);

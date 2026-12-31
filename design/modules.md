@@ -254,6 +254,7 @@ Modules will write them down:
 | Whether its result depends on more than its arguments, such as `Memory.used ()` | the prover |
 | Whether it may run forever (`while`, recursion) | which proved contracts stay |
 | Whether a check in it, or in what it calls, is not proved | `never errors` |
+| Which texts and arrays it counts, and for what it gets or frees memory | what a task can be given ([threads.md](threads.md)) |
 | What its result refers to: nothing, a literal, a part of the object or of a parameter, or what one of these refers to | the check that nothing outlives its context |
 | What it can have changed when it throws an exception | the prover, after a `catch` |
 

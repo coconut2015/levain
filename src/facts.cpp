@@ -247,6 +247,15 @@ namespace levain
                     return {};
                 }
                 m_isReference = function->isReference;
+                follow (function);
+                return m_result;
+            }
+
+        protected:
+            /** Finds what each variable refers to. */
+            void
+            follow (const Symbol* function)
+            {
                 for (const Symbol* parameter : function->parameters)
                 {
                     m_origins[parameter] = {parameter};
@@ -262,10 +271,8 @@ namespace levain
                     visit (getBody (function));
                 }
                 while (m_isNew);
-                return m_result;
             }
 
-        private:
             std::map<const Symbol*, Symbols> m_origins;
             std::map<const Symbol*, Symbols> m_targets; // what can change through a variable
             Symbols m_result;
@@ -467,6 +474,265 @@ namespace levain
                     }
                 }
                 return all; // the other built-in functions make something new
+            }
+        };
+
+        ////////////////////////////////////////////////////////////////////////
+        // What a function counts, and whose memory it needs
+        ////////////////////////////////////////////////////////////////////////
+
+        /**
+         * Finds where a function copies a text or an array that it was given, which only counts it,
+         * and where it needs memory for something that it was given. When in doubt, it does.
+         */
+        class CountFinder : private ResultFinder
+        {
+        public:
+            Symbols counted;
+            Symbols refilled;
+
+            void
+            find (const Symbol* function)
+            {
+                follow (function);
+                findIn (function->node, function);
+                if (canBreakInvariant (function) || isInvariant (function))
+                {
+                    for (const Symbol* invariant : getInvariants (function->owner))
+                    {
+                        if (!invariant->facts.counted.empty ())
+                        {
+                            counted.insert (function->parameters[0]);
+                        }
+                    }
+                }
+            }
+
+        private:
+            /** Whether a value has no other place, so C++ moves it. What is in it is counted
+             * already. */
+            static bool
+            isNew (const Node* value)
+            {
+                while (value->kind == NodeKind::TryCall)
+                {
+                    value = value->firstChild;
+                }
+                return value->kind == NodeKind::Array || value->kind == NodeKind::Conditional ||
+                       (value->kind == NodeKind::Call && !value->symbol->isReference &&
+                        !isBuiltinCall (value, "old"));
+            }
+
+            void
+            count (const Node* value)
+            {
+                if (value != nullptr && value->type != nullptr && holdsPointers (value->type) &&
+                    !isNew (value))
+                {
+                    countInside (value);
+                }
+            }
+
+            /** Something that a value refers to is counted, also if the value itself is new. */
+            void
+            countInside (const Node* value)
+            {
+                if (!holdsPointers (value->type) && !holdsReferences (value->type))
+                {
+                    return; // a number has no counter
+                }
+                Symbols more = originsOfPlace (value);
+                counted.insert (more.begin (), more.end ());
+            }
+
+            void
+            countAll (const Node* first)
+            {
+                for (const Node* node = first; node != nullptr; node = node->next)
+                {
+                    count (valueOf (node));
+                }
+            }
+
+            /** What a place is a part of, of all that the function was given. */
+            Symbols
+            ownersOf (const Node* place)
+            {
+                place = valueOf (place);
+                while (place->kind == NodeKind::Member || place->kind == NodeKind::Index ||
+                       place->kind == NodeKind::TryCall)
+                {
+                    place = place->firstChild;
+                }
+                if (place->kind != NodeKind::Name)
+                {
+                    return originsOfPlace (place); // what a function hands out
+                }
+                const Symbol* symbol = place->symbol;
+                if (symbol->isParameter || symbol->maker != nullptr)
+                {
+                    return {symbol};
+                }
+                if (holdsMutableReferences (symbol->type))
+                {
+                    return m_origins[symbol];
+                }
+                if (symbol->node->kind == NodeKind::For)
+                {
+                    return ownersOf (symbol->node->firstChild->next);
+                }
+                return symbol->isElement ? ownersOf (symbol->node->lastChild) : Symbols ();
+            }
+
+            /** Whoever has a place gets the memory for it. */
+            void
+            refill (const Node* place)
+            {
+                Symbols more = ownersOf (place);
+                refilled.insert (more.begin (), more.end ());
+            }
+
+            void
+            findIn (const Node* node, const Symbol* function)
+            {
+                switch (node->kind)
+                {
+                    case NodeKind::Let:
+                        if (!isReferenceInCpp (node))
+                        {
+                            count (node->lastChild);
+                        }
+                        break;
+                    case NodeKind::Assign:
+                        count (node->lastChild);
+                        if (holdsPointers (node->firstChild->type))
+                        {
+                            refill (node->firstChild);
+                        }
+                        break;
+                    case NodeKind::Return:
+                        if (!function->isReference)
+                        {
+                            count (node->firstChild);
+                        }
+                        break;
+                    case NodeKind::Array:
+                        countAll (node->firstChild);
+                        break;
+                    case NodeKind::Conditional:
+                        countAll (node->firstChild->next);
+                        break;
+                    case NodeKind::Call:
+                    case NodeKind::Name:
+                        findInCall (node);
+                        break;
+                    default:
+                        break;
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    findIn (child, function);
+                }
+            }
+
+            void
+            findInCall (const Node* node)
+            {
+                const Symbol* called = getCalled (node);
+                for (const Symbol* singleton :
+                     called == nullptr ? std::set<const Symbol*, ByName> () : called->singletons)
+                {
+                    if (called->facts.counted.count (singleton) != 0)
+                    {
+                        counted.insert (singleton);
+                    }
+                    if (called->facts.refilled.count (singleton) != 0)
+                    {
+                        refilled.insert (singleton);
+                    }
+                }
+                if (node->kind == NodeKind::Name || node->symbol == nullptr)
+                {
+                    return;
+                }
+                const Node* first = node->firstChild->next;
+                if (node->symbol->kind == SymbolKind::Class)
+                {
+                    countFields (node->symbol, first);
+                }
+                else if (const Node* values = getChangedArray (node))
+                {
+                    const std::string& name = node->symbol->name;
+                    bool isMoving = name == "swap" || name == "reverse";
+                    if (name != "appendAll")
+                    {
+                        countAll (values->next);
+                    }
+                    else if (holdsPointers (values->type->element))
+                    {
+                        countInside (valueOf (values->next)); // each element is copied
+                    }
+                    if (!isMoving && (name != "fill" || holdsPointers (values->type->element)))
+                    {
+                        refill (values);
+                    }
+                }
+                else if (isBuiltinCall (node, "array") || isBuiltinCall (node, "old"))
+                {
+                    countAll (first);
+                }
+                else if (called != nullptr)
+                {
+                    findInArguments (called, first);
+                }
+            }
+
+            /** A field with '&' counts nothing, unless an invariant looks through it and does. */
+            void
+            countFields (const Symbol* structure, const Node* argument)
+            {
+                bool isCounted = false;
+                for (const Symbol* invariant : getInvariants (structure))
+                {
+                    isCounted = isCounted || !invariant->facts.counted.empty ();
+                }
+                for (const Symbol* field : structure->fields)
+                {
+                    if (isCounted)
+                    {
+                        countInside (valueOf (argument));
+                    }
+                    else if (!field->isReference)
+                    {
+                        count (valueOf (argument));
+                    }
+                    argument = argument->next;
+                }
+            }
+
+            void
+            findInArguments (const Symbol* called, const Node* argument)
+            {
+                bool canChange = canReplaceTexts (called);
+                for (const Symbol* parameter : called->parameters)
+                {
+                    const Node* value = valueOf (argument);
+                    // a text is counted if the function could replace it where it comes from, and
+                    // so is what becomes a 'T?' only here
+                    if (called->facts.counted.count (parameter) != 0)
+                    {
+                        countInside (value);
+                    }
+                    if ((canChange && isPlain (parameter->type)) || value->type != parameter->type)
+                    {
+                        count (value);
+                    }
+                    if (called->facts.refilled.count (parameter) != 0)
+                    {
+                        refill (value);
+                    }
+                    argument = argument->next;
+                }
             }
         };
 
@@ -1107,6 +1373,21 @@ namespace levain
                 out << "keeps memory in " << parameter->name << '\n';
             }
         }
+        auto addVariables = [&] (const char* text, const Symbols& variables)
+        {
+            bool isFirst = true;
+            for (const Symbol* variable : getOuterVariables (function))
+            {
+                if (variables.count (variable) != 0 && !function->isVirtual)
+                {
+                    out << (isFirst ? text : ", ") << variable->name;
+                    isFirst = false;
+                }
+            }
+            out << (isFirst ? "" : "\n");
+        };
+        addVariables ("counts texts or arrays of ", facts.counted);
+        addVariables ("gets or frees memory of ", facts.refilled);
         if (!facts.handedOut.empty ())
         {
             out << "lets the caller change " << describe (function, facts.handedOut) << '\n';
@@ -1171,6 +1452,45 @@ namespace levain
             out << "can stop with an error: " << facts.error << '\n';
         }
         return out.str ();
+    }
+
+    void
+    findCounted (Program& program)
+    {
+        for (Symbol* function : program.functions)
+        {
+            for (const Symbol* variable : getOuterVariables (function))
+            {
+                // nobody knows what those do that replace it
+                if (function->isVirtual && holdsPointers (variable->type))
+                {
+                    function->facts.counted.insert (variable);
+                    if (variable->isMutable)
+                    {
+                        function->facts.refilled.insert (variable);
+                    }
+                }
+            }
+        }
+        bool isNew = true;
+        while (isNew)
+        {
+            isNew = false;
+            for (Symbol* function : program.functions)
+            {
+                if (function->isVirtual)
+                {
+                    continue;
+                }
+                CountFinder finder;
+                finder.find (function);
+                Facts& facts = function->facts;
+                isNew = isNew || finder.counted.size () != facts.counted.size () ||
+                        finder.refilled.size () != facts.refilled.size ();
+                facts.counted = finder.counted;
+                facts.refilled = finder.refilled;
+            }
+        }
     }
 
     void

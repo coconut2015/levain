@@ -591,15 +591,6 @@ namespace levain
                 return "";
             }
 
-            /** Whether a value that does not change is passed as a reference in C++. */
-            static bool
-            isLarge (const Type* type)
-            {
-                // an array that grows must not be counted by a name that is not used any more
-                return type->is (TypeKind::Class) || type->is (TypeKind::Slice) ||
-                       (type->is (TypeKind::Optional) && isLarge (type->element));
-            }
-
             /** What a reference to something is a reference to: an object, and not its box. */
             static std::string
             placeTypeOf (const Type* type)
@@ -1698,13 +1689,7 @@ namespace levain
                     line ("(void)v_" + symbol->name + ";");
                     return;
                 }
-                // an object is not copied, unless it is a part of something without a name
-                bool isPart = !symbol->isMutable && getRoot (node->lastChild) != nullptr;
-                bool isReference = (isPart && isLarge (symbol->type)) || symbol->isBorrowed;
-                if (isOpen (symbol->type) && node->lastChild->type != symbol->type)
-                {
-                    isReference = false; // the name keeps the object itself
-                }
+                bool isReference = isReferenceInCpp (node);
                 line (
                     (symbol->isMutable || symbol->isHandedOver || symbol->isOwner ? "" : "const ") +
                     (isReference ? placeTypeOf (symbol->type) : typeOf (symbol->type)) +
@@ -2701,13 +2686,7 @@ namespace levain
                 const std::vector<Symbol*>& parameters =
                     symbol->kind == SymbolKind::Class ? symbol->fields : symbol->parameters;
                 std::vector<std::size_t> elements; // that the function changes
-                bool canChange = symbol->changesSingletons;
-                for (const Symbol* parameter : parameters)
-                {
-                    canChange = canChange ||
-                                (parameter->isMutable && holdsPointers (parameter->type)) ||
-                                holdsMutableReferences (parameter->type);
-                }
+                bool canChange = symbol->kind == SymbolKind::Function && canReplaceTexts (symbol);
                 const Node* child = first;
                 for (const Symbol* parameter : parameters)
                 {

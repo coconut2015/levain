@@ -24,9 +24,11 @@ Editor.edit
     changes this.parts
 Facts.grow
     changes values
+    gets or frees memory of values
     allocates memory
 Facts.growIndirectly
     changes values
+    gets or frees memory of values
     allocates memory
 Facts.set
     changes values[...]
@@ -44,16 +46,20 @@ Facts.passOn
     can stop with an error: line 18, not proved: the result of '+' fits into int64
 Facts.choose
     changes nothing
+    counts texts or arrays of a, b
     result refers to a, b
 Facts.chooseIndirectly
     changes nothing
+    counts texts or arrays of b
     result refers to b
 Facts.nameOf
     changes nothing
+    counts texts or arrays of pair
     result refers to pair
     is known in its module to be: return pair.name
 Facts.lastOf
     changes nothing
+    counts texts or arrays of names
     result refers to names
 Facts.join
     changes nothing

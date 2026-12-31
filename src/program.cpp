@@ -985,6 +985,43 @@ namespace levain
         }
     }
 
+    bool
+    isLarge (const Type* type)
+    {
+        // an array that grows must not be counted by a name that is not used any more
+        return type->is (TypeKind::Class) || type->is (TypeKind::Slice) ||
+               (type->is (TypeKind::Optional) && isLarge (type->element));
+    }
+
+    bool
+    canReplaceTexts (const Symbol* function)
+    {
+        return function->changesSingletons ||
+               std::any_of (function->parameters.begin (), function->parameters.end (),
+                            [] (const Symbol* parameter)
+                            {
+                                return (parameter->isMutable && holdsPointers (parameter->type)) ||
+                                       holdsMutableReferences (parameter->type);
+                            });
+    }
+
+    bool
+    isReferenceInCpp (const Node* let)
+    {
+        const Symbol* symbol = let->symbol;
+        if (symbol->isElement)
+        {
+            return true;
+        }
+        if (canBeOpen (symbol->type) && let->lastChild->type != symbol->type)
+        {
+            return false; // the name keeps the object itself
+        }
+        // an object is not copied, unless it is a part of something without a name
+        bool isPart = !symbol->isMutable && getRoot (let->lastChild) != nullptr;
+        return (isPart && isLarge (symbol->type)) || symbol->isBorrowed;
+    }
+
     const Node*
     getRoot (const Node* place)
     {
