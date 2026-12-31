@@ -884,7 +884,6 @@ namespace levain
                 }
                 m_keptPromises[kept].push_back (m_questions.size ());
                 m_questions.push_back (Question{promise, m_state.facts, condition, getWatched ()});
-                addFact (condition);
             }
 
             /**
@@ -917,8 +916,11 @@ namespace levain
                     m_thrown[m_function].insert (code);
                 }
                 bindReplaced (m_function, m_state.values);
+                const State leaving = m_state;
                 for (const Node* promise : promises)
                 {
+                    // they can be about different exceptions, so none helps to prove another one
+                    m_state = leaving;
                     checkPromise (code, promise);
                 }
                 m_state = before;
@@ -1193,10 +1195,20 @@ namespace levain
                         break;
                     }
                     case NodeKind::Throw:
+                    {
+                        // if making the exception could throw too, nothing is known from that
+                        const State before = m_state;
                         evaluateOrGiveUp (node->firstChild);
+                        const State made = m_state;
+                        if (canLeave (node->firstChild))
+                        {
+                            m_state = before;
+                        }
                         requireKeptIfThrown (node);
+                        m_state = made;
                         m_state.isReachable = false;
                         break;
+                    }
                     case NodeKind::Break:
                         forgetCleanups (m_loops.back ().cleanups);
                         m_loops.back ().breaks.push_back (m_state);
