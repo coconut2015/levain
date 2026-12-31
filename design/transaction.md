@@ -75,28 +75,36 @@ but it is worse here:
 | | The block changes the objects | The block changes copies |
 |---|---|---|
 | A function of the object, called in the block | sees what the block has done so far | sees the old state, if only one field is in the parentheses |
-| One field or one element in the parentheses | works | does not, for the same reason |
+| Only one field in the parentheses | works | does not, for the same reason |
 | An object with an open file | its other fields can be in the parentheses | cannot be used |
 | `return account.item` as a reference | stays right | would refer to the copy |
 
-[threads.md](threads.md) has the second way for `Published`, since other tasks still read the old version. Nobody else can see
+[threads.md](threads.md) has the second way for `Published`, since other tasks still read the old version. No other task can see
 what a `transaction` changes, so it does not need that.
 
 ## Rules
 
 ### What can be in the parentheses
 
-- **All that a call could change with `&`**: a variable, a parameter, `this`, a field, an element, or a part of a singleton,
-  such as `Registry.getInstance ().last`. There is no `&`, since the list always means that they change.
+- **A name, or a field of a name**: a variable, a parameter, `this`, the element of a loop, `this.count`, `account.balance`.
+  Also a field of a singleton, such as `Registry.getInstance ().last`, but not a whole one, since it cannot be copied.
+- There is no `&`, since the list always means that they change.
+- **Nothing deeper**, such as `bank.accounts[i].balance`. What a called function changes is known down to the first field, so the
+  compiler could not say whether a call fits. An element gets a name in a loop, or as the parameter of a function:
+
+```
+for (Account& account in this.accounts)
+{
+    transaction (account)
+    {
+        account.addInterest ()
+    }
+}
+```
+
 - **A number costs nothing**, so `transaction (account, count)` is fine for a counter. It has to be there too, if the block
   changes it.
-- An index is computed once, before the copies are made. In the block, the compiler has to see that a changed element is one of
-  those in the parentheses. So for `accounts[i]`, `i` has to be a `const` name, or a number that
-  is written there.
-- **Two elements can turn out to be the same one.** That does no harm, since both copies have the same value.
-- The same place twice is a mistake. So is **a place together with one that could be a part of it**: `accounts[i]` with
-  `accounts[j].balance`, since `i` and `j` can be the same. Two places with the same variable and fields are fine if they only
-  have other numbers in `[]`.
+- The same place twice is a mistake, and so is a name together with one of its fields.
 - **What the block never changes is a mistake** in the parentheses, since the copy would be for nothing. For a call, what
   the function can change counts, whether it does so or not.
 - What is `const` cannot be there, since it never changes.
@@ -114,8 +122,14 @@ if it is.
 ### What the block can change
 
 - What is in the parentheses, and what it declares itself.
-- **Closing or handing over something from outside is a change** and cannot be undone. So neither is possible in the block.
-- **A singleton counts like all else from outside.** It can be made in the block if this is its first use, and it stays then.
+- **Closing or handing over something from outside** cannot be undone, so neither is possible in the block. That a called function
+  can do it is a new fact, `closes file`, which goes up through all calls. Otherwise only the field `closed` would seem to change,
+  and putting it back would make a closed file look open. For a function that others can replace, it counts for each parameter
+  that can change and can have something to close.
+- **A singleton counts like all else from outside.**
+- **One that is used for the first time in the block is made there, and stays.** If its `getInstance` reads something that the
+  block has changed, it keeps what it has read. That is the one way in which something of a failed block can stay in the program.
+  Whoever minds uses the singleton once before the block.
 - **`print` is allowed.** What it has written stays. A message about what went wrong is often needed just there.
 - For what comes later: sending to a queue, changing what is in a `Locked`, and writing to a file or the network cannot be
   undone. A program can need them in the block, so each step that brings one has to decide.
@@ -136,7 +150,8 @@ field. With `transaction (this)` that cannot happen, for a larger copy.
   array from outside is a mistake.** The other way round works: a `transaction` with an `@context` block in it.
 - **This is a fact about the function**, as for `append`: `keeps memory in values`. So a call from an `@context` block with an
   array from outside is a mistake too, also if the block only changes a number in it.
-- For a part of a singleton, the copy is made in the memory of the singletons.
+- For a field of a singleton that is named in the parentheses, the copy is made in the memory of the singletons. If a function gets
+  it as an argument and has the `transaction`, the rule for arguments counts, and such a call is a mistake as today.
 - The copy counts as memory that the function gets, for `never allocates` and for all that depends on whether memory can be used up.
   It also counts texts, and frees memory of what is in the parentheses, for the facts about tasks.
 
@@ -176,14 +191,17 @@ What follows from it:
 - `break` and `continue` that leave the block are a normal end.
 - **One in another one works by itself.** If the outer one fails, it also undoes what the inner one has finished. The same
   holds for one in a called function.
+- An inner one with `account` in an outer one with `account.balance` is fine. An object is put back into its place, field by field,
+  so the outer one still finds the balance there. What is in an array can move, and nothing in it can be in the parentheses while
+  somebody puts back the array: a name for an element is in use until the end of the outer block.
 
 ### Invariants and broken objects
 
 - The block can start while an invariant does not hold, in the middle of a function of the object. After a failure, that is
   so again, and the checks at the end of this function are the same as today.
 - **Whether an object is broken is put back too**, to what it was before the block. That goes for each object in the parentheses,
-  and for **each object on the way to it**: for `bank.accounts[i].balance`, the account and the bank. A function of the bank
-  that fails in the block can have marked it as broken, although only the balance has changed.
+  and for **the object of a field that is there**: for `account.balance`, the account. A function of it that fails in the block can
+  have marked it as broken, although only the balance has changed.
 - An object that was broken before stays broken.
 - In a `finally` in the block, the objects can still be broken, since they are put back later.
 
@@ -211,7 +229,9 @@ catch (const Error error)
 - If several `try` blocks catch errors, each one around the change needs one between itself and the change.
 - **A `transaction` that is finished stays finished**, if the error comes later in the same `try`. So the `catch` finds each of
   them done completely or not at all, and never halfway.
-- The rule about singletons stays as it is.
+- Outside of a `transaction`, a block that catches errors can still change singletons without one, as today. **In a `transaction` it
+  cannot**, since the half of a change would stay without the block failing. If a called function does that inside, it is as
+  without a `transaction`: it has caught the error, so nothing is undone.
 
 This is what a service needs: a bad request changes nothing, and the next one finds everything whole.
 
@@ -221,10 +241,13 @@ This is what a service needs: a bad request changes nothing, and the next one fi
 - **When an exception leaves the block**: what is in the parentheses has the value that it had at the start of this block. That
   is what the program does, so the prover does the same at each place where an exception can come from, before it goes on with what
   is around the block. With two blocks in a row, a failure of the second one leads back to what the first one has left.
-- So `ensures (throws) account.balance == old (account.balance)` is proved without looking at what the block does, if nothing
-  else has changed the account before.
-- **After an error**, the prover does not know where it came from. It forgets all that a `transaction` in the `try` block can have
-  changed, with one exception: if the block of the `try` is one `transaction` and nothing else, all is as before.
+- **From there it follows the exception as today**, through each `finally`, `close ()` and `catch` around the block. So what these
+  change counts, and so do exceptions that come after the block.
+- `ensures (throws) account.balance == old (account.balance)` is then proved without looking at what the block does, if on each
+  way out nothing outside of the block has changed the account.
+- **After an error**, the prover does not know where it came from. It forgets all that the `try` block can have
+  changed, as today, also in singletons and in each `transaction`. There is one exception: if the block of the `try` is one
+  `transaction` and nothing else, what is in its parentheses is as before.
 
 The prover treats objects as plain values. So putting one back is taking the value that it had, and needs nothing new.
 
@@ -240,7 +263,7 @@ without proofs if it was left out, since making it can use up the memory. So it 
 
 - **A copy of all that is in the parentheses**, each time. Texts are not copied, only counted. For an array of 1,000 objects of
   32 bytes, the copy takes about 0.4 µs, and for a million 0.5 ms (a C++ program on an Apple M6).
-- So a `transaction` for a large array in a loop is slow. Then it is better to put only the elements in the parentheses, or to do
+- So a `transaction` for a large array in a loop is slow. Then it is better to have one for each element, or to do
   first what can fail.
 - Code without a `transaction` costs the same as before.
 
@@ -258,7 +281,7 @@ each change costs more. How it is done is not visible in a program, but for the 
 
 ## Tests
 
-- `run/`: each way to leave the block, and an error in a `close ()` and in a `finally` in it. An element, a field, a singleton, an object that is broken
+- `run/`: each way to leave the block, and an error in a `close ()` and in a `finally` in it. The element of a loop, a field, a singleton, an object that is broken
   before or in the block, the capacity of an array, a class that others inherit from, an array that grew, one in another one, and in a loop.
 - `wrong/`: each rule above, also with a change by a called function, by one in another module and by one that others can
   replace.
