@@ -71,7 +71,7 @@ transaction (payer, receiver)
   class has. The compiler writes it for each such class, next to the one that copies it. That works for a parameter whose class is
   an interface too. The real class must be the same as before. So a variable that is in the parentheses cannot get another object
   in the block: `shape = Rectangle (...)` is a mistake there. A function that gets the object cannot do that anyway.
-- **For a field of such a class, and for each `T?`**, what was kept goes back as a whole, and what is there is freed. So it does not
+- **For a field that has an object of such a class itself, and for each `T?`**, what was kept goes back as a whole, and what is there is freed. So it does not
   matter whether the block, or a function that it calls, has put an object of another class there, or `null`, or something where
   `null` was.
 
@@ -180,17 +180,21 @@ print (name)                        // the owner can have been put back
 ```
 
 - So these parts of what is in the parentheses **count as replaced**, for names that refer to something in them: each text, each
-  array, each `T?`, and each **field** with an object of a class that others inherit from. In the block's own function that is so
+  array, each `T?`, and each **field** with an object of a class that others inherit from. A field with `const &` is none of them,
+  since it only refers to something, and stays as it is. In the block's own function that is so
   at its start, and for a caller at the call.
-- **An object that is there by its name is not replaced**, whatever its class is, and neither are its other fields. They are put back
+- **An object that is there by its name is not replaced**, whatever its class is, and neither are its other fields. (If others
+  inherit from its class, it can have texts and arrays that nobody sees here. So then all in it counts as replaced.) They are put back
   in their place. So with `transaction (account)`, a name for a part of `account.items` is a mistake, and one for `account` or
   `account.balance` is not.
 - It is a fact of its own, next to what a function changes: `can replace account.items`. The reference checker and the search for
   names that do not count use it. The prover does not, since the content is the same.
 - **What a function can put back at all is a fact too**, `can put back account`, also for numbers. A call is a mistake if it can put
-  back a field that `isClosed ()` reads, such as `Helper.set (&this.open)` with a `transaction (open)` in `set`. A function that
-  others can replace can put back all that it can change, but for objects that are `Closeable`: for these, its own code is
-  checked.
+  back a field that `isClosed ()` reads, such as `Helper.set (&this.open)` with a `transaction (open)` in `set`.
+- **A function that others can replace** counts with all that its parameters allow, as for what it changes. It can put back, and
+  replace, each part of each argument that it can change, also if no `transaction` is known. One thing it cannot put back: what
+  `isClosed ()` of an argument reads. The rule above holds for all code that knows this argument as `Closeable`, and a class can
+  only be `Closeable` if all that it inherits from is. So the caller can rely on it without knowing who replaces the function.
 - It goes up through all calls, as what a function changes does.
 
 ### Order
