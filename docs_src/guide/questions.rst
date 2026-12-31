@@ -66,7 +66,7 @@ query catches`` lists the places that a reviewer should look at:
   will know.
 - **Exceptions that the ``catch`` does not name**, since they only inherit from its class. A new one lands there too.
 
-It leaves out a ``catch`` for exceptions that only does something and then throws the same one again.
+It leaves out a ``catch`` that throws the same exception again on every way out.
 
 New values of an enum
 ---------------------

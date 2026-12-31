@@ -872,19 +872,110 @@ namespace levain
                 return false;
             }
 
-            /** Whether a block can end in another way than by what it calls and its last line. */
-            static bool
-            canLeave (const Node* node)
+            /** Some code in a 'catch', and what is around it there. */
+            struct Inside
             {
-                if (node->kind == NodeKind::Return || node->kind == NodeKind::Break ||
-                    node->kind == NodeKind::Continue ||
-                    (node->kind == NodeKind::Throw && !node->isRethrown))
+                std::vector<const Symbol*> handlers = {}; // of a 'try' in the 'catch'
+                bool isInLoop = false;
+                bool isInSwitch = false;
+            };
+
+            /** Whether a 'catch' around some code in another one takes a part of this. */
+            static bool
+            isTaken (const Thrown& thrown, const Inside& inside)
+            {
+                return std::any_of (inside.handlers.begin (), inside.handlers.end (),
+                                    [&] (const Symbol* handler)
+                                    { return getCaught (thrown, handler).has_value (); });
+            }
+
+            /** Whether an exception from some code in a 'catch' can leave that. */
+            static bool
+            canLeave (const Thrown& thrown, const Inside& inside)
+            {
+                std::optional<Thrown> rest = thrown;
+                for (const Symbol* handler : inside.handlers)
                 {
-                    return true;
+                    rest = rest ? getUncaught (*rest, handler) : rest;
+                }
+                return rest.has_value ();
+            }
+
+            /** Whether a 'catch' can be left here in another way than with what it caught. */
+            static bool
+            canLose (const Node* node, const Symbol* caught, Inside inside)
+            {
+                switch (node->kind)
+                {
+                    case NodeKind::Return:
+                        return true;
+                    case NodeKind::Break:
+                        return !inside.isInLoop && !inside.isInSwitch;
+                    case NodeKind::Continue:
+                        return !inside.isInLoop;
+                    case NodeKind::For:
+                    case NodeKind::Count:
+                    case NodeKind::While:
+                        inside.isInLoop = true;
+                        break;
+                    case NodeKind::Switch:
+                        inside.isInSwitch = true;
+                        break;
+                    case NodeKind::Throw:
+                    {
+                        const Symbol* thrown = node->firstChild->symbol;
+                        if (node->isRethrown && thrown == caught)
+                        {
+                            return isTaken (Thrown{caught->type->symbol, true, {}}, inside);
+                        }
+                        if (!node->isRethrown)
+                        {
+                            if (canLeave (Thrown{node->firstChild->type->symbol, false, {}},
+                                          inside))
+                            {
+                                return true;
+                            }
+                        }
+                        else if (std::any_of (thrown->exceptions.begin (),
+                                              thrown->exceptions.end (), [&] (const auto& entry)
+                                              { return canLeave (entry.first, inside); }))
+                        {
+                            return true;
+                        }
+                        break;
+                    }
+                    case NodeKind::Try:
+                    {
+                        Inside block = inside;
+                        for (const Node* part = node->firstChild->next; part != nullptr;
+                             part = part->next)
+                        {
+                            if (part->kind == NodeKind::Catch && !part->firstChild->symbol->isError)
+                            {
+                                block.handlers.push_back (part->firstChild->symbol);
+                            }
+                            if (canLose (part, caught, inside))
+                            {
+                                return true;
+                            }
+                        }
+                        return canLose (node->firstChild, caught, block);
+                    }
+                    default:
+                        break;
+                }
+                if (const Symbol* called = getCalled (node))
+                {
+                    if (std::any_of (called->exceptions.begin (), called->exceptions.end (),
+                                     [&] (const auto& entry)
+                                     { return canLeave (entry.first, inside); }))
+                    {
+                        return true;
+                    }
                 }
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
-                    if (canLeave (child))
+                    if (canLose (child, caught, inside))
                     {
                         return true;
                     }
@@ -892,12 +983,12 @@ namespace levain
                 return false;
             }
 
-            /** Whether a block only does something before it throws the same exception again. */
+            /** Whether a 'catch' always throws again what it caught. */
             static bool
-            handsOn (const Node* block)
+            handsOn (const Node* node)
             {
-                return block->lastChild != nullptr && block->lastChild->kind == NodeKind::Throw &&
-                       block->lastChild->isRethrown && !canLeave (block);
+                return node->symbol != nullptr && leavesCase (node->lastChild) &&
+                       !canLose (node->lastChild, node->symbol, {});
             }
 
             /** A 'catch', if an error stays unknown there, or an exception that it does not name.
@@ -911,8 +1002,7 @@ namespace levain
                     (node->symbol == nullptr || !usesName (node->lastChild, node->symbol->name));
                 std::map<const Symbol*, std::string, ByName> ways;
                 auto found = m_program.caught.find (node);
-                if (!symbol->isError && found != m_program.caught.end () &&
-                    !handsOn (node->lastChild))
+                if (!symbol->isError && found != m_program.caught.end () && !handsOn (node))
                 {
                     ways = findWays (found->second);
                     ways.erase (symbol);

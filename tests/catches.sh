@@ -168,6 +168,137 @@ class Main
         }
     }
 
+    static void onBothSides (const int64 amount)
+    {
+        try
+        {
+            try Account.take (amount)
+        }
+        catch (const BankException exception)
+        {
+            if (amount == 3)
+            {
+                print ("three")
+                throw exception
+            }
+            else
+            {
+                throw exception
+            }
+        }
+    }
+
+    static void afterLoop (const int64 amount)
+    {
+        try
+        {
+            try Account.take (amount)
+        }
+        catch (const BankException exception)
+        {
+            for (int64 i = 0; i < amount; ++i)
+            {
+                if (i == 1)
+                {
+                    continue
+                }
+                if (i == 2)
+                {
+                    break
+                }
+            }
+            throw exception
+        }
+    }
+
+    static void afterCleaning (const int64 amount)
+    {
+        try
+        {
+            try Account.take (amount)
+        }
+        catch (const BankException exception)
+        {
+            try
+            {
+                try Account.take (amount)
+            }
+            catch (const Exception other)
+            {
+                print (other.message)
+            }
+            throw exception
+        }
+    }
+
+    static void afterFailure (const int64 amount)
+    {
+        try
+        {
+            try Account.take (amount)
+        }
+        catch (const BankException exception)
+        {
+            try
+            {
+                try Account.take (amount)
+            }
+            catch (const FrozenException other)
+            {
+                throw other
+            }
+            catch (const PoorException)
+            {
+            }
+            throw exception
+        }
+    }
+
+    static void afterCall (const int64 amount)
+    {
+        try
+        {
+            try Account.take (amount)
+        }
+        catch (const BankException exception)
+        {
+            try Account.take (amount)
+            throw exception
+        }
+    }
+
+    static void another (const int64 amount)
+    {
+        try
+        {
+            try Account.take (amount)
+        }
+        catch (const BankException exception)
+        {
+            print (exception.message)
+            throw PoorException ("another one")
+        }
+    }
+
+    static void taken (const int64 amount)
+    {
+        try
+        {
+            try Account.take (amount)
+        }
+        catch (const BankException exception)
+        {
+            try
+            {
+                throw exception
+            }
+            catch (const FrozenException)
+            {
+            }
+            throw exception
+        }
+    }
+
     static void errors (const int64[] values)
     {
         try
@@ -198,6 +329,13 @@ class Main
         Main.exact (3)
         try Main.again (2)
         try Main.sometimes (2)
+        try Main.onBothSides (2)
+        try Main.afterLoop (2)
+        try Main.afterCleaning (2)
+        try Main.afterFailure (2)
+        try Main.afterCall (2)
+        try Main.another (2)
+        try Main.taken (2)
         Main.errors ([1])
     }
 }
@@ -232,8 +370,23 @@ src/Main.lev:37: bank:Main.rest catches system:Exception, and so
 src/Main.lev:75: bank:Main.sometimes catches bank:BankException, and so
     bank:FrozenException, which comes from 'bank:Account.take'
     bank:PoorException, which comes from 'bank:Account.take'
-src/Main.lev:91: bank:Main.errors catches system:IndexError and does not use it
-src/Main.lev:102: bank:Main.errors catches system:Error and does not use it
+src/Main.lev:140: bank:Main.afterCleaning catches system:Exception, and so
+    bank:FrozenException, which comes from 'bank:Account.take'
+    bank:PoorException, which comes from 'bank:Account.take'
+src/Main.lev:154: bank:Main.afterFailure catches bank:BankException, and so
+    bank:FrozenException, which comes from 'bank:Account.take'
+    bank:PoorException, which comes from 'bank:Account.take'
+src/Main.lev:177: bank:Main.afterCall catches bank:BankException, and so
+    bank:FrozenException, which comes from 'bank:Account.take'
+    bank:PoorException, which comes from 'bank:Account.take'
+src/Main.lev:190: bank:Main.another catches bank:BankException, and so
+    bank:FrozenException, which comes from 'bank:Account.take'
+    bank:PoorException, which comes from 'bank:Account.take'
+src/Main.lev:203: bank:Main.taken catches bank:BankException, and so
+    bank:FrozenException, which comes from 'bank:Account.take'
+    bank:PoorException, which comes from 'bank:Account.take'
+src/Main.lev:222: bank:Main.errors catches system:IndexError and does not use it
+src/Main.lev:233: bank:Main.errors catches system:Error and does not use it
 test/MainTest.lev:13: bank:MainTest.quiet catches system:Error and does not use it
 E2
 "$levain" query catches --json --no-proof > "$work/output" 2>&1 || fail "it should have an answer"
