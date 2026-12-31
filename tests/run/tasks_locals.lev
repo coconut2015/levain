@@ -188,6 +188,31 @@ class Main
         return values.length
     }
 
+    static void afterBlocks ()
+    {
+        Item item = Item (value: 0, numbers: [1])
+        tasks
+        {
+            const Task<int64> first = start Main.changed (&item)
+            tasks
+            {
+                const Task<int64> inner = start Main.count ([1, 2])
+                print (inner.get (), first.get ())
+            }
+            print (item.value)
+            const Task<void> second = start Main.change (&item)
+            try
+            {
+                second.get ()
+            }
+            finally
+            {
+                print ("finally")
+            }
+            print (item.value)
+        }
+    }
+
     static void main ()
     {
         for (int64 way = 0; way < 3; way++)
@@ -206,6 +231,7 @@ class Main
         Main.inBranches (true)
         Main.inBranches (false)
         Main.handedOn ()
+        Main.afterBlocks ()
         Main.manyRounds ()
         for (int64 way = 0; way < 4; way++)
         {

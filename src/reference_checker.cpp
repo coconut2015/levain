@@ -648,6 +648,30 @@ namespace levain
                 }
             }
 
+            /** The code after a block that catches nothing only runs if all of the block has. */
+            void
+            passTry (const Node* node, std::size_t region)
+            {
+                for (const Node* part = node->firstChild; part != nullptr; part = part->next)
+                {
+                    if (part->kind == NodeKind::Catch)
+                    {
+                        return;
+                    }
+                }
+                std::vector<std::size_t> regions = m_openRegions;
+                regions.push_back (region);
+                for (Task& task : m_tasks)
+                {
+                    if (std::any_of (
+                            task.ends.begin (), task.ends.end (), [&] (const End& end)
+                            { return end.regions == regions && end.branches == m_branches; }))
+                    {
+                        addEnd (task, node);
+                    }
+                }
+            }
+
             /** Notes that the function ends after a part, unless something leads around its
              * 'return'. */
             void
@@ -867,6 +891,7 @@ namespace levain
                         Group{m_tasks.size (), m_openLoops.size (), m_openTries.size () + 1});
                 }
                 m_openTries.push_back (m_openLoops.size ());
+                const std::size_t body = m_regions.size ();
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
                     std::size_t first = m_names.size ();
@@ -906,6 +931,7 @@ namespace levain
                     }
                 }
                 m_openTries.pop_back ();
+                passTry (node, body);
                 if (hasTasks)
                 {
                     ++m_position;
