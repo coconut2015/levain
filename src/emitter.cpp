@@ -2750,14 +2750,17 @@ namespace levain
 
             /** The braces for an object that is no part of a box, with those of its base class. */
             std::string
-            makeFlat (const Symbol* symbol, const std::vector<std::string>& fields)
+            makeFlat (const Symbol* symbol, const std::vector<std::string>& fields,
+                      const Symbol* made = nullptr)
             {
+                made = made == nullptr ? symbol : made;
                 std::string own;
                 if (symbol->base != nullptr)
                 {
                     std::size_t count = symbol->base->fields.size ();
                     own = makeFlat (symbol->base,
-                                    {fields.begin (), fields.begin () + std::ptrdiff_t (count)});
+                                    {fields.begin (), fields.begin () + std::ptrdiff_t (count)},
+                                    made);
                     for (std::size_t i = count; i < fields.size (); ++i)
                     {
                         own += ", " + fields[i];
@@ -2766,6 +2769,10 @@ namespace levain
                 else
                 {
                     own = join (fields);
+                }
+                if (hasOrigin (symbol))
+                {
+                    own += ", lv::Origin{" + quote (made->name) + "}";
                 }
                 return "S_" + getId (symbol->name) + "{" + own + "}";
             }
@@ -2941,6 +2948,10 @@ namespace levain
                 {
                     return "lv::printTrace (" + value (first) + ".origin, " + value (first) +
                            ".f_message.view ())";
+                }
+                if (name == "readName")
+                {
+                    return "lv::nameOf (" + value (first) + ".origin)";
                 }
                 if (name == "characterAt")
                 {

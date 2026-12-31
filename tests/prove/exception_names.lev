@@ -1,0 +1,27 @@
+import system:Exception
+
+class MoneyException : Exception
+{
+}
+
+class NoMoneyException : MoneyException
+{
+}
+
+class Main
+{
+    /// For the prover both exceptions are equal, but they have different classes.
+    static const bool isSame (const Exception first, const Exception second)
+        requires first.message == second.message
+    {
+        const String name = first.getName ()
+        const String other = second.getName ()
+        check (name == other)
+        return name == other
+    }
+
+    static void main ()
+    {
+        print (Main.isSame (first: NoMoneyException (message: "a"), second: MoneyException (message: "a")))
+    }
+}

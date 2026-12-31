@@ -3202,6 +3202,10 @@ namespace levain
                     }
                     return found->second;
                 }
+                if (name == "readName")
+                {
+                    throw Opaque (); // equal exceptions can have different classes
+                }
                 if (name == "print" || name == "writeTrace")
                 {
                     for (const Node* child = first; child != nullptr; child = child->next)

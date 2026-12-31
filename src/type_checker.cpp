@@ -61,7 +61,7 @@ namespace levain
                       "slice",         "concat",      "memoryUsed",    "wrappingAdd",
                       "wrappingSub",   "wrappingMul", "saturatingAdd", "saturatingSub",
                       "saturatingMul", "multiplyAdd", "convert",       "fromNumber",
-                      "check",         "characterAt", "writeTrace"})
+                      "check",         "characterAt", "writeTrace",    "readName"})
                 {
                     m_builtins[name] = m_program.addSymbol (SymbolKind::Builtin, name, nullptr);
                 }
@@ -7915,13 +7915,13 @@ namespace levain
                 {
                     return inferTextCall (node, name);
                 }
-                if (name == "writeTrace" && type->is (TypeKind::Class) &&
+                if ((name == "writeTrace" || name == "readName") && type->is (TypeKind::Class) &&
                     hasOrigin (type->symbol) && node->tree->getName () == type->symbol->name)
                 {
                     setCallee (node, m_builtins[name], object);
                     requireNoMarks (node);
                     requireCount (node, name, countChildren (node) - 1, 1);
-                    return m_nothing;
+                    return name == "readName" ? m_str : m_nothing;
                 }
                 Symbol* function = nullptr;
                 if (type->is (TypeKind::Class))

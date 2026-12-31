@@ -298,13 +298,14 @@ namespace lv
         }
     }
 
-    /** Where an error or an exception is from. One that was only made has none of it. */
+    /** What an error or an exception is, and where it is from. One that was only made has no file. */
     struct Origin
     {
-        const char* name = ""; // of its class, or only that it is an error
+        const char* name = ""; // of its class, with the module
         const char* file = "";
         int line = 0;
         std::shared_ptr<const Trace> trace = nullptr;
+        bool isError = false;
     };
 
     /** What 'printTrace ()' of the classes 'Error' and 'Exception' does. */
@@ -312,9 +313,10 @@ namespace lv
     printTrace (const Origin& origin, std::string_view message)
     {
         std::fflush (stdout);
-        if (*origin.name != 0)
+        if (*origin.file != 0)
         {
-            std::fprintf (stderr, "%s:%d: %s: ", origin.file, origin.line, origin.name);
+            std::fprintf (stderr, "%s:%d: %s: ", origin.file, origin.line,
+                          origin.isError ? "error" : origin.name);
         }
         std::fwrite (message.data (), 1, message.size (), stderr);
         std::fputc ('\n', stderr);

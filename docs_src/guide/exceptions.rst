@@ -20,6 +20,10 @@ throws it:
 Each exception has a ``message``, for whoever does not know the class. What a program needs goes
 into fields of its own. ``Exception`` itself cannot be made, since it would not say what happened.
 
+``getName ()`` returns the full name of its class: the module and the path, as in an ``import``. It is the one of the real
+class, also where only an ``Exception`` is known. So a log can have ``bank:transfer/NoMoneyException``. An ``Error`` has it too, such as
+``system:IndexError``. A class of a program without a module has only its own name.
+
 **The name of an exception ends in** ``Exception``, and no other class, interface or enum has such a
 name. Names that end in ``Error`` are only for errors, and a program has none of its own. So
 everybody sees at a ``throw`` or a ``catch`` which of the two it is.

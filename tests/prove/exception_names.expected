@@ -1,0 +1,2 @@
+exception_names.lev:19:9: note: not proved: this 'check' holds
+exception_names.lev: proved 1 of 2 checks; the program makes the other 1 when it runs
