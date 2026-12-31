@@ -571,6 +571,7 @@ levain query module bank                     # all of that for what is public
 levain query callers bank:Account.withdraw
 levain query exceptions bank:Main.main           # each exception and the way it takes
 levain query unproved
+levain query catches                         # each catch that hides an error or an exception
 levain query switches bank:Color             # each switch over an enum, and what it does with each value
 levain query impact bank:Account.withdraw    # what a change of its contract touches
 ```

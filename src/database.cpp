@@ -38,7 +38,7 @@ namespace levain
         // says that a file is one of these databases, and no other one of SQLite
         constexpr int APPLICATION = 0x4C65764E;
         // another number for each change of the tables
-        constexpr int FORMAT = 5;
+        constexpr int FORMAT = 6;
 
         /** 'user' uses 'target' at a line of its own file. */
         // these belong to no source, so they stay when the rest is replaced
@@ -73,6 +73,10 @@ namespace levain
                 function INTEGER NOT NULL, line INTEGER NOT NULL, defaultLine INTEGER);
             CREATE TABLE cases (switch INTEGER NOT NULL, value INTEGER NOT NULL,
                 line INTEGER NOT NULL, PRIMARY KEY (switch, value)) WITHOUT ROWID;
+            CREATE TABLE catches (id INTEGER PRIMARY KEY, function INTEGER NOT NULL,
+                class INTEGER NOT NULL, line INTEGER NOT NULL, isSilent INTEGER NOT NULL);
+            CREATE TABLE caught (catch INTEGER NOT NULL, exception INTEGER NOT NULL,
+                way TEXT NOT NULL, PRIMARY KEY (catch, exception)) WITHOUT ROWID;
             CREATE TABLE unproved (path TEXT NOT NULL, line INTEGER NOT NULL,
                 column INTEGER NOT NULL, function INTEGER, message TEXT NOT NULL);
             CREATE INDEX symbolOwners ON symbols (owner);
@@ -413,6 +417,8 @@ namespace levain
                 , m_addUse (database, "INSERT OR IGNORE INTO uses VALUES (?,?,?,?)")
                 , m_addSwitch (database, "INSERT INTO switches VALUES (?,?,?,?,?)")
                 , m_addCase (database, "INSERT OR IGNORE INTO cases VALUES (?,?,?)")
+                , m_addCatch (database, "INSERT INTO catches VALUES (?,?,?,?,?)")
+                , m_addCaught (database, "INSERT INTO caught VALUES (?,?,?)")
             {
             }
 
@@ -434,28 +440,7 @@ namespace levain
                             addType (parameter->type, parameter->node);
                         }
                     }
-                    std::map<const Symbol*, std::string, ByName> ways;
-                    for (const auto& [exception, way] : function->exceptions)
-                    {
-                        if (!exception.isOpen)
-                        {
-                            ways.emplace (exception.symbol, way);
-                            continue;
-                        }
-                        // each one that there is now
-                        for (const Symbol* symbol : m_program.classes)
-                        {
-                            if (symbol->isException && !isAnyException (symbol) &&
-                                exception.covers (Thrown{const_cast<Symbol*> (symbol), false, {}}))
-                            {
-                                bool isAny = way.empty () && isAnyException (exception.symbol);
-                                ways.emplace (symbol, isAny ? "whatever replaces it, since it has "
-                                                              "no 'throws only'"
-                                                            : way);
-                            }
-                        }
-                    }
-                    for (const auto& [symbol, way] : ways)
+                    for (const auto& [symbol, way] : findWays (function->exceptions))
                     {
                         addException.with (m_user, m_symbols.at (symbol), way).run ();
                     }
@@ -510,12 +495,15 @@ namespace levain
             Statement m_addUse;
             Statement m_addSwitch;
             Statement m_addCase;
+            Statement m_addCatch;
+            Statement m_addCaught;
             std::map<const SyntaxTree*, std::int64_t> m_files;
             std::map<const Symbol*, std::int64_t> m_symbols;
             /** What a template has, by its place. Each of its instances has the same places. */
             std::map<std::tuple<const SyntaxTree*, int, int>, std::int64_t> m_templates;
             std::int64_t m_count = 0;
             std::int64_t m_switchCount = 0;
+            std::int64_t m_catchCount = 0;
             std::int64_t m_user = 0;         // whose code is entered
             std::set<const Node*> m_changed; // the names of what this code changes
             std::set<const Node*> m_entered; // what was entered with the node above it
@@ -814,6 +802,7 @@ namespace levain
                 else if (node->kind == NodeKind::Catch)
                 {
                     addUse (node->firstChild->symbol, "catches", node);
+                    addCatch (node);
                     m_entered.insert (node->firstChild);
                 }
                 else if (node->kind == NodeKind::Let && node->symbol != nullptr)
@@ -835,6 +824,201 @@ namespace levain
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
                     addUses (child);
+                }
+            }
+
+            /** Each class of exceptions that there is now, with the way that it takes. */
+            std::map<const Symbol*, std::string, ByName>
+            findWays (const Exceptions& exceptions) const
+            {
+                std::map<const Symbol*, std::string, ByName> ways;
+                for (const auto& [exception, way] : exceptions)
+                {
+                    if (!exception.isOpen)
+                    {
+                        ways.emplace (exception.symbol, way);
+                        continue;
+                    }
+                    for (const Symbol* symbol : m_program.classes)
+                    {
+                        if (symbol->isException && !isAnyException (symbol) &&
+                            exception.covers (Thrown{const_cast<Symbol*> (symbol), false, {}}))
+                        {
+                            bool isAny = way.empty () && isAnyException (exception.symbol);
+                            ways.emplace (symbol, isAny ? "whatever replaces it, since it has "
+                                                          "no 'throws only'"
+                                                        : way);
+                        }
+                    }
+                }
+                return ways;
+            }
+
+            /** Whether some code uses the variable with this name. */
+            static bool
+            usesName (const Node* node, std::string_view name)
+            {
+                if (node->kind == NodeKind::Name && node->lexeme.text == name)
+                {
+                    return true;
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    if (usesName (child, name))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            /** Some code in a 'catch', and what is around it there. */
+            struct Inside
+            {
+                std::vector<const Symbol*> handlers = {}; // of a 'try' in the 'catch'
+                bool isInLoop = false;
+                bool isInSwitch = false;
+            };
+
+            /** Whether a 'catch' around some code in another one takes a part of this. */
+            static bool
+            isTaken (const Thrown& thrown, const Inside& inside)
+            {
+                return std::any_of (inside.handlers.begin (), inside.handlers.end (),
+                                    [&] (const Symbol* handler)
+                                    { return getCaught (thrown, handler).has_value (); });
+            }
+
+            /** Whether an exception from some code in a 'catch' can leave that. */
+            static bool
+            canLeave (const Thrown& thrown, const Inside& inside)
+            {
+                std::optional<Thrown> rest = thrown;
+                for (const Symbol* handler : inside.handlers)
+                {
+                    rest = rest ? getUncaught (*rest, handler) : rest;
+                }
+                return rest.has_value ();
+            }
+
+            /** Whether a 'catch' can be left here in another way than with what it caught. */
+            static bool
+            canLose (const Node* node, const Symbol* caught, Inside inside)
+            {
+                switch (node->kind)
+                {
+                    case NodeKind::Return:
+                        return true;
+                    case NodeKind::Break:
+                        return !inside.isInLoop && !inside.isInSwitch;
+                    case NodeKind::Continue:
+                        return !inside.isInLoop;
+                    case NodeKind::For:
+                    case NodeKind::Count:
+                    case NodeKind::While:
+                        inside.isInLoop = true;
+                        break;
+                    case NodeKind::Switch:
+                        inside.isInSwitch = true;
+                        break;
+                    case NodeKind::Throw:
+                    {
+                        const Symbol* thrown = node->firstChild->symbol;
+                        if (node->isRethrown && thrown == caught)
+                        {
+                            return isTaken (Thrown{caught->type->symbol, true, {}}, inside);
+                        }
+                        if (!node->isRethrown)
+                        {
+                            if (canLeave (Thrown{node->firstChild->type->symbol, false, {}},
+                                          inside))
+                            {
+                                return true;
+                            }
+                        }
+                        else if (std::any_of (thrown->exceptions.begin (),
+                                              thrown->exceptions.end (), [&] (const auto& entry)
+                                              { return canLeave (entry.first, inside); }))
+                        {
+                            return true;
+                        }
+                        break;
+                    }
+                    case NodeKind::Try:
+                    {
+                        Inside block = inside;
+                        for (const Node* part = node->firstChild->next; part != nullptr;
+                             part = part->next)
+                        {
+                            if (part->kind == NodeKind::Catch && !part->firstChild->symbol->isError)
+                            {
+                                block.handlers.push_back (part->firstChild->symbol);
+                            }
+                            if (canLose (part, caught, inside))
+                            {
+                                return true;
+                            }
+                        }
+                        return canLose (node->firstChild, caught, block);
+                    }
+                    default:
+                        break;
+                }
+                if (const Symbol* called = getCalled (node))
+                {
+                    if (std::any_of (called->exceptions.begin (), called->exceptions.end (),
+                                     [&] (const auto& entry)
+                                     { return canLeave (entry.first, inside); }))
+                    {
+                        return true;
+                    }
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    if (canLose (child, caught, inside))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            /** Whether a 'catch' always throws again what it caught. */
+            static bool
+            handsOn (const Node* node)
+            {
+                return node->symbol != nullptr && node->alwaysLeaves &&
+                       !canLose (node->lastChild, node->symbol, {});
+            }
+
+            /** A 'catch', if an error stays unknown there, or an exception that it does not name.
+             */
+            void
+            addCatch (const Node* node)
+            {
+                const Symbol* symbol = node->firstChild->symbol;
+                bool isSilent =
+                    symbol->isError &&
+                    (node->symbol == nullptr || !usesName (node->lastChild, node->symbol->name));
+                std::map<const Symbol*, std::string, ByName> ways;
+                auto found = m_program.caught.find (node);
+                if (!symbol->isError && found != m_program.caught.end () && !handsOn (node))
+                {
+                    ways = findWays (found->second);
+                    ways.erase (symbol);
+                }
+                if (!isSilent && ways.empty ())
+                {
+                    return;
+                }
+                std::int64_t number = ++m_catchCount;
+                m_addCatch
+                    .with (number, m_user, m_symbols.at (symbol), std::int64_t (node->lexeme.line),
+                           std::int64_t (isSilent))
+                    .run ();
+                for (const auto& [exception, way] : ways)
+                {
+                    m_addCaught.with (number, m_symbols.at (exception), way).run ();
                 }
             }
 
@@ -1462,6 +1646,50 @@ namespace levain
                 return result;
             }
 
+            /** Each 'catch' that hides something from whoever looks for a mistake later. */
+            std::vector<Entry>
+            findCatches () const
+            {
+                std::vector<Entry> result;
+                Statement rows (m_database, R"(
+                    SELECT f.path, c.line, s.name, t.name, c.isSilent, e.name, w.way, c.id, f.isTest
+                    FROM catches c JOIN symbols s ON s.id = c.function JOIN files f ON f.id = s.file
+                        JOIN symbols t ON t.id = c.class
+                        LEFT JOIN caught w ON w.catch = c.id LEFT JOIN symbols e ON e.id = w.exception
+                    ORDER BY f.path, c.line, c.id, e.name)");
+                std::int64_t last = 0;
+                while (rows.next ())
+                {
+                    bool isSilent = rows.getNumber (4) != 0;
+                    Entry entry;
+                    entry.values = {{"file", getPath (rows.getText (0))},
+                                    {"line", rows.getNumber (1)},
+                                    {"function", rows.getText (2)},
+                                    {"catches", rows.getText (3)},
+                                    {"isSilent", isSilent},
+                                    {"exception", rows.isNull (5) ? Value () : rows.getText (5)},
+                                    {"way", rows.isNull (6) ? Value () : rows.getText (6)},
+                                    {"isTest", rows.getNumber (8) != 0}};
+                    if (rows.getNumber (7) != last)
+                    {
+                        entry.text = getPlace (rows) + rows.getText (2) + " catches " +
+                                     rows.getText (3) +
+                                     (isSilent ? " and does not use it\n" : ", and so\n");
+                        last = rows.getNumber (7);
+                    }
+                    if (!rows.isNull (5))
+                    {
+                        std::string way = rows.getText (6);
+                        entry.text += "    " + rows.getText (5) +
+                                      (way.empty () ? ", which is thrown here"
+                                                    : ", which comes from " + way) +
+                                      "\n";
+                    }
+                    result.push_back (entry);
+                }
+                return result;
+            }
+
             /**
              * What each 'switch' over an enum does with its values.
              *
@@ -1915,7 +2143,8 @@ namespace levain
     bool
     Database::isQuestion (const Question& question)
     {
-        if (question.kind == "unproved" || question.kind == "inherits")
+        if (question.kind == "unproved" || question.kind == "inherits" ||
+            question.kind == "catches")
         {
             return question.name.empty ();
         }
@@ -1967,6 +2196,11 @@ namespace levain
         if (question.kind == "inherits")
         {
             write (out, reader.findInheritance (), isJson, "no class inherits from another one");
+            return true;
+        }
+        if (question.kind == "catches")
+        {
+            write (out, reader.findCatches (), isJson, "no 'catch' hides anything");
             return true;
         }
         if (question.kind == "module")

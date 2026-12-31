@@ -6148,7 +6148,8 @@ namespace levain
                             });
                     }
                     Node* handler = exception->next;
-                    ends = checkBlock (handler, handler->firstChild) && ends;
+                    child->alwaysLeaves = checkBlock (handler, handler->firstChild);
+                    ends = child->alwaysLeaves && ends;
                     m_caught.pop_back ();
                     m_scopes.pop_back ();
                 }

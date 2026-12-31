@@ -86,6 +86,7 @@ namespace
         "  query switches <name>   what each 'switch' over an enum does with its values\n"
         "  query inherits          each class that inherits from another one\n"
         "  query unproved          each check that is not proved\n"
+        "  query catches           each 'catch' that hides an error or an exception\n"
         "  --json                  write the answer as JSON\n"
         "\n"
         "other modules, which are written into module.toml:\n"

@@ -111,6 +111,9 @@ set_tests_properties (test/command PROPERTIES TIMEOUT 200)
 add_test (NAME module/query COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/query.sh" $<TARGET_FILE:levain>)
 set_tests_properties (module/query PROPERTIES TIMEOUT 200)
 
+add_test (NAME module/catches COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/catches.sh" $<TARGET_FILE:levain>)
+set_tests_properties (module/catches PROPERTIES TIMEOUT 200)
+
 # the colors of the documentation, for each word of the language; this needs Python with Pygments
 find_package (Python3 COMPONENTS Interpreter)
 if (Python3_Interpreter_FOUND)

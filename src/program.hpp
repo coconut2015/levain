@@ -504,6 +504,9 @@ namespace levain
 
         /** Checks that the prover could not remove. The program makes them when it runs. */
         std::vector<Diagnostic> unproved;
+
+        /** What each 'catch' for exceptions gets. */
+        std::map<const Node*, Exceptions> caught;
         int provedCount = 0;
 
         /** Makes a place for a template with its types. */
