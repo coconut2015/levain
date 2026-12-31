@@ -195,7 +195,7 @@ print (name)                        // the owner can have been put back
 - **A function that others can replace** counts with all that its parameters allow, as for what it changes. It can put back, and
   replace, each part of each argument that it can change, also if no `transaction` is known. The same goes for each singleton
   that it can change, as in its other facts. One thing it cannot put back: what
-  `isClosed ()` of an argument reads. The rule above holds for all code that knows this argument as `Closeable`, and a class can
+  `isClosed ()` of such an argument or singleton reads, or any of its fields if others inherit from its class. The rule above holds for all code that knows this argument as `Closeable`, and a class can
   only be `Closeable` if all that it inherits from is. So the caller can rely on it without knowing who replaces the function.
 - It goes up through all calls, as what a function changes does.
 
