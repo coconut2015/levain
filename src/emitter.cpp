@@ -229,8 +229,9 @@ namespace levain
             isCovered (const Symbol* function) const
             {
                 const SyntaxTree* tree = function->node->tree;
-                return m_program.hasCoverage && !isInvariant (function) && !function->isTest &&
-                       !tree->isTest () && tree->getModule () == m_program.getModule ();
+                return m_program.hasCoverage && !isInvariant (function) &&
+                       !function->node->isAdded && !function->isTest && !tree->isTest () &&
+                       tree->getModule () == m_program.getModule ();
             }
 
             /**

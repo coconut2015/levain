@@ -1,0 +1,8 @@
+import files:File
+import files:Folder
+
+/// It is closed with a field that this module cannot use. Without constructors, nobody can make one yet.
+class Project : Folder
+{
+    const File notes
+}

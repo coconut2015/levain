@@ -343,6 +343,16 @@ namespace levain
                 return Program::getLambdaText (symbol);
             }
             std::string result;
+            if (symbol->node->isAdded)
+            {
+                bool isClose = symbol->node->lexeme.text == CLOSE_NAME;
+                return std::string (symbol->node->isPublic ? "public " : "") +
+                       (symbol->node->isOverride  ? "override "
+                        : symbol->node->isVirtual ? "virtual "
+                                                  : "") +
+                       (isClose ? "void close ()" : "const bool isClosed () const") +
+                       " // written by the compiler";
+            }
             if (symbol->node->lexeme.text == INVARIANT_NAME)
             {
                 const Node* contracts = symbol->node->firstChild->next->next->next;
@@ -621,7 +631,7 @@ namespace levain
             {
                 for (const auto& [symbol, number] : m_symbols)
                 {
-                    auto found = symbol->node->instance == nullptr
+                    auto found = symbol->node->instance == nullptr || symbol->node->isAdded
                                      ? m_templates.end ()
                                      : m_templates.find (placeOf (symbol->node));
                     if (found != m_templates.end ())

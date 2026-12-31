@@ -1,0 +1,5 @@
+name = "closing"
+version = "0.1.0"
+
+[dependencies]
+files = { path = "../../dependencies/files" }

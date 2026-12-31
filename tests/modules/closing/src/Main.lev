@@ -1,0 +1,24 @@
+import closing:Backup
+import files:Archive
+import files:File
+
+class Main
+{
+    static void main ()
+    {
+        const Archive archive = Archive.open ("small")
+        print (archive.count (), archive.isClosed ())
+        const File index = File.open ("large")
+        const File target = File.open ("copy")
+        Backup backup = Backup (index: index, target: target)
+        print (backup.count (), backup.isClosed ())
+        Main.finish (&backup)
+        print (backup.isClosed ())
+    }
+
+    static void finish (Archive archive)
+    {
+        archive.close ()
+        print (archive.isClosed ())
+    }
+}

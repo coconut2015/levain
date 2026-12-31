@@ -7,7 +7,6 @@ open source
 open target
 false
 log: done
-close the copier
 close target
 close source
 lines in the log: 1

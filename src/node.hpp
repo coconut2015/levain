@@ -48,6 +48,11 @@ namespace levain
 
     /** The name of the function that has the invariants of a class. Nobody can write it. */
     inline constexpr std::string_view INVARIANT_NAME = "invariant";
+
+    /** The functions of a 'Closeable'. */
+    inline constexpr std::string_view CLOSE_NAME = "close";
+    inline constexpr std::string_view IS_CLOSED_NAME = "isClosed";
+
     /** The function that makes the object of a singleton. */
     inline constexpr std::string_view INSTANCE_NAME = "getInstance";
 
@@ -86,7 +91,8 @@ namespace levain
         const SyntaxTree* tree = nullptr;
         /** Whether '&' is in front of this argument, since the function can change it. */
         bool isMarked = false;
-        bool isAdded = false; // a statement that is a part of another one, and that nobody wrote
+        /** Whether nobody wrote it: a statement that is a part of another one, or a function. */
+        bool isAdded = false;
         bool isPublic = false;
         bool isStatic = false;
         bool isConst = false;
