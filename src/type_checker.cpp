@@ -7175,8 +7175,27 @@ namespace levain
                     checkGiven (valueOf (child), parameter);
                     child = child->next;
                 }
+                lend (call);
                 node->type = m_program.getTask (type);
                 node->context = m_context;
+            }
+
+            /** Marks what is declared in the block itself, which has to be there until the end. */
+            void
+            lend (const Node* node)
+            {
+                if (node->kind == NodeKind::Name && node->symbol != nullptr)
+                {
+                    auto block = m_blockOf.find (node->symbol);
+                    if (block != m_blockOf.end () && block->second == m_group->block)
+                    {
+                        const_cast<Symbol*> (node->symbol)->isLent = true;
+                    }
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    lend (child);
+                }
             }
 
             void

@@ -264,6 +264,7 @@ namespace levain
         int region = 0; // the innermost context that its value can point into
         bool isBorrowed = false;   // a text that somebody else keeps as long as it is needed
         bool isHandedOver = false; // a text that its last use takes
+        bool isLent = false;       // a variable in a 'tasks' block that one of its tasks can use
         /** Whether its object is closed at the end of the block, unless it is handed over. */
         bool isOwner = false;
 

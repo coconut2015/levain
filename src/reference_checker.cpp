@@ -350,6 +350,12 @@ namespace levain
                         break;
                     case NodeKind::Binary:
                     case NodeKind::Conditional:
+                        if (node->kind == NodeKind::Binary && node->lexeme.text != "and" &&
+                            node->lexeme.text != "or")
+                        {
+                            visitChildren (node);
+                            break;
+                        }
                         // all but the first one can be skipped
                         visit (node->firstChild);
                         for (const Node* child = node->firstChild->next; child != nullptr;
@@ -827,7 +833,8 @@ namespace levain
                     ++m_position;
                     for (std::size_t i = m_groups.back ().firstTask; i < m_tasks.size (); ++i)
                     {
-                        m_tasks[i].end = m_position;
+                        // those of a block in this one have ended there
+                        m_tasks[i].end = m_tasks[i].end == 0 ? m_position : m_tasks[i].end;
                     }
                     m_groups.pop_back ();
                 }

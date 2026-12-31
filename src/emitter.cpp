@@ -1622,6 +1622,12 @@ namespace levain
                 {
                     case NodeKind::Let:
                         emitLet (node);
+                        if (node->symbol->isLent)
+                        {
+                            // C++ frees it at the end of its block, before the tasks are finished
+                            line ("lv::TasksGuard " + unique ("guard") + " (" + m_tasks.back () +
+                                  ");");
+                        }
                         for (const Node* name : getHandedOver (node))
                         {
                             line (m_closing.at (name->symbol) + ".dismiss ();");

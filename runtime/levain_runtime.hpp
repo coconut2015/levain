@@ -2677,6 +2677,27 @@ namespace lv
         }
     };
 
+    /** Waits before what was declared in front of it goes away. */
+    class TasksGuard
+    {
+    public:
+        explicit TasksGuard (Tasks& tasks)
+            : m_tasks (tasks)
+        {
+        }
+
+        TasksGuard (const TasksGuard&) = delete;
+        TasksGuard& operator= (const TasksGuard&) = delete;
+
+        ~TasksGuard ()
+        {
+            m_tasks.wait ();
+        }
+
+    private:
+        Tasks& m_tasks;
+    };
+
     /** Whether the exception that a 'catch' has now is of a class, or of one that inherits from it.
      */
     template <class Exception>

@@ -1,0 +1,112 @@
+import system:Exception
+import system:Task
+
+// what is declared in the block itself is there until all of its tasks have ended
+class SmallException : Exception
+{
+}
+
+class Item
+{
+    int64 value
+    int64[] numbers
+}
+
+class Main
+{
+    static const int64 slowSum (const int64[] values)
+    {
+        int64 total = 0
+        for (int64 i = 0; i < 20000; i++)
+        {
+            for (const int64 value in values)
+            {
+                total = int64.wrappingAdd (total, value)
+            }
+        }
+        return total
+    }
+
+    static void sum (const int64[] values)
+    {
+        const int64 total = Main.slowSum (values)
+        check (total == 20000 * 10)
+    }
+
+    static void change (Item item)
+        requires item.numbers.length > 0
+    {
+        item.value = Main.slowSum (item.numbers)
+        item.numbers[0] = 5
+    }
+
+    static const int64 changed (Item item)
+    {
+        item.value = 7
+        return 1
+    }
+
+    static const int64 leaves (const int64 way)
+    {
+        tasks
+        {
+            const int64[] values = [1, 2, 3, 4]
+            Item item = Item (value: 0, numbers: [1, 2, 3])
+            start Main.sum (values)
+            start Main.sum (values.slice (from: 0, to: 4))
+            start Main.change (&item)
+            if (way == 1)
+            {
+                return 1
+            }
+            if (way == 2)
+            {
+                throw SmallException ("way 2")
+            }
+            const String text = String.concat ("way ", "3")
+            const Task<int64> length = start Main.length (text)
+        }
+        return 0
+    }
+
+    static const int64 length (const String text)
+    {
+        return text.byteLength
+    }
+
+    static void nested (const bool isRight)
+    {
+        Item item = Item (value: 0, numbers: [1])
+        tasks
+        {
+            if (isRight)
+            {
+                tasks
+                {
+                    start Main.change (&item)
+                }
+            }
+            print (item.value)
+            const Task<int64> one = start Main.changed (&item)
+            const int64 two = 1 + one.get ()
+            print (two, item.value)
+        }
+    }
+
+    static void main ()
+    {
+        for (int64 way = 0; way < 3; way++)
+        {
+            try
+            {
+                const int64 left = Main.leaves (way)
+                print (left)
+            }
+            catch (const SmallException exception)
+            {
+                print (exception.message)
+            }
+        }
+        Main.nested (true)
+    }
+}
