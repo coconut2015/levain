@@ -60,17 +60,34 @@ namespace levain
             throw std::runtime_error ("the directory include/levain is missing next to levain");
         }
 
+        /**
+         * What a trace needs does not change the code. On Linux, the short form of it lacks
+         * functions that are a part of others, and 'addr2line' reads version 4 of the format best.
+         */
+#if defined(__APPLE__)
+        const char* const RELEASE_OPTIONS = " -O2 -g1";
+#else
+        const char* const RELEASE_OPTIONS = " -O2 -g -gdwarf-4";
+#endif
+
         /** The C++ compiler with its options, but without files. */
         std::string
         getCompiler (bool isRelease)
         {
             std::string command = getSetting ("CXX", LEVAIN_CXX);
-            command += isRelease ? " -O2" : " -O0 -g";
+            command += isRelease ? RELEASE_OPTIONS : " -O0 -g";
             command += " -std=c++17 -fno-strict-aliasing -w";
             // a * b + c is rounded twice everywhere, and a loop that never ends really does not end
             command += " -ffp-contract=off -fno-finite-loops";
             return command + " -I" + quote (getIncludeDirectory ().string ());
         }
+
+        /** What only the linker needs: a number for each build, which 'levain trace' compares. */
+#if defined(__APPLE__)
+        const char* const LINK_OPTIONS = "";
+#else
+        const char* const LINK_OPTIONS = " -Wl,--build-id";
+#endif
 
         int
         reportFailure ()
@@ -110,6 +127,22 @@ namespace levain
             return isComplete && status == 0 ? std::optional (result) : std::nullopt;
         }
 
+        /**
+         * 'addr2line' needs the whole name of a function that is a part of another one, or it takes
+         * the name of that. GCC does not write it for 'static' functions, so there are none, and
+         * '-fwhole-program' says that nobody else uses them. GCC would also use one function for
+         * several that are the same, with the name of one of them. Clang does not need this.
+         */
+        std::string
+        getOptionsForNames ()
+        {
+            std::optional<std::string> macros =
+                getOutput (getSetting ("CXX", LEVAIN_CXX) + " -dM -E -x c++ /dev/null 2>/dev/null");
+            bool isGcc = macros && macros->find ("__GNUC__") != std::string::npos &&
+                         macros->find ("__clang__") == std::string::npos;
+            return isGcc ? " -DLV_STATIC= -fwhole-program -fno-ipa-icf" : "";
+        }
+
         /** Where to write an executable, which gets its name when it is complete. */
         fs::path
         getTemporaryOutput (const fs::path& output)
@@ -142,6 +175,54 @@ namespace levain
                 }
             }
             return status == 0 ? 0 : reportFailure ();
+        }
+
+        /** Whether a directory in another one is there without any link on the way. */
+        bool
+        isPlainDirectory (fs::path path, const fs::path& inside)
+        {
+            std::error_code error;
+            bool isPlain = fs::is_directory (fs::symlink_status (path, error));
+            for (const fs::path& part : inside)
+            {
+                path /= part;
+                isPlain = isPlain && fs::is_directory (fs::symlink_status (path, error));
+            }
+            return isPlain;
+        }
+
+        /**
+         * On macOS, what the compiler writes for debuggers is a directory next to the executable,
+         * with the name of that in two places. If it cannot move, the program is all the same
+         * complete.
+         */
+        void
+        moveDebugInformation (int status, const fs::path& temporary, const fs::path& output)
+        {
+            std::error_code error;
+            const fs::path from = temporary.string () + ".dSYM";
+            const fs::path to = output.string () + ".dSYM";
+            const fs::path place = "Contents/Resources/DWARF";
+            if (temporary == output || !fs::is_directory (from, error))
+            {
+                return;
+            }
+            if (status == 0)
+            {
+                fs::rename (from / place / temporary.filename (), from / place / output.filename (),
+                            error);
+                if (!fs::exists (fs::symlink_status (to, error)))
+                {
+                    fs::rename (from, to, error);
+                }
+                else if (isPlainDirectory (to, place))
+                {
+                    // only this file is replaced, since the rest can be from somebody else
+                    fs::rename (from / place / output.filename (), to / place / output.filename (),
+                                error);
+                }
+            }
+            fs::remove_all (from, error); // what is left has the name of this process in it
         }
 
         /** So that a path never looks like an option or a list of files. */
@@ -327,9 +408,9 @@ namespace levain
                 }
                 fs::path listFile = getTemporary ("objects");
                 writeFile (listFile, list);
-                int status =
-                    runCommand (m_compiler + " " + quote ("@" + listFile.string ()) + " -o " +
-                                quote (output.string ()) + (isLoud ? "" : " 2>/dev/null"));
+                int status = runCommand (m_compiler + " " + quote ("@" + listFile.string ()) +
+                                         " -o " + quote (output.string ()) + LINK_OPTIONS +
+                                         (isLoud ? "" : " 2>/dev/null"));
                 std::error_code error;
                 fs::remove (listFile, error);
                 return status;
@@ -663,9 +744,12 @@ namespace levain
         }
         // a debugger finds what belongs to the executable by the name that it had first
         fs::path temporary = isRelease ? getTemporaryOutput (target) : target;
-        int status = runCommand (getCompiler (isRelease) + " " + quote (source.string ()) + " -o " +
-                                 quote (temporary.string ()));
-        return finish (status, temporary, target);
+        int status = runCommand (
+            getCompiler (isRelease) + (isRelease ? getOptionsForNames () : "") + " " +
+            quote (source.string ()) + " -o " + quote (temporary.string ()) + LINK_OPTIONS);
+        status = finish (status, temporary, target);
+        moveDebugInformation (status, temporary, target);
+        return status;
     }
 
     std::optional<int>

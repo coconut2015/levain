@@ -102,6 +102,50 @@ middle of a change, or memory that is used up, can still end it.
 The mistakes that the compiler finds are errors too, but they show before the
 program runs, and also have a column.
 
+The way to an error
+-------------------
+
+The line of an error does not say how the program got there. The environment variable ``LEVAIN_TRACE`` asks for the calls:
+
+.. code-block:: text
+
+   $ LEVAIN_TRACE=errors levain run
+   src/Statement.lev:31: error: there is no such element: index 7, length 2
+       at bank:Statement.getLine (src/Statement.lev:31)
+       at bank:Report.write (src/Report.lev:58)
+       at bank:Main.main (src/Main.lev:12)
+
+.. list-table::
+   :header-rows: 1
+   :widths: 40 60
+
+   * - ``LEVAIN_TRACE``
+     - What gets a trace
+   * - not set
+     - Nothing, and then it costs nothing
+   * - ``errors``
+     - Each error
+   * - ``all``
+     - Each error, and each exception that nobody catches
+   * - ``errors,bank:BankException``
+     - Each error, and the exceptions of this class with all that inherit from it
+
+It works in debug and release builds, with the same lines. In a release build, a call can be missing if it is the last
+thing that a function does. ``levain run`` and ``levain test`` write the names. A program that runs without ``levain``
+writes only positions, and ``levain trace`` finds the names for them later, also on another computer:
+
+.. code-block:: text
+
+   $ LEVAIN_TRACE=errors ./bank 2> log.txt
+   $ levain trace < log.txt
+   $ levain trace build/bank < log.txt     # if the program is somewhere else now
+
+That needs the same build of the program, with what the C++ compiler wrote for debuggers. On Linux it is in the program. On
+macOS it is next to it, in ``bank.dSYM``. A debug build of a module on macOS has it in ``build/objects``. For another build
+the positions stay as they are. The names come from ``atos`` on macOS, and from ``addr2line`` on Linux.
+
+An error that is caught writes nothing, and so its trace is not written either.
+
 Catching errors
 ---------------
 

@@ -23,6 +23,7 @@
 #include "program.hpp"
 #include "system.hpp"
 #include "test_runner.hpp"
+#include "trace.hpp"
 
 #include <algorithm>
 #include <csignal>
@@ -55,6 +56,7 @@ namespace
         "  query       answer a question about the module\n"
         "  add         add another module to what this one uses\n"
         "  update      use another version of a module from Git\n"
+        "  trace       put names and lines into the traces of a program, from its error output\n"
         "\n"
         "proofs:\n"
         "  --proof     prove what can be proved, and check the rest at run time (default)\n"
@@ -546,7 +548,7 @@ namespace
                 }
             }
         }
-        return levain::compile (levain::emit (program, !options.isRelease, isForTests), output,
+        return levain::compile (levain::emit (program, true, isForTests), output,
                                 options.isRelease);
     }
 
@@ -1166,7 +1168,7 @@ namespace
         TemporaryDirectory directory;
         std::filesystem::path executable = directory.path / "program";
         int status = compileProgram (program, sources, options, executable);
-        return status != 0 ? status : levain::runCommand (levain::quote (executable.string ()));
+        return status != 0 ? status : levain::runTraced (executable);
     }
 }
 
@@ -1176,6 +1178,12 @@ main (int argc, char* argv[])
     if (argc == 2 && std::string (argv[1]) == "--version")
     {
         std::cout << "levain " << LEVAIN_VERSION << '\n';
+        return 0;
+    }
+    if ((argc == 2 || argc == 3) && std::string (argv[1]) == "trace" &&
+        (argc == 2 || argv[2][0] != '-'))
+    {
+        levain::nameTraces (std::cin, std::cout, argc == 3 ? argv[2] : "");
         return 0;
     }
     Options options;

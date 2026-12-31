@@ -3,6 +3,7 @@ passed ToolsTest.counts
 templates.lev:59: error: this does not hold: check (Box<String> (value: "a").isIt ("b"))
 FAILED ToolsTest.isWrong: it ended with an error
 templates.lev: 1 of 2 tests passed
+LEVAIN_TRACE=errors shows the calls that led to each error
 templates.lev:22: no test comes by here (proved: it never errors)
 templates.lev:38: no test calls Box.isEmpty (proved: it never errors)
 the tests reach 8 of 10 statements, 3 of 4 branches and 3 of 4 functions

@@ -13,3 +13,4 @@ error_kinds.lev:44: error: there is no such element: index 0, length 0
 FAILED T.closingOther: it ended with another error than 'system:ArithmeticError'
 passed T.last
 error_kinds.lev: 5 of 9 tests passed
+LEVAIN_TRACE=errors shows the calls that led to each error

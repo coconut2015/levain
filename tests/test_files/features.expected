@@ -32,3 +32,4 @@ features.lev:112: error: this does not hold: check (1 == 2)
     right: 2
 FAILED T.errorInstead: it ended with an error and not with 'TooLittleException'
 features.lev: 1 of 11 tests passed, 1 skipped
+LEVAIN_TRACE=errors shows the calls that led to each error

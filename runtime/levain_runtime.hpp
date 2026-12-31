@@ -36,6 +36,7 @@
 #include <functional>
 #include <initializer_list>
 #include <levain_float.hpp>
+#include <levain_trace.hpp>
 #include <limits>
 #include <mutex>
 #include <new>
@@ -44,6 +45,13 @@
 #include <string_view>
 #include <type_traits>
 #include <utility>
+
+// Of a function that only one C++ file knows. GCC writes the whole name of a function for debuggers
+// only if it is not 'static', so 'levain' leaves that out where it tells GCC the same with an
+// option.
+#ifndef LV_STATIC
+#define LV_STATIC static
+#endif
 
 namespace lv
 {
@@ -201,6 +209,12 @@ namespace lv
                 std::fwrite (detail.data (), 1, detail.size (), stderr);
             }
             std::fputc ('\n', stderr);
+            if (TraceSetting::get ().hasErrors ())
+            {
+                Trace trace;
+                collect (trace);
+                printTrace (trace);
+            }
         }
         throw Kind{{message, std::move (detail), line.getFile (), line.line}};
     }
@@ -233,12 +247,17 @@ namespace lv
     };
 
     [[noreturn]] inline void
-    uncaught (const char* exception, Place place, const char* function, std::string_view message)
+    uncaught (const char* exception, Place place, const char* function, std::string_view message,
+              const Trace* trace)
     {
         std::fflush (stdout);
         std::fprintf (stderr, "%s: '%s' threw '%s': ", place.getFile (), function, exception);
         std::fwrite (message.data (), 1, message.size (), stderr);
         std::fputc ('\n', stderr);
+        if (trace != nullptr)
+        {
+            printTrace (*trace);
+        }
         throw UncaughtException ();
     }
 
@@ -2593,6 +2612,7 @@ namespace lv
             // what it writes is still there after a crash, and in the right order
             std::setvbuf (stdout, nullptr, _IOLBF, BUFSIZ);
         }
+        TraceSetting::get (); // what the program does later does not change it
         Context global; // it is released last
         globalPointer () = &global;
         Context context;

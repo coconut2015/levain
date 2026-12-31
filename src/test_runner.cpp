@@ -15,6 +15,9 @@
  */
 #include "test_runner.hpp"
 
+#include "builder.hpp"
+#include "trace.hpp"
+
 #include <algorithm>
 #include <cerrno>
 #include <chrono>
@@ -294,7 +297,7 @@ namespace levain
                         // nobody reads what the others write
                         std::ostringstream text;
                         text << std::ifstream (getOutput (run.test), std::ios::binary).rdbuf ();
-                        test.output = text.str ();
+                        test.output = nameTraces (text.str ());
                     }
                     readCoverage (run.test);
                     std::error_code error;
@@ -508,6 +511,10 @@ namespace levain
             std::cout << ", " << skipped << " skipped";
         }
         std::cout << std::endl;
+        if (failed != 0 && getSetting ("LEVAIN_TRACE", "").empty ())
+        {
+            std::cout << "LEVAIN_TRACE=errors shows the calls that led to each error" << std::endl;
+        }
         if (stoppedBy != 0)
         {
             return 128 + stoppedBy; // while the last lines were written
