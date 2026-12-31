@@ -1,0 +1,84 @@
+import system:ArithmeticError
+
+// A 'finally' can meet an object that an error just before has broken, and no
+// singleton is needed for that.
+
+class Range
+{
+    int64 low
+    int64 high
+    int64 share
+
+    invariant this.low <= this.high
+
+    void move (const int64 to, const int64 divisor)
+    {
+        this.low = to
+        this.share = 10 / divisor
+        this.high = to
+    }
+
+    void clear ()
+        never errors
+    {
+        this.low = 0
+        this.high = 0
+    }
+}
+
+class Main
+{
+    // the 'catch' is only for the first error, and 'clear' makes another one
+    static const bool tryMove (const int64 divisor)
+        never errors
+    {
+        try
+        {
+            Range range = Range (low: 1, high: 2, share: 0)
+            try
+            {
+                range.move (to: 1000, divisor: divisor)
+            }
+            finally
+            {
+                range.clear ()
+            }
+            return true
+        }
+        catch (const ArithmeticError)
+        {
+        }
+        return false
+    }
+
+    // the object that the 'finally' uses has not changed
+    static const bool tryOther (const int64 divisor)
+        never errors
+    {
+        try
+        {
+            Range other = Range (low: 1, high: 2, share: 0)
+            int64 number = 10
+            try
+            {
+                number = number / divisor
+            }
+            finally
+            {
+                other.clear ()
+            }
+            return number > 0
+        }
+        catch (const ArithmeticError)
+        {
+        }
+        return false
+    }
+
+    static void main ()
+    {
+        const bool first = Main.tryMove (3)
+        const bool second = Main.tryOther (3)
+        print (first, second)
+    }
+}

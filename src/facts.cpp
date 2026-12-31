@@ -1153,6 +1153,19 @@ namespace levain
                         : "is known in its module to be: " + Program::getSourceLine (facts.value))
                 << '\n';
         }
+        auto addClasses = [&] (const char* text, const std::set<const Symbol*, ByName>& classes)
+        {
+            for (const Symbol* symbol : classes)
+            {
+                out << (symbol == *classes.begin () ? text : ", ") << symbol->name;
+            }
+            out << (classes.empty () ? "" : "\n");
+        };
+        if (hasProofs)
+        {
+            addClasses ("expects no broken ", facts.needed);
+            addClasses ("can hand out a broken ", facts.handsOutBroken);
+        }
         if (hasProofs && !facts.error.empty ())
         {
             out << "can stop with an error: " << facts.error << '\n';

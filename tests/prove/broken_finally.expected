@@ -1,0 +1,1 @@
+broken_finally.lev:33:15: error: 'Main.tryMove' could stop with an error: line 44, an earlier error in 'Range.move' can have left a 'Range' broken

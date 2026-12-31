@@ -26,7 +26,8 @@ and the body.
      - The function, and what it calls, allocates no memory.
    * - ``never errors``
      - No check in the function, or in what it calls, can fail, if the caller keeps what it
-       requires. This needs :doc:`proofs <proofs>`. Running out of memory or stack is not covered.
+       requires, and its objects are not :ref:`broken <broken-objects>`. This needs :doc:`proofs <proofs>`. Running out of
+       memory or stack is not covered.
 
 In conditions
 -------------

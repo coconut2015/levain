@@ -160,7 +160,7 @@ namespace levain
         BROKEN_OBJECT_ERROR = 16,
         OUT_OF_MEMORY_ERROR = 32,
         /** What 'never errors' is about. */
-        PROVABLE_ERRORS = 15,
+        PROVABLE_ERRORS = 31,
         ALL_ERRORS = 63
     };
 
@@ -182,6 +182,10 @@ namespace levain
         bool mayNotEnd = false;
         /** Whether it calls a function of another object that an error can have left broken. */
         bool needsWhole = false;
+        /** The classes whose objects it expects to be whole, of those that it gets. */
+        std::set<const Symbol*, ByName> needed;
+        /** The classes of which it can hand out an object that an error has left broken. */
+        std::set<const Symbol*, ByName> handsOutBroken;
         /**
          * What it returns, if it does nothing else and that is simple, as in 'return this.balance'.
          * Only its own module knows this.

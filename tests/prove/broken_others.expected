@@ -1,0 +1,2 @@
+broken_others.lev:77:15: error: 'Files.close' could stop with an error: line 79, an earlier error in 'Files.add' can have left a 'Files' broken
+broken_others.lev:93:15: error: 'Main.read' could stop with an error: line 96, an earlier error in 'Range.move' can have left a 'Range' broken
