@@ -4941,12 +4941,14 @@ namespace levain
             void
             checkClosing (const std::vector<Node*>& calls)
             {
+                Carried carried = m_carried; // of the block that this comes after
                 m_isClosing = true;
                 for (Node* call : calls)
                 {
                     attempt ([&] { checkStatement (call); });
                 }
                 m_isClosing = false;
+                m_carried = std::move (carried);
             }
 
             /** Closes the object of a new variable after the rest of its block. */
