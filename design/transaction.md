@@ -190,9 +190,11 @@ print (name)                        // the owner can have been put back
 - It is a fact of its own, next to what a function changes: `can replace account.items`. The reference checker and the search for
   names that do not count use it. The prover does not, since the content is the same.
 - **What a function can put back at all is a fact too**, `can put back account`, also for numbers. A call is a mistake if it can put
-  back a field that `isClosed ()` reads, such as `Helper.set (&this.open)` with a `transaction (open)` in `set`.
+  back a field that `isClosed ()` reads, such as `Helper.set (&this.open)` with a `transaction (open)` in `set`. If others inherit from the `Closeable` class, that
+  goes for each of its fields here too, also through several functions.
 - **A function that others can replace** counts with all that its parameters allow, as for what it changes. It can put back, and
-  replace, each part of each argument that it can change, also if no `transaction` is known. One thing it cannot put back: what
+  replace, each part of each argument that it can change, also if no `transaction` is known. The same goes for each singleton
+  that it can change, as in its other facts. One thing it cannot put back: what
   `isClosed ()` of an argument reads. The rule above holds for all code that knows this argument as `Closeable`, and a class can
   only be `Closeable` if all that it inherits from is. So the caller can rely on it without knowing who replaces the function.
 - It goes up through all calls, as what a function changes does.
