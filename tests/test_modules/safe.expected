@@ -11,3 +11,4 @@ slow_test/VaultTest.lev: 'safe:VaultTest.takesTooMuch' threw 'money:TooLittleExc
 FAILED safe:VaultTest.takesTooMuch: it ended with an exception
 passed safe:VaultTest.isCaught
 safe: 4 of 6 tests passed
+LEVAIN_TRACE=errors shows the calls that led to each error

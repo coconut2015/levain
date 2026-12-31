@@ -4,6 +4,7 @@ inheritance.lev:41: error: this does not hold: check (shape.getArea () == 4)
     right: 4
 FAILED ShapeTest.isWrong: it ended with an error
 inheritance.lev: 1 of 2 tests passed
+LEVAIN_TRACE=errors shows the calls that led to each error
 inheritance.lev:8: no test calls Shape.draw
 inheritance.lev:19: no test where the condition of this '?:' is true
 inheritance.lev:22: no test calls Square.draw

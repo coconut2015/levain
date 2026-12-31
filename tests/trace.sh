@@ -1,0 +1,227 @@
+#!/bin/sh
+# The traces of errors and exceptions: what LEVAIN_TRACE asks for, and names and lines in both builds.
+# usage: trace.sh <levain>
+levain=$1
+directory=$(mktemp -d) || exit 1
+trap 'rm -rf "$directory"' EXIT
+directory=$(cd "$directory" && pwd -P)
+cd "$directory" || exit 1
+unset LEVAIN_TRACE
+
+fail ()
+{
+    echo "$1"
+    echo "--- expected"
+    echo "$2"
+    echo "--- got"
+    echo "$3"
+    exit 1
+}
+
+# expect <what> <text> <what it is>
+expect ()
+{
+    [ "$2" = "$3" ] || fail "$1" "$2" "$3"
+}
+
+mkdir -p shop/src shop/test
+cat > shop/module.toml <<'EOF'
+name = "shop"
+version = "1.0.0"
+EOF
+cat > shop/src/ShopException.lev <<'EOF'
+import system:Exception
+
+public class ShopException : Exception
+{
+}
+EOF
+cat > shop/src/EmptyException.lev <<'EOF'
+import shop:ShopException
+
+public class EmptyException : ShopException
+{
+}
+EOF
+cat > shop/src/Shelf.lev <<'EOF'
+import shop:EmptyException
+
+class Shelf
+{
+    template <T>
+    static const T pick (const T[] values, const int64 index)
+        requires index != 7
+    {
+        return values[index]
+    }
+
+    static void requireOne (const int64 count)
+    {
+        if (count == 0)
+        {
+            throw EmptyException ("nothing is there")
+        }
+    }
+
+    static const int64 countBad (const int64[] values, const int64 by)
+    {
+        int64[] sorted = copy (values)
+        sorted.sort ((const int64 a, const int64 b) =>
+                     a / by < b / by)
+        return sorted.length
+    }
+}
+EOF
+cat > shop/src/Main.lev <<'EOF'
+import shop:Shelf
+
+class Main
+{
+    static void show (const int64 index)
+    {
+        const String[] names = ["a", "b"]
+        print (Shelf.pick (names, index))
+    }
+
+    static void main ()
+    {
+        Main.show (1)
+        try Shelf.requireOne (0)
+    }
+}
+EOF
+cat > shop/test/ShelfTest.lev <<'EOF'
+import shop:Main
+import shop:Shelf
+
+class ShelfTest
+{
+    @test
+    static void index ()
+    {
+        Main.show (2)
+    }
+
+    @test
+    static void contract ()
+    {
+        Main.show (7)
+    }
+
+    @test
+    static void lambda ()
+    {
+        check (Shelf.countBad ([3, 1], 0) == 2)
+    }
+
+    @test
+    static void exception ()
+    {
+        try Shelf.requireOne (0)
+    }
+}
+EOF
+cd shop || exit 1
+
+message="src/Main.lev: 'main' threw 'shop:EmptyException': nothing is there"
+trace="
+    at shop:Shelf.requireOne (src/Shelf.lev:16)
+    at shop:Main.main (src/Main.lev:14)"
+run ()
+{
+    LEVAIN_TRACE=$1 "$levain" run $2 2>&1 >/dev/null | grep -v ": proved "
+}
+for build in --debug --release
+do
+    for proof in --proof --no-proof
+    do
+        options="$build $proof"
+        expect "no setting, $options" "$message" "$(run '' "$options")"
+        expect "all, $options" "$message$trace" "$(run all "$options")"
+    done
+    expect "only errors, $build" "$message" "$(run errors "$build --no-proof")"
+    expect "the class, $build" "$message$trace" "$(run errors,shop:EmptyException "$build --no-proof")"
+    expect "a base class, $build" "$message$trace" "$(run shop:ShopException "$build --no-proof")"
+    expect "a part of a name, $build" "$message" "$(run shop:Empty,Exception "$build --no-proof")"
+    LEVAIN_TRACE=all "$levain" run $build --no-proof >/dev/null 2>&1
+    expect "the exit code, $build" 1 $?
+
+    output=$(LEVAIN_TRACE=errors "$levain" test $build --no-proof 2>&1)
+    for lines in \
+        "length 2
+    at shop:Shelf.pick<String> (src/Shelf.lev:9)
+    at shop:Main.show (src/Main.lev:8)
+    at shop:ShelfTest.index (test/ShelfTest.lev:9)
+FAILED" \
+        "requires index != 7
+    at shop:Shelf.pick<String> (src/Shelf.lev:7)
+    at shop:Main.show (src/Main.lev:8)
+    at shop:ShelfTest.contract (test/ShelfTest.lev:15)
+FAILED"
+    do
+        case "$output" in
+            *"$lines"*) ;;
+            *) fail "levain test $build" "$lines" "$output" ;;
+        esac
+    done
+    # through the library, and a function that is a lambda; both have the name of where they are
+    echo "$output" | grep -q "at system:Arrays.sort.*system/Arrays.lev:" &&
+        echo "$output" | grep -q "at shop:Shelf.countBad (src/Shelf.lev:2[2-4])" ||
+        fail "sorting with a lambda $build" "calls in system:Arrays" "$output"
+    case "$output" in
+        *LEVAIN_TRACE*) fail "a hint although there is a setting" "" "$output" ;;
+    esac
+done
+"$levain" test --no-proof 2>&1 | grep -q "^LEVAIN_TRACE=errors shows the calls" ||
+    fail "levain test without the setting" "a hint" "nothing"
+
+# a program that is built writes positions, and 'levain trace' names them
+cd "$directory" || exit 1
+cat > index.lev <<'EOF'
+class Main
+{
+    static const int64 get (const int64[] values, const int64 index)
+    {
+        return values[index]
+    }
+
+    static void main ()
+    {
+        const int64[] values = [1, 2]
+        print (Main.get (values, 5))
+    }
+}
+EOF
+named="index.lev:5: error: there is no such element: index 5, length 2
+    at Main.get (index.lev:5)
+    at Main.main (index.lev:11)
+and more"
+for build in --debug --release
+do
+    rm -rf program program.* moved
+    "$levain" build $build --no-proof index.lev -o program >/dev/null 2>&1 || exit 1
+    raw=$(LEVAIN_TRACE=errors ./program 2>&1; echo "and more")
+    case "$raw" in
+        *"    at $directory/program "*" +0x"*) ;;
+        *) fail "positions $build" "    at $directory/program ... +0x..." "$raw" ;;
+    esac
+    expect "levain trace $build" "$named" "$(echo "$raw" | "$levain" trace)"
+    mkdir moved && mv program* moved
+    expect "a program that is gone, $build" "$raw" "$(echo "$raw" | "$levain" trace)"
+    if [ $build = --release ]
+    then
+        expect "a program that was moved" "$named" "$(echo "$raw" | "$levain" trace moved/program)"
+        # the positions of another build are wrong, so nobody gets names for them
+        echo 'class Main
+{
+    static void main ()
+    {
+        print (1)
+    }
+}' > other.lev
+        "$levain" build $build --no-proof other.lev -o other >/dev/null 2>&1 || exit 1
+        expect "another build" "$raw" "$(echo "$raw" | "$levain" trace other)"
+    fi
+    [ "$(./moved/program 2>&1)" = "index.lev:5: error: there is no such element: index 5, length 2" ] ||
+        fail "no setting $build" "no trace" "$(./moved/program 2>&1)"
+done

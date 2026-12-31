@@ -65,12 +65,19 @@ namespace levain
         getCompiler (bool isRelease)
         {
             std::string command = getSetting ("CXX", LEVAIN_CXX);
-            command += isRelease ? " -O2" : " -O0 -g";
+            command += isRelease ? " -O2 -g1" : " -O0 -g";
             command += " -std=c++17 -fno-strict-aliasing -w";
             // a * b + c is rounded twice everywhere, and a loop that never ends really does not end
             command += " -ffp-contract=off -fno-finite-loops";
             return command + " -I" + quote (getIncludeDirectory ().string ());
         }
+
+        /** What only the linker needs: a number for each build, which 'levain trace' compares. */
+#if defined(__APPLE__)
+        const char* const LINK_OPTIONS = "";
+#else
+        const char* const LINK_OPTIONS = " -Wl,--build-id";
+#endif
 
         int
         reportFailure ()
@@ -327,9 +334,9 @@ namespace levain
                 }
                 fs::path listFile = getTemporary ("objects");
                 writeFile (listFile, list);
-                int status =
-                    runCommand (m_compiler + " " + quote ("@" + listFile.string ()) + " -o " +
-                                quote (output.string ()) + (isLoud ? "" : " 2>/dev/null"));
+                int status = runCommand (m_compiler + " " + quote ("@" + listFile.string ()) +
+                                         " -o " + quote (output.string ()) + LINK_OPTIONS +
+                                         (isLoud ? "" : " 2>/dev/null"));
                 std::error_code error;
                 fs::remove (listFile, error);
                 return status;
@@ -662,10 +669,9 @@ namespace levain
             fs::rename (temporarySource, source);
         }
         // a debugger finds what belongs to the executable by the name that it had first
-        fs::path temporary = isRelease ? getTemporaryOutput (target) : target;
         int status = runCommand (getCompiler (isRelease) + " " + quote (source.string ()) + " -o " +
-                                 quote (temporary.string ()));
-        return finish (status, temporary, target);
+                                 quote (target.string ()) + LINK_OPTIONS);
+        return finish (status, target, target);
     }
 
     std::optional<int>

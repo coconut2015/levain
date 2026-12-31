@@ -9,6 +9,7 @@ FAILED Places.late: it took longer than 300ms
 FAILED Places.crash: it crashed
 skipped Places.skipped: it does not count
 places.lev: 6 of 8 tests passed, 1 skipped
+LEVAIN_TRACE=errors shows the calls that led to each error
 places.lev:21: no test comes by here (proved: it never errors)
 places.lev:29: no test comes by here (proved: it never errors)
 places.lev:35: no test where the condition of this '?:' is true (proved: it never errors)

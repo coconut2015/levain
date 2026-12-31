@@ -372,6 +372,9 @@ namespace levain
     /** A full name in a form that C++ and Z3 allow in a name: bank_transfer_Limits.checkAmount. */
     std::string getId (std::string name);
 
+    /** The name again that getId () got, for a function with '_' in place of the dots too. */
+    std::string getNameOfId (const std::string& id);
+
     /** A place in the source where the tests can come by, or not. */
     struct CoveragePoint
     {

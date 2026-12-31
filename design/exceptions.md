@@ -302,10 +302,11 @@ error: there is no such element: index 7, length 2
   other `throw` is a new one, also if a variable with the same exception was thrown before.
 - **For C++** it is where the exception of Levain is made there. One that Levain does not know, such as
   `std::bad_alloc`, is only seen at the border, so the border is its place, and the trace starts there.
-- It is a list of the last 32 calls. Names and lines are looked up when it is written. In a release build they are in a file
-  next to the program. If that is not there, each line has the program or library, the number of its build, and the
-  position in it, which is the same in each run. `levain trace` turns that into names later. Calls that the C++ compiler has
-  built into others can be missing.
+- It is a list of the last 32 calls. **A program writes only positions**: each line has the program or library, the number of
+  its build, and the position in it, which is the same in each run. `levain trace` turns that into names and lines, and
+  `levain run` and `levain test` do so at once. It needs what the C++ compiler writes for debuggers, in the program or next
+  to it, which a release build has too. So a program needs no other file or tool to write a trace. A call at the end of a
+  function can be missing in a release build.
 - **The list belongs to the one error or exception**, for as long as that is there. So two of them never share a list,
   also if one comes from a task that has ended.
 - **Collecting and writing a trace never fails**, and takes no memory of a context. If there is no room for the list, or
@@ -355,9 +356,8 @@ static void handle (const Request request)
 - Both functions print. So they follow the rules for `print`, whatever the setting is: a function that only answers
   something cannot call them, and neither can a contract.
 - `printTrace ()` is no place where a task can stop, wherever it is called, and it can stand in a `lock` block. In both
-  it is like `print`, also if nobody reads the output and it takes long. So it reads no file itself: if the names are
-  not in memory yet, it writes the build and the position. The runtime can read the names when the program starts with
-  the setting. `Log` can wait for a file or the network, so it cannot, whatever its configuration says. The design of
+  it is like `print`, also if nobody reads the output and it takes long. It reads no file, since it writes
+  only the build and the positions. `Log` can wait for a file or the network, so it cannot, whatever its configuration says. The design of
   the library may find a way that never waits.
 - An error or exception that nobody catches prints its trace by itself, after the message.
 - The message stays as it is. The trace is written apart from it, and tests do not compare it.

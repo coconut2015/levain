@@ -913,6 +913,10 @@ namespace levain
                     line ("bool isBroken = false;");
                     copies += std::string (copies.empty () ? "" : ", ") + "isBroken";
                 }
+                if (isAnyException (symbol))
+                {
+                    line ("std::shared_ptr<const lv::Trace> trace = nullptr;");
+                }
                 line ("");
                 line ("S_" + getId (symbol->name) + " copyTo (lv::Context& context) const");
                 open ();
@@ -1473,7 +1477,7 @@ namespace levain
                     {
                         line ("lv::uncaught (" + quote (exception->name) + ", " +
                               lineOf (function->node) + ", " + quote (name) +
-                              ", exception.f_message.view ());");
+                              ", exception.f_message.view (), exception.trace.get ());");
                     }
                     close ();
                 }
@@ -1494,6 +1498,19 @@ namespace levain
             ////////////////////////////////////////////////////////////////////
             // Statements
             ////////////////////////////////////////////////////////////////////
+
+            /** Throws an exception, which gets its trace here. */
+            std::string
+            throwNew (const Node* exception)
+            {
+                std::vector<std::string> names;
+                for (const Symbol* symbol = exception->type->symbol; symbol != nullptr;
+                     symbol = symbol->base)
+                {
+                    names.push_back (quote (symbol->name));
+                }
+                return "throw lv::thrown (" + value (exception) + ", {" + join (names) + "});";
+            }
 
             void
             emitStatements (const Node* first, bool isContext = false)
@@ -1555,8 +1572,7 @@ namespace levain
                         break;
                     case NodeKind::Throw:
                         // C++ would only copy the part that the name shows
-                        line (node->isRethrown ? "throw;"
-                                               : "throw " + value (node->firstChild) + ";");
+                        line (node->isRethrown ? "throw;" : throwNew (node->firstChild));
                         break;
                     case NodeKind::Break:
                         line ("break;");

@@ -122,6 +122,53 @@ namespace levain
                           std::move (message)};
     }
 
+    namespace
+    {
+        // no name starts with a digit, but for the numbers of a template, which follow a sign
+        const std::pair<const char*, const char*> SIGNS[] = {
+            {"<", "_0"}, {">", "_1"}, {", ", "_2"}, {"[max]", "_3"}, {"[]", "_4"},
+            {"?", "_5"}, {"-", "_6"}, {"[", "_9"},  {"]", "_a"}};
+    }
+
+    std::string
+    getNameOfId (const std::string& id)
+    {
+        std::string name;
+        bool isModule = !id.empty () && std::islower (static_cast<unsigned char> (id[0])) != 0;
+        for (std::size_t i = 0; i < id.size (); ++i)
+        {
+            if (id[i] != '_' || i + 1 == id.size ())
+            {
+                name += id[i];
+                continue;
+            }
+            const std::string code = id.substr (i, 2);
+            const auto* sign =
+                std::find_if (std::begin (SIGNS), std::end (SIGNS),
+                              [&] (const auto& entry) { return entry.second == code; });
+            bool isNext = std::isupper (static_cast<unsigned char> (id[i + 1])) != 0;
+            if (code == "_7" || code == "_8")
+            {
+                name += code == "_7" ? '.' : '_';
+                ++i;
+            }
+            else if (sign != std::end (SIGNS) &&
+                     !(code == "_a" && name.find ('[') == std::string::npos))
+            {
+                name += sign->first;
+                ++i;
+                isModule = i + 1 < id.size () &&
+                           std::islower (static_cast<unsigned char> (id[i + 1])) != 0;
+            }
+            else
+            {
+                name += isModule && isNext ? ':' : '.'; // a class comes after its module
+                isModule = false;
+            }
+        }
+        return name;
+    }
+
     std::string
     getId (std::string name)
     {
@@ -146,10 +193,6 @@ namespace levain
                 name[i] = '_';
             }
         }
-        // nor does one start with a digit, but for the numbers of a template, which follow a sign
-        static const std::pair<const char*, const char*> SIGNS[] = {
-            {"<", "_0"}, {">", "_1"}, {", ", "_2"}, {"[max]", "_3"}, {"[]", "_4"},
-            {"?", "_5"}, {"-", "_6"}, {"[", "_9"},  {"]", "_a"}};
         for (const auto& [sign, replacement] : SIGNS)
         {
             std::size_t found = name.find (sign);
