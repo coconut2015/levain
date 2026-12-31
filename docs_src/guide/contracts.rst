@@ -89,6 +89,10 @@ Each line is right by itself, but if the second call throws, the payer has lost 
 - A function that replaces another one, or has it from an interface, keeps the promise too.
 - It says nothing about errors.
 
+A ``catch`` knows it too. The compiler looks at each call in the block that can throw this exception: what holds before it,
+what the call can have changed, and what it ensures for the exception. If there are several, only what holds for all of them
+is known.
+
 .. _class-invariants:
 
 Invariants of a class

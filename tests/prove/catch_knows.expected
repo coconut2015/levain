@@ -1,0 +1,7 @@
+catch_knows.lev:59:9: note: not proved: ensures (throws) this.balance == old (this.balance), if this throws
+catch_knows.lev:87:13: note: not proved: this 'check' holds
+catch_knows.lev:125:13: note: not proved: this 'check' holds
+catch_knows.lev:142:13: note: not proved: this 'check' holds
+catch_knows.lev:165:13: note: not proved: this 'check' holds
+catch_knows.lev:186:13: note: not proved: this 'check' holds
+catch_knows.lev: proved 42 of 48 checks; the program makes the other 6 when it runs
