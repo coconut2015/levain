@@ -1,0 +1,22 @@
+import system:Transaction
+
+class Main
+{
+    static void main ()
+    {
+        String[] names = ["a", "b"]
+        for (const String name in names)
+        {
+            const Transaction t
+            transaction (t)
+            {
+                const String[] others = ["c"]
+            }
+            complete
+            {
+                names = promote (others)
+            }
+            print (name)
+        }
+    }
+}

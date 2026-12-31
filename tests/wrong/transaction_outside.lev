@@ -1,0 +1,58 @@
+import system:Transaction
+
+@singleton
+class Counter
+{
+    int64 count
+
+    static Counter& getInstance ()
+    {
+        return Counter (count: 0)
+    }
+}
+
+class Main
+{
+    int64 count
+    int64[] values
+
+    void add ()
+    {
+        this.count++
+    }
+
+    static void grow (int64[] values)
+    {
+        values.append (1)
+    }
+
+    static const int64 run (Main main, int64 size)
+    {
+        for (int64 i = 0; i < 2; i++)
+        {
+            const Transaction t
+            transaction (t)
+            {
+                size = 1
+                main.count = 1
+                main.add ()
+                Main.grow (&main.values)
+                main.values.append (1)
+                Counter.getInstance ().count = 1
+                main.values.reserve (10)
+                if (size == 1)
+                {
+                    break
+                }
+                if (size == 2)
+                {
+                    return 1
+                }
+            }
+            complete
+            {
+            }
+        }
+        return 2
+    }
+}

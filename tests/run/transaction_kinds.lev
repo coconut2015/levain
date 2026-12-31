@@ -1,0 +1,240 @@
+import system:Error
+import system:Transaction
+
+/// Values of all kinds that 'complete' can set, and other places for a transaction.
+class Shape
+{
+    const int64 size
+
+    virtual const String describe () const
+        never throws
+    {
+        return "a shape"
+    }
+}
+
+class Circle : Shape
+{
+    const String color
+
+    override const String describe () const
+        never throws
+    {
+        return this.color
+    }
+}
+
+enum Color
+{
+    RED
+    GREEN
+}
+
+class Pair
+{
+    const int64 first
+    const int64 second
+}
+
+@singleton
+class Names
+{
+    String[] all
+
+    static Names& getInstance ()
+    {
+        return Names (all: [])
+    }
+}
+
+class Kinds
+{
+    int64[] values
+    int64 count
+
+    invariant this.count == this.values.length
+
+    /// The object only changes after the block.
+    const bool addAll (const int64[] others)
+    {
+        const int64[] added
+        const Transaction adding
+        transaction (adding)
+        {
+            this.values.reserve (this.values.length + others.length)
+            int64[] made = []
+            for (const int64 value in others)
+            {
+                check (value > 0)
+                made.append (value * 2)
+            }
+        }
+        complete
+        {
+            added = promote (made)
+        }
+        if (adding.isSuccessful ())
+        {
+            this.values.appendAll (added)
+            this.count = this.values.length
+        }
+        return adding.isSuccessful ()
+    }
+}
+
+class Main
+{
+    static void setAll (const int64 limit)
+    {
+        const Shape shape
+        const Color color
+        const bool isGood
+        const char letter
+        const Pair pair
+        const int64[3] three
+        const String[] texts
+        const Transaction t
+        int64? found = null
+        String? name = null
+        transaction (t)
+        {
+            const Shape made = Circle (size: 1, color: String.concat ("dark", " red"))
+            const Color best = Color.GREEN
+            const bool isBest = true
+            const char first = 'x'
+            const Pair both = Pair (first: 1, second: 2)
+            const int64[3] numbers = [1, 2, 3]
+            const String[] all = ["a", String.concat ("b", "c")]
+            const int64? some = 5
+            const String? text = String.concat ("some", " name")
+            check (limit > 3)
+        }
+        complete
+        {
+            shape = promote (made)
+            color = best
+            isGood = isBest
+            letter = first
+            pair = promote (both)
+            three = promote (numbers)
+            texts = promote (all)
+            found = some
+            name = promote (text)
+        }
+        if (t.isSuccessful ())
+        {
+            print (shape.describe (), color == Color.GREEN, isGood, letter, pair.second, three[2], texts[1])
+            int64[] numbers = [1, 2, 3]
+            numbers.removeIf ((const int64 value) => value < pair.second)
+            print (numbers.length)
+        }
+        print (found == null, name == null)
+    }
+
+    /// The variables are outside of the '@context' block, where the transaction is.
+    static void inContext ()
+    {
+        String kept = "none"
+        @context
+        {
+            const Transaction t
+            transaction (t)
+            {
+                const String made = String.concat ("from ", "inside")
+            }
+            complete
+            {
+                kept = promote (made)
+            }
+            if (t.error != null)
+            {
+                print (t.error.message)
+            }
+        }
+        print (kept)
+    }
+
+    static const String describe (const Transaction t)
+    {
+        if (t.isSuccessful ())
+        {
+            return "good"
+        }
+        return t.error != null ? t.error.message : "an exception"
+    }
+
+    static void limited ()
+    {
+        const int64[] all
+        const Transaction t
+        @context (limit: 64KB)
+        {
+            print ("in between")
+        }
+        transaction (t)
+        {
+            int64[] made = []
+            for (int64 i = 0; i < 1000; i++)
+            {
+                made.append (i)
+            }
+        }
+        complete
+        {
+            all = promote (made)
+        }
+        print (Main.describe (t), t.isSuccessful () and all[999] == 999)
+    }
+
+    static void inTry ()
+    {
+        int64 total = 1
+        try
+        {
+            const Transaction t
+            transaction (t)
+            {
+                const int64 two = 2
+            }
+            complete
+            {
+                total = two
+            }
+            check (total == 1)
+        }
+        catch (const Error)
+        {
+            print ("set all the same:", total)
+        }
+        finally
+        {
+            print ("finally", total)
+        }
+    }
+
+    static void main ()
+    {
+        Main.setAll (4)
+        Main.setAll (2)
+        Main.inContext ()
+        Main.limited ()
+        Kinds kinds = Kinds (values: [1], count: 1)
+        const bool isFirst = kinds.addAll ([1, 2])
+        print (isFirst, kinds.count)
+        const bool isSecond = kinds.addAll ([3, 0])
+        print (isSecond, kinds.count)
+        Names.getInstance ().all.append (promote (String.concat ("a", "b")))
+        const String copied
+        const Transaction t
+        transaction (t)
+        {
+            const String first = Names.getInstance ().all[0]
+        }
+        complete
+        {
+            copied = promote (first)
+        }
+        print (Main.describe (t), t.isSuccessful () ? copied : "")
+        Main.inTry ()
+    }
+}

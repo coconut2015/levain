@@ -10,7 +10,7 @@ CONTRACT_WORDS = (
 WORDS = (
     'import', 'as', 'class', 'interface', 'public', 'static', 'virtual', 'override', 'template', 'const',
     'this', 'enum', 'switch', 'case', 'default', 'return', 'break', 'continue', 'if', 'else',
-    'for', 'while', 'in', 'try', 'catch', 'finally', 'throw', 'and', 'or', 'not',
+    'for', 'while', 'in', 'try', 'transaction', 'complete', 'catch', 'finally', 'throw', 'and', 'or', 'not',
 )
 
 VALUES = ('true', 'false', 'null')

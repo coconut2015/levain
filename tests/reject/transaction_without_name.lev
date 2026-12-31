@@ -1,0 +1,13 @@
+class Test
+{
+    static void f ()
+    {
+        transaction
+        {
+            Test.run ()
+        }
+        complete
+        {
+        }
+    }
+}

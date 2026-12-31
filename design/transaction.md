@@ -1,6 +1,6 @@
 # All or nothing
 
-**Status: decided.** Nothing here is built. It replaces an earlier design, in which the block changed objects from outside and put
+**Status: decided, and built** but for handing over a `Closeable`. It replaces an earlier design, in which the block changed objects from outside and put
 copies back after a failure. It comes before the steps of [threads.md](threads.md).
 
 ## The idea
@@ -73,7 +73,7 @@ else if (loading.error != null)
   read and given to functions as a `const` argument, and not be stored, returned or thrown again.
 - `getName ()` tells which class it was ([exceptions.md](exceptions.md)). The own fields of a class, such as how much money is missing, are only in a
   `catch` for that class. So who needs them catches that exception in the first part.
-- **A variable of `complete` that had no value can only be used where `isSuccessful ()` is known**: in the `if`, or after an `if (!loading.isSuccessful ())` that
+- **A variable of `complete` that had no value can only be used where `isSuccessful ()` is known**: in the `if`, or after an `if (not loading.isSuccessful ())` that
   leaves the function or the round of a loop. The type checker decides that by the form of the code, as for `null`.
 - **Who does not care whether it worked does nothing with it.** That is no mistake, also not as a variable that nobody uses. The failure is then dropped, and nothing
   is printed.
@@ -83,7 +83,7 @@ else if (loading.error != null)
 exception of its own:
 
 ```
-if (!loading.isSuccessful ())
+if (not loading.isSuccessful ())
 {
     throw NotLoadedException (message: "the configuration could not be read")
 }
@@ -99,7 +99,7 @@ if (!loading.isSuccessful ())
 **What comes from outside is read-only**: variables, parameters, `this` and singletons, also in the functions that the block calls. The compiler
 knows what a function changes, so it finds that too. Who wants to change an object makes a `copy` in the block.
 
-- **`reserve` is allowed for an array from outside**, since its elements and its length stay the same. Only the spare room grows, and stays if the
+- **`reserve` is allowed for an array from outside**, right in the block and not in a function that it calls, since its elements and its length stay the same. Only the spare room grows, and stays if the
   transaction fails. For all else it is a change as before: `capacity` can be another number, the function needs memory in the context
   of the array, and no other name may refer to an element.
 - Nothing from outside can be closed or handed over.
@@ -151,7 +151,8 @@ Each variable can be set once.
 `const Config newConfig` without a `=` is new. Only a `complete` can set such a variable, and only the block itself a `Transaction`.
 
 - **It can only be used where it has a value for certain**, on each way there: where
-  `isSuccessful ()` is known.
+  `isSuccessful ()` is known. After an `if`, a `switch` or a `try`, that is what all ways that
+  come there have in common, and what a `finally` adds.
 - **It can only be set where it has none for certain.** So a transaction in a loop cannot set one that is declared outside of the loop, since
   the second round would set it again. In the loop, it is declared there.
 - **A `Transaction` has a value wherever the program goes on after its block**, after a success and after a failure. In a `finally` or a `close ()` around the block it has
@@ -200,7 +201,7 @@ for (const String line in lines)
     {
         total = sum
     }
-    if (!adding.isSuccessful ())
+    if (not adding.isSuccessful ())
     {
         print ("order left out:", line)
     }
@@ -224,10 +225,11 @@ or a `close ()` on the way there can have changed, as before. The prover now rel
 - **Prover:** after a success, each variable has the value of its name in the first part. After a failure, all is as before, but for the capacity of what was
   reserved. Both ways go on after
   the block, and `isSuccessful ()` tells them apart, as do `exception` and `error`. A `catch` and a `finally` as said above. After a `reserve`, the
-  length and the elements are known as before, and the capacity is not: after a success, after a failure, in a `catch` and in a `finally`.
+  length is known as before, and the capacity is not: after a success, after a failure, in a `catch` and in a `finally`. The elements are only known
+  after a success for now, since a `reserve` counts as a change of them.
 - **Type checker:** the forms above, and for each variable without a value whether it has one, has none, or both can be.
-- **Facts:** `looksAround` for a `transaction`, also for all callers and if the function is `never errors`. What the block changes, and whether a function closes something that it was given. `reserve` stays a change there, also through calls, since the
-  reference checker needs it. A fact of its own says that a function only reserves, and only the check of the first part looks at it.
+- **Facts:** `looksAround` for a `transaction`, also for all callers and if the function is `never errors`. What the block changes, and whether a function closes something that it was given. `reserve` stays a change there, since the
+  reference checker needs it. Only the check of the first part leaves it out, for calls that are right in the block.
 - **C++:** the `@context` block that exists, with the two steps before its end.
 
 ## Left out
@@ -243,7 +245,7 @@ or a `close ()` on the way there can have changed, as before. The prover now rel
 
 - `run/`: a `Transaction` that nobody asks, a failure in the first part, in each `promote`, and in a `close ()`. Files that are closed, and one that is handed over. One transaction in another one.
 - `wrong/`: each rule above, also with a change in a called function, by a `close ()`, and past an outer transaction. A name for an
-  element that is used after a called function reserved, and handing over a file that another object still closes.
+  element that is used after a `reserve`, and handing over a file that another object still closes.
   Using a variable without asking, using `exception` or `error` without a test, and storing one.
 - `prove/`: what is known after the block and in a `catch`. What must not be proved: the old value in a `catch`
   around the transaction, the old value in a `finally`, the old capacity after `reserve`, also after a

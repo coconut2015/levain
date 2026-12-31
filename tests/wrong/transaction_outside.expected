@@ -1,0 +1,8 @@
+transaction_outside.lev:36:17: error: a 'transaction' only reads what is outside, so it cannot change 'size'; change a copy, and set variables in 'complete'
+transaction_outside.lev:37:22: error: a 'transaction' only reads what is outside, so it cannot change 'main'; change a copy, and set variables in 'complete'
+transaction_outside.lev:38:17: error: a 'transaction' only reads what is outside, so it cannot change 'main'; change a copy, and set variables in 'complete'
+transaction_outside.lev:39:34: error: a 'transaction' only reads what is outside, so it cannot change 'main'; change a copy, and set variables in 'complete'
+transaction_outside.lev:40:22: error: a 'transaction' only reads what is outside, so it cannot change 'main'; change a copy, and set variables in 'complete'
+transaction_outside.lev:41:40: error: a 'transaction' only reads what is outside, so it cannot change the singleton 'Counter'
+transaction_outside.lev:45:21: error: nothing leaves a 'transaction' halfway but an exception or an error; use 'throw' to give up
+transaction_outside.lev:49:21: error: nothing leaves a 'transaction' halfway but an exception or an error; use 'throw' to give up

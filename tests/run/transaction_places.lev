@@ -1,0 +1,174 @@
+import system:Error
+import system:Exception
+import system:Transaction
+
+class GivenUpException : Exception
+{
+}
+
+/// A template makes a transaction of its own for each type.
+template <T>
+class Box
+{
+    T value
+
+    const bool replace (const T other)
+    {
+        const T made
+        const Transaction t
+        transaction (t)
+        {
+            const T copied = copy (other)
+        }
+        complete
+        {
+            made = promote (copied)
+        }
+        if (t.isSuccessful ())
+        {
+            this.value = made
+        }
+        return t.isSuccessful ()
+    }
+}
+
+class Main
+{
+    /// The array fits in the memory once, but its copy does not. So the other variable is not set either.
+    static void noMemoryForCopy ()
+    {
+        @context (limit: 256KB)
+        {
+            const int64[] used = array (20000, 1)
+            int64 total = used.length
+            int64[] all = [7]
+            const Transaction t
+            transaction (t)
+            {
+                const int64[] made = array (20000, 1)
+                const int64 sum = made.length + 1
+            }
+            complete
+            {
+                total = sum
+                all = promote (made)
+            }
+            if (t.error != null)
+            {
+                print (t.error.getName (), t.error.message)
+            }
+            print (total, all.length, all[0])
+        }
+    }
+
+    /// Each variable gets a copy of its own.
+    static void twice ()
+    {
+        String[] first = ["x"]
+        String[] second = ["y"]
+        const Transaction t
+        transaction (t)
+        {
+            const String[] made = [String.concat ("m", "n")]
+        }
+        complete
+        {
+            first = promote (made)
+            second = promote (made)
+        }
+        first[0] = "changed"
+        second.append ("more")
+        print (t.isSuccessful (), first.length, first[0], second.length, second[0])
+    }
+
+    static void inFinally ()
+    {
+        try
+        {
+            print ("block")
+        }
+        finally
+        {
+            const String text
+            const Transaction t
+            transaction (t)
+            {
+                const String made = String.concat ("in ", "finally")
+                for (int64 i = 0; i < 5; i++)
+                {
+                    if (i == 1)
+                    {
+                        continue
+                    }
+                    if (i == 3)
+                    {
+                        break
+                    }
+                    print (i)
+                }
+            }
+            complete
+            {
+                text = promote (made)
+            }
+            if (t.isSuccessful ())
+            {
+                print (text)
+            }
+            // giving up only ends the transaction, and not the 'finally' block
+            const Transaction second
+            transaction (second)
+            {
+                throw GivenUpException (message: "given up")
+            }
+            complete
+            {
+            }
+            if (second.exception != null)
+            {
+                print (second.exception.message)
+            }
+        }
+    }
+
+    /// Who catches an error in the block goes on in it.
+    static void withTry ()
+    {
+        const int64 result
+        const Transaction t
+        transaction (t)
+        {
+            int64 made = 1
+            try
+            {
+                check (made == 0)
+            }
+            catch (const Error)
+            {
+                made = 2
+            }
+        }
+        complete
+        {
+            result = made
+        }
+        if (t.isSuccessful ())
+        {
+            print (result)
+        }
+    }
+
+    static void main ()
+    {
+        Box<String> box = Box<String> (value: "a")
+        const bool isGood = box.replace (String.concat ("b", "c"))
+        print (isGood, box.value)
+        Box<int64> number = Box<int64> (value: 1)
+        const bool isGoodToo = number.replace (2)
+        print (isGoodToo, number.value)
+        Main.noMemoryForCopy ()
+        Main.twice ()
+        Main.inFinally ()
+        Main.withTry ()
+    }
+}

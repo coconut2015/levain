@@ -1,0 +1,160 @@
+import system:Closeable
+import system:Exception
+import system:Transaction
+
+class NotFoundException : Exception
+{
+    const int64 line
+}
+
+class Config
+{
+    const String name
+    const int64[] sizes
+
+    static Config read (const int64 count)
+    {
+        if (count == 0)
+        {
+            throw NotFoundException (message: "nothing there", line: 7)
+        }
+        const int64[] sizes = array (count, 3)
+        return Config (name: String.concat ("a", " config"), sizes: copy (sizes))
+    }
+}
+
+/// Says when it is closed.
+class File : Closeable
+{
+    const String name
+    bool isDone
+    const bool failsAtClose
+
+    const bool isClosed () const
+    {
+        return this.isDone
+    }
+
+    void close ()
+    {
+        this.isDone = true
+        print ("closed", this.name)
+        check (not this.failsAtClose)
+    }
+}
+
+class Main
+{
+    static void load (const int64 count, const int64 index, const bool failsAtClose)
+    {
+        print ("load", count, index, failsAtClose)
+        const Config config
+        const String text
+        const int64 size
+        const Transaction loading
+        transaction (loading)
+        {
+            const File file = File (name: "a file", isDone: false, failsAtClose: failsAtClose)
+            const Config read = Config.read (count)
+            const String joined = String.concat (read.name, file.name)
+            const int64 found = read.sizes[index]
+        }
+        complete
+        {
+            config = promote (read)
+            text = promote (joined)
+            size = found
+        }
+        if (loading.isSuccessful ())
+        {
+            print (config.name, config.sizes.length, text, size)
+        }
+        else if (loading.exception != null)
+        {
+            print ("exception:", loading.exception.getName (), loading.exception.message)
+        }
+        else if (loading.error != null)
+        {
+            print ("error:", loading.error.getName (), loading.error.message, loading.error.line)
+        }
+    }
+
+    /// What is outside stays as it is, but for the variables, and those only after a success.
+    static void addAll (const String[] texts)
+    {
+        int64 total = 0
+        String last = "none"
+        int64[] lengths = []
+        for (const String text in texts)
+        {
+            const Transaction adding
+            transaction (adding)
+            {
+                const int64 sum = total + text.byteLength
+                check (text != "bad")
+                const String name = String.concat (text, "!")
+                int64[] longer = copy (lengths)
+                longer.append (text.byteLength)
+                lengths.reserve (100)
+            }
+            complete
+            {
+                total = sum
+                last = promote (name)
+                lengths = promote (longer)
+            }
+            print (adding.isSuccessful (), total, last, lengths.length)
+        }
+    }
+
+    static const String nested (const bool isBad)
+    {
+        const String result
+        const Transaction outer
+        transaction (outer)
+        {
+            const String inside
+            const Transaction inner
+            transaction (inner)
+            {
+                const String made = String.concat ("a", "b")
+            }
+            complete
+            {
+                inside = promote (made)
+            }
+            check (not isBad)
+            check (inner.isSuccessful ())
+            const String more = inner.isSuccessful () ? String.concat (inside, "c") : "never"
+        }
+        complete
+        {
+            result = promote (more)
+        }
+        if (not outer.isSuccessful ())
+        {
+            return "nothing"
+        }
+        return result
+    }
+
+    static void main ()
+    {
+        Main.load (count: 2, index: 1, failsAtClose: false)
+        Main.load (count: 0, index: 1, failsAtClose: false)
+        Main.load (count: 2, index: 5, failsAtClose: false)
+        Main.load (count: 2, index: 1, failsAtClose: true)
+        Main.addAll (["one", "bad", "three"])
+        print (Main.nested (false), Main.nested (true))
+        // who does not care does nothing with it
+        const Transaction ignored
+        transaction (ignored)
+        {
+            check (1 == 2)
+        }
+        complete
+        {
+        }
+        print ("done")
+    }
+}

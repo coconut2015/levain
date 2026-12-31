@@ -1,0 +1,63 @@
+import system:Closeable
+import system:Transaction
+
+@singleton
+class Counter
+{
+    int64 count
+
+    void add ()
+    {
+        this.count++
+    }
+
+    static Counter& getInstance ()
+    {
+        return Counter (count: 0)
+    }
+}
+
+/// Counts when it is closed.
+class File : Closeable
+{
+    bool isDone
+
+    const bool isClosed () const
+    {
+        return this.isDone
+    }
+
+    void close ()
+    {
+        this.isDone = true
+        Counter.getInstance ().add ()
+    }
+}
+
+class Main
+{
+    static void count ()
+    {
+        Counter.getInstance ().add ()
+    }
+
+    static void main ()
+    {
+        const Transaction t
+        transaction (t)
+        {
+            Main.count ()
+        }
+        complete
+        {
+        }
+        const Transaction second
+        transaction (second)
+        {
+            const File file = File (isDone: false)
+        }
+        complete
+        {
+        }
+    }
+}

@@ -224,7 +224,8 @@ Like an exception, an error can only be the argument for a ``const`` parameter. 
 An error can stop the block anywhere. So these rules hold for each kind:
 
 - **The block cannot change anything from outside**: no variable, no parameter and not the
-  object of the function. It can return a result, and all that it made itself is gone. So
+  object of the function. A :doc:`transaction <transactions>` in it can set variables from outside, and
+  give arrays more room. The block can return a result, and all that it made itself is gone. So
   nobody sees something that is half changed.
 - **Singletons are the only thing that it can change**, since they are for what stays from one
   request to the next. One with an :ref:`invariant <class-invariants>` that does not hold after

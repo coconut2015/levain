@@ -1,0 +1,29 @@
+import system:Transaction
+
+/// Only the function of the 'Transaction' itself says whether the variables are set.
+class Main
+{
+    static const bool isSuccessful (const Transaction t)
+    {
+        return t.error == null or true
+    }
+
+    static void main ()
+    {
+        const String text
+        const Transaction t
+        transaction (t)
+        {
+            check (1 == 2)
+            const String made = String.concat ("a", "b")
+        }
+        complete
+        {
+            text = promote (made)
+        }
+        if (Main.isSuccessful (t))
+        {
+            print (text)
+        }
+    }
+}

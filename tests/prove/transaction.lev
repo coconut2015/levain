@@ -1,0 +1,152 @@
+import system:Error
+import system:Transaction
+
+class Main
+{
+    static const int64 half (const int64 value)
+        requires value > 0
+        ensures result < value
+    {
+        return value / 2
+    }
+
+    static void known (const int64 start)
+        requires start > 10
+        requires start < 100
+    {
+        int64 total = start
+        const int64 made
+        const Transaction t
+        transaction (t)
+        {
+            const int64 half = Main.half (total)
+        }
+        complete
+        {
+            total = half
+            made = half
+        }
+        if (t.isSuccessful ())
+        {
+            check (total < start)
+            check (made == total)
+            check (t.error == null)
+        }
+        else
+        {
+            check (total == start)
+            check (t.error != null or t.exception != null)
+            check (t.error == null or t.exception == null)
+        }
+        check (total <= start)
+        // not known: whether it worked
+        check (t.isSuccessful ())
+        check (total == start)
+    }
+
+    static void later (const int64[] values)
+    {
+        int64 total = 0
+        try
+        {
+            const Transaction t
+            transaction (t)
+            {
+                const int64 one = 1
+            }
+            complete
+            {
+                total = one
+            }
+            check (values.length > 3)
+        }
+        catch (const Error)
+        {
+            // not known: it can be set already
+            check (total == 0)
+        }
+        finally
+        {
+            check (total == 0)
+        }
+    }
+
+    static const bool canMake ()
+    {
+        const Transaction t
+        transaction (t)
+        {
+            const String text = String.concat ("a", "b")
+        }
+        complete
+        {
+        }
+        return t.isSuccessful ()
+    }
+
+    static void twice ()
+    {
+        const bool first = Main.canMake ()
+        const bool second = Main.canMake ()
+        // not known: the memory decides
+        check (first == second)
+    }
+
+    static void reserved (int64[] values)
+        requires values.length == 2
+    {
+        const int64 room = values.capacity
+        const Transaction t
+        transaction (t)
+        {
+            values.reserve (100)
+        }
+        complete
+        {
+        }
+        check (values.length == 2)
+        // not known: there can be more room
+        check (values.capacity == room)
+    }
+
+    static void reservedAndFailed (int64[] values)
+        requires values.length == 2
+    {
+        const int64 room = values.capacity
+        const int64 before = values[1]
+        try
+        {
+            const Transaction t
+            transaction (t)
+            {
+                values.reserve (100)
+                check (before > 5)
+            }
+            complete
+            {
+            }
+            if (not t.isSuccessful ())
+            {
+                check (values.length == 2)
+                // not known: a 'reserve' counts as a change of the elements, and the room stays
+                check (values[1] == before)
+                check (values.capacity == room)
+            }
+            check (before > 7)
+        }
+        catch (const Error)
+        {
+            check (values.length == 2)
+            // not known either
+            check (values[1] == before)
+            check (values.capacity == room)
+        }
+    }
+
+    static void main ()
+    {
+        Main.known (20)
+        Main.later ([1, 2, 3, 4])
+        Main.twice ()
+    }
+}

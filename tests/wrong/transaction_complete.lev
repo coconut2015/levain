@@ -1,0 +1,137 @@
+import system:Closeable
+import system:Transaction
+
+class File : Closeable
+{
+    bool isDone
+
+    const bool isClosed () const
+    {
+        return this.isDone
+    }
+
+    void close ()
+    {
+        this.isDone = true
+    }
+}
+
+class Config
+{
+    const String name
+}
+
+class Point
+{
+    const int64 x
+}
+
+class Main
+{
+    Config config
+
+    void set (int64 parameter)
+    {
+        const int64 fixed = 1
+        int64 size = 0
+        String text = "a"
+        const File file
+        const Transaction t
+        transaction (t)
+        {
+            const Config made = Config (name: "a")
+            const String other = String.concat ("a", "b")
+            const int64 one = 1
+        }
+        complete
+        {
+            this.config = promote (made)
+        }
+        const Transaction second
+        transaction (second)
+        {
+            const int64 one = 1
+        }
+        complete
+        {
+            parameter = one
+        }
+        const Transaction third
+        transaction (third)
+        {
+            const int64 one = 1
+        }
+        complete
+        {
+            fixed = one
+        }
+        const Transaction fourth
+        transaction (fourth)
+        {
+            const int64 one = 1
+        }
+        complete
+        {
+            size = one + 1
+        }
+        const Transaction fifth
+        transaction (fifth)
+        {
+            const String other = String.concat ("a", "b")
+        }
+        complete
+        {
+            text = other
+        }
+        const Transaction sixth
+        transaction (sixth)
+        {
+            const int64 one = 1
+        }
+        complete
+        {
+            size = one
+            size = one
+        }
+        const Transaction outer
+        transaction (outer)
+        {
+            const Transaction inner
+            transaction (inner)
+            {
+                const int64 one = 1
+            }
+            complete
+            {
+                size = one
+            }
+        }
+        complete
+        {
+        }
+        const Transaction last
+        transaction (last)
+        {
+        }
+        complete
+        {
+            print ("done")
+        }
+        Point? point = null
+        int64[2]? pair = null
+        int64? number = null
+        const Transaction optional
+        transaction (optional)
+        {
+            const Point? made = Point (x: 1)
+            const int64[2]? two = [1, 2]
+            const int64? one = 1
+        }
+        complete
+        {
+            number = one
+            point = made
+            pair = two
+        }
+    }
+}

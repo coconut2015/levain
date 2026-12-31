@@ -1064,6 +1064,7 @@ namespace
             return 1;
         }
         levain::findFacts (program);
+        levain::checkTransactions (program);
         levain::checkReferences (program);
         if (report (program.diagnostics) != 0)
         {

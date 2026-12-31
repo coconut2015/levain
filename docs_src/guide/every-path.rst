@@ -86,7 +86,8 @@ These questions are the same for a result code, an exception and an error:
      - The compiler calls ``close ()`` on each path. See :doc:`closing`.
    * - Does something have to be undone?
      - ``finally`` runs on each path, also when all went well or nothing had changed yet. So it has to know what was done,
-       and undoing can fail too. Doing first what can fail is easier.
+       and undoing can fail too. Doing first what can fail is easier, and a ``transaction`` does that for many pieces at
+       once. See :doc:`transactions`.
    * - What does the caller know now?
      - ``ensures`` is only about a normal return, and :ref:`ensures (throws E) <ensures-thrown>` about an exception. The
        compiler proves or checks both, and uses them after the call and after a ``catch``.

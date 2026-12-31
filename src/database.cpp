@@ -809,7 +809,7 @@ namespace levain
                 {
                     addUse (node->symbol, "names", node); // an exception, as in 'throws only'
                 }
-                else if (node->kind == NodeKind::Catch)
+                else if (node->kind == NodeKind::Catch && !node->isAdded)
                 {
                     addUse (node->firstChild->symbol, "catches", node);
                     addCatch (node);

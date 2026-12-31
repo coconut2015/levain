@@ -1,0 +1,14 @@
+transaction.lev:43:9: note: not proved: this 'check' holds
+transaction.lev:44:9: note: not proved: this 'check' holds
+transaction.lev:61:13: note: not proved: this 'check' holds
+transaction.lev:66:13: note: not proved: this 'check' holds
+transaction.lev:70:13: note: not proved: this 'check' holds
+transaction.lev:92:9: note: not proved: this 'check' holds
+transaction.lev:109:9: note: not proved: this 'check' holds
+transaction.lev:123:17: note: not proved: this 'check' holds
+transaction.lev:132:17: note: not proved: this 'check' holds
+transaction.lev:133:17: note: not proved: this 'check' holds
+transaction.lev:135:13: note: not proved: this 'check' holds
+transaction.lev:141:13: note: not proved: this 'check' holds
+transaction.lev:142:13: note: not proved: this 'check' holds
+transaction.lev: proved 21 of 34 checks; the program makes the other 13 when it runs

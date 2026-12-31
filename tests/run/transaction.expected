@@ -1,0 +1,18 @@
+load 2 1 false
+closed a file
+a config 2 a configa file 3
+load 0 1 false
+closed a file
+exception: NotFoundException nothing there
+load 2 5 false
+closed a file
+error: system:IndexError there is no such element: index 5, length 2 60
+load 2 1 true
+closed a file
+error: system:CheckError this does not hold: check (not this.failsAtClose) 42
+true 3 one! 1
+false 3 one! 1
+true 8 three! 2
+abc nothing
+done
+exit code 0

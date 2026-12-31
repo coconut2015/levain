@@ -211,6 +211,10 @@ namespace levain
             std::set<const Symbol*> m_sharing; // the locals that share an object with another name
             std::vector<Scope> m_scopes;
             std::set<Symbol*> m_present; // optional variables that are known to have a value
+            /** Variables of transactions that have a value, or nothing if no path comes there. */
+            typedef std::optional<std::set<Symbol*>> Carried;
+            Carried m_carried; // where the last block has ended
+            Carried* m_atBreak = nullptr; // for the 'switch' that a 'break' leaves, and no loop
             std::map<Symbol*, int> m_classState;
             std::vector<Loop> m_loops;
             /** Variables that can change and whose elements are returned, and where. */
@@ -218,6 +222,7 @@ namespace levain
             Symbol* m_function = nullptr;
             int m_context = 0;
             int m_loopDepth = 0;
+            int m_rounds = 0; // all loops around, also those around a 'finally'
             int m_switchDepth = 0;
             bool m_inEnsures = false;
             bool m_inOld = false;
@@ -449,6 +454,7 @@ namespace levain
             {
                 auto scopes = std::exchange (m_scopes, {});
                 auto catching = std::exchange (m_catching, 0);
+                auto firstPart = std::exchange (m_firstPart, 0);
                 auto present = std::exchange (m_present, {});
                 auto loops = std::exchange (m_loops, {});
                 auto bound = std::exchange (m_bound, {});
@@ -465,6 +471,7 @@ namespace levain
                 action (); // it reports mistakes, and throws none
                 m_scopes = std::move (scopes);
                 m_catching = catching;
+                m_firstPart = firstPart;
                 m_present = std::move (present);
                 m_loops = std::move (loops);
                 m_bound = std::move (bound);
@@ -3661,6 +3668,15 @@ namespace levain
             void
             requireNoException (const Node* node, const Type* type)
             {
+                if (isTransactionType (type))
+                {
+                    fail (node, "a 'Transaction' belongs to its block, so it is only read and "
+                                "given to functions as a 'const' argument");
+                }
+                if (node->tree->getName () == std::string (SYSTEM_MODULE) + ":" + TRANSACTION_NAME)
+                {
+                    return; // the one class that keeps them
+                }
                 if (isExceptionType (type))
                 {
                     fail (node, "'" + type->name +
@@ -4213,6 +4229,7 @@ namespace levain
                 m_gone.clear ();
                 m_context = 0;
                 m_loopDepth = 0;
+                m_rounds = 0;
                 m_catching = 0;
                 m_present.clear ();
                 m_returned.clear ();
@@ -4705,6 +4722,44 @@ namespace levain
             // Statements. Each returns whether the code after it is never reached.
             ////////////////////////////////////////////////////////////////////
 
+            /** What is known here about the variables of transactions. They never lose a value. */
+            Carried
+            getCarried (bool ends) const
+            {
+                if (ends)
+                {
+                    return std::nullopt;
+                }
+                std::set<Symbol*> carried;
+                std::copy_if (m_present.begin (), m_present.end (),
+                              std::inserter (carried, carried.end ()), isLater);
+                return carried;
+            }
+
+            /** Leaves only what is also known on another path that comes to the same place. */
+            static void
+            meet (Carried& carried, const Carried& other)
+            {
+                if (!carried || !other)
+                {
+                    carried = carried ? carried : other;
+                    return;
+                }
+                std::set<Symbol*> both;
+                std::set_intersection (carried->begin (), carried->end (), other->begin (),
+                                       other->end (), std::inserter (both, both.end ()));
+                carried = std::move (both);
+            }
+
+            void
+            addCarried (const Carried& carried)
+            {
+                if (carried)
+                {
+                    m_present.insert (carried->begin (), carried->end ());
+                }
+            }
+
             bool
             checkBlock (Node* block, Node* first)
             {
@@ -4732,9 +4787,11 @@ namespace levain
                         node->symbol->isOwner)
                     {
                         ends = checkRest (block, node);
+                        addCarried (m_carried);
                         break;
                     }
                 }
+                m_carried = getCarried (ends);
                 m_present = present;
                 m_scopes.pop_back ();
                 return ends;
@@ -4749,6 +4806,11 @@ namespace levain
                         checkLet (node);
                         return false;
                     case NodeKind::Assign:
+                        if (node->isAdded)
+                        {
+                            checkKept (node);
+                            return false;
+                        }
                         checkAssign (node);
                         return false;
                     case NodeKind::CallStatement:
@@ -4779,7 +4841,12 @@ namespace levain
                         if (m_loopDepth == 0 &&
                             (node->kind == NodeKind::Continue || m_switchDepth == 0))
                         {
+                            requireNoTransaction (node);
                             fail (node, "there is no loop to leave here");
+                        }
+                        if (node->kind == NodeKind::Break && m_atBreak != nullptr)
+                        {
+                            meet (*m_atBreak, getCarried (false));
                         }
                         return true;
                     case NodeKind::If:
@@ -4794,6 +4861,9 @@ namespace levain
                         return false;
                     case NodeKind::While:
                         checkWhile (node);
+                        return false;
+                    case NodeKind::Transaction:
+                        checkTransaction (node);
                         return false;
                     case NodeKind::Try:
                         return checkTry (node);
@@ -5230,6 +5300,11 @@ namespace levain
                 bool isMutable = !node->isConst;
                 const Type* type = nullptr;
                 bool isOwner = false;
+                if (child->kind == NodeKind::Unset)
+                {
+                    checkLater (node);
+                    return;
+                }
                 try
                 {
                     type = resolveType (node->firstChild);
@@ -5805,6 +5880,7 @@ namespace levain
                 {
                     fail (node, "a 'finally' block cannot return");
                 }
+                requireNoTransaction (node);
                 Node* value = node->firstChild;
                 if (value == nullptr)
                 {
@@ -5913,6 +5989,8 @@ namespace levain
                 std::set<std::string> numbers;
                 bool ends = false;
                 bool canBreak = false;
+                Carried carried; // where this ends: after the last case, and at each 'break'
+                Carried* atBreak = std::exchange (m_atBreak, &carried);
                 for (Node* part = value->next; part != nullptr; part = part->next)
                 {
                     for (Node* label = part->firstChild->firstChild; label != nullptr;
@@ -5924,6 +6002,12 @@ namespace levain
                     ends = checkBlock (part->lastChild, part->lastChild->firstChild);
                     --m_switchDepth;
                     canBreak = canBreak || hasBreak (part->lastChild);
+                }
+                m_atBreak = atBreak;
+                meet (carried, m_carried); // the other cases go on with the next one
+                if (coversAll (node))
+                {
+                    addCarried (carried);
                 }
                 return ends && !canBreak && coversAll (node);
             }
@@ -5958,6 +6042,7 @@ namespace levain
                 std::set<Symbol*> present = m_present;
                 addPresent (condition, true);
                 bool bodyEnds = checkBlock (body, body->firstChild);
+                Carried carried = m_carried;
                 m_present = present;
 
                 addPresent (condition, false);
@@ -5967,7 +6052,9 @@ namespace levain
                     otherwiseEnds = otherwise->kind == NodeKind::If
                                         ? checkIf (otherwise)
                                         : checkBlock (otherwise, otherwise->firstChild);
+                    addCarried (m_carried);
                 }
+                meet (carried, getCarried (otherwiseEnds));
                 // after "if x == none { return }", x is present
                 if (!bodyEnds)
                 {
@@ -5977,6 +6064,8 @@ namespace levain
                 {
                     addPresent (condition, true);
                 }
+                addCarried (carried);
+                m_carried = getCarried (bodyEnds && otherwiseEnds);
                 return bodyEnds && otherwiseEnds;
             }
 
@@ -6050,8 +6139,12 @@ namespace levain
                         }
                     });
                 ++m_loopDepth;
+                ++m_rounds;
+                Carried* atBreak = std::exchange (m_atBreak, nullptr);
                 checkBlock (body, body->firstChild);
                 --m_loopDepth;
+                --m_rounds;
+                m_atBreak = atBreak;
                 m_scopes.pop_back ();
                 m_loops.pop_back ();
             }
@@ -6227,12 +6320,20 @@ namespace levain
                         expect (condition, m_bool);
                         checkInvariants (invariants);
                         ++m_loopDepth;
+                        ++m_rounds;
+                        Carried* atBreak = std::exchange (m_atBreak, nullptr);
                         std::set<Symbol*> present = m_present;
                         addPresent (condition, true);
+                        // other variables can be null again when the step comes
+                        Carried carried = getCarried (false);
                         checkBlock (body, body->firstChild);
                         m_present = present;
                         --m_loopDepth;
+                        --m_rounds;
+                        m_atBreak = atBreak;
+                        addCarried (carried);
                         checkAssign (step);
+                        m_present = present;
                     });
                 m_scopes.pop_back ();
             }
@@ -6249,9 +6350,508 @@ namespace levain
                 std::set<Symbol*> present = m_present;
                 addPresent (condition, true);
                 ++m_loopDepth;
+                ++m_rounds;
+                Carried* atBreak = std::exchange (m_atBreak, nullptr);
                 checkBlock (body, body->firstChild);
                 --m_loopDepth;
+                --m_rounds;
+                m_atBreak = atBreak;
                 m_present = present;
+            }
+
+            ////////////////////////////////////////////////////////////////////
+            // Transactions
+            ////////////////////////////////////////////////////////////////////
+
+            // how many scopes are around the first part of the innermost 'transaction', or 0
+            std::size_t m_firstPart = 0;
+            bool m_isReserve = false; // what changes now only gets more room
+            /** What a 'transaction' has set, by the 'Transaction' that says whether it did. */
+            std::map<const Symbol*, std::set<Symbol*>> m_completed;
+            std::set<const Symbol*> m_setLater;         // of those without a value, which get one
+            std::map<const Symbol*, int> m_laterRounds; // the loops around where one is declared
+            /** The fields of a 'Transaction' that can be null, for m_present. */
+            std::map<std::pair<const Symbol*, std::string>, Symbol*> m_parts;
+
+            /** A variable without a value, which only a 'transaction' can give it. */
+            void
+            checkLater (Node* node)
+            {
+                const Type* type = nullptr;
+                try
+                {
+                    type = resolveType (node->firstChild);
+                    bool isTransaction = isTransactionType (type);
+                    if (isTransaction && !node->isConst)
+                    {
+                        fail (node, "nobody can change a 'Transaction', so write 'const'");
+                    }
+                    if (!isTransaction && !node->isAdded)
+                    {
+                        requireNoException (node, type);
+                    }
+                    if (type->is (TypeKind::Optional) && !node->isAdded)
+                    {
+                        fail (node, "a variable that can be null gets a value from the start, such "
+                                    "as '= null'");
+                    }
+                    if (isCloseable (type))
+                    {
+                        unsupported (node, "handing over what a 'transaction' has to close");
+                    }
+                    if (isSingletonType (type) || holdsReferences (type))
+                    {
+                        fail (node, "a 'transaction' cannot copy a '" + type->name +
+                                        "', so this variable needs a value from the start");
+                    }
+                }
+                catch (const Mistake&)
+                {
+                    addVariable (node, nullptr, !node->isConst, 0);
+                    throw;
+                }
+                Symbol* symbol = addVariable (node, type, !node->isConst, m_context);
+                node->lastChild->type = type;
+                m_laterRounds[symbol] = m_rounds;
+                if (!node->isAdded)
+                {
+                    m_locals.push_back (symbol);
+                }
+            }
+
+            void
+            requireValue (const Node* place, const Symbol* symbol)
+            {
+                if (m_present.count (const_cast<Symbol*> (symbol)) != 0)
+                {
+                    return;
+                }
+                if (isTransactionType (symbol->type))
+                {
+                    fail (place, "'" + symbol->name +
+                                     "' has no value here, since its 'transaction' has not ended "
+                                     "for certain");
+                }
+                for (const auto& [transaction, variables] : m_completed)
+                {
+                    if (variables.count (const_cast<Symbol*> (symbol)) != 0)
+                    {
+                        fail (place, "'" + symbol->name + "' only has a value where '" +
+                                         transaction->name + ".isSuccessful ()' is known to hold");
+                    }
+                }
+                fail (place, "'" + symbol->name +
+                                 "' has no value yet; only the 'complete' part of a 'transaction' "
+                                 "gives it one");
+            }
+
+            /** What stands for a field of a 'Transaction' in m_present, or nothing. */
+            const Symbol*
+            findPart (const Node* member)
+            {
+                const Node* object = member->firstChild;
+                if (object->kind != NodeKind::Name || !isTransactionType (object->type) ||
+                    object->symbol == nullptr)
+                {
+                    return nullptr;
+                }
+                std::string name (member->lexeme.text);
+                Symbol*& part = m_parts[{object->symbol, name}];
+                if (part == nullptr)
+                {
+                    part = m_program.addSymbol (SymbolKind::Variable, name, nullptr);
+                }
+                return part;
+            }
+
+            /** After 'loading.isSuccessful ()', the variables of its 'complete' have values. */
+            void
+            addCompleted (const Node* call)
+            {
+                const Node* object = call->firstChild->next;
+                if (call->symbol == nullptr || call->symbol->kind != SymbolKind::Function ||
+                    object == nullptr || object->kind != NodeKind::Name ||
+                    !isTransactionType (object->type) ||
+                    call->symbol->owner != object->type->symbol || // others can have the name too
+                    call->symbol->node->lexeme.text != "isSuccessful")
+                {
+                    return;
+                }
+                auto found = m_completed.find (object->symbol);
+                if (found != m_completed.end ())
+                {
+                    m_present.insert (found->second.begin (), found->second.end ());
+                }
+            }
+
+            /** Whoever leaves the first part by hand would say neither that it worked nor why not.
+             */
+            void
+            requireNoTransaction (const Node* node)
+            {
+                if (m_firstPart != 0)
+                {
+                    fail (node, "nothing leaves a 'transaction' halfway but an exception or an "
+                                "error; use 'throw' to give up");
+                }
+            }
+
+            void
+            attemptReserve (const Node* slice)
+            {
+                try
+                {
+                    requireMutable (slice);
+                }
+                catch (const Mistake&)
+                {
+                    m_isReserve = false;
+                    throw;
+                }
+                m_isReserve = false;
+            }
+
+            /** Checks that a variable without a value is there for one 'transaction'. */
+            void
+            requireFirstValue (const Node* place, const Symbol* symbol)
+            {
+                if (m_setLater.count (symbol) != 0)
+                {
+                    fail (place, "another 'transaction' sets '" + symbol->name +
+                                     "' already, and it can only get a value once");
+                }
+                if (m_laterRounds[symbol] != m_rounds)
+                {
+                    fail (place, "each round of the loop would set '" + symbol->name +
+                                     "', so declare it in the loop");
+                }
+                m_setLater.insert (symbol);
+            }
+
+            /** A variable of an outer block, which cannot be undone if an outer one fails. */
+            void
+            requireInFirstPart (const Node* place, const Symbol* symbol)
+            {
+                if (m_firstPart == 0)
+                {
+                    return;
+                }
+                for (std::size_t i = m_firstPart; i < m_scopes.size (); ++i)
+                {
+                    auto found = m_scopes[i].find (symbol->name);
+                    if (found != m_scopes[i].end () && found->second == symbol)
+                    {
+                        return;
+                    }
+                }
+                fail (place, "'" + symbol->name +
+                                 "' is from outside of the outer 'transaction', which can still "
+                                 "fail after this one has set it");
+            }
+
+            /** The 'Transaction' that a block sets. */
+            Symbol*
+            findTransaction (Node* name)
+            {
+                std::string text (name->lexeme.text);
+                Symbol* symbol = find (text);
+                if (symbol == nullptr)
+                {
+                    fail (name, "there is nothing named '" + text +
+                                    "'; declare it before the block, as in 'const Transaction " +
+                                    text + "'");
+                }
+                if (symbol->type == nullptr)
+                {
+                    throw Mistake (); // reported where it is declared
+                }
+                if (!isTransactionType (symbol->type) || !isLater (symbol))
+                {
+                    fail (name, "a 'transaction' needs a variable that is declared without a "
+                                "value, as in 'const Transaction loading'");
+                }
+                if (symbol->depth != m_context)
+                {
+                    fail (name, "declare '" + text + "' in the same '@context' block");
+                }
+                requireInFirstPart (name, symbol);
+                requireFirstValue (name, symbol);
+                return symbol;
+            }
+
+            /** A variable that 'complete' sets. */
+            Symbol*
+            findCompleted (const Node* statement)
+            {
+                Node* target = statement->firstChild;
+                Node* value = statement->lastChild;
+                bool isPromoted = value != nullptr && value->kind == NodeKind::Call &&
+                                  value->firstChild->kind == NodeKind::Name &&
+                                  value->firstChild->lexeme.text == "promote" &&
+                                  value->firstChild->next != nullptr &&
+                                  value->firstChild->next == value->lastChild;
+                if (statement->kind != NodeKind::Assign || statement->lexeme.text != "=" ||
+                    target->kind != NodeKind::Name ||
+                    (value->kind != NodeKind::Name &&
+                     !(isPromoted && value->lastChild->kind == NodeKind::Name)))
+                {
+                    fail (statement, "'complete' only sets variables to what the first part has "
+                                     "made, as in 'config = promote (loaded)'; do the rest after "
+                                     "the block");
+                }
+                std::string name (target->lexeme.text);
+                Symbol* symbol = find (name);
+                if (symbol == nullptr)
+                {
+                    fail (target, "there is nothing named '" + name +
+                                      "'; what 'complete' sets is declared before the block");
+                }
+                if (symbol->type == nullptr)
+                {
+                    throw Mistake (); // reported where it is declared
+                }
+                if (symbol->kind != SymbolKind::Variable || symbol->isParameter ||
+                    symbol->isElement || symbol->isCaptured || symbol->maker != nullptr ||
+                    symbol->node->kind != NodeKind::Let || isTransactionType (symbol->type))
+                {
+                    fail (target, "'complete' only sets variables that the function declares "
+                                  "itself, and '" +
+                                      name + "' is none");
+                }
+                requireInFirstPart (target, symbol);
+                if (isLater (symbol))
+                {
+                    requireFirstValue (target, symbol);
+                }
+                else
+                {
+                    if (isCloseable (symbol->type) || holdsReferences (symbol->type))
+                    {
+                        fail (target,
+                              "'" + symbol->type->name + "' is only made new and never replaced");
+                    }
+                    // it is set completely or not at all, so a 'try' around it does not matter
+                    std::size_t catching = std::exchange (m_catching, 0);
+                    std::size_t firstPart = std::exchange (m_firstPart, 0);
+                    bool isRight = false;
+                    attempt (
+                        [&]
+                        {
+                            infer (target, nullptr);
+                            requireMutable (target);
+                            isRight = true;
+                        });
+                    m_catching = catching;
+                    m_firstPart = firstPart;
+                    if (!isRight)
+                    {
+                        throw Mistake ();
+                    }
+                }
+                becomeVariable (target, symbol);
+                return symbol;
+            }
+
+            static void
+            becomeVariable (Node* node, Symbol* symbol)
+            {
+                node->symbol = symbol;
+                node->type = symbol->type;
+            }
+
+            /** A value of the first part that 'complete' needs, which goes to a place for it. */
+            void
+            checkKept (Node* node)
+            {
+                Node* target = node->firstChild;
+                Node* value = node->lastChild;
+                becomeVariable (target, find (std::string (target->lexeme.text)));
+                m_target = target->symbol;
+                m_hasTarget = true;
+                try
+                {
+                    expect (value, target->type);
+                }
+                catch (const Mistake&)
+                {
+                    m_hasTarget = false;
+                    throw;
+                }
+                m_hasTarget = false;
+                const Type* type = value->type;
+                const Type* inner = type->is (TypeKind::Optional) ? type->element : type;
+                if (value->kind == NodeKind::Name && (holdsPointers (type) || isInPlace (inner)))
+                {
+                    fail (value, "the memory of the block goes away, so write 'promote (" +
+                                     std::string (value->lexeme.text) + ")'");
+                }
+            }
+
+            const Symbol*
+            getSystemClass (const char* name) const
+            {
+                return m_fullNames.find (std::string (SYSTEM_MODULE) + ":" + name)->second;
+            }
+
+            /** The statement 'loading = Transaction (exception: ..., error: ...)'. */
+            Node*
+            makeOutcome (const Node* place, Symbol* transaction, Node* exception, Node* error)
+            {
+                Symbol* symbol = const_cast<Symbol*> (transaction->type->symbol);
+                Node* call = makeNode (place, NodeKind::Call, "(",
+                                       {makeNode (place, NodeKind::Name, TRANSACTION_NAME)});
+                std::size_t position = 0;
+                for (Node* value : {exception, error})
+                {
+                    const Type* type = symbol->fields[position++]->type;
+                    if (value == nullptr)
+                    {
+                        value = makeNode (place, NodeKind::None, "null");
+                        value->type = type;
+                    }
+                    addChild (call, value);
+                }
+                setCallee (call, symbol);
+                call->type = symbol->type;
+                call->context = m_context;
+                return makeCompletion (place, transaction, call);
+            }
+
+            Node*
+            makeCompletion (const Node* place, Symbol* target, Node* value)
+            {
+                Node* name = makeNode (place, NodeKind::Name, m_program.keepName (target->name));
+                becomeVariable (name, target);
+                Node* result = makeNode (place, NodeKind::Assign, "=", {name, value});
+                result->isAdded = true;
+                return result;
+            }
+
+            /** What gets a failure of the first part, and says so in the 'Transaction'. */
+            Node*
+            makeFailure (const Node* place, Symbol* transaction, const char* name)
+            {
+                Symbol* symbol = const_cast<Symbol*> (getSystemClass (name));
+                Node* type = makeNode (place, NodeKind::TypeName, name);
+                type->symbol = symbol;
+                type->type = symbol->type;
+                Node* handler = makeNode (place, NodeKind::Catch,
+                                          m_program.keepName ("failed_" + transaction->name));
+                handler->isAdded = true;
+                m_scopes.emplace_back ();
+                Symbol* failure = addVariable (handler, symbol->type, false,
+                                               symbol->isException ? STATIC_REGION : m_context);
+                m_scopes.pop_back ();
+                Node* value = makeNode (place, NodeKind::Name, handler->lexeme.text);
+                becomeVariable (value, failure);
+                bool isError = symbol->isError;
+                Node* body = makeNode (place, NodeKind::Block, "{",
+                                       {makeOutcome (place, transaction, isError ? nullptr : value,
+                                                     isError ? value : nullptr)});
+                addChild (handler, type);
+                addChild (handler, body);
+                return handler;
+            }
+
+            /**
+             * Turns a 'transaction' into what somebody could nearly write, so nothing after this
+             * knows it: a block with a context of its own in a 'try' that catches everything. The
+             * block ends with a copy of each value for 'complete', which goes to a place for it
+             * around the 'try'. Only after a success, the variables get these. That cannot fail.
+             */
+            void
+            checkTransaction (Node* node)
+            {
+                Node* name = node->firstChild;
+                Node* body = name->next;
+                Node* complete = body->next;
+                Symbol* transaction = findTransaction (name);
+                std::vector<std::pair<Node*, Symbol*>> targets;
+                std::set<Symbol*> variables;
+                std::set<Symbol*> completed; // those that had no value
+                for (Node* statement = complete->firstChild; statement != nullptr;
+                     statement = statement->next)
+                {
+                    Symbol* symbol = findCompleted (statement);
+                    if (!variables.insert (symbol).second)
+                    {
+                        fail (statement, "'" + symbol->name + "' is set twice");
+                    }
+                    targets.emplace_back (statement, symbol);
+                    if (isLater (symbol))
+                    {
+                        completed.insert (symbol);
+                    }
+                }
+
+                node->kind = NodeKind::Block;
+                node->firstChild = nullptr;
+                node->lastChild = nullptr;
+                addChild (node, makeNode (node, NodeKind::Annotations, ""));
+                Node* annotations = makeNode (node, NodeKind::Annotations, "",
+                                              {makeNode (node, NodeKind::Annotation, "context")});
+                annotations->next = body->firstChild;
+                body->lastChild = body->firstChild == nullptr ? annotations : body->lastChild;
+                body->firstChild = annotations;
+                body->next = nullptr;
+                m_scopes.emplace_back ();
+                Node* changes = makeNode (node, NodeKind::Block, "{");
+                for (const auto& [statement, symbol] : targets)
+                {
+                    std::string_view kept = m_program.keepName ("kept_" + symbol->name);
+                    Node* place = makeNode (statement, NodeKind::Let, kept,
+                                            {makeType (statement, symbol->type),
+                                             makeNode (statement, NodeKind::Unset, "")});
+                    place->isAdded = true;
+                    checkLater (place);
+                    place->symbol->depth = symbol->depth; // the value goes to its memory
+                    place->symbol->region = symbol->depth;
+                    addChild (node, place);
+                    Node* value = makeNode (statement, NodeKind::Name, kept);
+                    becomeVariable (value, place->symbol);
+                    addChild (changes, makeCompletion (statement, symbol, value));
+                    Node* copy = statement->lastChild;
+                    addChild (body, makeCompletion (statement, place->symbol, copy));
+                }
+
+                std::size_t catching = std::exchange (m_catching, m_scopes.size ());
+                std::size_t firstPart = std::exchange (m_firstPart, m_scopes.size ());
+                int loopDepth = std::exchange (m_loopDepth, 0);
+                int switchDepth = std::exchange (m_switchDepth, 0);
+                bool inFinally = std::exchange (m_inFinally, false); // a 'throw' stays in here
+                ++m_context;
+                checkBlock (body, annotations->next);
+                --m_context;
+                m_catching = catching;
+                m_firstPart = firstPart;
+                m_loopDepth = loopDepth;
+                m_switchDepth = switchDepth;
+                m_inFinally = inFinally;
+
+                Node* attempted =
+                    makeNode (node, NodeKind::Block, "{",
+                              {body, makeOutcome (node, transaction, nullptr, nullptr)});
+                Node* statement =
+                    makeNode (node, NodeKind::Try, "try",
+                              {attempted, makeFailure (node, transaction, EXCEPTION_NAME),
+                               makeFailure (node, transaction, ERROR_NAME)});
+                statement->isAdded = true;
+                addChild (node, statement);
+                m_present.insert (transaction);
+                if (!targets.empty ())
+                {
+                    Node* object =
+                        makeNode (node, NodeKind::Name, m_program.keepName (transaction->name));
+                    Node* asked =
+                        makeNode (node, NodeKind::Call, "(",
+                                  {makeNode (node, NodeKind::Member, "isSuccessful", {object})});
+                    infer (asked, nullptr);
+                    Node* choice = makeNode (node, NodeKind::If, "if", {asked, changes});
+                    choice->isAdded = true;
+                    addChild (node, choice);
+                }
+                m_scopes.pop_back ();
+                m_completed[transaction] = std::move (completed);
             }
 
             // how many scopes are around the innermost block whose errors are caught, or 0
@@ -6272,6 +6872,16 @@ namespace levain
             void
             requireInside (const Node* place, const Symbol* symbol)
             {
+                if (m_firstPart != 0 && m_isReserve)
+                {
+                    return; // the elements and the length stay the same
+                }
+                if (m_firstPart != 0 && symbol->maker != nullptr)
+                {
+                    fail (place, "a 'transaction' only reads what is outside, so it cannot change "
+                                 "the singleton '" +
+                                     symbol->type->name + "'");
+                }
                 if (m_catching == 0 || symbol->maker != nullptr)
                 {
                     return;
@@ -6285,6 +6895,12 @@ namespace levain
                     }
                 }
                 std::string what = symbol->name == "this" ? "the object" : "'" + symbol->name + "'";
+                if (m_firstPart == m_catching)
+                {
+                    fail (place,
+                          "a 'transaction' only reads what is outside, so it cannot change " +
+                              what + "; change a copy, and set variables in 'complete'");
+                }
                 fail (place, "this block catches errors, so it cannot change " + what +
                                  " from outside: an error could stop it halfway");
             }
@@ -6306,6 +6922,8 @@ namespace levain
                     }
                 }
                 bool ends = checkBlock (body, body->firstChild);
+                Carried carried = m_carried;
+                Carried cleaned; // in the 'finally', which each path takes
                 m_catching = catching;
                 for (Node* child = body->next; child != nullptr; child = child->next)
                 {
@@ -6319,6 +6937,7 @@ namespace levain
                         m_inFinally = true;
                         m_loopDepth = 0;
                         checkBlock (cleanup, cleanup->firstChild);
+                        cleaned = m_carried;
                         m_inFinally = inFinally;
                         m_loopDepth = loopDepth;
                         m_switchDepth = switchDepth;
@@ -6368,9 +6987,12 @@ namespace levain
                     Node* handler = exception->next;
                     child->alwaysLeaves = checkBlock (handler, handler->firstChild);
                     ends = child->alwaysLeaves && ends;
+                    meet (carried, m_carried);
                     m_caught.pop_back ();
                     m_scopes.pop_back ();
                 }
+                addCarried (carried);
+                addCarried (cleaned);
                 return ends;
             }
 
@@ -6387,6 +7009,7 @@ namespace levain
                 m_context += hasContext;
                 bool ends = checkBlock (node, annotations->next);
                 m_context -= hasContext;
+                addCarried (m_carried);
                 return ends;
             }
 
@@ -6865,6 +7488,11 @@ namespace levain
                     addPresent (condition->lastChild, holds);
                     return;
                 }
+                if (holds && condition->kind == NodeKind::Call)
+                {
+                    addCompleted (condition);
+                    return;
+                }
                 if (condition->kind != NodeKind::Compare ||
                     condition->lexeme.text != (holds ? "!=" : "=="))
                 {
@@ -6881,6 +7509,13 @@ namespace levain
                     left->symbol->kind == SymbolKind::Variable && !left->symbol->isMutable)
                 {
                     m_present.insert (left->symbol);
+                }
+                if (right->kind == NodeKind::None && left->kind == NodeKind::Member)
+                {
+                    if (const Symbol* part = findPart (left))
+                    {
+                        m_present.insert (const_cast<Symbol*> (part));
+                    }
                 }
             }
 
@@ -7163,6 +7798,11 @@ namespace levain
                 {
                     throw Mistake (); // reported where it is declared
                 }
+                if (isLater (symbol) && !symbol->node->isAdded)
+                {
+                    requireValue (node, symbol);
+                    return symbol->type;
+                }
                 if (m_present.count (symbol) != 0)
                 {
                     node->present = true;
@@ -7259,6 +7899,12 @@ namespace levain
                         fail (object, "this object refers to another one, so give it a name before "
                                       "using '." +
                                           name + "'");
+                    }
+                    const Symbol* part = findPart (node);
+                    if (part != nullptr && m_present.count (const_cast<Symbol*> (part)) != 0)
+                    {
+                        node->present = true;
+                        return field->type->element;
                     }
                     return field->type;
                 }
@@ -7708,6 +8354,11 @@ namespace levain
                                       missing->name +
                                       "' has no body; make one of a class that "
                                       "inherits from it");
+                }
+                if (isTransactionType (found->type))
+                {
+                    fail (callee, "only a 'transaction' block makes a 'Transaction'; declare it "
+                                  "without a value");
                 }
                 if (isAnyException (found))
                 {
@@ -8584,7 +9235,8 @@ namespace levain
                 {
                     unsupported (slice, "'" + name + "' for an array inside an array");
                 }
-                requireMutable (slice);
+                m_isReserve = name == "reserve";
+                attemptReserve (slice);
                 Node* argument = slice->next;
                 for (const std::string& parameter : parameters)
                 {

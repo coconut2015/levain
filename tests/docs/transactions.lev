@@ -1,0 +1,105 @@
+import system:Exception
+import system:Transaction
+
+class WrongLineException : Exception
+{
+}
+
+class Order
+{
+    const String name
+    const int64 amount
+
+    static Order parse (const String line)
+    {
+        if (line.byteLength < 3)
+        {
+            throw WrongLineException (message: "a line is too short")
+        }
+        return Order (name: copy (line), amount: line.byteLength)
+    }
+}
+
+// [idea]
+class Shop
+{
+    Order[] orders
+    int64 total
+
+    void addAll (const String[] lines)
+    {
+        const Order[] newOrders
+        const int64 newTotal
+        const Transaction adding
+        transaction (adding)
+        {
+            Order[] orders = []
+            int64 sum = this.total
+            for (const String line in lines)
+            {
+                const Order order = Order.parse (line)
+                sum = sum + order.amount
+                orders.append (copy (order))
+            }
+            this.orders.reserve (this.orders.length + orders.length)
+        }
+        complete
+        {
+            newOrders = promote (orders)
+            newTotal = sum
+        }
+
+        if (adding.isSuccessful ())
+        {
+            this.orders.appendAll (newOrders)
+            this.total = newTotal
+        }
+        else if (adding.exception != null)
+        {
+            print ("nothing added:", adding.exception.message)
+        }
+        else if (adding.error != null)
+        {
+            adding.error.printTrace ()
+        }
+    }
+}
+// [idea end]
+
+class Main
+{
+    static void count (const String[] lines)
+    {
+        // [loop]
+        int64 total = 0
+        for (const String line in lines)
+        {
+            const Transaction adding
+            transaction (adding)
+            {
+                const Order order = Order.parse (line)
+                const int64 sum = total + order.amount
+            }
+            complete
+            {
+                total = sum
+            }
+            if (not adding.isSuccessful ())
+            {
+                print ("left out:", line)
+            }
+        }
+        print (total)
+        // [loop end]
+    }
+
+    static void main ()
+    {
+        Shop shop = Shop (orders: [], total: 0)
+        shop.addAll (["bread", "milk"])
+        print (shop.orders.length, shop.total)
+        shop.addAll (["butter", "-", "salt"])
+        print (shop.orders.length, shop.total)
+        Main.count (["bread", "-", "milk"])
+    }
+}

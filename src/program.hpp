@@ -150,6 +150,12 @@ namespace levain
     /** Whether a class is the one that all exceptions inherit from. */
     bool isAnyException (const Symbol* symbol);
 
+    /** Whether a type is the class that says what became of a 'transaction'. */
+    bool isTransactionType (const Type* type);
+
+    /** Whether a variable is declared without a value, which a 'transaction' gives it. */
+    bool isLater (const Symbol* symbol);
+
     /** Whether it is the class 'Error' or 'Exception', whose objects know where they are from. */
     bool hasOrigin (const Symbol* symbol);
 
@@ -747,6 +753,12 @@ namespace levain
      * checkEffects ().
      */
     const Node* findAllocation (const Node* node);
+
+    /**
+     * Checks that the first part of each 'transaction' changes nothing from outside, also in what
+     * it calls. This needs the facts of all functions.
+     */
+    void checkTransactions (Program& program);
 
     /**
      * Checks that nothing changes or goes away while another name refers to it. This needs the facts
