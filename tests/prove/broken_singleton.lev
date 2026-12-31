@@ -1,0 +1,112 @@
+import system:Error
+
+// An earlier error can have left a singleton in the middle of a change. So a
+// call that needs it whole is a possible error.
+
+@singleton
+class Part
+{
+    int64 a
+    int64 b
+
+    invariant this.a <= this.b
+
+    void spoil (const int64 divisor)
+    {
+        this.a = 100
+        this.b = 100 + 100 / divisor
+    }
+
+    // whoever calls it has to have a whole object
+    void touch ()
+        never errors
+    {
+        this.a = 1
+        this.b = 2
+    }
+
+    static Part& getInstance ()
+    {
+        return Part (a: 0, b: 0)
+    }
+}
+
+// nothing can go wrong in the middle of a change, so it is always whole
+@singleton
+class Safe
+{
+    int64 a
+    int64 b
+
+    invariant this.a <= this.b
+
+    void touch ()
+    {
+        this.a = 1
+        this.b = 2
+    }
+
+    const int64 divide (const int64 by) const
+    {
+        return this.b / by
+    }
+
+    static Safe& getInstance ()
+    {
+        return Safe (a: 0, b: 0)
+    }
+}
+
+class Main
+{
+    static void refresh ()
+        never errors
+    {
+        Part.getInstance ().touch ()
+    }
+
+    // also through another function
+    static void refreshBoth ()
+        never errors
+    {
+        Main.refreshSafe ()
+        Main.refresh ()
+    }
+
+    static void refreshSafe ()
+        never errors
+    {
+        Safe.getInstance ().touch ()
+    }
+
+    // reading a field needs nothing whole
+    static const int64 read ()
+        never errors
+    {
+        return Part.getInstance ().a
+    }
+
+    static const bool tryRefresh ()
+        never errors
+    {
+        try
+        {
+            Part.getInstance ().touch ()
+            return true
+        }
+        catch (const Error)
+        {
+        }
+        return false
+    }
+
+    static void main ()
+    {
+        Part.getInstance ().spoil (3)
+        Main.refreshBoth ()
+        const int64 half = Safe.getInstance ().divide (2)
+        const bool isDone = Main.tryRefresh ()
+        const int64 value = Main.read ()
+        print (half, isDone, value)
+    }
+}

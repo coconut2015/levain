@@ -1,0 +1,50 @@
+Range.move
+    changes this.low, this.high
+    expects no broken Range
+    can stop with an error: line 10, not proved: invariant this.low <= this.high, at the end of 'Range.move'
+Range.getLow
+    changes nothing
+    is known in its module to be: return this.low
+    expects no broken Range
+Range.invariant
+    changes nothing
+Store.move
+    changes this.ranges[...]
+    expects no broken Range
+    can stop with an error: line 10, not proved: invariant this.low <= this.high, at the end of 'Range.move'
+Store.getFirst
+    changes nothing
+Store.getInstance
+    changes nothing
+    result refers to nothing else
+    allocates memory
+Main.find
+    changes nothing
+    uses the singleton Store.getInstance ()
+    allocates memory
+    depends on more than its arguments
+    can hand out a broken Range
+Main.read
+    changes nothing
+    uses the singleton Store.getInstance ()
+    allocates memory
+    depends on more than its arguments
+    can stop with an error: line 62, an earlier error in 'Range.move' can have left a 'Range' broken
+Main.readThis
+    changes nothing
+    expects no broken Range
+Main.readNew
+    changes nothing
+Main.readFound
+    changes nothing
+    uses the singleton Store.getInstance ()
+    allocates memory
+    depends on more than its arguments
+    can stop with an error: line 80, an earlier error in 'Range.move' can have left a 'Range' broken
+Main.main
+    changes Store.getInstance ().ranges[...]
+    uses the singleton Store.getInstance ()
+    allocates memory
+    prints
+    depends on more than its arguments
+    can stop with an error: line 85, an earlier error in 'Range.move' can have left a 'Range' broken

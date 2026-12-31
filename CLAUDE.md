@@ -17,6 +17,7 @@ is now. This file has what they do not: the rules for changes, and where the lan
 | `src/public_checker.cpp` | What other modules can use, and what a public contract can speak of |
 | `src/effect_checker.cpp` | Which exceptions a function can throw, `throws only`, `never` |
 | `src/facts.cpp` | What callers know about a function besides its contract. Nothing after it looks into the body of a called function. |
+| `src/broken_objects.cpp` | Which objects an earlier error can have left broken, and who can meet one, for `never errors` |
 | `src/reference_checker.cpp` | Nothing changes or goes away while another name still refers to it |
 | `src/borrow_finder.cpp` | Which names for texts do not have to count them |
 | `src/prover.cpp` | Turns checks into questions for Z3, a script for each class |
@@ -72,6 +73,9 @@ is now. This file has what they do not: the rules for changes, and where the lan
   (`requireOwnChange`). After an error, `isBroken` in the object says that nobody can rely on it any more (`lv::keep`).
 - **`close` and `isClosed` also run for a broken object** (`worksIfBroken`), so they do not know its invariants. Whatever
   they call that relies on them is checked there, since nobody checked it before.
+- **`never errors` counts broken objects** (`BrokenObjects`). A function expects what it gets to be whole (`Facts::needed`), so
+  a broken object comes from a singleton, from a function that hands one out (`Facts::handsOutBroken`), or from the block
+  before a `finally`. A new way to get an object, such as a queue, has to be a source there.
 - **A block that catches errors changes nothing from outside** but singletons (`requireInside`), since an error can stop it
   halfway. So what held before the block still holds after it. How much memory is left decides about some errors, so the
   result of such a function depends on more than its arguments.

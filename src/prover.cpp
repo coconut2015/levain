@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include "broken_objects.hpp"
 #include "builder.hpp"
 #include "facts.hpp"
 #include "hash.hpp"
@@ -113,6 +114,7 @@ namespace levain
                 , m_solver (solver)
                 , m_version (version)
                 , m_kept (kept)
+                , m_broken (program)
             {
             }
 
@@ -3980,6 +3982,13 @@ namespace levain
                 {
                     return m_program.getPlace (node) + ", " + describeInvariant (*unproved);
                 }
+                if ((kinds & BROKEN_OBJECT_ERROR) != 0)
+                {
+                    if (const Symbol* broken = m_broken.findNeeded (node, m_sources))
+                    {
+                        return m_program.getPlace (node) + ", " + m_broken.describe (broken);
+                    }
+                }
                 const Symbol* called = getCalled (node);
                 if (called != nullptr && node->kind == NodeKind::Call && !node->keepsRequired)
                 {
@@ -4027,7 +4036,10 @@ namespace levain
                 }
                 for (const Node* child = first; child != nullptr; child = child->next)
                 {
-                    std::string found = findError (child, kinds);
+                    std::string found =
+                        child->kind == NodeKind::Finally && (kinds & BROKEN_OBJECT_ERROR) != 0
+                            ? findErrorInFinally (node, child, kinds)
+                            : findError (child, kinds);
                     if (!found.empty ())
                     {
                         return found;
@@ -4036,12 +4048,60 @@ namespace levain
                 return "";
             }
 
+            /** The same for a 'finally', which can meet what an error before it has broken. */
+            std::string
+            findErrorInFinally (const Node* statement, const Node* last, unsigned kinds)
+            {
+                BrokenObjects::Classes sources = m_sources;
+                if (!m_broken.isEmpty () && canHaveErrorBefore (statement, last))
+                {
+                    for (const Node* part = statement->firstChild; part != last; part = part->next)
+                    {
+                        m_broken.addChanged (part, m_sources);
+                    }
+                }
+                std::string found = findError (last, kinds);
+                m_sources = sources;
+                return found;
+            }
+
+            /** Whether an error can start a 'finally'. Memory that is used up does not count. */
+            bool
+            canHaveErrorBefore (const Node* statement, const Node* last)
+            {
+                auto known = m_errorsBefore.find (statement);
+                if (known != m_errorsBefore.end ())
+                {
+                    return known->second; // blocks in each other would ask for it again and again
+                }
+                bool skipsUnknown = std::exchange (m_skipsUnknown, false);
+                bool hasError = false;
+                for (const Node* part = statement->firstChild; part != last && !hasError;
+                     part = part->next)
+                {
+                    hasError = !findError (part, ALL_ERRORS).empty ();
+                }
+                m_skipsUnknown = skipsUnknown;
+                m_errorsBefore[statement] = hasError;
+                return hasError;
+            }
+
             /** The same for a function, which also has to keep what the ones it replaces ensure. */
             std::string
             findError (const Symbol* function, unsigned kinds)
             {
                 const bool hasContracts = (kinds & CONTRACT_ERROR) != 0;
+                const bool hasBroken = (kinds & BROKEN_OBJECT_ERROR) != 0;
+                m_errorsBefore.clear ();
+                m_sources = hasBroken ? m_broken.findSources (function) : BrokenObjects::Classes ();
                 std::string found = findError (function->node, kinds);
+                const Symbol* broken = found.empty () && hasBroken
+                                           ? m_broken.findNeededAtEnd (function, m_sources)
+                                           : nullptr;
+                if (broken != nullptr)
+                {
+                    return m_program.getPlace (function->node) + ", " + m_broken.describe (broken);
+                }
                 // a 'catch' for errors does not keep an exception, and what is checked when that
                 // leaves the function comes after it
                 auto thrown = m_thrown.find (function);
@@ -4096,6 +4156,9 @@ namespace levain
                 return true;
             }
 
+            BrokenObjects m_broken;
+            BrokenObjects::Classes m_sources; // of broken objects, where 'findError' is now
+            std::map<const Node*, bool> m_errorsBefore; // the 'finally' of each statement
             const std::string UNKNOWN = "?"; // an error that is not described yet
             bool m_skipsUnknown = false;
 
@@ -4104,11 +4167,14 @@ namespace levain
             findErrors ()
             {
                 // a 'catch' can be for some kinds, so those that are left have to be known first
-                for (unsigned kind :
-                     {CHECK_ERROR, CONTRACT_ERROR, INDEX_ERROR, ARITHMETIC_ERROR, PROVABLE_ERRORS})
+                for (unsigned kind : {CHECK_ERROR, CONTRACT_ERROR, INDEX_ERROR, ARITHMETIC_ERROR,
+                                      BROKEN_OBJECT_ERROR, PROVABLE_ERRORS})
                 {
                     findErrors (kind);
                 }
+                m_broken.finish ();
+                m_sources.clear ();
+                m_errorsBefore.clear ();
             }
 
             static std::string&
@@ -4134,7 +4200,8 @@ namespace levain
                 bool isNew = true;
                 while (isNew)
                 {
-                    isNew = false;
+                    // which objects can be broken depends on the errors, and the errors on that
+                    isNew = kinds == BROKEN_OBJECT_ERROR && m_broken.update ();
                     for (Symbol* function : m_program.functions)
                     {
                         if (errorOf (function, kinds).empty () &&

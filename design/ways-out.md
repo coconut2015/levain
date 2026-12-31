@@ -1,9 +1,9 @@
 # Every way out of a function
 
-**Status:** `isClosed ()` for broken objects is built. The rest is proposed. It builds on errors that can be caught and
-on the classes of [exceptions.md](exceptions.md), and comes before the steps of [threads.md](threads.md). The examples
-use the syntax of [syntax.md](syntax.md). "Today" is the compiler with errors that can be caught,
-https://github.com/coconut2015/levain/pull/52.
+**Status:** `isClosed ()` for broken objects and the first part are built. The rest is proposed. It builds on errors
+that can be caught and on the classes of [exceptions.md](exceptions.md), and comes before the steps of
+[threads.md](threads.md). The examples use the syntax of [syntax.md](syntax.md). "Today" is the compiler with errors
+that can be caught, https://github.com/coconut2015/levain/pull/52.
 
 ## The rule
 
@@ -40,9 +40,11 @@ What the prover knows already:
 | Exception | invariants are proved or checked at each place where one can leave | a `catch` knows only what cannot have changed |
 | Error | a `catch` knows nothing about what the block can have changed | nothing. An error can come from anywhere |
 | `finally` | has to be right after any part of the block | what it did is forgotten afterwards |
-| Broken objects | `never errors` does not count them | the first part below |
+| Broken objects | `never errors` counts them, see the first part below | nothing |
 
 ## 1. `never errors` counts broken objects
+
+**Built**, but for the sources that come with threads. "Today" is the time before.
 
 ```
 @singleton
@@ -367,7 +369,7 @@ catch (const NoMoneyException exception)
 Each one is a pull request of its own:
 
 0. `isClosed ()` for a broken object. Done
-1. `never errors` counts broken objects
+1. `never errors` counts broken objects. Done, but for threads
 2. `ensures (throws X)`, checked and proved where it is written
 3. What a `catch` knows
 

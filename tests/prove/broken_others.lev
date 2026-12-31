@@ -1,0 +1,130 @@
+import system:Closeable
+import system:Exception
+
+// where else a broken object can come from: a function that others can
+// replace, an exception, and the object that 'close' is for
+class Range
+{
+    int64 low
+    int64 high
+    int64 share
+
+    invariant this.low <= this.high
+
+    void move (const int64 to, const int64 divisor)
+    {
+        this.low = to
+        this.share = 10 / divisor
+        this.high = to
+    }
+
+    const int64 getLow () const
+        never errors
+    {
+        return this.low
+    }
+}
+
+interface Source
+{
+    Range get () const
+        never throws
+        never errors
+}
+
+class Plain : Source
+{
+    const int64 low
+
+    Range get () const
+    {
+        return Range (low: this.low, high: this.low, share: 0)
+    }
+}
+
+class RangeException : Exception
+{
+    const Range range
+}
+
+class Files : Closeable
+{
+    int64 count
+    int64 open
+
+    invariant this.count == this.open
+
+    void add (const int64 divisor)
+    {
+        this.count += 1
+        this.open += 10 / divisor - 9
+    }
+
+    const int64 getCount () const
+        never errors
+    {
+        return this.count
+    }
+
+    const bool isClosed () const
+        never errors
+    {
+        return this.count == 0
+    }
+
+    // it runs after an error too, and 'getCount' needs a whole object then
+    void close ()
+        never errors
+    {
+        const int64 count = this.getCount ()
+        if (count > 0)
+        {
+            this.count = 0
+            this.open = 0
+        }
+        this.count = 0
+        this.open = 0
+    }
+}
+
+class Main
+{
+    static const int64 read (const Source source)
+        never errors
+    {
+        const Range range = source.get ()
+        return range.getLow ()
+    }
+
+    static void fail (const int64 low)
+        never errors
+    {
+        throw RangeException (message: "no", range: Range (low: low, high: low, share: 0))
+    }
+
+    // what it throws is new, so it is whole
+    static const int64 readThrown ()
+        never errors
+    {
+        try
+        {
+            try Main.fail (3)
+        }
+        catch (const RangeException exception)
+        {
+            print (exception.range.getLow ())
+        }
+        return 0
+    }
+
+    static void main ()
+    {
+        Range range = Range (low: 1, high: 2, share: 0)
+        range.move (to: 3, divisor: 5)
+        Files files = Files (count: 0, open: 0)
+        files.add (1)
+        const int64 low = Main.read (Plain (low: 4))
+        const int64 thrown = Main.readThrown ()
+        print (low, thrown, files.getCount ())
+    }
+}

@@ -1,0 +1,2 @@
+broken_inherited.lev:94:15: error: 'Main.one' could stop with an error: line 96, an earlier error in 'Derived.spoil' can have left a 'Derived' broken
+broken_inherited.lev:108:15: error: 'Main.three' could stop with an error: line 120, an earlier error in 'Derived.spoil' can have left a 'Derived' broken

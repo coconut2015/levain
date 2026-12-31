@@ -1,0 +1,122 @@
+import system:Error
+
+// What a singleton contains can be broken too, and be handed on.
+
+class Range
+{
+    int64 low
+    int64 high
+
+    invariant this.low <= this.high
+
+    void move (const int64 to, const int64 divisor)
+    {
+        this.low = to
+        this.high = to + 10 / divisor
+    }
+
+    const int64 getLow () const
+        never errors
+    {
+        return this.low
+    }
+}
+
+@singleton
+class Store
+{
+    Range[] ranges
+
+    void move (const int64 divisor)
+    {
+        for (Range& range in this.ranges)
+        {
+            range.move (to: 1000, divisor: divisor)
+        }
+    }
+
+    Range? getFirst () const
+        never errors
+    {
+        if (this.ranges.length == 0)
+        {
+            return null
+        }
+        return copy (this.ranges[0])
+    }
+
+    static Store& getInstance ()
+    {
+        return Store (ranges: [Range (low: 1, high: 2)])
+    }
+}
+
+class Main
+{
+    // it only hands out a range
+    static Range? find ()
+        never errors
+    {
+        return Store.getInstance ().getFirst ()
+    }
+
+    // this one uses no singleton itself, but gets the range from a function that does
+    static const int64 read ()
+        never errors
+    {
+        const Range? range = Main.find ()
+        return range == null ? 0 : range.getLow ()
+    }
+
+    // here the caller has to have a whole one
+    static const int64 readThis (const Range range)
+        never errors
+    {
+        return range.getLow ()
+    }
+
+    static const int64 readNew ()
+        never errors
+    {
+        const Range range = Range (low: 1, high: 2)
+        return Main.readThis (range)
+    }
+
+    static const int64 readFound ()
+        never errors
+    {
+        const Range? range = Main.find ()
+        return range == null ? 0 : Main.readThis (range)
+    }
+
+    // it has an answer for a broken one too, so its caller does not need a whole one
+    static const int64 readAny (const Range range)
+        never errors
+    {
+        try
+        {
+            return range.getLow ()
+        }
+        catch (const Error)
+        {
+        }
+        return 0
+    }
+
+    static const int64 readAnyFound ()
+        never errors
+    {
+        const Range? range = Main.find ()
+        return range == null ? 0 : Main.readAny (range)
+    }
+
+    static void main ()
+    {
+        Store.getInstance ().move (5)
+        const int64 found = Main.read ()
+        const int64 other = Main.readNew ()
+        const int64 last = Main.readFound ()
+        const int64 any = Main.readAnyFound ()
+        print (found, other, last, any)
+    }
+}

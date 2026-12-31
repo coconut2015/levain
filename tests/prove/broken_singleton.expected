@@ -1,0 +1,2 @@
+broken_singleton.lev:63:15: error: 'Main.refresh' could stop with an error: line 65, an earlier error in 'Part.spoil' can have left a 'Part' broken
+broken_singleton.lev:70:15: error: 'Main.refreshBoth' could stop with an error: line 65, an earlier error in 'Part.spoil' can have left a 'Part' broken

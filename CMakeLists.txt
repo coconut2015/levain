@@ -35,6 +35,7 @@ add_executable (levain
     src/effect_checker.cpp
     src/emitter.cpp
     src/facts.cpp
+    src/broken_objects.cpp
     src/git.cpp
     src/hash.cpp
     src/main.cpp

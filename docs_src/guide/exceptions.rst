@@ -97,10 +97,32 @@ these ways needs the same care as a result that says that something went wrong.
 An error can leave an object in the middle of a change. See :ref:`invariants of a class <class-invariants>`.
 
 ``never errors`` promises that a function has none, and the compiler proves it.
-It is about the code of the function. An object that an earlier error has left in the
-middle of a change, or memory that is used up, can still end it.
+Memory that is used up can still end it. An object that an earlier error has left in the
+middle of a change counts too; see :ref:`below <broken-objects>`.
 The mistakes that the compiler finds are errors too, but they show before the
 program runs, and also have a column.
+
+.. _broken-objects:
+
+What an earlier error has left
+------------------------------
+
+A program that catches errors goes on, and so can a singleton that was in the middle of a change. Then the next call on it
+is an error too. ``never errors`` counts that, and says where the object can be broken:
+
+.. code-block:: text
+
+   part.lev:33:15: error: 'Main.refresh' could stop with an error: line 35, an earlier error in 'Part.spoil' can have
+   left a 'Part' broken
+
+- **An object of a class without invariants is never broken**, nor one whose functions cannot have an error while they
+  change what an invariant is about.
+- **A function can expect that the objects that it gets are whole.** Whoever calls it is asked. So this is about singletons,
+  what is in them, and what other functions take out of them.
+- **A** ``finally`` **and a** ``close ()`` can also meet what the block before was changing.
+
+The best answer is a function that cannot have an error in the middle: a ``requires`` for what it divides by, for example. A
+``catch (const Error)`` around the call works too.
 
 The way to an error
 -------------------

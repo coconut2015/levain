@@ -1,0 +1,130 @@
+import system:ArithmeticError
+import system:Error
+
+// all classes that inherit from each other count as one, since an object of the
+// class below can be behind the name of the one above
+class Base
+{
+    const int64 a
+    const int64 b
+
+    invariant this.a <= this.b
+
+    virtual const int64 getA () const
+        never errors
+        never throws
+    {
+        return this.a
+    }
+}
+
+class Derived : Base
+{
+    int64 c
+    int64 d
+
+    invariant this.c <= this.d
+
+    void spoil (const int64 by)
+    {
+        this.c = 10
+        this.d = 10 + 10 / by
+    }
+
+    override const int64 getA () const
+    {
+        return this.a + 0
+    }
+}
+
+class Tree
+{
+    Derived[] parts
+
+    // it needs the parts whole, so its caller has to know
+    const int64 sum () const
+        never errors
+    {
+        for (const Derived part in this.parts)
+        {
+            const int64 a = part.getA ()
+            if (a > 5)
+            {
+                return a
+            }
+        }
+        return 0
+    }
+}
+
+@singleton
+class Store
+{
+    Tree tree
+
+    void spoil (const int64 by)
+    {
+        for (Derived& part in this.tree.parts)
+        {
+            part.spoil (by)
+        }
+    }
+
+    const int64 sum () const
+        never errors
+    {
+        return this.tree.sum ()
+    }
+
+    static Store& getInstance ()
+    {
+        return Store (tree: Tree (parts: [Derived (a: 1, b: 2, c: 3, d: 4)]))
+    }
+}
+
+class Main
+{
+    static const int64 byBase (const Base base)
+        never errors
+    {
+        return base.getA ()
+    }
+
+    static const int64 one ()
+        never errors
+    {
+        return Store.getInstance ().sum ()
+    }
+
+    static const int64 two ()
+        never errors
+    {
+        const Derived part = Derived (a: 1, b: 2, c: 3, d: 4)
+        return Main.byBase (part)
+    }
+
+    // after the 'catch', the singleton can be broken
+    static const int64 three (const int64 by)
+        never errors
+    {
+        try
+        {
+            Store.getInstance ().spoil (by)
+        }
+        catch (const ArithmeticError)
+        {
+        }
+        catch (const Error)
+        {
+        }
+        return Store.getInstance ().sum ()
+    }
+
+    static void main ()
+    {
+        const int64 a = Main.one ()
+        const int64 b = Main.two ()
+        const int64 c = Main.three (0)
+        print (a, b, c)
+    }
+}
