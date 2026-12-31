@@ -49,12 +49,13 @@ add_executable (levain
     src/borrow_finder.cpp
     src/style.cpp
     src/system.cpp
+    src/transaction_checker.cpp
     src/type_checker.cpp)
 target_link_libraries (levain PRIVATE cookmem::cookmem)
 
 # what is a part of Levain, but written in it, is built into the compiler
 set (SYSTEM_SOURCES "")
-foreach (name ArithmeticError Arrays BrokenObjectError Characters CheckError Closeable ContractError Error Exception IndexError Iterable Iterator MutableIterable MutableIterator OutOfMemoryError)
+foreach (name ArithmeticError Arrays BrokenObjectError Characters CheckError Closeable ContractError Error Exception IndexError Iterable Iterator MutableIterable MutableIterator OutOfMemoryError Transaction)
     file (READ library/system/src/${name}.lev source)
     string (APPEND SYSTEM_SOURCES "        {\"${name}\", R\"levain(${source})levain\"},\n")
     set_property (DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS

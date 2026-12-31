@@ -1,0 +1,10 @@
+import system:Transaction
+
+class Main
+{
+    const Transaction? kept
+
+    static void main ()
+    {
+    }
+}

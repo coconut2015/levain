@@ -1,0 +1,43 @@
+import system:Transaction
+
+class Main
+{
+    /// Nothing goes on to the caller, so this can promise it.
+    static const bool startsWithOne (const int64[] values)
+        never throws
+        never errors
+    {
+        const int64 first
+        const Transaction t
+        transaction (t)
+        {
+            const int64 found = values[0]
+            const String text = String.concat ("a", "b")
+        }
+        complete
+        {
+            first = found
+        }
+        return t.isSuccessful () and first == 1
+    }
+
+    /// What comes after the block still counts.
+    static const int64 getFirst (const int64[] values)
+        never errors
+    {
+        const Transaction t
+        transaction (t)
+        {
+            const int64 found = values[0]
+        }
+        complete
+        {
+        }
+        return t.isSuccessful () ? 1 : values[1]
+    }
+
+    static void main ()
+    {
+        print (Main.startsWithOne ([]), Main.startsWithOne ([1]), Main.getFirst ([1]))
+    }
+}

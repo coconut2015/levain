@@ -1,0 +1,137 @@
+import system:Exception
+import system:Transaction
+
+class Config
+{
+    const String name
+}
+
+class Main
+{
+    static void before ()
+    {
+        const Config config
+        const Transaction t
+        print (t.isSuccessful ())
+        print (config.name)
+        transaction (t)
+        {
+            const Config made = Config (name: "a")
+        }
+        complete
+        {
+            config = promote (made)
+        }
+        print (config.name)
+        if (not t.isSuccessful ())
+        {
+            print (config.name)
+        }
+        if (not t.isSuccessful ())
+        {
+            return
+        }
+        print (config.name)
+    }
+
+    static void again ()
+    {
+        const int64 size
+        const Transaction t
+        const Transaction other
+        for (int64 i = 0; i < 2; i++)
+        {
+            transaction (t)
+            {
+                const int64 one = 1
+            }
+            complete
+            {
+            }
+        }
+        transaction (other)
+        {
+            const int64 one = 1
+        }
+        complete
+        {
+            size = one
+        }
+        transaction (other)
+        {
+            const int64 one = 1
+        }
+        complete
+        {
+        }
+        const Transaction last
+        transaction (last)
+        {
+            const int64 one = 1
+        }
+        complete
+        {
+            size = one
+        }
+    }
+
+    static void declared ()
+    {
+        Transaction changed
+        const Config? missing
+        int64 unset
+        const Transaction made = Transaction (exception: null, error: null)
+        const int64 number = 1
+        transaction (number)
+        {
+        }
+        complete
+        {
+        }
+        transaction (nothing)
+        {
+        }
+        complete
+        {
+        }
+        print (unset)
+    }
+
+    static void fields ()
+    {
+        const Transaction t
+        transaction (t)
+        {
+            check (1 == 2)
+        }
+        complete
+        {
+        }
+        print (t.error.message)
+        const Transaction other = t
+        if (t.exception != null)
+        {
+            throw t.exception
+        }
+    }
+
+    static void inFinally ()
+    {
+        const Transaction t
+        try
+        {
+            print ("before")
+            transaction (t)
+            {
+                check (1 == 2)
+            }
+            complete
+            {
+            }
+        }
+        finally
+        {
+            print (t.isSuccessful ())
+        }
+    }
+}

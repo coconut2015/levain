@@ -1689,6 +1689,14 @@ namespace levain
                     line ("(void)v_" + symbol->name + ";");
                     return;
                 }
+                if (isLater (symbol))
+                {
+                    std::string type = typeOf (symbol->type);
+                    line ("lv::Later<" + type + "> later_" + symbol->name + ";");
+                    line (type + "& v_" + symbol->name + " = later_" + symbol->name + ".value;");
+                    line ("(void)v_" + symbol->name + ";");
+                    return;
+                }
                 bool isReference = isReferenceInCpp (node);
                 line (
                     (symbol->isMutable || symbol->isHandedOver || symbol->isOwner ? "" : "const ") +
@@ -1697,12 +1705,36 @@ namespace levain
                     value (node->lastChild, symbol->type) + ";");
             }
 
+            /** What a 'transaction' sets: a value that it has made, or the variable that gets it.
+             */
+            void
+            emitCompletion (const Node* node)
+            {
+                const Symbol* symbol = node->firstChild->symbol;
+                const Node* source = node->lastChild;
+                bool isMade = source->kind == NodeKind::Name && source->symbol->node->isAdded &&
+                              isLater (source->symbol);
+                std::string text = isMade ? "std::move (v_" + source->symbol->name + ")"
+                                          : value (source, symbol->type);
+                if (symbol->node->isAdded)
+                {
+                    emitReach (node, CoveragePoint::Statement); // a line of 'complete'
+                }
+                line (isLater (symbol) ? "later_" + symbol->name + ".set (" + text + ");"
+                                       : "v_" + symbol->name + " = " + text + ";");
+            }
+
             void
             emitAssign (const Node* node)
             {
                 const Node* target = node->firstChild;
                 const Node* source = node->lastChild;
                 std::string_view op = node->lexeme.text;
+                if (node->isAdded)
+                {
+                    emitCompletion (node);
+                    return;
+                }
                 // the value first, and the place only once
                 open ();
                 std::string name = unique ("value");
@@ -1731,6 +1763,11 @@ namespace levain
             {
                 const Node* body = node->firstChild->next;
                 line ("if (" + value (node->firstChild) + ")");
+                if (node->isAdded)
+                {
+                    emitBlock (body->firstChild);
+                    return;
+                }
                 emitBranch (node, CoveragePoint::True, body->firstChild);
                 if (body->next == nullptr)
                 {
@@ -2090,7 +2127,10 @@ namespace levain
                                            : " v_" + handler->symbol->name;
                     line ("catch (const S_" + getId (exception->symbol->name) + "&" + name + ")");
                     open ();
-                    emitReach (handler, CoveragePoint::Statement);
+                    if (!handler->isAdded)
+                    {
+                        emitReach (handler, CoveragePoint::Statement);
+                    }
                     emitStatements (exception->next->firstChild);
                     close ();
                 }
@@ -2118,7 +2158,10 @@ namespace levain
                           ", " + error + ");");
                     line ("(void)" + name + ";");
                 }
-                emitReach (handler, CoveragePoint::Statement);
+                if (!handler->isAdded)
+                {
+                    emitReach (handler, CoveragePoint::Statement);
+                }
                 emitStatements (handler->lastChild->firstChild);
                 close ();
             }
@@ -2375,7 +2418,7 @@ namespace levain
                     case NodeKind::Array:
                         return array (node);
                     case NodeKind::Member:
-                        return member (node);
+                        return node->present ? "(*" + member (node) + ")" : member (node);
                     case NodeKind::Index:
                         return index (node);
                     case NodeKind::Unary:

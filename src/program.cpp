@@ -1159,6 +1159,21 @@ namespace levain
     }
 
     bool
+    isTransactionType (const Type* type)
+    {
+        return type != nullptr && type->is (TypeKind::Class) &&
+               type->symbol->name == std::string (SYSTEM_MODULE) + ":" + TRANSACTION_NAME;
+    }
+
+    bool
+    isLater (const Symbol* symbol)
+    {
+        return symbol->kind == SymbolKind::Variable && symbol->node != nullptr &&
+               symbol->node->kind == NodeKind::Let &&
+               symbol->node->lastChild->kind == NodeKind::Unset;
+    }
+
+    bool
     hasOrigin (const Symbol* symbol)
     {
         return isAnyException (symbol) || (symbol->isError && symbol->base == nullptr);

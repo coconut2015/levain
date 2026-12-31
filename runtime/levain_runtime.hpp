@@ -516,6 +516,42 @@ namespace lv
         Context& m_context;
     };
 
+    /**
+     * The place of a variable that gets its value later, and only once. Before that there is no
+     * object, so nothing is freed.
+     */
+    template <class T> class Later
+    {
+    public:
+        Later () {}
+
+        Later (const Later&) = delete;
+        Later& operator= (const Later&) = delete;
+
+        ~Later ()
+        {
+            if (m_isSet)
+            {
+                value.~T ();
+            }
+        }
+
+        void
+        set (T other)
+        {
+            new (&value) T (std::move (other));
+            m_isSet = true;
+        }
+
+        union
+        {
+            T value;
+        };
+
+    private:
+        bool m_isSet = false;
+    };
+
     /** What stands in front of each text and array in memory. */
     struct Header
     {

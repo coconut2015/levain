@@ -1,0 +1,11 @@
+true bc
+true 2
+system:OutOfMemoryError the context reached its limit
+20000 1 7
+true 1 changed 2 mn
+block
+0
+2
+in finally
+2
+exit code 0

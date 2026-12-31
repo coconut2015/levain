@@ -80,6 +80,8 @@ namespace levain
             WHILE [[cookcc::token_name ("'while'")]],
             IN [[cookcc::token_name ("'in'")]],
             TRY [[cookcc::token_name ("'try'")]],
+            TRANSACTION [[cookcc::token_name ("'transaction'")]],
+            COMPLETE [[cookcc::token_name ("'complete'")]],
             CATCH [[cookcc::token_name ("'catch'")]],
             FINALLY [[cookcc::token_name ("'finally'")]],
             REQUIRES [[cookcc::token_name ("'requires'")]],
@@ -232,6 +234,8 @@ namespace levain
         [[cookcc::lex ("while", token = WHILE, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("in", token = IN, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("try", token = TRY, state = "INITIAL,NESTED")]]
+        [[cookcc::lex ("transaction", token = TRANSACTION, state = "INITIAL,NESTED")]]
+        [[cookcc::lex ("complete", token = COMPLETE, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("catch", token = CATCH, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("finally", token = FINALLY, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("requires", token = REQUIRES, state = "INITIAL,NESTED")]]
@@ -1484,6 +1488,23 @@ namespace levain
             return result;
         }
 
+        // a 'transaction' gives it a value
+        [[cookcc::rule (statement, "type NAME NEWLINE", args = (1, 2))]]
+        Node*
+        laterVariable (Node* type, Lexeme name)
+        {
+            return node (NodeKind::Let, name, {type, node (NodeKind::Unset, name)});
+        }
+
+        [[cookcc::rule (statement, "CONST type NAME NEWLINE", args = (2, 3))]]
+        Node*
+        laterConstVariable (Node* type, Lexeme name)
+        {
+            Node* result = laterVariable (type, name);
+            result->isConst = true;
+            return result;
+        }
+
         [[cookcc::rule (assign, "ASSIGN")]]
         [[cookcc::rule (assign, "ADD_ASSIGN")]]
         [[cookcc::rule (assign, "SUB_ASSIGN")]]
@@ -1770,6 +1791,16 @@ namespace levain
         instruction (Node* list, Lexeme line)
         {
             return add (list, node (NodeKind::Instruction, line));
+        }
+
+        [[cookcc::rule (statement, "TRANSACTION '(' NAME ')' NEWLINE block NEWLINE COMPLETE "
+                                   "NEWLINE block NEWLINE",
+                        args = (1, 3, 6, 10))]]
+        Node*
+        transaction (Lexeme word, Lexeme name, Node* body, Node* complete)
+        {
+            return node (NodeKind::Transaction, at (word),
+                         {node (NodeKind::Name, name), body, complete});
         }
 
         [[cookcc::rule (statement, "TRY NEWLINE block NEWLINE catches opt_finally",

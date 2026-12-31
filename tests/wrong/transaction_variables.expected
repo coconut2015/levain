@@ -1,0 +1,17 @@
+transaction_variables.lev:15:16: error: 't' has no value here, since its 'transaction' has not ended for certain
+transaction_variables.lev:16:16: error: 'config' has no value yet; only the 'complete' part of a 'transaction' gives it one
+transaction_variables.lev:25:16: error: 'config' only has a value where 't.isSuccessful ()' is known to hold
+transaction_variables.lev:28:20: error: 'config' only has a value where 't.isSuccessful ()' is known to hold
+transaction_variables.lev:44:26: error: each round of the loop would set 't', so declare it in the loop
+transaction_variables.lev:60:22: error: another 'transaction' sets 'other' already, and it can only get a value once
+transaction_variables.lev:74:13: error: another 'transaction' sets 'size' already, and it can only get a value once
+transaction_variables.lev:80:21: error: nobody can change a 'Transaction', so write 'const'
+transaction_variables.lev:81:23: error: a variable that can be null gets a value from the start, such as '= null'
+transaction_variables.lev:83:34: error: only a 'transaction' block makes a 'Transaction'; declare it without a value
+transaction_variables.lev:85:22: error: a 'transaction' needs a variable that is declared without a value, as in 'const Transaction loading'
+transaction_variables.lev:91:22: error: there is nothing named 'nothing'; declare it before the block, as in 'const Transaction nothing'
+transaction_variables.lev:97:16: error: 'unset' has no value yet; only the 'complete' part of a 'transaction' gives it one
+transaction_variables.lev:110:18: error: this may be null; check that it is not before using '.message'
+transaction_variables.lev:111:35: error: a 'Transaction' belongs to its block, so it is only read and given to functions as a 'const' argument
+transaction_variables.lev:114:21: error: only a new exception can be thrown, or the one that the innermost 'catch' around this has caught
+transaction_variables.lev:134:20: error: 't' has no value here, since its 'transaction' has not ended for certain

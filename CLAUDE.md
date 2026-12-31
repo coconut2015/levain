@@ -18,6 +18,7 @@ is now. This file has what they do not: the rules for changes, and where the lan
 | `src/effect_checker.cpp` | Which exceptions a function can throw, `throws only`, `never` |
 | `src/facts.cpp` | What callers know about a function besides its contract. Nothing after it looks into the body of a called function. |
 | `src/broken_objects.cpp` | Which objects an earlier error can have left broken, and who can meet one, for `never errors` |
+| `src/transaction_checker.cpp` | The first part of a `transaction` changes nothing from outside, also in what it calls |
 | `src/reference_checker.cpp` | Nothing changes or goes away while another name still refers to it |
 | `src/borrow_finder.cpp` | Which names for texts do not have to count them. `findCounted` in `src/facts.cpp` needs that |
 | `src/prover.cpp` | Turns checks into questions for Z3, a script for each class |
@@ -87,7 +88,12 @@ is now. This file has what they do not: the rules for changes, and where the lan
   before a `finally`. A new way to get an object, such as a queue, has to be a source there.
 - **A block that catches errors changes nothing from outside** but singletons (`requireInside`), since an error can stop it
   halfway. So what held before the block still holds after it. How much memory is left decides about some errors, so the
-  result of such a function depends on more than its arguments.
+  result of such a function depends on more than its arguments. A `transaction` in the block is the exception: it can set variables
+  from outside and give arrays more room, so the prover forgets these in the `catch`.
+- **A `transaction` is a `try` around an `@context` block that nobody wrote** (`checkTransaction`), so nothing but
+  `src/transaction_checker.cpp` knows it. The block ends with the values for `complete`, which go to hidden variables around the
+  `try`. An `if (t.isSuccessful ())` after it moves them, which cannot fail. A variable without a value (`isLater`) is an
+  `lv::Later` in C++, and can only be used where it is in `m_present`.
 - **Each check knows its kind of error**: in C++ as the class that it throws (`lv::IndexError`), and in the prover with
   `getKind`, for `never errors` after a `catch` for one kind. Both have to say the same. A new check needs one of them.
   Only code in `system` can name one, at a `requires` or a `check` (`Node::error`). `levain_for_tests` is the compiler with

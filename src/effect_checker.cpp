@@ -1053,7 +1053,8 @@ namespace levain
                     }
                     const Node* exception = child->firstChild;
                     if (!catchesErrors (child) && !canThrow (exceptions, exception->symbol) &&
-                        node->instance == nullptr) // it can be there for other types
+                        node->instance == nullptr && // it can be there for other types
+                        !child->isAdded)
                     {
                         report (exception, canThrow (all, exception->symbol)
                                                ? "each exception that '" + exception->symbol->name +

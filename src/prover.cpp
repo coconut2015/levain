@@ -2366,7 +2366,15 @@ namespace levain
                     case NodeKind::Array:
                         return evaluateArray (node);
                     case NodeKind::Member:
-                        return evaluateMember (node);
+                    {
+                        std::string term = evaluateMember (node);
+                        if (node->present)
+                        {
+                            term = "(val " + term + ")";
+                            addTypeFacts (term, node->type);
+                        }
+                        return term;
+                    }
                     case NodeKind::Index:
                     {
                         std::string slice = evaluate (node->firstChild);
