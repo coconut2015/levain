@@ -1,2 +1,2 @@
-broken_inside.lev:63:15: error: 'Main.read' could stop with an error: line 66, an earlier error in 'Range.move' can have left a 'Range' broken
-broken_inside.lev:84:15: error: 'Main.readFound' could stop with an error: line 87, an earlier error in 'Range.move' can have left a 'Range' broken
+broken_inside.lev:65:15: error: 'Main.read' could stop with an error: line 68, an earlier error in 'Range.move' can have left a 'Range' broken
+broken_inside.lev:86:15: error: 'Main.readFound' could stop with an error: line 89, an earlier error in 'Range.move' can have left a 'Range' broken

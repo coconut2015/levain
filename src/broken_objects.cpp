@@ -75,29 +75,54 @@ namespace levain
             return functions;
         }
 
-        /** Calls something for each function that a piece of code runs itself. */
+        /** Whether the block of a 'try' keeps it to itself that an object is broken. */
+        bool
+        keepsBroken (const Node* statement)
+        {
+            const Node* part = keepsErrors (statement) ? statement->firstChild : nullptr;
+            for (; part != nullptr; part = part->next)
+            {
+                if (catchesErrors (part) &&
+                    (getErrorKinds (part->firstChild->symbol) & BROKEN_OBJECT_ERROR) != 0)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /**
+         * Calls something for each function that a piece of code runs itself, or only for those
+         * whose errors about broken objects get out of it.
+         */
         template <class Visitor>
         void
-        visitCalled (const Node* code, const Visitor& visitor)
+        visitCalled (const Node* code, bool isOnlyUncaught, const Visitor& visitor)
         {
             for (const Symbol* called : getAllCalled (code))
             {
                 visitor (called);
             }
-            for (const Node* child = code->firstChild; child != nullptr; child = child->next)
+            const Node* child = code->firstChild;
+            if (isOnlyUncaught && keepsBroken (code))
             {
-                visitCalled (child, visitor);
+                child = child->next; // after the block
+            }
+            for (; child != nullptr; child = child->next)
+            {
+                visitCalled (child, isOnlyUncaught, visitor);
             }
         }
 
         template <class Visitor>
         void
-        visitCalled (const Symbol* function, const Visitor& visitor)
+        visitCalled (const Symbol* function, bool isOnlyUncaught, const Visitor& visitor)
         {
-            visitCalled (function->node, visitor);
+            visitCalled (function->node, isOnlyUncaught, visitor);
             for (const Node* contract : getContracts (function))
             {
-                visitCalled (contract, visitor); // also of the functions that this one replaces
+                // also of the functions that this one replaces
+                visitCalled (contract, isOnlyUncaught, visitor);
             }
             if (canBreakInvariant (function))
             {
@@ -170,7 +195,7 @@ namespace levain
                     continue;
                 }
                 const Classes& known = expected[function];
-                visitCalled (function,
+                visitCalled (function, true,
                              [&] (const Symbol* called)
                              {
                                  for (const Symbol* symbol : Classes (called->facts.needed))
@@ -311,7 +336,7 @@ namespace levain
                 }
             }
         }
-        visitCalled (function, [&] (const Symbol* called)
+        visitCalled (function, false, [&] (const Symbol* called)
                      { add (called->facts.handsOutBroken, sources); });
         return sources;
     }
@@ -451,7 +476,7 @@ namespace levain
             {
                 for (const auto& [variable, change] : *changes)
                 {
-                    if (variable->isParameter)
+                    if (variable->maker == nullptr)
                     {
                         addContained (variable->type, out);
                     }

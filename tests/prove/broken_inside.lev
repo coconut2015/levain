@@ -1,3 +1,5 @@
+import system:Error
+
 // What a singleton contains can be broken too, and be handed on.
 
 class Range
@@ -87,12 +89,34 @@ class Main
         return range == null ? 0 : Main.readThis (range)
     }
 
+    // it has an answer for a broken one too, so its caller does not need a whole one
+    static const int64 readAny (const Range range)
+        never errors
+    {
+        try
+        {
+            return range.getLow ()
+        }
+        catch (const Error)
+        {
+        }
+        return 0
+    }
+
+    static const int64 readAnyFound ()
+        never errors
+    {
+        const Range? range = Main.find ()
+        return range == null ? 0 : Main.readAny (range)
+    }
+
     static void main ()
     {
         Store.getInstance ().move (5)
         const int64 found = Main.read ()
         const int64 other = Main.readNew ()
         const int64 last = Main.readFound ()
-        print (found, other, last)
+        const int64 any = Main.readAnyFound ()
+        print (found, other, last, any)
     }
 }

@@ -47,5 +47,4 @@ Main.main
     allocates memory
     prints
     depends on more than its arguments
-    can hand out a broken Range
     can stop with an error: line 85, an earlier error in 'Range.move' can have left a 'Range' broken
