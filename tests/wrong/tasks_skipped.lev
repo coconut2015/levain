@@ -1,9 +1,14 @@
+import system:Exception
 import system:Task
 
 // each way through the code that leaves out a 'get ()' leaves the task running
 class Item
 {
     int64 value
+}
+
+class SkippedException : Exception
+{
 }
 
 class Main
@@ -226,6 +231,57 @@ class Main
         }
     }
 
+    static void caughtInRound ()
+    {
+        Item item = Item (value: 0)
+        tasks
+        {
+            for (int64 i = 0; i < 2; i++)
+            {
+                print (item.value)
+                try
+                {
+                    const Task<void> task = start Main.change (&item)
+                    Main.fail (i)
+                    task.get ()
+                }
+                catch (const SkippedException)
+                {
+                    print ("skipped")
+                }
+            }
+        }
+    }
+
+    static void fail (const int64 number)
+    {
+        if (number == 0)
+        {
+            throw SkippedException ("skipped")
+        }
+    }
+
+    static void nextOuterRound (const int64 number)
+    {
+        Item item = Item (value: 0)
+        tasks
+        {
+            for (int64 i = 0; i < 2; i++)
+            {
+                print (item.value)
+                for (int64 j = 0; j < 2; j++)
+                {
+                    const Task<void> task = start Main.change (&item)
+                    if (number == j)
+                    {
+                        break
+                    }
+                    task.get ()
+                }
+            }
+        }
+    }
+
     static const int64 beforeFinally (const bool isShort)
     {
         const Item item = Item (value: 0)
@@ -293,6 +349,8 @@ class Main
         Main.breaksInBoth (0)
         Main.afterReturn (0)
         print (Main.beforeFinally (true))
+        Main.caughtInRound ()
+        Main.nextOuterRound (0)
         print (Main.beforeReturn (2))
         Main.twiceInSwitch (1)
     }

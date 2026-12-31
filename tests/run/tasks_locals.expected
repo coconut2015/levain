@@ -11,6 +11,12 @@ way 2
 7
 finally
 20000
+0 20000
+2 100000
+3 100000
+this does not hold: check (count < 0)
+    left:  4
+    right: 0
 2000000
 1
 7

@@ -1,3 +1,4 @@
+import system:Error
 import system:Exception
 import system:Task
 
@@ -213,6 +214,45 @@ class Main
         }
     }
 
+    /// Nothing leaves a round between its start and its 'get ()', so no task meets the next one.
+    static void inRounds (const int64 count)
+    {
+        try
+        {
+            Item item = Item (value: 0, numbers: [1])
+            tasks
+            {
+                for (int64 i = 0; i < count; i++)
+                {
+                    if (i == 1)
+                    {
+                        continue
+                    }
+                    const Task<void> task = start Main.change (&item)
+                    for (int64 j = 0; j < 3; j++)
+                    {
+                        if (j == 1)
+                        {
+                            continue
+                        }
+                    }
+                    task.get ()
+                    print (i, item.value)
+                    if (i == 2)
+                    {
+                        continue
+                    }
+                    item.value = i
+                }
+            }
+            check (count < 0)
+        }
+        catch (const Error error)
+        {
+            print (error.getMessage ())
+        }
+    }
+
     static void main ()
     {
         for (int64 way = 0; way < 3; way++)
@@ -232,6 +272,7 @@ class Main
         Main.inBranches (false)
         Main.handedOn ()
         Main.afterBlocks ()
+        Main.inRounds (4)
         Main.manyRounds ()
         for (int64 way = 0; way < 4; way++)
         {

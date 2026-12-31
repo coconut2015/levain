@@ -147,6 +147,15 @@ namespace levain
                 int end; // of its block, or 0 as long as this is in it
             };
 
+            /** A 'break' or a 'continue'. */
+            struct Jump
+            {
+                int position;
+                std::size_t loops; // how many are around it
+                std::size_t loop;  // the innermost one
+                bool isLeft;       // it is over then
+            };
+
             /** A 'tasks' block around a piece of code. */
             struct Group
             {
@@ -162,7 +171,7 @@ namespace levain
             std::vector<std::size_t> m_openRegions;
             std::vector<Task> m_tasks;
             std::vector<Group> m_groups;
-            std::vector<const Node*> m_loopNodes; // those that are open
+            std::vector<Jump> m_jumps;
             std::set<std::tuple<const SyntaxTree*, int, int>> m_reported;
             std::vector<Event> m_events;
             std::vector<Loop> m_loops;
@@ -413,6 +422,10 @@ namespace levain
                         visitChildren (node);
                         addTask (node, nullptr);
                         break;
+                    case NodeKind::Break:
+                    case NodeKind::Continue:
+                        addJump (node);
+                        break;
                     case NodeKind::Get:
                         visitGet (node);
                         break;
@@ -441,11 +454,11 @@ namespace levain
                     {
                         const Node* start = node->firstChild->next;
                         visit (start);
-                        visitLoop (node, start->next);
+                        visitLoop (start->next);
                         break;
                     }
                     case NodeKind::While:
-                        visitLoop (node, node->firstChild->next);
+                        visitLoop (node->firstChild->next);
                         break;
                     default:
                         visitChildren (node);
@@ -513,20 +526,17 @@ namespace levain
                 return false;
             }
 
-            /** Whether the next round of a loop can begin although this one has left out something.
-             */
+            /** Whether something in a piece of code can leave out the rest of it. */
             static bool
-            canSkip (const Node* node, bool isInner)
+            hasJump (const Node* node)
             {
-                if (node->kind == NodeKind::Continue || (node->kind == NodeKind::Break && isInner))
+                if (node->kind == NodeKind::Continue || node->kind == NodeKind::Break)
                 {
                     return true;
                 }
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
-                    bool isLeft = child->kind == NodeKind::For || child->kind == NodeKind::While ||
-                                  child->kind == NodeKind::Count || child->kind == NodeKind::Switch;
-                    if (canSkip (child, isInner || isLeft))
+                    if (hasJump (child))
                     {
                         return true;
                     }
@@ -534,12 +544,43 @@ namespace levain
                 return false;
             }
 
+            /** Notes a 'break' or a 'continue', and the loop that it is for. */
             void
-            visitLoop (const Node* loop, const Node* first)
+            addJump (const Node* node)
+            {
+                const bool isForSwitch = node->kind == NodeKind::Break &&
+                                         !m_openSwitches.empty () &&
+                                         m_openSwitches.back () == m_openLoops.size ();
+                if (!m_openLoops.empty ())
+                {
+                    m_jumps.push_back (Jump{++m_position, m_openLoops.size (), m_openLoops.back (),
+                                            node->kind == NodeKind::Break && !isForSwitch});
+                }
+            }
+
+            /**
+             * Whether the next round of the outermost loop can begin although a task has not come
+             * to one of its ends, since a jump goes around that.
+             */
+            bool
+            canSkip (const Task& task, const End& end) const
+            {
+                return std::any_of (m_jumps.begin (), m_jumps.end (),
+                                    [&] (const Jump& jump)
+                                    {
+                                        // one for a loop between both comes back before the end
+                                        return jump.position > task.position &&
+                                               jump.position < end.position &&
+                                               jump.loops <= task.loops &&
+                                               !(jump.isLeft && jump.loop == task.loop);
+                                    });
+            }
+
+            void
+            visitLoop (const Node* first)
             {
                 std::size_t number = m_loops.size ();
                 std::size_t region = openRegion ();
-                m_loopNodes.push_back (loop);
                 m_openLoops.push_back (number);
                 m_loops.push_back (Loop{++m_position, 0});
                 for (const Node* node = first; node != nullptr; node = node->next)
@@ -548,7 +589,6 @@ namespace levain
                 }
                 m_loops[number].end = ++m_position;
                 m_openLoops.pop_back ();
-                m_loopNodes.pop_back ();
                 closeRegion (region);
             }
 
@@ -597,10 +637,13 @@ namespace levain
                 }
                 const std::size_t outer = m_groups.back ().loops;
                 bool isInLoop = m_openLoops.size () > outer;
-                bool isRepeated = isInLoop && canSkip (m_loopNodes[outer], false);
+                const int round = isInLoop ? m_loops[m_openLoops[outer]].begin : 0;
+                bool isRepeated = false;
                 for (std::size_t region : m_openRegions)
                 {
-                    isRepeated = isRepeated || m_regions[region].isCaught;
+                    // what is caught outside of the loop ends the loop, and waits for the tasks
+                    isRepeated = isRepeated ||
+                                 (m_regions[region].isCaught && m_regions[region].begin > round);
                 }
                 m_tasks.push_back (Task{symbol,
                                         references,
@@ -608,7 +651,7 @@ namespace levain
                                         m_branches,
                                         m_openRegions,
                                         m_openLoops.size (),
-                                        isInLoop ? m_loops[m_openLoops[outer]].begin : 0,
+                                        round,
                                         isInLoop ? m_openLoops[outer] : 0,
                                         m_groups.back ().tries,
                                         isRepeated,
@@ -681,7 +724,7 @@ namespace levain
             endWith (const Node* part, int position)
             {
                 const Node* last = part->lastChild;
-                if (last == nullptr || last->kind != NodeKind::Return || canSkip (part, true))
+                if (last == nullptr || last->kind != NodeKind::Return || hasJump (part))
                 {
                     return;
                 }
@@ -768,13 +811,14 @@ namespace levain
                     // it can be the one of the round before
                     return task.round != 0 && event.position >= task.round &&
                            event.position <= m_loops[task.loop].end &&
-                           (task.isRepeated || std::none_of (task.ends.begin (), task.ends.end (),
-                                                             [&] (const End& end)
-                                                             {
-                                                                 return startsWith (task.branches,
-                                                                                    end.branches) &&
-                                                                        end.regions == task.regions;
-                                                             }));
+                           (task.isRepeated ||
+                            std::none_of (task.ends.begin (), task.ends.end (),
+                                          [&] (const End& end)
+                                          {
+                                              return startsWith (task.branches, end.branches) &&
+                                                     end.regions == task.regions &&
+                                                     !canSkip (task, end);
+                                          }));
                 }
                 for (const End& end : task.ends)
                 {
@@ -967,7 +1011,7 @@ namespace levain
                                         getRoot (values) != nullptr ? referTo (values, canChange)
                                                                     : findReferences (values),
                                         ++m_position, 0});
-                visitLoop (node, values->next);
+                visitLoop (values->next);
                 m_names[number].end = m_position;
             }
 
