@@ -1,0 +1,125 @@
+import system:Closeable
+import system:Transaction
+
+/// Says when it is closed. The name is in the memory of whoever makes it.
+class File : Closeable
+{
+    const String name
+    bool isDone
+    const bool isBad
+
+    static File open (const String name, const bool isBad)
+    {
+        print ("open", name)
+        return File (name: String.concat ("file ", name), isDone: false, isBad: isBad)
+    }
+
+    const bool isClosed () const
+    {
+        return this.isDone
+    }
+
+    void close ()
+    {
+        if (this.isDone)
+        {
+            print ("closed twice", this.name)
+        }
+        this.isDone = true
+        print ("close", this.name)
+        check (not this.isBad)
+    }
+}
+
+class Main
+{
+    static void openBoth (const bool isWrong, const bool isBad)
+    {
+        print ("---", isWrong, isBad)
+        const File first
+        const File second
+        const Transaction opening
+        transaction (opening)
+        {
+            const File a = File.open ("a", isBad: false)
+            const File log = File.open ("log", isBad: isBad)
+            const File b = File.open ("b", isBad: false)
+            check (not isWrong)
+        }
+        complete
+        {
+            second = promote (b)
+            first = promote (a)
+        }
+        if (opening.isSuccessful ())
+        {
+            print ("use", first.name, second.name, first.isDone)
+        }
+        else if (opening.error != null)
+        {
+            print (opening.error.message)
+        }
+    }
+
+    /// The caller gets it, and closes it.
+    static File openOne ()
+    {
+        const File file
+        const Transaction opening
+        transaction (opening)
+        {
+            const File opened = File.open ("one", isBad: false)
+        }
+        complete
+        {
+            file = promote (opened)
+        }
+        if (not opening.isSuccessful ())
+        {
+            return File.open ("another", isBad: false)
+        }
+        return file
+    }
+
+    static void nested (const bool isWrong)
+    {
+        print ("--- nested", isWrong)
+        const File file
+        const Transaction outer
+        transaction (outer)
+        {
+            const File between
+            const Transaction inner
+            transaction (inner)
+            {
+                const File opened = File.open ("inner", isBad: false)
+            }
+            complete
+            {
+                between = promote (opened)
+            }
+            check (inner.isSuccessful ())
+            check (not isWrong)
+            if (not inner.isSuccessful ())
+            {
+                check (1 == 2)
+            }
+        }
+        complete
+        {
+        }
+        print (outer.isSuccessful ())
+    }
+
+    static void main ()
+    {
+        Main.openBoth (isWrong: false, isBad: false)
+        Main.openBoth (isWrong: true, isBad: false)
+        Main.openBoth (isWrong: false, isBad: true)
+        Main.openBoth (isWrong: true, isBad: true)
+        const File one = Main.openOne ()
+        print ("have", one.name)
+        Main.nested (false)
+        Main.nested (true)
+    }
+}

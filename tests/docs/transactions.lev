@@ -1,3 +1,4 @@
+import system:Closeable
 import system:Exception
 import system:Transaction
 
@@ -66,8 +67,51 @@ class Shop
 }
 // [idea end]
 
+class File : Closeable
+{
+    const String name
+    bool isDone
+
+    static File open (const String name)
+    {
+        return File (name: copy (name), isDone: false)
+    }
+
+    const bool isClosed () const
+    {
+        return this.isDone
+    }
+
+    void close ()
+    {
+        this.isDone = true
+        print ("close", this.name)
+    }
+}
+
 class Main
 {
+    // [closing]
+    static void copyAll (const String[] names)
+    {
+        const File file
+        const Transaction opening
+        transaction (opening)
+        {
+            const File list = File.open ("list")
+            const File opened = File.open (names[0])
+        }
+        complete
+        {
+            file = promote (opened)
+        }
+        if (opening.isSuccessful ())
+        {
+            print ("only this one is open:", file.name)
+        }
+    }
+    // [closing end]
+
     static void count (const String[] lines)
     {
         // [loop]
@@ -101,5 +145,7 @@ class Main
         shop.addAll (["butter", "-", "salt"])
         print (shop.orders.length, shop.total)
         Main.count (["bread", "-", "milk"])
+        Main.copyAll (["names"])
+        Main.copyAll ([])
     }
 }

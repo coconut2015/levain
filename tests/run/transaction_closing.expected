@@ -1,0 +1,44 @@
+--- false false
+open a
+open log
+open b
+close file log
+use file a file b false
+close file b
+close file a
+--- true false
+open a
+open log
+open b
+close file b
+close file log
+close file a
+this does not hold: check (not isWrong)
+--- false true
+open a
+open log
+open b
+close file log
+close file b
+close file a
+this does not hold: check (not this.isBad)
+--- true true
+open a
+open log
+open b
+close file b
+close file log
+close file a
+this does not hold: check (not this.isBad)
+open one
+have file one
+--- nested false
+open inner
+close file inner
+true
+--- nested true
+open inner
+close file inner
+false
+close file one
+exit code 0

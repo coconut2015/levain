@@ -543,6 +543,19 @@ namespace lv
             m_isSet = true;
         }
 
+        /** From now on, whoever has this place closes the object. */
+        void
+        own ()
+        {
+            m_mustClose = true;
+        }
+
+        bool
+        mustClose () const
+        {
+            return m_mustClose;
+        }
+
         union
         {
             T value;
@@ -550,6 +563,7 @@ namespace lv
 
     private:
         bool m_isSet = false;
+        bool m_mustClose = false;
     };
 
     /** What stands in front of each text and array in memory. */

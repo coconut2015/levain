@@ -1,6 +1,6 @@
 # All or nothing
 
-**Status: decided, and built** but for handing over a `Closeable`. It replaces an earlier design, in which the block changed objects from outside and put
+**Status: decided, and built.** It replaces an earlier design, in which the block changed objects from outside and put
 copies back after a failure. It comes before the steps of [threads.md](threads.md).
 
 ## The idea
@@ -140,8 +140,9 @@ Each variable can be set once.
 - `file` has no value before, so nothing has to be closed for it.
 - What the object has in the memory of the block, such as its name, is copied, for its real class. It cannot have a field with `&`, as for each
   `promote`, since what that refers to would be gone.
-- **`opened` stays the owner until all variables are set.** Up to then, the copies are only memory: if anything fails, they are freed and never
-  closed, and `opened` is closed as always. Setting the variables changes the owner, which cannot fail.
+- **`opened` stays the owner until all values are made.** Up to then, the copies are only memory: if anything fails, they are freed and never
+  closed, and `opened` is closed as always. Then each copy gets the duty to close, which cannot fail. If a `close ()` in the block
+  fails after that, the copies are closed in place of the originals. Nobody can tell the difference, since nothing refers to those any more.
 - **Nothing else may still refer to `opened`** when `complete` begins. A `close ()` at the end of the block counts as a use. So if another object of
   the block has a field `File& file` for it and is closed at the end, handing `opened` over is a mistake: that `close ()` could close the file
   after its copy was made.

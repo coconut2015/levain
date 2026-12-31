@@ -1,0 +1,189 @@
+import system:Closeable
+import system:Error
+import system:Transaction
+
+/// An object of a class that others inherit from keeps its real class.
+class Source : Closeable
+{
+    const String name
+    bool isDone
+
+    virtual const String describe () const
+        never throws
+    {
+        return "a source"
+    }
+
+    const bool isClosed () const
+    {
+        return this.isDone
+    }
+
+    virtual void close ()
+        never throws
+    {
+        this.isDone = true
+        print ("close source", this.name)
+    }
+}
+
+class Text : Source
+{
+    int64[] lines
+
+    override const String describe () const
+        never throws
+    {
+        return this.name
+    }
+
+    override void close ()
+        never throws
+    {
+        this.isDone = true
+        print ("close text", this.name, this.lines.length)
+        this.lines.clear ()
+    }
+}
+
+/// The compiler writes 'close' for it.
+class Pair : Closeable
+{
+    const Source source
+    const Text text
+}
+
+class Main
+{
+    static Text open (const String name, const int64 count)
+    {
+        print ("open", name)
+        return Text (name: String.concat ("text ", name), isDone: false, lines: array (count, 1))
+    }
+
+    static void kinds ()
+    {
+        const Source source
+        const Pair pair
+        const Transaction t
+        transaction (t)
+        {
+            const Source made = Main.open ("a", count: 2)
+            const Text second = Main.open ("b", count: 3)
+            const Text third = Main.open ("c", count: 4)
+            const Pair both = Pair (source: second, text: third)
+        }
+        complete
+        {
+            pair = promote (both)
+            source = promote (made)
+        }
+        if (t.isSuccessful ())
+        {
+            const String text = source.describe ()
+            print (text, pair.text.lines.length, pair.source.name)
+        }
+    }
+
+    /// The copy of the first one fits, and that of the second one does not.
+    static void noMemory ()
+    {
+        @context (limit: 256KB)
+        {
+            const int64[] used = array (10000, 1)
+            const Text first
+            const Text second
+            const Transaction t
+            transaction (t)
+            {
+                const Text small = Main.open ("small", count: 10)
+                const Text large = Main.open ("large", count: 25000)
+            }
+            complete
+            {
+                first = promote (small)
+                second = promote (large)
+            }
+            print (used.length, t.isSuccessful ())
+            if (t.error != null)
+            {
+                print (t.error.getName ())
+            }
+        }
+    }
+
+    static void closedByHand ()
+    {
+        Text text
+        const Transaction t
+        transaction (t)
+        {
+            const Text opened = Main.open ("by hand", count: 1)
+        }
+        complete
+        {
+            text = promote (opened)
+        }
+        if (t.isSuccessful ())
+        {
+            text.lines.append (5)
+            text.close ()
+            print (text.isClosed ())
+        }
+    }
+
+    static void inLoop ()
+    {
+        for (int64 i = 0; i < 3; i++)
+        {
+            const Text text
+            const Transaction t
+            transaction (t)
+            {
+                const Text opened = Main.open (i == 1 ? "bad" : "good", count: i)
+                check (i != 1)
+            }
+            complete
+            {
+                text = promote (opened)
+            }
+            if (not t.isSuccessful ())
+            {
+                continue
+            }
+            print ("round", i, text.name)
+        }
+    }
+
+    /// If something fails later, the file is closed all the same.
+    static void errorAfter ()
+    {
+        try
+        {
+            const Text text
+            const Transaction t
+            transaction (t)
+            {
+                const Text opened = Main.open ("late", count: 1)
+            }
+            complete
+            {
+                text = promote (opened)
+            }
+            check (not t.isSuccessful ())
+        }
+        catch (const Error error)
+        {
+            print (error.message)
+        }
+    }
+
+    static void main ()
+    {
+        Main.kinds ()
+        Main.noMemory ()
+        Main.closedByHand ()
+        Main.inLoop ()
+        Main.errorAfter ()
+    }
+}

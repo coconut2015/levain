@@ -1,0 +1,29 @@
+open a
+open b
+open c
+text a 4 text b
+close text text c 4
+close text text b 3
+close text text a 2
+open small
+open large
+close text text large 25000
+close text text small 10
+10000 false
+system:OutOfMemoryError
+open by hand
+close text text by hand 2
+true
+close text text by hand 0
+open good
+round 0 text good
+close text text good 0
+open bad
+close text text bad 1
+open good
+round 2 text good
+close text text good 2
+open late
+close text text late 1
+this does not hold: check (not t.isSuccessful ())
+exit code 0

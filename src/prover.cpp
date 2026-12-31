@@ -2234,7 +2234,11 @@ namespace levain
                 }
                 execute (cleanup->firstChild->firstChild);
                 merge (before, states);
-                if (m_state.isReachable)
+                // who comes to the end of a block that hands its object over closes nothing
+                bool isHandedOver = node->isAdded && node->firstChild->lastChild != nullptr &&
+                                    node->firstChild->lastChild->kind == NodeKind::HandOver &&
+                                    node->firstChild->lastChild->lastChild->symbol == node->symbol;
+                if (m_state.isReachable && !isHandedOver)
                 {
                     forget (cleanup);
                 }

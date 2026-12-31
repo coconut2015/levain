@@ -843,7 +843,10 @@ namespace levain
     {
         std::vector<const Node*> names;
         bool isReturn = statement->kind == NodeKind::Return;
-        if ((!isReturn && statement->kind != NodeKind::Let) || statement->firstChild == nullptr)
+        bool isKept = statement->kind == NodeKind::Assign && statement->isAdded &&
+                      statement->lastChild->kind == NodeKind::Call;
+        if ((!isReturn && !isKept && statement->kind != NodeKind::Let) ||
+            statement->firstChild == nullptr)
         {
             return names;
         }
@@ -852,6 +855,15 @@ namespace levain
         {
             return node->kind == NodeKind::Name && node->symbol != nullptr && node->symbol->isOwner;
         };
+        if (isKept)
+        {
+            // what 'complete' promotes
+            if (isOwner (value->lastChild))
+            {
+                names.push_back (value->lastChild);
+            }
+            return names;
+        }
         if (isReturn && !value->isMarked && isOwner (value))
         {
             names.push_back (value);
