@@ -1,0 +1,2 @@
+this does not hold: ensures this.count >= 0
+exit code 0

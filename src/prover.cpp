@@ -808,6 +808,9 @@ namespace levain
                 {
                     return;
                 }
+                // 'close' can have got a broken object, and then nothing checks it when it ends
+                bool isChecked = m_function == nullptr || !isClosing (m_function) ||
+                                 place->isWholeObject || place->kind == NodeKind::Call;
                 for (const Symbol* invariant : getInvariants (type->symbol))
                 {
                     for (const Node* node : getContracts (invariant))
@@ -821,7 +824,10 @@ namespace levain
                         m_keptInvariants[{place, node}].push_back (m_questions.size ());
                         m_questions.push_back (
                             Question{node, m_state.facts, condition, getWatched ()});
-                        addFact (condition);
+                        if (isChecked)
+                        {
+                            addFact (condition);
+                        }
                     }
                 }
             }
