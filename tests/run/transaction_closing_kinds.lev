@@ -112,6 +112,68 @@ class Main
         }
     }
 
+    static Text openLater ()
+    {
+        const Text text
+        const Transaction t
+        transaction (t)
+        {
+            const Text opened = Main.open ("part", count: 1)
+        }
+        complete
+        {
+            text = promote (opened)
+        }
+        if (not t.isSuccessful ())
+        {
+            return Main.open ("other", count: 0)
+        }
+        return text
+    }
+
+    /// What came out of a transaction goes on into another object.
+    static Pair makePair ()
+    {
+        const Text text
+        const Transaction t
+        transaction (t)
+        {
+            const Text opened = Main.open ("first", count: 1)
+        }
+        complete
+        {
+            text = promote (opened)
+        }
+        const Text second = Main.openLater ()
+        if (not t.isSuccessful ())
+        {
+            const Text third = Main.open ("third", count: 0)
+            return Pair (source: third, text: second)
+        }
+        return Pair (source: text, text: second)
+    }
+
+    static void inObject ()
+    {
+        const Text text
+        const Transaction t
+        transaction (t)
+        {
+            const Text opened = Main.open ("inside", count: 1)
+        }
+        complete
+        {
+            text = promote (opened)
+        }
+        const Text second = Main.openLater ()
+        if (not t.isSuccessful ())
+        {
+            return
+        }
+        const Pair pair = Pair (source: text, text: second)
+        print (pair.source.name, pair.text.name)
+    }
+
     static void closedByHand ()
     {
         Text text
@@ -183,6 +245,9 @@ class Main
         Main.kinds ()
         Main.noMemory ()
         Main.closedByHand ()
+        const Pair pair = Main.makePair ()
+        print (pair.source.name)
+        Main.inObject ()
         Main.inLoop ()
         Main.errorAfter ()
     }

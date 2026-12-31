@@ -15,6 +15,14 @@ open by hand
 close text text by hand 2
 true
 close text text by hand 0
+open first
+open part
+text first
+open inside
+open part
+text inside text part
+close text text part 1
+close text text inside 1
 open good
 round 0 text good
 close text text good 0
@@ -26,4 +34,6 @@ close text text good 2
 open late
 close text text late 1
 this does not hold: check (not t.isSuccessful ())
+close text text part 1
+close text text first 1
 exit code 0

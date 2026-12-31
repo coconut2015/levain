@@ -6415,6 +6415,10 @@ namespace levain
                 Symbol* symbol = addVariable (node, type, !node->isConst, m_context);
                 node->lastChild->type = type;
                 symbol->isOwner = isCloseable (type);
+                if (symbol->isOwner)
+                {
+                    m_ownerBlocks[symbol] = m_blocks.back ();
+                }
                 m_laterRounds[symbol] = m_rounds;
                 if (!node->isAdded)
                 {

@@ -1,0 +1,40 @@
+import system:Closeable
+import system:Transaction
+
+class File : Closeable
+{
+    bool isDone
+
+    const bool isClosed () const
+    {
+        return this.isDone
+    }
+
+    void close ()
+    {
+        this.isDone = true
+    }
+}
+
+class Box : Closeable
+{
+    const File file
+}
+
+class Main
+{
+    static void main ()
+    {
+        const File first
+        const Transaction t
+        transaction (t)
+        {
+            const File a = File (isDone: false)
+            const Box box = Box (file: a)
+        }
+        complete
+        {
+            first = promote (a)
+        }
+    }
+}

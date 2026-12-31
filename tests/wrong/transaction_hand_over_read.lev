@@ -1,0 +1,56 @@
+import system:Closeable
+import system:Transaction
+
+class File : Closeable
+{
+    const String name
+    bool isDone
+
+    const bool isClosed () const
+    {
+        return this.isDone
+    }
+
+    void close ()
+        ensures this.isDone
+    {
+        this.isDone = true
+    }
+}
+
+/// It reads the file of somebody else.
+@implements (Closeable)
+class Reader
+{
+    const File& file
+    bool isDone
+
+    const bool isClosed () const
+    {
+        return this.isDone
+    }
+
+    void close ()
+    {
+        this.isDone = true
+        print (this.file.name)
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        const File file
+        const Transaction t
+        transaction (t)
+        {
+            const File opened = File (name: "a", isDone: false)
+            const Reader reader = Reader (file: opened, isDone: false)
+        }
+        complete
+        {
+            file = promote (opened)
+        }
+    }
+}
