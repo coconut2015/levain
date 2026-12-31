@@ -32,7 +32,7 @@ if (loading.isSuccessful ())
 }
 else
 {
-    print ("not loaded:", loading.message)
+    print ("not loaded")
 }
 ```
 
@@ -51,20 +51,33 @@ written so that little is left that could fail: here the config is in the right 
 | | |
 |---|---|
 | `isSuccessful ()` | All has worked, also each `promote` and each `close ()` |
-| `isError ()` | An error was the reason, so a mistake in the program or no memory, and not an exception |
-| `name` | The class of the exception or error, such as `"IndexError"` |
-| `message`, `file`, `line` | What it says, and where it was thrown |
-| `printTrace ()` | Writes it, as for an `Exception` or an `Error` |
+| `exception` | The exception that was the reason, or `null`. Its type is `Exception?` |
+| `error` | The error that was the reason, or `null`: a mistake in the program, or no memory. Its type is `Error?` |
 
-- All but the first need a transaction that has failed (`requires !this.isSuccessful ()`).
+```
+if (loading.exception != null)
+{
+    print ("not loaded:", loading.exception.message)
+}
+else if (loading.error != null)
+{
+    loading.error.printTrace ()
+}
+```
+
+- After a success both are `null`, and after a failure exactly one is not. The prover knows that.
+- **The test counts for the field itself**, since nobody can change it. Today it only counts for variables, so this is new, and only for these two fields.
+- **The whole object is kept, with its real class.** An exception has only numbers and fixed texts, so it needs no memory of the block. An error keeps its texts
+  itself, also today. So nothing here can fail.
+- **It is the only place that keeps an exception or an error.** They still have no other name: the fields can be read and given to functions as a `const`
+  argument, and not be stored, returned or thrown again.
+- `exception` shows what each `Exception` has. The own fields of a class, such as how much money is missing, need a way to ask for the real class,
+  such as `instanceof`, which is not designed. Until then, who needs them catches that exception in the first part.
 - **A variable of `complete` that had no value can only be used where `isSuccessful ()` is known**: in the `if`, or after an `if (!loading.isSuccessful ())` that
   leaves the function or the round of a loop. The type checker decides that by the form of the code, as for `null`.
 - **Who does not care whether it worked does nothing with it.** That is no mistake, also not as a variable that nobody uses. The failure is then dropped, and nothing
   is printed.
 - It is always `const`, belongs to one block, and is never copied. In a loop, it is declared in the loop.
-- Its texts are in the memory where the variable is. If there is none left, `message` is only its first part, as for a caught error.
-- It has no fields of the exception itself, such as how much money is missing. Who needs them catches that exception in the first part.
-  Later, `instanceof` could give them here, which is not designed.
 
 **Each `transaction` has one.** So whoever reads the block sees that it can fail, and where the answer is. Who wants the caller to know throws an
 exception of its own:
@@ -189,7 +202,7 @@ for (const String line in lines)
     }
     if (!adding.isSuccessful ())
     {
-        print ("order left out:", adding.message)
+        print ("order left out:", line)
     }
 }
 ```
@@ -210,7 +223,7 @@ or a `close ()` on the way there can have changed, as before. The prover now rel
 
 - **Prover:** after a success, each variable has the value of its name in the first part. After a failure, all is as before, but for the capacity of what was
   reserved. Both ways go on after
-  the block, and `isSuccessful ()` tells them apart. A `catch` and a `finally` as said above. After a `reserve`, the
+  the block, and `isSuccessful ()` tells them apart, as do `exception` and `error`. A `catch` and a `finally` as said above. After a `reserve`, the
   length and the elements are known as before, and the capacity is not: after a success, after a failure, in a `catch` and in a `finally`.
 - **Type checker:** the forms above, and for each variable without a value whether it has one, has none, or both can be.
 - **Facts:** `looksAround` for a `transaction`, also for all callers and if the function is `never errors`. What the block changes, and whether a function closes something that it was given. `reserve` stays a change there, also through calls, since the
@@ -231,7 +244,7 @@ or a `close ()` on the way there can have changed, as before. The prover now rel
 - `run/`: a `Transaction` that nobody asks, a failure in the first part, in each `promote`, and in a `close ()`. Files that are closed, and one that is handed over. One transaction in another one.
 - `wrong/`: each rule above, also with a change in a called function, by a `close ()`, and past an outer transaction. A name for an
   element that is used after a called function reserved, and handing over a file that another object still closes.
-  Using a variable without asking.
+  Using a variable without asking, using `exception` or `error` without a test, and storing one.
 - `prove/`: what is known after the block and in a `catch`. What must not be proved: the old value in a `catch`
   around the transaction, the old value in a `finally`, the old capacity after `reserve`, also after a
   failure, and that two equal calls with a `transaction` give the same.
