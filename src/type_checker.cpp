@@ -7205,9 +7205,12 @@ namespace levain
                             }
                             return region;
                         }
-                        // a part of the object that the function belongs to; the message of an
-                        // exception is the same text for as long as the program runs
-                        return isReferenceCall (node) || takesOut (node) || isMessage (node->symbol)
+                        if (isMessage (node->symbol))
+                        {
+                            return STATIC_REGION; // it is always a literal
+                        }
+                        // a part of the object that the function belongs to
+                        return isReferenceCall (node) || takesOut (node)
                                    ? regionOf (node->firstChild->next)
                                    : node->context;
                     default:

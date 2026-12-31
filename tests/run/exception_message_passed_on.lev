@@ -34,11 +34,36 @@ class Main
         }
     }
 
+    static void passOn (const Exception exception)
+    {
+        throw OuterException (exception.getMessage (), number: 1)
+    }
+
+    static void through ()
+    {
+        try
+        {
+            Main.inner (3)
+        }
+        catch (const InnerException exception)
+        {
+            Main.passOn (exception)
+        }
+    }
+
     static void main ()
     {
         try
         {
             Main.outer (2)
+        }
+        catch (const OuterException exception)
+        {
+            print (exception.getMessage (), exception.number)
+        }
+        try
+        {
+            Main.through ()
         }
         catch (const OuterException exception)
         {
