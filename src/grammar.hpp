@@ -614,7 +614,6 @@ namespace levain
 
         // 'throws' is no name, since contracts have it too
         [[cookcc::rule (annotation_argument, "THROWS ':' type_name", args = (1, 3))]]
-        [[cookcc::rule (annotation_argument, "NAME ':' type_name", args = (1, 3))]]
         Node*
         typeArgument (Lexeme name, Node* type)
         {
@@ -1224,6 +1223,15 @@ namespace levain
         requiresClause (Lexeme word, Node* condition)
         {
             return node (NodeKind::Requires, at (word), {condition});
+        }
+
+        // the kind of the error comes after the condition in the tree
+        [[cookcc::rule (contract, "REQUIRES '(' NAME type_name ')' expr", args = (1, 3, 4, 6))]]
+        Node*
+        requiresClause (Lexeme word, Lexeme name, Node* error, Node* condition)
+        {
+            return node (NodeKind::Requires, at (word),
+                         {condition, node (NodeKind::Argument, name, {error})});
         }
 
         [[cookcc::rule (contract, "ENSURES expr")]]
@@ -2041,6 +2049,7 @@ namespace levain
         }
 
         [[cookcc::rule (argument, "NAME ':' expr", args = (1, 3))]]
+        [[cookcc::rule (argument, "NAME ':' type_name", args = (1, 3))]]
         Node*
         namedArgument (Lexeme name, Node* value)
         {

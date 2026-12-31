@@ -105,5 +105,19 @@ endif ()
 # writes src/levain_parser.hpp, which src/grammar.hpp names and includes
 cookcc_generate (TARGET levain GRAMMAR src/grammar.hpp SOURCES src/parser.cpp)
 
+# the same compiler, but its module 'system' also has the classes in tests/system, for what only
+# that module can do
+foreach (name Shelf Shelved)
+    file (READ tests/system/${name}.lev source)
+    string (APPEND SYSTEM_SOURCES "        {\"${name}\", R\"levain(${source})levain\"},\n")
+    set_property (DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS tests/system/${name}.lev)
+endforeach ()
+configure_file (src/system_sources.hpp.in generated_for_tests/system_sources.hpp @ONLY)
+add_executable (levain_for_tests src/system.cpp
+    "$<FILTER:$<TARGET_OBJECTS:levain>,EXCLUDE,/system\\.cpp\\.o(bj)?$>")
+target_include_directories (levain_for_tests PRIVATE
+    "${CMAKE_CURRENT_BINARY_DIR}/generated_for_tests")
+target_link_libraries (levain_for_tests PRIVATE cookmem::cookmem sqlite)
+
 enable_testing ()
 add_subdirectory (tests)

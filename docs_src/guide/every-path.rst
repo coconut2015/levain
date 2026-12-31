@@ -229,10 +229,12 @@ it is an error. Memory that is used up is the one error that needs no mistake.
    * - Something has to be true in the middle of a function
      - ``check``, which is an error if it is not
 
-.. note::
+Code in the library ``system`` cannot throw an error either. It can only name the kind of a ``requires`` or a ``check``,
+``IndexError`` or ``ArithmeticError``, so that its classes fail in the same way as an array:
 
-   Decided, but not built yet:
+.. code-block:: text
 
-   - Only the library ``system`` can choose the kind of a check that it writes. It cannot throw an error either.
+   requires (errors IndexError) index >= 0 and index < this.count
+   check (bytes.length % 2 == 0, errors: IndexError)
 
-   `The design <https://github.com/coconut2015/levain/pull/55>`__ has the details.
+No other module can do that, so an ``IndexError`` means the same everywhere.

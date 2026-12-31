@@ -1,0 +1,3 @@
+named_kinds.lev:27:15: error: 'NamedKinds.indexAsContract' could stop with an error: line 32, not proved: 'system:Shelf.get' requires (errors IndexError) index >= 0 and index < this.values.length
+named_kinds.lev:42:15: error: 'NamedKinds.contractAsIndex' could stop with an error: line 47, not proved: 'system:Shelf.get' requires index != 1
+named_kinds.lev:74:15: error: 'NamedKinds.takeAsIndex' could stop with an error: system/Shelf.lev:21, not proved: this 'check' holds

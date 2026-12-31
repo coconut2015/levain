@@ -8,6 +8,8 @@
 #   facts/   shows what the callers of each function know about it
 #   test_files/ has tests, some of which fail
 #   coverage/   has tests that do not reach everything
+#   system_run/ and system_prove/ are like run/ and prove/, with the classes in system/ as a part of
+#               the module 'system'
 # runtime/ is C++, and tests what a Levain program cannot do yet
 set (accept_command parse)
 set (reject_command parse)
@@ -18,17 +20,24 @@ set (prove_command check --proof)
 set (facts_command facts --proof)
 set (test_files_command test --proof)
 set (coverage_command test --proof --coverage)
+set (system_run_command run --no-proof --debug)
+set (system_prove_command check --proof)
 
 function (add_golden_test name kind file)
+    if (kind MATCHES "^system")
+        set (compiler levain_for_tests)
+    else ()
+        set (compiler levain)
+    endif ()
     add_test (NAME ${name}
-        COMMAND "${CMAKE_COMMAND}" -DLEVAIN=$<TARGET_FILE:levain> -DKIND=${kind}
+        COMMAND "${CMAKE_COMMAND}" -DLEVAIN=$<TARGET_FILE:${compiler}> -DKIND=${kind}
                 "-DCOMMAND=${ARGN}" -DNAME=${file}
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/run_golden.cmake"
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/${kind}")
     set_tests_properties (${name} PROPERTIES TIMEOUT 200)
 endfunction ()
 
-foreach (kind accept reject wrong run docs prove facts test_files coverage)
+foreach (kind accept reject wrong run docs prove facts test_files coverage system_run system_prove)
     file (GLOB sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/${kind}/*.lev")
     foreach (source ${sources})
         get_filename_component (name "${source}" NAME_WE)

@@ -1,0 +1,38 @@
+import system:ArithmeticError
+import system:IndexError
+
+/// Only for the tests: a class of the module 'system' whose checks name the kind of their errors.
+public class Shelf
+{
+    public const int64[] values
+    public int64 count
+
+    /// Of the checks here, each has another kind.
+    public const int64 get (const int64 index) const
+        requires (errors IndexError) index >= 0 and index < this.values.length
+        requires index != 1
+    {
+        return this.values[index]
+    }
+
+    public void take (const int64 number)
+        requires number >= 0
+    {
+        check (number <= this.count, errors: ArithmeticError)
+        this.count -= number
+    }
+
+    /// If the condition itself goes wrong, that has its own kind.
+    public const int64 divide (const int64 number, const int64 by) const
+        requires (errors IndexError) number / by < this.values.length
+    {
+        return number / by
+    }
+
+    template <T>
+    public static const T choose (const T[] values, const int64 index)
+        requires (errors IndexError) index >= 0 and index < values.length
+    {
+        return values[index]
+    }
+}

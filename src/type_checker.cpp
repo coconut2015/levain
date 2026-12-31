@@ -4328,11 +4328,52 @@ namespace levain
                 }
             }
 
+            /**
+             * Takes the kind of error out of a 'requires' or a 'check', where it comes after the
+             * condition. So nothing after this has to skip it.
+             */
+            void
+            takeErrorKind (Node* node, Node* condition)
+            {
+                Node* argument = condition->next;
+                if (argument == nullptr)
+                {
+                    return;
+                }
+                if (argument->lexeme.text != "errors")
+                {
+                    fail (argument, "write 'errors' in front of the kind of an error");
+                }
+                const Type* type = resolveType (argument->firstChild);
+                if (!isErrorType (type))
+                {
+                    fail (argument->firstChild, "'" + type->name + "' is not an error");
+                }
+                if ((getErrorKinds (type->symbol) & ~unsigned (INDEX_ERROR | ARITHMETIC_ERROR)) !=
+                    0)
+                {
+                    fail (
+                        argument->firstChild,
+                        "only 'IndexError' and 'ArithmeticError' can be named; the others say who "
+                        "found the mistake");
+                }
+                if (node->tree->getModule () != SYSTEM_MODULE)
+                {
+                    fail (argument->firstChild,
+                          "only the module 'system' names the kind of an error, so that it always "
+                          "means the same");
+                }
+                node->error = type->symbol;
+                condition->next = nullptr;
+                node->lastChild = condition;
+            }
+
             void
             checkContract (Node* node)
             {
                 if (node->kind == NodeKind::Requires || node->kind == NodeKind::Invariant)
                 {
+                    takeErrorKind (node, node->firstChild);
                     expect (node->firstChild, m_bool);
                 }
                 else if (node->kind == NodeKind::Ensures)
@@ -6751,6 +6792,9 @@ namespace levain
                         return infer (node->firstChild, hint);
                     case NodeKind::Call:
                         return inferCall (node, hint);
+                    case NodeKind::TypeName:
+                        fail (node, "'" + describeType (node, findType (node)) +
+                                        "' is a type, and not a value");
                     case NodeKind::Lambda:
                         fail (node, "a lambda cannot be stored; it is only an argument for a "
                                     "parameter that is a function");
@@ -8135,6 +8179,14 @@ namespace levain
                 }
                 if (name == "check")
                 {
+                    Node* condition = node->firstChild->next;
+                    if (condition != nullptr && condition->kind != NodeKind::Argument &&
+                        condition->next != nullptr && condition->next->next == nullptr &&
+                        condition->next->kind == NodeKind::Argument &&
+                        condition->next->firstChild->kind == NodeKind::TypeName)
+                    {
+                        takeErrorKind (node, condition);
+                    }
                     Node* argument = requireOneArgument (node);
                     if (infer (argument, m_bool) != m_bool)
                     {

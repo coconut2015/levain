@@ -61,18 +61,22 @@ is now. This file has what they do not: the rules for changes, and where the lan
   rewrites it, so nothing after it knows such loops. The iterator has a name with `_`, which no program can have. With
   `&`, the name of the element is the element itself (`Symbol::isElement`), and only there can `next` move on and hand
   out a part (`Symbol::isStep`).
-- **Closing is a `try` with a `finally` that nobody wrote** (`checkRest`), around the rest of the block, and in `close ()` around
-  its body for the fields. The variable is a `Symbol::isOwner`: it can be `const` and still changes at the end. An object has one
-  owner, and `getHandedOver` says where it gets another one. Only there the emitter turns the closing off.
-- **An invariant of a class is a function that nobody wrote** (`Symbol::invariant`, called `invariant`). The prover assumes it
-  when a function of the object starts, so it has to be proved or checked wherever the function ends, throws, or uses the
-  whole `this` (`Node::isWholeObject`), and for new objects. Only the functions of the class can change what it reads
-  (`requireOwnChange`). After an error, `isBroken` in the object says that nobody can rely on it any more (`lv::keep`).
+- **Closing is a `try` with a `finally` that nobody wrote** (`checkRest`), around the rest of the block, and in `close
+  ()` around its body for the fields. The variable is a `Symbol::isOwner`: it can be `const` and still changes at the
+  end. An object has one owner, and `getHandedOver` says where it gets another one. Only there the emitter turns the
+  closing off.
+- **An invariant of a class is a function that nobody wrote** (`Symbol::invariant`, called `invariant`). The prover
+  assumes it when a function of the object starts, so it has to be proved or checked wherever the function ends, throws,
+  or uses the whole `this` (`Node::isWholeObject`), and for new objects. Only the functions of the class can change what
+  it reads (`requireOwnChange`). After an error, `isBroken` in the object says that nobody can rely on it any more
+  (`lv::keep`).
 - **A block that catches errors changes nothing from outside** but singletons (`requireInside`), since an error can stop it
   halfway. So what held before the block still holds after it. How much memory is left decides about some errors, so the
   result of such a function depends on more than its arguments.
 - **Each check knows its kind of error**: in C++ as the class that it throws (`lv::IndexError`), and in the prover with
   `getKind`, for `never errors` after a `catch` for one kind. Both have to say the same. A new check needs one of them.
+  Only code in `system` can name one, at a `requires` or a `check` (`Node::error`). `levain_for_tests` is the compiler with
+  the classes of `tests/system` in that module, for tests of what only `system` can do.
 - **A `return` cleans up before C++ returns** (`emitResult`), so an error in a `finally` or a `close ()` still finds the
   result, which is then freed, and closed if somebody has to. C++ would lose it.
 - **An exception has one name, and only its exact class is ever copied.** `throw` takes a new object, or the one of the
