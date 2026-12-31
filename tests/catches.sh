@@ -299,6 +299,61 @@ class Main
         }
     }
 
+    static void inSwitch (const int64 amount)
+    {
+        try
+        {
+            try Account.take (amount)
+        }
+        catch (const BankException exception)
+        {
+            switch (amount)
+            {
+                case 1:
+                    throw exception
+                default:
+                    throw exception
+            }
+        }
+    }
+
+    static void outOfSwitch (const int64 amount)
+    {
+        try
+        {
+            try Account.take (amount)
+        }
+        catch (const BankException exception)
+        {
+            switch (amount)
+            {
+                case 1:
+                    break
+                default:
+                    throw exception
+            }
+        }
+    }
+
+    static void withFinally (const int64 amount)
+    {
+        try
+        {
+            try Account.take (amount)
+        }
+        catch (const BankException exception)
+        {
+            try
+            {
+                throw exception
+            }
+            finally
+            {
+                print ("cleaned up")
+            }
+        }
+    }
+
     static void errors (const int64[] values)
     {
         try
@@ -336,6 +391,9 @@ class Main
         try Main.afterCall (2)
         try Main.another (2)
         try Main.taken (2)
+        try Main.inSwitch (2)
+        try Main.outOfSwitch (2)
+        try Main.withFinally (2)
         Main.errors ([1])
     }
 }
@@ -385,8 +443,11 @@ src/Main.lev:190: bank:Main.another catches bank:BankException, and so
 src/Main.lev:203: bank:Main.taken catches bank:BankException, and so
     bank:FrozenException, which comes from 'bank:Account.take'
     bank:PoorException, which comes from 'bank:Account.take'
-src/Main.lev:222: bank:Main.errors catches system:IndexError and does not use it
-src/Main.lev:233: bank:Main.errors catches system:Error and does not use it
+src/Main.lev:240: bank:Main.outOfSwitch catches bank:BankException, and so
+    bank:FrozenException, which comes from 'bank:Account.take'
+    bank:PoorException, which comes from 'bank:Account.take'
+src/Main.lev:277: bank:Main.errors catches system:IndexError and does not use it
+src/Main.lev:288: bank:Main.errors catches system:Error and does not use it
 test/MainTest.lev:13: bank:MainTest.quiet catches system:Error and does not use it
 E2
 "$levain" query catches --json --no-proof > "$work/output" 2>&1 || fail "it should have an answer"

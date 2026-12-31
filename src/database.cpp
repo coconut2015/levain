@@ -987,7 +987,7 @@ namespace levain
             static bool
             handsOn (const Node* node)
             {
-                return node->symbol != nullptr && leavesCase (node->lastChild) &&
+                return node->symbol != nullptr && node->alwaysLeaves &&
                        !canLose (node->lastChild, node->symbol, {});
             }
 

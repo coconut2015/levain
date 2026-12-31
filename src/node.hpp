@@ -116,6 +116,8 @@ namespace levain
         bool present = false;
         /** Of a 'throw': whether it throws what the 'catch' around it has caught. */
         bool isRethrown = false;
+        /** Of a 'catch': whether nothing gets to the end of its block. */
+        bool alwaysLeaves = false;
         /** Of a 'requires' or a 'check': the class of its error, if the code names it. */
         const Symbol* error = nullptr;
 
