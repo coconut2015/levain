@@ -980,7 +980,8 @@ namespace levain
                             }
                         }
                         thrown = rest;
-                        if (!caught.empty ())
+                        // one more than MANY says that there are too many
+                        if (!caught.empty () && handlers->states[handler].size () <= MANY)
                         {
                             m_state = leaving;
                             assume (caught);
@@ -2185,7 +2186,8 @@ namespace levain
                 m_caught.push_back (caught);
                 m_handlers.push_back (Handlers{node, m_cleanups.size (), {}});
                 execute (node->firstChild->firstChild);
-                std::map<const Node*, std::vector<State>> ways = m_handlers.back ().states;
+                std::map<const Node*, std::vector<State>> ways =
+                    std::move (m_handlers.back ().states);
                 m_handlers.pop_back ();
                 m_caught.pop_back ();
                 states.push_back (m_state);
