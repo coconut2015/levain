@@ -1,0 +1,26 @@
+import system:Closeable
+
+public class File : Closeable
+{
+    const String name
+    bool closed
+
+    public static File open (const String name)
+    {
+        return File (name: name, closed: false)
+    }
+
+    public const bool isClosed () const
+    {
+        return this.closed
+    }
+
+    public void close ()
+    {
+        if (not this.closed)
+        {
+            print ("close", this.name)
+            this.closed = true
+        }
+    }
+}

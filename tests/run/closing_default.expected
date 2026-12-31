@@ -1,0 +1,40 @@
+home false
+close 11
+close 10
+close 11
+close 10
+street false
+close 4
+close 3
+close 2
+close 1
+false false false false
+close 24
+closing
+close 23
+close 21
+close 22
+close 20
+shop 30
+closed false
+close 31
+close 30
+closed true
+shop 32
+closed false
+close 32
+closed true
+shop 33
+closed false
+bank false
+close 34
+close 33
+closed true
+bank true
+home false
+close 13
+close 12
+caught this does not hold: check (this.id != 13)
+    left:  13
+    right: 13
+exit code 0

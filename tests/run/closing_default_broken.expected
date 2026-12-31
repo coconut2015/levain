@@ -1,0 +1,6 @@
+false
+still asked false
+this does not hold: check (count < 5)
+    left:  7
+    right: 5
+exit code 0

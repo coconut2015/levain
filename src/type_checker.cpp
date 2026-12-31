@@ -1135,7 +1135,7 @@ namespace levain
                 node->lastChild = child;
             }
 
-            /** A parameter that nobody wrote, for something that a lambda uses. */
+            /** A parameter that nobody wrote, such as one for something that a lambda uses. */
             Node*
             makeCapture (const Node* place, std::string_view name, const Type* type)
             {
@@ -3065,7 +3065,8 @@ namespace levain
                 {
                     fail (promise.use, "'" + symbol->name + "' has no function '" +
                                            Program::getSourceLine (other->node) + "', as in '" +
-                                           other->owner->name + "'");
+                                           other->owner->name + "'" +
+                                           explainNoDefault (symbol, other));
                 }
                 if (function->isTemplate)
                 {
@@ -3297,58 +3298,207 @@ namespace levain
                 for (Node* node = symbol->node->firstChild->next; node != nullptr;
                      node = node->next)
                 {
-                    attempt (
-                        [&]
-                        {
-                            if (node->kind == NodeKind::Const)
-                            {
-                                checkAnnotations (node, node->firstChild);
-                                return;
-                            }
-                            std::string name (node->lexeme.text);
-                            bool isInherited = symbol->base != nullptr &&
-                                               symbol->base->findField (name) != nullptr;
-                            if ((symbol->findField (name) != nullptr && !isInherited) ||
-                                symbol->members.count (name) != 0)
-                            {
-                                fail (node, "there is already something named '" + name +
-                                                "' in '" + symbol->name + "'");
-                            }
-                            if (node->kind == NodeKind::Field)
-                            {
-                                checkInherited (symbol, node, nullptr);
-                                addField (symbol, node);
-                                return;
-                            }
-                            Symbol* member = addMember (symbol, node);
-                            if (name == INVARIANT_NAME)
-                            {
-                                symbol->invariant = member;
-                            }
-                            if (node->instance != nullptr && node->instance->symbol == nullptr)
-                            {
-                                const_cast<Instance*> (node->instance)->symbol = member;
-                            }
-                            const Node* line = getTemplate (node);
-                            line = line == nullptr ? getFunctionParameter (node) : line;
-                            member->isTemplate = line != nullptr;
-                            (line != nullptr ? m_program.templates : m_program.functions)
-                                .push_back (member);
-                            member->isSingleton = symbol->isSingleton && name == INSTANCE_NAME;
-                            member->isVirtual = node->isVirtual;
-                            member->isAbstract = node->isAbstract;
-                            if (!node->isStatic)
-                            {
-                                checkInherited (symbol, node, member);
-                            }
-                            checkAnnotations (node, node->firstChild);
-                            if (line != nullptr)
-                            {
-                                checkFunctionTemplate (member, line);
-                            }
-                        });
+                    resolveMember (symbol, node);
                 }
+                addClosing (symbol);
                 attempt ([&] { checkSingletonClass (symbol); });
+            }
+
+            void
+            resolveMember (Symbol* symbol, Node* node)
+            {
+                attempt (
+                    [&]
+                    {
+                        if (node->kind == NodeKind::Const)
+                        {
+                            checkAnnotations (node, node->firstChild);
+                            return;
+                        }
+                        std::string name (node->lexeme.text);
+                        bool isInherited =
+                            symbol->base != nullptr && symbol->base->findField (name) != nullptr;
+                        if ((symbol->findField (name) != nullptr && !isInherited) ||
+                            symbol->members.count (name) != 0)
+                        {
+                            fail (node, "there is already something named '" + name + "' in '" +
+                                            symbol->name + "'");
+                        }
+                        if (node->kind == NodeKind::Field)
+                        {
+                            checkInherited (symbol, node, nullptr);
+                            addField (symbol, node);
+                            return;
+                        }
+                        Symbol* member = addMember (symbol, node);
+                        if (name == INVARIANT_NAME)
+                        {
+                            symbol->invariant = member;
+                        }
+                        if (node->instance != nullptr && node->instance->symbol == nullptr)
+                        {
+                            const_cast<Instance*> (node->instance)->symbol = member;
+                        }
+                        const Node* line = getTemplate (node);
+                        line = line == nullptr ? getFunctionParameter (node) : line;
+                        member->isTemplate = line != nullptr;
+                        (line != nullptr ? m_program.templates : m_program.functions)
+                            .push_back (member);
+                        member->isSingleton = symbol->isSingleton && name == INSTANCE_NAME;
+                        member->isVirtual = node->isVirtual;
+                        member->isAbstract = node->isAbstract;
+                        if (!node->isStatic)
+                        {
+                            checkInherited (symbol, node, member);
+                        }
+                        checkAnnotations (node, node->firstChild);
+                        if (line != nullptr)
+                        {
+                            checkFunctionTemplate (member, line);
+                        }
+                    });
+            }
+
+            /** Whether an object owns something that has to be closed. */
+            static bool
+            hasToBeClosed (const Symbol* field)
+            {
+                return !field->isReference && isCloseable (field->type);
+            }
+
+            /**
+             * Gives a 'Closeable' its 'close' and 'isClosed', if it only contains others and nobody
+             * wrote them. The first one is empty, since the fields are closed after it.
+             */
+            void
+            addClosing (Symbol* symbol)
+            {
+                if (symbol->isInterface || symbol->isException || !isCloseable (symbol->type))
+                {
+                    return;
+                }
+                showDefaults (symbol);
+                std::vector<Node*> asked;
+                bool hasOwn = false; // fields that the base class does not have
+                for (const Symbol* field : symbol->fields)
+                {
+                    if (field->type == nullptr)
+                    {
+                        return; // it is reported, and could be one that counts
+                    }
+                    if (!hasToBeClosed (field))
+                    {
+                        continue;
+                    }
+                    hasOwn = hasOwn || symbol->base == nullptr ||
+                             symbol->base->findField (field->name) == nullptr;
+                    const Node* place = symbol->node;
+                    Node* object =
+                        makeNode (place, NodeKind::Member, m_program.keepName (field->name),
+                                  {makeNode (place, NodeKind::Name, "this")});
+                    asked.push_back (
+                        makeNode (place, NodeKind::Call, "(",
+                                  {makeNode (place, NodeKind::Member, IS_CLOSED_NAME, {object})}));
+                }
+                // whoever says when it is closed has something else that has to be closed
+                bool isAsked = symbol->members.count (std::string (IS_CLOSED_NAME)) != 0;
+                if (!isAsked && needsDefault (symbol, IS_CLOSED_NAME, hasOwn))
+                {
+                    Node* condition = asked[0];
+                    for (std::size_t i = 1; i < asked.size (); ++i)
+                    {
+                        condition =
+                            makeNode (symbol->node, NodeKind::Binary, "and", {condition, asked[i]});
+                    }
+                    Node* type = makeNode (symbol->node, NodeKind::TypeName, "bool");
+                    type->bound = m_bool;
+                    Node* result = makeNode (symbol->node, NodeKind::Result, "", {type});
+                    result->isConst = true;
+                    addDefault (symbol, IS_CLOSED_NAME, result,
+                                makeNode (symbol->node, NodeKind::Return, "return", {condition}));
+                }
+                if (!isAsked && needsDefault (symbol, CLOSE_NAME, hasOwn))
+                {
+                    addDefault (symbol, CLOSE_NAME, makeNode (symbol->node, NodeKind::Result, ""),
+                                nullptr);
+                }
+            }
+
+            /** What a public class inherits from one that is not can be used by others too. */
+            static void
+            showDefaults (const Symbol* symbol)
+            {
+                for (const Symbol* base = symbol->base; symbol->node->isPublic && base != nullptr;
+                     base = base->base)
+                {
+                    for (const auto& [name, member] : base->members)
+                    {
+                        member->node->isPublic = member->node->isPublic || member->node->isAdded;
+                    }
+                }
+            }
+
+            /** Why the compiler does not write a function of a 'Closeable', if it is one. */
+            static std::string
+            explainNoDefault (const Symbol* symbol, const Symbol* promise)
+            {
+                if (!isCloseable (promise->owner->type) || !isCloseable (symbol->type) ||
+                    (promise->node->lexeme.text != CLOSE_NAME &&
+                     promise->node->lexeme.text != IS_CLOSED_NAME))
+                {
+                    return "";
+                }
+                if (symbol->findField (std::string (promise->node->lexeme.text)) != nullptr)
+                {
+                    return "; it has a field with this name";
+                }
+                bool hasFields =
+                    std::any_of (symbol->fields.begin (), symbol->fields.end (), hasToBeClosed);
+                return hasFields ? "; it has an 'isClosed' of its own, so only you know what else "
+                                   "has to be closed"
+                                 : "; none of its fields has to be closed, so only you know what "
+                                   "does";
+            }
+
+            /** Whether the compiler writes a function of a class with fields that are closed. */
+            static bool
+            needsDefault (const Symbol* symbol, std::string_view name, bool hasOwn)
+            {
+                std::string text (name);
+                if (!hasOwn || symbol->members.count (text) != 0 ||
+                    symbol->findField (text) != nullptr)
+                {
+                    return false;
+                }
+                const Symbol* inherited = findInherited (symbol->base, text);
+                return inherited == nullptr || inherited->node->isAdded;
+            }
+
+            void
+            addDefault (Symbol* symbol, std::string_view name, Node* result, Node* statement)
+            {
+                const Node* place = symbol->node;
+                const Symbol* inherited = findInherited (symbol->base, std::string (name));
+                Node* body = makeNode (place, NodeKind::Block, "{");
+                if (statement != nullptr)
+                {
+                    addChild (body, statement);
+                }
+                Node* object = makeCapture (place, "this", symbol->type);
+                object->isConst = name == IS_CLOSED_NAME;
+                Node* function =
+                    makeNode (place, NodeKind::Function, name,
+                              {makeNode (place, NodeKind::Annotations, ""),
+                               makeNode (place, NodeKind::Parameters, "", {object}), result,
+                               makeNode (place, NodeKind::Contracts, ""), body});
+                function->isAdded = true;
+                function->isPublic = place->isPublic;
+                function->isConst = name == IS_CLOSED_NAME;
+                function->isOverride = inherited != nullptr;
+                // as somebody would have to write it, so that it never decides about inheritance
+                function->isVirtual = symbol->base != nullptr || hasVirtual (place);
+                addChild (symbol->node, function);
+                resolveMember (symbol, function);
             }
 
             void
@@ -4858,7 +5008,7 @@ namespace levain
                 {
                     fail (field == nullptr ? symbol->node : field,
                           "this has to be closed, so '" + symbol->name +
-                              "' needs the interface 'Closeable'");
+                              "' needs the interface 'Closeable', and nothing more");
                 }
                 if (!isOne)
                 {
@@ -4889,6 +5039,14 @@ namespace levain
                 if (close == nullptr || symbol->isInterface)
                 {
                     return; // the first one is reported
+                }
+                auto asked = symbol->members.find (std::string (IS_CLOSED_NAME));
+                if (asked != symbol->members.end () && !asked->second->node->isAdded &&
+                    close->owner != symbol && close->node->isAdded)
+                {
+                    fail (asked->second->node,
+                          "only you know what else has to be closed here, so '" + symbol->name +
+                              "' needs a 'close' of its own too");
                 }
                 if (field != nullptr && close->owner != symbol)
                 {

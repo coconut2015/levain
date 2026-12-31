@@ -1,0 +1,13 @@
+import files:Archive
+import files:File
+
+/// It has one more file than the class of the other module, so the compiler writes how both are closed.
+class Backup : Archive
+{
+    const File target
+
+    override const int64 count () const
+    {
+        return 2
+    }
+}

@@ -42,16 +42,6 @@ class Copier
         const Connection target = Connection.open ("target")
         return Copier (source: source, target: target)
     }
-
-    const bool isClosed () const
-    {
-        return this.source.isClosed () and this.target.isClosed ()
-    }
-
-    void close ()
-    {
-        print ("close the copier")
-    }
 }
 // [field end]
 

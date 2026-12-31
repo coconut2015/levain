@@ -586,7 +586,7 @@ public class File : Closeable
 
 #### A class that only contains such objects
 
-**Proposed, and not implemented:** only what holds something from outside, such as a file, has to say how it is closed.
+**Decided:** only what holds something from outside, such as a file, has to say how it is closed.
 A class that only *contains* such objects gets both functions from the compiler:
 
 ```
@@ -638,7 +638,7 @@ there is a default, what `isClosed ()` says, and what is closed.
 
 - The fields are closed after `close ()`, also if it has an error. `this.isClosed ()` works there also after an error
   that has left the object in the middle of a change, as `ways-out.md` (https://github.com/coconut2015/levain/pull/53)
-  proposes it. So no `isClosed ()` can rely on the invariants of its class, as no `close ()` can. Other functions of the
+  says. So no `isClosed ()` can rely on the invariants of its class, as no `close ()` can. Other functions of the
   object do not work there.
 - The other way round is a mistake: a class with an `isClosed ()` of its own has something else that has to be closed, and
   only its own `close ()` can do that. That is so too if it inherits a default `close ()` and adds no field that counts.
@@ -648,7 +648,7 @@ there is a default, what `isClosed ()` says, and what is closed.
 | Class | What the message says |
 |---|---|
 | No field counts | write `close ()` and `isClosed ()`, since the compiler cannot know what has to be closed |
-| It has a `NativeHandle` ([unsafe.md](unsafe.md)), also an inherited one, and one of the two is missing | write both, since the compiler knows nothing about the handle. In a class below, those of the class with the handle count, if they still fit |
+| It has a `NativeHandle` ([unsafe.md](unsafe.md), not implemented yet), also an inherited one, and one of the two is missing | write both, since the compiler knows nothing about the handle. In a class below, those of the class with the handle count, if they still fit |
 | It inherits a `close ()` that somebody wrote, and adds a field that counts | write `close ()`, since it replaces the one of the base class, and only a person knows what that did |
 
 A number that stands for something open, such as a port, looks like each other number. The compiler cannot warn about it,
@@ -665,9 +665,9 @@ and `NativeHandle` is there for that.
   the class has to write its own, as today, and can get a new `isClosed ()`. An `isClosed ()` that somebody wrote stays,
   as today.
 - If it adds no such field, it keeps what it inherits.
-- **In another module it works too.** The new function asks the one of the base class for the fields there, and the
-  fields of the base class are closed after those of the class below, as today. So a compiled library only tells whether
-  the compiler wrote the two, and not which fields it has.
+- **In another module it works too**, also with fields that are not public there. The new function asks each field, and the
+  fields of the base class are closed after those of the class below, as today. A compiled library will only tell whether
+  the compiler wrote the two, and not which fields it has. Then the new one asks the function of the base class.
 - **A function without a body, as in `virtual void close () = 0`, stays one.** Whoever writes it wants each class below
   to say how it is closed. So neither this class nor one below gets a default in its place, and somebody has to write
   it.
@@ -1835,7 +1835,7 @@ has its own tables, so its parser has to show it again before any program is cha
 7. **Inheritance** (done)
 8. **Templates** (done for types and constants), `T[SIZE]` (done), lambdas (done), `sort` and the like (done),
    interfaces with `@implements` and after a `:` (done), loops through iterators (done), `char` and `text.chars ()`
-   (done), `Closeable`, also for singletons (done)
+   (done), `Closeable`, also for singletons, and with a default for what only contains such objects (done)
 9. **Libraries**, steps 9 and 10 of [modules.md](modules.md), since they need the tables of virtual functions
 10. **Constants computed by the compiler, and `if const`**
 11. **Processing annotations**, with a design of its own, and the calculator as the test

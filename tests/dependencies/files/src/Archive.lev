@@ -1,0 +1,20 @@
+import files:File
+import system:Closeable
+
+/// Others can inherit from it. The compiler writes how it is closed.
+public class Archive : Closeable
+{
+    public const File index
+
+    public static Archive open (const String name)
+    {
+        const File index = File.open (name)
+        return Archive (index: index)
+    }
+
+    public virtual const int64 count () const
+        never throws
+    {
+        return 1
+    }
+}

@@ -66,7 +66,9 @@ is now. This file has what they do not: the rules for changes, and where the lan
   out a part (`Symbol::isStep`).
 - **Closing is a `try` with a `finally` that nobody wrote** (`checkRest`), around the rest of the block, and in `close ()` around
   its body for the fields. The variable is a `Symbol::isOwner`: it can be `const` and still changes at the end. An object has one
-  owner, and `getHandedOver` says where it gets another one. Only there the emitter turns the closing off.
+  owner, and `getHandedOver` says where it gets another one. Only there the emitter turns the closing off. A class that only
+  contains such objects gets `close` and `isClosed` as nodes that nobody wrote (`addClosing`, `Node::isAdded`), and nothing after
+  that treats them in another way, but for coverage, `levain query` and what is public.
 - **An invariant of a class is a function that nobody wrote** (`Symbol::invariant`, called `invariant`). The prover assumes it
   when a function of the object starts, so it has to be proved or checked wherever the function ends, throws, or uses the
   whole `this` (`Node::isWholeObject`), and for new objects. Only the functions of the class can change what it reads

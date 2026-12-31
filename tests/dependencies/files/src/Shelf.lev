@@ -1,0 +1,14 @@
+import files:File
+import system:Closeable
+
+// not public, and what others inherit from it can be used all the same
+class Shelf : Closeable
+{
+    const File first
+
+    virtual const int64 size () const
+        never throws
+    {
+        return 1
+    }
+}

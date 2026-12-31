@@ -55,7 +55,14 @@ A class that has such an object as a field has to be ``Closeable`` too:
    :start-after: // [field]
    :end-before: // [field end]
 
+- **The compiler writes** ``close ()`` **and** ``isClosed ()`` **for it**, if it only contains such objects. The first one is
+  empty, and the second one says whether all of them are closed. ``levain query show`` says that the compiler wrote them.
 - **The fields are closed after its own** ``close ()``, the last one first, also if somebody calls it by hand.
+- Who writes ``close ()`` can still leave out ``isClosed ()``. The other way round is a mistake: a class that says itself when it
+  is closed has something else to close, and the compiler does not know what.
+- A class that inherits from it and has another such field gets new ones for all fields. If a person wrote the inherited
+  ``close ()``, the class has to write its own.
+- A field with ``&`` belongs to somebody else, and does not count.
 - Each object gets a name first, and is then handed over to the new one. If opening ``target`` fails, ``source`` is closed.
   The name is gone after that.
 - That works in a ``return``, or for a new variable in the same block.

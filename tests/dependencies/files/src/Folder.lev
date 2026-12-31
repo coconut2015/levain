@@ -1,0 +1,14 @@
+import files:File
+import system:Closeable
+
+/// What it has is not public.
+public class Folder : Closeable
+{
+    const File list
+
+    public virtual const int64 count () const
+        never throws
+    {
+        return 0
+    }
+}
