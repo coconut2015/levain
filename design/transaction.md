@@ -67,13 +67,13 @@ transaction (payer, receiver)
   need before.
 - **An object is put back field by field, into its place.** So it stays where it is, and `this` stays right. A field with `const &`
   keeps what it refers to, which cannot change.
-- An object of a class that others inherit from is put back in one of two ways:
-  - **For a name of such a class**, a function of the real class puts back all fields, also those that only the real class has. The
-    compiler writes it for each such class, next to the one that copies it. That works for a parameter whose class is an interface
-    too. The real class must be the same as before. So a variable that is in the parentheses cannot get another object in the
-    block: `shape = Rectangle (...)` is a mistake there. A function that gets the object cannot do that anyway.
-  - **For a field, or a `Shape?`**, the kept object itself goes back to where it was, and the one that is there is freed. So it does
-    not matter whether the block, or a function that it calls, has put an object of another class there, or `null`.
+- **For a name of a class that others inherit from**, a function of the real class does that, also for the fields that only the real
+  class has. The compiler writes it for each such class, next to the one that copies it. That works for a parameter whose class is
+  an interface too. The real class must be the same as before. So a variable that is in the parentheses cannot get another object
+  in the block: `shape = Rectangle (...)` is a mistake there. A function that gets the object cannot do that anyway.
+- **For a field of such a class, and for each `T?`**, what was kept goes back as a whole, and what is there is freed. So it does not
+  matter whether the block, or a function that it calls, has put an object of another class there, or `null`, or something where
+  `null` was.
 
 The other way is to change the copies and to put them in place at the end. For whoever writes the block both are the same,
 but it is worse here:
@@ -120,8 +120,8 @@ for (Account& account in this.accounts)
 
 - An object that is `Closeable`, or that contains one. Its other fields can be there: `transaction (this.lines, this.count)`.
 - **A field that `isClosed ()` reads**, also through other functions. Putting it back would make a closed file look open, or a file
-  that was opened again look closed. `close ()` and whatever opens the object have to change such a field, so the block cannot
-  call them. If others inherit from a `Closeable` class, none of its fields can be there, since their `isClosed ()` could read it.
+  that was opened again look closed. So the block cannot call what opens an object again
+  and says so in such a field. If others inherit from a `Closeable` class, none of its fields can be there, since their `isClosed ()` could read it.
 - An object with a field with `&` that can change. The copy has the same reference, so what is behind it would stay
   changed. That one has to be in the parentheses itself, where it has a name, and the block changes it through this name.
   A change through the object that refers to it is a mistake.
@@ -136,8 +136,9 @@ if it is.
   function has the inner one. For a variable, only the lists of those count that it is outside of: what the outer block has declared
   does not have to be in the list of the outer one. Its own list can name more than that, such as the whole object, if the block does not change the
   rest.
-- **Closing something from outside** changes a field that cannot be in the parentheses, so it is a mistake. So is handing it
-  over.
+- **Closing something from outside is a mistake**, and so is handing it over. `close ()` does not have to change a field, and can
+  fail before it does. So that a function closes something is a fact of its own, `closes file`, which goes up through all calls. A
+  function that others can replace can close each parameter that can change and has something to close.
 - **A singleton counts like all else from outside.**
 - **One that is used for the first time in the block is made there, and stays.** If its `getInstance` reads something that the
   block has changed, it keeps what it has read. That is the one way in which something of a failed block can stay in the program.
@@ -178,12 +179,18 @@ Bank.pay (&account)                 // has a transaction for the account, and ch
 print (name)                        // the owner can have been put back
 ```
 
-- So **each text, array and object of a class with inheritance in the parentheses counts as replaced**, for names that refer to a
-  part of it. In the block's own function that is so at its start, and for a caller at the call.
-- **Only these are replaced.** An object and its fields stay where they are, since they are put back field by field. So with
-  `transaction (account)`, a name for a part of `account.items` is a mistake, and one for `account` or `account.balance` is not.
+- So these parts of what is in the parentheses **count as replaced**, for names that refer to something in them: each text, each
+  array, each `T?`, and each **field** with an object of a class that others inherit from. In the block's own function that is so
+  at its start, and for a caller at the call.
+- **An object that is there by its name is not replaced**, whatever its class is, and neither are its other fields. They are put back
+  in their place. So with `transaction (account)`, a name for a part of `account.items` is a mistake, and one for `account` or
+  `account.balance` is not.
 - It is a fact of its own, next to what a function changes: `can replace account.items`. The reference checker and the search for
   names that do not count use it. The prover does not, since the content is the same.
+- **What a function can put back at all is a fact too**, `can put back account`, also for numbers. A call is a mistake if it can put
+  back a field that `isClosed ()` reads, such as `Helper.set (&this.open)` with a `transaction (open)` in `set`. A function that
+  others can replace can put back all that it can change, but for objects that are `Closeable`: for these, its own code is
+  checked.
 - It goes up through all calls, as what a function changes does.
 
 ### Order
