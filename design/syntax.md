@@ -837,6 +837,7 @@ for (const Widget widget in widgets)
 
 - **Only a class with a `virtual` function can be inherited from.** All other classes stay as
   fast as they are: each call has one target, and an array has the objects themselves.
+  [exceptions.md](exceptions.md) proposes the one exception from this rule: exceptions, which are never copied or stored.
 - If the base class is not public, its public functions still belong to `Button` for others, as if they were
   written there. So `button.getWidth ()` works, and nothing shows where it comes from.
 - **`override` is mandatory**, and only a `virtual` function can be replaced.
@@ -1322,6 +1323,9 @@ An `invariant` for a function, for variables that belong together, can follow wh
 An `ensures` is about a normal return. After an exception that was caught, only what always holds is known,
 and what the function can have changed before the exception has to be taken as changed.
 
+**Proposed**, in [ways-out.md](ways-out.md): `ensures (throws X)` says what holds after an exception, and `never errors` counts
+objects that an earlier error has left in the middle of a change.
+
 ### When the compiler may leave out or repeat something
 
 A program does the same with and without proofs. So an expression is only left out or evaluated once
@@ -1512,6 +1516,8 @@ for (const Clickable item in items)
   written contract, and an object is never cut off.
 - If a class only has `@implements` and is used as a `Clickable`, the error says to write it after the `:`.
 - An exception class cannot have one after the `:`, since an exception is only caught by its own class.
+  With [exceptions.md](exceptions.md) one can also be caught by a base class. It stays so, since a program never keeps an
+  exception, and a name with the type of an interface could be kept.
 - If a function of an interface returns another interface, the result in such a class needs that one after its `:` too.
 
 ### Iterators
