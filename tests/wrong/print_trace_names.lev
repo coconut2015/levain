@@ -1,0 +1,26 @@
+// 'printTrace' gives no result, nobody gets to read a trace, and what writes it is only for 'system'
+import system:Error
+import system:Exception
+
+class OddException : Exception
+{
+}
+
+class Main
+{
+    static void main ()
+    {
+        const OddException exception = OddException ("odd")
+        exception.writeTrace ()
+        const String text = exception.printTrace ()
+        print (text)
+        try
+        {
+            print (1)
+        }
+        catch (const Error error)
+        {
+            print (error.trace)
+        }
+    }
+}

@@ -126,7 +126,7 @@ The line of an error does not say how the program got there. The environment var
    * - ``errors``
      - Each error
    * - ``all``
-     - Each error, and each exception that nobody catches
+     - Each error and each exception
    * - ``errors,bank:BankException``
      - Each error, and the exceptions of this class with all that inherit from it
 
@@ -144,7 +144,27 @@ That needs the same build of the program, with what the C++ compiler wrote for d
 macOS it is next to it, in ``bank.dSYM``. A debug build of a module on macOS has it in ``build/objects``. For another build
 the positions stay as they are. The names come from ``atos`` on macOS, and from ``addr2line`` on Linux.
 
-An error that is caught writes nothing, and so its trace is not written either.
+An error or an exception that is caught writes nothing by itself. Whoever catches it can write it with ``printTrace ()``:
+
+.. literalinclude:: ../../tests/docs/print_trace.lev
+   :start-after: // [catch]
+   :end-before: // [catch end]
+   :dedent: 4
+
+It writes the file, the line and the message to the error output, for an exception those of the ``throw``. The calls come
+after them if ``LEVAIN_TRACE`` asks for them:
+
+.. code-block:: text
+
+   src/Statement.lev:31: error: there is no such element: index 7, length 2
+       at bank:Statement.getLine (src/Statement.lev:31)
+       at bank:Service.answer (src/Service.lev:17)
+
+- An exception that was made but not thrown has no place, so only its message is written. A ``throw`` of a caught
+  exception keeps the first place and its calls.
+- **A program can write the calls, but not read them.** They depend on the build and on the setting, and a program does the
+  same in all of them.
+- It counts as printing. So a contract cannot call it, and neither can a function that a contract calls.
 
 Catching errors
 ---------------

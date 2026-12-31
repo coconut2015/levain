@@ -1123,6 +1123,12 @@ namespace levain
     }
 
     bool
+    hasOrigin (const Symbol* symbol)
+    {
+        return isAnyException (symbol) || (symbol->isError && symbol->base == nullptr);
+    }
+
+    bool
     isAnyException (const Symbol* symbol)
     {
         return symbol->name == std::string (SYSTEM_MODULE) + ":" + EXCEPTION_NAME;

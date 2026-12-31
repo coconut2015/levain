@@ -913,9 +913,10 @@ namespace levain
                     line ("bool isBroken = false;");
                     copies += std::string (copies.empty () ? "" : ", ") + "isBroken";
                 }
-                if (isAnyException (symbol))
+                if (hasOrigin (symbol))
                 {
-                    line ("std::shared_ptr<const lv::Trace> trace = nullptr;");
+                    line ("lv::Origin origin = {};");
+                    copies += ", origin";
                 }
                 line ("");
                 line ("S_" + getId (symbol->name) + " copyTo (lv::Context& context) const");
@@ -1477,7 +1478,7 @@ namespace levain
                     {
                         line ("lv::uncaught (" + quote (exception->name) + ", " +
                               lineOf (function->node) + ", " + quote (name) +
-                              ", exception.f_message.view (), exception.trace.get ());");
+                              ", exception.f_message.view (), exception.origin.trace.get ());");
                     }
                     close ();
                 }
@@ -1509,7 +1510,8 @@ namespace levain
                 {
                     names.push_back (quote (symbol->name));
                 }
-                return "throw lv::thrown (" + value (exception) + ", {" + join (names) + "});";
+                return "throw lv::thrown (" + value (exception) + ", " + lineOf (exception) +
+                       ", {" + join (names) + "});";
             }
 
             void
@@ -2045,11 +2047,11 @@ namespace levain
                 if (handler->symbol != nullptr)
                 {
                     std::string name = "v_" + handler->symbol->name;
-                    line ("const S_" + getId (symbol->name) + " " + name + " = " +
+                    line ("const S_" + getId (symbol->name) + " " + name + " = " + "lv::caught (" +
                           makeFlat (symbol,
                                     {"lv::messageOf (" + error + ", " + context (m_context) + ")",
                                      "lv::fileOf (" + error + ")", error + ".line"}) +
-                          ";");
+                          ", " + error + ");");
                     line ("(void)" + name + ";");
                 }
                 emitReach (handler, CoveragePoint::Statement);
@@ -2874,6 +2876,11 @@ namespace levain
                                    context (node->context) + ", " + join (texts) + ", " +
                                    lineOf (node) + ")";
                         });
+                }
+                if (name == "writeTrace")
+                {
+                    return "lv::printTrace (" + value (first) + ".origin, " + value (first) +
+                           ".f_message.view ())";
                 }
                 if (name == "characterAt")
                 {

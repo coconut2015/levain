@@ -1,0 +1,27 @@
+// writing a trace is printing, and nobody gets to read one
+import system:Exception
+
+class OddException : Exception
+{
+}
+
+class Main
+{
+    static const bool ask (const Exception exception)
+    {
+        exception.printTrace ()
+        return exception.message.byteLength > 0
+    }
+
+    static void use (const Exception exception)
+        requires Main.ask (exception)
+    {
+        print (exception.message)
+    }
+
+    static void main ()
+    {
+        const OddException exception = OddException ("odd")
+        Main.use (exception)
+    }
+}

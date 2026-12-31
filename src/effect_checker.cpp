@@ -541,7 +541,8 @@ namespace levain
             bool
             doesPrint (const Node* node)
             {
-                if ((isCallOf (node, SymbolKind::Builtin) && node->symbol->name == "print") ||
+                if ((isCallOf (node, SymbolKind::Builtin) &&
+                     (node->symbol->name == "print" || node->symbol->name == "writeTrace")) ||
                     (getCalled (node) != nullptr && getCalled (node)->prints))
                 {
                     return true;

@@ -1,0 +1,18 @@
+// each exception has this function already
+import system:Exception
+
+class SameException : Exception
+{
+    void printTrace () const
+    {
+        print ("mine")
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        SameException ("same").printTrace ()
+    }
+}

@@ -1,0 +1,3 @@
+print_trace_names.lev:14:19: error: 'OddException' has no function named 'writeTrace'
+print_trace_names.lev:15:39: error: expected String, but this is nothing
+print_trace_names.lev:23:26: error: 'system:Error' has no field named 'trace'
