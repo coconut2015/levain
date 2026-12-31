@@ -1,0 +1,11 @@
+MoneyException nothing to pay
+NoMoneyException too little
+NoMoneyException only made
+thrown again: NoMoneyException
+exception_names.lev:21: NoMoneyException: too little
+system:IndexError
+system:CheckError
+exception_names.lev:98: error: this does not hold: check (values.length == 3)
+    left:  2
+    right: 3
+exit code 0

@@ -1,0 +1,18 @@
+import system:Exception
+
+class NoMoneyException : Exception
+{
+    public const String getName () const
+    {
+        return "another name"
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        const NoMoneyException problem = NoMoneyException (message: "a")
+        print (problem.getName ())
+    }
+}

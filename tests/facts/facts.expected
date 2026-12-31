@@ -1,3 +1,7 @@
+system:Exception.getName
+    changes nothing
+    result refers to nothing else
+    depends on more than its arguments
 system:Exception.printTrace
     changes nothing
     prints

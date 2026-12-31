@@ -89,37 +89,44 @@ namespace lv
         const char* file = "";
         int line = 0;
         std::shared_ptr<const Trace> trace = nullptr; // only if somebody can ask for it later
+        const char* name = "";                        // of its class, with the module
     };
 
     // Each check makes one of these. They are the classes of the module 'system' with these names.
 
     struct CheckError : Unwind
     {
+        static constexpr const char* fullName = "system:CheckError";
         static constexpr int kind = 0;
     };
 
     struct ContractError : Unwind
     {
+        static constexpr const char* fullName = "system:ContractError";
         static constexpr int kind = 1;
     };
 
     struct IndexError : Unwind
     {
+        static constexpr const char* fullName = "system:IndexError";
         static constexpr int kind = 2;
     };
 
     struct ArithmeticError : Unwind
     {
+        static constexpr const char* fullName = "system:ArithmeticError";
         static constexpr int kind = 3;
     };
 
     struct BrokenObjectError : Unwind
     {
+        static constexpr const char* fullName = "system:BrokenObjectError";
         static constexpr int kind = 4;
     };
 
     struct OutOfMemoryError : Unwind
     {
+        static constexpr const char* fullName = "system:OutOfMemoryError";
         static constexpr int kind = 5;
     };
 
@@ -222,7 +229,8 @@ namespace lv
         {
             trace = keepTrace ();
         }
-        throw Kind{{message, std::move (detail), line.getFile (), line.line, std::move (trace)}};
+        throw Kind{{message, std::move (detail), line.getFile (), line.line, std::move (trace),
+                    Kind::fullName}};
     }
 
     template <class Kind>
@@ -247,7 +255,7 @@ namespace lv
     T
     caught (T error, const Unwind& from)
     {
-        error.origin = {"error", from.file, from.line, from.trace};
+        error.origin = {from.name, from.file, from.line, from.trace, true};
         return error;
     }
 
@@ -2595,6 +2603,13 @@ namespace lv
     fileOf (const Unwind& error)
     {
         return Str (error.file, std::strlen (error.file));
+    }
+
+    /** What 'getName ()' of the classes 'Error' and 'Exception' returns. */
+    inline Str
+    nameOf (const Origin& origin)
+    {
+        return Str (origin.name, std::strlen (origin.name));
     }
 
     template <class Expected>

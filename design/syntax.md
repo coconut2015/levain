@@ -922,7 +922,7 @@ try
 {
     Door.admit (17)
 }
-catch (const TooYoung exception)
+catch (const TooYoungException exception)
 {
     ...
 }

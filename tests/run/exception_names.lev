@@ -1,0 +1,106 @@
+import system:Error
+import system:Exception
+import system:IndexError
+
+/// The name of the real class, also where only a wider one is known.
+class MoneyException : Exception
+{
+}
+
+class NoMoneyException : MoneyException
+{
+    const int64 missing
+}
+
+class Main
+{
+    static void pay (const int64 missing)
+    {
+        if (missing > 0)
+        {
+            throw NoMoneyException (message: "too little", missing: missing)
+        }
+        throw MoneyException (message: "nothing to pay")
+    }
+
+    static void describe (const Exception problem)
+    {
+        print (problem.getName (), problem.message)
+    }
+
+    static void describeError (const Error error)
+    {
+        print (error.getName ())
+    }
+
+    static const int64 at (const int64[] values, const int64 index)
+    {
+        return values[index]
+    }
+
+    static void payAll ()
+    {
+        for (int64 i = 0; i < 2; i++)
+        {
+            try
+            {
+                Main.pay (i)
+            }
+            catch (const MoneyException problem)
+            {
+                Main.describe (problem)
+            }
+        }
+    }
+
+    static void again ()
+        throws only NoMoneyException
+    {
+        try
+        {
+            Main.pay (2)
+        }
+        catch (const NoMoneyException problem)
+        {
+            throw problem
+        }
+        catch (const MoneyException problem)
+        {
+            print ("not here", problem.getName ())
+        }
+    }
+
+    static void main ()
+    {
+        Main.payAll ()
+        // this one is never thrown
+        Main.describe (NoMoneyException (message: "only made", missing: 1))
+        try
+        {
+            Main.again ()
+        }
+        catch (const Exception problem)
+        {
+            print ("thrown again:", problem.getName ())
+            problem.printTrace ()
+        }
+        const int64[] values = [1, 2]
+        try
+        {
+            print (Main.at (values, index: values.length))
+        }
+        catch (const IndexError error)
+        {
+            print (error.getName ())
+        }
+        try
+        {
+            check (values.length == 3)
+        }
+        catch (const Error error)
+        {
+            Main.describeError (error)
+            error.printTrace ()
+        }
+    }
+}
