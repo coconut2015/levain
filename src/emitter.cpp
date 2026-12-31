@@ -765,6 +765,11 @@ namespace levain
                 {
                     line ("bool isBroken = false; // also of the classes that inherit from this");
                 }
+                if (symbol->invariant != nullptr && symbol->close != nullptr)
+                {
+                    // the invariants of what the object really is, for the end of 'close'
+                    line ("virtual void checkAll () const;");
+                }
                 line ("");
                 line ("explicit " + name + " (" + parameters + ")");
                 line ("    : " + base + " (" + outer + ")" + values);
@@ -840,6 +845,15 @@ namespace levain
             void
             emitEntries (const Symbol* symbol)
             {
+                if (symbol->isOpen && symbol->invariant != nullptr && symbol->close != nullptr)
+                {
+                    line ("");
+                    line ("void S_" + getId (symbol->name) + "::checkAll () const");
+                    open ();
+                    line ("const auto& v_this = *this;");
+                    line (checkInvariants (symbol, false) + ";");
+                    close ();
+                }
                 for (const auto& [other, function] : symbol->entries)
                 {
                     std::string arguments = "*this";
@@ -1146,6 +1160,15 @@ namespace levain
                 return true;
             }
 
+            /** Checks all that an object has to keep, or nothing if this class does not know it. */
+            std::string
+            checkAll (const Symbol* symbol) const
+            {
+                return symbol->isOpen                ? "v_this.checkAll ()"
+                       : knowsAllInvariants (symbol) ? checkInvariants (symbol, false)
+                                                     : "";
+            }
+
             /** Whether nothing can leave a function in the middle of a change. */
             static bool
             isWithoutError (const Symbol* function)
@@ -1166,7 +1189,8 @@ namespace levain
                         ? ""
                         : checkInvariants (function->owner, function->node->keepsInvariantIfThrown);
                 // the object can be whole again at the end, also if it was broken before
-                bool canMend = isClosing (function) && knowsAllInvariants (function->owner);
+                bool canMend = isClosing (function) && !getInvariants (function->owner).empty () &&
+                               !checkAll (function->owner).empty ();
                 if (!canBreakInvariant (function) ||
                     (!canMend && atEnd.empty () && ifThrown.empty () && isWithoutError (function)))
                 {
@@ -1186,7 +1210,7 @@ namespace levain
                        (ifThrown.empty () ? "" : "; ") + "}, " + check + closing + ");");
                 if (canMend)
                 {
-                    line ("lv::mend (v_this, " + check + ");");
+                    line ("lv::mend (v_this, [&] { " + checkAll (function->owner) + "; });");
                 }
             }
 
@@ -2424,21 +2448,19 @@ namespace levain
                     return nameOfSingleton (node->symbol->maker) + " ()";
                 }
                 std::string name = "v_" + node->symbol->name;
-                if (node->isAskedIfClosed && m_isInClose && knowsAllInvariants (m_owner))
+                // whatever an error has left there, the object can be whole again
+                std::string mend = m_isInClose && (node->isAskedIfClosed || node->isWholeObject) &&
+                                           !checkAll (m_owner).empty ()
+                                       ? "lv::mend (v_this, [&] { " + checkAll (m_owner) + "; })"
+                                       : "";
+                if (node->isAskedIfClosed && !mend.empty ())
                 {
-                    // the same if it is whole, and otherwise the question can still be asked
-                    return "(lv::mend (v_this, [&] { " + checkInvariants (m_owner, false) +
-                           "; }), " + name + ")";
+                    return "(" + mend + ", " + name + ")";
                 }
                 if (node->isWholeObject)
                 {
                     std::string checks = checkInvariants (m_owner, node->keepsInvariant);
-                    if (m_isInClose && knowsAllInvariants (m_owner))
-                    {
-                        // whatever an error has left there, the object is whole again
-                        checks +=
-                            std::string (checks.empty () ? "" : ", ") + "v_this.isBroken = false";
-                    }
+                    checks += (checks.empty () || mend.empty () ? "" : ", ") + mend;
                     return checks.empty () ? name : "(" + checks + ", " + name + ")";
                 }
                 name = node->present ? "(*" + name + ")" : name;
