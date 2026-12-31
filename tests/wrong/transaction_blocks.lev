@@ -1,8 +1,18 @@
 import system:Error
+import system:Exception
 import system:Transaction
+
+class LateException : Exception
+{
+}
 
 class Main
 {
+    static void fail ()
+    {
+        throw LateException (message: "late")
+    }
+
     static void branch (const int64 number)
     {
         const String text
@@ -133,6 +143,147 @@ class Main
         print (text)
     }
 
+    static void handler (const int64 number)
+    {
+        const String text
+        const Transaction t
+        try
+        {
+            Main.fail ()
+        }
+        catch (const LateException)
+        {
+            transaction (t)
+            {
+                const String made = String.concat ("a", "b")
+            }
+            complete
+            {
+                text = promote (made)
+            }
+        }
+        print (t.isSuccessful () ? text : "")
+    }
+
+    static void handlers (const int64 number)
+    {
+        const String text
+        const Transaction t
+        try
+        {
+            Main.fail ()
+            return
+        }
+        catch (const LateException)
+        {
+            transaction (t)
+            {
+                const String made = String.concat ("a", "b")
+            }
+            complete
+            {
+                text = promote (made)
+            }
+        }
+        catch (const Error)
+        {
+            print (1)
+        }
+        print (t.isSuccessful () ? text : "")
+    }
+
+    static void cases (const int64 number)
+    {
+        const String text
+        const Transaction t
+        switch (number)
+        {
+            case 1:
+                print (1)
+            default:
+                transaction (t)
+                {
+                    const String made = String.concat ("a", "b")
+                }
+                complete
+                {
+                    text = promote (made)
+                }
+        }
+        print (t.isSuccessful () ? text : "")
+    }
+
+    static void missing (const int64 number)
+    {
+        const String text
+        const Transaction t
+        switch (number)
+        {
+            case 1:
+                transaction (t)
+                {
+                    const String made = String.concat ("a", "b")
+                }
+                complete
+                {
+                    text = promote (made)
+                }
+        }
+        print (t.isSuccessful () ? text : "")
+    }
+
+    static void broken (const int64 number)
+    {
+        const String text
+        const Transaction t
+        switch (number)
+        {
+            case 1:
+                return
+            default:
+                if (number > 5)
+                {
+                    break
+                }
+                transaction (t)
+                {
+                    const String made = String.concat ("a", "b")
+                }
+                complete
+                {
+                    text = promote (made)
+                }
+        }
+        print (t.isSuccessful () ? text : "")
+    }
+
+    static void known (const int64 number)
+    {
+        const String text
+        const Transaction t
+        transaction (t)
+        {
+            const String made = String.concat ("a", "b")
+        }
+        complete
+        {
+            text = promote (made)
+        }
+        if (number > 5)
+        {
+            if (not t.isSuccessful ())
+            {
+                return
+            }
+            print (1)
+        }
+        else
+        {
+            print (2)
+        }
+        print (text)
+    }
+
     static void main ()
     {
         Main.branch (3)
@@ -141,5 +292,11 @@ class Main
         Main.cleanup (3)
         Main.loop (3)
         Main.success (3)
+        Main.handler (3)
+        Main.handlers (3)
+        Main.cases (3)
+        Main.missing (3)
+        Main.broken (3)
+        Main.known (3)
     }
 }

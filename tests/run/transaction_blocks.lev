@@ -1,6 +1,11 @@
 import system:Closeable
 import system:Error
+import system:Exception
 import system:Transaction
+
+class LateException : Exception
+{
+}
 
 /// Something that has to be closed.
 class File : Closeable
@@ -21,6 +26,11 @@ class File : Closeable
 
 class Main
 {
+    static void fail ()
+    {
+        throw LateException (message: "late")
+    }
+
     /// Always, since the block always runs.
     static void plain (const int64 number)
     {
@@ -179,6 +189,136 @@ class Main
         print (t.isSuccessful () ? text : "")
     }
 
+    /// Only the 'catch' goes on.
+    static void handler (const int64 number)
+    {
+        const String text
+        const Transaction t
+        try
+        {
+            throw LateException (message: "late")
+        }
+        catch (const LateException)
+        {
+            transaction (t)
+            {
+                const String made = String.concat ("a", "b")
+            }
+            complete
+            {
+                text = promote (made)
+            }
+        }
+        print (t.isSuccessful () ? text : "")
+    }
+
+    static void handlers (const int64 number)
+    {
+        const String text
+        const Transaction t
+        try
+        {
+            Main.fail ()
+            return
+        }
+        catch (const LateException)
+        {
+            transaction (t)
+            {
+                const String made = String.concat ("a", "b")
+            }
+            complete
+            {
+                text = promote (made)
+            }
+        }
+        catch (const Error)
+        {
+            return
+        }
+        print (t.isSuccessful () ? text : "")
+    }
+
+    /// Each path takes it.
+    static void inFinally (const int64 number)
+    {
+        const String text
+        const Transaction t
+        try
+        {
+            print (1)
+        }
+        catch (const Error)
+        {
+            print (2)
+        }
+        finally
+        {
+            transaction (t)
+            {
+                const String made = String.concat ("a", "b")
+            }
+            complete
+            {
+                text = promote (made)
+            }
+        }
+        print (t.isSuccessful () ? text : "")
+    }
+
+    static void cases (const int64 number)
+    {
+        const String text
+        const Transaction t
+        switch (number)
+        {
+            case 1:
+                return
+            default:
+                transaction (t)
+                {
+                    const String made = String.concat ("a", "b")
+                }
+                complete
+                {
+                    text = promote (made)
+                }
+        }
+        print (t.isSuccessful () ? text : "")
+    }
+
+    /// Both ways know the same.
+    static void known (const int64 number)
+    {
+        const String text
+        const Transaction t
+        transaction (t)
+        {
+            const String made = String.concat ("a", "b")
+        }
+        complete
+        {
+            text = promote (made)
+        }
+        if (number > 5)
+        {
+            if (not t.isSuccessful ())
+            {
+                return
+            }
+            print (1)
+        }
+        else
+        {
+            if (not t.isSuccessful ())
+            {
+                return
+            }
+            print (2)
+        }
+        print (text)
+    }
+
     static void main ()
     {
         Main.plain (3)
@@ -188,5 +328,10 @@ class Main
         Main.caught (3)
         Main.branch (3)
         Main.other (3)
+        Main.handler (3)
+        Main.handlers (3)
+        Main.inFinally (3)
+        Main.cases (3)
+        Main.known (3)
     }
 }

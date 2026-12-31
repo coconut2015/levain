@@ -211,8 +211,9 @@ namespace levain
             std::set<const Symbol*> m_sharing; // the locals that share an object with another name
             std::vector<Scope> m_scopes;
             std::set<Symbol*> m_present; // optional variables that are known to have a value
-            /** The variables of transactions that have a value where the last block has ended. */
-            std::set<Symbol*> m_carried;
+            /** Variables of transactions that have a value, or nothing if no path comes there. */
+            typedef std::optional<std::set<Symbol*>> Carried;
+            Carried m_carried; // where the last block has ended
             std::map<Symbol*, int> m_classState;
             std::vector<Loop> m_loops;
             /** Variables that can change and whose elements are returned, and where. */
@@ -4720,6 +4721,44 @@ namespace levain
             // Statements. Each returns whether the code after it is never reached.
             ////////////////////////////////////////////////////////////////////
 
+            /** What is known here about the variables of transactions. They never lose a value. */
+            Carried
+            getCarried (bool ends) const
+            {
+                if (ends)
+                {
+                    return std::nullopt;
+                }
+                std::set<Symbol*> carried;
+                std::copy_if (m_present.begin (), m_present.end (),
+                              std::inserter (carried, carried.end ()), isLater);
+                return carried;
+            }
+
+            /** Leaves only what is also known on another path that comes to the same place. */
+            static void
+            meet (Carried& carried, const Carried& other)
+            {
+                if (!carried || !other)
+                {
+                    carried = carried ? carried : other;
+                    return;
+                }
+                std::set<Symbol*> both;
+                std::set_intersection (carried->begin (), carried->end (), other->begin (),
+                                       other->end (), std::inserter (both, both.end ()));
+                carried = std::move (both);
+            }
+
+            void
+            addCarried (const Carried& carried)
+            {
+                if (carried)
+                {
+                    m_present.insert (carried->begin (), carried->end ());
+                }
+            }
+
             bool
             checkBlock (Node* block, Node* first)
             {
@@ -4747,18 +4786,11 @@ namespace levain
                         node->symbol->isOwner)
                     {
                         ends = checkRest (block, node);
-                        m_present.insert (m_carried.begin (), m_carried.end ());
+                        addCarried (m_carried);
                         break;
                     }
                 }
-                m_carried.clear ();
-                for (Symbol* symbol : m_present)
-                {
-                    if (!ends && isLater (symbol))
-                    {
-                        m_carried.insert (symbol); // it never loses its value again
-                    }
-                }
+                m_carried = getCarried (ends);
                 m_present = present;
                 m_scopes.pop_back ();
                 return ends;
@@ -5952,6 +5984,7 @@ namespace levain
                 std::set<std::string> numbers;
                 bool ends = false;
                 bool canBreak = false;
+                Carried carried;
                 for (Node* part = value->next; part != nullptr; part = part->next)
                 {
                     for (Node* label = part->firstChild->firstChild; label != nullptr;
@@ -5963,6 +5996,11 @@ namespace levain
                     ends = checkBlock (part->lastChild, part->lastChild->firstChild);
                     --m_switchDepth;
                     canBreak = canBreak || hasBreak (part->lastChild);
+                    meet (carried, m_carried);
+                }
+                if (!canBreak && coversAll (node))
+                {
+                    addCarried (carried);
                 }
                 return ends && !canBreak && coversAll (node);
             }
@@ -5997,7 +6035,7 @@ namespace levain
                 std::set<Symbol*> present = m_present;
                 addPresent (condition, true);
                 bool bodyEnds = checkBlock (body, body->firstChild);
-                std::set<Symbol*> carried = m_carried;
+                Carried carried = m_carried;
                 m_present = present;
 
                 addPresent (condition, false);
@@ -6007,11 +6045,9 @@ namespace levain
                     otherwiseEnds = otherwise->kind == NodeKind::If
                                         ? checkIf (otherwise)
                                         : checkBlock (otherwise, otherwise->firstChild);
-                    if (otherwise->kind != NodeKind::If)
-                    {
-                        m_present.insert (m_carried.begin (), m_carried.end ());
-                    }
+                    addCarried (m_carried);
                 }
+                meet (carried, getCarried (otherwiseEnds));
                 // after "if x == none { return }", x is present
                 if (!bodyEnds)
                 {
@@ -6019,9 +6055,10 @@ namespace levain
                 }
                 if (otherwiseEnds && !bodyEnds)
                 {
-                    m_present.insert (carried.begin (), carried.end ());
                     addPresent (condition, true);
                 }
+                addCarried (carried);
+                m_carried = getCarried (bodyEnds && otherwiseEnds);
                 return bodyEnds && otherwiseEnds;
             }
 
@@ -6867,7 +6904,8 @@ namespace levain
                     }
                 }
                 bool ends = checkBlock (body, body->firstChild);
-                std::set<Symbol*> carried = m_carried;
+                Carried carried = m_carried;
+                Carried cleaned; // in the 'finally', which each path takes
                 m_catching = catching;
                 for (Node* child = body->next; child != nullptr; child = child->next)
                 {
@@ -6881,6 +6919,7 @@ namespace levain
                         m_inFinally = true;
                         m_loopDepth = 0;
                         checkBlock (cleanup, cleanup->firstChild);
+                        cleaned = m_carried;
                         m_inFinally = inFinally;
                         m_loopDepth = loopDepth;
                         m_switchDepth = switchDepth;
@@ -6930,14 +6969,12 @@ namespace levain
                     Node* handler = exception->next;
                     child->alwaysLeaves = checkBlock (handler, handler->firstChild);
                     ends = child->alwaysLeaves && ends;
-                    if (!child->alwaysLeaves)
-                    {
-                        carried.clear (); // the block can have stopped before that
-                    }
+                    meet (carried, m_carried);
                     m_caught.pop_back ();
                     m_scopes.pop_back ();
                 }
-                m_present.insert (carried.begin (), carried.end ());
+                addCarried (carried);
+                addCarried (cleaned);
                 return ends;
             }
 
@@ -6954,7 +6991,7 @@ namespace levain
                 m_context += hasContext;
                 bool ends = checkBlock (node, annotations->next);
                 m_context -= hasContext;
-                m_present.insert (m_carried.begin (), m_carried.end ());
+                addCarried (m_carried);
                 return ends;
             }
 
