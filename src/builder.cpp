@@ -127,6 +127,21 @@ namespace levain
             return isComplete && status == 0 ? std::optional (result) : std::nullopt;
         }
 
+        /**
+         * GCC would cut functions into parts, and use one function for several that are the same.
+         * Then a call has the name of another function in a trace. Clang does neither, and does not
+         * know these options.
+         */
+        std::string
+        getOptionsForNames ()
+        {
+            std::optional<std::string> macros =
+                getOutput (getSetting ("CXX", LEVAIN_CXX) + " -dM -E -x c++ /dev/null 2>/dev/null");
+            bool isGcc = macros && macros->find ("__GNUC__") != std::string::npos &&
+                         macros->find ("__clang__") == std::string::npos;
+            return isGcc ? " -fno-partial-inlining -fno-ipa-icf" : "";
+        }
+
         /** Where to write an executable, which gets its name when it is complete. */
         fs::path
         getTemporaryOutput (const fs::path& output)
@@ -727,10 +742,10 @@ namespace levain
             fs::rename (temporarySource, source);
         }
         // a debugger finds what belongs to the executable by the name that it had first
-        // a debugger finds what belongs to the executable by the name that it had first
         fs::path temporary = isRelease ? getTemporaryOutput (target) : target;
-        int status = runCommand (getCompiler (isRelease) + " " + quote (source.string ()) + " -o " +
-                                 quote (temporary.string ()) + LINK_OPTIONS);
+        int status = runCommand (
+            getCompiler (isRelease) + (isRelease ? getOptionsForNames () : "") + " " +
+            quote (source.string ()) + " -o " + quote (temporary.string ()) + LINK_OPTIONS);
         status = finish (status, temporary, target);
         moveDebugInformation (status, temporary, target);
         return status;
