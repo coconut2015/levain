@@ -1,0 +1,10 @@
+transaction_places.lev:47:22: error: a 'transaction' is for a variable, or for a field of one; give this a name in a loop or in a function of its own
+transaction_places.lev:51:31: error: a 'transaction' is for a variable, or for a field of one; give this a name in a loop or in a function of its own
+transaction_places.lev:55:22: error: this may be null; check that it is not before using '.count'
+transaction_places.lev:59:28: error: 'fixed' cannot change, since it is 'const'
+transaction_places.lev:63:33: error: this is in the parentheses already
+transaction_places.lev:67:28: error: this is in the parentheses already
+transaction_places.lev:71:31: error: 'Registry' is a singleton, which cannot be copied; name its fields that change
+transaction_places.lev:85:22: error: 'Holder' can change what it refers to, and a copy would not bring that back
+transaction_places.lev:89:29: error: 'part' refers to another object, which needs a name of its own here
+transaction_places.lev:98:22: error: this has something that is closed, which a copy cannot bring back; name the other fields that change

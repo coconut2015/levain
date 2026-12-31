@@ -46,6 +46,7 @@ add_executable (levain
     src/prover.cpp
     src/public_checker.cpp
     src/reference_checker.cpp
+    src/transaction_checker.cpp
     src/borrow_finder.cpp
     src/style.cpp
     src/system.cpp

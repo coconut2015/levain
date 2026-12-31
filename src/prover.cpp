@@ -191,7 +191,15 @@ namespace levain
             State m_state;
             Environment m_entry; // the values at the start of the function
             std::vector<Loop> m_loops;
-            std::vector<const Node*> m_cleanups; // the finally blocks around this place
+            /** What happens when a block is left: a 'finally', or a 'transaction' puts things back.
+             */
+            struct Cleanup
+            {
+                const Node* node;
+                std::map<const Symbol*, std::string> values; // at the start of a 'transaction'
+            };
+
+            std::vector<Cleanup> m_cleanups;     // those around this place
             Environment m_visited;               // how far the loops over slices are
             std::string m_result;
             bool m_isQuiet = false; // no questions: the check belongs to another place
@@ -908,10 +916,7 @@ namespace levain
                 }
                 State before = m_state;
                 forget (findChangesBeforeException (code));
-                for (const Node* cleanup : m_cleanups)
-                {
-                    forget (cleanup);
-                }
+                leaveBlocks (0, true);
                 if (isWhole)
                 {
                     const Symbol* object = m_function->parameters[0];
@@ -985,7 +990,7 @@ namespace levain
                         {
                             m_state = leaving;
                             assume (caught);
-                            forgetCleanups (handlers->cleanups);
+                            leaveBlocks (handlers->cleanups, true);
                             handlers->states[handler].push_back (m_state);
                         }
                     }
@@ -1008,7 +1013,7 @@ namespace levain
                 {
                     m_state = leaving;
                     assume (thrown);
-                    forgetCleanups (0);
+                    leaveBlocks (0, true);
                     const Symbol* object = m_function->parameters[0];
                     requireWhole (m_statement, m_state.values.at (object), object->type);
                     m_thrown[m_function].insert (m_statement);
@@ -1027,7 +1032,7 @@ namespace levain
                     // they can be about different exceptions, so none helps to prove another one
                     m_state = leaving;
                     assume (fitting);
-                    forgetCleanups (0);
+                    leaveBlocks (0, true);
                     assumeWhole (m_function); // the program has checked that before
                     bindReplaced (m_function, m_state.values);
                     checkPromise (m_statement, promise);
@@ -1360,10 +1365,7 @@ namespace levain
             checkEnsures (const std::string& result)
             {
                 // finally blocks run before the contract is checked
-                for (const Node* cleanup : m_cleanups)
-                {
-                    forget (cleanup);
-                }
+                leaveBlocks (0, false);
                 m_result = result;
                 if (canBreakInvariant (m_function))
                 {
@@ -1508,7 +1510,7 @@ namespace levain
                         m_state.isReachable = false;
                         break;
                     case NodeKind::Break:
-                        forgetCleanups (m_loops.back ().cleanups);
+                        leaveBlocks (m_loops.back ().cleanups, false);
                         m_loops.back ().breaks.push_back (m_state);
                         m_state.isReachable = false;
                         break;
@@ -1519,7 +1521,7 @@ namespace levain
                         {
                             --loop;
                         }
-                        forgetCleanups (m_loops[loop].cleanups);
+                        leaveBlocks (m_loops[loop].cleanups, false);
                         m_loops[loop].onContinue ();
                         m_state.isReachable = false;
                         break;
@@ -1541,6 +1543,9 @@ namespace levain
                         break;
                     case NodeKind::Try:
                         executeTry (node);
+                        break;
+                    case NodeKind::Transaction:
+                        executeTransaction (node);
                         break;
                     case NodeKind::Block:
                         execute (node->firstChild->next);
@@ -1773,13 +1778,78 @@ namespace levain
                 }
             }
 
+            /**
+             * Does what happens when blocks are left, from the inside to the outside.
+             *
+             * @param   first
+             *          the outermost one, by its number
+             * @param   isThrown
+             *          whether an exception leaves them
+             */
             void
-            forgetCleanups (std::size_t first)
+            leaveBlocks (std::size_t first, bool isThrown)
             {
-                for (std::size_t i = first; i < m_cleanups.size (); ++i)
+                for (std::size_t i = m_cleanups.size (); i > first; --i)
                 {
-                    forget (m_cleanups[i]);
+                    const Cleanup& cleanup = m_cleanups[i - 1];
+                    if (cleanup.node->kind != NodeKind::Transaction)
+                    {
+                        forget (cleanup.node);
+                    }
+                    else if (isThrown)
+                    {
+                        putBack (cleanup);
+                    }
                 }
+            }
+
+            /** All that is in the parentheses gets the value from the start of the block. */
+            void
+            putBack (const Cleanup& cleanup)
+            {
+                for (const Node* place = cleanup.node->firstChild->firstChild; place != nullptr;
+                     place = place->next)
+                {
+                    const Symbol* variable = getRoot (place)->symbol;
+                    auto old = cleanup.values.find (variable);
+                    auto now = m_state.values.find (variable);
+                    if (now == m_state.values.end ())
+                    {
+                        continue; // nobody knows anything about it
+                    }
+                    if (old == cleanup.values.end ())
+                    {
+                        now->second = makeUnknown (variable->name, variable->type);
+                        continue;
+                    }
+                    if (place->kind == NodeKind::Name)
+                    {
+                        now->second = old->second;
+                        continue;
+                    }
+                    const Symbol* structure = variable->type->symbol;
+                    std::vector<std::string> fields;
+                    for (const Symbol* field : structure->fields)
+                    {
+                        bool isBack = field == getFirstField (place);
+                        fields.push_back ("(" + fieldOf (structure, field->name) + " " +
+                                          (isBack ? old->second : now->second) + ")");
+                    }
+                    std::string whole = nameTerm (make (structure, fields), variable->type);
+                    m_state.values[variable] = whole;
+                }
+            }
+
+            void
+            executeTransaction (const Node* node)
+            {
+                m_cleanups.push_back (Cleanup{node, {}});
+                for (const auto& [symbol, term] : m_state.values)
+                {
+                    m_cleanups.back ().values[symbol] = term;
+                }
+                execute (node->lastChild->firstChild);
+                m_cleanups.pop_back ();
             }
 
             void
@@ -2174,7 +2244,7 @@ namespace levain
                 std::vector<State> states;
                 if (cleanup != nullptr)
                 {
-                    m_cleanups.push_back (cleanup);
+                    m_cleanups.push_back (Cleanup{cleanup, {}});
                 }
                 std::set<const Symbol*> caught;
                 for (const Node* handler = node->firstChild->next;
@@ -2198,7 +2268,13 @@ namespace levain
                      handler = handler->next)
                 {
                     m_state = before;
-                    if (catchesErrors (handler))
+                    const Node* only = node->firstChild->firstChild;
+                    if (catchesErrors (handler) && only != nullptr && only->next == nullptr &&
+                        only->kind == NodeKind::Transaction)
+                    {
+                        // whatever the error was, all is as before
+                    }
+                    else if (catchesErrors (handler))
                     {
                         forget (node->firstChild); // an error can come from anywhere
                     }

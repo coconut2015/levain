@@ -1,0 +1,182 @@
+import system:Closeable
+import system:Error
+
+class Account
+{
+    int64 balance
+    int64 count
+
+    void add (const int64 amount)
+    {
+        this.balance += amount
+        this.count += 1
+    }
+}
+
+class File : Closeable
+{
+    bool isOpen
+
+    void close ()
+        ensures this.isClosed ()
+    {
+        this.isOpen = false
+    }
+
+    const bool isClosed () const
+    {
+        return not this.isOpen
+    }
+}
+
+// nothing changes when it is closed
+class Printer : Closeable
+{
+    const String name
+
+    void close ()
+        ensures this.isClosed ()
+    {
+        print ("close", this.name)
+    }
+
+    const bool isClosed () const
+    {
+        return true
+    }
+}
+
+class Shape
+{
+    int64 size
+
+    virtual void grow ()
+    {
+        this.size += 1
+    }
+}
+
+class Circle : Shape
+{
+}
+
+@singleton
+class Registry
+{
+    int64 count
+
+    static Registry& getInstance ()
+    {
+        return Registry (count: 0)
+    }
+
+    void add ()
+    {
+        this.count += 1
+    }
+}
+
+class Main
+{
+    static void change (Account account, Shape shape)
+    {
+        int64 total = 0
+        transaction (total)
+        {
+            total += 1
+            account.count = 1
+        }
+        transaction (account.balance)
+        {
+            account.add (3)
+        }
+        transaction (shape.size)
+        {
+            shape.grow ()
+        }
+        transaction (total)
+        {
+            total += 1
+            Registry.getInstance ().count += 1
+        }
+        // what is outside of the outer one has to be in both
+        transaction (total)
+        {
+            total += 1
+            int64 inner = 0
+            transaction (inner, account)
+            {
+                inner += 1
+                account.add (inner)
+            }
+        }
+    }
+
+    static File handOver ()
+    {
+        int64 total = 0
+        const File file = File (isOpen: true)
+        transaction (total)
+        {
+            total += 1
+            return file
+        }
+    }
+
+    static void close (File file)
+    {
+        file.close ()
+    }
+
+    static void closePrinter (Printer printer)
+    {
+        printer.close ()
+    }
+
+    static void replace ()
+    {
+        int64 total = 0
+        Shape shape = Shape (size: 1)
+        File file = File (isOpen: true)
+        transaction (total)
+        {
+            total += 1
+            Main.close (&file)
+        }
+        Printer printer = Printer (name: "printer")
+        transaction (total)
+        {
+            total += 1
+            Main.closePrinter (&printer)
+            printer.close ()
+        }
+        int64 other = 0
+        transaction (total, other, shape.size)
+        {
+            total += 1
+            print (other, shape.size)
+        }
+    }
+
+    // after the error, half of the change would stay
+    static void catchInside (Account account)
+    {
+        transaction (account, Registry.getInstance ().count)
+        {
+            account.add (1)
+            try
+            {
+                Registry.getInstance ().add ()
+            }
+            catch (const Error error)
+            {
+                print (error.message)
+            }
+        }
+    }
+
+    static void main ()
+    {
+        Main.replace ()
+    }
+}

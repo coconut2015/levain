@@ -188,6 +188,13 @@ namespace levain
         std::set<const Symbol*> counted;
         /** Those for which it can get or free memory, which belongs to somebody else. */
         std::set<const Symbol*> refilled;
+        /** What a 'transaction' in it can put back, or in what it calls. */
+        std::map<const Symbol*, Change, ByOrder> putBack;
+        /** The part of that where another text or array takes the place of the one before. */
+        std::map<const Symbol*, Change, ByOrder> replaced;
+        std::set<const Symbol*> closed; // what it can close
+        /** The fields that decide what it returns, if it is the 'isClosed' of a 'Closeable'. */
+        std::set<const Symbol*> closedBy;
         bool looksAround = false; // its result depends on more than its arguments
         bool mayNotEnd = false;
         /** Whether it calls a function of another object that an error can have left broken. */
@@ -621,6 +628,15 @@ namespace levain
      */
     bool isQuestion (const Symbol* function);
 
+    /** Whether a class has an interface of the module 'system', with any types. */
+    bool hasSystemInterface (const Symbol* symbol, const std::string& name);
+
+    /** Whether an object has to be closed, and so has one owner. */
+    bool isCloseable (const Type* type);
+
+    /** The same for a value that can have such an object in it. */
+    bool holdsCloseable (const Type* type);
+
     /** Whether a value of the type points into a memory context. */
     bool holdsPointers (const Type* type);
 
@@ -670,6 +686,9 @@ namespace levain
      * '&'. Nothing if it is a new value that belongs to no variable.
      */
     const Node* getRoot (const Node* place);
+
+    /** What a place is a part of, or nothing. */
+    const Node* getOuter (const Node* place);
 
     /** Whether a value is passed on and named by a reference in C++, if it has a place. */
     bool isLarge (const Type* type);
@@ -747,6 +766,12 @@ namespace levain
      * checkEffects ().
      */
     const Node* findAllocation (const Node* node);
+
+    /**
+     * Checks that each 'transaction' can undo what its block does. This needs the facts of all
+     * functions.
+     */
+    void checkTransactions (Program& program);
 
     /**
      * Checks that nothing changes or goes away while another name refers to it. This needs the facts

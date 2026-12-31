@@ -1,0 +1,193 @@
+import system:Exception
+
+class FailedException : Exception
+{
+}
+
+class Shape
+{
+    String name
+    int64 size
+
+    virtual void grow ()
+    {
+        this.size += 1
+        this.name = String.concat (this.name, "+")
+    }
+
+    virtual void print () const
+    {
+        print ("shape", this.name, this.size)
+    }
+}
+
+class Circle : Shape
+{
+    String[] labels
+
+    override void grow ()
+    {
+        this.size += 10
+        this.labels.append ("grown")
+    }
+
+    override void print () const
+    {
+        print ("circle", this.name, this.size, this.labels.length)
+    }
+}
+
+class Place
+{
+    int64 x
+    int64[2] both
+}
+
+class Drawing
+{
+    Shape shape
+    Shape? other
+    Place place
+    Place? next
+    int64[] numbers
+    int64[max] few
+    Place[] places
+
+    void change (const bool works)
+    {
+        transaction (this.shape, this.other, this.place, this.next, this.numbers, this.few,
+                     this.places)
+        {
+            this.shape = Shape (name: "new", size: 1)
+            this.other = null
+            this.place.x = 7
+            this.place.both[1] = 8
+            this.next = Place (x: 5, both: [5, 5])
+            this.numbers.clear ()
+            this.few.append (4)
+            this.places[0].x = 9
+            this.places.append (Place (x: 1, both: [1, 1]))
+            if (not works)
+            {
+                throw FailedException (message: "no change")
+            }
+        }
+    }
+
+    void print () const
+    {
+        const Shape? other = this.other
+        const Place? next = this.next
+        this.shape.print ()
+        if (other != null)
+        {
+            other.print ()
+        }
+        print (this.place.x, this.place.both[1], next == null ? -1 : next.x, this.numbers.length, this.few.length,
+               this.few.maxLength, this.places.length, this.places[0].x)
+    }
+}
+
+@singleton
+class Registry
+{
+    int64 count
+    String[] names
+
+    static Registry& getInstance ()
+    {
+        return Registry (count: 0, names: [])
+    }
+}
+
+class Main
+{
+    // the real class puts it back, with what only that one has
+    static void growAndFail (Shape shape)
+    {
+        transaction (shape)
+        {
+            shape.grow ()
+            shape.size = 1000
+            shape.print ()
+            throw FailedException (message: "grown")
+        }
+    }
+
+    static void register (const String name)
+    {
+        transaction (Registry.getInstance ().count, Registry.getInstance ().names)
+        {
+            Registry.getInstance ().count += 1
+            Registry.getInstance ().names.append (promote (name))
+            if (name == "bad")
+            {
+                throw FailedException (message: "bad name")
+            }
+        }
+    }
+
+    static void main ()
+    {
+        Drawing drawing = Drawing (
+            shape: Circle (name: "c", size: 3, labels: ["one"]), other: Shape (name: "s", size: 4),
+            place: Place (x: 1, both: [1, 2]), next: null, numbers: [1, 2, 3],
+            few: array (max: 3), places: [Place (x: 3, both: [3, 3])])
+        drawing.numbers.reserve (100)
+        const int64 room = drawing.numbers.capacity
+        try
+        {
+            drawing.change (false)
+        }
+        catch (const FailedException failed)
+        {
+            print (failed.message)
+        }
+        drawing.print ()
+        print (drawing.numbers.capacity == room)
+        try
+        {
+            Main.growAndFail (&drawing.shape)
+        }
+        catch (const FailedException failed)
+        {
+            print (failed.message)
+        }
+        drawing.print ()
+        drawing.change (true)
+        drawing.print ()
+
+        for (Place& place in drawing.places)
+        {
+            try
+            {
+                transaction (place)
+                {
+                    place.x *= 2
+                    if (place.x > 5)
+                    {
+                        throw FailedException (message: "too far")
+                    }
+                }
+            }
+            catch (const FailedException failed)
+            {
+                print (failed.message, place.x)
+            }
+        }
+        print (drawing.places[0].x, drawing.places[1].x)
+
+        for (const String name in ["good", "bad", "better"])
+        {
+            try
+            {
+                Main.register (name)
+            }
+            catch (const FailedException failed)
+            {
+                print (failed.message)
+            }
+        }
+        print (Registry.getInstance ().count, Registry.getInstance ().names.length)
+    }
+}

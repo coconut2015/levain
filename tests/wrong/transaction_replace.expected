@@ -1,0 +1,3 @@
+transaction_replace.lev:29:13: error: the 'transaction' around this has to find the same object at its end, so it cannot be replaced; change its fields
+transaction_replace.lev:41:25: error: this block catches errors, so it cannot change 'account' from outside: an error could stop it halfway
+transaction_replace.lev:55:29: error: this block catches errors, so it cannot change 'account' from outside: an error could stop it halfway

@@ -12,10 +12,12 @@ Shape.label
 Door.isClosed
     is also called through system:Closeable.isClosed
     changes nothing
+    looks at this.closed
     is known in its module to be: return this.closed
 Door.close
     is also called through system:Closeable.close
     changes this.closed
+    can close this
 Main.made
     changes nothing
     result refers to nothing else
@@ -80,6 +82,7 @@ system:Closeable.isClosed
 system:Closeable.close
     has no body, so each class with this interface has to have it
     changes this
+    can close this
     allocates memory
     prints
     depends on more than its arguments

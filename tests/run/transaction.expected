@@ -1,0 +1,18 @@
+not an amount
+Ann 5 1 first
+Bob 12 3 nothing
+no order 1 1 Bob
+6003
+6003
+-101
+111 3
+caught inner 11 2
+11 2
+caught outer 1 1
+1 1
+caught inner 11 2
+caught outer 1 1
+1 1
+in finally 12
+with finally 1
+exit code 0

@@ -1,0 +1,11 @@
+transaction.lev:20:20: note: not proved: the result of '+' fits into int64
+transaction.lev:43:9: note: not proved: ensures (throws FailedException) this.balance == old (this.balance), if this throws
+transaction.lev:55:17: note: not proved: ensures (throws FailedException) this.balance == old (this.balance), if this throws
+transaction.lev:102:13: note: not proved: this 'check' holds
+transaction.lev:127:13: note: not proved: this 'check' holds
+transaction.lev:148:13: note: not proved: this 'check' holds
+transaction.lev:171:21: note: not proved: there is such an element
+transaction.lev:177:13: note: not proved: this 'check' holds
+transaction.lev:187:20: note: not proved: there is such an element
+transaction.lev:191:13: note: not proved: this 'check' holds
+transaction.lev: proved 15 of 25 checks; the program makes the other 10 when it runs

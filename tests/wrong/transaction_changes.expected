@@ -1,0 +1,12 @@
+transaction_changes.lev:87:27: error: 'account.count' changes here, but is not in the parentheses of the 'transaction', so nobody would undo that
+transaction_changes.lev:91:21: error: 'Account.add' can change 'account.count', which is not in the parentheses of the 'transaction', so nobody would undo that
+transaction_changes.lev:95:19: error: 'Shape.grow' can change 'shape', which is not in the parentheses of the 'transaction', so nobody would undo that
+transaction_changes.lev:100:43: error: 'Registry.getInstance ().count' changes here, but is not in the parentheses of the 'transaction', so nobody would undo that
+transaction_changes.lev:110:25: error: 'Account.add' can change 'account.balance', which is not in the parentheses of the 'transaction', so nobody would undo that
+transaction_changes.lev:122:20: error: 'file' comes from outside of the 'transaction' and is handed over here, which nobody could undo
+transaction_changes.lev:144:18: error: 'Main.close' can change 'file.isOpen', which is not in the parentheses of the 'transaction', so nobody would undo that
+transaction_changes.lev:150:18: error: 'printer' comes from outside of the 'transaction' and is closed here, which nobody could undo
+transaction_changes.lev:151:21: error: 'printer' comes from outside of the 'transaction' and is closed here, which nobody could undo
+transaction_changes.lev:154:29: error: the block never changes this, so there is nothing to undo
+transaction_changes.lev:154:42: error: the block never changes this, so there is nothing to undo
+transaction_changes.lev:169:41: error: 'Registry.add' can change 'Registry.getInstance ().count', but this block catches errors, so the 'transaction' around it would not undo half of a change

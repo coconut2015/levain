@@ -1,0 +1,197 @@
+import system:Exception
+
+class FailedException : Exception
+{
+}
+
+interface Named
+{
+    void rename (const String name)
+        never throws
+
+    const int64 size () const
+        never throws
+}
+
+class Tag : Named
+{
+    String name
+    String[] old
+
+    void rename (const String name)
+    {
+        this.old.append (this.name)
+        this.name = name
+    }
+
+    const int64 size () const
+    {
+        return this.old.length
+    }
+}
+
+template <T>
+class Stack
+{
+    T[] values
+
+    void pushAll (const T[] more, const int64 most)
+    {
+        transaction (this.values)
+        {
+            for (const T value in more)
+            {
+                if (this.values.length >= most)
+                {
+                    throw FailedException (message: "full")
+                }
+                this.values.append (value)
+            }
+        }
+    }
+}
+
+class Names
+{
+    String[3] fixed
+    String owner
+    int64 count
+
+    void countAll (const bool fails)
+    {
+        transaction (this)
+        {
+            this.count += 1
+            this.fixed[1] = String.concat (this.fixed[1], "!")
+            this.owner = String.concat (this.owner, "?")
+            if (fails)
+            {
+                throw FailedException (message: "names")
+            }
+        }
+    }
+}
+
+@singleton
+class Registry
+{
+    int64 count
+    static Registry& getInstance ()
+    {
+        return Registry (count: 0)
+    }
+
+    void add (const bool fails)
+    {
+        transaction (this.count)
+        {
+            this.count += 1
+            if (fails)
+            {
+                throw FailedException (message: "registry")
+            }
+        }
+    }
+}
+
+class Main
+{
+    static void renameAll (Named named)
+    {
+        transaction (named)
+        {
+            named.rename ("x")
+            named.rename ("y")
+            print ("in", named.size ())
+            throw FailedException (message: "renamed")
+        }
+    }
+
+    static void aliases (Names names)
+    {
+        const String owner = names.owner
+        const String first = names.fixed[1]
+        try
+        {
+            names.countAll (true)
+        }
+        catch (const FailedException failed)
+        {
+            print (failed.message, owner, first)
+        }
+        print (owner, first, names.owner, names.fixed[1], names.count)
+        names.countAll (false)
+        print (owner, first, names.owner, names.fixed[1], names.count)
+        String kept = names.owner
+        String[] list = ["a"]
+        try
+        {
+            transaction (kept, list, names)
+            {
+                kept = String.concat (kept, "#")
+                list.append (kept)
+                names.countAll (kept.byteLength > 2)
+            }
+        }
+        catch (const FailedException failed)
+        {
+            print (failed.message)
+        }
+        print (kept, list.length)
+    }
+
+    static void main ()
+    {
+        Tag tag = Tag (name: "tag", old: [])
+        try
+        {
+            Main.renameAll (&tag)
+        }
+        catch (const FailedException failed)
+        {
+            print (failed.message, tag.name, tag.old.length)
+        }
+        Stack<String> stack = Stack<String> (values: ["one"])
+        try
+        {
+            stack.pushAll (["two", "three"], 3)
+            stack.pushAll (["four"], 3)
+        }
+        catch (const FailedException failed)
+        {
+            print (failed.message, stack.values.length)
+        }
+        Names names = Names (fixed: ["a", "b", "c"], owner: "Ann", count: 0)
+        Main.aliases (&names)
+        try
+        {
+            Registry.getInstance ().add (false)
+            Registry.getInstance ().add (true)
+        }
+        catch (const FailedException failed)
+        {
+            print (failed.message, Registry.getInstance ().count)
+        }
+        @context
+        {
+            int64[] inner = [1]
+            try
+            {
+                transaction (inner)
+                {
+                    inner.append (2)
+                    @context
+                    {
+                        int64[] deeper = [1, 2]
+                        deeper.append (3)
+                        throw FailedException (message: "deep")
+                    }
+                }
+            }
+            catch (const FailedException failed)
+            {
+                print (failed.message, inner.length)
+            }
+        }
+    }
+}

@@ -1,0 +1,157 @@
+import system:Closeable
+import system:Error
+import system:Exception
+
+class FailedException : Exception
+{
+}
+
+class Account
+{
+    int64 balance
+    int64 count
+
+    invariant this.balance == this.count * 10
+
+    void add (const int64 times)
+    {
+        this.count += times
+        check (this.count < 5)
+        this.balance += times * 10
+    }
+}
+
+class Bank
+{
+    Account account
+    String[] log
+
+    // the account is whole again, although 'add' has left it broken
+    void tryToAdd (const int64 times)
+    {
+        try
+        {
+            transaction (this)
+            {
+                this.log.append ("adding")
+                this.account.add (times)
+            }
+        }
+        catch (const Error error)
+        {
+            print ("left out:", error.message)
+        }
+    }
+
+    static void addOne (Account account, const int64 times)
+    {
+        try
+        {
+            transaction (account.count, account.balance)
+            {
+                account.add (times)
+            }
+        }
+        catch (const Error error)
+        {
+            print ("left out:", error.message)
+        }
+    }
+}
+
+class File : Closeable
+{
+    bool isOpen
+    const String name
+
+    void close ()
+        ensures this.isClosed ()
+    {
+        print ("close", this.name)
+        this.isOpen = false
+    }
+
+    const bool isClosed () const
+    {
+        return not this.isOpen
+    }
+}
+
+@singleton
+class Registry
+{
+    int64 count
+
+    static Registry& getInstance ()
+    {
+        return Registry (count: 0)
+    }
+}
+
+class Main
+{
+    // what the block has made is closed, before anything is put back
+    static void useFile (const int64[] values, const int64 i)
+    {
+        int64 total = 0
+        try
+        {
+            transaction (total, Registry.getInstance ().count)
+            {
+                const File file = File (isOpen: true, name: "inner")
+                total = values[i]
+                Registry.getInstance ().count += total
+                print (file.name, total)
+                check (total != 2)
+            }
+            print ("done", total)
+        }
+        catch (const Error error)
+        {
+            print (error.message, total)
+        }
+        print (Registry.getInstance ().count)
+    }
+
+    static File open (const bool works)
+    {
+        int64 total = 0
+        transaction (total)
+        {
+            total += 1
+            const File file = File (isOpen: true, name: "result")
+            if (not works)
+            {
+                throw FailedException (message: "not opened")
+            }
+            return file
+        }
+    }
+
+    static void main ()
+    {
+        Bank bank = Bank (account: Account (balance: 0, count: 0), log: [])
+        bank.tryToAdd (3)
+        bank.tryToAdd (3)
+        bank.tryToAdd (1)
+        print (bank.account.balance, bank.account.count, bank.log.length)
+        Account account = Account (balance: 10, count: 1)
+        Bank.addOne (&account, 7)
+        Bank.addOne (&account, 2)
+        print (account.balance, account.count)
+        Main.useFile ([1, 2], 0)
+        Main.useFile ([1, 2], 1)
+        Main.useFile ([1, 2], 2)
+        try
+        {
+            const File file = Main.open (true)
+            print (file.name)
+            const File other = Main.open (false)
+            print (other.name)
+        }
+        catch (const FailedException failed)
+        {
+            print (failed.message)
+        }
+    }
+}

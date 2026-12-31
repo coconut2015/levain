@@ -1,0 +1,113 @@
+import system:Closeable
+
+class Part
+{
+    int64 count
+}
+
+class Holder
+{
+    Part& part
+    int64 count
+}
+
+class Door : Closeable
+{
+    bool isOpen
+    int64 count
+    Part part
+
+    void close ()
+        ensures this.isClosed ()
+    {
+        this.isOpen = false
+    }
+
+    const bool isClosed () const
+    {
+        return not this.isOpen
+    }
+}
+
+@singleton
+class Registry
+{
+    int64 count
+
+    static Registry& getInstance ()
+    {
+        return Registry (count: 0)
+    }
+}
+
+class Main
+{
+    static void places (Part[] parts, Part? found, const Part fixed, Part part)
+    {
+        transaction (parts[0])
+        {
+            parts[0].count = 1
+        }
+        transaction (parts[0].count)
+        {
+            parts[0].count = 1
+        }
+        transaction (found.count)
+        {
+            found = null
+        }
+        transaction (fixed.count)
+        {
+            print (1)
+        }
+        transaction (part, part.count)
+        {
+            part.count = 1
+        }
+        transaction (part, part)
+        {
+            part.count = 1
+        }
+        transaction (Registry.getInstance ())
+        {
+            Registry.getInstance ().count = 1
+        }
+        transaction (part)
+        {
+            print (part.count)
+        }
+    }
+
+    static void objects ()
+    {
+        Part part = Part (count: 1)
+        Holder holder = Holder (part: &part, count: 1)
+        transaction (holder)
+        {
+            holder.count = 1
+        }
+        transaction (holder.part)
+        {
+            holder.part.count = 1
+        }
+        transaction (holder.count)
+        {
+            holder.count = 1
+        }
+        Door door = Door (isOpen: true, count: 1, part: Part (count: 1))
+        transaction (door)
+        {
+            door.count = 1
+        }
+        transaction (door.count, door.part)
+        {
+            door.count = 1
+            door.part.count = 1
+        }
+    }
+
+    static void main ()
+    {
+        Main.objects ()
+    }
+}

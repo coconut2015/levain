@@ -1,0 +1,108 @@
+import system:Closeable
+
+class State
+{
+    bool isOpen
+    int64 count
+}
+
+class Door : Closeable
+{
+    State state
+    bool isLocked
+    int64 count
+
+    void close ()
+        ensures this.isClosed ()
+    {
+        this.state.isOpen = false
+    }
+
+    const bool isClosed () const
+    {
+        return this.isShut () and not this.isLocked
+    }
+
+    const bool isShut () const
+    {
+        return not this.state.isOpen
+    }
+
+    // only the last one is not a part of 'isClosed'
+    void enter ()
+    {
+        transaction (this.isLocked, this.count)
+        {
+            this.isLocked = true
+            this.count += 1
+        }
+        Main.set (&this.state.isOpen)
+        Main.set (&this.isLocked)
+        Main.open (&this.state)
+        Main.setAgain (&this.isLocked)
+        Main.setCount (&this.count)
+    }
+}
+
+class OpenDoor : Closeable
+{
+    bool isOpen
+    int64 count
+
+    virtual void close ()
+        ensures this.isClosed ()
+    {
+        this.isOpen = false
+    }
+
+    virtual const bool isClosed () const
+    {
+        return not this.isOpen
+    }
+
+    // another class can have another 'isClosed'
+    void enter ()
+    {
+        Main.setCount (&this.count)
+    }
+}
+
+class Main
+{
+    static void set (bool value)
+    {
+        transaction (value)
+        {
+            value = true
+        }
+    }
+
+    static void setAgain (bool value)
+    {
+        Main.set (&value)
+    }
+
+    static void open (State state)
+    {
+        transaction (state)
+        {
+            state.count += 1
+        }
+    }
+
+    static void setCount (int64 value)
+    {
+        transaction (value)
+        {
+            value = 3
+        }
+    }
+
+    static void main ()
+    {
+        Door door = Door (state: State (isOpen: true, count: 0), isLocked: false, count: 0)
+        door.enter ()
+        OpenDoor other = OpenDoor (isOpen: true, count: 0)
+        other.enter ()
+    }
+}

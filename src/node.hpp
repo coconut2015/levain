@@ -39,7 +39,7 @@ namespace levain
     X (TypeName) X (FunctionType) X (SliceType) X (OptionalType) X (ReferenceType)                                  \
     X (Block) X (Let) X (Assign) X (CallStatement) X (Return) X (Throw) X (Break)           \
     X (Continue)                                                                                   \
-    X (If) X (For) X (Count) X (While) X (Try) X (Catch) X (Finally)                               \
+    X (If) X (For) X (Count) X (While) X (Transaction) X (Places) X (Try) X (Catch) X (Finally)                               \
     X (Lambda) X (ForAll) X (Exists) X (Binary) X (Unary) X (Compare) X (Conditional)              \
     X (Range) X (Assembly) X (Operands) X (Instruction)                                \
     X (Call) X (Argument) X (Operator) X (Index) X (Member) X (Array)                              \

@@ -785,6 +785,30 @@ namespace levain
                         line ("return result;");
                     }
                     close ();
+                    line ("");
+                    line ("void putBack (lv::Object& kept) noexcept override");
+                    open ();
+                    if (!symbol->fields.empty () || !getInvariants (symbol).empty ())
+                    {
+                        line ("auto& other = static_cast<" + name + "&> (kept);");
+                    }
+                    else
+                    {
+                        line ("(void)kept;");
+                    }
+                    for (const Symbol* field : symbol->fields)
+                    {
+                        if (!field->isReference)
+                        {
+                            line ("lv::putBack (f_" + field->name + ", other.f_" + field->name +
+                                  ");");
+                        }
+                    }
+                    if (!getInvariants (symbol).empty ())
+                    {
+                        line ("isBroken = other.isBroken;");
+                    }
+                    close ();
                 }
                 for (const Symbol* function : m_program.functions)
                 {
@@ -1670,6 +1694,9 @@ namespace levain
                     case NodeKind::Try:
                         emitTry (node);
                         break;
+                    case NodeKind::Transaction:
+                        emitTransaction (node);
+                        break;
                     case NodeKind::Block:
                         emitInnerBlock (node);
                         break;
@@ -1995,6 +2022,80 @@ namespace levain
                 emitStatements (last->firstChild->firstChild);
                 close (");");
                 emitEnding (node, cleanup, [&] { emitCleanedUp (node, cleanup); });
+                close ();
+            }
+
+            /** Whether an object says that an error has left it broken. */
+            static bool
+            canBeBroken (const Type* type)
+            {
+                return type->is (TypeKind::Class) && !getInvariants (type->symbol).empty ();
+            }
+
+            /**
+             * Keeps a copy of each place in the parentheses, and puts it back if anything leaves
+             * the block with an exception or an error. Only making the copies can fail.
+             */
+            void
+            emitTransaction (const Node* node)
+            {
+                std::vector<std::string> undo;
+                open ();
+                for (const Node* listed = node->firstChild->firstChild; listed != nullptr;
+                     listed = listed->next)
+                {
+                    const Type* type = listed->type;
+                    std::string target = place (listed);
+                    std::string kept = unique ("kept");
+                    const Symbol* maker = getRoot (listed)->symbol->maker;
+                    std::string memory = context (maker != nullptr ? STATIC_REGION : m_context);
+                    bool isObject = listed->kind == NodeKind::Name && type->is (TypeKind::Class);
+                    if (isObject)
+                    {
+                        target = objectOf (listed, target);
+                    }
+                    line ("auto " + kept + " = lv::keepCopy (" + memory + ", " + target + ");");
+                    if (isObject && !isOpen (type) && holdsReferences (type))
+                    {
+                        // what it refers to stays the same, and C++ cannot assign that
+                        for (const Symbol* field : type->symbol->fields)
+                        {
+                            if (!field->isReference)
+                            {
+                                undo.push_back ("lv::putBack (" + target + ".f_" + field->name +
+                                                ", " + kept + ".f_" + field->name + ");");
+                            }
+                        }
+                        if (canBeBroken (type))
+                        {
+                            undo.push_back (target + ".isBroken = " + kept + ".isBroken;");
+                        }
+                        continue;
+                    }
+                    undo.push_back (
+                        (isObject && isOpen (type) ? "lv::putBackObject (" : "lv::putBack (") +
+                        target + ", " + kept + ");");
+                    if (listed->kind == NodeKind::Member && canBeBroken (listed->firstChild->type))
+                    {
+                        std::string flag =
+                            objectOf (listed->firstChild, place (listed->firstChild)) + ".isBroken";
+                        std::string wasBroken = unique ("wasBroken");
+                        line ("const bool " + wasBroken + " = " + flag + ";");
+                        undo.push_back (flag + " = " + wasBroken + ";");
+                    }
+                }
+                line ("try");
+                open ();
+                emitStatements (node->lastChild->firstChild);
+                close ();
+                line ("catch (...)");
+                open ();
+                for (const std::string& step : undo)
+                {
+                    line (step);
+                }
+                line ("throw;");
+                close ();
                 close ();
             }
 

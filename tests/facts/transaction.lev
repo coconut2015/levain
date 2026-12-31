@@ -1,0 +1,80 @@
+import system:Exception
+
+class FailedException : Exception
+{
+}
+
+class Shape
+{
+    int64 size
+
+    virtual void grow ()
+    {
+        this.size += 1
+    }
+}
+
+class Account
+{
+    int64 balance
+    int64 count
+    String owner
+    String[] items
+    Shape shape
+
+    // only the counter can have changed after an exception
+    void add (const int64 amount)
+    {
+        this.count += 1
+        transaction (this.balance)
+        {
+            this.balance += amount
+            if (amount > 3)
+            {
+                throw FailedException (message: "too much")
+            }
+        }
+    }
+
+    // the texts and the array can be others afterwards, although nothing changes them
+    void addAll (const int64[] amounts)
+    {
+        transaction (this)
+        {
+            for (const int64 amount in amounts)
+            {
+                this.add (amount)
+            }
+        }
+    }
+
+    void rename (const String owner)
+    {
+        this.owner = owner
+        this.items.append (owner)
+        this.shape = Shape (size: 3)
+        this.shape.grow ()
+    }
+
+    // another class can have texts of its own
+    static void growTwice (Shape shape)
+    {
+        transaction (shape)
+        {
+            shape.grow ()
+            shape.grow ()
+        }
+    }
+}
+
+class Bank
+{
+    Account account
+
+    void addAll ()
+    {
+        this.account.addAll ([1, 2])
+        Account.growTwice (&this.account.shape)
+        this.account.rename ("Ann")
+    }
+}

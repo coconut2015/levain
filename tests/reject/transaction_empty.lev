@@ -1,0 +1,12 @@
+class Main
+{
+    static void main ()
+    {
+        int64 a = 1
+        transaction
+        {
+            a = 2
+        }
+        print (a)
+    }
+}

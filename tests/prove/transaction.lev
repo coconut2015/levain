@@ -1,0 +1,204 @@
+import system:Error
+import system:Exception
+
+class FailedException : Exception
+{
+}
+
+class Account
+{
+    int64 balance
+    int64 count
+    int64[] items
+
+    // nothing has changed if it fails
+    void add (const int64[] amounts)
+        ensures (throws FailedException) this.balance == old (this.balance)
+        ensures (throws FailedException) this.items.length == old (this.items.length)
+        ensures (throws FailedException) this.count == old (this.count) + 1
+    {
+        this.count += 1
+        transaction (this.balance, this.items)
+        {
+            for (const int64 amount in amounts)
+            {
+                if (amount <= 0 or amount > 1000 or this.balance > 1000000)
+                {
+                    throw FailedException (message: "not an amount")
+                }
+                this.balance += amount
+                this.items.append (amount)
+            }
+        }
+    }
+
+    // not proved: what comes after the block stays
+    void addAfter (const int64 amount)
+        ensures (throws FailedException) this.balance == old (this.balance)
+    {
+        transaction (this.balance)
+        {
+            this.balance = amount
+        }
+        throw FailedException (message: "too late")
+    }
+
+    // not proved: the 'finally' is around the block, so nobody undoes it
+    void addAround (const int64 amount)
+        ensures (throws FailedException) this.balance == old (this.balance)
+    {
+        try
+        {
+            transaction (this.balance)
+            {
+                this.balance = amount
+                throw FailedException (message: "always")
+            }
+        }
+        finally
+        {
+            this.balance = 0
+        }
+    }
+
+    // the one in the block is undone too
+    void addInside (const int64 amount)
+        ensures (throws FailedException) this.balance == old (this.balance)
+    {
+        transaction (this.balance)
+        {
+            try
+            {
+                this.balance = amount
+                throw FailedException (message: "always")
+            }
+            finally
+            {
+                this.balance = 0
+            }
+        }
+    }
+}
+
+class Main
+{
+    static void caught (const int64 value)
+    {
+        int64 a = 1
+        int64 b = 1
+        try
+        {
+            a = 2
+            transaction (b)
+            {
+                b = value
+                throw FailedException (message: "always")
+            }
+        }
+        catch (const FailedException failed)
+        {
+            check (b == 1)
+            check (a == 2)
+            check (a == 1) // not proved
+            print (failed.message)
+        }
+    }
+
+    // the inner block is done, and the outer one undoes it
+    static void nested ()
+    {
+        int64 a = 1
+        try
+        {
+            transaction (a)
+            {
+                a = 2
+                transaction (a)
+                {
+                    a = 3
+                }
+                check (a == 3)
+                throw FailedException (message: "always")
+            }
+        }
+        catch (const FailedException failed)
+        {
+            check (a == 1)
+            check (a == 3) // not proved
+            print (failed.message)
+        }
+    }
+
+    // a 'break' is no failure
+    static void leave (const int64[] values)
+    {
+        int64 a = 1
+        for (const int64 value in values)
+        {
+            a = 1
+            transaction (a)
+            {
+                a = 2
+                if (value == 3)
+                {
+                    break
+                }
+            }
+            check (a == 2)
+            check (a == 1) // not proved
+        }
+    }
+
+    static const int64 result ()
+        ensures result == 5
+    {
+        int64 a = 1
+        transaction (a)
+        {
+            a = 5
+            return a
+        }
+    }
+
+    static void errors (const int64[] values, const int64 i)
+    {
+        int64 a = 1
+        int64 b = 1
+        try
+        {
+            transaction (a)
+            {
+                a = values[i]
+            }
+        }
+        catch (const Error error)
+        {
+            check (a == 1)
+            check (a == 2) // not proved
+            print (error.message)
+        }
+        // not alone in the block
+        try
+        {
+            transaction (b)
+            {
+                b = values[i]
+            }
+            print (values[i + 1])
+        }
+        catch (const Error error)
+        {
+            check (b == 1) // not proved: it can come later
+            print (error.message)
+        }
+    }
+
+    static void main ()
+    {
+        Account account = Account (balance: 0, count: 0, items: [])
+        account.add ([1, 2])
+        Main.caught (3)
+        Main.errors ([1, 1], 0)
+        print (Main.result ())
+    }
+}

@@ -1026,6 +1026,9 @@ namespace levain
                     case NodeKind::Try:
                         checkTry (node);
                         break;
+                    case NodeKind::Transaction:
+                        checkBlock (node->lastChild->firstChild);
+                        break;
                     default:
                         break;
                 }
@@ -1176,6 +1179,16 @@ namespace levain
         if (getCalled (node) != nullptr)
         {
             allocates = getCalled (node)->allocates;
+        }
+        if (node->kind == NodeKind::Places)
+        {
+            for (const Node* place = node->firstChild; place != nullptr; place = place->next)
+            {
+                if (holdsPointers (place->type))
+                {
+                    return place; // the copy needs memory
+                }
+            }
         }
         if (allocates || (catchesErrors (node) && node->symbol != nullptr)) // for the message
         {

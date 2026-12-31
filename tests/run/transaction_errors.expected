@@ -1,0 +1,26 @@
+left out: this does not hold: check (this.count < 5)
+    left:  6
+    right: 5
+40 4 2
+left out: this does not hold: check (this.count < 5)
+    left:  8
+    right: 5
+30 3
+inner 1
+close inner
+done 1
+1
+inner 2
+close inner
+this does not hold: check (total != 2)
+    left:  2
+    right: 2 0
+1
+close inner
+there is no such element: index 2, length 2 0
+1
+result
+close result
+close result
+not opened
+exit code 0

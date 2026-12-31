@@ -1,0 +1,2 @@
+transaction_references.lev:42:17: error: 'account.items' cannot be put back by a 'transaction' here, since 'view' refers to it and is still needed
+transaction_references.lev:50:22: error: 'account.items' cannot be put back by a 'transaction' here, since 'other' refers to it and is still needed

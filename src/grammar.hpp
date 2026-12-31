@@ -80,6 +80,7 @@ namespace levain
             WHILE [[cookcc::token_name ("'while'")]],
             IN [[cookcc::token_name ("'in'")]],
             TRY [[cookcc::token_name ("'try'")]],
+            TRANSACTION [[cookcc::token_name ("'transaction'")]],
             CATCH [[cookcc::token_name ("'catch'")]],
             FINALLY [[cookcc::token_name ("'finally'")]],
             REQUIRES [[cookcc::token_name ("'requires'")]],
@@ -232,6 +233,7 @@ namespace levain
         [[cookcc::lex ("while", token = WHILE, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("in", token = IN, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("try", token = TRY, state = "INITIAL,NESTED")]]
+        [[cookcc::lex ("transaction", token = TRANSACTION, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("catch", token = CATCH, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("finally", token = FINALLY, state = "INITIAL,NESTED")]]
         [[cookcc::lex ("requires", token = REQUIRES, state = "INITIAL,NESTED")]]
@@ -509,6 +511,7 @@ namespace levain
         [[cookcc::rule (invariants, "invariants invariant NEWLINE")]]
         [[cookcc::rule (catches, "catches catch")]]
         [[cookcc::rule (arguments, "arguments ',' argument", args = (1, 3))]]
+        [[cookcc::rule (places, "places ',' postfix", args = (1, 3))]]
         [[cookcc::rule (lambda_parameters, "lambda_parameters ',' lambda_parameter",
                         args = (1, 3))]]
         [[cookcc::rule (call_arguments, "call_arguments ',' call_argument", args = (1, 3))]]
@@ -1770,6 +1773,21 @@ namespace levain
         instruction (Node* list, Lexeme line)
         {
             return add (list, node (NodeKind::Instruction, line));
+        }
+
+        [[cookcc::rule (places, "postfix")]]
+        Node*
+        firstPlace (Node* place)
+        {
+            return node (NodeKind::Places, {}, {place});
+        }
+
+        [[cookcc::rule (statement, "TRANSACTION '(' places ')' NEWLINE block NEWLINE",
+                        args = (1, 3, 6))]]
+        Node*
+        transaction (Lexeme word, Node* places, Node* body)
+        {
+            return node (NodeKind::Transaction, at (word), {places, body});
         }
 
         [[cookcc::rule (statement, "TRY NEWLINE block NEWLINE catches opt_finally",

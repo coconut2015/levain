@@ -1,0 +1,6 @@
+transaction_closing.lev:34:27: error: 'isClosed' of 'Door' can depend on 'isLocked', so a 'transaction' cannot put it back
+transaction_closing.lev:39:31: error: 'isClosed' of 'Door' can depend on 'state', so the 'transaction' in 'Main.set' cannot put it back
+transaction_closing.lev:40:25: error: 'isClosed' of 'Door' can depend on 'isLocked', so the 'transaction' in 'Main.set' cannot put it back
+transaction_closing.lev:41:26: error: 'isClosed' of 'Door' can depend on 'state', so the 'transaction' in 'Main.open' cannot put it back
+transaction_closing.lev:42:30: error: 'isClosed' of 'Door' can depend on 'isLocked', so the 'transaction' in 'Main.setAgain' cannot put it back
+transaction_closing.lev:66:30: error: 'isClosed' of 'OpenDoor' can depend on 'count', so the 'transaction' in 'Main.setCount' cannot put it back

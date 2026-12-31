@@ -1,0 +1,66 @@
+system:Exception.printTrace
+    changes nothing
+    prints
+Shape.grow
+    can be replaced by other classes
+    changes this
+    can throw any exception, after changing this
+    allocates memory
+    prints
+    depends on more than its arguments
+    may run forever
+    can stop with an error: 'Shape.grow' can be replaced, and does not say 'never errors'
+Account.add
+    changes this.balance, this.count
+    can throw FailedException, after changing this.count
+    can put back this.balance
+    can stop with an error: line 28, not proved: the result of '+' fits into int64
+Account.addAll
+    changes this.balance, this.count
+    keeps memory in this
+    counts texts or arrays of this
+    gets or frees memory of this
+    can throw FailedException, after changing nothing
+    can put back this
+    can replace this.owner, this.items, this.shape
+    allocates memory
+    can stop with an error: line 28, not proved: the result of '+' fits into int64
+Account.rename
+    changes this.owner, this.items, this.shape
+    keeps memory in this
+    counts texts or arrays of this, owner
+    gets or frees memory of this
+    can throw any exception, after changing this.owner, this.items, this.shape
+    can put back this.shape
+    can replace this.shape
+    allocates memory
+    prints
+    depends on more than its arguments
+    may run forever
+    can stop with an error: 'Shape.grow' can be replaced, and does not say 'never errors'
+Account.growTwice
+    changes shape
+    keeps memory in shape
+    counts texts or arrays of shape
+    gets or frees memory of shape
+    can throw any exception, after changing nothing
+    can put back shape
+    can replace shape
+    allocates memory
+    prints
+    depends on more than its arguments
+    may run forever
+    can stop with an error: 'Shape.grow' can be replaced, and does not say 'never errors'
+Bank.addAll
+    changes this.account
+    keeps memory in this
+    counts texts or arrays of this
+    gets or frees memory of this
+    can throw FailedException, any exception, after changing this.account
+    can put back this.account
+    can replace this.account
+    allocates memory
+    prints
+    depends on more than its arguments
+    may run forever
+    can stop with an error: line 28, not proved: the result of '+' fits into int64

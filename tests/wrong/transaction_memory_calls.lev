@@ -1,0 +1,30 @@
+class Account
+{
+    String owner
+    int64 balance
+
+    void add (const int64 amount)
+    {
+        transaction (this)
+        {
+            this.balance += amount
+        }
+    }
+}
+
+class Main
+{
+    static void inContext (Account account)
+    {
+        @context
+        {
+            account.add (3)
+        }
+    }
+
+    static void main ()
+    {
+        Account account = Account (owner: "Ann", balance: 1)
+        Main.inContext (&account)
+    }
+}

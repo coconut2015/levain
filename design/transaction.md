@@ -1,6 +1,6 @@
 # All or nothing
 
-**Status: proposed.** Nothing here is built. The examples use the syntax of [syntax.md](syntax.md). It comes before the
+**Status: built**, but for tasks. The examples use the syntax of [syntax.md](syntax.md). It comes before the
 steps of [threads.md](threads.md).
 
 ## The problem
@@ -324,11 +324,14 @@ each change costs more. How it is done is not visible in a program, but for the 
 
 ## Steps
 
-1. The statement, its rules, the facts, and what the program does. The prover forgets what is in the parentheses after a failure.
-2. The prover knows that nothing has changed.
-3. Blocks that catch errors can have one.
+Done: the statement with its rules and facts, what the prover knows about it, and blocks that catch errors.
 
-## To decide
+Later: tasks. What is stopped puts its copies back too, and each new way to change something outside of the program has to decide
+whether it can be in the block.
+
+## Decisions
+
+All four are as recommended here.
 
 1. **The word `transaction`.** Recommended, since everybody knows it from databases. `atomic` would be confused with
    `Atomic` for threads.

@@ -28,6 +28,20 @@ namespace levain
     /** Adds everything that a piece of code can change. */
     void collectChanges (const Node* code, Changes& changes);
 
+    /**
+     * Adds what one node can put back after an exception or an error, without what is below it.
+     *
+     * @param   isReplaced
+     *          whether to add only the parts whose memory is another one then
+     */
+    void collectOwnPutBack (const Node* node, bool isReplaced, Changes& changes);
+
+    /** The same for a piece of code. */
+    void collectPutBack (const Node* code, bool isReplaced, Changes& changes);
+
+    /** The variable or the object that one node closes, or a part of it. */
+    std::set<const Symbol*> findClosed (const Node* node);
+
     /** What a piece of code can have changed at the moment when an exception leaves it. */
     Changes findChangesBeforeException (const Node* code);
 

@@ -4490,7 +4490,8 @@ namespace levain
             {
                 for (Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
-                    if (isThis (child) && node->kind != NodeKind::Member)
+                    if (isThis (child) && node->kind != NodeKind::Member &&
+                        node->kind != NodeKind::Places) // a copy, also if it is not whole
                     {
                         bool isAsked = asksIfClosed (node, child);
                         (isAsked ? child->isAskedIfClosed : child->isWholeObject) = true;
@@ -4797,6 +4798,8 @@ namespace levain
                         return false;
                     case NodeKind::Try:
                         return checkTry (node);
+                    case NodeKind::Transaction:
+                        return checkTransaction (node);
                     case NodeKind::Block:
                         return checkInnerBlock (node);
                     case NodeKind::Assembly:
@@ -4816,14 +4819,6 @@ namespace levain
             std::set<const Symbol*> m_gone;             // the owners that have handed over
             const Node* m_keeper = nullptr; // the new object that can get what others own
             bool m_isClosing = false;       // in a call of 'close' that nobody wrote
-
-            /** Whether an object has to be closed, and so has one owner. */
-            static bool
-            isCloseable (const Type* type)
-            {
-                return type != nullptr && type->is (TypeKind::Class) &&
-                       hasSystemInterface (type->symbol, "Closeable");
-            }
 
             /** Whether a new object of a type, such as a result, only has arrays of its own. */
             static bool
@@ -5360,6 +5355,16 @@ namespace levain
                                       : "this can be an object of a class that inherits from '" +
                                             type->name +
                                             "', so it cannot be replaced; change its fields");
+                }
+                for (const Transaction& transaction : m_transactions)
+                {
+                    if (isOpen (type) && target->kind == NodeKind::Name &&
+                        isListed (transaction, root))
+                    {
+                        fail (target,
+                              "the 'transaction' around this has to find the same object at "
+                              "its end, so it cannot be replaced; change its fields");
+                    }
                 }
                 if (node->lexeme.text != "=")
                 {
@@ -6056,34 +6061,6 @@ namespace levain
                 m_loops.pop_back ();
             }
 
-            /** Whether a class has an interface of the module 'system', with any types. */
-            static bool
-            hasSystemInterface (const Symbol* symbol, const std::string& name)
-            {
-                std::set<const Symbol*> seen; // many ways can lead to the same one
-                return hasSystemInterface (symbol, name, seen);
-            }
-
-            static bool
-            hasSystemInterface (const Symbol* symbol, const std::string& name,
-                                std::set<const Symbol*>& seen)
-            {
-                std::string full = std::string (SYSTEM_MODULE) + ":" + name;
-                std::string start = full + "<";
-                for (; symbol != nullptr && seen.insert (symbol).second; symbol = symbol->base)
-                {
-                    if (symbol->name == full ||
-                        symbol->name.compare (0, start.size (), start) == 0 ||
-                        std::any_of (symbol->interfaces.begin (), symbol->interfaces.end (),
-                                     [&] (const Symbol* other)
-                                     { return hasSystemInterface (other, name, seen); }))
-                    {
-                        return true;
-                    }
-                }
-                return false;
-            }
-
             /**
              * A loop through an object is the one with 'while' that somebody could write for its
              * iterator. So it becomes that one, and nothing else has to know about it.
@@ -6257,6 +6234,143 @@ namespace levain
             // how many scopes are around the innermost block whose errors are caught, or 0
             std::size_t m_catching = 0;
 
+            /** A 'transaction' around a statement. */
+            struct Transaction
+            {
+                const Node* node;
+                std::size_t scopes; // how many are around it
+            };
+
+            std::vector<Transaction> m_transactions;
+
+            /** Whether a variable, or a field of it, is in the parentheses of a 'transaction'. */
+            static bool
+            isListed (const Transaction& transaction, const Symbol* symbol)
+            {
+                for (const Node* place = transaction.node->firstChild->firstChild; place != nullptr;
+                     place = place->next)
+                {
+                    const Node* name = place->kind == NodeKind::Member ? place->firstChild : place;
+                    if (name->symbol == symbol)
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            /**
+             * Checks what a 'transaction' keeps a copy of. Later, the reference checker compares it
+             * with all that the block can change.
+             */
+            void
+            checkListed (Node* place, const Node* places)
+            {
+                const Type* type = infer (place, nullptr);
+                bool isField = place->kind == NodeKind::Member;
+                Node* name = isField ? place->firstChild : place;
+                if (name->kind != NodeKind::Name || name->symbol->kind != SymbolKind::Variable)
+                {
+                    fail (place,
+                          "a 'transaction' is for a variable, or for a field of one; give this "
+                          "a name in a loop or in a function of its own");
+                }
+                if (isField && !name->type->is (TypeKind::Class))
+                {
+                    fail (place, "this belongs to a value that can be 'null', so write '" +
+                                     name->symbol->name + "' itself");
+                }
+                if (isSingletonType (type))
+                {
+                    fail (place,
+                          "'" + type->name +
+                              "' is a singleton, which cannot be copied; name its fields that "
+                              "change");
+                }
+                if (isField && getField (place)->isReference)
+                {
+                    fail (place,
+                          "'" + getField (place)->name +
+                              "' refers to another object, which needs a name of its own here");
+                }
+                requireMutable (place, true);
+                if (holdsMutableReferences (type))
+                {
+                    fail (place, "'" + type->name +
+                                     "' can change what it refers to, and a copy would not bring "
+                                     "that back");
+                }
+                if (holdsCloseable (type))
+                {
+                    fail (place,
+                          "this has something that is closed, which a copy cannot bring back; "
+                          "name the other fields that change");
+                }
+                for (const Node* other = places->firstChild; other != place; other = other->next)
+                {
+                    bool isOther = other->kind == NodeKind::Member;
+                    if ((isOther ? other->firstChild : other)->symbol == name->symbol &&
+                        (!isField || !isOther || other->lexeme.text == place->lexeme.text))
+                    {
+                        fail (place, "this is in the parentheses already");
+                    }
+                }
+                if (holdsPointers (type) || canBeOpen (type))
+                {
+                    requireSameMemory (place);
+                }
+            }
+
+            /** Checks that what is put back later can be in the current context. */
+            void
+            requireSameMemory (const Node* place)
+            {
+                const Symbol* owner = getOwner (place);
+                if (owner != nullptr && owner->maker != nullptr)
+                {
+                    return; // the copy is made in the memory of the singletons
+                }
+                if (owner == nullptr)
+                {
+                    fail (place,
+                          "this belongs to somebody else, so nobody knows where the copy of a "
+                          "'transaction' has to be");
+                }
+                if (m_context > owner->depth)
+                {
+                    fail (place,
+                          "the copy would be gone at the end of this '@context' block, before "
+                          "'" +
+                              owner->name + "'; the 'transaction' has to be around it");
+                }
+                if (owner->isParameter)
+                {
+                    const_cast<Symbol*> (owner)->keepsMemory = true;
+                }
+            }
+
+            bool
+            checkTransaction (Node* node)
+            {
+                Node* places = node->firstChild;
+                m_transactions.push_back (Transaction{node, m_scopes.size ()});
+                for (Node* place = places->firstChild; place != nullptr; place = place->next)
+                {
+                    try
+                    {
+                        checkListed (place, places);
+                    }
+                    catch (const Mistake&)
+                    {
+                        m_transactions.pop_back ();
+                        throw;
+                    }
+                }
+                bool ends = checkBlock (node->lastChild, node->lastChild->firstChild);
+                m_transactions.pop_back ();
+                return ends;
+            }
+
             /** The class of what a 'catch' is for: an exception, or the one for errors. */
             Symbol*
             resolveCaught (Node* name)
@@ -6267,7 +6381,8 @@ namespace levain
 
             /**
              * After an error, nobody knows how far a block came. So it cannot change anything that
-             * is still there then, but for singletons.
+             * is still there then, but for singletons, and for what a 'transaction' in it puts
+             * back.
              */
             void
             requireInside (const Node* place, const Symbol* symbol)
@@ -6275,6 +6390,13 @@ namespace levain
                 if (m_catching == 0 || symbol->maker != nullptr)
                 {
                     return;
+                }
+                for (const Transaction& transaction : m_transactions)
+                {
+                    if (transaction.scopes >= m_catching && isListed (transaction, symbol))
+                    {
+                        return;
+                    }
                 }
                 for (std::size_t i = m_catching; i < m_scopes.size (); ++i)
                 {
@@ -6740,7 +6862,7 @@ namespace levain
 
             /** Checks that a place can be assigned to, and returns its variable. */
             Symbol*
-            requireMutable (const Node* place)
+            requireMutable (const Node* place, bool isPutBack = false)
             {
                 if (m_isClosing)
                 {
@@ -6814,7 +6936,10 @@ namespace levain
                                      : "'" + node->symbol->name +
                                            "' cannot change, since it is 'const'");
                 }
-                requireOwnChange (place);
+                if (!isPutBack)
+                {
+                    requireOwnChange (place);
+                }
                 // what only tests change is still 'const' in the program
                 path.push_back (node->symbol);
                 for (const Symbol* changed : path)

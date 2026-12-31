@@ -1,0 +1,197 @@
+import system:Exception
+
+class FailedException : Exception
+{
+}
+
+class Account
+{
+    String owner
+    int64 balance
+    int64[] items
+    String? note
+
+    invariant this.balance >= 0
+
+    void add (const int64 amount)
+        requires amount > 0
+    {
+        this.items.append (amount)
+        this.balance += amount
+    }
+
+    // all of them, or none
+    void addAll (const int64[] amounts, const String name)
+    {
+        transaction (this)
+        {
+            this.owner = name
+            for (const int64 amount in amounts)
+            {
+                if (amount <= 0)
+                {
+                    throw FailedException (message: "not an amount")
+                }
+                this.add (amount)
+            }
+            this.note = null
+        }
+    }
+
+    void print () const
+    {
+        const String? note = this.note
+        print (this.owner, this.balance, this.items.length, note == null ? "nothing" : note)
+    }
+}
+
+class Order
+{
+    const Account& account
+    int32 count
+    String[] lines
+
+    // what 'account' refers to stays the same
+    void take (const bool works)
+    {
+        transaction (this)
+        {
+            this.count += 1
+            this.lines.append (this.account.owner)
+            if (not works)
+            {
+                throw FailedException (message: "no order")
+            }
+        }
+    }
+}
+
+class Main
+{
+    static const int64 count (const int64[] values, const int64 limit)
+    {
+        int64 seen = 0
+        int64 rounds = 0
+        for (const int64 value in values)
+        {
+            rounds += 1
+            transaction (seen)
+            {
+                seen += value
+                if (value == 2)
+                {
+                    continue // what it did stays
+                }
+                if (seen > limit)
+                {
+                    break
+                }
+                if (value == 100)
+                {
+                    return -seen
+                }
+            }
+        }
+        return seen * 1000 + rounds
+    }
+
+    static void nest (const bool isInner, const bool isOuter)
+    {
+        int64 total = 1
+        int64[] values = [1]
+        try
+        {
+            transaction (total, values)
+            {
+                total += 10
+                values.append (2)
+                try
+                {
+                    transaction (values, total)
+                    {
+                        total += 100
+                        values.append (3)
+                        if (isInner)
+                        {
+                            throw FailedException (message: "inner")
+                        }
+                    }
+                }
+                catch (const FailedException failed)
+                {
+                    print ("caught", failed.message, total, values.length)
+                }
+                if (isOuter)
+                {
+                    throw FailedException (message: "outer")
+                }
+            }
+        }
+        catch (const FailedException failed)
+        {
+            print ("caught", failed.message, total, values.length)
+        }
+        print (total, values.length)
+    }
+
+    static void clean ()
+    {
+        int64 total = 1
+        try
+        {
+            transaction (total)
+            {
+                try
+                {
+                    total += 1
+                    throw FailedException (message: "with finally")
+                }
+                finally
+                {
+                    total += 10
+                    print ("in finally", total)
+                }
+            }
+        }
+        catch (const FailedException failed)
+        {
+            print (failed.message, total)
+        }
+    }
+
+    static void main ()
+    {
+        Account account = Account (owner: "Ann", balance: 5, items: [5], note: "first")
+        try
+        {
+            account.addAll ([3, 4, -1], "Bob")
+        }
+        catch (const FailedException failed)
+        {
+            print (failed.message)
+        }
+        account.print ()
+        account.addAll ([3, 4], "Bob")
+        account.print ()
+
+        Order order = Order (account: account, count: 0, lines: [])
+        try
+        {
+            order.take (true)
+            order.take (false)
+        }
+        catch (const FailedException failed)
+        {
+            print (failed.message, order.count, order.lines.length, order.account.owner)
+        }
+
+        print (Main.count ([1, 2, 3], 100))
+        print (Main.count ([1, 2, 3, 4], 5))
+        print (Main.count ([1, 100, 3], 500))
+        Main.nest (isInner: false, isOuter: false)
+        Main.nest (isInner: true, isOuter: false)
+        Main.nest (isInner: false, isOuter: true)
+        Main.nest (isInner: true, isOuter: true)
+        Main.clean ()
+    }
+}

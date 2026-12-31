@@ -1,0 +1,1 @@
+transaction_memory.lev:22:26: error: the copy would be gone at the end of this '@context' block, before 'account'; the 'transaction' has to be around it

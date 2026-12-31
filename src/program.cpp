@@ -778,6 +778,10 @@ namespace levain
         {
             return leavesCase (last->firstChild); // it only closes something after the rest
         }
+        if (last->kind == NodeKind::Transaction)
+        {
+            return leavesCase (last->lastChild);
+        }
         return last->kind == NodeKind::Break || last->kind == NodeKind::Return ||
                last->kind == NodeKind::Continue || last->kind == NodeKind::Throw;
     }
@@ -964,23 +968,19 @@ namespace levain
                node->symbol->isReference;
     }
 
-    namespace
+    const Node*
+    getOuter (const Node* place)
     {
-        /** What a place is a part of, or nothing. */
-        const Node*
-        getOuter (const Node* place)
+        switch (place->kind)
         {
-            switch (place->kind)
-            {
-                case NodeKind::Member:
-                case NodeKind::Index:
-                case NodeKind::Argument:
-                    return place->firstChild;
-                case NodeKind::Call:
-                    return isReferenceCall (place) ? place->firstChild->next : nullptr;
-                default:
-                    return nullptr;
-            }
+            case NodeKind::Member:
+            case NodeKind::Index:
+            case NodeKind::Argument:
+                return place->firstChild;
+            case NodeKind::Call:
+                return isReferenceCall (place) ? place->firstChild->next : nullptr;
+            default:
+                return nullptr;
         }
     }
 
@@ -1457,6 +1457,63 @@ namespace levain
             contracts.push_back (node);
         }
         return contracts;
+    }
+
+    namespace
+    {
+        bool
+        hasSystemInterface (const Symbol* symbol, const std::string& name,
+                            std::set<const Symbol*>& seen)
+        {
+            std::string full = std::string (SYSTEM_MODULE) + ":" + name;
+            std::string start = full + "<";
+            for (; symbol != nullptr && seen.insert (symbol).second; symbol = symbol->base)
+            {
+                if (symbol->name == full || symbol->name.compare (0, start.size (), start) == 0 ||
+                    std::any_of (symbol->interfaces.begin (), symbol->interfaces.end (),
+                                 [&] (const Symbol* other)
+                                 { return hasSystemInterface (other, name, seen); }))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
+    bool
+    hasSystemInterface (const Symbol* symbol, const std::string& name)
+    {
+        std::set<const Symbol*> seen; // many ways can lead to the same one
+        return hasSystemInterface (symbol, name, seen);
+    }
+
+    bool
+    isCloseable (const Type* type)
+    {
+        return type != nullptr && type->is (TypeKind::Class) &&
+               hasSystemInterface (type->symbol, "Closeable");
+    }
+
+    bool
+    holdsCloseable (const Type* type)
+    {
+        if (type->element != nullptr)
+        {
+            return holdsCloseable (type->element);
+        }
+        if (!type->is (TypeKind::Class))
+        {
+            return false;
+        }
+        for (const Symbol* field : type->symbol->fields)
+        {
+            if (!field->isReference && holdsCloseable (field->type))
+            {
+                return true;
+            }
+        }
+        return isCloseable (type);
     }
 
     bool

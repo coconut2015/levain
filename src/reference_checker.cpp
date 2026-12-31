@@ -94,6 +94,7 @@ namespace levain
                 bool isChange;
                 Branches branches;
                 std::set<std::size_t> left; // the loops that have no other round after it
+                bool isPutBack = false;     // by a 'transaction' that failed
             };
 
             struct Loop
@@ -342,6 +343,10 @@ namespace levain
                     case NodeKind::Try:
                         visitTry (node);
                         break;
+                    case NodeKind::Places:
+                        visitChildren (node);
+                        putBack (node);
+                        break;
                     case NodeKind::For:
                         visitFor (node);
                         break;
@@ -566,6 +571,28 @@ namespace levain
                 m_events.push_back (Event{place, path, ++m_position, true, m_branches, m_left});
             }
 
+            /** What a failed 'transaction' puts back can be in other memory afterwards. */
+            void
+            putBack (const Node* node)
+            {
+                Changes changes;
+                collectOwnPutBack (node, true, changes);
+                for (const auto& [variable, change] : changes)
+                {
+                    if (change.isWhole)
+                    {
+                        this->change (node, {variable, nullptr});
+                        m_events.back ().isPutBack = true;
+                    }
+                    for (const auto& [field, extent] : change.fields)
+                    {
+                        (void)extent;
+                        this->change (node, {variable, field});
+                        m_events.back ().isPutBack = true;
+                    }
+                }
+            }
+
             void
             addName (const Node* node)
             {
@@ -643,6 +670,7 @@ namespace levain
                         this->change (node, {variable, field});
                     }
                 }
+                putBack (node);
             }
 
             ////////////////////////////////////////////////////////////////////
@@ -948,11 +976,15 @@ namespace levain
                         }
                         std::string who =
                             name.symbol == nullptr ? "the result" : "'" + name.symbol->name + "'";
-                        report (event.node, reference.canChange
-                                                ? what + " cannot be used here, since " + who +
-                                                      " can change it and is still needed"
-                                                : what + " cannot change here, since " + who +
-                                                      " refers to it and is still needed");
+                        report (event.node,
+                                reference.canChange
+                                    ? what + " cannot be used here, since " + who +
+                                          " can change it and is still needed"
+                                    : what +
+                                          (event.isPutBack ? " cannot be put back by a "
+                                                             "'transaction' here, since "
+                                                           : " cannot change here, since ") +
+                                          who + " refers to it and is still needed");
                         return;
                     }
                 }

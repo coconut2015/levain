@@ -232,7 +232,7 @@ namespace levain
             {
                 static const std::set<std::string_view> WORDS = {
                     "return",  "requires", "ensures", "invariant", "in",  "and", "or",
-                    "not",     "if",       "while",   "for",       "try", "throw",
+                    "not",     "if",       "while",   "for",       "try", "throw",   "transaction",
                     "case",    "switch"};
                 if (word.empty ())
                 {

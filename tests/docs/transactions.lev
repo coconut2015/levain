@@ -1,0 +1,79 @@
+import system:Error
+import system:Exception
+
+class TooLittleException : Exception
+{
+}
+
+class Item
+{
+    const String name
+    const int64 price
+    const int64 number
+}
+
+class Shop
+{
+    int64 balance
+    String[] sold
+
+    // [buy]
+    void buy (const Item[] items)
+        ensures (throws TooLittleException) this.balance == old (this.balance)
+    {
+        transaction (this.balance, this.sold)
+        {
+            for (const Item item in items)
+            {
+                if (item.price > this.balance)
+                {
+                    throw TooLittleException (message: "no money left")
+                }
+                this.balance -= item.price
+                this.sold.append (item.name)
+            }
+        }
+    }
+    // [buy end]
+
+    // [errors]
+    void serve (const Item[] orders)
+    {
+        for (const Item order in orders)
+        {
+            try
+            {
+                transaction (this)
+                {
+                    this.sold.append (order.name)
+                    this.balance += order.price / order.number
+                }
+            }
+            catch (const Error error)
+            {
+                print ("left out:", order.name, error.message)
+            }
+        }
+    }
+    // [errors end]
+}
+
+class Main
+{
+    static void main ()
+    {
+        Shop shop = Shop (balance: 10, sold: [])
+        const Item book = Item (name: "book", price: 8, number: 1)
+        const Item lamp = Item (name: "lamp", price: 5, number: 0)
+        try
+        {
+            shop.buy ([book, lamp])
+        }
+        catch (const TooLittleException failed)
+        {
+            print (failed.message, shop.balance, shop.sold.length)
+        }
+        shop.serve ([lamp, book])
+        print (shop.balance, shop.sold.length)
+    }
+}

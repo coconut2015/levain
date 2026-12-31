@@ -46,6 +46,13 @@ namespace levain
         // Changes
         ////////////////////////////////////////////////////////////////////////
 
+        /** Whether a value has something for which memory can be freed when it is put back. */
+        bool
+        isReplacedType (const Type* type)
+        {
+            return holdsPointers (type) || canBeOpen (type) || type->is (TypeKind::Optional);
+        }
+
         void
         merge (Changes& changes, const Changes& more)
         {
@@ -180,6 +187,11 @@ namespace levain
                     visitWithFinally (node);
                     return;
                 }
+                if (node->kind == NodeKind::Transaction)
+                {
+                    visitTransaction (node);
+                    return;
+                }
                 visitChildren (node);
                 if (node->kind == NodeKind::Throw)
                 {
@@ -205,6 +217,19 @@ namespace levain
                 {
                     visit (child);
                 }
+            }
+
+            // all that the block can change is put back before anybody can see it
+            void
+            visitTransaction (const Node* node)
+            {
+                ExceptionFinder inside;
+                inside.visit (node->lastChild);
+                if (inside.canThrow)
+                {
+                    addException ();
+                }
+                collectChanges (node->lastChild, m_changes);
             }
 
             void
@@ -620,6 +645,18 @@ namespace levain
                     case NodeKind::Name:
                         findInCall (node);
                         break;
+                    case NodeKind::Places:
+                        // the copy counts texts, and takes the place of what is there
+                        for (const Node* place = node->firstChild; place != nullptr;
+                             place = place->next)
+                        {
+                            if (holdsPointers (place->type))
+                            {
+                                countInside (place);
+                                refill (place);
+                            }
+                        }
+                        break;
                     default:
                         break;
                 }
@@ -855,6 +892,84 @@ namespace levain
         }
     }
 
+    void
+    collectOwnPutBack (const Node* node, bool isReplaced, Changes& changes)
+    {
+        const Symbol* called = getCalled (node);
+        if (called != nullptr)
+        {
+            const Facts& facts = called->facts;
+            addArguments (node, isReplaced ? facts.replaced : facts.putBack, changes);
+        }
+        if (node->kind != NodeKind::Places)
+        {
+            return;
+        }
+        for (const Node* place = node->firstChild; place != nullptr; place = place->next)
+        {
+            const Type* type = place->type;
+            bool isObject = place->kind == NodeKind::Name && type->is (TypeKind::Class);
+            // what others add to a class can have texts and arrays that nobody sees here
+            if (!isReplaced || (!isObject && isReplacedType (type)) || (isObject && isOpen (type)))
+            {
+                addPlace (place, Extent::Maximum, changes);
+            }
+            else if (isObject)
+            {
+                for (const Symbol* field : type->symbol->fields)
+                {
+                    if (!field->isReference && isReplacedType (field->type))
+                    {
+                        changes[place->symbol].fields[field] = Extent::Maximum;
+                    }
+                }
+            }
+        }
+    }
+
+    void
+    collectPutBack (const Node* code, bool isReplaced, Changes& changes)
+    {
+        collectOwnPutBack (code, isReplaced, changes);
+        for (const Node* child = code->firstChild; child != nullptr; child = child->next)
+        {
+            collectPutBack (child, isReplaced, changes);
+        }
+    }
+
+    std::set<const Symbol*>
+    findClosed (const Node* node)
+    {
+        std::set<const Symbol*> closed;
+        const Symbol* called = getCalled (node);
+        if (called == nullptr)
+        {
+            return closed;
+        }
+        for (const Symbol* symbol : called->facts.closed)
+        {
+            if (symbol->maker != nullptr)
+            {
+                closed.insert (symbol);
+            }
+        }
+        if (node->kind == NodeKind::Name)
+        {
+            return closed;
+        }
+        const Node* argument = node->firstChild->next;
+        for (const Symbol* parameter : called->parameters)
+        {
+            const Node* root = getRoot (valueOf (argument));
+            if (root != nullptr && called->facts.closed.count (parameter) != 0)
+            {
+                closed.insert (root->symbol);
+            }
+            argument = argument->next;
+        }
+        return closed;
+    }
+
     Changes
     findChangesBeforeException (const Node* code)
     {
@@ -1040,6 +1155,158 @@ namespace levain
                 }
             }
             return isNew;
+        }
+
+        /** Finds the variables from outside of a function that some code in it closes. */
+        class CloseFinder : private ResultFinder
+        {
+        public:
+            Symbols closed;
+
+            void
+            find (const Symbol* function)
+            {
+                follow (function);
+                visitCalls (getBody (function));
+            }
+
+        private:
+            void
+            visitCalls (const Node* node)
+            {
+                for (const Symbol* symbol : findClosed (node))
+                {
+                    if (symbol->maker != nullptr)
+                    {
+                        closed.insert (symbol);
+                    }
+                    // also what an object refers to, or a loop goes through
+                    for (const Symbol* origin : m_origins[symbol])
+                    {
+                        if (holdsCloseable (origin->type) || holdsReferences (origin->type))
+                        {
+                            closed.insert (origin);
+                        }
+                    }
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    visitCalls (child);
+                }
+            }
+        };
+
+        /**
+         * Adds the fields of its object that a function reads, also in others that get the object.
+         */
+        void
+        addRead (const Symbol* function, const Node* node, Symbols& read, Symbols& seen)
+        {
+            const Symbol* object = function->parameters[0];
+            const Node* first = node->firstChild;
+            if (node->kind == NodeKind::Member && first->kind == NodeKind::Name &&
+                first->symbol == object)
+            {
+                read.insert (object->type->symbol->findField (node->lexeme.text));
+                return;
+            }
+            const Symbol* called = getCalled (node);
+            bool isOwnCall = called != nullptr && node->kind == NodeKind::Call &&
+                             !called->isVirtual && !called->parameters.empty () &&
+                             called->parameters[0]->type == object->type;
+            for (const Node* child = first; child != nullptr; child = child->next)
+            {
+                if (called != nullptr && node->kind == NodeKind::Call && child == first)
+                {
+                    continue; // the name of the function
+                }
+                const Node* value = valueOf (child);
+                bool isObject = value->kind == NodeKind::Name && value->symbol == object;
+                if (!isObject)
+                {
+                    addRead (function, child, read, seen);
+                }
+                else if (isOwnCall && child == first->next)
+                {
+                    if (seen.insert (called).second)
+                    {
+                        addRead (called, getBody (called), read, seen);
+                    }
+                }
+                else
+                {
+                    const std::vector<Symbol*>& fields = object->type->symbol->fields;
+                    read.insert (fields.begin (), fields.end ());
+                }
+            }
+        }
+
+        /** Finds what a function can close, and what it can put back. */
+        bool
+        updateOutside (Symbol* function)
+        {
+            Facts& facts = function->facts;
+            bool isNew = false;
+            Symbols closed = facts.closed;
+            Changes putBack;
+            Changes replaced;
+            if (function->isVirtual)
+            {
+                Change all;
+                all.isWhole = true;
+                all.extent = Extent::Maximum;
+                for (const Symbol* parameter : function->parameters)
+                {
+                    if (!parameter->isMutable)
+                    {
+                        continue;
+                    }
+                    putBack[parameter] = all;
+                    replaced[parameter] = all;
+                    if (holdsCloseable (parameter->type) ||
+                        holdsMutableReferences (parameter->type))
+                    {
+                        closed.insert (parameter);
+                    }
+                }
+                for (const Symbol* singleton : function->singletons)
+                {
+                    if (!function->changesSingletons || !singleton->isMutable)
+                    {
+                        continue;
+                    }
+                    putBack[singleton] = all;
+                    replaced[singleton] = all;
+                    if (holdsCloseable (singleton->type))
+                    {
+                        closed.insert (singleton);
+                    }
+                }
+            }
+            else
+            {
+                collectPutBack (getBody (function), false, putBack);
+                collectPutBack (getBody (function), true, replaced);
+                CloseFinder finder;
+                finder.find (function);
+                closed.insert (finder.closed.begin (), finder.closed.end ());
+            }
+            bool isOne = function->owner != nullptr && function->enclosing == nullptr &&
+                         !function->node->isStatic && isCloseable (function->owner->type);
+            if (isOne && function->node->lexeme.text == CLOSE_NAME)
+            {
+                closed.insert (function->parameters[0]);
+            }
+            if (isOne && function->node->lexeme.text == "isClosed" && !function->isAbstract)
+            {
+                facts.closedBy.clear ();
+                Symbols seen{function};
+                addRead (function, getBody (function), facts.closedBy, seen);
+            }
+            isNew = closed.size () != facts.closed.size ();
+            facts.closed = closed;
+            isNew = addParameters (function, putBack, facts.putBack) || isNew;
+            return addParameters (function, replaced, facts.replaced) || isNew;
         }
 
         /** Adds the parts that a function with '&' at its result hands out. */
@@ -1311,6 +1578,7 @@ namespace levain
             for (Symbol* function : program.functions)
             {
                 isNew = updateFacts (function) || isNew;
+                isNew = updateOutside (function) || isNew;
             }
         }
         // whether a loop has an end depends on what the calls in it change
@@ -1416,6 +1684,32 @@ namespace levain
                 }
             }
             out << (isFirst ? "nothing else" : "") << '\n';
+        }
+        if (!facts.closed.empty ())
+        {
+            Changes closed;
+            for (const Symbol* symbol : facts.closed)
+            {
+                closed[symbol].isWhole = true;
+            }
+            out << "can close " << describe (function, closed) << '\n';
+        }
+        if (!facts.putBack.empty () && !function->isVirtual)
+        {
+            out << "can put back " << describe (function, facts.putBack) << '\n';
+        }
+        if (!facts.replaced.empty () && !function->isVirtual)
+        {
+            out << "can replace " << describe (function, facts.replaced) << '\n';
+        }
+        if (!facts.closedBy.empty ())
+        {
+            Changes read;
+            for (const Symbol* field : facts.closedBy)
+            {
+                read[function->parameters[0]].fields[field] = Extent::Length;
+            }
+            out << "looks at " << describe (function, read) << '\n';
         }
         out << (function->allocates ? "allocates memory\n" : "")
             << (function->prints ? "prints\n" : "")

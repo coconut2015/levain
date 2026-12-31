@@ -1006,5 +1006,6 @@ src/House.lev:4: function kept:House.isClosed
     const bool isClosed () const // written by the compiler
       - is also called through system:Closeable.isClosed
       - changes nothing
+      - looks at this.door
 E2
 exit 0

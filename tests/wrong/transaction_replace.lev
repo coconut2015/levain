@@ -1,0 +1,73 @@
+import system:Error
+
+class Account
+{
+    int64 balance
+}
+
+class Shape
+{
+    int64 size
+
+    virtual void grow ()
+    {
+        this.size += 1
+    }
+}
+
+class Circle : Shape
+{
+}
+
+class Main
+{
+    static void replace ()
+    {
+        Shape shape = Shape (size: 1)
+        transaction (shape)
+        {
+            shape = Circle (size: 2)
+        }
+        shape = Circle (size: 3)
+        print (shape.size)
+    }
+
+    static void catchInside (Account account)
+    {
+        transaction (account)
+        {
+            try
+            {
+                account.balance = 1
+            }
+            catch (const Error error)
+            {
+                print (error.message)
+            }
+        }
+        // one of two 'try' blocks is not enough
+        try
+        {
+            transaction (account)
+            {
+                try
+                {
+                    account.balance = 1
+                }
+                catch (const Error error)
+                {
+                    print (error.message)
+                }
+            }
+        }
+        catch (const Error error)
+        {
+            print (error.message)
+        }
+    }
+
+    static void main ()
+    {
+        Main.replace ()
+    }
+}

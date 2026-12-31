@@ -1,0 +1,63 @@
+class Item
+{
+    int64 count
+}
+
+class Account
+{
+    int64 balance
+    String[] items
+    Item own
+
+    void add (const int64 amount)
+    {
+        transaction (this)
+        {
+            this.balance += amount
+        }
+    }
+}
+
+class View
+{
+    const String[]& items
+}
+
+class OwnView
+{
+    const Item& own
+}
+
+class Main
+{
+    static void change (Account account)
+    {
+        account.items.append ("more")
+        account.own.count += 1
+    }
+
+    static void useAfter (Account account)
+    {
+        const View view = View (items: account.items)
+        account.add (3)
+        print (view.items.length)
+        // this one is put back into its place
+        const OwnView own = OwnView (own: account.own)
+        account.balance = 1
+        account.add (3)
+        print (own.own.count)
+        const View other = View (items: account.items)
+        transaction (account)
+        {
+            account.balance += 1
+        }
+        print (other.items.length)
+    }
+
+    static void main ()
+    {
+        Account account = Account (balance: 1, items: [], own: Item (count: 1))
+        Main.change (&account)
+        Main.useAfter (&account)
+    }
+}

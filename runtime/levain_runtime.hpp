@@ -301,6 +301,9 @@ namespace lv
 
         /** Whether the next thing that happens to it is that all of its memory is released. */
         bool isEnding = false;
+
+        /** Whether 'copy' leaves as much room in each array as there is in the original. */
+        bool keepsCapacity = false;
     };
 
     inline Context*&
@@ -844,13 +847,13 @@ namespace lv
         /** Makes the elements of a new array, one after the other. There is room for all. */
         template <class Make>
         void
-        fillWith (std::int64_t count, Make make)
+        fillWith (std::int64_t count, Make make, std::int64_t room = 0)
         {
             for (; m_length < count; ++m_length)
             {
                 new (m_data + m_length) T (make (m_length));
             }
-            m_capacity = count;
+            m_capacity = std::max (count, room);
         }
 
         void
@@ -1591,6 +1594,9 @@ namespace lv
 
         /** A copy of the whole object, and of everything that it points to. */
         virtual Object* copyTo (Context& context) const = 0;
+
+        /** Takes all fields of an earlier copy of this object. */
+        virtual void putBack (Object& kept) noexcept = 0;
     };
 
     /** What each interface starts with. It has no data, and is a part of an object. */
@@ -1859,14 +1865,15 @@ namespace lv
     Slice<T>
     copy (Context& context, const Slice<T>& slice)
     {
-        if (slice.length () == 0)
+        std::int64_t room = context.keepsCapacity ? slice.capacity () : slice.length ();
+        if (room == 0)
         {
             return Slice<T> (context);
         }
         // if there is no memory for all of it, what is there already is freed
-        Slice<T> result (allocate<T> (context, slice.length (), 0), 0, context);
-        result.fillWith (slice.length (),
-                         [&] (std::int64_t i) { return copy (context, slice.get (i)); });
+        Slice<T> result (allocate<T> (context, room, 0), 0, context);
+        result.fillWith (
+            slice.length (), [&] (std::int64_t i) { return copy (context, slice.get (i)); }, room);
         return result;
     }
 
@@ -1881,6 +1888,56 @@ namespace lv
             result.append (copy (context, values.get (i)), 0);
         }
         return result;
+    }
+
+    ////////////////////////////////////////////////////////////////////////////
+    // Transactions
+    ////////////////////////////////////////////////////////////////////////////
+
+    /** The copy of something that a 'transaction' changes. */
+    template <class T>
+    auto
+    keepCopy (Context& context, const T& value)
+    {
+        struct Keeping
+        {
+            Context& context;
+            bool before = std::exchange (context.keepsCapacity, true);
+
+            ~Keeping ()
+            {
+                context.keepsCapacity = before;
+            }
+        } keeping{context};
+        return copy (context, value);
+    }
+
+    /** Puts back a copy. What is there is freed. */
+    template <class T>
+    void
+    putBack (T& place, T& kept) noexcept
+    {
+        place = std::move (kept);
+    }
+
+    /** One that was missing can be there now, and the other way round. */
+    template <class T>
+    void
+    putBack (std::optional<T>& place, std::optional<T>& kept) noexcept
+    {
+        place.reset ();
+        if (kept.has_value ())
+        {
+            place.emplace (std::move (*kept));
+        }
+    }
+
+    /** Puts back an object of which only a base class is known. It stays where it is. */
+    template <class T>
+    void
+    putBackObject (T& object, Box<T>& kept) noexcept
+    {
+        const_cast<Object&> (wholeOf (object)).putBack (const_cast<Object&> (wholeOf (*kept)));
     }
 
     /** An array without a name is only copied if something else has it too. */

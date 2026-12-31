@@ -140,6 +140,7 @@ namespace levain
                 {
                     Changes changes;
                     collectChanges (statement, changes);
+                    collectPutBack (statement, true, changes);
                     if (changes.count (symbol) != 0 || canChangeLater (statement, symbol))
                     {
                         return true;

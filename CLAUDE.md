@@ -18,6 +18,7 @@ is now. This file has what they do not: the rules for changes, and where the lan
 | `src/effect_checker.cpp` | Which exceptions a function can throw, `throws only`, `never` |
 | `src/facts.cpp` | What callers know about a function besides its contract. Nothing after it looks into the body of a called function. |
 | `src/broken_objects.cpp` | Which objects an earlier error can have left broken, and who can meet one, for `never errors` |
+| `src/transaction_checker.cpp` | That a `transaction` can undo all that its block does |
 | `src/reference_checker.cpp` | Nothing changes or goes away while another name still refers to it |
 | `src/borrow_finder.cpp` | Which names for texts do not have to count them. `findCounted` in `src/facts.cpp` needs that |
 | `src/prover.cpp` | Turns checks into questions for Z3, a script for each class |
@@ -85,7 +86,13 @@ is now. This file has what they do not: the rules for changes, and where the lan
 - **`never errors` counts broken objects** (`BrokenObjects`). A function expects what it gets to be whole (`Facts::needed`), so
   a broken object comes from a singleton, from a function that hands one out (`Facts::handsOutBroken`), or from the block
   before a `finally`. A new way to get an object, such as a queue, has to be a source there.
-- **A block that catches errors changes nothing from outside** but singletons (`requireInside`), since an error can stop it
+- **A `transaction` changes the objects themselves, and puts copies back if it fails** (`emitTransaction`). So all from outside that
+  the block changes, closes or hands over has to be known: `TransactionChecker` compares the facts with the parentheses.
+  Putting back cannot fail, needs no memory, and keeps the capacity of arrays and whether an object is broken
+  (`lv::keepCopy`, `lv::putBack`). An object stays where it is, but its texts and arrays are others then. `Facts::replaced` says
+  so to the reference checker and the borrow finder, and whatever else frees something on a failure has to be in it too.
+- **A block that catches errors changes nothing from outside** but singletons, and what a `transaction` in it puts back
+  (`requireInside`), since an error can stop it
   halfway. So what held before the block still holds after it. How much memory is left decides about some errors, so the
   result of such a function depends on more than its arguments.
 - **Each check knows its kind of error**: in C++ as the class that it throws (`lv::IndexError`), and in the prover with
@@ -135,7 +142,7 @@ Singletons are done too, and so are `float16` and
 `levain test`, also with coverage, debug builds that compile only what changed, the database with `levain
 query`, kept proofs, dependencies from Git, inheritance, templates with types and constants, `T[SIZE]`, lambdas,
 what arrays can do with them, interfaces with `@implements` or after the `:` of a class, loops through
-iterators, `char` with `text.chars ()`, and `Closeable`. Next is step 9 of `design/syntax.md`: libraries.
+iterators, `char` with `text.chars ()`, `Closeable`, and `transaction` (`design/transaction.md`). Next is step 9 of `design/syntax.md`: libraries.
 
 After them:
 
