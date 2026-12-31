@@ -183,8 +183,8 @@ transaction as usual, and stops at the next place where it waits. After a stop i
 
 ## Catching errors
 
-A `transaction` catches exceptions and errors. A `catch` for errors cannot change variables from outside, since an error could stop its block halfway.
-Here that cannot happen, since `complete` sets all of them or none:
+A `transaction` catches exceptions and errors. The block of a `try` that catches errors cannot change variables from outside, since an error
+could stop it halfway. The `catch` itself can. In a `transaction` that cannot happen, since `complete` sets all of them or none:
 
 ```
 int64 total = 0
