@@ -220,10 +220,6 @@ namespace levain
             findReferences (const Node* value) const
             {
                 value = valueOf (value);
-                if (value->kind == NodeKind::TryCall)
-                {
-                    return findReferences (value->firstChild);
-                }
                 const Node* root = getRoot (value);
                 if (root != nullptr)
                 {

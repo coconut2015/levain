@@ -974,7 +974,6 @@ namespace levain
             {
                 case NodeKind::Member:
                 case NodeKind::Index:
-                case NodeKind::TryCall:
                 case NodeKind::Argument:
                     return place->firstChild;
                 case NodeKind::Call:

@@ -21,7 +21,7 @@ class VaultTest
     static void takesTooMuch ()
     {
         Vault vault = Vault.open (1)
-        try vault.take (20)
+        vault.take (20)
     }
 
     @test
@@ -30,7 +30,7 @@ class VaultTest
         Vault vault = Vault.open (1)
         try
         {
-            try vault.take (20)
+            vault.take (20)
             check (false)
         }
         catch (const TooLittleException exception)

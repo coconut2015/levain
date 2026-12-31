@@ -74,7 +74,7 @@ class Main
 {
     static void main ()
     {
-        try Account.take (1)
+        Account.take (1)
     }
 }
 E2
@@ -98,7 +98,7 @@ class Main
     {
         try
         {
-            try Account.take (amount)
+            Account.take (amount)
             if (amount == 5)
             {
                 throw PoorException ("five")
@@ -114,7 +114,7 @@ class Main
     {
         try
         {
-            try Account.take (amount)
+            Account.take (amount)
         }
         catch (const FrozenException)
         {
@@ -129,7 +129,7 @@ class Main
     {
         try
         {
-            try Account.take (amount)
+            Account.take (amount)
         }
         catch (const FrozenException)
         {
@@ -143,7 +143,7 @@ class Main
     {
         try
         {
-            try Account.take (amount)
+            Account.take (amount)
         }
         catch (const BankException exception)
         {
@@ -156,7 +156,7 @@ class Main
     {
         try
         {
-            try Account.take (amount)
+            Account.take (amount)
         }
         catch (const BankException exception)
         {
@@ -172,7 +172,7 @@ class Main
     {
         try
         {
-            try Account.take (amount)
+            Account.take (amount)
         }
         catch (const BankException exception)
         {
@@ -192,7 +192,7 @@ class Main
     {
         try
         {
-            try Account.take (amount)
+            Account.take (amount)
         }
         catch (const BankException exception)
         {
@@ -215,13 +215,13 @@ class Main
     {
         try
         {
-            try Account.take (amount)
+            Account.take (amount)
         }
         catch (const BankException exception)
         {
             try
             {
-                try Account.take (amount)
+                Account.take (amount)
             }
             catch (const Exception other)
             {
@@ -235,13 +235,13 @@ class Main
     {
         try
         {
-            try Account.take (amount)
+            Account.take (amount)
         }
         catch (const BankException exception)
         {
             try
             {
-                try Account.take (amount)
+                Account.take (amount)
             }
             catch (const FrozenException other)
             {
@@ -258,11 +258,11 @@ class Main
     {
         try
         {
-            try Account.take (amount)
+            Account.take (amount)
         }
         catch (const BankException exception)
         {
-            try Account.take (amount)
+            Account.take (amount)
             throw exception
         }
     }
@@ -271,7 +271,7 @@ class Main
     {
         try
         {
-            try Account.take (amount)
+            Account.take (amount)
         }
         catch (const BankException exception)
         {
@@ -284,7 +284,7 @@ class Main
     {
         try
         {
-            try Account.take (amount)
+            Account.take (amount)
         }
         catch (const BankException exception)
         {
@@ -303,7 +303,7 @@ class Main
     {
         try
         {
-            try Account.take (amount)
+            Account.take (amount)
         }
         catch (const BankException exception)
         {
@@ -321,7 +321,7 @@ class Main
     {
         try
         {
-            try Account.take (amount)
+            Account.take (amount)
         }
         catch (const BankException exception)
         {
@@ -339,7 +339,7 @@ class Main
     {
         try
         {
-            try Account.take (amount)
+            Account.take (amount)
         }
         catch (const BankException exception)
         {
@@ -382,18 +382,18 @@ class Main
         Main.wide (5)
         Main.rest (3)
         Main.exact (3)
-        try Main.again (2)
-        try Main.sometimes (2)
-        try Main.onBothSides (2)
-        try Main.afterLoop (2)
-        try Main.afterCleaning (2)
-        try Main.afterFailure (2)
-        try Main.afterCall (2)
-        try Main.another (2)
-        try Main.taken (2)
-        try Main.inSwitch (2)
-        try Main.outOfSwitch (2)
-        try Main.withFinally (2)
+        Main.again (2)
+        Main.sometimes (2)
+        Main.onBothSides (2)
+        Main.afterLoop (2)
+        Main.afterCleaning (2)
+        Main.afterFailure (2)
+        Main.afterCall (2)
+        Main.another (2)
+        Main.taken (2)
+        Main.inSwitch (2)
+        Main.outOfSwitch (2)
+        Main.withFinally (2)
         Main.errors ([1])
     }
 }

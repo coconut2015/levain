@@ -223,7 +223,7 @@ class Visitors
         const Visitors before = visitors.view ()
         try
         {
-            try Visitors.load (isEmpty)
+            Visitors.load (isEmpty)
         }
         catch (const EmptyException empty)
         {

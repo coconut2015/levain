@@ -49,7 +49,7 @@ class SingletonThrows
                 print ("not ready", Tries.getInstance ().count)
             }
         }
-        const Connection connection = try Connection.getInstance ()
+        const Connection connection = Connection.getInstance ()
         print (connection.number, Tries.getInstance ().count)
     }
 }

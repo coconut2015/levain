@@ -2221,7 +2221,6 @@ namespace levain
                     case NodeKind::Index:
                         return place (node->firstChild) + element (node);
                     case NodeKind::Call:
-                    case NodeKind::TryCall:
                         return value (node); // what a function hands out
                     default:
                         return node->symbol->maker != nullptr || node->isWholeObject ||
@@ -2404,8 +2403,6 @@ namespace levain
                     case NodeKind::ForAll:
                     case NodeKind::Exists:
                         return quantifier (node);
-                    case NodeKind::TryCall:
-                        return value (node->firstChild);
                     case NodeKind::Argument:
                         return value (node->firstChild);
                     case NodeKind::Call:

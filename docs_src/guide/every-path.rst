@@ -29,10 +29,10 @@ With exceptions the same is shorter:
    :end-before: // [wrong end]
    :dedent: 4
 
-**Both have the same paths.** The ``if`` and the ``return`` are gone from the text, but not from the program: each ``try`` is a
-place where the function can end. So each one needs the same thought as an ``if (code != 0)``. If ``receiver`` is closed, the
+**Both have the same paths.** The ``if`` and the ``return`` are gone from the text, but not from the program: each call that
+can throw is a place where the function can end. So each one needs the same thought as an ``if (code != 0)``. If ``receiver`` is closed, the
 second call throws, and the payer has already lost the money. In C, the question would be at the second ``return``. Here it is
-at the second ``try``.
+at the second call, and nothing in the line shows it. ``levain query exceptions`` lists where each exception comes from.
 
 This is the function with that path in mind. All that can fail comes first, in the same order as before, and what changes
 something comes last:
@@ -42,7 +42,7 @@ something comes last:
    :end-before: // [right end]
    :dedent: 4
 
-The last two calls have no ``try``, since they cannot throw. They rely on what the first two ensure:
+The last two calls cannot throw. They rely on what the first two ensure:
 
 .. literalinclude:: ../../tests/docs/every_path.lev
    :start-after: // [room]
@@ -200,7 +200,7 @@ What a program expects can also be a result, and both are fine. Whoever writes t
    * - Can it be overlooked?
      - The result has to go somewhere, and a ``T?`` has to be compared with ``null`` before its value is used. But nobody has to
        look at it. ``const Payment payment = account.tryToTake (7)`` compiles, and so does ignoring ``payment``.
-     - A call that can throw needs a ``try`` in front of it or around it, and without a ``catch`` it ends the function.
+     - Without a ``catch``, it ends the function. ``throws only`` and ``never throws`` limit which ones can get out.
    * - What is known afterwards
      - What ``ensures`` says about each result
      - What the function cannot have changed before it threw

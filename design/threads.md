@@ -106,7 +106,7 @@ counters stay as they are, and a task writes `copy`. It was not measured on x86.
 
 ### Exceptions and errors
 
-- **An exception of a task comes out of `get ()`**, so `const int64 sum = try left.get ()`. If a task can throw, each way
+- **An exception of a task comes out of `get ()`**, so `const int64 sum = left.get ()`. If a task can throw, each way
   through the block that ends normally has to call its `get ()` or `stop ()`. Otherwise the exception would be lost without
   anybody saying so.
 - **A task without a name cannot throw**, since nobody could get the exception. Such a worker catches its exceptions itself.
@@ -126,7 +126,7 @@ counters stay as they are, and a task writes `copy`. It was not measured on x86.
   afterwards, and an exception of this task is dropped. An error is not. A task that has ended already is not changed by it.
 - It stops at the next place where it waits. A long calculation asks `Task.isStopped ()` itself.
 - Stopping runs each `finally` and `close ()`, as an error does. It cannot be caught, and nothing is printed.
-- It is not an exception. Otherwise each function that waits could throw one, and each call would need a `try`.
+- It is not an exception. Otherwise each function that waits could throw one, and a `catch` could stop it from stopping.
 - **It leaves objects as an error does.** One that was lent and is in the middle of a change cannot be used any more if its
   invariant does not hold. Nothing waits with a lock, so what is in a `Locked` is never left like that by stopping.
 
@@ -293,7 +293,7 @@ for (const Job job in jobs)
 
 ## 4. Waiting
 
-**A function that waits looks like any other one**: `const String line = try file.readLine ()`. In languages with `async`,
+**A function that waits looks like any other one**: `const String line = file.readLine ()`. In languages with `async`,
 there are two kinds of functions, and the second kind spreads to all callers. Here it is a fact:
 
 - `levain facts` and `levain query` show which functions can wait, and through what.

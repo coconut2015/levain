@@ -14,7 +14,7 @@ class Main
     static void main ()
     {
         Slot<String> slot = Slot<String> ("wash", rank: 3)
-        try Totals.lift (&slot)
+        Totals.lift (&slot)
         print (slot.getRank (), Main.describe (slot))
         const Ranked[] all = [copy (slot), Slot<int64> (value: 5, rank: 7)]
         print (Totals.sum (all))

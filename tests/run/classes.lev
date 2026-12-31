@@ -79,7 +79,7 @@ class Classes
         Account ada = Account.open (1)
         Account bob = Account (id: 2, balance: 5)
         ada.deposit (100)
-        try ada.transferTo (&bob, 30)
+        ada.transferTo (&bob, 30)
         print (ada.getBalance (), bob.getBalance (), Account.MAX_BALANCE)
         try
         {

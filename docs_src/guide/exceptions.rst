@@ -25,15 +25,18 @@ name. Names that end in ``Error`` are only for errors, and a program has none of
 everybody sees at a ``throw`` or a ``catch`` which of the two it is.
 
 The compiler finds out which exceptions a function can throw, so nobody has to
-write them down. A call that can throw is marked with ``try``, which passes the
-exception on, or stands in a ``try`` block:
+write them down. A call that can throw looks like any other one. Its exception goes on to the caller, or to a ``catch``:
 
 .. literalinclude:: ../../tests/docs/exceptions.lev
    :start-after: // [handle]
    :end-before: // [handle end]
    :dedent: 4
 
-``throws only`` and ``never throws`` are limits. When something else gets through,
+A call that can throw is a statement of its own, or the whole value after ``=`` or ``return``. In a larger expression, its result
+gets a name on its own line first.
+
+``throws only`` and ``never throws`` are limits. They are worth writing where an exception would be a surprise, since nothing at
+a call shows that it can throw. When something else gets through,
 the message of the compiler shows its way:
 
 .. code-block:: text

@@ -394,7 +394,6 @@ namespace levain
                         return m_origins[node->symbol];
                     case NodeKind::Member:
                     case NodeKind::Index:
-                    case NodeKind::TryCall:
                         return originsOf (node->firstChild);
                     case NodeKind::Array:
                         return originsOfAll (node->firstChild);
@@ -514,10 +513,6 @@ namespace levain
             static bool
             isNew (const Node* value)
             {
-                while (value->kind == NodeKind::TryCall)
-                {
-                    value = value->firstChild;
-                }
                 return value->kind == NodeKind::Array || value->kind == NodeKind::Conditional ||
                        (value->kind == NodeKind::Call && !value->symbol->isReference &&
                         !isBuiltinCall (value, "old"));
@@ -559,8 +554,7 @@ namespace levain
             ownersOf (const Node* place)
             {
                 place = valueOf (place);
-                while (place->kind == NodeKind::Member || place->kind == NodeKind::Index ||
-                       place->kind == NodeKind::TryCall)
+                while (place->kind == NodeKind::Member || place->kind == NodeKind::Index)
                 {
                     place = place->firstChild;
                 }

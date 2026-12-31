@@ -15,7 +15,7 @@ class Pair
     void set (const int64 value)
     {
         this.left = value
-        try Pair.check (value)
+        Pair.check (value)
         this.right = value
     }
 

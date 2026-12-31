@@ -120,8 +120,8 @@ class Main
     static void main ()
     {
         print (Runner.go (Task (way: 0)), Runner.go (Task (way: 1)), Runner.go (Calm ()))
-        try Runner.draw (Shape ())
-        try Runner.draw (Hole ())
+        Runner.draw (Shape ())
+        Runner.draw (Hole ())
         try
         {
             DeepHole ().draw ()

@@ -48,15 +48,15 @@ class Account
     void takeOne ()
         ensures (throws) this.balance == old (this.balance)
     {
-        try this.take (1)
+        this.take (1)
     }
 
     // not if something was taken before
     void takeTwice ()
         ensures (throws) this.balance == old (this.balance)
     {
-        try this.take (1)
-        try this.take (1)
+        this.take (1)
+        this.take (1)
     }
 
     void change (const bool isOther)
@@ -79,7 +79,7 @@ class Main
     {
         try
         {
-            try mine.take (7)
+            mine.take (7)
         }
         catch (const NoMoneyException)
         {
@@ -93,7 +93,7 @@ class Main
     {
         try
         {
-            try mine.take (7)
+            mine.take (7)
         }
         catch (const ClosedException)
         {
@@ -113,9 +113,9 @@ class Main
         try
         {
             step = 1
-            try mine.take (3)
+            mine.take (3)
             step = 2
-            try mine.take (3)
+            mine.take (3)
             step = 3
         }
         catch (const NoMoneyException)
@@ -131,7 +131,7 @@ class Main
     {
         try
         {
-            try mine.change (true)
+            mine.change (true)
         }
         catch (const NoMoneyException)
         {
@@ -152,7 +152,7 @@ class Main
         {
             try
             {
-                try mine.take (7)
+                mine.take (7)
             }
             finally
             {
@@ -176,7 +176,7 @@ class Main
                 invariant round >= 0
                 invariant round <= 10
             {
-                try mine.take (1)
+                mine.take (1)
                 ++round
             }
         }

@@ -106,8 +106,8 @@ class Limits
     static void fits (const Shape shape)
         throws only BankException
     {
-        try shape.money ()
-        try shape.bank ()
+        shape.money ()
+        shape.bank ()
     }
 
     // the same object, so it can be each one that the 'catch' gets

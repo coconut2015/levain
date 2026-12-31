@@ -32,7 +32,7 @@ class Account
         requires amount > 0
         throws only NoMoneyException
     {
-        try this.requireMoney (amount)
+        this.requireMoney (amount)
         this.balance -= amount
     }
 
@@ -40,7 +40,7 @@ class Account
         requires amount > 0
         throws only AccountClosedException, AccountFullException
     {
-        try this.requireRoom (amount)
+        this.requireRoom (amount)
         this.balance += amount
     }
 
@@ -115,8 +115,8 @@ class Bank
         requires amount > 0
         throws only NoMoneyException, AccountClosedException, AccountFullException
     {
-        try payer.take (amount)
-        try receiver.put (amount)
+        payer.take (amount)
+        receiver.put (amount)
     }
     // [wrong end]
 
@@ -126,8 +126,8 @@ class Bank
         throws only NoMoneyException, AccountClosedException, AccountFullException
         never errors
     {
-        try payer.requireMoney (amount)
-        try receiver.requireRoom (amount)
+        payer.requireMoney (amount)
+        receiver.requireRoom (amount)
         payer.remove (amount)
         receiver.add (amount)
     }

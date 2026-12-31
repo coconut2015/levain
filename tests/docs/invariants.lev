@@ -40,7 +40,7 @@ class Main
     static void main ()
     {
         Prices prices = Prices (names: [], prices: [])
-        try prices.add ("tin", price: 5)
+        prices.add ("tin", price: 5)
         print (prices.find ("tin"))
     }
 }

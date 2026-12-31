@@ -40,7 +40,7 @@ class Main
         const int64[] marks = [1, 2]
         print (Shape.wrap (marks).change ())
         print (Shape (marks: marks).change ())
-        const int64 count = try Shape.tryWrap (marks).change ()
+        const int64 count = Shape.tryWrap (marks).change ()
         const Shape[] shapes = [Shape (marks: marks)]
         print (shapes[0].change (), count)
     }

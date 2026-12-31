@@ -1,6 +1,6 @@
 import system:Exception
 
-/// Nobody writes 'try' for a lambda, so it cannot throw.
+/// A lambda cannot throw, since the function that takes it could be in the middle of a change.
 class BadException : Exception
 {
     const int64 code

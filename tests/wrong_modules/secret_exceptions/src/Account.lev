@@ -14,13 +14,13 @@ public class Account
     public static void through ()
         throws only BankException
     {
-        try Account.open (Vault ())
+        Account.open (Vault ())
     }
 
     static void open (const Vault vault)
         throws only BankException
     {
-        try vault.open ()
+        vault.open ()
     }
 
     /// It is caught, and another one takes its place.

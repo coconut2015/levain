@@ -1,2 +1,2 @@
-ensures_thrown.lev:65:9: note: not proved: ensures (throws) payer.balance == old (payer.balance), if this throws
+ensures_thrown.lev:65:18: note: not proved: ensures (throws) payer.balance == old (payer.balance), if this throws
 ensures_thrown.lev: proved 27 of 28 checks; the program makes the other 1 when it runs

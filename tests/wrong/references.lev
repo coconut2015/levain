@@ -323,7 +323,7 @@ class Names
             try
             {
                 bank.count = 3
-                try Names.mayThrow (i)
+                Names.mayThrow (i)
                 break
             }
             catch (const FailedException failed)

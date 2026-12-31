@@ -3,7 +3,7 @@ class LoadConfig
     static Config loadConfig (const String path)
         throws only IoException
     {
-        const File file = try File.open (path)
+        const File file = File.open (path)
 
         try
         {

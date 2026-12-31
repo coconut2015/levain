@@ -3,6 +3,6 @@ public class Runner
     template <T>
     public static void go (const T task)
     {
-        try task.run ()
+        task.run ()
     }
 }

@@ -76,7 +76,7 @@ class T
     @test (errors: IndexError)
     static void exception ()
     {
-        try T.raise ()
+        T.raise ()
     }
 
     @test (errors: IndexError)

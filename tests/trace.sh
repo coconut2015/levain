@@ -106,7 +106,7 @@ class Main
     static void main ()
     {
         Main.show (1)
-        try Shelf.requireOne (0)
+        Shelf.requireOne (0)
     }
 }
 EOF
@@ -144,7 +144,7 @@ class ShelfTest
     @test
     static void exception ()
     {
-        try Shelf.requireOne (0)
+        Shelf.requireOne (0)
     }
 }
 EOF
@@ -293,7 +293,7 @@ class Main
     {
         try
         {
-            try Main.fail (number)
+            Main.fail (number)
         }
         catch (const OddException exception)
         {
