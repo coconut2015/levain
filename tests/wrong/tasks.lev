@@ -166,6 +166,23 @@ class Main
         }
     }
 
+    static void manyTimes (const int64[] values)
+    {
+        Item item = Item (value: 0)
+        tasks
+        {
+            const Task<int64> task = start Main.twice (2)
+            print (forall (const int64 value in values) task.get () == value)
+            print (exists (int64 i = 0; i < 2; ++i) task.get () == i)
+            for (int64 i = 0; i < 3; i++)
+                invariant task.get () == 4
+            {
+                item.value = i
+            }
+        }
+        print (item.value)
+    }
+
     static void main ()
     {
         Main.outside ()
@@ -175,5 +192,6 @@ class Main
         Main.tooShort ([], items: [])
         Main.singleton ()
         Main.caught ()
+        Main.manyTimes ([])
     }
 }

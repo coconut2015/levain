@@ -2386,7 +2386,7 @@ namespace lv
         virtual ~AnyTask () = default;
 
         Context context;
-        bool isNamed = false;
+        bool isNamed = false;   // whether a 'get ()' can still come
         bool hasMemory = false; // whether its result can have memory of its context
 
         /** Frees the arguments and the result. They can have memory of other tasks. */
@@ -2396,7 +2396,7 @@ namespace lv
         bool
         isOver () const
         {
-            return isNamed ? m_isTaken && !hasMemory : hasEnded ();
+            return !isNamed && (m_isTaken ? !hasMemory : hasEnded ());
         }
 
         void
@@ -2532,6 +2532,33 @@ namespace lv
         {
             take ();
         }
+    };
+
+    /** The name of a task. When it goes away, nobody can ask for the result any more. */
+    template <class T> class NamedTask
+    {
+    public:
+        explicit NamedTask (Task<T>& task)
+            : m_task (task)
+        {
+        }
+
+        NamedTask (const NamedTask&) = delete;
+        NamedTask& operator= (const NamedTask&) = delete;
+
+        ~NamedTask ()
+        {
+            m_task.isNamed = false;
+        }
+
+        T
+        get ()
+        {
+            return m_task.get ();
+        }
+
+    private:
+        Task<T>& m_task;
     };
 
     /** A task with its arguments. Whoever has started it makes them, and frees them. */

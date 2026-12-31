@@ -7260,6 +7260,13 @@ namespace levain
                 {
                     fail (callee->next, "'get' takes no arguments");
                 }
+                if (m_quantifiers > 0 || m_inInvariant)
+                {
+                    fail (node,
+                          "a condition of 'forall', 'exists' or 'invariant' can run many times "
+                          "or never, and each task has one 'get ()'; give the result a name "
+                          "first");
+                }
                 const Started& started = m_started.at (task);
                 if (started.canChange && m_catching > started.group.scopes)
                 {
@@ -8658,6 +8665,8 @@ namespace levain
                 return m_bool;
             }
 
+            int m_quantifiers = 0; // whose conditions are around an expression
+
             const Type*
             inferQuantifier (Node* node)
             {
@@ -8684,15 +8693,19 @@ namespace levain
                     }
                     requireElementType (node, type->element);
                 }
+                const int quantifiers = m_quantifiers;
                 m_scopes.emplace_back ();
                 try
                 {
                     Symbol* symbol = addVariable (node, type->element, false, regionOf (values));
                     m_bound.insert (symbol);
+                    ++m_quantifiers;
                     expect (node->lastChild, m_bool);
+                    --m_quantifiers;
                 }
                 catch (const Mistake&)
                 {
+                    m_quantifiers = quantifiers;
                     m_scopes.pop_back ();
                     throw;
                 }

@@ -1,0 +1,72 @@
+import system:Task
+
+// more tasks than there can be before those that are over are released, while their names are still used
+class Item
+{
+    int64 value
+}
+
+class Main
+{
+    static const int64 same (const int64 value)
+    {
+        return value
+    }
+
+    static const String text (const int64 value)
+    {
+        return value > 50 ? String.concat ("large", "") : String.concat ("small", "")
+    }
+
+    static const int64 set (Item item, const int64 value)
+    {
+        item.value = value
+        return 1
+    }
+
+    static void main ()
+    {
+        int64 sum = 0
+        tasks
+        {
+            const Task<int64> first = start Main.same (1)
+            const int64 one = first.get ()
+            const Task<int64> late = start Main.same (2)
+            for (int64 i = 0; i < 100; i++)
+            {
+                start Main.same2 (i)
+                const Task<int64> number = start Main.same (i)
+                const Task<String> name = start Main.text (i)
+                const Task<int64> ignored = start Main.same (i)
+                if (i % 3 == 0)
+                {
+                    continue
+                }
+                const String made = name.get ()
+                sum += made.byteLength
+                sum += number.get () + one
+            }
+            sum += late.get ()
+        }
+        print (sum)
+
+        Item item = Item (value: 5)
+        int64[] values = [0, 0, 0]
+        tasks
+        {
+            const Task<int64> first = start Main.set (&item, value: 2)
+            values[2] = Main.same (4)
+            values[0] = first.get ()
+            const Task<int64> second = start Main.set (&item, value: 1)
+            values[item.value + 1] = second.get ()
+            const Task<int64> third = start Main.set (&item, value: 10)
+            const int64 all = third.get () * 100 + item.value
+            print (values[0], values[1], values[2], all)
+        }
+    }
+
+    static void same2 (const int64 value)
+    {
+        check (value >= 0)
+    }
+}

@@ -1699,9 +1699,8 @@ namespace levain
                 const Symbol* symbol = node->symbol;
                 if (node->lastChild->kind == NodeKind::Start)
                 {
-                    line (typeOf (symbol->type) + "& v_" + symbol->name + " = " +
-                          startTask (node->lastChild, true) + ";");
-                    line ("(void)v_" + symbol->name + ";");
+                    line ("lv::NamedTask<" + typeOf (symbol->type->element) + "> v_" +
+                          symbol->name + " (" + startTask (node->lastChild, true) + ");");
                     return;
                 }
                 if (symbol->isElement)
@@ -2445,6 +2444,23 @@ namespace levain
                 }
             }
 
+            static bool
+            hasGet (const Node* node)
+            {
+                if (node->kind == NodeKind::Get)
+                {
+                    return true;
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    if (hasGet (child))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
             /**
              * Writes an expression whose operands are evaluated from left to right, each once. C++
              * leaves their order open, but a check can be proved by one that comes before it.
@@ -2464,7 +2480,8 @@ namespace levain
                 int count = 0;
                 for (const Operand& operand : operands)
                 {
-                    count += !isSimple (operand.node);
+                    // even a name after it has to wait for the end of the task
+                    count += hasGet (operand.node) ? 2 : !isSimple (operand.node);
                 }
                 std::string statements;
                 std::vector<std::string> texts;
