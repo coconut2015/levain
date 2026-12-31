@@ -19,7 +19,7 @@ class Main
 
     static const int64 useBank (const BankException () make)
     {
-        return make ().message.byteLength
+        return make ().getMessage ().byteLength
     }
 
     template <T>
@@ -35,7 +35,7 @@ class Main
 
     static void main ()
     {
-        print (Main.read ((const BankException problem) => problem.message.byteLength, value: BankException ("none")))
+        print (Main.read ((const BankException problem) => problem.getMessage ().byteLength, value: BankException ("none")))
         print (Main.use (() => BankException ("none")))
         print (Main.useBank (() => BankException ("none")))
         try

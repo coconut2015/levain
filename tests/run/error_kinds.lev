@@ -98,7 +98,7 @@ class ErrorKinds
 
     static void show (const String kind, const Error error)
     {
-        print (kind, error.line, error.message)
+        print (kind, error.getLine (), error.getMessage ())
     }
 
     // the first 'catch' that fits gets it

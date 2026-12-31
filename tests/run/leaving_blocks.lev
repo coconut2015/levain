@@ -42,7 +42,7 @@ class Main
         }
         catch (const Error e1)
         {
-            print ("caught", 1, e1.line > 0)
+            print ("caught", 1, e1.getLine () > 0)
             if (n == 2)
             {
                 throw BadException (message: "bad", id: 3)
@@ -61,7 +61,7 @@ class Main
             }
             catch (const Error e4)
             {
-                print ("caught", 4, e4.line > 0)
+                print ("caught", 4, e4.getLine () > 0)
                 if (n == 2)
                 {
                     return String.concat ("r8-", name)
@@ -117,7 +117,7 @@ class Main
         }
         catch (const Error e1)
         {
-            print ("caught", 1, e1.line > 0)
+            print ("caught", 1, e1.getLine () > 0)
             try
             {
                 if (n == 2)
@@ -131,7 +131,7 @@ class Main
             }
             catch (const Error e7)
             {
-                print ("caught", 7, e7.line > 0)
+                print ("caught", 7, e7.getLine () > 0)
                 if (n == 1)
                 {
                     return String.concat ("r10-", name)
@@ -198,7 +198,7 @@ class Main
         }
         catch (const Error e1)
         {
-            print ("caught", 1, e1.line > 0)
+            print ("caught", 1, e1.getLine () > 0)
             try
             {
                 print (Main.divide (a: 4, n: n - 2))
@@ -258,7 +258,7 @@ class Main
                     }
                     catch (const Error e4)
                     {
-                        print ("caught", 4, e4.line > 0)
+                        print ("caught", 4, e4.getLine () > 0)
                         print (8)
                         check (n != 1)
                     }
@@ -318,7 +318,7 @@ class Main
             }
             catch (const Error e23)
             {
-                print ("caught", 23, e23.line > 0)
+                print ("caught", 23, e23.getLine () > 0)
                 print (Main.divide (a: 26, n: n - 3))
                 check (n != 0)
                 print (Main.divide (a: 28, n: n - 0))
@@ -369,7 +369,7 @@ class Main
             }
             catch (const Error e3)
             {
-                print ("caught", 3, e3.line > 0)
+                print ("caught", 3, e3.getLine () > 0)
                 try
                 {
                     check (n != 3)
@@ -405,7 +405,7 @@ class Main
                     }
                     catch (const Error e14)
                     {
-                        print ("caught", 14, e14.line > 0)
+                        print ("caught", 14, e14.getLine () > 0)
                         print (Main.divide (a: 16, n: n - 0))
                     }
                 }
@@ -500,7 +500,7 @@ class Main
                 }
                 catch (const Error e35)
                 {
-                    print ("caught", 35, e35.line > 0)
+                    print ("caught", 35, e35.getLine () > 0)
                     try
                     {
                         if (n == 3)
@@ -555,7 +555,7 @@ class Main
             }
             catch (const Error e59)
             {
-                print ("caught", 59, e59.line > 0)
+                print ("caught", 59, e59.getLine () > 0)
                 check (n != 1)
                 print (Main.divide (a: 64, n: n - 1))
             }
@@ -612,7 +612,7 @@ class Main
                     }
                     catch (const Error e7)
                     {
-                        print ("caught", 7, e7.line > 0)
+                        print ("caught", 7, e7.getLine () > 0)
                         check (n != 1)
                     }
                     finally
@@ -710,7 +710,7 @@ class Main
             }
             catch (const Error e10)
             {
-                print ("caught", 10, e10.line > 0)
+                print ("caught", 10, e10.getLine () > 0)
                 check (n != 0)
                 print (14)
             }
@@ -754,7 +754,7 @@ class Main
                 }
                 catch (const Error e3)
                 {
-                    print ("caught", 3, e3.line > 0)
+                    print ("caught", 3, e3.getLine () > 0)
                     check (n != 1)
                 }
                 try
@@ -780,7 +780,7 @@ class Main
                 }
                 catch (const Error e6)
                 {
-                    print ("caught", 6, e6.line > 0)
+                    print ("caught", 6, e6.getLine () > 0)
                     for (int64 i12 = 0; i12 < 2; i12++)
                     {
                         print (12, i12)
@@ -827,7 +827,7 @@ class Main
                     }
                     catch (const Error e27)
                     {
-                        print ("caught", 27, e27.line > 0)
+                        print ("caught", 27, e27.getLine () > 0)
                         print (Main.divide (a: 30, n: n - 1))
                         check (n != 3)
                     }
@@ -858,7 +858,7 @@ class Main
             }
             catch (const Error e2)
             {
-                print ("caught", 2, e2.line > 0)
+                print ("caught", 2, e2.getLine () > 0)
                 if (n == 0)
                 {
                     return String.concat ("r39-", name)
@@ -883,7 +883,7 @@ class Main
                 }
                 catch (const Error e40)
                 {
-                    print ("caught", 40, e40.line > 0)
+                    print ("caught", 40, e40.getLine () > 0)
                     @context
                     {
                         const String c46 = String.concat ("c46", name)
@@ -937,7 +937,7 @@ class Main
                     }
                     catch (const Error e61)
                     {
-                        print ("caught", 61, e61.line > 0)
+                        print ("caught", 61, e61.getLine () > 0)
                         check (n != 1)
                         print (Main.divide (a: 64, n: n - 0))
                         if (n == 0)
@@ -958,7 +958,7 @@ class Main
             }
             catch (const Error e50)
             {
-                print ("caught", 50, e50.line > 0)
+                print ("caught", 50, e50.getLine () > 0)
                 try
                 {
                     try
@@ -972,7 +972,7 @@ class Main
                     }
                     catch (const Error e69)
                     {
-                        print ("caught", 69, e69.line > 0)
+                        print ("caught", 69, e69.getLine () > 0)
                         if (n == 1)
                         {
                             return String.concat ("r73-", name)
@@ -1005,7 +1005,7 @@ class Main
                     }
                     catch (const Error e79)
                     {
-                        print ("caught", 79, e79.line > 0)
+                        print ("caught", 79, e79.getLine () > 0)
                         if (n == 1)
                         {
                             return String.concat ("r82-", name)
@@ -1022,7 +1022,7 @@ class Main
                     }
                     catch (const Error e83)
                     {
-                        print ("caught", 83, e83.line > 0)
+                        print ("caught", 83, e83.getLine () > 0)
                         check (n != 1)
                     }
                 }
@@ -1031,7 +1031,7 @@ class Main
         }
         catch (const Error e1)
         {
-            print ("caught", 1, e1.line > 0)
+            print ("caught", 1, e1.getLine () > 0)
             if (n == 0)
             {
                 return String.concat ("r87-", name)
@@ -1083,7 +1083,7 @@ class Main
                 }
                 catch (const Error e7)
                 {
-                    print ("caught", 7, e7.line > 0)
+                    print ("caught", 7, e7.getLine () > 0)
                     if (n == 3)
                     {
                         return String.concat ("r9-", name)
@@ -1249,7 +1249,7 @@ class Main
                 }
                 catch (const Error e11)
                 {
-                    print ("caught", 11, e11.line > 0)
+                    print ("caught", 11, e11.getLine () > 0)
                     print (Main.divide (a: 18, n: n - 1))
                     try
                     {
@@ -1275,7 +1275,7 @@ class Main
         }
         catch (const Error e1)
         {
-            print ("caught", 1, e1.line > 0)
+            print ("caught", 1, e1.getLine () > 0)
             const Door d25 = Door (id: 25, closed: false)
             print ("open", d25.id)
             if (n == 2)
@@ -1362,7 +1362,7 @@ class Main
             }
             catch (const Error e2)
             {
-                print ("caught", 2, e2.line > 0)
+                print ("caught", 2, e2.getLine () > 0)
                 if (n == 3)
                 {
                     return String.concat ("r18-", name)
@@ -1399,7 +1399,7 @@ class Main
             }
             catch (const Error e35)
             {
-                print ("caught", 35, e35.line > 0)
+                print ("caught", 35, e35.getLine () > 0)
                 check (n != 0)
                 print (Main.divide (a: 38, n: n - 3))
             }

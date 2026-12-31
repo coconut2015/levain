@@ -101,7 +101,7 @@ class Contracts
             }
             catch (const Error error)
             {
-                print (way, error.message)
+                print (way, error.getMessage ())
             }
         }
     }

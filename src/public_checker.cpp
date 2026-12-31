@@ -16,6 +16,7 @@
 #include "program.hpp"
 
 #include <algorithm>
+#include <cctype>
 
 namespace levain
 {
@@ -258,12 +259,36 @@ namespace levain
             {
                 for (const Symbol* field : symbol->fields)
                 {
-                    if (!field->node->isPublic)
+                    if (!field->node->isPublic && !isGivenMessage (field))
                     {
                         return field;
                     }
                 }
                 return nullptr;
+            }
+
+            /** Whoever makes an exception gives it a message, although only the class reads it. */
+            static bool
+            isGivenMessage (const Symbol* field)
+            {
+                return field->name == "message" &&
+                       field->node->tree->getName () == std::string (SYSTEM_MODULE) + ":Exception";
+            }
+
+            /** How to read a field of an exception or error, for a message. */
+            static std::string
+            getReader (const Symbol* field)
+            {
+                const std::string file = field->node->tree->getName ();
+                const std::string system = std::string (SYSTEM_MODULE) + ":";
+                if (field->kind == SymbolKind::Function || field->name.empty () ||
+                    (file != system + "Exception" && file != system + "Error"))
+                {
+                    return "";
+                }
+                std::string name = field->name;
+                name[0] = char (std::toupper (static_cast<unsigned char> (name[0])));
+                return "; use 'get" + name + " ()'";
             }
 
             /** Why others cannot use what a node uses, or nothing if they can. */
@@ -279,7 +304,7 @@ namespace levain
                 {
                     bool isField = node->kind == NodeKind::Member;
                     return "'" + (isField ? node->firstChild->type->name + "." : "") + used->name +
-                           "' is not public";
+                           "' is not public" + (isField ? getReader (used) : "");
                 }
                 if (used->kind == SymbolKind::Class)
                 {
@@ -388,7 +413,7 @@ namespace levain
             {
                 for (const Symbol* field : symbol->fields)
                 {
-                    if (!field->node->isPublic &&
+                    if (!field->node->isPublic && !isGivenMessage (field) &&
                         field->node->tree->getModule () != node->tree->getModule ())
                     {
                         report (node, "making '" + symbol->name + "' needs '" + field->name +

@@ -938,11 +938,11 @@ finally
 ```
 catch (const Error error)
 {
-    print ("request failed:", error.message)
+    print ("request failed:", error.getMessage ())
 }
 ```
 
-- `Error` is a class of the module `system`, with `message`, `file` and `line`. It can also be memory that is used up.
+- `Error` is a class of the module `system`, with `getMessage ()`, `getFile ()` and `getLine ()`. It can also be memory that is used up.
 - An error can come from anywhere. So the block of such a `try` cannot change what is outside of it: no variable, no
   parameter and not `this`. Otherwise somebody could go on with something half changed, and the prover would know
   nothing about it.

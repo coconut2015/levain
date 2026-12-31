@@ -11,7 +11,7 @@ transaction_variables.lev:83:34: error: only a 'transaction' block makes a 'Tran
 transaction_variables.lev:85:22: error: a 'transaction' needs a variable that is declared without a value, as in 'const Transaction loading'
 transaction_variables.lev:91:22: error: there is nothing named 'nothing'; declare it before the block, as in 'const Transaction nothing'
 transaction_variables.lev:97:16: error: 'unset' has no value yet; only the 'complete' part of a 'transaction' gives it one
-transaction_variables.lev:110:18: error: this may be null; check that it is not before using '.message'
+transaction_variables.lev:110:18: error: this may be null; check that it is not before using '.getMessage'
 transaction_variables.lev:111:35: error: a 'Transaction' belongs to its block, so it is only read and given to functions as a 'const' argument
 transaction_variables.lev:114:21: error: only a new exception can be thrown, or the one that the innermost 'catch' around this has caught
 transaction_variables.lev:134:20: error: 't' has no value here, since its 'transaction' has not ended for certain

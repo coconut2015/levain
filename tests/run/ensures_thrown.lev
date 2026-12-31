@@ -285,12 +285,12 @@ class Main
                     }
                     catch (const Exception exception)
                     {
-                        print (what, by, "exception:", exception.message)
+                        print (what, by, "exception:", exception.getMessage ())
                     }
                 }
                 catch (const Error error)
                 {
-                    print (what, by, "error:", error.message)
+                    print (what, by, "error:", error.getMessage ())
                 }
             }
         }

@@ -43,12 +43,12 @@ class Main
         }
         catch (const SecondException exception)
         {
-            print (by, exception.message, cell.n)
+            print (by, exception.getMessage (), cell.n)
             check (cell.n > 5)
         }
         catch (const FirstException exception)
         {
-            print (by, exception.message, cell.n)
+            print (by, exception.getMessage (), cell.n)
             check (cell.n == 5)
         }
     }
@@ -63,7 +63,7 @@ class Main
             }
             catch (const Error error)
             {
-                print (by, error.message)
+                print (by, error.getMessage ())
             }
         }
     }

@@ -110,7 +110,7 @@ class Runner
         catch (const BException exception)
         {
             const int64 small = Runner.count ([1, 2, 3, 4, 5, 6], (const int64 x) => x < exception.number)
-            print ("caught", exception.message, small)
+            print ("caught", exception.getMessage (), small)
         }
     }
 }
@@ -128,7 +128,7 @@ class Main
         }
         catch (const BException exception)
         {
-            print (exception.message)
+            print (exception.getMessage ())
         }
     }
 }

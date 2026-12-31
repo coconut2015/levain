@@ -33,7 +33,7 @@ public class Account
         }
         catch (const SecretException exception)
         {
-            throw BankException (exception.message)
+            throw BankException (exception.getMessage ())
         }
     }
 

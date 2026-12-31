@@ -43,8 +43,8 @@ class Main
         }
         catch (const Error error)
         {
-            print (error.line, error.file == "")
-            return error.message
+            print (error.getLine (), error.getFile () == "")
+            return error.getMessage ()
         }
     }
 

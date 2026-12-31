@@ -43,7 +43,7 @@ class Bank
         }
         catch (const BankException exception)
         {
-            print ("the bank says:", exception.message)
+            print ("the bank says:", exception.getMessage ())
         }
     }
     // [levels end]

@@ -57,12 +57,12 @@ class Bank
 
     static void write (const Exception exception)
     {
-        print ("  as any:", exception.message)
+        print ("  as any:", exception.getMessage ())
     }
 
     static void writeBank (const BankException exception)
     {
-        print ("  as one of the bank:", exception.message, exception.getAccount ())
+        print ("  as one of the bank:", exception.getMessage (), exception.getAccount ())
         Bank.write (exception)
     }
 }
@@ -78,22 +78,22 @@ class ExceptionLevels
         }
         catch (const LongFrozenException exception)
         {
-            print (way, "long", exception.message, exception.account, exception.since)
+            print (way, "long", exception.getMessage (), exception.account, exception.since)
             Bank.writeBank (exception)
         }
         catch (const NoMoneyException exception)
         {
-            print (way, "money", exception.message, exception.account, exception.missing)
+            print (way, "money", exception.getMessage (), exception.account, exception.missing)
             Bank.writeBank (exception)
         }
         catch (const BankException exception)
         {
-            print (way, "bank", exception.message, exception.getAccount ())
+            print (way, "bank", exception.getMessage (), exception.getAccount ())
             Bank.writeBank (exception)
         }
         catch (const Exception exception)
         {
-            print (way, "any", exception.message)
+            print (way, "any", exception.getMessage ())
             Bank.write (exception)
         }
     }
@@ -109,7 +109,7 @@ class ExceptionLevels
             }
             catch (const BankException exception)
             {
-                print (way, "again", exception.message)
+                print (way, "again", exception.getMessage ())
                 try
                 {
                     print ("  before")
@@ -146,7 +146,7 @@ class ExceptionLevels
             }
             catch (const Exception inner)
             {
-                print ("inner", inner.message)
+                print ("inner", inner.getMessage ())
             }
             throw exception
         }
@@ -169,7 +169,7 @@ class ExceptionLevels
             }
             catch (const Exception exception)
             {
-                print ("  out", exception.message)
+                print ("  out", exception.getMessage ())
             }
         }
         ExceptionLevels.afterInner ()

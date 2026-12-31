@@ -1,0 +1,26 @@
+import system:Error
+import system:Exception
+
+// what an exception and an error keep is read with functions
+class SmallException : Exception
+{
+}
+
+class Main
+{
+    static void main ()
+    {
+        try
+        {
+            throw SmallException ("small")
+        }
+        catch (const Exception exception)
+        {
+            print (exception.message, exception.getMessage ())
+        }
+        catch (const Error error)
+        {
+            print (error.message, error.file, error.line)
+        }
+    }
+}

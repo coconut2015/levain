@@ -1,12 +1,30 @@
 /// What a 'catch (const Error error)' gets: a mistake in the program, or memory that is not there.
 public class Error
 {
-    /// What does not hold, with the values if there are some.
-    public const String message
+    const String message
+    const String file
+    const int64 line
 
-    /// The source file, and the line in it.
-    public const String file
-    public const int64 line
+    /// What does not hold, with the values if there are some.
+    public const String getMessage () const
+        never throws
+    {
+        return this.message
+    }
+
+    /// The source file.
+    public const String getFile () const
+        never throws
+    {
+        return this.file
+    }
+
+    /// The line in the source file.
+    public const int64 getLine () const
+        never throws
+    {
+        return this.line
+    }
 
     /// The full name of its class: the module and the path, as in an 'import'. It is the one of the real class, also
     /// where only an 'Error' is known.

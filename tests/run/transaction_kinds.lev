@@ -148,7 +148,7 @@ class Main
             }
             if (t.error != null)
             {
-                print (t.error.message)
+                print (t.error.getMessage ())
             }
         }
         print (kept)
@@ -160,7 +160,7 @@ class Main
         {
             return "good"
         }
-        return t.error != null ? t.error.message : "an exception"
+        return t.error != null ? t.error.getMessage () : "an exception"
     }
 
     static void limited ()

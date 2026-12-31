@@ -57,7 +57,7 @@ written so that little is left that could fail: here the config is in the right 
 ```
 if (loading.exception != null)
 {
-    print ("not loaded:", loading.exception.getName (), loading.exception.message)
+    print ("not loaded:", loading.exception.getName (), loading.exception.getMessage ())
 }
 else if (loading.error != null)
 {

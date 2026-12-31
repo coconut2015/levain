@@ -75,11 +75,11 @@ class Main
         }
         catch (const NoMoneyException exception)
         {
-            print (exception.message, exception.missing, mine.balance)
+            print (exception.getMessage (), exception.missing, mine.balance)
         }
         catch (const ClosedException exception)
         {
-            print (exception.message)
+            print (exception.getMessage ())
         }
         yours.close ()
         try
@@ -92,12 +92,12 @@ class Main
             }
             catch (const Exception exception)
             {
-                print ("never here", exception.message)
+                print ("never here", exception.getMessage ())
             }
         }
         catch (const Error error)
         {
-            print (error.message)
+            print (error.getMessage ())
         }
     }
 }

@@ -45,7 +45,7 @@ class Exceptions
         }
         catch (const ParseException exception)
         {
-            print (exception.message, "at", exception.position)
+            print (exception.getMessage (), "at", exception.position)
         }
         catch (const EmptyException)
         {
