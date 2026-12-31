@@ -46,6 +46,13 @@
 #include <type_traits>
 #include <utility>
 
+// Of a function that only one C++ file knows. GCC writes the whole name of a function for debuggers
+// only if it is not 'static', so 'levain' leaves that out where it tells GCC the same with an
+// option.
+#ifndef LV_STATIC
+#define LV_STATIC static
+#endif
+
 namespace lv
 {
     /** The Levain file of a program that is only one, for messages. */

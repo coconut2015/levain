@@ -444,7 +444,7 @@ namespace levain
             std::string
             getLinkage () const
             {
-                return m_isSplit ? "" : "static ";
+                return m_isSplit ? "" : "LV_STATIC ";
             }
 
             ////////////////////////////////////////////////////////////////////

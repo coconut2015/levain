@@ -128,9 +128,10 @@ namespace levain
         }
 
         /**
-         * GCC would cut functions into parts, and use one function for several that are the same.
-         * Then a call has the name of another function in a trace. Clang does neither, and does not
-         * know these options.
+         * 'addr2line' needs the whole name of a function that is a part of another one, or it takes
+         * the name of that. GCC does not write it for 'static' functions, so there are none, and
+         * '-fwhole-program' says that nobody else uses them. GCC would also use one function for
+         * several that are the same, with the name of one of them. Clang does not need this.
          */
         std::string
         getOptionsForNames ()
@@ -139,7 +140,7 @@ namespace levain
                 getOutput (getSetting ("CXX", LEVAIN_CXX) + " -dM -E -x c++ /dev/null 2>/dev/null");
             bool isGcc = macros && macros->find ("__GNUC__") != std::string::npos &&
                          macros->find ("__clang__") == std::string::npos;
-            return isGcc ? " -fno-partial-inlining -fno-ipa-icf" : "";
+            return isGcc ? " -DLV_STATIC= -fwhole-program -fno-ipa-icf" : "";
         }
 
         /** Where to write an executable, which gets its name when it is complete. */
