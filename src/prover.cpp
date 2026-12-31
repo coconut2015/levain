@@ -760,13 +760,13 @@ namespace levain
             /**
              * Adds the invariants of the object of a function. The program checks at the start that
              * no error has left the object in the middle of a change, and nobody else can see it
-             * there. Closing an object is there for that too, so it does not know them.
+             * there. 'close' and 'isClosed' are there for that too, so they do not know them.
              */
             void
             assumeWhole (const Symbol* function)
             {
                 if (function->enclosing != nullptr || function->node->isStatic ||
-                    isInvariant (function) || isClosing (function))
+                    isInvariant (function) || worksIfBroken (function))
                 {
                     return;
                 }

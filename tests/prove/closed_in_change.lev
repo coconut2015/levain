@@ -1,0 +1,49 @@
+import system:Closeable
+
+// 'isClosed' can be called in the middle of a change, so nothing there follows from the invariant
+class Files : Closeable
+{
+    int64 count
+    int64 limit
+
+    invariant this.count >= 0
+    invariant this.limit == 10
+
+    const int64 getCount () const
+        ensures result >= 0
+    {
+        return this.count
+    }
+
+    const bool isClosed () const
+    {
+        check (this.limit == 10)
+        const int64 number = this.getCount ()
+        return number == 0
+    }
+
+    void close ()
+    {
+        this.count = 0
+    }
+
+    void change ()
+    {
+        this.count = -5
+        this.limit = 11
+        const bool isClosed = this.isClosed ()
+        check (this.count >= 0)
+        print (isClosed)
+        this.count = 1
+        this.limit = 10
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        Files files = Files (count: 2, limit: 10)
+        files.change ()
+    }
+}

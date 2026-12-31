@@ -80,7 +80,8 @@ These questions are the same for a result code, an exception and an error:
    * - Is something half changed?
      - Do first what can fail, and change things afterwards. An :ref:`invariant <class-invariants>` has to hold when an
        exception leaves the object. If an error has left it in the middle of a change, its functions cannot be called any
-       more. Its fields can still be read, and ``close ()`` still runs, so it has to cope with such an object.
+       more. Its fields can still be read, and ``isClosed ()`` and ``close ()`` still run, so they have to cope with
+       such an object.
    * - Is everything closed?
      - The compiler calls ``close ()`` on each path. See :doc:`closing`.
    * - Does something have to be undone?

@@ -1,0 +1,61 @@
+// this 'isClosed' uses a function that relies on the invariant of a class below, so it is checked first
+import system:Closeable
+
+class Base : Closeable
+{
+    bool isOpen
+
+    virtual const int64 getCount () const
+        never throws
+        ensures result >= 0
+    {
+        return 0
+    }
+
+    virtual const bool isClosed () const
+    {
+        const int64 number = this.getCount ()
+        check (number >= 0)
+        return number == 0
+    }
+
+    virtual void close ()
+    {
+        this.isOpen = false
+    }
+}
+
+class Pair : Base
+{
+    int64 count
+
+    invariant this.count >= 0
+
+    override const int64 getCount () const
+    {
+        return this.count
+    }
+
+    override void close ()
+    {
+        this.count = 0
+    }
+
+    void spoil ()
+    {
+        this.count = -5
+        const bool closed = this.isClosed ()
+        print (closed)
+        this.count = 1
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        Pair pair = Pair (isOpen: true, count: 2)
+        pair.spoil ()
+        print ("end")
+    }
+}

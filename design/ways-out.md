@@ -1,8 +1,8 @@
 # Every way out of a function
 
-**Status: proposed.** Nothing here is implemented. It builds on errors that can be caught and on the classes of
-[exceptions.md](exceptions.md), and comes before the steps of [threads.md](threads.md). The examples use the syntax of
-[syntax.md](syntax.md). "Today" is the compiler with errors that can be caught,
+**Status:** `isClosed ()` for broken objects is built. The rest is proposed. It builds on errors that can be caught and
+on the classes of [exceptions.md](exceptions.md), and comes before the steps of [threads.md](threads.md). The examples
+use the syntax of [syntax.md](syntax.md). "Today" is the compiler with errors that can be caught,
 https://github.com/coconut2015/levain/pull/52.
 
 ## The rule
@@ -150,7 +150,7 @@ More details:
 
 ### Closing a broken object
 
-**Proposed:** `isClosed ()` of a `Closeable` can be called on a broken object, as `close ()` can. These are the rules:
+**Built:** `isClosed ()` of a `Closeable` can be called on a broken object, as `close ()` can. These are the rules:
 
 - That the object is broken is no error when `isClosed ()` starts, and nothing checks the invariants before the call,
   neither in the prover nor at run time.
@@ -159,9 +159,14 @@ More details:
 - Errors from its body and its contracts still count, for `never errors` too, and can take the place of the first error.
   One comes if it calls another function of the object, since that one needs it whole.
 
-Today only `close ()` can. But the interface has `ensures this.isClosed ()`, which is checked at its end. So after an
-error in the middle of a change, the object is closed, and then this check is an error of its own. That one takes the
-place of the first, and whoever catches it reads `an error has left this object in the middle of a change` in place of
+- Its contract can only use the fields of the object. Another function there would rely on the invariants in the middle of
+  a change, where nothing checks them.
+- If it is inherited from a class that does not know all invariants of the object, and calls other functions of it, the
+  invariants are checked before a call of it in the middle of a change. So that is as it was.
+
+Before, only `close ()` could. But the interface has `ensures this.isClosed ()`, which is checked at its end. So after an
+error in the middle of a change, the object was closed, and then this check was an error of its own. That one took the
+place of the first, and whoever caught it read `an error has left this object in the middle of a change` in place of
 what went wrong.
 
 ### What to do about it
@@ -209,7 +214,7 @@ static const bool tryRefresh ()
   there in the middle of a change. All three are needed, next to the proof. Its caller can have made the mistake, and
   that is only found inside.
 - Counting broken objects changes nothing in what a program does. Only more programs are rejected, and only with `never
-  errors`. What is proposed for `isClosed ()` is a change: that call has no error of its own any more, so the first one
+  errors`. What is built for `isClosed ()` is a change: that call has no error of its own any more, so the first one
   arrives, unless something else goes wrong while closing.
 
 ## 2. What holds after an exception
@@ -360,6 +365,7 @@ catch (const NoMoneyException exception)
 
 Each one is a pull request of its own:
 
+0. `isClosed ()` for a broken object. Done
 1. `never errors` counts broken objects
 2. `ensures (throws X)`, checked and proved where it is written
 3. What a `catch` knows

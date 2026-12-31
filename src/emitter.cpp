@@ -1094,8 +1094,8 @@ namespace levain
 
             /**
              * A function relies on the invariants of its object. They only do not hold here if an
-             * error has left the object in the middle of a change. Closing it has to work even
-             * then.
+             * error has left the object in the middle of a change. 'close' and 'isClosed' have to
+             * work even then.
              */
             void
             emitWholeCheck (const Symbol* function)
