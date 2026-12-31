@@ -45,7 +45,7 @@ the message of the compiler shows its way:
 
 .. code-block:: text
 
-   example.lev:29:15: error: 'Exceptions.outer' can throw 'BrokenException', through 'Exceptions.middle', 'Exceptions.inner'
+   example.lev:29:15: error: 'ExceptionExample.outer' can throw 'BrokenException', through 'ExceptionExample.middle', 'ExceptionExample.inner'
 
 An exception that nobody catches ends the program with the exit code 1, and writes its class and its
 message:

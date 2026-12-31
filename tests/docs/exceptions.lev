@@ -6,7 +6,7 @@ class TooYoungException : Exception
     const int64 missingYears
 }
 
-class Exceptions
+class ExceptionExample
 {
     static void admit (const int64 age)
         requires 0 <= age
@@ -28,7 +28,7 @@ class Exceptions
     {
         try
         {
-            Exceptions.admit (age)
+            ExceptionExample.admit (age)
         }
         catch (const TooYoungException exception)
         {
@@ -43,7 +43,7 @@ class Exceptions
 
     static void main ()
     {
-        Exceptions.tryToAdmit (30)
-        Exceptions.tryToAdmit (16)
+        ExceptionExample.tryToAdmit (30)
+        ExceptionExample.tryToAdmit (16)
     }
 }
