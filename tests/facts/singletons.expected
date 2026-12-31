@@ -4,6 +4,7 @@ Counter.getInstance
 Singletons.change
     changes Counter.getInstance ().count, Counter.getInstance ().values
     uses the singleton Counter.getInstance ()
+    gets or frees memory of Counter.getInstance ()
     allocates memory
     depends on more than its arguments
     can stop with an error: line 18, not proved: the result of '+' fits into int64
@@ -14,6 +15,7 @@ Singletons.read
 Singletons.throughOthers
     changes Counter.getInstance ().count, Counter.getInstance ().values
     uses the singleton Counter.getInstance ()
+    gets or frees memory of Counter.getInstance ()
     allocates memory
     depends on more than its arguments
     can stop with an error: line 18, not proved: the result of '+' fits into int64

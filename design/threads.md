@@ -1,6 +1,6 @@
 # Threads
 
-**Status: decided.** Nothing here is implemented, and details of the syntax can still change. The decisions are at the
+**Status: decided.** Only the facts about counters and memory are built, and details of the syntax can still change. The decisions are at the
 end. The examples use the syntax of [syntax.md](syntax.md).
 
 It covers tasks, data that several of them share, waiting, and the known patterns: async, producer and consumer, one
@@ -83,13 +83,26 @@ Two things are not safe from another thread, and the compiler has to reject them
 
 - **Counters.** Texts and arrays have counters without locks. A name that counts, for something that is read together,
   would change the counter from several threads. So a task that keeps such a text writes `copy (name)`. Reading does not
-  count, and stays free. A function that keeps or returns what it was given gets a fact that says so.
+  count, and stays free. A function that keeps or returns what it was given gets a fact that says so. **Built:** `levain
+  facts` says `counts texts or arrays of name`. A name such as `const String name = item.name` counts nothing if the compiler
+  finds that `item` keeps the text for long enough, so a change of a function can also change this fact.
 - **The memory of others.** What was lent belongs to the context of somebody else. A task can change its numbers and
   elements, but not make an array longer or replace a text, since that would get memory there or give some back. It
-  returns a new one instead.
+  returns a new one instead. **Built:** `gets or frees memory of account`.
 
 The other way is to make all counters atomic. That is simple, but each program would pay for it, also one without
-threads. A check of the owner at each count is between the two. Both should be measured before this is built.
+threads. A check of the owner at each count is between the two. **Measured** in seconds, on an Apple M6 with `--release` and
+without proofs, always with one thread:
+
+| Program | Counters as they are | Atomic | Check of the owner |
+|---|---|---|---|
+| Keeps another name for a text, a billion times, and does nothing else | 0.57 | 1.42 | 0.74 |
+| Sorts records with texts | 0.20 | 0.21 | 0.24 |
+| Makes and reads small objects with texts | 0.21 | 0.27 | 0.22 |
+| Objects of classes with `virtual` functions | 0.11 | 0.12 | 0.12 |
+
+So neither is free: atomic counters cost up to a third in a program that does something, and the check up to a fifth. The
+counters stay as they are, and a task writes `copy`. It was not measured on x86.
 
 ### Exceptions and errors
 
@@ -424,7 +437,7 @@ Each step that brings a new way to wait also makes it a place where a task can s
 2. **No waiting with a lock, not even for another lock.** It is strict, and rules out deadlocks between locks. Two objects
    need one `lock` for both.
 3. **A task writes `copy` for a text that it keeps**, so that counters stay fast. Atomic counters and a check of the owner
-   are measured before this is built, in case one of them costs nothing that can be noticed.
+   were measured, and both cost something that can be noticed (section 1, "Memory").
 4. **One statement for three types.** With `Published`, a writer changes a copy that the block makes. Elsewhere a copy is
    always written, so this is an exception from the rule.
 5. **Stopping cannot be caught.** A task that has to clean up uses `finally` or `close ()`.

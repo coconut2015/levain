@@ -1,0 +1,123 @@
+import system:Closeable
+
+class Name
+{
+    const String text
+    const String[] parts
+}
+
+@singleton
+class Registry
+{
+    String last
+
+    static Registry& getInstance ()
+    {
+        return Registry (last: "none")
+    }
+}
+
+class Shape
+{
+    const String name
+
+    virtual const String label () const
+        never throws
+    {
+        return this.name
+    }
+}
+
+class Square : Shape
+{
+    const int64 side
+}
+
+class Door : Closeable
+{
+    const String name
+    bool closed
+
+    const bool isClosed () const
+    {
+        return this.closed
+    }
+
+    void close ()
+    {
+        this.closed = true
+    }
+}
+
+class Main
+{
+    static const String made (const String start)
+    {
+        return String.concat (start, "x")
+    }
+
+    static const int64 longest (const Name[] names)
+    {
+        int64 best = 0
+        for (const Name name in names)
+        {
+            const String text = name.text.byteLength > 3 ? name.text : name.parts[0]
+            best = text.byteLength > best ? text.byteLength : best
+        }
+        return best
+    }
+
+    static const int64 search (const Name[] names, const String text)
+    {
+        const int64? found = names.binarySearch (names[0], (const Name a, const Name b) => a.text != text and b.text == text)
+        return found == null ? 0 : 1
+    }
+
+    static Name[] sorted (const Name[] names)
+    {
+        Name[] own = copy (names)
+        own.sort ((const Name a, const Name b) => a.text.byteLength < b.text.byteLength)
+        return own
+    }
+
+    static void remember (const Name name)
+    {
+        Registry.getInstance ().last = promote (name.text)
+    }
+
+    static const int64 look ()
+    {
+        return Registry.getInstance ().last.byteLength
+    }
+
+    static const String describe (const Shape shape)
+    {
+        return copy (shape.label ())
+    }
+
+    static String[] part (const String[] texts)
+    {
+        const String[] some = texts.slice (from: 0, to: 1)
+        return copy (some)
+    }
+
+    static const String pick (const String[][] rows)
+    {
+        const String[] row = rows[0]
+        const String text = row[0]
+        const String[] others = rows[rows.length - 1]
+        return others.contains (text) ? "both" : String.concat (text, others[0])
+    }
+
+    static void main ()
+    {
+        const String a = Main.made ("a")
+        const String b = Main.made ("bcde")
+        const Name[] names = [Name (text: a, parts: [b]), Name (text: b, parts: [a, b])]
+        print (Main.longest (names), Main.sorted (names)[0].text)
+        Main.remember (names[0])
+        print (Main.look (), Main.describe (Square (name: a, side: 3)))
+        print (Main.part ([a, b])[0], Main.pick ([[a, b], [b, a]]))
+        print (Main.search (names: names, text: b))
+    }
+}

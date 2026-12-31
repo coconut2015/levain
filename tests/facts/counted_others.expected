@@ -1,0 +1,111 @@
+Registry.getInstance
+    changes nothing
+    result refers to nothing else
+Shape.label
+    can be replaced by other classes
+    changes nothing
+    result refers to this
+    allocates memory
+    depends on more than its arguments
+    may run forever
+    can stop with an error: 'Shape.label' can be replaced, and does not say 'never errors'
+Door.isClosed
+    is also called through system:Closeable.isClosed
+    changes nothing
+    is known in its module to be: return this.closed
+Door.close
+    is also called through system:Closeable.close
+    changes this.closed
+Main.made
+    changes nothing
+    result refers to nothing else
+    allocates memory
+Main.longest
+    changes nothing
+    counts texts or arrays of names
+    can stop with an error: line 64, not proved: there is such an element
+Main.search
+    changes nothing
+    may run forever
+    can stop with an error: line 72, not proved: there is such an element
+Main.sorted
+    changes nothing
+    result refers to nothing else
+    allocates memory
+    may run forever
+Main.remember
+    changes Registry.getInstance ().last
+    uses the singleton Registry.getInstance ()
+    gets or frees memory of Registry.getInstance ()
+    allocates memory
+    depends on more than its arguments
+Main.look
+    changes nothing
+    uses the singleton Registry.getInstance ()
+    depends on more than its arguments
+Main.describe
+    changes nothing
+    counts texts or arrays of shape
+    result refers to nothing else
+    allocates memory
+    depends on more than its arguments
+    may run forever
+    can stop with an error: 'Shape.label' can be replaced, and does not say 'never errors'
+Main.part
+    changes nothing
+    result refers to nothing else
+    allocates memory
+    can stop with an error: line 100, not proved: there are such elements
+Main.pick
+    changes nothing
+    result refers to nothing else
+    allocates memory
+    can stop with an error: line 106, not proved: there is such an element
+Main.main
+    changes Registry.getInstance ().last
+    uses the singleton Registry.getInstance ()
+    gets or frees memory of Registry.getInstance ()
+    allocates memory
+    prints
+    depends on more than its arguments
+    may run forever
+    can stop with an error: line 64, not proved: there is such an element
+system:Closeable.isClosed
+    has no body, so each class with this interface has to have it
+    changes nothing
+    allocates memory
+    depends on more than its arguments
+    may run forever
+    can stop with an error: 'system:Closeable.isClosed' can be replaced, and does not say 'never errors'
+system:Closeable.close
+    has no body, so each class with this interface has to have it
+    changes this
+    allocates memory
+    prints
+    depends on more than its arguments
+    may run forever
+    can stop with an error: 'system:Closeable.close' can be replaced, and does not say 'never errors'
+Main.search.lambda1
+    changes nothing
+    is known to be: (const Name a, const Name b) => a.text != text and b.text == text
+system:Arrays.binarySearch<Name[], Name, Main.search.lambda1>
+    changes nothing
+    may run forever
+Main.sorted.lambda1
+    changes nothing
+    is known to be: (const Name a, const Name b) => a.text.byteLength < b.text.byteLength
+system:Arrays.sort<Name[], Name, Main.sorted.lambda1>
+    changes values[...]
+    may run forever
+system:Arrays.sortPart<Name[], Name, Main.sorted.lambda1>
+    changes values[...]
+    may run forever
+system:Arrays.sortHeap<Name[], Name, Main.sorted.lambda1>
+    changes values[...]
+    may run forever
+system:Arrays.split<Name[], Name, Main.sorted.lambda1>
+    changes values[...]
+    may run forever
+system:Arrays.sink<Name[], Name, Main.sorted.lambda1>
+    changes values[...]
+    may run forever

@@ -1,0 +1,128 @@
+system:Exception.printTrace
+    changes nothing
+    prints
+Shop.total
+    changes nothing
+    can stop with an error: line 52, not proved: the result of '+' fits into int64
+Shop.has
+    changes nothing
+    can stop with an error: line 68, not proved: there is such an element
+Shop.letters
+    changes nothing
+    can stop with an error: line 76, not proved: the result of '+' fits into int64
+Shop.parts
+    changes nothing
+    can stop with an error: line 83, not proved: there are such elements
+Shop.count
+    changes nothing
+    is known in its module to be: return items.length
+Shop.cheapest
+    changes nothing
+    result refers to this
+    can stop with an error: line 99, not proved: there is such an element
+Shop.cheap
+    changes nothing
+    can stop with an error: line 99, not proved: there is such an element
+Shop.label
+    changes nothing
+    result refers to nothing else
+    allocates memory
+Shop.copied
+    changes nothing
+    result refers to nothing else
+    allocates memory
+    can stop with an error: line 118, not proved: there is such an element
+Shop.show
+    changes nothing
+    prints
+    can stop with an error: line 123, not proved: there is such an element
+Shop.iterate
+    changes nothing
+    may run forever
+    can stop with an error: line 32, not proved: there is such an element
+Shop.double
+    changes this.numbers[...], this.items[...], this.fixed[...]
+    can stop with an error: line 141, not proved: the result of '*' fits into int64
+Shop.first
+    changes nothing
+    counts texts or arrays of this
+    result refers to this
+    can stop with an error: line 157, not proved: there is such an element
+Shop.again
+    changes nothing
+    counts texts or arrays of this
+    result refers to this
+    can stop with an error: line 157, not proved: there is such an element
+Shop.last
+    changes nothing
+    counts texts or arrays of this
+    result refers to this
+Shop.choose
+    changes nothing
+    counts texts or arrays of this
+    result refers to nothing else
+    allocates memory
+    can stop with an error: line 177, not proved: there is such an element
+Shop.names
+    changes nothing
+    counts texts or arrays of this
+    allocates memory
+Shop.list
+    changes nothing
+    counts texts or arrays of this
+    allocates memory
+Shop.optional
+    changes nothing
+    counts texts or arrays of this
+Shop.lengthOf
+    changes nothing
+    is known in its module to be: return text == null ? 0 : 1
+Shop.fail
+    changes nothing
+    can throw NoItemException, after changing nothing
+Shop.rename
+    changes this.title
+    keeps memory in this
+    counts texts or arrays of title
+    gets or frees memory of this
+Shop.clear
+    changes this.numbers
+    gets or frees memory of this
+Shop.grow
+    changes this.numbers
+    gets or frees memory of this
+    allocates memory
+Shop.note
+    changes this.items[...]
+    gets or frees memory of this
+Shop.growOther
+    changes this.numbers
+    gets or frees memory of this
+    allocates memory
+Shop.retitle
+    changes this.title
+    keeps memory in this
+    counts texts or arrays of this
+    gets or frees memory of this
+    allocates memory
+Main.made
+    changes nothing
+    result refers to nothing else
+    allocates memory
+Main.main
+    changes nothing
+    allocates memory
+    prints
+    may run forever
+    can stop with an error: line 52, not proved: the result of '+' fits into int64
+Elements<Item>.hasNext
+    changes nothing
+    is known in its module to be: return this.index < this.values.length
+Elements<Item>.next
+    changes this.index
+    result refers to this
+    can stop with an error: line 32, not proved: there is such an element
+system:Iterator<Item>.hasNext
+    has no body, so each class with this interface has to have it
+system:Iterator<Item>.next
+    has no body, so each class with this interface has to have it

@@ -1,0 +1,286 @@
+import system:Exception
+import system:Iterator
+
+// what a function counts of what it was given; 'levain facts' has the same program
+class NoItemException : Exception
+{
+}
+
+class Item
+{
+    const String name
+    int64 price
+    String? note
+}
+
+template <T>
+@implements (Iterator<T>)
+class Elements
+{
+    const T[]& values
+    int64 index
+
+    const bool hasNext () const
+    {
+        return this.index < this.values.length
+    }
+
+    const T& next ()
+    {
+        const int64 index = this.index
+        ++this.index
+        return this.values[index]
+    }
+}
+
+class Shop
+{
+    String title
+    int64[] numbers
+    Item[] items
+    int64[3] fixed
+    const String[][] tags
+
+    // these count nothing
+    const int64 total () const
+    {
+        int64 sum = 0
+        for (const Item item in this.items)
+        {
+            const String name = item.name
+            const Item same = item
+            sum += same.price + name.byteLength
+        }
+        const String[] tags = this.tags[0]
+        return sum + tags.length
+    }
+
+    const bool has (const String name) const
+    {
+        for (const Item item in this.items)
+        {
+            const String? note = item.note
+            if (item.name == name or (note != null and note == name))
+            {
+                return true
+            }
+        }
+        return this.tags[0].contains (name)
+    }
+
+    const int64 letters () const
+    {
+        int64 count = 0
+        for (int64 i = 0; i < this.title.byteLength; ++i)
+        {
+            count += this.title[i] == 97 ? 1 : 0
+        }
+        return count
+    }
+
+    const int64 parts () const
+    {
+        const Item[] some = this.items.slice (from: 0, to: 1)
+        return some.length + Shop.count (this.items.slice (from: 1, to: this.items.length))
+    }
+
+    static const int64 count (const Item[] items)
+        ensures result == items.length
+    {
+        return items.length
+    }
+
+    const Item& cheapest () const
+        requires this.items.length > 0
+    {
+        int64 best = 0
+        for (int64 i = 0; i < this.items.length; ++i)
+        {
+            best = this.items[i].price < this.items[best].price ? i : best
+        }
+        return this.items[best]
+    }
+
+    const int64 cheap () const
+        requires this.items.length > 0
+    {
+        const Item item = this.cheapest ()
+        return item.price + item.name.byteLength
+    }
+
+    const String label () const
+    {
+        return String.concat (this.title, "!")
+    }
+
+    const String copied () const
+    {
+        return copy (this.items[0].name)
+    }
+
+    void show () const
+    {
+        print (this.title, this.items[0].name, this.numbers.length)
+    }
+
+    const int64 iterate () const
+    {
+        int64 sum = 0
+        for (const Item item in Elements<Item> (values: this.items, index: 0))
+        {
+            sum += item.price
+        }
+        return sum
+    }
+
+    // these change numbers in place, and need no memory
+    void double ()
+    {
+        for (int64& number in this.numbers)
+        {
+            number *= 2
+        }
+        for (Item& item in this.items)
+        {
+            item.price *= 2
+        }
+        this.items[0].price += 3
+        this.items.swap (0, 1)
+        this.fixed[1] = 5
+        this.numbers.reverse ()
+        this.numbers.fill (7)
+    }
+
+    // these count
+    const String first () const
+    {
+        return this.items[0].name
+    }
+
+    const String again () const
+    {
+        return this.first ()
+    }
+
+    const String last () const
+    {
+        String last = ""
+        for (const Item item in this.items)
+        {
+            last = item.name
+        }
+        return last
+    }
+
+    const String choose (const bool isFirst) const
+    {
+        const String chosen = isFirst ? this.title : this.items[0].name
+        return copy (chosen)
+    }
+
+    const int64 names () const
+    {
+        String[] names = []
+        for (const Item item in this.items)
+        {
+            names.append (item.name)
+        }
+        return names.length
+    }
+
+    const int64 list () const
+    {
+        const String[] names = [this.title, "b"]
+        return names.length
+    }
+
+    const int64 optional () const
+    {
+        return Shop.lengthOf (this.title)
+    }
+
+    static const int64 lengthOf (const String? text)
+    {
+        return text == null ? 0 : 1
+    }
+
+    // and this does not
+    void fail () const
+    {
+        throw NoItemException (message: "none")
+    }
+
+    // these need memory of the object
+    void rename (const String title)
+    {
+        this.title = title
+    }
+
+    void clear ()
+    {
+        this.numbers.clear ()
+    }
+
+    void grow ()
+    {
+        this.numbers.append (1)
+    }
+
+    void note ()
+    {
+        for (Item& item in this.items)
+        {
+            item.note = null
+        }
+    }
+
+    void growOther ()
+    {
+        this.grow ()
+    }
+
+    void retitle ()
+        ensures old (this.title) != this.title
+    {
+        this.title = String.concat (this.title, "?")
+    }
+}
+
+class Main
+{
+    static const String made (const String start)
+    {
+        return String.concat (start, "x")
+    }
+
+    static void main ()
+    {
+        const String name = Main.made ("name")
+        const String other = Main.made ("other")
+        const String tag = Main.made ("tag")
+        const String title = Main.made ("banana")
+        Shop shop = Shop (title: title, numbers: [1, 2], items: [
+            Item (name: name, price: 4, note: tag),
+            Item (name: other, price: 3, note: null)], fixed: [1, 2, 3], tags: [[tag, name], [tag]])
+        print (shop.total (), shop.has (tag), shop.has (title), shop.letters (), shop.parts (), shop.cheap ())
+        print (shop.label (), shop.copied (), shop.iterate ())
+        shop.show ()
+        shop.double ()
+        print (shop.first (), shop.again (), shop.last (), shop.choose (true), shop.names (), shop.list (), shop.optional ())
+        try
+        {
+            try shop.fail ()
+        }
+        catch (const NoItemException exception)
+        {
+            print (exception.message)
+        }
+        shop.rename (other)
+        shop.clear ()
+        shop.grow ()
+        shop.note ()
+        shop.growOther ()
+        shop.retitle ()
+        shop.show ()
+    }
+}

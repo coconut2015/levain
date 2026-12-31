@@ -81,6 +81,10 @@ functions do this, also through others, and checks each call. ``levain facts`` s
 A virtual function counts as one that does it, since nobody knows who replaces it. An array of somebody else is not
 kept but with ``copy``, since they could still change it.
 
+``levain facts`` also says for what a function ``gets or frees memory``, as for ``this`` here, and of what it ``counts texts or
+arrays``. That is every function that keeps or returns a text or an array that it was given, without ``copy``. Nothing depends
+on these two yet. They are for functions that run at the same time.
+
 When to use one
 ---------------
 

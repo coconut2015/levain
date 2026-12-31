@@ -19,7 +19,7 @@ is now. This file has what they do not: the rules for changes, and where the lan
 | `src/facts.cpp` | What callers know about a function besides its contract. Nothing after it looks into the body of a called function. |
 | `src/broken_objects.cpp` | Which objects an earlier error can have left broken, and who can meet one, for `never errors` |
 | `src/reference_checker.cpp` | Nothing changes or goes away while another name still refers to it |
-| `src/borrow_finder.cpp` | Which names for texts do not have to count them |
+| `src/borrow_finder.cpp` | Which names for texts do not have to count them. `findCounted` in `src/facts.cpp` needs that |
 | `src/prover.cpp` | Turns checks into questions for Z3, a script for each class |
 | `src/emitter.cpp` | Writes C++, as one file or as one for each few files of a module |
 | `src/builder.cpp` | Runs the C++ compiler, and keeps the objects of modules by their hashes |
@@ -47,6 +47,9 @@ is now. This file has what they do not: the rules for changes, and where the lan
 - **A text or an array lives as long as something counts it.** Parameters, and the elements of a loop that do not
   change, are only C++ references to what somebody else counts, and so are the names that `src/borrow_finder.cpp`
   finds. So nothing may replace it while they are used. The `freed/` tests report whoever still uses freed memory.
+- **`Facts::counted` and `Facts::refilled` say what the generated C++ does**, for tasks later: which counters it changes of what
+  it was given, and for what it gets or frees memory. So whoever makes the emitter or the runtime copy a text or an array
+  somewhere else changes `CountFinder` in `src/facts.cpp` too. When in doubt, it counts.
 - **An object of a class with `virtual` functions has one owner that can change it**, and is never cut off. In C++ it
   is in an `lv::Box`, and a parameter is a reference to the object itself.
 - **For a function that others can replace, only what is written counts.** Its facts say that it can do all that its
