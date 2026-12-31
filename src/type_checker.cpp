@@ -3377,6 +3377,7 @@ namespace levain
                 {
                     return;
                 }
+                showDefaults (symbol);
                 std::vector<Node*> asked;
                 bool hasOwn = false; // fields that the base class does not have
                 for (const Symbol* field : symbol->fields)
@@ -3423,6 +3424,20 @@ namespace levain
                 }
             }
 
+            /** What a public class inherits from one that is not can be used by others too. */
+            static void
+            showDefaults (const Symbol* symbol)
+            {
+                for (const Symbol* base = symbol->base; symbol->node->isPublic && base != nullptr;
+                     base = base->base)
+                {
+                    for (const auto& [name, member] : base->members)
+                    {
+                        member->node->isPublic = member->node->isPublic || member->node->isAdded;
+                    }
+                }
+            }
+
             /** Why the compiler does not write a function of a 'Closeable', if it is one. */
             static std::string
             explainNoDefault (const Symbol* symbol, const Symbol* promise)
@@ -3432,6 +3447,10 @@ namespace levain
                      promise->node->lexeme.text != IS_CLOSED_NAME))
                 {
                     return "";
+                }
+                if (symbol->findField (std::string (promise->node->lexeme.text)) != nullptr)
+                {
+                    return "; it has a field with this name";
                 }
                 bool hasFields =
                     std::any_of (symbol->fields.begin (), symbol->fields.end (), hasToBeClosed);

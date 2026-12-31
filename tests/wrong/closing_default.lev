@@ -96,6 +96,13 @@ class House
     const Door door
 }
 
+// the name is taken
+class Gate : Closeable
+{
+    const Door door
+    const bool isClosed
+}
+
 class Main
 {
     static void main ()

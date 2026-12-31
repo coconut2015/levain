@@ -4,5 +4,7 @@ close copy
 close large
 true
 true
+close drawer
+true
 close small
 exit code 0

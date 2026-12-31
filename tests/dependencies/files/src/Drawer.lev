@@ -1,0 +1,13 @@
+import files:File
+import files:Shelf
+
+public class Drawer : Shelf
+{
+    const int64 depth
+
+    public static Drawer open (const String name)
+    {
+        const File first = File.open (name)
+        return Drawer (first: first, depth: 3)
+    }
+}

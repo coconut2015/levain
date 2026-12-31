@@ -1,5 +1,6 @@
 import closing:Backup
 import files:Archive
+import files:Drawer
 import files:File
 
 class Main
@@ -14,6 +15,9 @@ class Main
         print (backup.count (), backup.isClosed ())
         Main.finish (&backup)
         print (backup.isClosed ())
+        Drawer drawer = Drawer.open ("drawer")
+        drawer.close ()
+        print (drawer.isClosed ())
     }
 
     static void finish (Archive archive)

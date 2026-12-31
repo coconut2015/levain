@@ -7,3 +7,4 @@ closing_default.lev:60:25: error: only you know what else has to be closed here,
 closing_default.lev:77:16: error: this has to be closed, so 'Vault' needs a 'close' of its own
 closing_default.lev:90:16: error: this has to be closed, so 'Circle' needs a 'close' of its own
 closing_default.lev:96:16: error: this has to be closed, so 'House' needs the interface 'Closeable', and nothing more
+closing_default.lev:100:14: error: 'Gate' has no function 'const bool isClosed () const', as in 'system:Closeable'; it has a field with this name
