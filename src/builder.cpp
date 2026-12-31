@@ -151,6 +151,20 @@ namespace levain
             return status == 0 ? 0 : reportFailure ();
         }
 
+        /** Whether a directory in another one is there without any link on the way. */
+        bool
+        isPlainDirectory (fs::path path, const fs::path& inside)
+        {
+            std::error_code error;
+            bool isPlain = fs::is_directory (fs::symlink_status (path, error));
+            for (const fs::path& part : inside)
+            {
+                path /= part;
+                isPlain = isPlain && fs::is_directory (fs::symlink_status (path, error));
+            }
+            return isPlain;
+        }
+
         /**
          * On macOS, what the compiler writes for debuggers is a directory next to the executable,
          * with the name of that in two places. If it cannot move, the program is all the same
@@ -175,7 +189,7 @@ namespace levain
                 {
                     fs::rename (from, to, error);
                 }
-                else if (fs::is_directory (to / place, error))
+                else if (isPlainDirectory (to, place))
                 {
                     // only this file is replaced, since the rest can be from somebody else
                     fs::rename (from / place / output.filename (), to / place / output.filename (),

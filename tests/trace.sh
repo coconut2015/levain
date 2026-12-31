@@ -277,5 +277,15 @@ then
     rm -rf program.dSYM && mkdir program.dSYM && echo mine > program.dSYM/notes
     "$levain" build --release --no-proof index.lev -o program >/dev/null 2>&1 || exit 1
     expect "a directory of somebody else" "notes mine" "$(ls program.dSYM) $(cat program.dSYM/notes)"
+    # a link can lead to what belongs to another program with the same name
+    mkdir -p elsewhere/real.dSYM/Contents/Resources/DWARF
+    echo mine > elsewhere/real.dSYM/Contents/Resources/DWARF/program
+    for link in program.dSYM program.dSYM/Contents program.dSYM/Contents/Resources/DWARF
+    do
+        rm -rf program.dSYM && mkdir -p "$(dirname $link)"
+        ln -s "$directory/elsewhere/real.dSYM${link#program.dSYM}" $link
+        "$levain" build --release --no-proof index.lev -o program >/dev/null 2>&1 || exit 1
+        expect "a link at $link" mine "$(cat elsewhere/real.dSYM/Contents/Resources/DWARF/program)"
+    done
     expect "nothing temporary" "" "$(ls | grep tmp)"
 fi
