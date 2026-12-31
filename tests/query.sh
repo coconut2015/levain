@@ -974,7 +974,7 @@ src/Range.lev:7: kept:Range.invariant reads kept:Range.high
 src/Range.lev:16: kept:Range.set changes kept:Range.high
 E2
 # what the compiler writes for a class that only contains objects to close
-cat > src/Doors.lev <<'E2'
+cat > src/Door.lev <<'E2'
 import system:Closeable
 
 class Door : Closeable
@@ -991,6 +991,10 @@ class Door : Closeable
         this.closed = true
     }
 }
+E2
+cat > src/House.lev <<'E2'
+import kept:Door
+import system:Closeable
 
 class House : Closeable
 {
@@ -998,7 +1002,7 @@ class House : Closeable
 }
 E2
 expect show House.isClosed --no-proof <<'E2'
-src/Doors.lev:18: function kept:House.isClosed
+src/House.lev:4: function kept:House.isClosed
     const bool isClosed () const // written by the compiler
       - is also called through system:Closeable.isClosed
       - changes nothing
