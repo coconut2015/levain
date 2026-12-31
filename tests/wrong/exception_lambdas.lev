@@ -1,0 +1,50 @@
+import system:Exception
+
+/// A lambda cannot return an exception either. It can get one as an argument.
+class BankException : Exception
+{
+}
+
+class NoMoneyException : BankException
+{
+}
+
+class Main
+{
+    template <T>
+    static const int64 use (const T () make)
+    {
+        return 1
+    }
+
+    static const int64 useBank (const BankException () make)
+    {
+        return make ().message.byteLength
+    }
+
+    template <T>
+    static const int64 read (const int64 (const T) read, const T value)
+    {
+        return read (value)
+    }
+
+    static void fail ()
+    {
+        throw NoMoneyException ("none")
+    }
+
+    static void main ()
+    {
+        print (Main.read ((const BankException problem) => problem.message.byteLength, value: BankException ("none")))
+        print (Main.use (() => BankException ("none")))
+        print (Main.useBank (() => BankException ("none")))
+        try
+        {
+            Main.fail ()
+        }
+        catch (const BankException exception)
+        {
+            print (Main.use (() => exception))
+        }
+    }
+}

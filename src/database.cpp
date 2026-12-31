@@ -433,27 +433,30 @@ namespace levain
                             addType (parameter->type, parameter->node);
                         }
                     }
+                    std::map<const Symbol*, std::string, ByName> ways;
                     for (const auto& [exception, way] : function->exceptions)
                     {
-                        if (exception != m_program.anyException)
+                        if (!exception.isOpen)
                         {
-                            addException.with (m_user, m_symbols.at (exception), way).run ();
+                            ways.emplace (exception.symbol, way);
                             continue;
                         }
                         // each one that there is now
                         for (const Symbol* symbol : m_program.classes)
                         {
-                            if (symbol->isException &&
-                                function->exceptions.count (const_cast<Symbol*> (symbol)) == 0)
+                            if (symbol->isException && !isAnyException (symbol) &&
+                                exception.covers (Thrown{const_cast<Symbol*> (symbol), false, {}}))
                             {
-                                addException
-                                    .with (m_user, m_symbols.at (symbol),
-                                           way.empty () ? "whatever replaces it, since it has no "
-                                                          "'throws only'"
-                                                        : way)
-                                    .run ();
+                                bool isAny = way.empty () && isAnyException (exception.symbol);
+                                ways.emplace (symbol, isAny ? "whatever replaces it, since it has "
+                                                              "no 'throws only'"
+                                                            : way);
                             }
                         }
+                    }
+                    for (const auto& [symbol, way] : ways)
+                    {
+                        addException.with (m_user, m_symbols.at (symbol), way).run ();
                     }
                     if (function->overridden != nullptr)
                     {

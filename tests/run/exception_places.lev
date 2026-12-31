@@ -1,0 +1,134 @@
+import system:Exception
+
+/// Templates and lambdas with exceptions that inherit from others, and functions that others replace.
+class AException : Exception
+{
+    const int64 number
+}
+
+class BException : AException
+{
+}
+
+class Task
+{
+    const int64 way
+
+    void run () const
+    {
+        if (this.way == 0)
+        {
+            throw BException (message: "b", number: 3)
+        }
+        throw AException (message: "a", number: 4)
+    }
+}
+
+class Calm
+{
+    void run () const
+    {
+    }
+}
+
+class Shape
+{
+    virtual void draw () const
+        throws only AException
+    {
+        print ("shape")
+    }
+}
+
+class Hole : Shape
+{
+    override void draw () const
+        throws only BException
+    {
+        throw BException (message: "hole", number: 5)
+    }
+}
+
+interface Drawn
+{
+    void draw () const
+        throws only AException
+}
+
+/// Both limits count, so it only throws what the narrower one allows.
+@implements (Drawn)
+class DeepHole : Hole
+{
+    override void draw () const
+    {
+        throw BException (message: "deep hole", number: 2)
+    }
+}
+
+class Runner
+{
+    // for a calm one, nobody needs the 'catch'
+    template <T>
+    static const int64 go (const T task)
+    {
+        try
+        {
+            task.run ()
+        }
+        catch (const BException exception)
+        {
+            return exception.number
+        }
+        catch (const AException exception)
+        {
+            return exception.number * 10
+        }
+        return 0
+    }
+
+    template <T>
+    static const int64 count (const T[] values, const bool (const T) test)
+    {
+        int64 found = 0
+        for (const T value in values)
+        {
+            if (test (value))
+            {
+                found += 1
+            }
+        }
+        return found
+    }
+
+    static void draw (const Shape shape)
+        throws only AException
+    {
+        try
+        {
+            shape.draw ()
+        }
+        catch (const BException exception)
+        {
+            const int64 small = Runner.count ([1, 2, 3, 4, 5, 6], (const int64 x) => x < exception.number)
+            print ("caught", exception.message, small)
+        }
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        print (Runner.go (Task (way: 0)), Runner.go (Task (way: 1)), Runner.go (Calm ()))
+        try Runner.draw (Shape ())
+        try Runner.draw (Hole ())
+        try
+        {
+            DeepHole ().draw ()
+        }
+        catch (const BException exception)
+        {
+            print (exception.message)
+        }
+    }
+}

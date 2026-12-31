@@ -1,0 +1,10 @@
+import bank:Door
+import bank:SecretException
+
+class OldDoor : Door
+{
+    void enter () const
+    {
+        throw SecretException ("")
+    }
+}

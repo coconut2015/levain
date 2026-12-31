@@ -1,0 +1,20 @@
+import bank:BankException
+import bank:OpenTask
+import bank:Runner
+import bank:Task
+
+class Work
+{
+    /// Only this module can call the template with its own Task, but others can do that with OpenTask.
+    static void work ()
+    {
+        try
+        {
+            Runner.go (Task ())
+            Runner.go (OpenTask ())
+        }
+        catch (const BankException)
+        {
+        }
+    }
+}

@@ -11,7 +11,7 @@ class ExceptionCopy
         @context
         {
             const BrokenException problem = BrokenException ("a literal that is long enough to be seen")
-            throw copy (problem)
+            throw problem
         }
     }
 

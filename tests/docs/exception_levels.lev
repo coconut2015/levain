@@ -1,0 +1,57 @@
+import system:Exception
+
+class BankException : Exception
+{
+}
+
+class NoMoneyException : BankException
+{
+    const int64 missing
+}
+
+class FrozenException : BankException
+{
+}
+
+class Bank
+{
+    static void take (const int64 amount)
+        throws only BankException
+    {
+        if (amount > 1000)
+        {
+            throw FrozenException ("this is too much at once")
+        }
+        if (amount > 100)
+        {
+            throw NoMoneyException (message: "not enough money", missing: amount - 100)
+        }
+        print ("took", amount)
+    }
+
+    // [levels]
+    static void tryToTake (const int64 amount)
+        never throws
+    {
+        try
+        {
+            Bank.take (amount)
+        }
+        catch (const NoMoneyException exception)
+        {
+            print ("missing", exception.missing)
+        }
+        catch (const BankException exception)
+        {
+            print ("the bank says:", exception.message)
+        }
+    }
+    // [levels end]
+
+    static void main ()
+    {
+        Bank.tryToTake (50)
+        Bank.tryToTake (150)
+        Bank.tryToTake (5000)
+    }
+}

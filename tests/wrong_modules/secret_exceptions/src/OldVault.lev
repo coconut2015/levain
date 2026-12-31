@@ -1,0 +1,10 @@
+import bank:SecretException
+import bank:Vault
+
+class OldVault : Vault
+{
+    override void open () const
+    {
+        throw SecretException ("")
+    }
+}

@@ -1,0 +1,10 @@
+import bank:BankException
+
+/// Another module can replace it with one that throws.
+public class Gate
+{
+    public virtual void open () const
+        throws only BankException
+    {
+    }
+}

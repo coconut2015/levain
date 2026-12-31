@@ -15,6 +15,8 @@
  */
 #include "program.hpp"
 
+#include <algorithm>
+
 namespace levain
 {
     namespace
@@ -64,6 +66,16 @@ namespace levain
                 for (const Node* node : m_program.arguments)
                 {
                     checkUses (node);
+                }
+                for (const Symbol* function : m_program.functions)
+                {
+                    const Symbol* known =
+                        isPublic (function) ? nullptr : findPublicCaller (function);
+                    if (known != nullptr)
+                    {
+                        checkSecretExceptions (function, "others call this as '" + known->name +
+                                                             "', and it can throw '");
+                    }
                 }
             }
 
@@ -440,6 +452,69 @@ namespace levain
                 }
             }
 
+            /** A public function that others can call and that comes here, or nothing. */
+            const Symbol*
+            findPublicCaller (const Symbol* function) const
+            {
+                std::vector<const Symbol*> others (function->callers.begin (),
+                                                   function->callers.end ());
+                if (function->overridden != nullptr)
+                {
+                    others.push_back (function->overridden);
+                }
+                for (const Symbol* other : others)
+                {
+                    if (isPublic (other))
+                    {
+                        return other;
+                    }
+                    if (const Symbol* found = findPublicCaller (other))
+                    {
+                        return found;
+                    }
+                }
+                return nullptr;
+            }
+
+            /**
+             * Whether a function of a template has a type that is as secret as the exception. Then
+             * only the module of both can call it.
+             */
+            bool
+            isForSecret (const Symbol* function, const Symbol* exception) const
+            {
+                const Instance* instances[] = {function->instance, function->owner->instance};
+                return std::any_of (
+                    m_program.classes.begin (), m_program.classes.end (),
+                    [&] (const Symbol* symbol)
+                    {
+                        return !isPublic (symbol) &&
+                               symbol->node->tree->getModule () ==
+                                   exception->node->tree->getModule () &&
+                               std::any_of (
+                                   std::begin (instances), std::end (instances),
+                                   [&] (const Instance* instance)
+                                   { return instance != nullptr && instance->has (symbol); });
+                    });
+            }
+
+            /** An exception that is not public never gets out, also not as one that it inherits
+             * from. */
+            void
+            checkSecretExceptions (const Symbol* function, const std::string& what)
+            {
+                for (const auto& [exception, way] : function->exceptionsNow)
+                {
+                    if (!exception.isOpen && !isPublic (exception.symbol) &&
+                        !isForSecret (function, exception.symbol))
+                    {
+                        report (function->node, what + exception.symbol->name +
+                                                    "', which is not public" +
+                                                    (way.empty () ? "" : "; it comes from " + way));
+                    }
+                }
+            }
+
             void
             checkFunction (const Symbol* function)
             {
@@ -465,15 +540,7 @@ namespace levain
                         }
                     }
                 }
-                for (const auto& [exception, way] : function->exceptions)
-                {
-                    if (exception != m_program.anyException && !isPublic (exception))
-                    {
-                        report (function->node, "this is public and can throw '" + exception->name +
-                                                    "', which is not public" +
-                                                    (way.empty () ? "" : "; it comes from " + way));
-                    }
-                }
+                checkSecretExceptions (function, "this is public and can throw '");
                 for (const Symbol* other = function->overridden;
                      other != nullptr && !isPublic (other); other = other->overridden)
                 {
@@ -495,7 +562,13 @@ namespace levain
                              exception = exception->next)
                         {
                             if (!isPublic (exception->symbol) &&
-                                function->exceptions.count (exception->symbol) == 0)
+                                std::none_of (function->exceptionsNow.begin (),
+                                              function->exceptionsNow.end (),
+                                              [&] (const auto& entry)
+                                              {
+                                                  return !entry.first.isOpen &&
+                                                         entry.first.symbol == exception->symbol;
+                                              }))
                             {
                                 report (exception, "'" + exception->symbol->name +
                                                        "' is not public, and this function is");

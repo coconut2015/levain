@@ -1,0 +1,1 @@
+exception_types.lev:27:37: error: 'Box<NoMoneyException>' does not work: 'NoMoneyException' is an exception, which is only thrown, caught and given to functions as a 'const' argument, so nothing else can keep or return one (exception_types.lev:16:11)

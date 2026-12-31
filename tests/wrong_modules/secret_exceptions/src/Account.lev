@@ -1,0 +1,52 @@
+import bank:BankException
+import bank:SecretException
+import bank:Vault
+
+public class Account
+{
+    public static void plain ()
+        throws only BankException
+    {
+        throw SecretException ("")
+    }
+
+    /// Only this module can replace what it calls, and one of them throws the secret one.
+    public static void through ()
+        throws only BankException
+    {
+        try Account.open (Vault ())
+    }
+
+    static void open (const Vault vault)
+        throws only BankException
+    {
+        try vault.open ()
+    }
+
+    /// It is caught, and another one takes its place.
+    public static void isFine ()
+        throws only BankException
+    {
+        try
+        {
+            throw SecretException ("")
+        }
+        catch (const SecretException exception)
+        {
+            throw BankException (exception.message)
+        }
+    }
+
+    public static void again ()
+        throws only BankException
+    {
+        try
+        {
+            Account.open (Vault ())
+        }
+        catch (const BankException exception)
+        {
+            throw exception
+        }
+    }
+}

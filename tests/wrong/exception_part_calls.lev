@@ -6,9 +6,10 @@ class BadException : Exception
     String[2] words
     String name
 
-    String[2]& edit ()
+    void change ()
     {
-        return &this.words
+        Main.fill (&this.words)
+        Main.rename (&this.name)
     }
 }
 
@@ -26,9 +27,6 @@ class Main
 
     static void main ()
     {
-        BadException bad = BadException (message: "bad", words: ["", ""], name: "")
-        Main.fill (&bad.words)
-        Main.rename (&bad.name)
-        throw bad
+        print (1)
     }
 }

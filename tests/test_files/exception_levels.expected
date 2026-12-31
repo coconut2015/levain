@@ -1,0 +1,7 @@
+passed T.narrower
+passed T.any
+exception_levels.lev: 'T.wider' threw 'BankException': closed
+FAILED T.wider: it ended with another exception than 'NoMoneyException'
+exception_levels.lev: 'T.another' threw 'OtherException': other
+FAILED T.another: it ended with another exception than 'BankException'
+exception_levels.lev: 2 of 4 tests passed

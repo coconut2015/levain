@@ -1,0 +1,4 @@
+exception_lambdas.lev:39:21: error: 'BankException' is an exception, which is only thrown, caught and given to functions as a 'const' argument, so nothing else can keep or return one
+exception_lambdas.lev:40:21: error: 'BankException' is an exception, which is only thrown, caught and given to functions as a 'const' argument, so nothing else can keep or return one
+exception_lambdas.lev:47:25: error: 'BankException' is an exception, which is only thrown, caught and given to functions as a 'const' argument, so nothing else can keep or return one
+exception_lambdas.lev:47:36: error: this copies an object, so write 'copy (...)'

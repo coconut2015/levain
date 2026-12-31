@@ -1,0 +1,43 @@
+import system:Exception
+
+/// The first 'catch' that fits gets an exception, so one after a wider one never gets any.
+class BankException : Exception
+{
+}
+
+class NoMoneyException : BankException
+{
+}
+
+class Order
+{
+    static void fail ()
+        throws only NoMoneyException, Exception
+    {
+        throw NoMoneyException ("")
+    }
+
+    static void main ()
+    {
+        try
+        {
+            Order.fail ()
+        }
+        catch (const BankException)
+        {
+        }
+        catch (const NoMoneyException)
+        {
+        }
+        try
+        {
+            Order.fail ()
+        }
+        catch (const Exception)
+        {
+        }
+        catch (const BankException)
+        {
+        }
+    }
+}

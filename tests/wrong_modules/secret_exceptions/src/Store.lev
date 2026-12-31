@@ -1,0 +1,22 @@
+import bank:SecretException
+
+/// Making it can throw the secret one.
+@singleton
+class Store
+{
+    const int64 size
+
+    static const Store& getInstance ()
+    {
+        if (Store.isBad ())
+        {
+            throw SecretException ("")
+        }
+        return Store (size: 1)
+    }
+
+    static const bool isBad ()
+    {
+        return true
+    }
+}

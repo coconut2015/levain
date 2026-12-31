@@ -1,0 +1,9 @@
+import bank:BankException
+
+class Vault
+{
+    virtual void open () const
+        throws only BankException
+    {
+    }
+}

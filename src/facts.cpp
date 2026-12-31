@@ -1116,7 +1116,9 @@ namespace levain
             std::set<std::string> names;
             for (const auto& exception : function->exceptions)
             {
-                names.insert (exception.first->name);
+                std::string name = exception.first.describe ();
+                name.erase (std::remove (name.begin (), name.end (), '\''), name.end ());
+                names.insert (name);
             }
             out << "can throw";
             for (const std::string& name : names)

@@ -1,0 +1,49 @@
+import system:Exception
+
+/// A template cannot keep an exception either.
+class BankException : Exception
+{
+    const int64 account
+}
+
+class NoMoneyException : BankException
+{
+}
+
+template <T>
+class Box
+{
+    const T value
+}
+
+class Fields
+{
+    template <T>
+    static const T same (const T value)
+    {
+        return value
+    }
+
+    static const int64 count (const Box<NoMoneyException> box)
+    {
+        return 1
+    }
+
+    static void fail ()
+    {
+        throw NoMoneyException (message: "", account: 1)
+    }
+
+    static void main ()
+    {
+        try
+        {
+            Fields.fail ()
+        }
+        catch (const BankException exception)
+        {
+            print (Fields.same (exception))
+        }
+        print (1)
+    }
+}

@@ -1,0 +1,9 @@
+exception_variables.lev:17:39: error: an exception has only one name, so this has to be a new 'BankException'
+exception_variables.lev:23:23: error: nobody can change an exception, so write 'const'
+exception_variables.lev:30:37: error: an exception has only one name, so this has to be a new 'BankException'
+exception_variables.lev:37:15: error: 'BankException' is an exception, which is only thrown, caught and given to functions as a 'const' argument, so nothing else can keep or return one
+exception_variables.lev:43:17: error: 'BankException' is an exception, which is only thrown, caught and given to functions as a 'const' argument, so nothing else can keep or return one
+exception_variables.lev:48:15: error: only a new exception can be thrown, or the one that the innermost 'catch' around this has caught
+exception_variables.lev:65:23: error: only a new exception can be thrown, or the one that the innermost 'catch' around this has caught
+exception_variables.lev:69:17: error: a 'finally' block cannot let an exception escape
+exception_variables.lev:82:40: error: an exception has only one name, so this has to be a new 'BankException'

@@ -508,7 +508,7 @@ class Main
     static void again (const OopsException exception)
         throws only OopsException
     {
-        throw exception
+        throw OopsException ("again")
     }
 
     static void look (const Kind kind)

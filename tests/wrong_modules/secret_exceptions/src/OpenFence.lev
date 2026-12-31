@@ -1,0 +1,6 @@
+import bank:PlainFence
+
+/// It inherits a function that another module can replace here.
+public class OpenFence : PlainFence
+{
+}

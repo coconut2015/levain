@@ -113,6 +113,40 @@ namespace levain
         bool operator() (const Symbol* left, const Symbol* right) const;
     };
 
+    /** Some of the exceptions that a piece of code can throw. */
+    struct Thrown
+    {
+        Symbol* symbol = nullptr;
+        /** Whether each class that inherits from it is meant too, also one that comes later. */
+        bool isOpen = false;
+        /** Of an open one: the classes without which it is, with all that inherit from them. */
+        std::set<const Symbol*, ByName> without;
+
+        bool operator< (const Thrown& other) const;
+
+        /** Whether it has all that another one has. */
+        bool covers (const Thrown& other) const;
+
+        /** Its name for messages. */
+        std::string describe () const;
+    };
+
+    /** The exceptions that a piece of code can throw, and the way that each takes. */
+    typedef std::map<Thrown, std::string> Exceptions;
+
+    /**
+     * Adds some, unless they are there already. There is only one open entry for each class, so
+     * there are never many.
+     */
+    bool addThrown (Exceptions& exceptions, const Thrown& thrown, const std::string& way);
+
+    /** What a 'catch' for a class gets of some exceptions, and what gets past it. */
+    std::optional<Thrown> getCaught (const Thrown& thrown, const Symbol* handler);
+    std::optional<Thrown> getUncaught (const Thrown& thrown, const Symbol* handler);
+
+    /** Whether a class is the one that all exceptions inherit from. */
+    bool isAnyException (const Symbol* symbol);
+
     /** What a caller has to know about a function besides its contract. */
     struct Facts
     {
@@ -194,7 +228,11 @@ namespace levain
         std::vector<Symbol*> captures;
         /** Of a lambda: the variables of the function around it that these are. */
         std::vector<const Symbol*> sources;
-        std::map<Symbol*, std::string> exceptions; // each exception, and the way it takes
+        /** For a function that others can replace, what is written. Of what a 'catch' has caught:
+           what it can be. */
+        Exceptions exceptions;
+        /** The same for what the program has now, whatever is written. */
+        Exceptions exceptionsNow;
         bool allocates = false;
         bool prints = false;
         bool isMain = false;
@@ -427,8 +465,7 @@ namespace levain
         std::vector<const Node*> arguments;
         /** Whether the program writes down where it comes by. */
         bool hasCoverage = false;
-        /** Stands for any exception, for functions that others can replace and that have no limit.
-         */
+        /** The class 'Exception', or what stands for it if the program has none. */
         Symbol* anyException = nullptr;
         /** All the places where it could, set by the emitter. */
         std::vector<CoveragePoint> points;
@@ -487,6 +524,7 @@ namespace levain
      * an interface after the ':'.
      */
     bool isA (const Type* type, const Type* base);
+    bool isA (const Symbol* symbol, const Symbol* base);
 
     /**
      * The place that a node belongs to. That is the node itself, or the '@implements' of a class

@@ -1,0 +1,54 @@
+import system:Exception
+
+/// A test that expects an exception passes for all that inherit from it.
+class BankException : Exception
+{
+}
+
+class NoMoneyException : BankException
+{
+}
+
+class OtherException : Exception
+{
+}
+
+class T
+{
+    static void raise (const int64 n)
+    {
+        switch (n)
+        {
+            case 0:
+                throw NoMoneyException ("no money")
+            case 1:
+                throw BankException ("closed")
+            default:
+                throw OtherException ("other")
+        }
+    }
+
+    @test (throws: BankException)
+    static void narrower ()
+    {
+        try T.raise (0)
+    }
+
+    @test (throws: Exception)
+    static void any ()
+    {
+        try T.raise (2)
+    }
+
+    @test (throws: NoMoneyException)
+    static void wider ()
+    {
+        try T.raise (1)
+    }
+
+    @test (throws: BankException)
+    static void another ()
+    {
+        try T.raise (2)
+    }
+}

@@ -1,0 +1,29 @@
+import system:Exception
+
+/// No object keeps an exception, whether it is its own or somebody else's.
+class BankException : Exception
+{
+    const int64 account
+}
+
+class NoMoneyException : BankException
+{
+}
+
+class Kept
+{
+    const BankException exception
+}
+
+class Referred
+{
+    const BankException& exception
+}
+
+class Main
+{
+    static void main ()
+    {
+        print (1)
+    }
+}

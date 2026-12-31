@@ -1,5 +1,6 @@
 import system:Exception
 
+/// An exception outlives the memory of its function, so its texts are literals, also when its own functions set them.
 class Place
 {
     String name
@@ -9,20 +10,31 @@ class BrokenException : Exception
 {
     String text
     Place place
+    String[2] words
+
+    void change (const String name)
+    {
+        this.text = "a literal"
+        this.text = String.concat (name, " is broken")
+        this.place.name = name
+        this.place = Place (name)
+        for (String& word in this.words)
+        {
+            word = String.concat ("a", "b")
+        }
+        BrokenException.fill (&this.words)
+    }
+
+    static void fill (String[2] words)
+    {
+        words[0] = String.concat ("a", "b")
+    }
 }
 
 class ExceptionText
 {
-    static void work (const String name)
+    static void main ()
     {
-        @context
-        {
-            BrokenException problem = BrokenException (message: "broken", text: "none", place: Place ("nowhere"))
-            problem.text = "a literal"
-            problem.text = String.concat (name, " is broken")
-            problem.place.name = name
-            problem.place = Place (name)
-            throw problem
-        }
+        print (1)
     }
 }

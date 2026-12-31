@@ -896,17 +896,19 @@ namespace levain
                     return;
                 }
                 line ("");
-                line ("struct S_" + getId (symbol->name));
+                line ("struct S_" + getId (symbol->name) +
+                      (symbol->base == nullptr ? "" : " : S_" + getId (symbol->base->name)));
                 open ();
                 std::string copies;
-                for (const Symbol* field : symbol->fields)
+                for (const Symbol* field : getOwnFields (symbol))
                 {
                     line (typeOf (field) + " f_" + field->name + ";");
                     std::string name = "f_" + field->name;
                     copies += (copies.empty () ? "" : ", ") +
                               (field->isReference ? name : "lv::copy (context, " + name + ")");
                 }
-                if (!getInvariants (symbol).empty ())
+                if (!getInvariants (symbol).empty () &&
+                    (symbol->base == nullptr || getInvariants (symbol->base).empty ()))
                 {
                     line ("bool isBroken = false;");
                     copies += std::string (copies.empty () ? "" : ", ") + "isBroken";
@@ -1398,6 +1400,13 @@ namespace levain
                 close ();
             }
 
+            /** How many classes a class inherits from. */
+            static int
+            getDepth (const Symbol* symbol)
+            {
+                return symbol->base == nullptr ? 0 : 1 + getDepth (symbol->base);
+            }
+
             void
             emitStart (const Symbol* function, const std::string& name)
             {
@@ -1407,25 +1416,29 @@ namespace levain
                 open ();
                 line (nameOf (function) + " ();");
                 close ();
-                std::set<const Symbol*, ByName> exceptions;
-                for (const auto& exception : function->exceptions)
+                std::vector<const Symbol*> exceptions;
+                for (const Symbol* symbol : m_program.classes)
                 {
-                    exceptions.insert (exception.first);
-                }
-                if (exceptions.erase (m_program.anyException) != 0)
-                {
-                    for (const Symbol* symbol : m_program.classes)
+                    Thrown thrown{const_cast<Symbol*> (symbol), false, {}};
+                    if (symbol->isException && !isAnyException (symbol) &&
+                        std::any_of (function->exceptions.begin (), function->exceptions.end (),
+                                     [&] (const auto& entry)
+                                     { return entry.first.covers (thrown); }))
                     {
-                        if (symbol->isException)
-                        {
-                            exceptions.insert (symbol);
-                        }
+                        exceptions.push_back (symbol);
                     }
                 }
+                // C++ takes the first one that fits, so what inherits comes first
+                std::sort (exceptions.begin (), exceptions.end (),
+                           [] (const Symbol* left, const Symbol* right)
+                           {
+                               int difference = getDepth (left) - getDepth (right);
+                               return difference == 0 ? left->name < right->name : difference > 0;
+                           });
                 for (const Symbol* exception : exceptions)
                 {
                     bool isExpected = function->expectedException != nullptr &&
-                                      function->expectedException->symbol == exception;
+                                      isA (exception, function->expectedException->symbol);
                     line ("catch (const S_" + getId (exception->name) +
                           (isExpected ? "&)" : "& exception)"));
                     open ();
@@ -1511,7 +1524,9 @@ namespace levain
                                   : "return " + value (node->firstChild) + ";");
                         break;
                     case NodeKind::Throw:
-                        line ("throw " + value (node->firstChild) + ";");
+                        // C++ would only copy the part that the name shows
+                        line (node->isRethrown ? "throw;"
+                                               : "throw " + value (node->firstChild) + ";");
                         break;
                     case NodeKind::Break:
                         line ("break;");
@@ -2592,7 +2607,7 @@ namespace levain
                         return whole (node, "lv::New<S_" + getId (symbol->name) + ">{" +
                                                 join (fields) + "}.box");
                     }
-                    return whole (node, "S_" + getId (symbol->name) + "{" + join (fields) + "}");
+                    return whole (node, makeFlat (symbol, fields));
                 }
                 bool isChecked = elements.size () > 1 && !node->isProved;
                 return inOrder (
@@ -2615,6 +2630,28 @@ namespace levain
                                "), " + result + ")";
                     },
                     isChecked, symbol->isReference);
+            }
+
+            /** The braces for an object that is no part of a box, with those of its base class. */
+            std::string
+            makeFlat (const Symbol* symbol, const std::vector<std::string>& fields)
+            {
+                std::string own;
+                if (symbol->base != nullptr)
+                {
+                    std::size_t count = symbol->base->fields.size ();
+                    own = makeFlat (symbol->base,
+                                    {fields.begin (), fields.begin () + std::ptrdiff_t (count)});
+                    for (std::size_t i = count; i < fields.size (); ++i)
+                    {
+                        own += ", " + fields[i];
+                    }
+                }
+                else
+                {
+                    own = join (fields);
+                }
+                return "S_" + getId (symbol->name) + "{" + own + "}";
             }
 
             /** A new object, which has to keep its invariants from the start. */

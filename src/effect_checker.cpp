@@ -15,12 +15,12 @@
  */
 #include "program.hpp"
 
+#include <algorithm>
+
 namespace levain
 {
     namespace
     {
-        typedef std::map<Symbol*, std::string> Exceptions;
-
         bool
         isCallOf (const Node* node, SymbolKind kind)
         {
@@ -39,8 +39,19 @@ namespace levain
             void
             check ()
             {
-                m_program.anyException =
-                    m_program.addSymbol (SymbolKind::Class, "any exception", nullptr);
+                for (Symbol* symbol : m_program.classes)
+                {
+                    if (isAnyException (symbol))
+                    {
+                        m_program.anyException = symbol;
+                    }
+                }
+                if (m_program.anyException == nullptr)
+                {
+                    m_program.anyException = m_program.addSymbol (
+                        SymbolKind::Class, std::string (SYSTEM_MODULE) + ":" + EXCEPTION_NAME,
+                        nullptr);
+                }
                 for (Symbol* function : m_program.functions)
                 {
                     if (function->isVirtual)
@@ -84,15 +95,14 @@ namespace levain
                         bool allocates =
                             function->allocates || findAllocation (function->node) != nullptr;
                         bool prints = function->prints || doesPrint (function->node);
-                        std::size_t known = function->exceptions.size ();
-                        function->exceptions.insert (exceptions.begin (), exceptions.end ());
-                        isNew = isNew || known != function->exceptions.size () ||
+                        isNew = addAll (function->exceptions, exceptions) || isNew ||
                                 allocates != function->allocates || prints != function->prints;
                         function->allocates = allocates;
                         function->prints = prints;
                         isNew = addUsedByClose (function) || isNew;
                     }
                 }
+                findExceptionsNow ();
                 for (Symbol* function : m_program.functions)
                 {
                     checkLimits (function);
@@ -174,6 +184,109 @@ namespace levain
                 return function->overridden != nullptr && hasMark (function->overridden, name);
             }
 
+            /** Adds one. For secrets, a wider one that is there already must not hide it. */
+            bool
+            add (Exceptions& exceptions, const Thrown& thrown, const std::string& way) const
+            {
+                return m_isNow && !thrown.isOpen ? exceptions.emplace (thrown, way).second
+                                                 : addThrown (exceptions, thrown, way);
+            }
+
+            bool
+            addAll (Exceptions& exceptions, const Exceptions& more) const
+            {
+                bool isNew = false;
+                for (const auto& [thrown, way] : more)
+                {
+                    isNew = add (exceptions, thrown, way) || isNew;
+                }
+                return isNew;
+            }
+
+            /** Whether another module can use a class, or a class that inherits from it. */
+            bool
+            isKnownOutside (const Symbol* base) const
+            {
+                return std::any_of (m_program.classes.begin (), m_program.classes.end (),
+                                    [&] (const Symbol* symbol)
+                                    { return symbol->node->isPublic && isA (symbol, base); });
+            }
+
+            /** Whether another module can replace a function, also in a class that inherits it. */
+            bool
+            isReplaceableOutside (const Symbol* function) const
+            {
+                return function->isVirtual &&
+                       (function->node->isPublic || function->owner->isInterface) &&
+                       isKnownOutside (function->owner);
+            }
+
+            /**
+             * Finds what each function can throw in the program as it is. An open entry is for what
+             * another module can throw, which is never a secret. That is only for secrets:
+             * what others know about a function that somebody can replace is what is written.
+             */
+            void
+            findExceptionsNow ()
+            {
+                m_isNow = true;
+                for (Symbol* function : m_program.functions)
+                {
+                    if (isReplaceableOutside (function))
+                    {
+                        function->exceptionsNow = function->exceptions; // others can replace it
+                    }
+                }
+                bool isNew = true;
+                while (isNew)
+                {
+                    isNew = false;
+                    for (Symbol* function : m_program.functions)
+                    {
+                        if (function->enclosing == nullptr)
+                        {
+                            isNew = addAll (function->exceptionsNow,
+                                            collectExceptions (getBody (function))) ||
+                                    isNew;
+                        }
+                        if (function->overridden != nullptr)
+                        {
+                            isNew = addFrom (function, function->overridden) || isNew;
+                        }
+                        for (Symbol* other : function->callers)
+                        {
+                            isNew = addFrom (function, other) || isNew;
+                        }
+                        if (const Symbol* close = getClose (function))
+                        {
+                            // making it makes those first, as in addUsedByClose
+                            for (const Symbol* singleton : close->singletons)
+                            {
+                                isNew = addFrom (singleton->maker, function) || isNew;
+                            }
+                        }
+                    }
+                }
+                m_isNow = false;
+            }
+
+            /** Whoever calls the other function can also get what this one throws. */
+            bool
+            addFrom (const Symbol* function, Symbol* other) const
+            {
+                bool isNew = false;
+                for (const auto& [thrown, way] : function->exceptionsNow)
+                {
+                    isNew = add (other->exceptionsNow, thrown,
+                                 "'" + function->name + "'" + (way.empty () ? "" : ", " + way)) ||
+                            isNew;
+                }
+                return isNew;
+            }
+
+            /** Whether what is written does not count at the moment. */
+            bool m_isNow = false;
+
             /**
              * Nobody knows all that can replace a function, so only what is written counts for its
              * callers. Each body is compared with it.
@@ -184,32 +297,59 @@ namespace levain
                 function->allocates =
                     !isLimited (function, "allocates") && !hasMark (function, "noAlloc");
                 function->prints = !isQuestion (function) && !function->handsOut ();
-                // what a function says itself can be less than what it replaces
+                // each limit counts, also those of what it replaces and of its interfaces
+                std::optional<std::set<Symbol*>> allowed;
                 for (const Symbol* writer = function; writer != nullptr;
                      writer = writer->overridden)
                 {
-                    if (std::optional<std::set<Symbol*>> allowed = getAllowed (writer))
-                    {
-                        for (Symbol* exception : *allowed)
-                        {
-                            function->exceptions[exception] = "";
-                        }
-                        return;
-                    }
+                    addLimit (allowed, getAllowed (writer, true));
                 }
-                function->exceptions[m_program.anyException] = "";
+                for (Symbol* exception :
+                     allowed ? *allowed : std::set<Symbol*>{m_program.anyException})
+                {
+                    function->exceptions.emplace (Thrown{exception, true, {}}, "");
+                }
             }
 
-            /** The exceptions that all limits of a function allow, or nothing if it has none. */
+            /** Leaves only what another limit allows too. */
+            static void
+            addLimit (std::optional<std::set<Symbol*>>& allowed,
+                      const std::optional<std::set<Symbol*>>& limit)
+            {
+                if (!allowed || !limit)
+                {
+                    allowed = allowed ? allowed : limit;
+                    return;
+                }
+                std::set<Symbol*> both;
+                for (Symbol* left : *allowed)
+                {
+                    for (Symbol* right : *limit)
+                    {
+                        // what both allow is the one that inherits from the other
+                        if (isA (left, right) || isA (right, left))
+                        {
+                            both.insert (isA (left, right) ? left : right);
+                        }
+                    }
+                }
+                allowed = std::move (both);
+            }
+
+            /**
+             * The exceptions that all limits of a function allow, or nothing if it has none. Those
+             * that it got from its interfaces are copies, and not always asked for.
+             */
             static std::optional<std::set<Symbol*>>
-            getAllowed (const Symbol* function)
+            getAllowed (const Symbol* function, bool withInterfaces)
             {
                 std::optional<std::set<Symbol*>> allowed;
                 for (const Node* node = function->node->firstChild->next->next->next->firstChild;
                      node != nullptr; node = node->next)
                 {
                     bool isNever = node->kind == NodeKind::Never && node->lexeme.text == "throws";
-                    if (!isNever && node->kind != NodeKind::ThrowsOnly)
+                    if ((!isNever && node->kind != NodeKind::ThrowsOnly) ||
+                        (!withInterfaces && node->instance != function->node->instance))
                     {
                         continue;
                     }
@@ -217,12 +357,9 @@ namespace levain
                     for (const Node* exception = isNever ? nullptr : node->firstChild;
                          exception != nullptr; exception = exception->next)
                     {
-                        if (!allowed || allowed->count (exception->symbol) != 0)
-                        {
-                            exceptions.insert (exception->symbol);
-                        }
+                        exceptions.insert (exception->symbol);
                     }
-                    allowed = std::move (exceptions);
+                    addLimit (allowed, exceptions);
                 }
                 return allowed;
             }
@@ -247,10 +384,9 @@ namespace levain
                     const Symbol* maker = singleton->maker;
                     for (const auto& [exception, way] : maker->exceptions)
                     {
-                        isNew = function->exceptions
-                                    .emplace (exception, "'" + maker->name + "'" +
-                                                             (way.empty () ? "" : ", " + way))
-                                    .second ||
+                        isNew = addThrown (function->exceptions, exception,
+                                           "'" + maker->name + "'" +
+                                               (way.empty () ? "" : ", " + way)) ||
                                 isNew;
                     }
                     isNew = isNew || (maker->allocates && !function->allocates) ||
@@ -289,10 +425,10 @@ namespace levain
 
             /** Whether some code can throw an exception, going by all that it can throw. */
             bool
-            canThrow (const Exceptions& exceptions, Symbol* exception) const
+            canThrow (const Exceptions& exceptions, const Symbol* exception) const
             {
-                return exceptions.count (exception) != 0 ||
-                       exceptions.count (m_program.anyException) != 0;
+                return std::any_of (exceptions.begin (), exceptions.end (), [&] (const auto& entry)
+                                    { return getCaught (entry.first, exception).has_value (); });
             }
 
             /** Checks that a question does nothing that its callers would have to know. */
@@ -328,22 +464,27 @@ namespace levain
                 {
                     return collectTryExceptions (node);
                 }
-                if (node->kind == NodeKind::Throw)
+                if (node->kind == NodeKind::Throw && node->isRethrown)
                 {
-                    exceptions[node->firstChild->type->symbol] = "";
+                    const Symbol* caught = node->firstChild->symbol;
+                    addAll (exceptions, m_isNow ? caught->exceptionsNow : caught->exceptions);
+                }
+                else if (node->kind == NodeKind::Throw)
+                {
+                    add (exceptions, Thrown{node->firstChild->type->symbol, false, {}}, "");
                 }
                 if (const Symbol* called = getCalled (node))
                 {
-                    for (const auto& [exception, way] : called->exceptions)
+                    for (const auto& [exception, way] :
+                         m_isNow ? called->exceptionsNow : called->exceptions)
                     {
-                        exceptions[exception] =
-                            "'" + called->name + "'" + (way.empty () ? "" : ", " + way);
+                        add (exceptions, exception,
+                             "'" + called->name + "'" + (way.empty () ? "" : ", " + way));
                     }
                 }
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
-                    Exceptions more = collectExceptions (child);
-                    exceptions.insert (more.begin (), more.end ());
+                    addAll (exceptions, collectExceptions (child));
                 }
                 return exceptions;
             }
@@ -358,13 +499,43 @@ namespace levain
                 {
                     if (child->kind == NodeKind::Catch)
                     {
-                        exceptions.erase (child->firstChild->symbol);
+                        Exceptions caught = takeCaught (exceptions, child->firstChild->symbol);
+                        if (m_isNow && caught.empty () && !catchesErrors (child))
+                        {
+                            continue; // it never runs
+                        }
+                        if (child->symbol != nullptr)
+                        {
+                            (m_isNow ? child->symbol->exceptionsNow : child->symbol->exceptions) =
+                                std::move (caught);
+                        }
                     }
-                    Exceptions more = collectExceptions (child);
-                    others.insert (more.begin (), more.end ());
+                    addAll (others, collectExceptions (child));
                 }
-                exceptions.insert (others.begin (), others.end ());
+                addAll (exceptions, others);
                 return exceptions;
+            }
+
+            /** Takes away what a 'catch' gets, and returns it. */
+            Exceptions
+            takeCaught (Exceptions& exceptions, const Symbol* handler) const
+            {
+                Exceptions caught;
+                Exceptions rest;
+                for (const auto& [thrown, way] : exceptions)
+                {
+                    std::optional<Thrown> own = getCaught (thrown, handler);
+                    if (own && !(m_isNow && own->isOpen && !isKnownOutside (own->symbol)))
+                    {
+                        add (caught, *own, way);
+                    }
+                    if (std::optional<Thrown> other = getUncaught (thrown, handler))
+                    {
+                        add (rest, *other, way);
+                    }
+                }
+                exceptions = std::move (rest);
+                return caught;
             }
 
             bool
@@ -415,10 +586,9 @@ namespace levain
             ////////////////////////////////////////////////////////////////////
 
             static std::string
-            describe (const std::pair<Symbol* const, std::string>& exception)
+            describe (const std::pair<const Thrown, std::string>& exception)
             {
-                bool isAny = exception.first->node == nullptr;
-                return (isAny ? "any exception" : "'" + exception.first->name + "'") +
+                return exception.first.describe () +
                        (exception.second.empty () ? "" : ", through " + exception.second);
             }
 
@@ -498,7 +668,10 @@ namespace levain
                 }
                 if (!function->exceptions.empty ())
                 {
-                    bool isAny = function->exceptions.count (m_program.anyException) != 0;
+                    bool isAny =
+                        std::any_of (function->exceptions.begin (), function->exceptions.end (),
+                                     [&] (const auto& entry)
+                                     { return entry.first.symbol == m_program.anyException; });
                     report (function->node, what + (isAny ? "throw; write 'never throws'"
                                                           : "throw; use 'requires'"));
                 }
@@ -574,7 +747,7 @@ namespace levain
                         }
                         for (const auto& exception : exceptions)
                         {
-                            if (allowed.count (exception.first) == 0)
+                            if (!isAllowed (exception.first, allowed))
                             {
                                 report (node, "'" + function->name + "' can also throw " +
                                                   describe (exception) + end);
@@ -634,6 +807,14 @@ namespace levain
                        "'";
             }
 
+            /** Whether a limit names the class of an exception, or one that it inherits from. */
+            static bool
+            isAllowed (const Thrown& thrown, const std::set<Symbol*>& allowed)
+            {
+                return std::any_of (allowed.begin (), allowed.end (), [&] (const Symbol* symbol)
+                                    { return isA (thrown.symbol, symbol); });
+            }
+
             /** What a function says itself about its exceptions cannot be more than what it
              * replaces.
              */
@@ -641,13 +822,16 @@ namespace levain
             checkExceptionsOfReplaced (const Symbol* function)
             {
                 const Symbol* other = function->overridden;
-                if (other->exceptions.count (m_program.anyException) != 0)
+                std::set<Symbol*> allowed;
+                for (const auto& exception : other->exceptions)
                 {
-                    return;
+                    allowed.insert (exception.first.symbol);
                 }
-                for (const auto& exception : function->exceptions)
+                std::optional<std::set<Symbol*>> own = getAllowed (function, false);
+                for (Symbol* symbol : own ? *own : std::set<Symbol*> ())
                 {
-                    if (other->exceptions.count (exception.first) == 0)
+                    const std::pair<const Thrown, std::string> exception{{symbol, true, {}}, ""};
+                    if (!isAllowed (exception.first, allowed))
                     {
                         report (function->node, "'" + other->name + "' never throws " +
                                                     describe (exception) +
@@ -822,6 +1006,7 @@ namespace levain
             checkTry (const Node* node, bool isInTry)
             {
                 Exceptions exceptions = collectExceptions (node->firstChild);
+                const Exceptions all = exceptions;
                 checkBlock (node->firstChild->firstChild, true);
                 for (const Node* child = node->firstChild->next; child != nullptr;
                      child = child->next)
@@ -838,10 +1023,19 @@ namespace levain
                         continue;
                     }
                     const Node* exception = child->firstChild;
-                    if (!catchesErrors (child) && !canThrow (exceptions, exception->symbol))
+                    if (!catchesErrors (child) && !canThrow (exceptions, exception->symbol) &&
+                        node->instance == nullptr) // it can be there for other types
                     {
-                        report (exception, "nothing in this 'try' block throws '" +
-                                               exception->symbol->name + "'");
+                        report (exception, canThrow (all, exception->symbol)
+                                               ? "each exception that '" + exception->symbol->name +
+                                                     "' could get here is already caught above"
+                                               : "nothing in this 'try' block throws '" +
+                                                     exception->symbol->name + "'");
+                    }
+                    Exceptions caught = takeCaught (exceptions, exception->symbol);
+                    if (child->symbol != nullptr)
+                    {
+                        child->symbol->exceptions = std::move (caught); // the prover needs it
                     }
                     checkBlock (exception->next->firstChild, isInTry);
                 }

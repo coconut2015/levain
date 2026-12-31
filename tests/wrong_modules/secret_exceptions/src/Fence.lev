@@ -1,0 +1,10 @@
+import bank:BankException
+
+/// Only this module can replace it, and nothing does.
+class Fence
+{
+    virtual void open () const
+        throws only BankException
+    {
+    }
+}
