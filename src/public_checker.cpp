@@ -556,9 +556,13 @@ namespace levain
                 const Node* contracts = writer->node->firstChild->next->next->next;
                 for (const Node* node = contracts->firstChild; node != nullptr; node = node->next)
                 {
-                    if (node->kind == NodeKind::ThrowsOnly)
+                    const Node* names = node->kind == NodeKind::ThrowsOnly ? node
+                                        : node->kind == NodeKind::EnsuresThrown
+                                            ? node->firstChild->next
+                                            : nullptr;
+                    if (names != nullptr)
                     {
-                        for (const Node* exception = node->firstChild; exception != nullptr;
+                        for (const Node* exception = names->firstChild; exception != nullptr;
                              exception = exception->next)
                         {
                             if (!isPublic (exception->symbol) &&
@@ -575,7 +579,11 @@ namespace levain
                             }
                         }
                     }
-                    else
+                    if (node->kind == NodeKind::EnsuresThrown)
+                    {
+                        checkContract (node->firstChild);
+                    }
+                    else if (names == nullptr)
                     {
                         checkContract (node);
                     }

@@ -742,7 +742,7 @@ namespace levain
                 m_entry = m_state.values;
                 for (const Node* node : contracts)
                 {
-                    if (node->kind == NodeKind::Ensures)
+                    if (node->kind == NodeKind::Ensures || node->kind == NodeKind::EnsuresThrown)
                     {
                         evaluateOld (node);
                     }
@@ -845,13 +845,61 @@ namespace levain
                 }
             }
 
-            /** The same for the object of this function, at each place where an exception leaves
-             * it.
+            /** What the function promises for the exceptions that leave it at a place. */
+            std::vector<const Node*>
+            findPromises (const Node* code) const
+            {
+                std::vector<const Node*> promises;
+                std::vector<Thrown> leaving;
+                for (const Node* node : getContracts (m_function))
+                {
+                    if (node->kind != NodeKind::EnsuresThrown)
+                    {
+                        continue;
+                    }
+                    if (promises.empty () && leaving.empty ())
+                    {
+                        collectLeaving (code, leaving);
+                    }
+                    if (std::any_of (leaving.begin (), leaving.end (),
+                                     [&] (const Thrown& thrown) { return canFit (node, thrown); }))
+                    {
+                        promises.push_back (node);
+                    }
+                }
+                return promises;
+            }
+
+            /** Asks whether a promise for an exception holds at the place where that leaves. */
+            void
+            checkPromise (const Node* place, const Node* promise)
+            {
+                Required kept (place, promise);
+                m_promised[m_function].insert (kept);
+                std::string condition = evaluateOrGiveUp (promise->firstChild);
+                if (condition.empty () || m_isBound)
+                {
+                    m_unclearPromises.insert (kept);
+                    return;
+                }
+                m_keptPromises[kept].push_back (m_questions.size ());
+                m_questions.push_back (Question{promise, m_state.facts, condition, getWatched ()});
+            }
+
+            /**
+             * Asks for the invariants of the object of this function, and for what the function
+             * promises, at each place where an exception leaves it.
              */
             void
-            requireWholeIfThrown (const Node* code)
+            requireKeptIfThrown (const Node* code)
             {
-                if (m_function == nullptr || !canBreakInvariant (m_function) || !canLeave (code))
+                if (m_function == nullptr)
+                {
+                    return;
+                }
+                const bool isWhole = canBreakInvariant (m_function) && canLeave (code);
+                const std::vector<const Node*> promises = findPromises (code);
+                if (!isWhole && promises.empty ())
                 {
                     return;
                 }
@@ -861,57 +909,79 @@ namespace levain
                 {
                     forget (cleanup);
                 }
-                const Symbol* object = m_function->parameters[0];
-                requireWhole (code, m_state.values.at (object), object->type);
-                m_thrown[m_function].insert (code);
+                if (isWhole)
+                {
+                    const Symbol* object = m_function->parameters[0];
+                    requireWhole (code, m_state.values.at (object), object->type);
+                    m_thrown[m_function].insert (code);
+                }
+                bindReplaced (m_function, m_state.values);
+                const State leaving = m_state;
+                for (const Node* promise : promises)
+                {
+                    // they can be about different exceptions, so none helps to prove another one
+                    m_state = leaving;
+                    checkPromise (code, promise);
+                }
                 m_state = before;
             }
 
+            /** Where each function has to keep what it promises for an exception. */
+            std::map<const Symbol*, std::set<Required>> m_promised;
+            std::map<Required, std::vector<std::size_t>> m_keptPromises;
+            std::set<Required> m_unclearPromises;
+            std::set<Required> m_unprovedPromises;
+
             /** Where exceptions can leave each function. */
             std::map<const Symbol*, std::set<const Node*>> m_thrown;
+
+            /** The exceptions in a piece of code that get past all 'catch' of this function. */
+            void
+            collectLeaving (const Node* code, std::vector<Thrown>& leaving) const
+            {
+                auto add = [&] (const Thrown& exception)
+                {
+                    if (std::optional<Thrown> rest = getRest (exception))
+                    {
+                        leaving.push_back (*rest);
+                    }
+                };
+                if (code->kind == NodeKind::Throw && code->isRethrown)
+                {
+                    for (const auto& [exception, way] : code->firstChild->symbol->exceptions)
+                    {
+                        add (exception);
+                    }
+                }
+                else if (code->kind == NodeKind::Throw)
+                {
+                    add (Thrown{code->firstChild->type->symbol, false, {}});
+                }
+                if (const Symbol* called = getCalled (code))
+                {
+                    for (const auto& [exception, way] : called->exceptions)
+                    {
+                        add (exception);
+                    }
+                }
+                for (const Node* child = code->firstChild; child != nullptr; child = child->next)
+                {
+                    collectLeaving (child, leaving);
+                }
+            }
 
             /** Whether an exception in a piece of code gets past all 'catch' of this function. */
             bool
             canLeave (const Node* code) const
             {
-                if (code->kind == NodeKind::Throw && code->isRethrown)
-                {
-                    for (const auto& [exception, way] : code->firstChild->symbol->exceptions)
-                    {
-                        if (!isCaught (exception))
-                        {
-                            return true;
-                        }
-                    }
-                }
-                else if (code->kind == NodeKind::Throw &&
-                         !isCaught (Thrown{code->firstChild->type->symbol, false, {}}))
-                {
-                    return true;
-                }
-                const Symbol* called = getCalled (code);
-                if (called != nullptr)
-                {
-                    for (const auto& exception : called->exceptions)
-                    {
-                        if (!isCaught (exception.first))
-                        {
-                            return true;
-                        }
-                    }
-                }
-                for (const Node* child = code->firstChild; child != nullptr; child = child->next)
-                {
-                    if (canLeave (child))
-                    {
-                        return true;
-                    }
-                }
-                return false;
+                std::vector<Thrown> leaving;
+                collectLeaving (code, leaving);
+                return !leaving.empty ();
             }
 
-            bool
-            isCaught (const Thrown& exception) const
+            /** What of some exceptions no 'catch' of this function takes, or nothing. */
+            std::optional<Thrown>
+            getRest (const Thrown& exception) const
             {
                 std::optional<Thrown> rest = exception;
                 for (const std::set<const Symbol*>& caught : m_caught)
@@ -921,7 +991,7 @@ namespace levain
                         rest = rest ? getUncaught (*rest, handler) : rest;
                     }
                 }
-                return !rest.has_value ();
+                return rest;
             }
 
             /**
@@ -1085,7 +1155,7 @@ namespace levain
                     case NodeKind::Assign:
                     case NodeKind::CallStatement:
                     case NodeKind::Return:
-                        requireWholeIfThrown (node);
+                        requireKeptIfThrown (node);
                         break;
                     case NodeKind::If:
                     case NodeKind::Switch:
@@ -1125,10 +1195,20 @@ namespace levain
                         break;
                     }
                     case NodeKind::Throw:
+                    {
+                        // if making the exception could throw too, nothing is known from that
+                        const State before = m_state;
                         evaluateOrGiveUp (node->firstChild);
-                        requireWholeIfThrown (node);
+                        const State made = m_state;
+                        if (canLeave (node->firstChild))
+                        {
+                            m_state = before;
+                        }
+                        requireKeptIfThrown (node);
+                        m_state = made;
                         m_state.isReachable = false;
                         break;
+                    }
                     case NodeKind::Break:
                         forgetCleanups (m_loops.back ().cleanups);
                         m_loops.back ().breaks.push_back (m_state);
@@ -1176,7 +1256,7 @@ namespace levain
             void
             giveUpIfThrown (const Node* node)
             {
-                if (m_function == nullptr || !canBreakInvariant (m_function))
+                if (m_function == nullptr)
                 {
                     return;
                 }
@@ -1188,8 +1268,16 @@ namespace levain
                     {
                         continue;
                     }
-                    giveUpWhole (child, m_function->owner);
-                    m_thrown[m_function].insert (child);
+                    if (canBreakInvariant (m_function))
+                    {
+                        giveUpWhole (child, m_function->owner);
+                        m_thrown[m_function].insert (child);
+                    }
+                    for (const Node* promise : findPromises (child))
+                    {
+                        m_promised[m_function].insert ({child, promise});
+                        m_unclearPromises.insert ({child, promise});
+                    }
                 }
             }
 
@@ -3597,6 +3685,7 @@ namespace levain
                 }
                 markRequired ();
                 markInvariants ();
+                markPromises ();
                 std::sort (m_program.unproved.begin (), m_program.unproved.end (),
                            [] (const Diagnostic& a, const Diagnostic& b)
                            {
@@ -3672,6 +3761,75 @@ namespace levain
                         addUnproved (required.first, "", describe (required));
                     }
                 }
+            }
+
+            /** The same for what a function promises if an exception leaves it. */
+            void
+            markPromises ()
+            {
+                for (const auto& promised : m_promised)
+                {
+                    const Symbol* function = promised.first;
+                    std::map<const Node*, bool> isKept;
+                    for (const Required& kept : promised.second)
+                    {
+                        std::string example;
+                        auto questions = m_keptPromises.find (kept);
+                        bool isProved = m_unclearPromises.count (kept) == 0 &&
+                                        areProved (questions->second, example);
+                        if (isProved)
+                        {
+                            countProved (kept.first);
+                        }
+                        else
+                        {
+                            m_unprovedPromises.insert (kept);
+                            addUnproved (kept.first, example, describePromise (kept));
+                        }
+                        bool& all = isKept.try_emplace (kept.second, true).first->second;
+                        all = all && isProved;
+                    }
+                    // one mark is for all that the function got from those that it replaces
+                    auto isAsked = [&] (const auto& required)
+                    {
+                        return getCall (required) == function->node;
+                    };
+                    bool keepsReplaced =
+                        function->node->keepsRequired ||
+                        (std::none_of (m_required.begin (), m_required.end (), isAsked) &&
+                         std::none_of (m_unclearRequired.begin (), m_unclearRequired.end (),
+                                       isAsked));
+                    for (const auto& [promise, isProved] : isKept)
+                    {
+                        if (isOwn (function, promise))
+                        {
+                            const_cast<Node*> (promise)->isProved = isProved;
+                        }
+                        else
+                        {
+                            keepsReplaced = keepsReplaced && isProved;
+                            function->node->keepsRequired = keepsReplaced;
+                        }
+                    }
+                }
+            }
+
+            static const Node*
+            getCall (const Required& required)
+            {
+                return required.first;
+            }
+
+            static const Node*
+            getCall (const std::pair<const Required, std::vector<std::size_t>>& required)
+            {
+                return required.first.first;
+            }
+
+            std::string
+            describePromise (const Required& kept) const
+            {
+                return "not proved: " + m_program.getSourceLine (kept.second) + ", if this throws";
             }
 
             /** The same for the places where an object has to keep its invariants. */
@@ -4124,6 +4282,17 @@ namespace levain
                         }
                     }
                 }
+                auto promised = m_promised.find (function);
+                if (found.empty () && hasContracts && promised != m_promised.end ())
+                {
+                    for (const Required& kept : promised->second)
+                    {
+                        if (m_unprovedPromises.count (kept) != 0)
+                        {
+                            return m_program.getPlace (kept.first) + ", " + describePromise (kept);
+                        }
+                    }
+                }
                 for (const Node* contract : getContracts (function))
                 {
                     if (!found.empty ())
@@ -4262,7 +4431,8 @@ namespace levain
                         {
                             keepIfNoticed (node, true, true); // each place proves it for itself
                         }
-                        if ((node->kind == NodeKind::Requires || node->kind == NodeKind::Ensures))
+                        if ((node->kind == NodeKind::Requires || node->kind == NodeKind::Ensures ||
+                             node->kind == NodeKind::EnsuresThrown))
                         {
                             // those that replace a function prove what it ensures for themselves
                             keepIfNoticed (node, checksWhole (function), function->isVirtual);

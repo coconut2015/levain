@@ -1,9 +1,9 @@
 # Every way out of a function
 
-**Status:** `isClosed ()` for broken objects and the first part are built. The rest is proposed. It builds on errors
-that can be caught and on the classes of [exceptions.md](exceptions.md), and comes before the steps of
-[threads.md](threads.md). The examples use the syntax of [syntax.md](syntax.md). "Today" is the compiler with errors
-that can be caught, https://github.com/coconut2015/levain/pull/52.
+**Status:** all is built but what a `catch` knows, which is proposed. It builds on errors that can be caught and on the
+classes of [exceptions.md](exceptions.md), and comes before the steps of [threads.md](threads.md). The examples use the
+syntax of [syntax.md](syntax.md). "Today" is the compiler with errors that can be caught,
+https://github.com/coconut2015/levain/pull/52.
 
 ## The rule
 
@@ -249,10 +249,10 @@ class Account
 }
 ```
 
-An `ensures` is only about a normal return. Today, whoever catches `NoMoneyException` knows nothing about the balance,
+An `ensures` is only about a normal return. Before, whoever catches `NoMoneyException` knows nothing about the balance,
 not even in this simple function, and a person who reads the contract does not know it either.
 
-**Proposed: `ensures (throws X) condition` holds when the exception `X` leaves the function.**
+**Built: `ensures (throws X) condition` holds when the exception `X` leaves the function.**
 
 | Written | Holds after |
 |---|---|
@@ -370,7 +370,7 @@ Each one is a pull request of its own:
 
 0. `isClosed ()` for a broken object. Done
 1. `never errors` counts broken objects. Done, but for threads
-2. `ensures (throws X)`, checked and proved where it is written
+2. `ensures (throws X)`, checked and proved where it is written. Done
 3. What a `catch` knows
 
 Then the threads.

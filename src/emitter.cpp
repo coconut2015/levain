@@ -1214,11 +1214,56 @@ namespace levain
                 }
             }
 
+            /** The body of a function, with what it has to ensure if an exception leaves it. */
+            void
+            emitPromised (const Symbol* function, const Node* first,
+                          const std::vector<const Node*>& promises)
+            {
+                if (promises.empty ())
+                {
+                    emitKeeping (function, first);
+                    return;
+                }
+                line ("try");
+                open ();
+                emitKeeping (function, first);
+                close ();
+                line ("catch (const lv::Unwind&)");
+                open ();
+                line ("throw;");
+                close ();
+                line ("catch (...)");
+                open ();
+                for (const Node* promise : promises)
+                {
+                    const Node* exceptions = promise->firstChild->next;
+                    if (exceptions == nullptr)
+                    {
+                        writeCheck (promise);
+                        continue;
+                    }
+                    std::string fits;
+                    for (const Node* exception = exceptions->firstChild; exception != nullptr;
+                         exception = exception->next)
+                    {
+                        fits += (fits.empty () ? "" : " || ") +
+                                ("lv::isThrown<S_" + getId (exception->symbol->name)) + "> ()";
+                    }
+                    line ("if (" + fits + ")");
+                    open ();
+                    writeCheck (promise);
+                    close ();
+                }
+                line ("throw;");
+                close ();
+            }
+
             /** The body of a function, with what it has to ensure around it. */
             void
             emitChecked (const Symbol* function, const std::vector<Node*>& contracts)
             {
                 std::vector<const Node*> checks;
+                std::vector<const Node*> promises; // for when an exception leaves it
                 const Node* own = function->node->firstChild->next->next->next->firstChild;
                 bool isOwn = false;
                 for (const Node* node : contracts)
@@ -1227,16 +1272,17 @@ namespace levain
                     // the prover answers for each function that replaces another one
                     bool isKept =
                         isOwn ? !isNeeded (node) : function->node->keepsRequired && !node->mustRun;
-                    if (node->kind == NodeKind::Ensures && !isKept)
+                    bool isPromise = node->kind == NodeKind::EnsuresThrown;
+                    if ((node->kind == NodeKind::Ensures || isPromise) && !isKept)
                     {
-                        checks.push_back (node);
+                        (isPromise ? promises : checks).push_back (node);
                         emitOld (node); // after everything that is required
                     }
                 }
                 const Node* first = function->node->lastChild->firstChild;
                 if (checks.empty ())
                 {
-                    emitKeeping (function, first);
+                    emitPromised (function, first, promises);
                     return;
                 }
                 bool hasResult = !function->type->is (TypeKind::Nothing);
@@ -1245,7 +1291,7 @@ namespace levain
                 line (std::string (hasResult ? "decltype (auto) v_result = " : "") + "[&] () -> " +
                       typeOf (function));
                 open ();
-                emitKeeping (function, first);
+                emitPromised (function, first, promises);
                 close (" ();");
                 if (!closing.empty ())
                 {

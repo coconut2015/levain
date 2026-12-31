@@ -15,6 +15,9 @@ and the body.
        call does not check it.
    * - ``ensures c``
      - ``c`` is true when the function returns. ``result`` is what it returns.
+   * - ``ensures (throws E) c``
+     - ``c`` is true when an exception ``E``, or one that inherits from it, leaves the function. ``(throws)`` is for
+       every exception; see :ref:`below <ensures-thrown>`.
    * - ``invariant c``
      - On a loop: ``c`` is true before every round and after the last one. In a class: ``c`` is true
        for each object, except while one of its functions changes it; see :ref:`below <class-invariants>`.
@@ -51,6 +54,40 @@ In conditions
   end: ``invariant i <= count`` holds, and ``invariant i < count`` does not.
 
 A condition cannot print, change anything or throw.
+
+.. _ensures-thrown:
+
+What holds after an exception
+-----------------------------
+
+``ensures`` is about a normal return. With ``(throws E)`` it is about the way of an exception:
+
+.. literalinclude:: ../../tests/prove/ensures_thrown.lev
+   :start-at: void take
+   :end-before: void put
+   :dedent: 4
+
+``ensures (throws)`` without a name is for all exceptions, also those that come later. It is the promise that a function does
+all or nothing:
+
+.. literalinclude:: ../../tests/prove/ensures_thrown.lev
+   :start-at: static void transfer
+   :end-before: static void main
+   :dedent: 4
+
+Each line is right by itself, but if the second call throws, the payer has lost the money. The compiler points at it:
+
+.. code-block:: text
+
+   ensures_thrown.lev:65:9: note: not proved: ensures (throws) payer.balance == old (payer.balance), if this throws
+
+- It holds when the exception leaves the function, after each ``finally``. An exception that the function catches itself does
+  not count.
+- If several fit, all of them hold.
+- What is not proved is checked when the program runs. If it does not hold, that is an error in place of the exception.
+- ``old (x)`` works as in ``ensures``. There is no ``result``.
+- A function that replaces another one, or has it from an interface, keeps the promise too.
+- It says nothing about errors.
 
 .. _class-invariants:
 

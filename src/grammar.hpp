@@ -1241,6 +1241,21 @@ namespace levain
             return node (NodeKind::Ensures, at (word), {condition});
         }
 
+        // the exceptions come after the condition in the tree, and none stand for all
+        [[cookcc::rule (contract, "ENSURES '(' THROWS ')' expr", args = (1, 5))]]
+        Node*
+        ensuresIfThrown (Lexeme word, Node* condition)
+        {
+            return node (NodeKind::EnsuresThrown, at (word), {condition});
+        }
+
+        [[cookcc::rule (contract, "ENSURES '(' THROWS type_names ')' expr", args = (1, 4, 6))]]
+        Node*
+        ensuresIfThrown (Lexeme word, Node* exceptions, Node* condition)
+        {
+            return node (NodeKind::EnsuresThrown, at (word), {condition, exceptions});
+        }
+
         [[cookcc::rule (contract, "THROWS ONLY type_names", args = 3)]]
         Node*
         throwsOnly (Node* exceptions)

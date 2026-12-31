@@ -35,7 +35,7 @@ namespace levain
     X (File) X (Import) X (Function) X (Class) X (Const) X (Field) X (Doc) X (Annotations)                   \
     X (Annotation) X (Template) X (Enum) X (EnumValue) X (Switch) X (Case) X (Default)                                                                  \
     X (Parameters) X (Parameter) X (Result)                                            \
-    X (Contracts) X (Requires) X (Ensures) X (ThrowsOnly) X (Never) X (Invariants) X (Invariant)    \
+    X (Contracts) X (Requires) X (Ensures) X (EnsuresThrown) X (ThrowsOnly) X (Never) X (Invariants) X (Invariant)    \
     X (TypeName) X (FunctionType) X (SliceType) X (OptionalType) X (ReferenceType)                                  \
     X (Block) X (Let) X (Assign) X (CallStatement) X (Return) X (Throw) X (Break)           \
     X (Continue)                                                                                   \

@@ -1254,6 +1254,24 @@ namespace levain
         return result;
     }
 
+    bool
+    canFit (const Node* promise, const Thrown& thrown)
+    {
+        if (promise->firstChild->next == nullptr)
+        {
+            return true; // it is about all of them
+        }
+        for (const Node* exception = promise->lastChild->firstChild; exception != nullptr;
+             exception = exception->next)
+        {
+            if (getCaught (thrown, exception->symbol).has_value ())
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     std::vector<Symbol*>
     getOwnFields (const Symbol* symbol)
     {

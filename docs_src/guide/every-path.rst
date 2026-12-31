@@ -88,8 +88,8 @@ These questions are the same for a result code, an exception and an error:
      - ``finally`` runs on each path, also when all went well or nothing had changed yet. So it has to know what was done,
        and undoing can fail too. Doing first what can fail is easier.
    * - What does the caller know now?
-     - ``ensures`` is only about a normal return. After an exception, the caller knows only what the function cannot have
-       changed before it threw.
+     - ``ensures`` is only about a normal return, and :ref:`ensures (throws E) <ensures-thrown>` about an exception. The
+       compiler proves or checks both. After a ``catch``, it does not use the second one yet.
    * - Can the path be left out?
      - ``never throws`` makes the compiler show that no exception gets out, and ``never errors`` that no check can fail.
        Neither says anything about memory.

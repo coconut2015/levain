@@ -2250,6 +2250,26 @@ namespace lv
         return Finally<Action> (std::move (action));
     }
 
+    /** Whether the exception that a 'catch' has now is of a class, or of one that inherits from it.
+     */
+    template <class Exception>
+    bool
+    isThrown ()
+    {
+        try
+        {
+            throw;
+        }
+        catch (const Exception&)
+        {
+            return true;
+        }
+        catch (...)
+        {
+            return false;
+        }
+    }
+
     /** Checks that no error has left an object in the middle of a change. */
     inline void
     checkWhole (bool isBroken, Place line, const char* name)

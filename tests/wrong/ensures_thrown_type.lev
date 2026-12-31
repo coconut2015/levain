@@ -1,0 +1,13 @@
+class Main
+{
+    static void go (const int64 by)
+        ensures (throws Main) by == 1
+    {
+        print (by)
+    }
+
+    static void main ()
+    {
+        Main.go (1)
+    }
+}

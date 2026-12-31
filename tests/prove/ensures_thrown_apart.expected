@@ -1,0 +1,3 @@
+ensures_thrown_apart.lev:26:9: note: not proved: ensures (throws HighException) this.n == 0, if this throws
+ensures_thrown_apart.lev:26:9: note: not proved: ensures (throws LowException) this.n == 0, if this throws
+ensures_thrown_apart.lev: proved 4 of 6 checks; the program makes the other 2 when it runs

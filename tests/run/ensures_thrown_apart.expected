@@ -1,0 +1,3 @@
+0 error: this does not hold: ensures (throws LowException) this.n == 0
+1 error: this does not hold: ensures (throws HighException) this.n == 0
+exit code 0

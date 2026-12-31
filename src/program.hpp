@@ -144,6 +144,9 @@ namespace levain
     std::optional<Thrown> getCaught (const Thrown& thrown, const Symbol* handler);
     std::optional<Thrown> getUncaught (const Thrown& thrown, const Symbol* handler);
 
+    /** Whether an 'ensures (throws ...)' can be about some exceptions. */
+    bool canFit (const Node* promise, const Thrown& thrown);
+
     /** Whether a class is the one that all exceptions inherit from. */
     bool isAnyException (const Symbol* symbol);
 

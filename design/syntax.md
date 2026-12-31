@@ -1320,11 +1320,9 @@ An `invariant` for a function, for variables that belong together, can follow wh
 
 **Decided:** `changes only this.balance, other.balance` is a limit on that. It is never needed.
 
-An `ensures` is about a normal return. After an exception that was caught, only what always holds is known,
-and what the function can have changed before the exception has to be taken as changed.
-
-**Proposed**, in [ways-out.md](ways-out.md): `ensures (throws X)` says what holds after an exception, and `never errors` counts
-objects that an earlier error has left in the middle of a change.
+An `ensures` is about a normal return, and `ensures (throws X)` about an exception that leaves the function. After an
+exception that was caught, only what always holds is known, and what the function can have changed before the exception has
+to be taken as changed. **Proposed**, in [ways-out.md](ways-out.md): a `catch` also knows what the function ensures for it.
 
 ### When the compiler may leave out or repeat something
 

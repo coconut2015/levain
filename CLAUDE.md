@@ -71,6 +71,8 @@ is now. This file has what they do not: the rules for changes, and where the lan
   when a function of the object starts, so it has to be proved or checked wherever the function ends, throws, or uses the
   whole `this` (`Node::isWholeObject`), and for new objects. Only the functions of the class can change what it reads
   (`requireOwnChange`). After an error, `isBroken` in the object says that nobody can rely on it any more (`lv::keep`).
+- **`ensures (throws X)` is asked at each place where an exception leaves** (`requireKeptIfThrown`, `NodeKind::EnsuresThrown`),
+  after the invariants, with what the code before can have changed. The program checks it outside of all `try` blocks.
 - **`close` and `isClosed` also run for a broken object** (`worksIfBroken`), so they do not know its invariants. Whatever
   they call that relies on them is checked there, since nobody checked it before.
 - **`never errors` counts broken objects** (`BrokenObjects`). A function expects what it gets to be whole (`Facts::needed`), so

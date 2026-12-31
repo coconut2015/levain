@@ -1,0 +1,34 @@
+import system:Exception
+
+class FirstException : Exception
+{
+}
+
+class OtherException : Exception
+{
+}
+
+class Main
+{
+    static void go (const int64 by)
+        ensures (throws FirstException) by == 1
+        ensures (throws FirstException, OtherException) by >= 0
+        ensures (throws) by > 0
+    {
+        if (by == 1)
+        {
+            throw FirstException (message: "no")
+        }
+    }
+
+    static void main ()
+    {
+        try
+        {
+            try Main.go (1)
+        }
+        catch (const FirstException)
+        {
+        }
+    }
+}
