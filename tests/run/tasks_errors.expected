@@ -9,10 +9,14 @@ error this does not hold: check (value == 0)
     right: 0
 3
 1
-tasks_errors.lev:33: error: this does not hold: check (value == 0)
+caught this does not hold: check (value == 0)
+    left:  4
+    right: 0
+tasks_errors.lev:34: error: this does not hold: check (value == 0)
     left:  3
     right: 0
-tasks_errors.lev:33: error: this does not hold: check (value == 0)
+tasks_errors.lev:91: error: there is no such element: index 6, length 1
+tasks_errors.lev:34: error: this does not hold: check (value == 0)
     left:  2
     right: 0
 exit code 1

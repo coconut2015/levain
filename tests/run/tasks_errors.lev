@@ -1,6 +1,7 @@
 import system:CheckError
 import system:Error
 import system:Exception
+import system:IndexError
 
 // what comes out when a task and the one who started it both fail, and what an error leaves behind
 class SmallException : Exception
@@ -85,17 +86,48 @@ class Main
         }
     }
 
+    static void outside (const int64[] values, const int64 i)
+    {
+        print (values[i])
+    }
+
+    /// The first error is caught here, so nobody hears of the second one, also if it is of another kind.
+    static void firstIsCaught ()
+    {
+        try
+        {
+            tasks
+            {
+                start Main.bad (4)
+                start Main.outside ([1], i: 5)
+            }
+        }
+        catch (const CheckError error)
+        {
+            print ("caught", error.getMessage ())
+        }
+    }
+
     static void main ()
     {
         Main.both (0, isError: false)
         Main.both (1, isError: false)
         Main.both (0, isError: true)
         Main.broken (2)
-        tasks
+        Main.firstIsCaught ()
+        try
         {
-            start Main.bad (0)
-            start Main.bad (2)
-            start Main.bad (3)
+            tasks
+            {
+                start Main.bad (0)
+                start Main.bad (2)
+                start Main.bad (3)
+                start Main.outside ([1], i: 6)
+            }
+        }
+        catch (const IndexError)
+        {
+            print ("not this one")
         }
     }
 }

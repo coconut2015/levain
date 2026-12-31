@@ -189,18 +189,24 @@ namespace lv
         return place;
     }
 
+    /** Needs no memory, since there can be none left. */
+    inline void
+    printError (const char* file, int line, const char* message, const std::string& detail)
+    {
+        std::fflush (stdout);
+        std::fprintf (stderr, "%s:%d: error: %s", file, line, message);
+        if (!detail.empty ())
+        {
+            std::fputs (": ", stderr);
+            std::fwrite (detail.data (), 1, detail.size (), stderr);
+        }
+        std::fputc ('\n', stderr);
+    }
+
     inline void
     printError (const Unwind& error)
     {
-        std::fflush (stdout);
-        std::string text = std::string (error.file) + ":" + std::to_string (error.line) +
-                           ": error: " + error.message;
-        if (!error.detail.empty ())
-        {
-            text += ": " + error.detail;
-        }
-        text += '\n';
-        std::fwrite (text.data (), 1, text.size (), stderr);
+        printError (error.file, error.line, error.message, error.detail);
         if (error.trace != nullptr)
         {
             printTrace (*error.trace);
@@ -231,14 +237,7 @@ namespace lv
         }
         if (report == Report::Print)
         {
-            std::fflush (stdout);
-            std::fprintf (stderr, "%s:%d: error: %s", line.getFile (), line.line, message);
-            if (!detail.empty ())
-            {
-                std::fputs (": ", stderr);
-                std::fwrite (detail.data (), 1, detail.size (), stderr);
-            }
-            std::fputc ('\n', stderr);
+            printError (line.getFile (), line.line, message, detail);
             if (TraceSetting::get ().hasErrors ())
             {
                 Trace trace;
@@ -2457,6 +2456,34 @@ namespace lv
             passError ();
         }
 
+        /** Whether somebody here gets to know what the error says. */
+        Report
+        getReport () const
+        {
+            try
+            {
+                std::rethrow_exception (m_error);
+            }
+            catch (const Unwind& unwind)
+            {
+                return reports ()[std::size_t (unwind.number)];
+            }
+        }
+
+        /** Writes the error, which goes nowhere else. */
+        void
+        writeError () const
+        {
+            try
+            {
+                std::rethrow_exception (m_error);
+            }
+            catch (const Unwind& unwind)
+            {
+                printError (unwind);
+            }
+        }
+
         /** Lets an error of the task go on here. Only one who waits for it gets it. */
         void
         passError ()
@@ -2465,20 +2492,12 @@ namespace lv
             {
                 return;
             }
-            std::exception_ptr error = std::exchange (m_error, nullptr);
-            try
+            // the task did not know whether somebody catches it here
+            if (getReport () == Report::Print)
             {
-                std::rethrow_exception (error);
+                writeError ();
             }
-            catch (const Unwind& unwind)
-            {
-                // the task did not know whether somebody catches it here
-                if (reports ()[std::size_t (unwind.number)] == Report::Print)
-                {
-                    printError (unwind);
-                }
-                throw;
-            }
+            std::rethrow_exception (std::exchange (m_error, nullptr));
         }
 
     protected:
@@ -2666,7 +2685,7 @@ namespace lv
 
         /**
          * Waits for all, and lets the first error go on that nobody has got yet. Of the others,
-         * only the messages are left.
+         * only the messages are left, if nobody catches the first one.
          */
         void
         finish ()
@@ -2675,19 +2694,17 @@ namespace lv
             AnyTask* first = nullptr;
             for (const auto& task : m_tasks)
             {
-                if (first == nullptr && task->hasError ())
+                if (!task->hasError ())
+                {
+                    continue;
+                }
+                if (first == nullptr)
                 {
                     first = task.get ();
                 }
-                else if (task->hasError ())
+                else if (first->getReport () == Report::Print)
                 {
-                    try
-                    {
-                        task->passError ();
-                    }
-                    catch (const Unwind&)
-                    {
-                    }
+                    task->writeError (); // nobody catches the first one, so all are written
                 }
             }
             if (first != nullptr)
