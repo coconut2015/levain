@@ -33,6 +33,27 @@ class Elements
     }
 }
 
+// its invariant counts a text
+class Checked
+{
+    const String name
+    const int64 size
+
+    invariant Checked.same (this.name).byteLength < 100
+
+    static const String same (const String name)
+    {
+        return name
+    }
+
+    // counts 'name', and not 'size'
+    static const int64 make (const String name, const int64 size)
+    {
+        const Checked checked = Checked (name: name, size: size)
+        return checked.size
+    }
+}
+
 class Shop
 {
     String title
@@ -300,7 +321,7 @@ class Main
         shop.show ()
         shop.double ()
         print (shop.first (), shop.again (), shop.last (), shop.choose (true), shop.names (), shop.list (), shop.optional ())
-        print (shop.through (), shop.parted (), shop.numbersOnly ())
+        print (shop.through (), shop.parted (), shop.numbersOnly (), Checked.make (name: tag, size: 4))
         try
         {
             try shop.fail ()

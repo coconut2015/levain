@@ -1,28 +1,40 @@
 system:Exception.printTrace
     changes nothing
     prints
+Checked.same
+    changes nothing
+    counts texts or arrays of name
+    result refers to name
+    is known in its module to be: return name
+Checked.make
+    changes nothing
+    counts texts or arrays of name
+    can stop with an error: line 52, not proved: invariant Checked.same (this.name).byteLength < 100, for this new object
+Checked.invariant
+    changes nothing
+    counts texts or arrays of this
 Shop.total
     changes nothing
-    can stop with an error: line 52, not proved: the result of '+' fits into int64
+    can stop with an error: line 73, not proved: the result of '+' fits into int64
 Shop.has
     changes nothing
-    can stop with an error: line 68, not proved: there is such an element
+    can stop with an error: line 89, not proved: there is such an element
 Shop.letters
     changes nothing
-    can stop with an error: line 76, not proved: the result of '+' fits into int64
+    can stop with an error: line 97, not proved: the result of '+' fits into int64
 Shop.parts
     changes nothing
-    can stop with an error: line 83, not proved: there are such elements
+    can stop with an error: line 104, not proved: there are such elements
 Shop.count
     changes nothing
     is known in its module to be: return items.length
 Shop.cheapest
     changes nothing
     result refers to this
-    can stop with an error: line 99, not proved: there is such an element
+    can stop with an error: line 120, not proved: there is such an element
 Shop.cheap
     changes nothing
-    can stop with an error: line 99, not proved: there is such an element
+    can stop with an error: line 120, not proved: there is such an element
 Shop.label
     changes nothing
     result refers to nothing else
@@ -31,28 +43,28 @@ Shop.copied
     changes nothing
     result refers to nothing else
     allocates memory
-    can stop with an error: line 118, not proved: there is such an element
+    can stop with an error: line 139, not proved: there is such an element
 Shop.show
     changes nothing
     prints
-    can stop with an error: line 123, not proved: there is such an element
+    can stop with an error: line 144, not proved: there is such an element
 Shop.iterate
     changes nothing
     may run forever
     can stop with an error: line 32, not proved: there is such an element
 Shop.double
     changes this.numbers[...], this.items[...], this.fixed[...]
-    can stop with an error: line 141, not proved: the result of '*' fits into int64
+    can stop with an error: line 162, not proved: the result of '*' fits into int64
 Shop.first
     changes nothing
     counts texts or arrays of this
     result refers to this
-    can stop with an error: line 157, not proved: there is such an element
+    can stop with an error: line 178, not proved: there is such an element
 Shop.again
     changes nothing
     counts texts or arrays of this
     result refers to this
-    can stop with an error: line 157, not proved: there is such an element
+    can stop with an error: line 178, not proved: there is such an element
 Shop.last
     changes nothing
     counts texts or arrays of this
@@ -62,7 +74,7 @@ Shop.choose
     counts texts or arrays of this
     result refers to nothing else
     allocates memory
-    can stop with an error: line 177, not proved: there is such an element
+    can stop with an error: line 198, not proved: there is such an element
 Shop.names
     changes nothing
     counts texts or arrays of this
@@ -80,24 +92,24 @@ Shop.lengthOf
 Shop.through
     changes nothing
     counts texts or arrays of this
-    can stop with an error: line 216, not proved: there is such an element
+    can stop with an error: line 237, not proved: there is such an element
 Shop.firstOf
     changes nothing
     counts texts or arrays of elements
     result refers to elements
-    can stop with an error: line 216, not proved: there is such an element
+    can stop with an error: line 237, not proved: there is such an element
 Shop.parted
     changes nothing
     counts texts or arrays of this
     allocates memory
-    can stop with an error: line 222, not proved: there are such elements
+    can stop with an error: line 243, not proved: there are such elements
 Shop.numbersOnly
     changes nothing
     allocates memory
-    can stop with an error: line 238, not proved: the result of '+' fits into int64
+    can stop with an error: line 259, not proved: the result of '+' fits into int64
 Shop.step
     changes steps
-    can stop with an error: line 238, not proved: the result of '+' fits into int64
+    can stop with an error: line 259, not proved: the result of '+' fits into int64
 Shop.fail
     changes nothing
     can throw NoItemException, after changing nothing
@@ -135,7 +147,7 @@ Main.main
     allocates memory
     prints
     may run forever
-    can stop with an error: line 52, not proved: the result of '+' fits into int64
+    can stop with an error: line 73, not proved: the result of '+' fits into int64
 Elements<Item>.hasNext
     changes nothing
     is known in its module to be: return this.index < this.values.length

@@ -537,6 +537,10 @@ namespace levain
             void
             countInside (const Node* value)
             {
+                if (!holdsPointers (value->type) && !holdsReferences (value->type))
+                {
+                    return; // a number has no counter
+                }
                 Symbols more = originsOfPlace (value);
                 counted.insert (more.begin (), more.end ());
             }
