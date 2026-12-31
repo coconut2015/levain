@@ -14,6 +14,7 @@ all of its files. It is made for AI, which has to know what a change touches, an
    levain query switches Kind                what each 'switch' over an enum does with its values
    levain query inherits                     each class that inherits from another one
    levain query unproved                     each check that is not proved
+   levain query catches                      each 'catch' that hides an error or an exception
 
 A name is a full one such as ``bank:transfer/Limits.half``, or the end of one. If several things have this
 end, the answer lists them.
@@ -46,6 +47,26 @@ end, the answer lists them.
 
 If the source has mistakes, they are listed, and then comes the answer from before them. The exit code is
 ``1`` then.
+
+What a catch hides
+------------------
+
+A ``catch`` for all is right where a service handles one request, and wrong where somebody only wants to be done. ``levain
+query catches`` lists the places that a reviewer should look at:
+
+.. code-block:: text
+
+   > levain query catches
+   src/Main.lev:21: bank:Main.wide catches bank:BankException, and so
+       bank:FrozenException, which comes from 'bank:Account.take'
+       bank:PoorException, which comes from 'bank:Account.take'
+   src/Main.lev:86: bank:Main.errors catches system:Error and does not use it
+
+- **An error that nobody uses**, not even with ``error.printTrace ()``. There was a mistake in the program, and nobody
+  will know.
+- **Exceptions that the ``catch`` does not name**, since they only inherit from its class. A new one lands there too.
+
+It leaves out a ``catch`` for exceptions that only does something and then throws the same one again.
 
 New values of an enum
 ---------------------

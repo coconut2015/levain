@@ -504,6 +504,10 @@ namespace levain
                         {
                             continue; // it never runs
                         }
+                        if (!m_isNow)
+                        {
+                            m_program.caught[child] = caught;
+                        }
                         if (child->symbol != nullptr)
                         {
                             (m_isNow ? child->symbol->exceptionsNow : child->symbol->exceptions) =

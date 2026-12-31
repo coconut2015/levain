@@ -364,8 +364,7 @@ static void handle (const Request request)
 - The message stays as it is. The trace is written apart from it, and tests do not compare it.
 
 **What a `catch` hides from the logs is a question for people.** An error that is caught prints nothing by itself, since
-the program has taken care of it. `levain query exceptions` marks each `catch` for errors that does not hand its error
-to anybody.
+the program has taken care of it. `levain query catches` lists each `catch` for errors that does not use its error.
 
 ### Logging
 
@@ -446,8 +445,8 @@ An entry is a set of exact classes, and that gives the rest:
 With exact names, the compiler points at each place that does not know a new exception yet. A `catch (const Exception
 exception)` hides that. It is right where a service handles one request, and wrong where somebody only wants to be done.
 
-So it stays visible: `levain query exceptions` marks each `catch` that gets exceptions which it does not name. In a review,
-these are the places to look at.
+So it stays visible: `levain query catches` lists each `catch` that gets exceptions which it does not name, unless it
+always throws them again. In a review, these are the places to look at.
 
 ## Left out
 
