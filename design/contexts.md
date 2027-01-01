@@ -173,7 +173,7 @@ A variable outside of the context can have a link, as `ada` above, and so can an
 - **The context has to outlive them.** So they are declared after it, and until their block ends, nobody can replace it, hand it over, or send it to another task. Otherwise a counter would change in memory that is gone, or that another
   task is using. Only `return shop` is fine, since they end right then and in the same task.
 - **No field of an object outside can have one**, and neither can another context, a message or a singleton. Who wants to find a customer again later keeps the name or the number, and looks it up.
-- It is the same in a `lock` block: no link gets out of it.
+- It is the same in a `synchronized` block: no link gets out of it.
 - While a task has the context for changes, all others also leave their links to it alone. For now, there can be no variable with one at the `start`, which is stricter.
 - **Tasks that only read, several at a time, cannot keep a link**, also not in a variable, since that counts. They can use one where it is, as in `shop.get (shop.getContent ().sorted[i])`, and go through an array of them. So several tasks at once cannot
   walk through a graph with a list of what is still to visit. A single one can, if the context is lent for changes.
@@ -227,7 +227,7 @@ links stay right. So this is a second way out of an `@context` block, next to `c
 |---|---|---|
 | Who can use it | one task at a time. It can move to another one | several tasks |
 | Getting memory, and counting | without locks, so it is fast | the same, while a task has the lock |
-| Reaching what is in it | directly | only in a `lock` block |
+| Reaching what is in it | directly | only in a `synchronized` block |
 
 `ReadWriteContext` and `PublishedContext` are of this kind too, for many readers. Nobody can take the wrong kind by mistake: a task that changes a `Context` keeps all others away from it, and the compiler checks that.
 
@@ -254,16 +254,16 @@ const SharedContext<Shop> shared = SharedContext.from (shop)
 ```
 
 ```
-lock (Context<Shop> shop in shared)
+synchronized (Context<Shop> shop in shared)
 {
     const Link<Customer> ada = shop.getContent ().byName.get (name)
     shop.getMutable (ada).addPoints (10)
 }
 ```
 
-- `lock (Shop content in shared)` is for the usual case, a content without links.
+- `synchronized (Shop content in shared)` is for the usual case, a content without links.
 - **The block of a writer is an `@context` for what it has locked.** So `put` works in it, and memory is taken and freed only by the one who has the lock. What goes in or out follows section 2.
-- **With two objects in one `lock`, the current context stays that of the task**, since there can only be one. A change of numbers and an assignment with `copy` work as always. For a function that makes memory, the block says which one is meant:
+- **With two objects in one `synchronized` block, the current context stays that of the task**, since there can only be one. A change of numbers and an assignment with `copy` work as always. For a function that makes memory, the block says which one is meant:
   `@context (from)` around it, for a `Context<Shop> from`.
 - A reader has its own current context, gets a `const` object, and puts nothing into it. So a `copy` to there is an error.
 
@@ -318,7 +318,7 @@ Before step 2, it was measured how much memory a small context takes (section 8)
 2. **Nothing crosses the border of a `Context` without a `copy`** (section 2), until a real program shows that it gets in the way. So some texts are copied that would stay long enough.
 3. **Links count** (section 4). An object is freed with the last link to it, and a link only leads to an object of its own context. Using one with another context is an error.
 4. **There is no `remove`, and no `WeakLink`.** Circles stay until somebody cuts them or the context goes.
-5. **`SharedContext` and messages are built from `Context`**, and `lock (Context<Shop> shop in shared)` gives the links too (section 6). The block of a writer makes its memory there.
+5. **`SharedContext` and messages are built from `Context`**, and `synchronized (Context<Shop> shop in shared)` gives the links too (section 6). The block of a writer makes its memory there.
 6. **No type for memory that several tasks use without a lock for the data** (section 6). The global context stays the only one, and programs do not see it.
 7. **No copy of a whole context at first** (section 5). A `PublishedContext` copies what it has, so it cannot have links until then.
 8. **`Context` is built before `SharedContext`** (Steps).

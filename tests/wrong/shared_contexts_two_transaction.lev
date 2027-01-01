@@ -1,6 +1,6 @@
 import system:SharedContext
 
-/// A 'transaction' cannot change any of the objects that a 'lock' takes.
+/// A 'transaction' cannot change any of the objects that a 'synchronized' block takes.
 class Box
 {
     int64 count
@@ -21,11 +21,11 @@ class Main
         transaction (reading)
         {
             int64 found = 1
-            lock (const Box one in first, const Box two in second)
+            synchronized (const Box one in first, const Box two in second)
             {
                 found = one.count > 1 ? one.count : two.count
             }
-            lock (const Box one in first, Box two in second)
+            synchronized (const Box one in first, Box two in second)
             {
                 two.count = one.count
             }

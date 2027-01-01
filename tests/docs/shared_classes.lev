@@ -15,7 +15,7 @@ class Statistics
 
     void countRequest (const bool isFine) const
     {
-        lock (Counts counts in this.counts)
+        synchronized (Counts counts in this.counts)
         {
             counts.requests = int64.saturatingAdd (counts.requests, 1)
             counts.errors = int64.saturatingAdd (counts.errors, isFine ? 0 : 1)
@@ -41,7 +41,7 @@ class Main
                 start Main.serve (statistics, i)
             }
         }
-        lock (const Counts counts in statistics.counts)
+        synchronized (const Counts counts in statistics.counts)
         {
             print (statistics.name, counts.requests, counts.errors)
         }

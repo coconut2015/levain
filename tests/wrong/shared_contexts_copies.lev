@@ -18,7 +18,7 @@ class Main
 {
     static void setOwner (const SharedContext<Account> shared, const String owner)
     {
-        lock (Account account in shared)
+        synchronized (Account account in shared)
         {
             account.owner = owner
         }
@@ -30,13 +30,13 @@ class Main
         Main.setOwner (shared, "alan")
         Link<Node>[] nodes = []
         Link<Node>? first = null
-        lock (Context<Account> context in shared)
+        synchronized (Context<Account> context in shared)
         {
             const Link<Node> node = context.add (Node (1))
             context.getMutableContent ().nodes.append (node)
             first = node
         }
-        lock (const Account account in shared)
+        synchronized (const Account account in shared)
         {
             nodes.append (account.nodes[0])
         }

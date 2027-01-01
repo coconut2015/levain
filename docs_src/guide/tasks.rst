@@ -81,7 +81,7 @@ An object with a ``Context`` in a field can be lent too, if the task only makes 
 An object that several tasks change
 -----------------------------------
 
-A ``SharedContext`` has an object and a lock. Only a ``lock`` block reaches the object, and only one task at a time is in such a block:
+A ``SharedContext`` has an object and a lock. Only a ``synchronized`` block reaches the object, and only one task at a time is in such a block:
 
 .. literalinclude:: ../../tests/docs/shared_contexts.lev
    :start-after: // [lock]
@@ -91,19 +91,19 @@ A ``SharedContext`` has an object and a lock. Only a ``lock`` block reaches the 
 - **Nobody can forget the lock**, since there is no other way to the object.
 - ``const`` **in front of the type means that the block only reads.** For now, the others wait all the same.
 - **Nothing gets in or out without a** ``copy``, as for each ``Context``. What the block makes is in the memory of the ``SharedContext``.
-- ``lock (Context<Account> context in shared)`` gives the whole ``Context``, for objects with a ``Link``.
+- ``synchronized (Context<Account> context in shared)`` gives the whole ``Context``, for objects with a ``Link``.
 - **A** ``SharedContext`` **is always** ``const``, although what is in it changes. So several tasks can have it, and a ``const`` object can have one
   in a field. A function that changes what it locks is called on a line of its own.
-- Between two ``lock`` blocks, others can change the object. So the prover forgets what it knew, and no contract can use a function with a ``lock``.
+- Between two ``synchronized`` blocks, others can change the object. So the prover forgets what it knew, and no contract can use a function with a ``synchronized`` block.
 - A :doc:`transaction <transactions>` can read one and not change it, since nobody would undo that.
 
-**Nothing can wait in a** ``lock`` **block**: no ``get ()``, no ``tasks``, no other ``lock``, and no function that could do that. So locks are short, and no two tasks can
+**Nothing can wait in a** ``synchronized`` **block**: no ``get ()``, no ``tasks``, no other ``synchronized`` block, and no function that could do that. So locks are short, and no two tasks can
 wait for each other. ``levain facts`` shows which functions can wait, and for what. A ``virtual`` function or one of an interface counts as one that can
 wait, unless it says ``never waits``. The first call of a singleton can wait too, since another task may be making it. So it comes before the block:
 ``const Settings settings = Settings.getInstance ()``.
 
-**An error in a block that can change the object leaves it broken.** Each later ``lock`` is an error then, since nobody knows how far the change came.
-An exception leaves it as it is, with its invariants checked. So a function with a ``lock`` cannot promise :ref:`never errors <never-errors>` yet.
+**An error in a block that can change the object leaves it broken.** Each later ``synchronized`` block is an error then, since nobody knows how far the change came.
+An exception leaves it as it is, with its invariants checked. So a function with a ``synchronized`` block cannot promise :ref:`never errors <never-errors>` yet.
 
 Waiting for something
 ~~~~~~~~~~~~~~~~~~~~~
@@ -127,7 +127,7 @@ With ``when``, the block only starts when a condition holds:
 Two objects at once
 ~~~~~~~~~~~~~~~~~~~
 
-Who needs two objects takes both with one ``lock``. More than two work too:
+Who needs two objects takes both with one ``synchronized`` block. More than two work too:
 
 .. literalinclude:: ../../tests/docs/shared_contexts.lev
    :start-after: // [two]
@@ -152,7 +152,7 @@ One task can prepare a :doc:`Context <memory>`, without any lock, and then share
    :dedent: 8
 
 Nothing is copied, however much is in it, and links in it still work. The name ``shop`` is gone after that, and nobody else may still have a part of
-it, so only a ``lock`` reaches it from then on. A limit of the ``Context`` stays. The other direction does not exist, since others can still have ``shared``.
+it, so only a ``synchronized`` block reaches it from then on. A limit of the ``Context`` stays. The other direction does not exist, since others can still have ``shared``.
 
 Something that all tasks can reach
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -161,7 +161,7 @@ A :doc:`singleton <memory>` with a ``SharedContext`` is the way to something tha
 
 .. code-block:: levain
 
-   lock (Statistics all in Shared.getInstance ().statistics)
+   synchronized (Statistics all in Shared.getInstance ().statistics)
    {
        all.countRequest ()
    }
@@ -169,7 +169,7 @@ A :doc:`singleton <memory>` with a ``SharedContext`` is the way to something tha
 Many readers
 ~~~~~~~~~~~~
 
-In a ``SharedContext``, only one task at a time reads the object. That is right for short blocks. If many tasks read for long, take a ``ReadWriteContext``, with the same ``lock``:
+In a ``SharedContext``, only one task at a time reads the object. That is right for short blocks. If many tasks read for long, take a ``ReadWriteContext``, with the same ``synchronized`` block:
 
 .. literalinclude:: ../../tests/docs/read_write_contexts.lev
    :start-after: // [read]
@@ -268,7 +268,7 @@ Each worker has a loop over the queue. It waits while the queue is empty, and en
   their ``tasks`` block.
 - **A task can be stopped** while it waits in ``send``, ``receive`` or a loop. Its message is freed then, or stays in the queue for others.
 - A ``MessageQueue`` is always ``const``, as a ``SharedContext`` is, and has one name.
-- As with a ``SharedContext``, no contract can speak of what is in a queue, a :doc:`transaction <transactions>` cannot use one, and nothing in a ``lock``
+- As with a ``SharedContext``, no contract can speak of what is in a queue, a :doc:`transaction <transactions>` cannot use one, and nothing in a ``synchronized``
   block can wait for one.
 - If nobody sends any more and nobody calls ``finish ()``, the receivers wait forever, or until they are stopped.
 
@@ -344,10 +344,10 @@ The line after the loop runs when all rounds are done. Nothing that one round do
 - **A round changes its own element and nothing else from outside.** It can read what is around the loop, but not the other elements. So a sum is not a loop of this kind.
 - It can change numbers in its element, but not its texts and arrays, since their memory belongs to all. What a round makes for itself is gone at its end.
 - It cannot ``break`` or ``return``, and the loop has no ``invariant``, since the rounds have no order. ``continue`` works.
-- It cannot wait for something, so there is no ``lock``, no ``tasks`` block and no other ``@parallel`` loop in it, also not in what it calls. It cannot ``start`` a task
+- It cannot wait for something, so there is no ``synchronized`` block, no ``tasks`` block and no other ``@parallel`` loop in it, also not in what it calls. It cannot ``start`` a task
   in a block around the loop either.
 
-The loop itself waits for its rounds. So it cannot be in a ``lock`` block, or in a function that ``never waits``.
+The loop itself waits for its rounds. So it cannot be in a ``synchronized`` block, or in a function that ``never waits``.
 
 The array is divided into at most 16 parts, and the same parts on each computer. **Each part goes on until its first exception**, and the other parts are
 not stopped by it. Of several exceptions, the one of the first part comes out of the loop. So the exception and the array after it are always the same. An

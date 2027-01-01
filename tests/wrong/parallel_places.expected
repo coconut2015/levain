@@ -1,5 +1,5 @@
 parallel_places.lev:41:40: error: another task can be making 'Counter' now, and no round of a '@parallel' loop waits for something; give it a name before the block
 parallel_places.lev:53:18: error: 'Main.fill' can wait, and no round of a '@parallel' loop waits for something
 parallel_places.lev:80:17: error: the rounds of a '@parallel' loop run at the same time, so none can start a task in the block around the loop
-parallel_places.lev:90:21: error: 'Numbers.clear' can wait, and nothing can wait in a 'lock' block
+parallel_places.lev:90:21: error: 'Numbers.clear' can wait, and nothing can wait in a 'synchronized' block
 parallel_places.lev:98:21: error: this can wait, and 'Main.clearNow' says 'never waits'

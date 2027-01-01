@@ -217,16 +217,18 @@ namespace levain
     /** The name of a context that a 'send' of a MessageQueue<T> hands over, or nothing. */
     const Node* getSent (const Node* call);
 
-    /** Whether this is a SharedContext<T> or a ReadWriteContext<T>. Only a 'lock' looks into it. */
+    /** Whether this is a SharedContext<T> or a ReadWriteContext<T>. Only a 'synchronized' block
+     * looks into it. */
     bool isSharedType (const Type* type);
 
     /** Whether this is a ReadWriteContext<T>, which several tasks can read at the same time. */
     bool isReadWriteType (const Type* type);
 
-    /** What a 'lock' block declares for each context that it has locked. Others have none. */
+    /** What a 'synchronized' block declares for each context that it has locked. Others have none.
+     */
     std::vector<const Node*> getLocks (const Node* block);
 
-    /** Whether a 'lock' block can change something that it has locked. */
+    /** Whether a 'synchronized' block can change something that it has locked. */
     bool changesLocked (const Node* block);
 
     /**
@@ -238,7 +240,7 @@ namespace levain
 
     /**
      * Whether a value has a Context<T> of its own, or is one. So it has one owner. Can leave out
-     * those that only a 'lock' reaches.
+     * those that only a 'synchronized' block reaches.
      */
     bool holdsContext (const Type* type, bool countsShared = true);
 

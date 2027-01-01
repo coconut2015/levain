@@ -148,7 +148,7 @@ More details:
   Whoever gets an object from one of these can hand it out broken, as from a singleton. They are added with the steps
   that bring them.
 - **Who gets a lock checks first that the object is whole**, before `when` and before anything relies on the invariants.
-  That goes for readers and for writers. If it is broken, that is an error at the `lock`, and a possible one for `never
+  That goes for readers and for writers. If it is broken, that is an error at the `synchronized` block, and a possible one for `never
   errors`.
 
 ### Releasing a broken object

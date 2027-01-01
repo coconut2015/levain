@@ -39,7 +39,7 @@ for contract in ('REQUIRES', 'ENSURES', 'INVARIANT', 'THROWS', 'ONLY', 'NEVER', 
     KINDS[contract] = Keyword.Declaration
 
 # words that are names everywhere else, with what has to come after them
-PLACES = {'tasks': '\n{', 'wait': '\n{', 'start': ' Main.run ()', 'lock': ' (Account account in shared)'}
+PLACES = {'tasks': '\n{', 'wait': '\n{', 'start': ' Main.run ()'}
 
 
 def find_words():
@@ -87,8 +87,8 @@ EXAMPLES = {
     'wait = 1': [],
     'within = tasks + within': [],
     'print  (x)': [],
-    'lock (Account account in shared)\n    when account.balance > 0\n{': [Keyword, Name.Class, Keyword, Keyword],
-    'lock (Account account in shared) // for a while\n    when (when > 0)\n{': [Keyword, Name.Class, Keyword, Keyword],
+    'synchronized (Account account in shared)\n    when account.balance > 0\n{': [Keyword, Name.Class, Keyword, Keyword],
+    'synchronized (Account account in shared) // for a while\n    when (when > 0)\n{': [Keyword, Name.Class, Keyword, Keyword],
     'lock = 1\n    when = 2': [],
     'lock = 1\n    when -= 2': [],
 }

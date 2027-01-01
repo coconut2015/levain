@@ -30,7 +30,7 @@ class Main
     {
         for (int64 i = 0; i < 2; ++i)
         {
-            lock (Account account in shared)
+            synchronized (Account account in shared)
             {
                 account.deposit (10)
             }
@@ -39,7 +39,7 @@ class Main
 
     static const String getOwner (const SharedContext<Account> shared)
     {
-        lock (const Account account in shared)
+        synchronized (const Account account in shared)
         {
             return copy (account.owner)
         }
@@ -61,7 +61,7 @@ class Main
     static void transfer (const SharedContext<Account> first, const SharedContext<Account> second, const int64 amount)
         requires amount >= 0
     {
-        lock (Account from in first, Account to in second)
+        synchronized (Account from in first, Account to in second)
             when from.balance >= amount
         {
             from.withdraw (amount)
@@ -74,7 +74,7 @@ class Main
     static void withdraw (const SharedContext<Account> shared, const int64 amount)
         requires amount >= 0
     {
-        lock (Account account in shared)
+        synchronized (Account account in shared)
             when account.balance >= amount
         {
             account.withdraw (amount)
@@ -98,14 +98,14 @@ class Main
         Main.useBoth ()
         Main.spend ()
         const SharedContext<Account> shared = SharedContext<Account> (Account (owner: "alan", balance: 1))
-        lock (Account account in shared)
+        synchronized (Account account in shared)
         {
             account.owner = "nobody"
         }
         print (Main.getOwner (shared))
         const SharedContext<Account> other = SharedContext<Account> (Account (owner: "grace", balance: 0))
         Main.transfer (first: shared, second: other, amount: 1)
-        lock (const Account account in other)
+        synchronized (const Account account in other)
         {
             print (account.balance)
         }

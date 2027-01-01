@@ -25,7 +25,7 @@ class Journal
 
     static const Journal& getInstance ()
     {
-        lock (Counter counter in Hub.getInstance ().counter)
+        synchronized (Counter counter in Hub.getInstance ().counter)
         {
             counter.value = 1
         }

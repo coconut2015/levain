@@ -107,8 +107,8 @@ namespace levain
             }
 
             /**
-             * Checks 'never waits'. It promises all that a 'lock' block needs, so each function
-             * with it can be called there.
+             * Checks 'never waits'. It promises all that a 'synchronized' block needs, so each
+             * function with it can be called there.
              */
             void
             checkLimit (const Symbol* function)
@@ -161,7 +161,7 @@ namespace levain
         private:
             Program& m_program;
             std::vector<const Node*> m_contexts; // of each '@context (shop)' around this
-            std::string m_noWait = ", and nothing can wait in a 'lock' block";
+            std::string m_noWait = ", and nothing can wait in a 'synchronized' block";
             std::vector<const Symbol*> m_variables; // which are there now and can have links
 
             const Symbol* m_function = nullptr;
@@ -169,8 +169,8 @@ namespace levain
             const Symbol* m_limited = nullptr; // the function whose 'never waits' is checked
 
             /**
-             * Nothing waits in a 'lock' block, so locks are short, and no two tasks wait for what
-             * the other one has. Reports the innermost places that could.
+             * Nothing waits in a 'synchronized' block, so locks are short, and no two tasks wait
+             * for what the other one has. Reports the innermost places that could.
              */
             bool
             requireNoWait (const Node* node)

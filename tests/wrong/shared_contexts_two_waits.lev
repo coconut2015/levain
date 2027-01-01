@@ -15,7 +15,7 @@ class Main
 
     static const int64 getCount (const SharedContext<Box> shared)
     {
-        lock (const Box box in shared)
+        synchronized (const Box box in shared)
         {
             return box.count
         }
@@ -26,11 +26,11 @@ class Main
         const SharedContext<Box> first = Main.make ()
         const SharedContext<Box> second = Main.make ()
         const SharedContext<Box> third = Main.make ()
-        lock (const Box one in first, Box two in second)
+        synchronized (const Box one in first, Box two in second)
         {
             two.count = one.count
             two.count = Main.getCount (third)
-            lock (const Box three in third)
+            synchronized (const Box three in third)
             {
                 two.count = three.count
             }

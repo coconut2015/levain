@@ -17,7 +17,7 @@ class Main
 {
     static void pay (const SharedContext<Account> shared, const Statistics statistics)
     {
-        lock (Account account in shared)
+        synchronized (Account account in shared)
         {
             account.balance += 1
             statistics.requests.add (1)

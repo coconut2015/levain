@@ -422,7 +422,8 @@ namespace levain
                 return isNew;
             }
 
-            /** What a function looks into with a 'lock', also through what it calls. */
+            /** What a function looks into with a 'synchronized' block, also through what it calls.
+             */
             static bool
             addLocks (Symbol* function, const Node* node)
             {

@@ -2,7 +2,7 @@ import system:Context
 import system:Error
 import system:SharedContext
 
-/// A 'lock' takes several objects at once, in the same order for each task, so none waits forever.
+/// A 'synchronized' block takes several objects at once, in the same order for each task, so none waits forever.
 class Account
 {
     String owner
@@ -55,7 +55,7 @@ class Main
     {
         for (int64 i = 0; i < count; ++i)
         {
-            lock (Account from in first, Account to in second)
+            synchronized (Account from in first, Account to in second)
                 when from.balance >= 3
             {
                 from.transferTo (&to, 3)
@@ -67,7 +67,7 @@ class Main
 
     static void noteBoth (const SharedContext<Account> first, const SharedContext<Account> second)
     {
-        lock (Context<Account> from in first, Context<Account> to in second)
+        synchronized (Context<Account> from in first, Context<Account> to in second)
         {
             @context (from)
             {
@@ -82,7 +82,7 @@ class Main
 
     static const int64 sum (const SharedContext<Account> first, const SharedContext<Account> second)
     {
-        lock (const Account one in first, const Account two in second)
+        synchronized (const Account one in first, const Account two in second)
         {
             return int64.saturatingAdd (one.balance, two.balance)
         }
@@ -93,7 +93,7 @@ class Main
     {
         try
         {
-            lock (Account from in first, const Account to in second)
+            synchronized (Account from in first, const Account to in second)
             {
                 from.note ("half")
                 check (to.balance < 0)
@@ -105,7 +105,7 @@ class Main
         }
         try
         {
-            lock (const Account to in second, const Account from in first)
+            synchronized (const Account to in second, const Account from in first)
             {
                 print (from.balance, to.balance)
             }
@@ -114,7 +114,7 @@ class Main
         {
             print (error.getName ())
         }
-        lock (const Account to in second)
+        synchronized (const Account to in second)
         {
             print (to.balance)
         }
@@ -136,7 +136,7 @@ class Main
     {
         try
         {
-            lock (Account from in first, Account to in second)
+            synchronized (Account from in first, Account to in second)
             {
                 from.deposit (1)
                 to.deposit (1)
@@ -153,7 +153,7 @@ class Main
     {
         for (int64 i = 1; i <= balance; ++i)
         {
-            lock (const Account account in shared)
+            synchronized (const Account account in shared)
                 when account.balance >= i
             {
                 check (account.balance >= i)
@@ -165,7 +165,7 @@ class Main
     {
         for (int64 i = 0; i < count; ++i)
         {
-            lock (Account account in shared)
+            synchronized (Account account in shared)
             {
                 account.deposit (1)
             }
@@ -176,7 +176,7 @@ class Main
     {
         for (int64 i = 0; i < 100; ++i)
         {
-            lock (Account one in first, const Account two in second, Account three in third)
+            synchronized (Account one in first, const Account two in second, Account three in third)
                 when one.balance >= 0 and two.balance >= 0
             {
                 one.deposit (1)
@@ -197,7 +197,7 @@ class Main
             start Main.noteBoth (first: ada, second: alan)
             print (Main.sum (first: ada, second: alan))
         }
-        lock (const Account one in ada, const Account two in alan)
+        synchronized (const Account one in ada, const Account two in alan)
         {
             print (one.balance, two.balance, one.log.length, two.log.length)
         }
@@ -217,7 +217,7 @@ class Main
             start Main.turn (first: grace, second: ada, third: alan)
             start Main.turn (first: alan, second: grace, third: ada)
         }
-        lock (const Account one in ada, const Account two in alan, const Account three in grace)
+        synchronized (const Account one in ada, const Account two in alan, const Account three in grace)
         {
             print (one.balance, two.balance, three.balance)
         }
@@ -231,7 +231,7 @@ class Main
         }
         Main.fail (first: ada, second: alan)
         const Bank bank = Bank (first: Main.open (owner: "b", balance: 5), second: Main.open (owner: "c", balance: 6))
-        lock (Account one in bank.first, Account two in bank.second)
+        synchronized (Account one in bank.first, Account two in bank.second)
         {
             one.deposit (two.balance)
             two.deposit (one.balance)

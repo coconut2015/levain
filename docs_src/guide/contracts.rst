@@ -28,7 +28,7 @@ and the body.
    * - ``never allocates``
      - The function, and what it calls, allocates no memory.
    * - ``never waits``
-     - The function, and what it calls, never waits for a task or a lock. So it can be called in a ``lock`` block, also if
+     - The function, and what it calls, never waits for a task or a lock. So it can be called in a ``synchronized`` block, also if
        others can replace it; see :doc:`tasks`.
    * - ``never errors``
      - No check in the function, or in what it calls, can fail, if the caller keeps what it

@@ -207,7 +207,7 @@ class Main
     {
         tasks within limit
         {
-            lock (Box box in shared)
+            synchronized (Box box in shared)
                 when box.count > 0
             {
                 box.count -= 1

@@ -25,16 +25,16 @@ class Main
     {
         const SharedContext<Box> first = Main.make ()
         const SharedContext<Box> second = Main.make ()
-        lock (Box one in first, const Box two in second)
+        synchronized (Box one in first, const Box two in second)
         {
             one.owner = two.owner
         }
-        lock (Box one in first, Box two in second)
+        synchronized (Box one in first, Box two in second)
         {
             one.count = 1
             two.fill ()
         }
-        lock (Context<Box> one in first, Context<Box> two in second)
+        synchronized (Context<Box> one in first, Context<Box> two in second)
         {
             @context (one)
             {

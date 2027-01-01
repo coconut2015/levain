@@ -450,14 +450,14 @@ So the methods below are those that 3.0 has. Newer ones can follow, since all re
 - A message is a text that the caller builds. A lambda that is only run if the level is on saves that: `LOG.debugLazy (() => Main.describe (order))`. It has a name of its own, since no two functions have one name.
 - Each line has the time, the level, the class and the task.
 - **Decided: by default, a line is written at once, by the one who logs, as `print` does.** So the last lines before a crash are there, and they are the ones that matter. It follows the rules of `print`: it is no place where a task stops, and it can
-  stand in a `lock` block. This answers what [exceptions.md](exceptions.md) has left open. A slow disk makes the program slower.
+  stand in a `synchronized` block. This answers what [exceptions.md](exceptions.md) has left open. A slow disk makes the program slower.
 - **Several tasks can log at once, without a lock.** The level of a logger is an `Atomic`, so it can change while the program runs. A line goes to the file in one piece, which is opened for adding at the end, so lines never mix. Other settings are
   only read when the program starts.
 - A destination that a program writes itself has `never waits` in its interface. So it cannot use a file or the network directly, and hands lines to a task of the program. `Log` itself writes through an `@unsafe` function that promises `never waits`, as `print` does.
 - **Decided: writing in the background is a setting**, for all loggers or only some, as in log4j. A program that logs a lot turns it on, and no code that logs changes.
   - A thread of the runtime writes the lines, as another one looks up names (section 5). It is no task, since a task belongs to a `tasks` block, and then the program would have to start it. Finished lines go to it in a queue of a fixed size, outside of all contexts. At a normal end of the program, all that is in the queue is written first. After a crash, those lines are lost.
   - **`warn` and `error` are still written at once.** So such a line can come before older ones that are in the queue, and its time tells.
-  - **If the queue is full, `info` and below are dropped**, and a line says how many. Log4j waits by default, but whoever logs can be in a `lock` block, where nothing waits.
+  - **If the queue is full, `info` and below are dropped**, and a line says how many. Log4j waits by default, but whoever logs can be in a `synchronized` block, where nothing waits.
   - The first version of `Log` only writes at once.
 - Logs are for a file or the error output. Sending them over the network is the job of another program.
 

@@ -61,7 +61,7 @@ class Main
     {
         for (int64 i = 0; i < count; ++i)
         {
-            lock (Context<Shop> shop in shared)
+            synchronized (Context<Shop> shop in shared)
             {
                 const Link<Customer> first = shop.getContent ().customers[0]
                 const Link<Customer> added = shop.add (Customer (name: String.concat ("n", "m"), points: i))
@@ -75,7 +75,7 @@ class Main
 
     static void show (const SharedContext<Shop> shared)
     {
-        lock (const Context<Shop> shop in shared)
+        synchronized (const Context<Shop> shop in shared)
         {
             const Link<Customer> first = shop.getContent ().customers[0]
             print (shop.getContent ().title, shop.getContent ().customers.length, shop.get (first).name, shop.get (first).points)
@@ -116,12 +116,12 @@ class Main
 
         const Label label = Label ("label")
         const Sharing<Label> sharing = Sharing<Label>.open (title: "template", other: label)
-        lock (const Label found in sharing.shared)
+        synchronized (const Label found in sharing.shared)
         {
             print (found.text)
         }
         const SharedContext<Label> last = Main.share (Label ("of a function"))
-        lock (const Label found in last)
+        synchronized (const Label found in last)
         {
             print (found.text)
         }

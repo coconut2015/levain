@@ -101,7 +101,8 @@ namespace levain
     Diagnostic
     diagnose (const Node* node, std::string message)
     {
-        // a 'lock' has a variable that nobody wrote, for the context of what somebody named
+        // a 'synchronized' block has a variable that nobody wrote, for the context of what somebody
+        // named
         static const std::string HIDDEN = "'locked_";
         for (std::size_t at = message.find (HIDDEN); at != std::string::npos;
              at = message.find (HIDDEN))
@@ -2234,7 +2235,8 @@ namespace levain
             {
                 return true;
             }
-            // only a 'lock' reaches those in a SharedContext, and has the context itself
+            // only a 'synchronized' block reaches those in a SharedContext, and has the context
+            // itself
             if (next->is (TypeKind::Class) && !isSharedType (next))
             {
                 for (const Symbol* field : next->symbol->fields)

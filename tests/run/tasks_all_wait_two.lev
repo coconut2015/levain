@@ -10,7 +10,7 @@ class Main
 {
     static void both (const SharedContext<Box> first, const SharedContext<Box> second)
     {
-        lock (Box one in first,
+        synchronized (Box one in first,
               Box two in second)
             when one.count + two.count > 5
         {

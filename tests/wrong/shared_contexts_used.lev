@@ -27,7 +27,7 @@ class Main
     static Bank hand ()
     {
         const SharedContext<Account> shared = Main.open ()
-        lock (const Account account in shared)
+        synchronized (const Account account in shared)
         {
             print (account.balance)
             return Bank (shared: shared, rounds: 0)
@@ -37,13 +37,13 @@ class Main
     static void main ()
     {
         Bank bank = Main.hand ()
-        lock (Account account in bank.shared)
+        synchronized (Account account in bank.shared)
         {
             account.balance = 1
             bank.rounds += 1
             bank = Main.hand ()
         }
-        lock (const Account account in bank.shared)
+        synchronized (const Account account in bank.shared)
         {
             bank.renew ()
             print (account.balance)
@@ -51,7 +51,7 @@ class Main
         tasks
         {
             start bank.renew ()
-            lock (const Account account in bank.shared)
+            synchronized (const Account account in bank.shared)
             {
                 print (account.balance)
             }

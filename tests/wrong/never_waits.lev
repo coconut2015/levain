@@ -31,7 +31,7 @@ class Locking : Step
     @overrides
     const int64 getAmount (const SharedContext<Account> shared) const
     {
-        lock (const Account account in shared)
+        synchronized (const Account account in shared)
         {
             return account.balance
         }
@@ -66,7 +66,7 @@ class Main
 {
     static const int64 getBalance (const SharedContext<Account> shared)
     {
-        lock (const Account account in shared)
+        synchronized (const Account account in shared)
         {
             return account.balance
         }

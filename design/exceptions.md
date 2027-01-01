@@ -381,7 +381,7 @@ static void handle (const Request request)
   slower build can miss a deadline. Whoever cannot have that gives the logs a place of their own.
 - Both functions print. So they follow the rules for `print`, whatever the setting is: a function that only answers
   something cannot call them, and neither can a contract.
-- `printTrace ()` is no place where a task can stop, wherever it is called, and it can stand in a `lock` block. In both
+- `printTrace ()` is no place where a task can stop, wherever it is called, and it can stand in a `synchronized` block. In both
   it is like `print`, also if nobody reads the output and it takes long. It reads no file, since it writes
   only the build and the positions. The same is decided for
   all of `Log` in [library.md](library.md): by default it writes each line at once, and never to the network. Writing in the background is a setting.

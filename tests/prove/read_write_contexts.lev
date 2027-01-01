@@ -19,13 +19,13 @@ class Main
     static void look (const ReadWriteContext<Counter> shared)
     {
         int64 before = 0
-        lock (const Counter counter in shared)
+        synchronized (const Counter counter in shared)
             when counter.value < 50
         {
             before = counter.value
             check (counter.value < 50)
         }
-        lock (const Counter counter in shared)
+        synchronized (const Counter counter in shared)
         {
             check (counter.value == before)
         }
@@ -35,7 +35,7 @@ class Main
     {
         const ReadWriteContext<Counter> shared = ReadWriteContext<Counter> (Counter (1))
         Main.look (shared)
-        lock (Counter counter in shared)
+        synchronized (Counter counter in shared)
         {
             counter.add ()
         }

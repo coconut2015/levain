@@ -16,7 +16,7 @@ class Main
 {
     static const int64 getCount (const SharedContext<Box> shared)
     {
-        lock (const Box box in shared)
+        synchronized (const Box box in shared)
             when box.count >= 0
         {
             return box.count
@@ -27,12 +27,12 @@ class Main
     {
         const SharedContext<Box> shared = SharedContext<Box> (Box (0))
         const SharedContext<Box> other = SharedContext<Box> (Box (0))
-        lock (const Box box in shared)
+        synchronized (const Box box in shared)
             when box.isFull ()
         {
             print (box.count)
         }
-        lock (const Box box in shared)
+        synchronized (const Box box in shared)
             when box.count > Main.getCount (other)
         {
             print (box.count)

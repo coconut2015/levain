@@ -4,5 +4,5 @@ tasks_all_wait.lev:50: error: all tasks wait for each other, so none of them can
     tasks_all_wait.lev:15: the task that was started at tasks_all_wait.lev:46 waits for a message
     tasks_all_wait.lev:15: the task that was started at tasks_all_wait.lev:47 waits for a message
     tasks_all_wait.lev:34: the task that was started at tasks_all_wait.lev:48 waits for room in a queue
-    tasks_all_wait.lev:23: the task that was started at tasks_all_wait.lev:49 waits for a change of what a 'lock' looks at
+    tasks_all_wait.lev:23: the task that was started at tasks_all_wait.lev:49 waits for a change of what a 'synchronized' block looks at
 exit code 1

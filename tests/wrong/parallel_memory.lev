@@ -58,7 +58,7 @@ class Main
         @parallel
         for (Account& account in accounts)
         {
-            lock (const Bank bank in shared)
+            synchronized (const Bank bank in shared)
             {
                 account.balance = bank.total
             }

@@ -52,7 +52,7 @@ class Main
     /// Each waits in its block until all are there, so this only ends if they read at the same time.
     static void readTogether (const Shop shop, const int64 count)
     {
-        lock (const Table table in shop.table)
+        synchronized (const Table table in shop.table)
         {
             shop.readers.add (1)
             while (shop.readers.get () < count)
@@ -69,7 +69,7 @@ class Main
     {
         for (int64 i = 0; i < 200; ++i)
         {
-            lock (Table table in shop.table)
+            synchronized (Table table in shop.table)
             {
                 table.addOne ()
             }
@@ -82,7 +82,7 @@ class Main
         int64 wrong = 0
         for (int64 i = 0; i < 200; ++i)
         {
-            lock (const Table table in shop.table)
+            synchronized (const Table table in shop.table)
             {
                 const int64 first = table.values[0]
                 if (table.sum () != first * table.values.length)
@@ -97,7 +97,7 @@ class Main
     /// Several can wait for the same change, without changing anything.
     static const String waitFor (const Shop shop, const int64 least)
     {
-        lock (const Table table in shop.table)
+        synchronized (const Table table in shop.table)
             when table.values[0] >= least
         {
             return copy (table.title)
@@ -106,7 +106,7 @@ class Main
 
     static void rename (const Shop shop)
     {
-        lock (Table table in shop.table)
+        synchronized (Table table in shop.table)
         {
             table.title = String.concat (table.title, "!")
             table.values[0] = 1000
@@ -118,7 +118,7 @@ class Main
     {
         for (int64 i = 0; i < 100; ++i)
         {
-            lock (const Table from in first, Table to in second)
+            synchronized (const Table from in first, Table to in second)
             {
                 to.values[0] = from.values[0]
             }
@@ -146,7 +146,7 @@ class Main
             const int64 right = second.get ()
             print (left, right)
         }
-        lock (const Table table in shop.table)
+        synchronized (const Table table in shop.table)
         {
             print (table.sum ())
         }
@@ -166,12 +166,12 @@ class Main
             start Main.move (first: other, second: shop.table)
             start Main.move (first: shop.table, second: other)
         }
-        lock (const Table left in other, const Table right in shop.table)
+        synchronized (const Table left in other, const Table right in shop.table)
         {
             print (left.values[0] == right.values[0])
         }
         const Settings settings = Settings.getInstance ()
-        lock (const Context<Table> context in settings.table)
+        synchronized (const Context<Table> context in settings.table)
         {
             print (context.getContent ().title)
         }
