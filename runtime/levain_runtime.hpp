@@ -3928,8 +3928,8 @@ namespace lv
     }
 
     /**
-     * The outermost thing that has to end: the task if somebody asked for it, or a block in which a
-     * task has failed.
+     * What has to end: the task if somebody asked for it, or the outermost block in which a task has
+     * failed, or else the block whose time was over first.
      *
      * @param   awaited
      *          the task whose 'get ()' this is, which hands on its own error
@@ -3941,19 +3941,28 @@ namespace lv
         {
             return {true, nullptr};
         }
-        Target target;
+        Tasks* failed = nullptr;
+        Tasks* over = nullptr; // the one whose time was over first, whenever this is asked
         for (Tasks* next = block; next != nullptr; next = next->m_outer)
         {
+            if (next->m_protection != protection)
+            {
+                continue;
+            }
             const bool isOwn = awaited != nullptr && &awaited->getBlock () == next &&
                                awaited->hasEnded () && awaited->hasError ();
             const std::size_t own = isOwn ? 1 : 0; // others can have failed too
-            if (next->m_protection == protection &&
-                (next->m_failed.load (std::memory_order_acquire) > own || next->isOver ()))
+            if (next->m_failed.load (std::memory_order_acquire) > own)
             {
-                target = {true, next};
+                failed = next;
+            }
+            if (next->isOver () && (over == nullptr || *next->m_end <= *over->m_end))
+            {
+                over = next;
             }
         }
-        return target;
+        Tasks* const target = failed != nullptr ? failed : over; // an error says more
+        return {target != nullptr, target};
     }
 
     inline std::optional<Waiter::Clock::time_point>

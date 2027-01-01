@@ -1,6 +1,10 @@
 inner
 outer
 outer
+true
+inner
+true
+outer
 this does not hold: check (number > 3)
     left:  1
     right: 3

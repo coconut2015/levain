@@ -47,6 +47,44 @@ class Main
         }
     }
 
+    static const int64 calculate ()
+    {
+        int64 sum = 0
+        for (int64 i = 0; i < 60000000; ++i)
+        {
+            sum = (sum * 31 + i) % 1000003
+        }
+        return sum
+    }
+
+    // the first time that is over counts, also if nobody looks before both are
+    static void testBothOver (const MessageQueue<int64> numbers, const Duration outer, const Duration inner)
+    {
+        try
+        {
+            tasks within outer
+            {
+                try
+                {
+                    tasks within inner
+                    {
+                        const int64 sum = Main.calculate ()
+                        print (sum >= 0)
+                        Main.wait (numbers)
+                    }
+                }
+                catch (const TimeoutException exception)
+                {
+                    print ("inner")
+                }
+            }
+        }
+        catch (const TimeoutException exception)
+        {
+            print ("outer")
+        }
+    }
+
     static void fail (const int64 number)
     {
         check (number > 3)
@@ -201,6 +239,8 @@ class Main
         const MessageQueue<int64> numbers = MessageQueue<int64> (max: 2)
         Main.testNested (numbers, outer: Duration.seconds (1), inner: Duration.milliseconds (20))
         Main.testNested (numbers, outer: Duration.milliseconds (20), inner: Duration.seconds (20))
+        Main.testBothOver (numbers, outer: Duration.milliseconds (50), inner: Duration.milliseconds (1))
+        Main.testBothOver (numbers, outer: Duration.milliseconds (1), inner: Duration.milliseconds (50))
         Main.testFailed (numbers)
         Main.testFinally (numbers)
         Main.testNothing (numbers)
