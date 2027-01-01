@@ -199,6 +199,9 @@ namespace levain
     /** Whether this is what the functions of a MessageQueue<T> are made of. */
     bool isQueueCall (const Node* node);
 
+    /** The name of a context that a 'send' of a MessageQueue<T> hands over, or nothing. */
+    const Node* getSent (const Node* call);
+
     /** Whether this is a SharedContext<T>, which only a 'lock' looks into. */
     bool isSharedType (const Type* type);
 

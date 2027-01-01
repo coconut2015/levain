@@ -3087,6 +3087,14 @@ namespace lv
     class Tasks;
     class AnyTask;
 
+    /** Something in a queue, with memory of its own. */
+    struct AnyMessage
+    {
+        virtual ~AnyMessage () = default;
+
+        std::unique_ptr<AnyMessage> next;
+    };
+
     /** What a thread waits with. Others wake it up, or ask it to stop. */
     class Waiter
     {
@@ -3097,6 +3105,7 @@ namespace lv
 
         Tasks* block = nullptr; // the innermost one of this thread
         int protection = 0;     // how many 'finally' and 'release ()' are around this
+        std::unique_ptr<AnyMessage> message; // from a queue, until the next line takes it
 
         static Waiter*&
         current ()
@@ -4175,7 +4184,8 @@ namespace lv
         bool
         send (Place line, std::int64_t max, Message&& message) const
         {
-            std::unique_ptr<Item> item (new (std::nothrow) Holder<Message> (std::move (message)));
+            std::unique_ptr<AnyMessage> item (new (std::nothrow)
+                                                  Holder<Message> (std::move (message)));
             if (item == nullptr)
             {
                 error<OutOfMemoryError> (line, "out of memory");
@@ -4198,33 +4208,39 @@ namespace lv
             return true;
         }
 
-        /** Waits for a message, and returns an empty one if the queue is finished and has none. */
-        template <class Message, class Empty>
-        Message
-        receive (Empty makeEmpty) const
+        /** Waits for a message and takes it out for 'take'. False if none comes any more. */
+        bool
+        waitForMessage () const
         {
-            std::unique_ptr<Item> item;
+            std::unique_lock<std::mutex> lock (m_state->mutex);
+            stopIfAsked ();
+            while (!m_state->isFinished && m_state->count == 0)
             {
-                std::unique_lock<std::mutex> lock (m_state->mutex);
-                stopIfAsked ();
-                while (!m_state->isFinished && m_state->count == 0)
-                {
-                    wait (lock, m_state->receivers);
-                }
-                if (m_state->count != 0)
-                {
-                    item = std::move (m_state->first);
-                    m_state->first = std::move (item->next);
-                    if (m_state->first == nullptr)
-                    {
-                        m_state->last = nullptr;
-                    }
-                    --m_state->count;
-                    m_state->senders.wakeFirst ();
-                }
+                wait (lock, m_state->receivers);
             }
-            return item == nullptr ? makeEmpty ()
-                                   : std::move (static_cast<Holder<Message>&> (*item).message);
+            if (m_state->count == 0)
+            {
+                return false;
+            }
+            std::unique_ptr<AnyMessage>& item = Waiter::current ()->message;
+            item = std::move (m_state->first);
+            m_state->first = std::move (item->next);
+            if (m_state->first == nullptr)
+            {
+                m_state->last = nullptr;
+            }
+            --m_state->count;
+            m_state->senders.wakeFirst ();
+            return true;
+        }
+
+        /** What the last 'waitForMessage ()' of this thread has taken out. */
+        template <class Message>
+        static Message
+        take ()
+        {
+            const std::unique_ptr<AnyMessage> item = std::move (Waiter::current ()->message);
+            return std::move (static_cast<Holder<Message>&> (*item).message);
         }
 
         void
@@ -4237,14 +4253,7 @@ namespace lv
         }
 
     private:
-        struct Item
-        {
-            virtual ~Item () = default;
-
-            std::unique_ptr<Item> next;
-        };
-
-        template <class Message> struct Holder : Item
+        template <class Message> struct Holder : AnyMessage
         {
             explicit Holder (Message&& from)
                 : message (std::move (from))
@@ -4320,14 +4329,14 @@ namespace lv
                 while (first != nullptr)
                 {
                     // one by one, however many there are
-                    const std::unique_ptr<Item> item = std::move (first);
+                    const std::unique_ptr<AnyMessage> item = std::move (first);
                     first = std::move (item->next);
                 }
             }
 
             std::mutex mutex;
-            std::unique_ptr<Item> first;
-            Item* last = nullptr;
+            std::unique_ptr<AnyMessage> first;
+            AnyMessage* last = nullptr;
             std::int64_t count = 0;
             bool isFinished = false;
             Line senders;

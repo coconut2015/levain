@@ -215,6 +215,8 @@ Each worker has a loop over the queue. It waits while the queue is empty, and en
 - **There is always a maximum**, so a fast sender cannot fill the memory: ``send`` waits while the queue is full.
 - **Each message has memory of its own**, which goes from one task to the other and is freed after the round of the loop. What is there already needs a
   ``copy``, as in ``send (copy (job))``. A new object such as ``Job (copy (line))`` is made there, and only the line is copied.
+- **A** ``Context`` **goes as it is**, without a copy, through a ``MessageQueue<Context<Shop>>``. ``shops.send (shop)`` hands it over, as a ``return`` does, and
+  the name is gone. Whoever receives it has it alone: ``Context<Shop> shop = shops.receive ()``.
 - ``receive ()`` gives one message, as a copy. If the queue is finished and empty, it throws a ``QueueFinishedException``.
 - **After** ``finish ()``, **a** ``send`` **is an error**, also for a task that waits in one. So call it when all senders are done, for example after
   their ``tasks`` block.

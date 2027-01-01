@@ -1,0 +1,61 @@
+import system:Context
+import system:Link
+import system:MessageQueue
+
+class Customer
+{
+    const String name
+    Link<Customer>? friend
+}
+
+class Shop
+{
+    String name
+    int64[] values
+    Link<Customer>? first
+}
+
+class Main
+{
+    static Context<Shop> make (const int64 number)
+    {
+        Context<Shop> shop = Context<Shop> (Shop (name: String.concat ("shop ", "x"), values: [number], first: null))
+        @context (shop)
+        {
+            const Link<Customer> ada = shop.add (Customer (String.concat ("a", "da"), null))
+            const Link<Customer> alan = shop.add (Customer (String.concat ("al", "an"), ada))
+            shop.getMutable (ada).friend = alan
+            shop.getMutableContent ().first = alan
+            shop.getMutableContent ().name = String.concat ("shop ", "y")
+            shop.getMutableContent ().values.append (7)
+        }
+        return shop
+    }
+
+    static void read (const Context<Shop> shop)
+    {
+        print (shop.getContent ().name)
+    }
+
+    static void testPart (const MessageQueue<Context<Shop>> shops)
+    {
+        const Context<Shop> shop = Main.make (1)
+        const int64[] values = shop.getContent ().values
+        shops.send (shop)
+        print (values[0])
+    }
+
+    static void testLent (const MessageQueue<Context<Shop>> shops)
+    {
+        tasks
+        {
+            const Context<Shop> shop = Main.make (1)
+            start Main.read (shop)
+            shops.send (shop)
+        }
+    }
+
+    static void main ()
+    {
+    }
+}

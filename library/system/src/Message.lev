@@ -1,13 +1,6 @@
-/// What a 'MessageQueue' hands from one task to another, with memory of its own. It has no value if the queue is finished
-/// and empty.
+/// What a 'MessageQueue' hands from one task to another. It is in a 'Context' of its own.
 template <T>
 public class Message
 {
-    const T? value
-
-    public const T?& getValue () const
-        never throws
-    {
-        return this.value
-    }
+    const T value
 }

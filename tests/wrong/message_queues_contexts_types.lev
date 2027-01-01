@@ -1,0 +1,30 @@
+import system:Context
+import system:MessageQueue
+
+class Shape
+{
+    virtual const int64 getArea () const
+    {
+        return 0
+    }
+}
+
+class Main
+{
+    static void testNumbers (const MessageQueue<Context<int64>> numbers)
+    {
+        for (const Context<int64> number in numbers)
+        {
+            print (number.getContent ())
+        }
+    }
+
+    static void testShapes (const MessageQueue<Context<Shape>> shapes)
+    {
+        shapes.finish ()
+    }
+
+    static void main ()
+    {
+    }
+}

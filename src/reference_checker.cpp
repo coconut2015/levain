@@ -461,6 +461,10 @@ namespace levain
                         change (node->firstChild);
                         handOver (node); // what 'complete' sets, or a context
                         break;
+                    case NodeKind::CallStatement:
+                        visitChildren (node);
+                        handOver (node); // what goes into a queue
+                        break;
                     case NodeKind::Return:
                         visitChildren (node);
                         requireGets (node, 0);

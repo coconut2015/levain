@@ -7,10 +7,9 @@ Job.getCost
     is known in its module to be: return this.line.byteLength
 Main.run
     changes nothing
-    allocates memory
     depends on more than its arguments
     may run forever
-    can wait for a lock, in system:MessageQueue<Job>.take
+    can wait for a lock, in system:MessageQueue<Job>.waitForMessage
     can stop with an error: line 29, an earlier error can have left what this locks in the middle of a change
 Main.runAll
     changes nothing
@@ -44,7 +43,7 @@ system:MessageQueue<Job>.send
     allocates memory
     depends on more than its arguments
     can wait for another task that uses the queue
-    can stop with an error: system/MessageQueue.lev:31, not proved: this 'check' holds
+    can stop with an error: system/MessageQueue.lev:33, not proved: this 'check' holds
 system:MessageQueue<Job>.receive
     changes nothing
     can throw system:QueueFinishedException, after changing nothing
@@ -52,14 +51,12 @@ system:MessageQueue<Job>.receive
     allocates memory
     depends on more than its arguments
     may run forever
-    can wait in system:MessageQueue<Job>.take
+    can wait in system:MessageQueue<Job>.waitForMessage
 system:MessageQueue<Job>.finish
     changes nothing
     depends on more than its arguments
-system:MessageQueue<Job>.take
+system:MessageQueue<Job>.waitForMessage
     changes nothing
-    result refers to nothing else
-    allocates memory
     depends on more than its arguments
     can wait for another task that uses the queue
 system:MessageQueue<Job>.invariant
@@ -77,10 +74,6 @@ system:Context<Statistics>.getUsed
     changes nothing
     gets or frees memory of this
     depends on more than its arguments
-system:Message<Job>.getValue
-    changes nothing
-    result refers to this
-    is known in its module to be: return this.value
 system:Context<system:Message<Job>>.getContent
     changes nothing
     result refers to this
