@@ -100,11 +100,17 @@ namespace levain
             void
             checkReplaced (const Node* call, const Node* replaced)
             {
-                const std::string what =
-                    "'" + call->symbol->name + "' can replace '" + replaced->symbol->name + "', ";
+                if (getRoot (replaced) == nullptr)
+                {
+                    return; // it is new
+                }
+                const Symbol* symbol = getRoot (replaced)->symbol;
+                const std::string what = "'" + call->symbol->name + "' can replace " +
+                                         (isContextType (replaced->type) ? "" : "a context in ") +
+                                         "'" + describePlace (replaced) + "', ";
                 for (const Node* context : m_contexts)
                 {
-                    if (replaced->symbol == context->symbol)
+                    if (arePartsOfEachOther (replaced, context))
                     {
                         report (replaced, what + "which this block uses; call it after the block");
                         return;
@@ -114,8 +120,7 @@ namespace levain
                      child = child->next)
                 {
                     const Node* value = valueOf (child);
-                    if (value != replaced && holdsPointers (value->type) &&
-                        uses (value, replaced->symbol))
+                    if (value != replaced && holdsPointers (value->type) && uses (value, symbol))
                     {
                         report (value, what + "and this could be a part of it; use 'copy'");
                     }
@@ -131,6 +136,10 @@ namespace levain
             {
                 if (node->kind == NodeKind::Call && node->symbol->kind == SymbolKind::Builtin &&
                     (node->symbol->name == "copy" || node->symbol->name == "concat"))
+                {
+                    return false;
+                }
+                if (isOutside (node))
                 {
                     return false;
                 }
@@ -150,6 +159,22 @@ namespace levain
                 return false;
             }
 
+            /** Whether a place is a field of an object, and not in a context that it has. */
+            static bool
+            isOutside (const Node* node)
+            {
+                if (node->kind != NodeKind::Member || holdsContext (node->type))
+                {
+                    return false;
+                }
+                while (node->kind == NodeKind::Member && !isContextType (node->type))
+                {
+                    node = node->firstChild;
+                }
+                return node->kind == NodeKind::Name && !isContextType (node->type) &&
+                       node->symbol->source == nullptr;
+            }
+
             /** What a function counts of a singleton could stay in the context of the block. */
             void
             checkSingletons (const Node* node)
@@ -167,7 +192,7 @@ namespace levain
                                 "'" + function->name +
                                     "' can count one more name for a part of the singleton '" +
                                     singleton->type->name + "', which could stay in '" +
-                                    m_contexts.back ()->symbol->name + "'; let it keep a 'copy'");
+                                    describePlace (m_contexts.back ()) + "'; let it keep a 'copy'");
                     }
                 }
             }

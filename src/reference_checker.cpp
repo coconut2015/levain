@@ -1644,7 +1644,7 @@ namespace levain
                 if (const Node* context =
                         node->kind == NodeKind::Annotation ? getNamedContext (node) : nullptr)
                 {
-                    change (node, {context->symbol, nullptr}); // a task can have it
+                    change (context); // a task can have it
                 }
                 Changes changes;
                 collectOwnChanges (node, changes);

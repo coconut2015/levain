@@ -171,6 +171,15 @@ namespace levain
     /** Whether it is a Context<T>, which has memory of its own. */
     bool isContextType (const Type* type);
 
+    /** Whether a value has a Context<T> of its own, or is one. So it has one owner. */
+    bool holdsContext (const Type* type);
+
+    /** Whether one place is the other one, or has it in one of its fields. */
+    bool arePartsOfEachOther (const Node* first, const Node* second);
+
+    /** How a program writes a place, as 'this.shop'. */
+    std::string describePlace (const Node* place);
+
     /** The name in '@context (shop)' if a block or its annotation has one, or nothing. */
     const Node* getNamedContext (const Node* node);
 

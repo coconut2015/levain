@@ -213,7 +213,21 @@ the place of another one:
 - Nothing may still refer to what was in it: no other name, no loop, no task. A function that can replace ``shop`` cannot get a text of it as another
   argument either, only a ``copy``.
 
-It cannot be copied, and cannot be kept in an object, an array or a ``?`` yet.
+An object can have one in a field, such as a server that reads its data again from time to time:
+
+.. literalinclude:: ../../tests/docs/context.lev
+   :start-after: // [field]
+   :end-before: // [field end]
+
+- **Such an object has one name at a time too.** It is not copied, and ``return`` and ``=`` hand it over with all its contexts.
+- A new object can get a context that has a name, as in ``return Server (shop: shop, updates: 0)``. Then the name is gone.
+- Each field is a context of its own. ``@context (this.shop)`` takes memory in it, and a ``copy`` is needed from one to the other. The other fields, such as
+  a text, are where the object is, as always.
+- What ``getShop ()`` hands out is in a context, but a caller does not know in which one. They can read it and change a number in it. A text or an array is
+  put into it by a function of the object.
+
+It cannot be in an array, a ``?``, a singleton, another ``Context`` or an exception yet, and not in a class that is ``Releasable``, inherits from
+another one or has others that inherit from it. No field and no result can refer to one with ``&``.
 
 When to use one
 ---------------

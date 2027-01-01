@@ -1,0 +1,67 @@
+import system:Context
+
+/// Nobody can use what was in the context of a field any more when it is replaced.
+class Shop
+{
+    String title
+    const String[] names
+
+    void grow ()
+    {
+        this.title = String.concat (this.title, "!")
+    }
+}
+
+class Office
+{
+    String name
+    Context<Shop> shop
+    const Context<Shop> spare
+
+    Shop& getMutableShop ()
+    {
+        return &this.shop.getMutableContent ()
+    }
+
+    void grow ()
+    {
+        this.name = String.concat (this.name, "!")
+    }
+
+    void renew (const String name)
+    {
+        this.shop = Main.makeShop ()
+        this.name = copy (name)
+    }
+}
+
+class Main
+{
+    static Context<Shop> makeShop ()
+    {
+        return Context<Shop> (Shop (title: "shop", names: []))
+    }
+
+    static Office makeOffice ()
+    {
+        return Office (name: "office", shop: Main.makeShop (), spare: Main.makeShop ())
+    }
+
+    static void hasName (Office office)
+    {
+        const Shop shop = office.shop.getContent ()
+        office.shop = Main.makeShop ()
+        print (shop.title)
+    }
+
+    static void hasNameThroughCall (Office office)
+    {
+        const Shop shop = office.shop.getContent ()
+        office.renew ("new")
+        print (shop.title)
+    }
+
+    static void main ()
+    {
+    }
+}

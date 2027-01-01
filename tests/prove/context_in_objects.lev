@@ -1,0 +1,62 @@
+import system:Context
+
+/// What the prover knows about a context in a field, and what it must not take for known.
+class Shop
+{
+    int64 visits
+}
+
+class Office
+{
+    Context<Shop> shop
+    Context<Shop> spare
+
+    void visit ()
+    {
+        this.shop.getMutableContent ().visits = 1
+        this.spare.getMutableContent ().visits = 2
+        check (this.shop.getContent ().visits == 1) // not proved, since a handed out part changes
+    }
+
+    void renew ()
+    {
+        this.shop.getMutableContent ().visits = 1
+        this.shop = Main.makeShop (2)
+        check (this.shop.getContent ().visits == 2)
+    }
+
+    void renewWithAny ()
+    {
+        this.shop.getMutableContent ().visits = 1
+        this.shop = Main.makeAnyShop (1)
+        check (this.shop.getContent ().visits == 1) // not proved
+    }
+}
+
+class Main
+{
+    static Context<Shop> makeShop (const int64 visits)
+        ensures (result.getContent ().visits == visits)
+    {
+        return Context<Shop> (Shop (visits))
+    }
+
+    static Context<Shop> makeAnyShop (const int64 visits)
+    {
+        return Context<Shop> (Shop (visits))
+    }
+
+    static void change (Office office)
+    {
+        office.shop.getMutableContent ().visits = 1
+        office.renew ()
+        check (office.shop.getContent ().visits == 1) // not proved
+    }
+
+    static void main ()
+    {
+        Office office = Office (shop: Main.makeShop (1), spare: Main.makeShop (1))
+        office.visit ()
+        office.renewWithAny ()
+    }
+}

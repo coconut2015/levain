@@ -1,0 +1,207 @@
+import system:Context
+
+/// An object can have contexts in its fields. It has one owner then, and is handed over as they are.
+class Shop
+{
+    String title
+    String[] names
+    int64 visits
+
+    void grow ()
+    {
+        this.title = String.concat (this.title, "!")
+    }
+}
+
+class Office
+{
+    String name
+    Context<Shop> shop
+    Context<Shop> spare
+    const String[] rooms
+
+    invariant this.rooms.length > 0
+
+    const Shop& getShop () const
+    {
+        return this.shop.getContent ()
+    }
+
+    Shop& getMutableShop ()
+    {
+        return &this.shop.getMutableContent ()
+    }
+
+    const String getTitle () const
+    {
+        return copy (this.getShop ().title)
+    }
+
+    void addName (const String name)
+    {
+        this.shop.getMutableContent ().names.append (copy (name))
+    }
+
+    void grow ()
+    {
+        @context (this.shop)
+        {
+            this.shop.getMutableContent ().grow ()
+            const String made = String.concat (this.name, " made this")
+            this.shop.getMutableContent ().names.append (made)
+        }
+    }
+
+    void renew (const String title)
+        ensures (this.shop.getContent ().visits == 0)
+    {
+        const Context<Shop> next = Main.makeShop (title)
+        this.shop = next
+        this.name = copy (this.shop.getContent ().title)
+    }
+}
+
+/// An object in another one, and with it its contexts.
+class Company
+{
+    Office office
+    const String owner
+
+    void renew ()
+    {
+        this.office = Main.makeOffice (this.owner)
+    }
+}
+
+template <T>
+class Box
+{
+    const T content
+}
+
+class Main
+{
+    static Context<Shop> makeShop (const String name)
+        ensures (result.getContent ().visits == 0)
+    {
+        return Context<Shop> (Shop (title: String.concat (name, "'s shop"), names: [], visits: 0))
+    }
+
+    static Office makeOffice (const String name)
+    {
+        const Context<Shop> shop = Main.makeShop (name)
+        const String title = copy (shop.getContent ().title)
+        return Office (name: title, shop: shop, spare: Main.makeShop ("nobody"), rooms: [String.concat (name, "'s room")])
+    }
+
+    static Office makeInside (const String name)
+    {
+        @context
+        {
+            const String inner = String.concat (name, " inside")
+            Office office = Office (name: "", shop: Main.makeShop (inner), spare: Main.makeShop ("nobody"), rooms: copy ([inner]))
+            office.name = copy (inner)
+            office.grow ()
+            const Context<Shop> shop = Main.makeShop (office.name)
+            return Office (name: copy (inner), shop: shop, spare: Main.makeShop ("nobody"), rooms: copy (office.rooms))
+        }
+    }
+
+    static void replace (Context<Shop> shop, const String name)
+    {
+        shop = Main.makeShop (name)
+    }
+
+    static void visit (Context<Shop> shop)
+    {
+        shop.getMutableContent ().visits += 1
+    }
+
+    static void replaceAndPrint (Office office, const String name)
+    {
+        office = Main.makeOffice ("Zoe")
+        print (name, "is now", office.name)
+    }
+
+    static void show (const Office office)
+    {
+        print (office.name, "|", office.getShop ().title, "|", office.spare.getContent ().title, "|", office.rooms[0])
+        for (const String name in office.getShop ().names)
+        {
+            print ("   ", name)
+        }
+    }
+
+    static void main ()
+    {
+        Office office = Main.makeOffice ("Ada")
+        office.addName (String.concat ("first", " name"))
+        office.grow ()
+        Main.show (office)
+
+        // a field is a context of its own
+        const Shop shop = office.shop.getContent ()
+        office.spare = Main.makeShop (shop.title)
+        print (shop.names.length)
+        office.getMutableShop ().visits = 5
+        @context (office.spare)
+        {
+            office.spare.getMutableContent ().grow ()
+            Main.replace (shop: &office.shop, name: "Ida")
+            @context (office.shop)
+            {
+                office.shop.getMutableContent ().grow ()
+            }
+        }
+        Main.show (office)
+
+        // and can be replaced, with what was in it as an argument
+        const String title = office.getTitle ()
+        office.renew (title)
+        Main.show (office)
+        office.shop = Main.makeShop (office.shop.getContent ().title)
+        Main.show (office)
+
+        // the whole object too
+        const Office next = Main.makeInside ("Eve")
+        office = next
+        Main.show (office)
+        const String name = office.name
+        Main.replaceAndPrint (office: &office, name: office.name)
+        print (name)
+        @context
+        {
+            office.shop = Main.makeShop (String.concat ("inner", " one"))
+        }
+        Main.show (office)
+
+        // tasks can use different fields at once
+        tasks
+        {
+            start Main.visit (&office.shop)
+            start Main.visit (&office.spare)
+        }
+        print (office.shop.getContent ().visits, office.spare.getContent ().visits)
+
+        // an object in an object
+        Company company = Company (office: office, owner: "Bob")
+        company.office.shop = Main.makeShop ("Carl")
+        @context (company.office.shop)
+        {
+            company.office.shop.getMutableContent ().grow ()
+        }
+        Main.show (company.office)
+        company.renew ()
+        Main.show (company.office)
+        const Box<Office> box = Box<Office> (Main.makeOffice ("Dora"))
+        Main.show (box.content)
+
+        // whatever is replaced is freed
+        const int64 before = Memory.used ()
+        for (int64 i = 0; i < 1000; ++i)
+        {
+            company.renew ()
+        }
+        print (Memory.used () - before < 10000)
+    }
+}

@@ -1,0 +1,86 @@
+import system:Context
+
+/// What a call gets can be a part of the context that it replaces.
+class Shop
+{
+    String title
+    const String[] names
+
+    void grow ()
+    {
+        this.title = String.concat (this.title, "!")
+    }
+}
+
+class Office
+{
+    String name
+    Context<Shop> shop
+    const Context<Shop> spare
+
+    Shop& getMutableShop ()
+    {
+        return &this.shop.getMutableContent ()
+    }
+
+    void grow ()
+    {
+        this.name = String.concat (this.name, "!")
+    }
+
+    void replace ()
+    {
+        this.shop = Main.makeShop ()
+    }
+
+    void renew (const String name)
+    {
+        this.shop = Main.makeShop ()
+        this.name = copy (name)
+    }
+}
+
+class Main
+{
+    static Context<Shop> makeShop ()
+    {
+        return Context<Shop> (Shop (title: "shop", names: []))
+    }
+
+    static Office makeOffice ()
+    {
+        return Office (name: "office", shop: Main.makeShop (), spare: Main.makeShop ())
+    }
+
+    static void isArgument (Office office)
+    {
+        office.renew (office.name)
+        office.renew (copy (office.shop.getContent ().title))
+        office.renew (office.shop.getContent ().title)
+    }
+
+    static void replacesInBlock (Office office)
+    {
+        @context (office.shop)
+        {
+            office.replace ()
+        }
+    }
+
+    static void replaceContext (Context<Shop> shop)
+    {
+        shop = Main.makeShop ()
+    }
+
+    static void replacesField (Office office)
+    {
+        @context (office.shop)
+        {
+            Main.replaceContext (&office.shop)
+        }
+    }
+
+    static void main ()
+    {
+    }
+}

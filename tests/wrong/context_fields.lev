@@ -1,6 +1,8 @@
 import system:Context
+import system:Exception
+import system:Releasable
 
-/// No object has a context with a name yet and none refers to one.
+/// Which objects cannot have a context with a name, and where such an object cannot be.
 class Point
 {
     const int64 x
@@ -8,12 +10,66 @@ class Point
 
 class Holder
 {
-    Context<Point> point
+    const Context<Point> point
 }
 
 class Viewer
 {
     const Context<Point>& point
+}
+
+class HolderViewer
+{
+    const Holder& holder
+}
+
+class Several
+{
+    const Holder[] holders
+    const Holder? holder
+    const Holder[2] both
+}
+
+class HolderException : Exception
+{
+    const Context<Point> point
+}
+
+class Open
+{
+    const Context<Point> point
+
+    virtual const int64 getX () const
+    {
+        return this.point.getContent ().x
+    }
+}
+
+class Connection : Releasable
+{
+    const Context<Point> point
+    bool isClosed
+
+    void release ()
+    {
+        this.isClosed = true
+    }
+
+    const bool isReleased () const
+    {
+        return this.isClosed
+    }
+}
+
+@singleton
+class Settings
+{
+    const Context<Point> point
+
+    static const Settings& getInstance ()
+    {
+        return Settings (Context<Point> (Point (1)))
+    }
 }
 
 class Main

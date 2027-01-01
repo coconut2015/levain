@@ -12,6 +12,31 @@ class Shop
     }
 }
 
+// [field]
+class Server
+{
+    Context<Shop> shop
+    int64 updates
+
+    const Shop& getShop () const
+    {
+        return this.shop.getContent ()
+    }
+
+    void addCustomer (const String name)
+    {
+        this.shop.getMutableContent ().customers.append (copy (name))
+    }
+
+    void update (const String title)
+    {
+        const Context<Shop> next = Main.readShop (title)
+        this.shop = next
+        this.updates += 1
+    }
+}
+// [field end]
+
 class Main
 {
     static const String describe (const Shop shop)
@@ -65,5 +90,10 @@ class Main
         Main.update (&shop)
         print (shop.getContent ().title)
         print (Main.openShop (title: "Books", names: ["Ada", "Grace"]))
+        Server server = Server (shop: Main.readShop ("Maps"), updates: 0)
+        server.addCustomer ("Grace")
+        print (server.getShop ().title, server.getShop ().customers.length)
+        server.update ("New maps")
+        print (server.getShop ().title, server.getShop ().customers.length, server.updates)
     }
 }

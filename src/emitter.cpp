@@ -933,6 +933,11 @@ namespace levain
                     line ("lv::Origin origin = {};");
                     copies += ", origin";
                 }
+                if (holdsContext (symbol->type))
+                {
+                    close (";"); // nobody copies it
+                    return;
+                }
                 line ("");
                 line ("S_" + getId (symbol->name) + " copyTo (lv::Context& context) const");
                 open ();
@@ -1683,7 +1688,10 @@ namespace levain
                         }
                         for (const Node* name : getHandedOver (node))
                         {
-                            line (m_releasing.at (name->symbol) + ".dismiss ();");
+                            if (name->symbol->isOwner)
+                            {
+                                line (m_releasing.at (name->symbol) + ".dismiss ();");
+                            }
                         }
                         break;
                     case NodeKind::Assign:
@@ -1773,7 +1781,7 @@ namespace levain
                 }
                 bool isReference = isReferenceInCpp (node);
                 line ((symbol->isMutable || symbol->isHandedOver || symbol->isOwner ||
-                               isContextType (symbol->type)
+                               holdsContext (symbol->type)
                            ? ""
                            : "const ") +
                       (isReference ? placeTypeOf (symbol->type) : typeOf (symbol->type)) +
@@ -1829,7 +1837,7 @@ namespace levain
                     emitCompletion (node);
                     return;
                 }
-                if (isContextType (target->type))
+                if (holdsContext (target->type))
                 {
                     // all that making the new one needed of the old one is gone before that
                     open ();
@@ -2033,7 +2041,7 @@ namespace levain
             std::string
             moved (const Node* node)
             {
-                const bool isMoved = isContextType (node->type) && node->kind == NodeKind::Name;
+                const bool isMoved = holdsContext (node->type) && node->kind == NodeKind::Name;
                 return isMoved ? "std::move (" + value (node) + ")" : value (node);
             }
 
@@ -2412,7 +2420,7 @@ namespace levain
                 {
                     ++m_context;
                     const std::string number = std::to_string (m_context);
-                    line ("lv::Context& context" + number + " = " + value (named) + ".context ();");
+                    line ("lv::Context& context" + number + " = " + place (named) + ".context ();");
                     line ("lv::NamedScope scope" + number + " (context" + number + ");");
                     emitStatements (annotations->next); // it stays when its variables end
                     --m_context;
@@ -2996,7 +3004,10 @@ namespace levain
                     bool isFunction = symbol->kind == SymbolKind::Function;
                     bool isNew = getRoot (argument) == nullptr;
                     bool isPlace = parameter->isMutable && (isFunction || parameter->isReference);
-                    std::string text = isPlace && !isNew ? place (argument)
+                    const bool isGiven =
+                        !isFunction && !parameter->isReference && holdsContext (argument->type);
+                    std::string text = isGiven             ? moved (argument)
+                                       : isPlace && !isNew ? place (argument)
                                        : isFunction ? this->argument (argument, parameter->type)
                                                     : value (argument, parameter->type);
                     if (isFunction && canChange && !parameter->isMutable && !isNew &&

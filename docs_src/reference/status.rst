@@ -14,7 +14,8 @@ one.
 - A module can use others by their path or from Git, but not as a compiled library.
 - Tasks cannot share anything that changes. See :doc:`../guide/tasks`.
 - ``levain query`` does not know which tests reach a place; ``levain test --covers`` does.
-- No object has a ``Context<T>`` as a field yet. That comes next, and then handing one over in the ``complete`` of a ``transaction``.
+- A ``Context<T>`` cannot be handed over in the ``complete`` of a ``transaction`` yet, which comes next. An object can have one in a field, but not in an
+  array, a ``?``, a singleton, another ``Context``, or a class with others above or below it.
 - Going over the limit of a context is an error like all others. It is meant to be an exception,
   so that a program can tell it apart.
 - An element of an array can only change through a variable or a field,
