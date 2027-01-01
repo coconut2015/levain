@@ -239,7 +239,7 @@ namespace levain
              * has its counter there, and a block makes its memory there.
              */
             void
-            checkContext (const Node* call, const Node* value)
+            checkContext (const Node* call, const Symbol* parameter, const Node* value)
             {
                 const std::string place = "'" + describePlace (value) + "'";
                 if (isUsedByBlock (value))
@@ -250,7 +250,8 @@ namespace levain
                     return;
                 }
                 // checkReplaced () reports the other arguments of what can replace it
-                if (requireNoLinks (value, "this lends") && call->symbol->facts.replaced.empty ())
+                if (requireNoLinks (value, "this lends") &&
+                    call->symbol->facts.replaced.count (parameter) == 0)
                 {
                     requireNoPart (call, value, "the task of '" + call->symbol->name + "'");
                 }
@@ -268,7 +269,7 @@ namespace levain
                 {
                     const Node* value = valueOf (child);
                     if (value != lent && holdsPointers (value->type) &&
-                        (uses (value, getRoot (lent)->symbol) || hasLinkOf (value, lent)))
+                        (uses (value, lent) || hasLinkOf (value, lent)))
                     {
                         report (value, who + " changes '" + describePlace (lent) +
                                            "' and its counters, and this could be a part of it" +
@@ -307,7 +308,6 @@ namespace levain
                 {
                     return; // it is new
                 }
-                const Symbol* symbol = getRoot (replaced)->symbol;
                 const std::string what = "'" + call->symbol->name + "' can replace " +
                                          (isContextType (replaced->type) ? "" : "a context in ") +
                                          "'" + describePlace (replaced) + "', ";
@@ -327,7 +327,7 @@ namespace levain
                      child = child->next)
                 {
                     const Node* value = valueOf (child);
-                    if (value != replaced && holdsPointers (value->type) && uses (value, symbol))
+                    if (value != replaced && holdsPointers (value->type) && uses (value, replaced))
                     {
                         report (value, what + "and this could be a part of it; use 'copy'");
                     }
@@ -335,11 +335,11 @@ namespace levain
             }
 
             /**
-             * Whether a value can have a part of a variable, also through another name for a part of
-             * it. A copy has none.
+             * Whether a value can have a part of a context, or of an object with one, also through
+             * another name for a part of it. A copy has none.
              */
             static bool
-            uses (const Node* node, const Symbol* variable)
+            uses (const Node* node, const Node* context)
             {
                 if (node->kind == NodeKind::Call && node->symbol->kind == SymbolKind::Builtin &&
                     (node->symbol->name == "copy" || node->symbol->name == "concat"))
@@ -350,15 +350,21 @@ namespace levain
                 {
                     return false;
                 }
-                if (node->kind == NodeKind::Name && node->symbol != nullptr &&
-                    (node->symbol == variable ||
-                     (node->symbol->source != nullptr && uses (node->symbol->source, variable))))
+                const Node* root = getRoot (node);
+                const Symbol* symbol = root == nullptr ? nullptr : root->symbol;
+                if (symbol != nullptr && symbol == getRoot (context)->symbol)
+                {
+                    // another context of the same object is apart from it
+                    return arePartsOfEachOther (node, context);
+                }
+                if (symbol != nullptr && symbol->source != nullptr &&
+                    uses (symbol->source, context))
                 {
                     return true;
                 }
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
-                    if (uses (child, variable))
+                    if (uses (child, context))
                     {
                         return true;
                     }
@@ -457,7 +463,7 @@ namespace levain
                     (isContextType (parameter->type) ||
                      function->facts.outside.count (parameter) == 0))
                 {
-                    checkContext (call, value);
+                    checkContext (call, parameter, value);
                     return;
                 }
                 const std::string name = parameter->name == "this" ? "its object"

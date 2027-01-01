@@ -30,6 +30,19 @@ class Library
         }
     }
 
+    /// The two contexts are apart, so a task can have one for changes with a text of the other one.
+    void move (Context<Index> from)
+    {
+        tasks
+        {
+            start Main.move (from: &from, to: &this.right)
+        }
+        tasks
+        {
+            start Main.fill (&this.left, name: this.right.getContent ().title, count: 1)
+        }
+    }
+
     void fillLeft (const int64 count)
     {
         Main.fill (&this.left, name: "more", count: count)
@@ -56,6 +69,12 @@ class Main
         Context<Index> index = Context<Index> (Index (title: "", words: []))
         Main.fill (&index, name: name, count: count)
         return index
+    }
+
+    static void move (Context<Index> from, Context<Index> to)
+    {
+        to.getMutableContent ().title = copy (from.getContent ().title)
+        from = Main.load (name: "", count: 0)
     }
 
     static void clear (Context<Index> index)
@@ -103,6 +122,10 @@ class Main
         {
             start library.fillLeft (100)
         }
+        Main.show (library.left)
+        Main.show (library.right)
+        library.move (&first)
+        Main.show (first)
         Main.show (library.left)
         Main.show (library.right)
         print (library.name)

@@ -42,6 +42,20 @@ class Main
         shop.getMutableContent ().title = copy (name)
     }
 
+    static void renew (Context<Shop> old, Context<Shop> shop, const String name)
+    {
+        old = Context<Shop> (Shop (title: copy (name), nodes: []))
+        shop.getMutableContent ().title = ""
+    }
+
+    static void lendBoth (Context<Shop> old, Context<Shop> shop, const String name)
+    {
+        tasks
+        {
+            start Main.renew (old: &old, shop: &shop, name: name)
+        }
+    }
+
     static void count (Context<Shop> shop, const Link<Node> link)
     {
         print (shop.contains (link))
@@ -78,6 +92,12 @@ class Main
         {
             start Main.count (&shop, shop.getContent ().nodes[0])
         }
+        Context<Shop> old = Context<Shop> (Shop (title: "", nodes: []))
+        tasks
+        {
+            start Main.renew (old: &old, shop: &shop, name: shop.getContent ().title)
+        }
+        Main.lendBoth (old: &old, shop: &shop, name: shop.getContent ().title)
         const Link<Node> first = shop.getContent ().nodes[0]
         Main.lend (&shop, name: shop.getContent ().title, link: first)
         tasks
