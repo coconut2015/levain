@@ -1,0 +1,144 @@
+import system:Context
+import system:Link
+
+/// A function can return a link of a context in a field. The caller knows of which one it is.
+class Person
+{
+    const String name
+    Link<Person>? boss
+
+    void setBoss (const Link<Person>? boss)
+    {
+        this.boss = boss
+    }
+}
+
+class Staff
+{
+    Link<Person>[] all
+}
+
+class Office
+{
+    Context<Staff> staff
+    int64 changes
+
+    const Link<Person> add (const String name)
+    {
+        @context (this.staff)
+        {
+            const String whole = String.concat (name, "!")
+            const Link<Person> person = this.staff.add (Person (name: whole, boss: null))
+            this.staff.getMutableContent ().all.append (person)
+            this.changes += 1
+            return person
+        }
+    }
+
+    const Link<Person>? find (const String name) const
+    {
+        for (const Link<Person> person in this.staff.getContent ().all)
+        {
+            if (this.staff.get (person).name == name)
+            {
+                return person
+            }
+        }
+        return null
+    }
+
+    const Link<Person> getFirst () const
+    {
+        return this.staff.getContent ().all[0]
+    }
+
+    /// The link goes back to where it comes from, so it needs no 'copy'.
+    void promote (const String name)
+    {
+        const Link<Person> first = this.getFirst ()
+        const Link<Person>? found = this.find (name)
+        this.staff.getMutable (first).setBoss (found)
+    }
+
+    void close ()
+    {
+        this.staff = Context<Staff> (Staff ([]))
+    }
+}
+
+class Company
+{
+    const Office left
+    Office right
+
+    const Link<Person> getFirstLeft () const
+    {
+        return this.left.getFirst ()
+    }
+}
+
+@implements (Team)
+class SmallTeam
+{
+    Context<Staff> staff
+
+    const Link<Person> getLeader () const
+    {
+        return this.staff.getContent ().all[0]
+    }
+}
+
+interface Team
+{
+    const Link<Person> getLeader () const
+}
+
+class Main
+{
+    static Office make (const String name)
+    {
+        Office office = Office (staff: Context<Staff> (Staff ([])), changes: 0)
+        const Link<Person> person = office.add (name)
+        print (office.staff.get (person).name)
+        return office
+    }
+
+    static const Link<Person> getFirstRight (const Company company)
+    {
+        return company.right.getFirst ()
+    }
+
+    static void main ()
+    {
+        Office office = Main.make ("Ada")
+        const Link<Person> bob = office.add ("Bob")
+        office.promote ("Bob!")
+        const Link<Person> ada = office.getFirst ()
+        const Link<Person>? boss = office.staff.get (ada).boss
+        if (boss != null)
+        {
+            print (office.staff.get (boss).name, boss == bob, office.changes)
+        }
+        Link<Person>[] some = [office.getFirst ()]
+        some.append (ada)
+        print (some.length, office.find ("Eve!") == null)
+
+        const Office one = Main.make ("Left")
+        const Office two = Main.make ("Right")
+        Company company = Company (left: one, right: two)
+        const Link<Person> left = company.getFirstLeft ()
+        company.right.close ()
+        company.right = Main.make ("New")
+        print (company.left.staff.get (left).name)
+        const Link<Person> right = Main.getFirstRight (company)
+        print (company.right.staff.get (right).name, company.left.staff.contains (right))
+
+        SmallTeam team = SmallTeam (Context<Staff> (Staff ([])))
+        @context (team.staff)
+        {
+            const Link<Person> eve = team.staff.add (Person (name: "Eve", boss: null))
+            team.staff.getMutableContent ().all.append (eve)
+        }
+        print (team.staff.get (team.getLeader ()).name)
+    }
+}

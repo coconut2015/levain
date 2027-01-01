@@ -1,0 +1,103 @@
+import system:Context
+import system:Link
+
+/// What a function returns can be a link of a context in a field. Then that one has to stay.
+class Node
+{
+    const int64 points
+}
+
+class Shop
+{
+    Link<Node>[] all
+}
+
+class Office
+{
+    Context<Shop> shop
+
+    const Link<Node> getFirst () const
+    {
+        return this.shop.getContent ().all[0]
+    }
+
+    void renew ()
+    {
+        this.shop = Main.make ()
+    }
+
+    void replaced ()
+    {
+        const Link<Node> link = this.getFirst ()
+        this.renew ()
+        print (link == link)
+    }
+}
+
+class Company
+{
+    Office left
+    Office right
+
+    const Link<Node> getEither (const bool isLeft) const
+    {
+        return isLeft ? this.left.getFirst () : this.right.getFirst ()
+    }
+
+    const Link<Node> getLeft () const
+    {
+        return this.left.getFirst ()
+    }
+}
+
+class Main
+{
+    static Context<Shop> make ()
+    {
+        Context<Shop> shop = Context<Shop> (Shop ([]))
+        @context (shop)
+        {
+            const Link<Node> link = shop.add (Node (1))
+            shop.getMutableContent ().all.append (link)
+        }
+        return shop
+    }
+
+    static Company found ()
+    {
+        return Company (left: Office (Main.make ()), right: Office (Main.make ()))
+    }
+
+    static void ofLeft ()
+    {
+        Company company = Main.found ()
+        const Link<Node> link = company.getLeft ()
+        company.right.renew ()
+        company.left.renew ()
+        company.left.shop = Main.make ()
+        company = Main.found ()
+        print (link == link)
+    }
+
+    static void ofBoth ()
+    {
+        Company company = Main.found ()
+        const Link<Node> link = company.getEither (true)
+        company.right.renew ()
+        print (link == link)
+    }
+
+    static void ofNew (const Link<Node> link)
+    {
+        print (Office (Main.make ()).getFirst () == link)
+    }
+
+    static void main ()
+    {
+        Main.ofLeft ()
+        Main.ofBoth ()
+        Office office = Office (Main.make ())
+        office.replaced ()
+        Main.ofNew (office.getFirst ())
+    }
+}

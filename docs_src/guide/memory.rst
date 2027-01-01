@@ -276,7 +276,8 @@ for links and arrays of them can, such as a list of what is still to visit:
 They count too, so the context has to be there for longer. Such a variable is declared after the context, and until the block of the variable ends, nobody can replace
 ``shop`` or hand it over. Only ``return shop`` is fine. If that gets in the way, put what needs the links into a block or a function of its own.
 
-A function can return a link of a context that it was given, but not an array of them. No field of an object outside can have a link. There, keep
+A function can return a link of a context that it was given, also of one in a field: with ``return this.shop.getContent ().sorted[0]`` in a function
+``getFirst``, what ``office.getFirst ()`` gives is a link of ``office.shop``, with the same rules. It cannot return an array of links. No field of an object outside can have a link. There, keep
 a name or a number, and look for the object again.
 
 **A link only works with its own context.** With another one, ``get`` is an error, and never gives somebody else's object. ``contains (link)`` tells
