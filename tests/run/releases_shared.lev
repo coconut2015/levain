@@ -90,7 +90,7 @@ class ReleasesShared
         {
             String[] inner = copy (outer)
             inner.append (String.concat ("some", "thing"))
-            kept = promote (inner[2])
+            kept = copy (inner[2])
         }
         print (outer[0], kept)
     }

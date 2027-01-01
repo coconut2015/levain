@@ -141,12 +141,8 @@ namespace levain
                 if (function->kind == SymbolKind::Builtin &&
                     (function->name == "copy" || function->name == "concat"))
                 {
-                    // but not 'promote': outside of the task it can be one more name for the same text
-                    return true;
-                }
-                if (function->kind == SymbolKind::Builtin && function->name == "promote")
-                {
-                    return false;
+                    // a copy that goes out of its block can be one more name for the same text
+                    return !value->isOutward;
                 }
                 if (function->kind != SymbolKind::Function)
                 {

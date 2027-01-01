@@ -9,4 +9,4 @@ catch_errors.lev:68:35: error: this block catches errors, so it cannot change 'a
 catch_errors.lev:88:20: error: this block catches errors, so it cannot change 'door' from outside: an error could stop it halfway
 catch_errors.lev:105:22: error: 'system:Error' is already caught above
 catch_errors.lev:113:15: error: only a check that fails makes an error, such as 'check (...)'
-catch_errors.lev:127:30: error: this value is released at the end of its context, before 'kept'; use 'promote' to keep it
+catch_errors.lev:127:30: error: this value is released at the end of its context, before 'kept'; use 'copy' to keep it

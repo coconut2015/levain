@@ -865,7 +865,7 @@ namespace levain
         };
         if (isKept)
         {
-            // what 'complete' promotes
+            // what 'complete' hands over
             if (isOwner (value->lastChild))
             {
                 names.push_back (value->lastChild);
@@ -1196,6 +1196,13 @@ namespace levain
                                 ? last->firstChild->firstChild
                                 : nullptr;
         return first != nullptr && first->kind == NodeKind::Join && first->next == nullptr;
+    }
+
+    bool
+    startsWithJoin (const Node* last)
+    {
+        const Node* first = last->firstChild->firstChild;
+        return first != nullptr && first->kind == NodeKind::Join;
     }
 
     std::vector<const Node*>

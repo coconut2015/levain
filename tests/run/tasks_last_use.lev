@@ -81,7 +81,7 @@ class Main
         {
             const String text = String.concat (part, " and a text that is long enough")
             start Main.ignore (text)
-            return promote (text)
+            return copy (text)
         }
     }
 
@@ -91,7 +91,7 @@ class Main
         {
             const int64[] values = array (1000, 1)
             start Main.ignoreAll (values)
-            return promote (values)
+            return copy (values)
         }
     }
 

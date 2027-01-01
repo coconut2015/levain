@@ -56,9 +56,9 @@ class ReleasesTexts
         print (list[0], list[1])
         @context
         {
-            String inner = copy (promote (self))
+            String inner = copy (copy (self))
             inner = String.concat (inner, "!")
-            const String[] both = copy (promote ([inner, self]))
+            const String[] both = copy (copy ([inner, self]))
             print (inner, both[0])
         }
     }

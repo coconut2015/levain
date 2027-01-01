@@ -28,6 +28,7 @@
 #include <atomic>
 #include <charconv>
 #include <cmath>
+#include <condition_variable>
 #include <cookmem_mt.h>
 #include <cstddef>
 #include <cstdint>
@@ -136,6 +137,14 @@ namespace lv
         static constexpr int kind = 5;
     };
 
+    /**
+     * Stops a task, or the block of 'tasks', at a place where it waits. It is no error for the
+     * program, but leaves objects as one does, and no 'catch' of the program gets it.
+     */
+    struct Stop : Unwind
+    {
+    };
+
     /** Who gets to know what an error says. */
     enum class Report
     {
@@ -147,11 +156,61 @@ namespace lv
 
     typedef std::array<Report, 6> Reports; // for each kind
 
-    inline Reports&
+    /** What is known about errors in some code, and the stop that was on its way at its start. */
+    struct Reporting
+    {
+        Reports kinds = {}; // print all
+        std::size_t stop = 0;
+    };
+
+    inline Reporting&
+    reporting ()
+    {
+        thread_local Reporting current;
+        return current;
+    }
+
+    /** The stop that is on its way in this thread. Each has a number of its own. */
+    struct Stopping
+    {
+        std::size_t stop = 0;
+        Reports outside = {}; // who gets to know of errors where it goes to
+    };
+
+    inline Stopping&
+    stopping ()
+    {
+        thread_local Stopping current;
+        return current;
+    }
+
+    /**
+     * Who gets to know of errors here. Whoever wanted to catch some does not get them any more once
+     * a stop has passed by.
+     */
+    inline const Reports&
     reports ()
     {
-        thread_local Reports current = {}; // print all
-        return current;
+        const Reporting& current = reporting ();
+        return current.stop == stopping ().stop ? current.kinds : stopping ().outside;
+    }
+
+    inline void
+    setReports (const Reports& kinds)
+    {
+        reporting () = {kinds, stopping ().stop};
+    }
+
+    /**
+     * Whether a stop came by in the block of a 'try', so its 'catch' gets nothing.
+     *
+     * @param   before
+     *          the number of the one that was on its way at the start of the block
+     */
+    inline bool
+    isPassedByStop (std::size_t before)
+    {
+        return stopping ().stop != before;
     }
 
     typedef std::list<std::exception_ptr> Errors;
@@ -170,16 +229,20 @@ namespace lv
     public:
         /** For errors of all kinds. */
         explicit QuietScope (Report current)
-            : m_before (reports ())
+            : m_before (reporting ())
         {
-            reports ().fill (current);
+            Reports kinds;
+            kinds.fill (current);
+            setReports (kinds);
         }
 
         /** Only for one kind. The others go on, so somebody else has to know what they say. */
         QuietScope (Report current, int kind)
-            : m_before (reports ())
+            : m_before (reporting ())
         {
-            reports ()[std::size_t (kind)] = current;
+            Reports kinds = reports ();
+            kinds[std::size_t (kind)] = current;
+            setReports (kinds);
         }
 
         QuietScope (const QuietScope&) = delete;
@@ -187,11 +250,11 @@ namespace lv
 
         ~QuietScope ()
         {
-            reports () = m_before;
+            reporting () = m_before;
         }
 
     private:
-        Reports m_before;
+        Reporting m_before;
     };
 
     /** Where the copy is that is made just now, since what it calls does not know that. */
@@ -401,14 +464,149 @@ namespace lv
         }
     };
 
-    class Context : public cookmem::CachedMemContext<>
+    /**
+     * The segments that contexts have released, by their size. CookMem takes the smallest one that
+     * is large enough. With a limit it must not be too large either, since a context would fail
+     * then although a new segment fits.
+     */
+    class KeptSegments : public cookmem::PtrRBTree
     {
     public:
-        using cookmem::CachedMemContext<>::CachedMemContext;
+        /** The size that is too large for the context that is looking for one now. */
+        static std::size_t&
+        tooLarge ()
+        {
+            thread_local std::size_t size = ~std::size_t (0);
+            return size;
+        }
 
-        Context () = default;
+        void*
+        remove (std::size_t& size)
+        {
+            const bool isReleased = size == 0; // it goes back to the system
+            return isReleased ? cookmem::PtrRBTree::remove (size)
+                              : cookmem::PtrRBTree::remove (size, tooLarge ());
+        }
+    };
+
+    /** Where a context gets its segments: from those that are kept, or else from the system. */
+    class Segments
+    {
+    public:
+        using Kept = cookmem::CachedArena<cookmem::MmapArena, KeptSegments>;
+
+        explicit Segments (Kept& kept)
+            : m_kept (kept)
+        {
+        }
+
+        void
+        setLimit (std::size_t limit)
+        {
+            m_limit = limit;
+        }
+
+        Kept&
+        getKept () const
+        {
+            return m_kept;
+        }
+
+        void*
+        getSegment (std::size_t& size)
+        {
+            void* segment = nullptr;
+            if (m_limit == 0)
+            {
+                segment = m_kept.getSegment (size);
+            }
+            else
+            {
+                // CookMem only asks for what fits
+                std::size_t& tooLarge = KeptSegments::tooLarge ();
+                const std::size_t before = std::exchange (tooLarge, m_limit - m_used + 1);
+                segment = m_kept.getSegment (size);
+                tooLarge = before;
+            }
+            m_used += segment != nullptr ? size : 0;
+            return segment;
+        }
+
+        bool
+        freeSegment (void* segment, std::size_t size)
+        {
+            m_used -= size;
+            return m_kept.freeSegment (segment, size);
+        }
+
+        void*
+        resizeSegment (void* segment, std::size_t oldSize, std::size_t newSize)
+        {
+            void* resized = m_kept.resizeSegment (segment, oldSize, newSize);
+            m_used += resized != nullptr ? newSize - oldSize : 0;
+            return resized;
+        }
+
+        void
+        releaseAll ()
+        {
+            m_kept.releaseAll ();
+        }
+
+    private:
+        Kept& m_kept; // often that of the context around it
+        std::size_t m_limit = 0;
+        std::size_t m_used = 0;
+    };
+}
+
+namespace cookmem
+{
+    template <> struct ArenaTraits<lv::Segments> : ArenaTraits<lv::Segments::Kept>
+    {
+    };
+}
+
+namespace lv
+{
+    /** What a context needs before CookMem can make it. */
+    struct ContextParts
+    {
+        cookmem::MmapArena system;
+        Segments::Kept kept{system};
+        Segments segments;
+        cookmem::NoActionMemLogger logger;
+
+        explicit ContextParts (Segments::Kept* shared)
+            : segments (shared != nullptr ? *shared : kept)
+        {
+        }
+    };
+
+    class Context : private ContextParts,
+                    public cookmem::MemContext<Segments, cookmem::NoActionMemLogger>
+    {
+    public:
+        Context ()
+            : Context (nullptr)
+        {
+        }
+
+        /** With 'isSharing', both keep the segments that they release for each other. */
+        Context (Context& outer, bool isSharing)
+            : Context (isSharing ? &outer.segments.getKept () : nullptr)
+        {
+        }
+
         Context (const Context&) = delete;
         Context& operator= (const Context&) = delete;
+
+        void
+        setFootprintLimit (std::size_t limit)
+        {
+            segments.setLimit (limit);
+            Base::setFootprintLimit (limit);
+        }
 
         /** Whether the next thing that happens to it is that all of its memory is released. */
         bool isEnding = false;
@@ -450,12 +648,19 @@ namespace lv
 
     protected:
         explicit Context (SharedMemory& shared)
-            : m_shared (&shared)
+            : Context (nullptr)
         {
+            m_shared = &shared;
         }
 
     private:
-        using Base = cookmem::CachedMemContext<>;
+        using Base = cookmem::MemContext<Segments, cookmem::NoActionMemLogger>;
+
+        explicit Context (Segments::Kept* kept)
+            : ContextParts (kept)
+            , Base (ContextParts::segments, ContextParts::logger)
+        {
+        }
 
         SharedMemory* m_shared = nullptr; // where all of its memory comes from, or nothing
     };
@@ -2486,11 +2691,132 @@ namespace lv
     // Tasks
     ////////////////////////////////////////////////////////////////////////////
 
+    class Tasks;
+    class AnyTask;
+
+    /** What a thread waits with. Others wake it up, or ask it to stop. */
+    class Waiter
+    {
+    public:
+        Waiter () = default;
+        Waiter (const Waiter&) = delete;
+        Waiter& operator= (const Waiter&) = delete;
+
+        Tasks* block = nullptr; // the innermost one of this thread
+        int protection = 0;     // how many 'finally' and 'close ()' are around this
+
+        static Waiter*&
+        current ()
+        {
+            thread_local Waiter own;
+            thread_local Waiter* waiter = &own;
+            return waiter;
+        }
+
+        /** Can come from any thread. */
+        void
+        ask ()
+        {
+            m_isAsked.store (true, std::memory_order_release);
+            wake ();
+        }
+
+        void
+        wake ()
+        {
+            wake ([] {});
+        }
+
+        /** Makes a change that who waits here sees as a whole, or not at all. */
+        template <class Change>
+        void
+        wake (Change change)
+        {
+            std::lock_guard<std::mutex> lock (m_mutex); // who waits has looked already, or will
+            change ();
+            m_changed.notify_one ();
+        }
+
+        bool
+        isAsked () const
+        {
+            return m_isAsked.load (std::memory_order_acquire);
+        }
+
+        template <class Until>
+        void
+        waitUntil (Until until)
+        {
+            std::unique_lock<std::mutex> lock (m_mutex);
+            m_changed.wait (lock, until);
+        }
+
+        /** What has to end at a place where the thread waits. */
+        struct Target
+        {
+            bool isFound = false;
+            Tasks* block = nullptr; // or the task itself
+        };
+
+        Target findTarget (const AnyTask* awaited = nullptr) const;
+
+        /** From here on a stop is on its way. Whoever calls this throws it, or an error instead. */
+        void startStop (const Target& target);
+
+        [[noreturn]] void
+        stop (const Target& target)
+        {
+            startStop (target);
+            throw Stop ();
+        }
+
+        /** Whether the thread stops at the next place where it can. */
+        bool mustStop () const;
+
+    private:
+        std::mutex m_mutex;
+        std::condition_variable m_changed;
+        std::atomic<bool> m_isAsked{false};
+    };
+
+    /** In a 'finally' or a 'close ()', a wait ends as if nobody had asked for a stop. */
+    class Protected
+    {
+    public:
+        Protected ()
+            : m_waiter (*Waiter::current ())
+        {
+            ++m_waiter.protection;
+        }
+
+        Protected (const Protected&) = delete;
+        Protected& operator= (const Protected&) = delete;
+
+        ~Protected ()
+        {
+            --m_waiter.protection;
+        }
+
+    private:
+        Waiter& m_waiter;
+    };
+
+    /** What 'Task.isStopped ()' returns. */
+    inline bool
+    isStopped ()
+    {
+        return Waiter::current ()->mustStop ();
+    }
+
     /** A call that runs in a thread of its own, with a context of its own. */
     class AnyTask
     {
     public:
-        AnyTask () = default;
+        explicit AnyTask (Tasks& block)
+            : m_block (block)
+        {
+        }
+
         AnyTask (const AnyTask&) = delete;
         AnyTask& operator= (const AnyTask&) = delete;
 
@@ -2539,6 +2865,13 @@ namespace lv
             m_isRunning = true;
         }
 
+        /** Asks the task to stop, and does not wait for that. */
+        void
+        stop ()
+        {
+            m_waiter.ask ();
+        }
+
         /** Waits for the end. After that, all that the task has done can be seen here. */
         void
         wait ()
@@ -2577,13 +2910,25 @@ namespace lv
         void
         take ()
         {
-            [[maybe_unused]] bool isSecond = std::exchange (m_isTaken, true);
 #ifdef LEVAIN_CHECK_FREED
-            if (isSecond)
+            if (m_isTaken || m_waiter.isAsked ())
             {
                 std::abort ();
             }
 #endif
+            Waiter& waiter = *Waiter::current ();
+            Waiter::Target target;
+            waiter.waitUntil (
+                [&]
+                {
+                    target = waiter.findTarget (this);
+                    return target.isFound || hasEnded ();
+                });
+            if (target.isFound)
+            {
+                waiter.stop (target); // the task still runs
+            }
+            m_isTaken = true;
             wait ();
             passError ();
         }
@@ -2606,6 +2951,10 @@ namespace lv
         void
         reportErrors (Report report)
         {
+            if (isNeeded () && report != Report::Print && report != Report::Defer)
+            {
+                return; // the block gets the error too
+            }
             if (report == Report::Defer)
             {
                 deferredErrors ()->splice (deferredErrors ()->end (), m_errors);
@@ -2641,13 +2990,26 @@ namespace lv
                 reportErrors (getReport ());
             }
             hasMemory = false; // there is no result
+            if (isNeeded ())
+            {
+                std::rethrow_exception (m_error);
+            }
+            noteTaken ();
             std::rethrow_exception (std::exchange (m_error, nullptr));
+        }
+
+        Tasks&
+        getBlock () const
+        {
+            return m_block;
         }
 
     protected:
         virtual void run () = 0;
 
     private:
+        Tasks& m_block;
+        Waiter m_waiter; // of its thread
         pthread_t m_thread = {};
         bool m_isRunning = false; // or nobody has waited for it yet
         std::atomic<bool> m_hasEnded{false};
@@ -2657,16 +3019,33 @@ namespace lv
         Errors m_place = Errors (1); // for 'm_error', when there is no memory left
         bool m_isTaken = false; // whether its 'get ()' has come by
 
+        /** Whether its error is the reason for a stop, so that it goes on at the end of the block.
+         */
+        bool isNeeded () const;
+
+        /** Somebody has its error now, so the block does not end because of it. */
+        void noteTaken ();
+
+        /** Lets the thread of the block know that it has ended. */
+        void noteEnd ();
+
         static void*
         runThread (void* pointer)
         {
             AnyTask& task = *static_cast<AnyTask*> (pointer);
             currentPointer () = &*task.context;
-            reports ().fill (Report::Defer);
+            Waiter::current () = &task.m_waiter;
+            Reports kinds;
+            kinds.fill (Report::Defer);
+            setReports (kinds);
             deferredErrors () = &task.m_errors;
             try
             {
                 task.run ();
+            }
+            catch (const Stop&)
+            {
+                // nobody wants its result
             }
             catch (const Unwind&)
             {
@@ -2683,7 +3062,7 @@ namespace lv
                 task.m_error = std::current_exception ();
                 task.m_isException = true;
             }
-            task.m_hasEnded.store (true, std::memory_order_release);
+            task.noteEnd ();
             return nullptr;
         }
     };
@@ -2691,6 +3070,8 @@ namespace lv
     template <class T> class Task : public AnyTask
     {
     public:
+        using AnyTask::AnyTask;
+
         T
         get ()
         {
@@ -2705,6 +3086,8 @@ namespace lv
     template <> class Task<void> : public AnyTask
     {
     public:
+        using AnyTask::AnyTask;
+
         void
         get ()
         {
@@ -2735,6 +3118,12 @@ namespace lv
             return m_task.get ();
         }
 
+        void
+        stop ()
+        {
+            m_task.stop ();
+        }
+
     private:
         Task<T>& m_task;
     };
@@ -2743,6 +3132,8 @@ namespace lv
     template <class T, class Action> class StartedTask final : public Task<T>
     {
     public:
+        using Task<T>::Task;
+
         std::optional<Action> action;
 
         void
@@ -2774,13 +3165,22 @@ namespace lv
     class Tasks
     {
     public:
-        Tasks () = default;
+        Tasks ()
+            : m_waiter (*Waiter::current ())
+            , m_outer (std::exchange (m_waiter.block, this))
+            , m_protection (m_waiter.protection)
+            , m_before (stopping ())
+            , m_reports (reports ())
+        {
+        }
+
         Tasks (const Tasks&) = delete;
         Tasks& operator= (const Tasks&) = delete;
 
         ~Tasks ()
         {
             wait ();
+            m_waiter.block = m_outer;
             m_tasks.splice (m_tasks.end (), m_done);
             for (const auto& task : m_tasks)
             {
@@ -2798,7 +3198,7 @@ namespace lv
             release ();
             try
             {
-                auto task = std::make_unique<Started> ();
+                auto task = std::make_unique<Started> (*this);
                 task->number = m_count++;
                 task->isNamed = isNamed;
                 task->hasMemory =
@@ -2819,14 +3219,20 @@ namespace lv
                 Started& result = *task;
                 m_tasks.push_back (std::move (task));
                 m_isWaitedFor = false;
+                m_running.fetch_add (1, std::memory_order_relaxed);
                 try
                 {
                     result.start (line);
                 }
                 catch (...)
                 {
+                    m_running.fetch_sub (1, std::memory_order_relaxed);
                     m_tasks.pop_back ();
                     throw;
+                }
+                if (m_isAsked)
+                {
+                    result.stop ();
                 }
                 return result;
             }
@@ -2836,12 +3242,37 @@ namespace lv
             }
         }
 
+        /** Something leaves the block before its end, so nobody wants the results any more. */
+        void
+        leave ()
+        {
+            m_isLeft = true;
+            ask ();
+        }
+
+        /**
+         * Waits for all. If this thread has to stop, or one of the tasks has failed, it asks the
+         * others to stop too. It leaves the block only after that, in 'finish'.
+         */
         void
         wait ()
         {
             if (m_isWaitedFor)
             {
                 return; // each name that a task was lent waits too
+            }
+            auto haveEnded = [&]
+            {
+                return m_running.load (std::memory_order_acquire) == 0;
+            };
+            if (!m_isAsked)
+            {
+                m_waiter.waitUntil ([&] { return haveEnded () || m_waiter.findTarget ().isFound; });
+                if (!haveEnded ())
+                {
+                    ask ();
+                }
+                startOuterStop (); // what is closed after this is a part of it
             }
             for (const auto& task : m_tasks)
             {
@@ -2852,12 +3283,18 @@ namespace lv
 
         /**
          * Waits for all, and lets the first error go on that nobody has got yet. Of the others,
-         * only the messages are left, if nobody catches the first one.
+         * only the messages are left, if nobody catches the first one. Without one, this is a place
+         * where the thread can stop.
          */
         void
         finish ()
         {
             wait ();
+            startOuterStop (); // an error of a task takes its place
+            if (m_isTarget)
+            {
+                stopping () = m_before; // it came as far as it had to
+            }
             m_tasks.splice (m_tasks.end (), m_done);
             m_tasks.sort ([] (const auto& left, const auto& right)
                           { return left->number < right->number; });
@@ -2883,14 +3320,56 @@ namespace lv
             {
                 first->passError ();
             }
+            if (m_isStopping && !m_isLeft)
+            {
+                throw Stop ();
+            }
         }
 
     private:
+        friend class Waiter;
+        friend class AnyTask;
+
+        Waiter& m_waiter; // of the thread that runs the block
+        Tasks* m_outer;   // the next one around this in the same thread
+        int m_protection; // how many 'finally' and 'close ()' are around it
+        const Stopping m_before;
+        const Reports m_reports; // who gets to know of an error that leaves it
+        std::atomic<std::size_t> m_running{0};
+        std::atomic<std::size_t> m_failed{0}; // those with an error that nobody has got yet
+        bool m_isAsked = false;               // whether its tasks have to stop
+        bool m_isLeft = false;                // whether something else is on its way out of it
+        bool m_isTarget = false;              // whether a stop goes up to its end
+        bool m_isStopping = false; // whether its end is where a stop has started that goes further
+
         std::list<std::unique_ptr<AnyTask>> m_tasks;
         std::list<std::unique_ptr<AnyTask>> m_done; // over, but their errors or results are needed
         bool m_isWaitedFor = true;                  // whether all have ended
         std::size_t m_count = 0;                      // how many have started
         std::size_t m_limit = 16; // how many there can be before it looks for those that ended
+
+        /** If the thread has to stop here, and not only because one of these tasks has failed. */
+        void
+        startOuterStop ()
+        {
+            const Waiter::Target target =
+                m_isLeft || m_isStopping ? Waiter::Target () : m_waiter.findTarget ();
+            if (target.isFound && target.block != this)
+            {
+                m_isStopping = true;
+                m_waiter.startStop (target);
+            }
+        }
+
+        void
+        ask ()
+        {
+            m_isAsked = true;
+            for (const auto& task : m_tasks)
+            {
+                task->stop ();
+            }
+        }
 
         /**
          * Releases the tasks that are over, so that a server can start one for each request. An
@@ -2932,12 +3411,100 @@ namespace lv
         }
     };
 
+    inline bool
+    AnyTask::isNeeded () const
+    {
+        return m_block.m_isTarget;
+    }
+
+    inline void
+    AnyTask::noteTaken ()
+    {
+        if (!m_isException)
+        {
+            m_block.m_failed.fetch_sub (1, std::memory_order_relaxed);
+        }
+    }
+
+    inline void
+    AnyTask::noteEnd ()
+    {
+        Tasks& block = m_block;
+        const bool hasFailed = hasError ();
+        // the block waits for the end of the thread before all of this goes away
+        block.m_waiter.wake (
+            [&]
+            {
+                m_hasEnded.store (true, std::memory_order_release);
+                if (hasFailed)
+                {
+                    block.m_failed.fetch_add (1, std::memory_order_release);
+                }
+                block.m_running.fetch_sub (1, std::memory_order_release);
+            });
+    }
+
+    /**
+     * The outermost thing that has to end: the task if somebody asked for it, or a block in which a
+     * task has failed.
+     *
+     * @param   awaited
+     *          the task whose 'get ()' this is, which hands on its own error
+     */
+    inline Waiter::Target
+    Waiter::findTarget (const AnyTask* awaited) const
+    {
+        if (protection == 0 && isAsked ())
+        {
+            return {true, nullptr};
+        }
+        Target target;
+        for (Tasks* next = block; next != nullptr; next = next->m_outer)
+        {
+            const bool isOwn = awaited != nullptr && &awaited->getBlock () == next &&
+                               awaited->hasEnded () && awaited->hasError ();
+            const std::size_t own = isOwn ? 1 : 0; // others can have failed too
+            if (next->m_protection == protection &&
+                next->m_failed.load (std::memory_order_acquire) > own)
+            {
+                target = {true, next};
+            }
+        }
+        return target;
+    }
+
+    inline bool
+    Waiter::mustStop () const
+    {
+        bool hasFailed = false;
+        for (const Tasks* next = block; next != nullptr; next = next->m_outer)
+        {
+            hasFailed = hasFailed || next->m_failed.load (std::memory_order_acquire) != 0;
+        }
+        return hasFailed || isAsked ();
+    }
+
+    inline void
+    Waiter::startStop (const Target& target)
+    {
+        static std::atomic<std::size_t> count{0};
+        Reports outside;
+        outside.fill (Report::Defer); // a task leaves its errors to the one who waits for it
+        if (target.block != nullptr)
+        {
+            target.block->m_isTarget = true;
+            outside = target.block->m_reports;
+        }
+        stopping () = {count.fetch_add (1, std::memory_order_relaxed) + 1, outside};
+    }
+
     /** Waits before what was declared in front of it goes away. */
     class TasksGuard
     {
     public:
         explicit TasksGuard (Tasks& tasks)
             : m_tasks (tasks)
+            , m_count (std::uncaught_exceptions ())
         {
         }
 
@@ -2946,11 +3513,16 @@ namespace lv
 
         ~TasksGuard ()
         {
+            if (std::uncaught_exceptions () > m_count)
+            {
+                m_tasks.leave ();
+            }
             m_tasks.wait ();
         }
 
     private:
         Tasks& m_tasks;
+        int m_count; // of the exceptions that are on their way already
     };
 
     /** Whether the exception that a 'catch' has now is of a class, or of one that inherits from it.
@@ -2989,6 +3561,7 @@ namespace lv
     bool
     holds (Check check)
     {
+        const Protected whole; // the answer is needed, also while the task is stopped
         QuietScope quiet (Report::Nobody);
         try
         {

@@ -46,8 +46,8 @@ class Main
         }
         complete
         {
-            second = promote (b)
-            first = promote (a)
+            second = b
+            first = a
         }
         if (opening.isSuccessful ())
         {
@@ -69,7 +69,7 @@ class Main
         }
         complete
         {
-            file = promote (opened)
+            file = opened
         }
         if (not opening.isSuccessful ())
         {
@@ -91,7 +91,7 @@ class Main
             }
             complete
             {
-                between = promote (opened)
+                between = opened
             }
             check (inner.isSuccessful ())
             check (not isWrong)

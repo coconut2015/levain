@@ -35,14 +35,14 @@ class ArrayOwners
             names.appendAll (names)
         }
         print (names.length, names[62], names[63])
-        // 'promote' copies to where the array is, and not only out of the inner block
+        // 'copy' copies to where the array is, and not only out of the inner block
         @context
         {
             @context
             {
                 const String text = String.concat ("c", "3")
-                names.fill (promote (text))
-                names.resize (length: 66, value: promote (text))
+                names.fill (copy (text))
+                names.resize (length: 66, value: copy (text))
             }
         }
         print (names.length, names[0], names[65])

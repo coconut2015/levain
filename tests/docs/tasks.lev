@@ -78,6 +78,30 @@ class Main
     }
     // [throw end]
 
+    // [stop]
+    /// Counts for as long as nobody asks it to stop.
+    static void count (const Account account)
+    {
+        int64 rounds = 0
+        while (not Task.isStopped ())
+        {
+            rounds = int64.wrappingAdd (rounds, 1)
+        }
+        print ("counted for", account.owner, rounds >= 0)
+    }
+
+    static void sumWhileCounting (const Account account)
+    {
+        tasks
+        {
+            const Task<void> counting = start Main.count (account)
+            const Task<int64> sum = start Main.sum ([1, 2, 3])
+            print (sum.get ())
+            counting.stop ()
+        }
+    }
+    // [stop end]
+
     static void main ()
     {
         print (Main.sumOfBoth (left: [1, 2, 3], right: [4, 5]))
@@ -102,5 +126,6 @@ class Main
         }
         Main.pay (&ada, amount: 5)
         Main.pay (&ada, amount: 50)
+        Main.sumWhileCounting (ada)
     }
 }

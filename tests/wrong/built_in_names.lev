@@ -1,0 +1,43 @@
+// a function that is a parameter cannot have the name of one that the language has
+class Main
+{
+    static const String use (const String name, const String (const String) copy)
+    {
+        return copy (name)
+    }
+
+    static const int64 add (const int64 () print)
+    {
+        return print ()
+    }
+
+    // a number has no '( )' after its name, so nobody mixes it up
+    static const String get (const int64 copy, const String name)
+    {
+        @context
+        {
+            const String longer = String.concat (name, "!")
+            if (copy > 1)
+            {
+                return copy (longer)
+            }
+        }
+        return ""
+    }
+
+    static void main ()
+    {
+        print (Main.get (copy: 2, name: "a"))
+    }
+}
+
+template <T>
+class Box
+{
+    T value
+
+    const T change (const T (const T) array) const
+    {
+        return array (this.value)
+    }
+}

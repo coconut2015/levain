@@ -43,7 +43,7 @@ class Main
         }
         complete
         {
-            this.config = promote (made)
+            this.config = copy (made)
         }
         transaction (second)
         {

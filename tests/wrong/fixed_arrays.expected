@@ -1,9 +1,8 @@
 fixed_arrays.lev:40:16: error: this copies an array, so write 'copy (...)'
 fixed_arrays.lev:46:18: error: this is only a part of an array, made with 'slice', which does not keep the array; use 'copy'
 fixed_arrays.lev:51:46: error: an exception outlives the memory of its function, so its text has to be a literal
-fixed_arrays.lev:60:22: error: this value is released at the end of its context, before 'out'; use 'promote' to keep it
-fixed_arrays.lev:61:19: error: this value is released at the end of its context, before 'out'; use 'promote' to keep it
-fixed_arrays.lev:62:20: error: this value is released at the end of its context, before the caller gets it; use 'promote' to keep it
+fixed_arrays.lev:60:22: error: this value is released at the end of its context, before 'out'; use 'copy' to keep it
+fixed_arrays.lev:62:20: error: this value is released at the end of its context, before the caller gets it; use 'copy' to keep it
 fixed_arrays.lev:74:28: error: this copies an array, so write 'copy (...)'
 fixed_arrays.lev:75:29: error: int64[3] has 3 elements, and these are 2; 'array (3, value)' makes all the same
 fixed_arrays.lev:76:35: error: int64[3] has 3 elements

@@ -120,14 +120,15 @@ namespace levain
                 bool isCaught; // whether the code goes on after an exception or an error in it
             };
 
-            /** A place where a task has ended for certain. */
+            /** A place where a task has ended for certain, or where nobody wants its result. */
             struct End
             {
                 const Node* node;
                 int position;
                 Branches branches;
                 std::vector<std::size_t> regions; // those around it
-                bool isTaken; // whether a 'get ()' is the reason, which hands on its exception
+                bool isTaken; // after a 'get ()', which hands on its exception, or a 'stop ()'
+                bool isOver;  // whether it has ended, which 'stop ()' does not wait for
                 bool isReturn = false; // nothing of the function comes after its part
             };
 
@@ -463,6 +464,7 @@ namespace levain
                         addJump (node);
                         break;
                     case NodeKind::Get:
+                    case NodeKind::Stop:
                         visitGet (node);
                         break;
                     case NodeKind::Join:
@@ -732,10 +734,10 @@ namespace levain
             }
 
             void
-            addEnd (Task& task, const Node* node, bool isTaken)
+            addEnd (Task& task, const Node* node, bool isTaken, bool isOver = true)
             {
                 task.ends.push_back (
-                    End{node, ++m_position, m_branches, m_openRegions, isTaken, false});
+                    End{node, ++m_position, m_branches, m_openRegions, isTaken, isOver, false});
             }
 
             /**
@@ -748,13 +750,11 @@ namespace levain
             void
             addEndIf (Task& task, const Node* node, Follows follows)
             {
-                if (follows ([] (const End& end) { return end.isTaken; }))
+                const bool isTaken = follows ([] (const End& end) { return end.isTaken; });
+                const bool isOver = follows ([] (const End& end) { return end.isOver; });
+                if (isTaken || isOver)
                 {
-                    addEnd (task, node, true);
-                }
-                else if (follows ([] (const End&) { return true; }))
-                {
-                    addEnd (task, node, false);
+                    addEnd (task, node, isTaken, isOver);
                 }
             }
 
@@ -961,13 +961,14 @@ namespace levain
                     {
                         if (m_left.count (m_openLoops[i]) == 0)
                         {
-                            report (node, "each task has one 'get ()', and the next round of this "
+                            report (node, "each task has one 'get ()' or 'stop ()', and the next "
+                                          "round of this "
                                           "loop would need another one for '" +
                                               task.symbol->name + "'");
                             break;
                         }
                     }
-                    addEnd (task, node, true);
+                    addEnd (task, node, true, node->kind == NodeKind::Get);
                 }
             }
 
@@ -1107,7 +1108,7 @@ namespace levain
                     return nullptr;
                 }
                 const Node* value = statement->lastChild;
-                return value != nullptr && value->kind == NodeKind::Get ? value : nullptr;
+                return value != nullptr && isLast (value) ? value : nullptr;
             }
 
             /**
@@ -1154,6 +1155,7 @@ namespace levain
                 {
                     Task& task = m_tasks[i];
                     const int first = std::max (begin, task.position);
+                    const bool isWaited = get != nullptr && get->kind == NodeKind::Get;
                     const bool isFirst = std::any_of (task.ends.begin (), task.ends.end (),
                                                       [&] (const End& end)
                                                       {
@@ -1161,12 +1163,14 @@ namespace levain
                                                                  end.regions == regions &&
                                                                  end.branches == branches;
                                                       });
-                    if (catchesErrors (handler) ? isFirst
-                                                : hasEndedBefore (i, handler, first, false))
+                    const bool isForErrors = catchesErrors (handler);
+                    const bool isOver = isForErrors ? isFirst && isWaited
+                                                    : hasEndedBefore (i, handler, first, false);
+                    const bool isTaken =
+                        isFirst || (!isForErrors && hasEndedBefore (i, handler, first, true));
+                    if (isOver || isTaken)
                     {
-                        addEnd (task, handler,
-                                isFirst || (!catchesErrors (handler) &&
-                                            hasEndedBefore (i, handler, first, true)));
+                        addEnd (task, handler, isTaken, isOver);
                     }
                     const bool isInCatch = task.branches.size () > branches.size () &&
                                            task.branches[branches.size ()].first == node;
@@ -1245,6 +1249,13 @@ namespace levain
                 }
             }
 
+            /** Whether it is the one 'get ()' or 'stop ()' of a task. */
+            static bool
+            isLast (const Node* node)
+            {
+                return node->kind == NodeKind::Get || node->kind == NodeKind::Stop;
+            }
+
             /** Checks that no way through the code takes the result of a task twice. */
             void
             checkGets ()
@@ -1255,16 +1266,21 @@ namespace levain
                     {
                         for (std::size_t j = 0; j < i; ++j)
                         {
-                            if (task.ends[i].node->kind == NodeKind::Get &&
-                                task.ends[j].node->kind == NodeKind::Get &&
+                            if (isLast (task.ends[i].node) && isLast (task.ends[j].node) &&
                                 !task.ends[j].isReturn &&
                                 !areApart (task.ends[i].branches, task.ends[j].branches))
                             {
+                                const bool isStop = task.ends[j].node->kind == NodeKind::Stop;
                                 report (task.ends[i].node,
                                         "'" + task.symbol->name +
-                                            ".get ()' is above already, and each "
-                                            "task has only one; give the result "
-                                            "a name");
+                                            (isStop ? ".stop ()' is above already, so nobody can "
+                                                      "ask for the result or stop it again"
+                                             : task.ends[i].node->kind == NodeKind::Stop
+                                                 ? ".get ()' is above already, so the task has "
+                                                   "ended and cannot be stopped"
+                                                 : ".get ()' is above already, and each "
+                                                   "task has only one; give the result "
+                                                   "a name"));
                             }
                         }
                     }
@@ -1297,7 +1313,8 @@ namespace levain
                                    [&] (const End& end)
                                    {
                                        return startsWith (task.branches, end.branches) &&
-                                              end.regions == task.regions && !canSkip (task, end);
+                                              end.isOver && end.regions == task.regions &&
+                                              !canSkip (task, end);
                                    }));
                 if (isEarlier || event.position < task.position ||
                     areApart (event.branches, task.branches))
@@ -1311,15 +1328,16 @@ namespace levain
              * Whether a task of this round has ended for certain.
              *
              * @param   isTaken
-             *          whether that has to be with a 'get ()', since a block that only waits for
-             *          the task drops its exception
+             *          whether nobody can miss its exception instead, since there was a 'get ()' or
+             * a 'stop ()'. A block that only waits for the task drops it.
              */
             bool
             hasEnded (const Task& task, const Event& event, bool isTaken) const
             {
                 for (const End& end : task.ends)
                 {
-                    bool isCertain = (end.isTaken || !isTaken) && end.position < event.position &&
+                    bool isCertain = (isTaken ? end.isTaken : end.isOver) &&
+                                     end.position < event.position &&
                                      startsWith (event.branches, end.branches);
                     for (std::size_t region : end.regions)
                     {

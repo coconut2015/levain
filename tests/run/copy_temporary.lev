@@ -1,0 +1,72 @@
+// a copy that only helps to calculate something stays in its block, and does not go where the
+// result goes
+class Item
+{
+    const int64 value
+}
+
+class View
+{
+    const Item& item
+    const String name
+}
+
+class Main
+{
+    template <T>
+    static const int64 measure (const T value, const int64 result)
+    {
+        print (value.name)
+        return result
+    }
+
+    static const int64 lengthOf (const int64[] values)
+    {
+        @context
+        {
+            return copy (values).length
+        }
+    }
+
+    static const int64 valueOf (const View view)
+    {
+        @context
+        {
+            return copy (view).name.byteLength
+        }
+    }
+
+    static const int64 measureCopy (const View view)
+    {
+        @context
+        {
+            return Main.measure (value: copy (view), result: 3)
+        }
+    }
+
+    /// The caller has no room for the whole array.
+    static const int64 sumInside (const int64[] values)
+    {
+        int64 total = 0
+        @context (limit: 4KB)
+        {
+            @context
+            {
+                total = copy (values).length + copy (values)[1]
+            }
+        }
+        return total
+    }
+
+    static void main ()
+    {
+        const int64[] values = array (100000, 2)
+        print (Main.lengthOf (values))
+        const Item item = Item (value: 7)
+        const View view = View (item, name: "view")
+        print (Main.valueOf (view))
+        const int64 measured = Main.measureCopy (view)
+        print (measured)
+        print (Main.sumInside (values))
+    }
+}

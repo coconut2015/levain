@@ -54,8 +54,8 @@ class Main
         }
         complete
         {
-            first = promote (opened)
-            second = promote (opened)
+            first = opened
+            second = opened
         }
     }
 
@@ -68,7 +68,7 @@ class Main
         }
         complete
         {
-            first = promote (outer)
+            first = outer
         }
         const File second
         transaction (u)
@@ -76,7 +76,7 @@ class Main
         }
         complete
         {
-            second = promote (other)
+            second = other
         }
     }
 
@@ -89,11 +89,11 @@ class Main
         }
         complete
         {
-            file = promote (opened)
+            file = copy (opened)
         }
     }
 
-    static void withoutPromote ()
+    static void withCopy ()
     {
         const File file
         transaction (t)
@@ -102,7 +102,7 @@ class Main
         }
         complete
         {
-            file = opened
+            file = copy (opened)
         }
     }
 
@@ -116,7 +116,7 @@ class Main
         }
         complete
         {
-            closer = promote (one)
+            closer = copy (one)
         }
     }
 
@@ -129,7 +129,7 @@ class Main
         }
         complete
         {
-            file = promote (opened)
+            file = opened
         }
         print (file.name)
         file.close ()

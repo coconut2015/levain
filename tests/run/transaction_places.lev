@@ -20,7 +20,7 @@ class Box
         }
         complete
         {
-            made = promote (copied)
+            made = copy (copied)
         }
         if (t.isSuccessful ())
         {
@@ -48,7 +48,7 @@ class Main
             complete
             {
                 total = sum
-                all = promote (made)
+                all = copy (made)
             }
             if (t.getError () != null)
             {
@@ -69,8 +69,8 @@ class Main
         }
         complete
         {
-            first = promote (made)
-            second = promote (made)
+            first = copy (made)
+            second = copy (made)
         }
         first[0] = "changed"
         second.append ("more")
@@ -104,7 +104,7 @@ class Main
             }
             complete
             {
-                text = promote (made)
+                text = copy (made)
             }
             if (t.isSuccessful ())
             {

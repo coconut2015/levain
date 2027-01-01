@@ -1,0 +1,119 @@
+import system:Closeable
+import system:Error
+import system:Task
+
+// all of a 'close ()' runs to its end while a task stops, also the checks after its body, and the
+// errors of two tasks are not caught one after the other
+class Checked : Closeable
+{
+    bool isShut
+
+    const bool isClosed () const
+    {
+        return Main.waitFor (this.isShut)
+    }
+
+    void close ()
+        ensures Main.waitFor (this.isShut)
+    {
+        this.isShut = true
+    }
+}
+
+class Main
+{
+    static const bool same (const bool value)
+    {
+        return value
+    }
+
+    static const bool waitFor (const bool value)
+    {
+        tasks
+        {
+            const Task<bool> task = start Main.same (value)
+            return task.get ()
+        }
+    }
+
+    static const int64 untilStopped ()
+    {
+        int64 rounds = 0
+        while (not Task.isStopped ())
+        {
+            rounds = 1
+        }
+        return rounds
+    }
+
+    static const int64 calculate ()
+    {
+        int64 total = 0
+        for (int64 i = 0; i < 20000000; i++)
+        {
+            total = int64.wrappingAdd (total * 3 % 1000, i)
+        }
+        return total
+    }
+
+    static void closeChecked ()
+    {
+        Checked checked = Checked (isShut: false)
+        print ("asked", Main.untilStopped () >= 0)
+        checked.close ()
+        print ("checked")
+        print (Main.waitFor (true))
+        print ("not reached")
+    }
+
+    static void fail (const int64 value)
+    {
+        check (value == 0)
+    }
+
+    /// The first one has failed already, so nobody in the block gets the error of the second one.
+    static void failTwice ()
+    {
+        try
+        {
+            tasks
+            {
+                const Task<void> first = start Main.fail (1)
+                print ("failed", Main.untilStopped () >= 0)
+                const Task<void> second = start Main.fail (2)
+                print ("calculated", Main.calculate () >= 0)
+                try
+                {
+                    second.get ()
+                }
+                catch (const Error)
+                {
+                    print ("not here")
+                }
+                try
+                {
+                    first.get ()
+                }
+                catch (const Error)
+                {
+                    print ("nor here")
+                }
+                print ("not reached")
+            }
+        }
+        catch (const Error error)
+        {
+            print (error.getMessage ())
+        }
+    }
+
+    static void main ()
+    {
+        tasks
+        {
+            const Task<void> one = start Main.closeChecked ()
+            one.stop ()
+        }
+        Main.failTwice ()
+    }
+}
