@@ -85,7 +85,7 @@ After that, the task has ended too, so ``account`` can be used again.
   not in each ``case``.
 - A ``get ()`` in a ``finally`` does not count for a ``return`` in its ``try``, so call it before the ``return``.
 - **A task without a name cannot throw**, since nobody could call its ``get ()``. It catches its exceptions itself.
-- If another exception leaves the block first, the block waits for all tasks, and only that exception goes on.
+- If another exception leaves the block first, the block stops all tasks and waits for them, and only that exception goes on.
 - A ``catch`` in the block goes on there. So if it can get something else before the ``get ()`` of a task that was started in its ``try``,
   that is a mistake too. Put the whole ``tasks`` block into the ``try`` instead.
 - As with each call that can throw, the ``get ()`` is a statement of its own, or a whole value.
@@ -97,4 +97,42 @@ Errors
 get it, as :doc:`usual <exceptions>`. A ``catch`` around the ``start`` does not.
 
 If several tasks end with an error and nobody has called ``get ()``, the first one that was started counts. If no ``catch`` gets it,
-the messages of the others are written too, also those of tasks in tasks. The other tasks are not stopped yet, so the block waits for their normal end.
+the messages of the others are written too, also those of tasks in tasks.
+
+**An error in a task ends the whole block**, unless a ``catch`` gets it at the ``get ()`` of that task and goes on. So as soon as the block waits for
+anything else, it stops the other tasks, and the error comes out at its end. No ``catch`` in the block gets it on the way there.
+
+Stopping
+--------
+
+``stop ()`` asks a task to stop, when nobody wants its result any more:
+
+.. literalinclude:: ../../tests/docs/tasks.lev
+   :start-after: // [stop]
+   :end-before: // [stop end]
+   :dedent: 4
+
+**A task is asked, and never killed.** It stops at the next place where it waits: at a ``get ()``, or at the end of a ``tasks`` block. A
+long calculation that waits for nothing asks ``Task.isStopped ()`` from time to time, and ends by itself.
+
+- ``stop ()`` **does not wait.** So what the task was lent can only be used after the block. It takes the place of ``get ()``: each task has one
+  of them.
+- **An exception of the task is dropped** after ``stop ()``, and an error is not.
+- **The tasks of a task stop with it**, as soon as it waits for them.
+- If the block ends normally, it only waits. An exception or an error that leaves it stops all of its tasks.
+
+On its way out, a task that stops runs each ``finally``, and closes what is open. **No** ``catch`` **gets a stop**, and no :doc:`transaction
+<transactions>` counts it as a failure, since it is neither an exception nor an error.
+
+- **In a** ``finally`` **or a** ``close ()`` **nothing is stopped.** What waits there waits for the end, so nothing is closed halfway.
+- **If one of them ends with an error, that takes the place of the stop.** No ``catch`` of the task gets it, and it comes out where
+  somebody waits for the task. The same holds for an error of another task that the stopped one has started.
+- So a function with :ref:`never errors <never-errors>` can have no such error, even with a ``catch`` around it.
+- An object in the middle of a change can be :ref:`broken <broken-objects>` after that, as after an error.
+
+A task that serves somebody
+---------------------------
+
+A server starts a task without a name for each request, and nobody waits for it. Such a task is best a :doc:`transaction
+<transactions>` as a whole, whose ``complete`` can be empty. Then an exception or an error ends this request, and not the server. Use ``try``
+if the code knows what to do about one certain exception.

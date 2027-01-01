@@ -7,7 +7,7 @@ tasks.lev:99:25: error: nobody can change a 'Task', so write 'const'
 tasks.lev:100:19: error: write what the function returns, as in 'Task<int64>' or 'Task<void>'
 tasks.lev:109:40: error: only 'start' makes a task, as in 'start Main.sum (values)'
 tasks.lev:110:20: error: a task stays in its block, and 'first.get ()' is all that can be done with it
-tasks.lev:111:19: error: a task has no 'start'; 'get ()' waits for its result
+tasks.lev:111:19: error: a task has no 'start'; 'get ()' waits for its result, and 'stop ()' asks it to stop
 tasks.lev:112:31: error: 'get' takes no arguments
 tasks.lev:113:13: error: only a call of a function of a class can be a task
 tasks.lev:114:13: error: only a call of a function of a class can be a task

@@ -104,7 +104,7 @@ namespace levain
                 visitor (called);
             }
             const Node* child = code->firstChild;
-            if (isOnlyUncaught && keepsBroken (code))
+            if (isOnlyUncaught && keepsBroken (code) && !canWait (child))
             {
                 child = child->next; // after the block
             }
@@ -338,7 +338,28 @@ namespace levain
         }
         visitCalled (function, false, [&] (const Symbol* called)
                      { add (called->facts.handsOutBroken, sources); });
+        addLent (function->node, sources);
         return sources;
+    }
+
+    /** What a task can leave broken, for which the program goes on, since it was only stopped. */
+    void
+    BrokenObjects::addLent (const Node* code, Classes& sources)
+    {
+        if (code->kind == NodeKind::Start && code->firstChild->symbol->facts.waits)
+        {
+            for (const Symbol* parameter : code->firstChild->symbol->parameters)
+            {
+                if (parameter->isMutable)
+                {
+                    addContained (parameter->type, sources);
+                }
+            }
+        }
+        for (const Node* child = code->firstChild; child != nullptr; child = child->next)
+        {
+            addLent (child, sources);
+        }
     }
 
     void
@@ -407,7 +428,7 @@ namespace levain
     bool
     BrokenObjects::canBreak (const Symbol* function, const Symbol* highest)
     {
-        bool isStopped = canHaveError (function);
+        bool isStopped = canHaveError (function) || function->facts.waits;
         for (const Symbol* symbol : function->facts.needed)
         {
             // with a broken argument it stops too, but with a broken object it does not start

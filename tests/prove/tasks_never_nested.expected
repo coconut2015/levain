@@ -1,1 +1,2 @@
 tasks_never_nested.lev:20:15: error: 'Main.nested' could stop with an error: line 10, not proved: this 'check' holds
+tasks_never_nested.lev:38:15: error: 'Main.direct' could stop with an error: line 10, not proved: this 'check' holds

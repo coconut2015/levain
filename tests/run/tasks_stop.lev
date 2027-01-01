@@ -1,0 +1,393 @@
+import system:CheckError
+import system:Closeable
+import system:Error
+import system:Exception
+import system:Task
+
+// tasks that are asked to stop: where they do, what still runs on the way, and what nobody catches
+class SmallException : Exception
+{
+}
+
+/// Closing it waits for a task, which is not interrupted.
+class Door : Closeable
+{
+    const String name
+    bool isShut
+
+    const bool isClosed () const
+    {
+        return this.isShut
+    }
+
+    void close ()
+    {
+        tasks
+        {
+            const Task<int64> last = start Main.double (21)
+            print ("close", this.name, last.get ())
+        }
+        this.isShut = true
+    }
+}
+
+class Pair
+{
+    int64 low
+    int64 high
+
+    invariant this.low <= this.high
+
+    /// Stops in the middle of the change.
+    void raise (const int64 amount)
+    {
+        this.low = this.low + amount
+        tasks
+        {
+            const Task<int64> forever = start Main.spin (1)
+            print (forever.get ())
+        }
+        this.high = this.high + amount
+    }
+
+    const int64 first () const
+    {
+        return this.low
+    }
+}
+
+class Main
+{
+    static const int64 double (const int64 value)
+    {
+        return value * 2
+    }
+
+    /// Ends only if it is stopped.
+    static const int64 spin (const int64 value)
+    {
+        int64 rounds = 0
+        while (not Task.isStopped ())
+        {
+            rounds = 1
+        }
+        return value + rounds
+    }
+
+    static void fail (const int64 value)
+    {
+        check (value == 0)
+    }
+
+    static void refuse (const int64 value)
+    {
+        if (value > 0)
+        {
+            throw SmallException ("small")
+        }
+    }
+
+    /// Waits for a task that never ends by itself, so that one has to be stopped too.
+    static void wait (const String name)
+    {
+        try
+        {
+            tasks
+            {
+                const Door door = Door (name: name, isShut: false)
+                const Task<int64> forever = start Main.spin (1)
+                print ("result", forever.get (), door.name)
+            }
+        }
+        catch (const Error)
+        {
+            print ("a stop is no error")
+        }
+        finally
+        {
+            tasks
+            {
+                const Task<int64> last = start Main.double (4)
+                print ("finally", last.get (), Task.isStopped ())
+            }
+        }
+        print ("not reached")
+    }
+
+    static void stopped ()
+    {
+        tasks
+        {
+            const Task<void> one = start Main.wait ("first")
+            one.stop ()
+        }
+        print ("stopped")
+    }
+
+    static void inTransaction ()
+    {
+        transaction (t)
+        {
+            Main.wait ("transaction")
+        }
+        complete
+        {
+        }
+        print ("not reached", t.isSuccessful ())
+    }
+
+    static void inTransactions ()
+    {
+        tasks
+        {
+            const Task<void> one = start Main.inTransaction ()
+            one.stop ()
+        }
+        print ("stopped in a transaction")
+    }
+
+    /// The error of the 'finally' takes the place of the stop, and gets past each 'catch' of the task.
+    static void failing ()
+    {
+        try
+        {
+            tasks
+            {
+                const Task<int64> forever = start Main.spin (1)
+                try
+                {
+                    try
+                    {
+                        print (forever.get ())
+                    }
+                    finally
+                    {
+                        try
+                        {
+                            Main.fail (5)
+                        }
+                        catch (const Error error)
+                        {
+                            print ("inside", error.getMessage ())
+                        }
+                        Main.fail (6)
+                    }
+                }
+                catch (const CheckError)
+                {
+                    print ("not here")
+                }
+            }
+        }
+        catch (const Error)
+        {
+            print ("nor here")
+        }
+    }
+
+    static void failingFinally ()
+    {
+        try
+        {
+            tasks
+            {
+                const Task<void> one = start Main.failing ()
+                one.stop ()
+            }
+        }
+        catch (const Error error)
+        {
+            print ("the error comes out", error.getMessage ())
+        }
+    }
+
+    /// An exception that leaves the block stops the others. One that nobody wants is dropped.
+    static void exceptions ()
+    {
+        try
+        {
+            tasks
+            {
+                start Main.wait ("exception")
+                const Task<void> other = start Main.refuse (1)
+                other.get ()
+            }
+        }
+        catch (const SmallException exception)
+        {
+            print ("exception", exception.getMessage ())
+        }
+        tasks
+        {
+            const Task<void> other = start Main.refuse (1)
+            other.stop ()
+        }
+        print ("dropped")
+    }
+
+    static const int64 sumOfSpins ()
+    {
+        tasks
+        {
+            const Task<int64> one = start Main.spin (1)
+            try
+            {
+                return one.get ()
+            }
+            catch (const Error)
+            {
+                print ("this is the error of somebody else")
+            }
+        }
+        return 0
+    }
+
+    /// An error in a task stops the other tasks, and the one who started them, wherever that waits.
+    static void errors ()
+    {
+        try
+        {
+            tasks
+            {
+                start Main.wait ("error")
+                start Main.fail (7)
+                try
+                {
+                    const int64 sum = Main.sumOfSpins ()
+                    print ("not reached", sum)
+                }
+                catch (const Error)
+                {
+                    print ("not caught in the block")
+                }
+                finally
+                {
+                    print ("owner")
+                }
+            }
+        }
+        catch (const Error error)
+        {
+            print ("error", error.getMessage ())
+        }
+        try
+        {
+            tasks
+            {
+                start Main.fail (8)
+                // a long calculation asks itself
+                const int64 result = Main.spin (1)
+                print ("calculated", result > 0, Task.isStopped ())
+            }
+        }
+        catch (const Error error)
+        {
+            print ("error", error.getMessage ())
+        }
+        print (Task.isStopped ())
+    }
+
+    /// The block goes on if it catches the error at the 'get ()' of that task.
+    static void caught ()
+    {
+        tasks
+        {
+            const Task<void> bad = start Main.fail (9)
+            try
+            {
+                bad.get ()
+            }
+            catch (const Error error)
+            {
+                print ("caught", error.getMessage ())
+            }
+            const Task<int64> good = start Main.double (5)
+            print (good.get (), Task.isStopped ())
+        }
+    }
+
+    /// The reason for the stop is still known if somebody gets it on the way.
+    static void twice ()
+    {
+        try
+        {
+            tasks
+            {
+                const Task<void> bad = start Main.fail (10)
+                const Task<int64> forever = start Main.spin (1)
+                try
+                {
+                    print (forever.get ())
+                }
+                finally
+                {
+                    try
+                    {
+                        bad.get ()
+                    }
+                    catch (const Error error)
+                    {
+                        print ("first", error.getMessage ())
+                    }
+                }
+            }
+        }
+        catch (const Error error)
+        {
+            print ("second", error.getMessage ())
+        }
+    }
+
+    static void broken ()
+    {
+        try
+        {
+            Pair pair = Pair (low: 1, high: 2)
+            tasks
+            {
+                const Task<void> task = start pair.raise (5)
+                task.stop ()
+            }
+            print ("goes on")
+            print (pair.first ())
+        }
+        catch (const Error error)
+        {
+            print ("broken", error.getMessage ())
+        }
+    }
+
+    /// A 'return', a 'break' and the end of the block only wait.
+    static const int64 leaving ()
+    {
+        int64 round = 0
+        while (round < 2)
+        {
+            tasks
+            {
+                round += 1
+                const Task<int64> task = start Main.double (round)
+                if (round == 1)
+                {
+                    continue
+                }
+                task.stop ()
+                return round
+            }
+        }
+        return 0
+    }
+
+    static void main ()
+    {
+        Main.stopped ()
+        Main.inTransactions ()
+        Main.failingFinally ()
+        Main.exceptions ()
+        Main.errors ()
+        Main.caught ()
+        Main.twice ()
+        Main.broken ()
+        print (Main.leaving ())
+    }
+}

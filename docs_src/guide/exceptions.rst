@@ -103,9 +103,13 @@ these ways needs the same care as a result that says that something went wrong.
 
 An error can leave an object in the middle of a change. See :ref:`invariants of a class <class-invariants>`.
 
+.. _never-errors:
+
 ``never errors`` promises that a function has none, and the compiler proves it.
 Memory that is used up can still end it. An object that an earlier error has left in the
-middle of a change counts too; see :ref:`below <broken-objects>`.
+middle of a change counts too; see :ref:`below <broken-objects>`. So does an error that no ``catch`` gets since its
+:doc:`task is being stopped <tasks>`: of a ``finally`` or a ``close ()`` around a place where the function waits, or of a task that it has
+started. What others can replace may wait, so it has to say ``never errors`` itself.
 The mistakes that the compiler finds are errors too, but they show before the
 program runs, and also have a column.
 

@@ -177,7 +177,7 @@ foreach (name borrowed_texts conditional_arguments conditional_texts finally_res
 endforeach ()
 
 # whatever two tasks use at once without waiting for each other is reported by ThreadSanitizer
-foreach (name singletons tasks tasks_kinds tasks_locals tasks_many tasks_order tasks_singletons)
+foreach (name singletons tasks tasks_kinds tasks_locals tasks_many tasks_order tasks_singletons tasks_stop)
     add_golden_test (threads/${name} run ${name} run --no-proof --debug)
     set_tests_properties (threads/${name} PROPERTIES ENVIRONMENT "CXX=${CMAKE_CXX_COMPILER} -fsanitize=thread")
 endforeach ()

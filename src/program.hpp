@@ -159,6 +159,9 @@ namespace levain
     /** The tasks that a piece of code starts, but for those of other 'tasks' blocks in it. */
     std::vector<const Node*> findStarts (const Node* code);
 
+    /** Whether some code can wait for a task, also in what it calls. 'findFacts' comes first. */
+    bool canWait (const Node* code);
+
     /** Whether a type is the class that says what became of a 'transaction'. */
     bool isTransactionType (const Type* type);
 
@@ -205,6 +208,8 @@ namespace levain
         std::set<const Symbol*> refilled;
         bool looksAround = false; // its result depends on more than its arguments
         bool mayNotEnd = false;
+        /** Whether it can wait for a task, so that the one it runs in can stop there. */
+        bool waits = false;
         /** Whether it calls a function of another object that an error can have left broken. */
         bool needsWhole = false;
         /** The classes whose objects it expects to be whole, of those that it gets. */
@@ -218,6 +223,8 @@ namespace levain
         const Node* value = nullptr;
         std::string error; // the first check that is not proved, set by the prover
         std::map<unsigned, std::string> errorsByKind; // the same for the checks of each kind
+        /** The same for what it can end with while it stops, which no 'catch' gets. */
+        std::map<unsigned, std::string> errorsInStop;
     };
 
     /** A template with the types that it is used with. It has code of its own. */

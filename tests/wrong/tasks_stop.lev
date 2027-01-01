@@ -1,0 +1,131 @@
+import system:Exception
+import system:Task
+
+// 'stop ()' takes the place of 'get ()', and does not wait
+class SmallException : Exception
+{
+}
+
+class Counter
+{
+    int64 count
+
+    void add (const int64 number)
+    {
+        if (number < 0)
+        {
+            throw SmallException ("negative")
+        }
+        this.count = int64.wrappingAdd (this.count, number)
+    }
+}
+
+class Main
+{
+    static const int64 same (const int64 value)
+    {
+        return value
+    }
+
+    static void both ()
+    {
+        tasks
+        {
+            const Task<int64> one = start Main.same (1)
+            one.stop ()
+            print (one.get ())
+            const Task<int64> two = start Main.same (1)
+            print (two.get ())
+            two.stop ()
+            const Task<int64> three = start Main.same (1)
+            three.stop ()
+            three.stop ()
+        }
+    }
+
+    static void rounds ()
+    {
+        tasks
+        {
+            const Task<int64> one = start Main.same (1)
+            for (int64 i = 0; i < 2; i++)
+            {
+                one.stop ()
+            }
+        }
+    }
+
+    /// The task still has it, since nobody has waited for its end.
+    static void lent ()
+    {
+        Counter counter = Counter (count: 0)
+        tasks
+        {
+            const Task<void> one = start counter.add (1)
+            one.stop ()
+            print (counter.count)
+        }
+        print (counter.count)
+    }
+
+    /// Only one way waits for the end, but nobody misses the exception.
+    static void ways (const bool isWanted)
+    {
+        Counter counter = Counter (count: 0)
+        tasks
+        {
+            const Task<void> one = start counter.add (1)
+            if (isWanted)
+            {
+                one.get ()
+            }
+            else
+            {
+                one.stop ()
+            }
+            print (counter.count)
+        }
+    }
+
+    /// One way has neither.
+    static void lost (const bool isWanted)
+    {
+        Counter counter = Counter (count: 0)
+        tasks
+        {
+            const Task<void> one = start counter.add (1)
+            if (isWanted)
+            {
+                one.stop ()
+            }
+        }
+    }
+
+    /// The task can stop at the 'get ()', and then the other one still runs here.
+    static void cleaned ()
+    {
+        Counter counter = Counter (count: 0)
+        tasks
+        {
+            const Task<void> one = start counter.add (1)
+            try
+            {
+                one.get ()
+            }
+            finally
+            {
+                print (counter.count)
+            }
+        }
+    }
+
+    static void main ()
+    {
+        Main.both ()
+        Main.rounds ()
+        Main.lent ()
+        Main.ways (true)
+        Main.lost (true)
+        Main.cleaned ()
+    }
+}

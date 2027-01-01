@@ -61,7 +61,8 @@ namespace levain
                       "slice",         "concat",      "memoryUsed",    "wrappingAdd",
                       "wrappingSub",   "wrappingMul", "saturatingAdd", "saturatingSub",
                       "saturatingMul", "multiplyAdd", "convert",       "fromNumber",
-                      "check",         "characterAt", "writeTrace",    "readName"})
+                      "check",         "characterAt", "writeTrace",    "readName",
+                      "isStopped"})
                 {
                     m_builtins[name] = m_program.addSymbol (SymbolKind::Builtin, name, nullptr);
                 }
@@ -7299,19 +7300,21 @@ namespace levain
                 }
             }
 
-            /** 'left.get ()', which waits for a task and takes its result. */
+            /** 'left.get ()', which waits for a task and takes its result, or 'left.stop ()'. */
             const Type*
             inferGet (Node* node, Node* callee, Symbol* task)
             {
                 std::string_view name = callee->lexeme.text;
-                if (name != "get")
+                const bool isStop = name == "stop";
+                if (name != "get" && !isStop)
                 {
                     fail (callee, "a task has no '" + std::string (name) +
-                                      "'; 'get ()' waits for its result");
+                                      "'; 'get ()' waits for its result, and 'stop ()' asks it to "
+                                      "stop");
                 }
                 if (callee->next != nullptr)
                 {
-                    fail (callee->next, "'get' takes no arguments");
+                    fail (callee->next, "'" + std::string (name) + "' takes no arguments");
                 }
                 if (m_quantifiers > 0 || m_inInvariant)
                 {
@@ -7319,6 +7322,14 @@ namespace levain
                           "a condition of 'forall', 'exists' or 'invariant' can run many times "
                           "or never, and each task has one 'get ()'; give the result a name "
                           "first");
+                }
+                if (isStop)
+                {
+                    node->kind = NodeKind::Stop;
+                    node->symbol = task;
+                    node->firstChild = nullptr;
+                    node->lastChild = nullptr;
+                    return m_nothing;
                 }
                 const Started& started = m_started.at (task);
                 if (started.canChange && m_catching > started.group.scopes)
@@ -8162,6 +8173,7 @@ namespace levain
                     case NodeKind::Call:
                         return inferCall (node, hint);
                     case NodeKind::Get:
+                    case NodeKind::Stop:
                         return node->type;
                     case NodeKind::TypeName:
                         fail (node, "'" + describeType (node, findType (node)) +
@@ -9006,6 +9018,15 @@ namespace levain
                     }
                     setCallee (node, m_builtins["memoryUsed"]);
                     return m_i64;
+                }
+                if (name == "isStopped" && isTaskName (callee->firstChild))
+                {
+                    if (callee->next != nullptr)
+                    {
+                        fail (node, "'Task.isStopped' takes no arguments");
+                    }
+                    setCallee (node, m_builtins[name]);
+                    return m_bool;
                 }
                 if (found != nullptr && found->kind == SymbolKind::Enum && name == "fromNumber")
                 {

@@ -55,6 +55,8 @@ namespace levain
         /** The classes of which a function can meet a broken object that nobody warned about. */
         Classes findSources (const Symbol* function);
 
+        void addLent (const Node* code, Classes& sources);
+
         /** The same for all that a piece of code can have changed before an error. */
         void addChanged (const Node* code, Classes& sources);
 

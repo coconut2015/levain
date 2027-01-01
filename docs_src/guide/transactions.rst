@@ -98,4 +98,5 @@ What the compiler knows
 - **After the block**, it knows about each variable what it knew about the value in the first part, if ``isSuccessful ()`` holds.
   Otherwise all is as before, but for the room of an array after ``reserve``.
 - Nothing goes on to the caller. So a function with ``never throws`` or ``never errors`` can do in the block what can fail.
+  For errors there is one exception: what fails while the :doc:`task is being stopped <tasks>` gets through.
 - The result of a function with a ``transaction`` can depend on how much memory is left. So two equal calls need not give the same.
