@@ -9644,8 +9644,10 @@ namespace levain
             checkLimit (Node* node, Node* body, Node* limit)
             {
                 m_usesLimit = true;
+                // the depth of the block is enough to tell it from those around this, and changes
+                // nothing in other functions, whose C++ and proofs are kept
                 const std::string_view name =
-                    m_program.keepName ("limit_" + std::to_string (++m_limitCount));
+                    m_program.keepName ("limit_" + std::to_string (m_scopes.size ()));
                 Node* length =
                     makeNode (limit, NodeKind::Let, name,
                               {makeType (limit, getSystemClass (DURATION_NAME)->type), limit});
@@ -9678,8 +9680,6 @@ namespace levain
                 addChild (node, around);
                 return checkInnerBlock (node);
             }
-
-            int m_limitCount = 0;
 
             ////////////////////////////////////////////////////////////////////
             // Locks
