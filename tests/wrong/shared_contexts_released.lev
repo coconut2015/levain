@@ -45,7 +45,8 @@ class Printer : Releasable
 
     void release ()
     {
-        print (Journal.getInstance ().name)
+        const Journal journal = Journal.getInstance ()
+        print (journal.name)
     }
 
     const bool isReleased () const
@@ -61,7 +62,8 @@ class Main
         String name = ""
         transaction (reading)
         {
-            const String found = Printer.getInstance ().name
+            const Printer printer = Printer.getInstance ()
+            const String found = printer.name
         }
         complete
         {

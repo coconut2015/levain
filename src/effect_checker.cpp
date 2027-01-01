@@ -1204,9 +1204,11 @@ namespace levain
                 }
                 if (const Symbol* function = getCalled (node))
                 {
-                    bool changes = node->kind == NodeKind::Call &&
-                                   (function->changesArguments () || function->changesSingletons ||
-                                    function->changesLocked);
+                    // also if it only makes a singleton
+                    bool changes =
+                        function->changesLocked ||
+                        (node->kind == NodeKind::Call &&
+                         (function->changesArguments () || function->changesSingletons));
                     if (!function->exceptions.empty () || changes)
                     {
                         report (node,

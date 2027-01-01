@@ -6,6 +6,32 @@ class Account
     int64 balance
 }
 
+@singleton
+class Hub
+{
+    const SharedContext<Account> account
+
+    static const Hub& getInstance ()
+    {
+        return Hub (SharedContext<Account> (Account (1)))
+    }
+}
+
+@singleton
+class Journal
+{
+    const bool isOpen
+
+    static const Journal& getInstance ()
+    {
+        lock (Account account in Hub.getInstance ().account)
+        {
+            account.balance = 2
+        }
+        return Journal (true)
+    }
+}
+
 class Main
 {
     static const int64 take (const SharedContext<Account> shared)
@@ -53,6 +79,11 @@ class Main
             invariant Main.getBalance (shared) >= 0
         {
             print (i)
+        }
+        if (Journal.getInstance ().isOpen)
+        {
+            const Journal journal = Journal.getInstance ()
+            print (journal.isOpen)
         }
         int64 count = 0
         while (count < 3)
