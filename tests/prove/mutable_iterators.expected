@@ -1,12 +1,12 @@
 mutable_iterators.lev:17:26: note: not proved: the result of '+' fits into int64
-mutable_iterators.lev:38:27: note: not proved: there is such an element
+mutable_iterators.lev:40:27: note: not proved: there is such an element
     (in 'QueueIterator<Account>')
-mutable_iterators.lev:58:28: note: not proved: there is such an element
+mutable_iterators.lev:62:28: note: not proved: there is such an element
     (in 'MutableQueueIterator<Account>')
-mutable_iterators.lev:82:9: note: not proved: this 'ensures' holds
-mutable_iterators.lev:82:36: note: not proved: there is such an element
-mutable_iterators.lev:84:39: note: not proved: there is such an element
-mutable_iterators.lev:94:9: note: not proved: this 'ensures' holds
-mutable_iterators.lev:95:9: note: not proved: this 'ensures' holds
-mutable_iterators.lev:101:25: note: not proved: there is such an element
+mutable_iterators.lev:88:9: note: not proved: this 'ensures' holds
+mutable_iterators.lev:88:36: note: not proved: there is such an element
+mutable_iterators.lev:90:39: note: not proved: there is such an element
+mutable_iterators.lev:100:9: note: not proved: this 'ensures' holds
+mutable_iterators.lev:101:9: note: not proved: this 'ensures' holds
+mutable_iterators.lev:107:25: note: not proved: there is such an element
 mutable_iterators.lev: proved 5 of 14 checks; the program makes the other 9 when it runs

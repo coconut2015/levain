@@ -18,16 +18,19 @@ class Files : Releasable
 
     invariant this.count >= 0
 
+    @overrides
     const int64 getCount () const
     {
         return this.count
     }
 
+    @overrides
     const bool isReleased () const
     {
         return this.count == 0
     }
 
+    @overrides
     void release ()
     {
         this.count = 0

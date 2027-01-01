@@ -8,11 +8,13 @@ class Checked : Releasable
 {
     bool isShut
 
+    @overrides
     const bool isReleased () const
     {
         return Main.waitFor (this.isShut)
     }
 
+    @overrides
     void release ()
         ensures Main.waitFor (this.isShut)
     {

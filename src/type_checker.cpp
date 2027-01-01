@@ -2648,8 +2648,8 @@ namespace levain
                     bool isBlock = owner->kind == NodeKind::Block;
                     bool isLoop = owner->kind == NodeKind::For || owner->kind == NodeKind::Count ||
                                   owner->kind == NodeKind::While;
-                    if (node->firstChild != nullptr &&
-                        (name == "singleton" || name == "noAlloc" || name == "shared"))
+                    if (node->firstChild != nullptr && (name == "singleton" || name == "noAlloc" ||
+                                                        name == "shared" || name == OVERRIDES_NAME))
                     {
                         fail (node, "'@" + std::string (name) + "' has no arguments");
                     }
@@ -2680,6 +2680,15 @@ namespace levain
                                         "objects several tasks can use at once");
                         }
                         // requireShared () checks it
+                    }
+                    else if (name == OVERRIDES_NAME)
+                    {
+                        if (owner->kind != NodeKind::Function || owner->isStatic)
+                        {
+                            fail (node, "'@overrides' stands before a function of an object, which "
+                                        "its class has because of an interface");
+                        }
+                        // checkMarks () compares it with the interfaces
                     }
                     else if (name == "test")
                     {
@@ -3244,10 +3253,75 @@ namespace levain
                         addEntries (symbol, interface, seen);
                     }
                 }
+                checkMarks (symbol);
                 // only now, so that one interface is not compared with what another one says
                 for (auto promise = promises.rbegin (); promise != promises.rend (); ++promise)
                 {
                     addContracts (symbol, *promise);
+                }
+            }
+
+            /** The interface that a class names itself and that has a function with this name. */
+            const Symbol*
+            findPromise (const Symbol* symbol, std::string_view name) const
+            {
+                auto found = m_interfaces.find (symbol);
+                if (found == m_interfaces.end ())
+                {
+                    return nullptr;
+                }
+                for (const auto& [interface, use] : found->second)
+                {
+                    for (const Node* node = interface->node->firstChild->next; node != nullptr;
+                         node = node->next)
+                    {
+                        if (node->lexeme.text == name)
+                        {
+                            return interface;
+                        }
+                    }
+                }
+                return nullptr;
+            }
+
+            /**
+             * Whoever reads a function sees with '@overrides' that it has contracts of an interface
+             * too. 'override' is for what a base class has, and also means that others can replace
+             * it again.
+             */
+            void
+            checkMarks (const Symbol* symbol)
+            {
+                for (const Node* node = symbol->node->firstChild->next; node != nullptr;
+                     node = node->next)
+                {
+                    if (node->kind != NodeKind::Function || node->isStatic || node->isAdded)
+                    {
+                        continue;
+                    }
+                    const Node* mark = node->firstChild->firstChild;
+                    while (mark != nullptr && (mark->kind != NodeKind::Annotation ||
+                                               mark->lexeme.text != OVERRIDES_NAME))
+                    {
+                        mark = mark->next;
+                    }
+                    const std::string name (node->lexeme.text);
+                    const Symbol* interface = findPromise (symbol, name);
+                    if (interface != nullptr && mark == nullptr)
+                    {
+                        report (node, "'" + name + "' is a function of the interface '" +
+                                          interface->name +
+                                          "', so write '@overrides' on the line before it");
+                    }
+                    else if (interface == nullptr && mark != nullptr)
+                    {
+                        report (mark, "'" + symbol->name + "' names no interface that has '" +
+                                          name + "'" +
+                                          (findInherited (symbol->base, name) != nullptr
+                                               ? "; for a function of the base class, write "
+                                                 "'override' alone"
+                                               : ""));
+                    }
                 }
             }
 

@@ -15,6 +15,7 @@ a library.
 - ``= 0`` in place of a body means that others have to write the function. Nobody can make an object before all are
   written.
 - ``override`` marks a function that replaces one, and has to be there. The parameters and the result stay the same.
+  For a function of an :doc:`interface <interfaces>`, the mark is ``@overrides``.
 - An object can be passed, stored and returned wherever its base class is expected. It stays the same object, and
   nothing is cut off. There is no way back from a ``Shape`` to a ``Square``: what differs belongs in a virtual
   function.

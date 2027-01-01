@@ -793,6 +793,7 @@ class Box
 {
     const int64 size
 
+    @overrides
     const int64 getSize () const
     {
         return this.size
@@ -816,11 +817,13 @@ import paint:Limited
 @implements (Limited)
 class Crate
 {
+    @overrides
     const int64 getSize () const
     {
         return 1
     }
 
+    @overrides
     const int64 getLimit () const
     {
         return 2
@@ -859,6 +862,7 @@ import paint:Sized
 /// Can be used where only the interface is known.
 class Barrel : Sized
 {
+    @overrides
     const int64 getSize () const
     {
         return 3
@@ -872,7 +876,8 @@ class Barrel : Sized
 }
 E2
 expect show Barrel.getSize <<'E2'
-src/Barrel.lev:6: function paint:Barrel.getSize
+src/Barrel.lev:7: function paint:Barrel.getSize
+    @overrides
     const int64 getSize () const
       - is also called through paint:Sized.getSize
       - changes nothing
@@ -885,14 +890,14 @@ expect impact Barrel.getSize <<'E2'
 nothing names it, but whoever calls 'paint:Sized.getSize' can get here
 E2
 expect callers Sized.getSize <<'E2'
-src/Barrel.lev:6: paint:Barrel.getSize implements paint:Sized.getSize
-src/Barrel.lev:14: paint:Barrel.measure calls paint:Sized.getSize
+src/Barrel.lev:7: paint:Barrel.getSize implements paint:Sized.getSize
+src/Barrel.lev:15: paint:Barrel.measure calls paint:Sized.getSize
 E2
 expect callers Sized <<'E2'
 src/Barrel.lev:4: paint:Barrel implements paint:Sized
-src/Barrel.lev:6: paint:Barrel.getSize implements paint:Sized.getSize
-src/Barrel.lev:11: paint:Barrel.measure names paint:Sized
-src/Barrel.lev:14: paint:Barrel.measure calls paint:Sized.getSize
+src/Barrel.lev:7: paint:Barrel.getSize implements paint:Sized.getSize
+src/Barrel.lev:12: paint:Barrel.measure names paint:Sized
+src/Barrel.lev:15: paint:Barrel.measure calls paint:Sized.getSize
 src/Box.lev:4: paint:Box implements paint:Sized
 src/Limited.lev:4: paint:Limited implements paint:Sized
 E2
@@ -909,6 +914,7 @@ import parents:Open
 
 class Base : Closed, Open
 {
+    @overrides
     public virtual const int64 getSize () const
         never throws
     {
@@ -1013,11 +1019,13 @@ class Door : Releasable
 {
     bool closed
 
+    @overrides
     const bool isReleased () const
     {
         return this.closed
     }
 
+    @overrides
     void release ()
     {
         this.closed = true

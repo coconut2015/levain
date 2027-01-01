@@ -12,6 +12,7 @@ class Base : Releasable
         return 0
     }
 
+    @overrides
     virtual const bool isReleased () const
     {
         const int64 number = this.getCount ()
@@ -19,6 +20,7 @@ class Base : Releasable
         return number == 0
     }
 
+    @overrides
     virtual void release ()
     {
         this.isOpen = false

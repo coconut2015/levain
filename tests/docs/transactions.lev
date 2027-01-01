@@ -75,11 +75,13 @@ class File : Releasable
         return File (name: copy (name), isDone: false)
     }
 
+    @overrides
     const bool isReleased () const
     {
         return this.isDone
     }
 
+    @overrides
     void release ()
     {
         this.isDone = true

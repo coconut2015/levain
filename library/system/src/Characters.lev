@@ -34,11 +34,13 @@ public class Characters
         return count
     }
 
+    @overrides
     public const bool hasNext () const
     {
         return this.position >= 0 and this.position < this.text.byteLength
     }
 
+    @overrides
     public const char next ()
     {
         const char c = this.text.characterAt (this.position)

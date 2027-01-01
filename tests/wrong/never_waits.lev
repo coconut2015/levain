@@ -28,6 +28,7 @@ interface Step
 
 class Locking : Step
 {
+    @overrides
     const int64 getAmount (const SharedContext<Account> shared) const
     {
         lock (const Account account in shared)

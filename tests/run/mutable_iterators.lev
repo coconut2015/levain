@@ -26,11 +26,13 @@ class QueueIterator
     const Queue<T>& queue
     int64 position
 
+    @overrides
     const bool hasNext () const
     {
         return this.position < this.queue.items.length
     }
 
+    @overrides
     const T& next ()
     {
         const int64 current = this.position
@@ -46,11 +48,13 @@ class MutableQueueIterator
     Queue<T>& queue
     int64 position
 
+    @overrides
     const bool hasNext () const
     {
         return this.position < this.queue.items.length
     }
 
+    @overrides
     T& next ()
     {
         const int64 current = this.position
@@ -65,11 +69,13 @@ class Queue
 {
     T[] items
 
+    @overrides
     QueueIterator<T> getReadIterator () const
     {
         return QueueIterator<T> (queue: this, position: 0)
     }
 
+    @overrides
     MutableQueueIterator<T> getMutableIterator ()
     {
         return MutableQueueIterator<T> (queue: &this, position: 0)
@@ -181,11 +187,13 @@ class Own
     int64[] values
     int64 position
 
+    @overrides
     const bool hasNext () const
     {
         return this.position < this.values.length
     }
 
+    @overrides
     int64& next ()
     {
         ++this.position
@@ -198,11 +206,13 @@ class OwnTexts : MutableIterator<String>
     String[] values
     int64 position
 
+    @overrides
     const bool hasNext () const
     {
         return this.position < this.values.length
     }
 
+    @overrides
     String& next ()
     {
         ++this.position

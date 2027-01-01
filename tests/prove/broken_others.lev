@@ -36,6 +36,7 @@ class Plain : Source
 {
     const int64 low
 
+    @overrides
     Range get () const
     {
         return Range (low: this.low, high: this.low, share: 0)
@@ -66,6 +67,7 @@ class Files : Releasable
         return this.count
     }
 
+    @overrides
     const bool isReleased () const
         never errors
     {
@@ -73,6 +75,7 @@ class Files : Releasable
     }
 
     // it runs after an error too, and 'getCount' needs a whole object then
+    @overrides
     void release ()
         never errors
     {

@@ -1,5 +1,5 @@
-interface_objects.lev:54:9: note: not proved: this 'ensures' holds
-interface_objects.lev:61:9: note: not proved: this 'ensures' holds
-interface_objects.lev:68:9: note: not proved: this 'ensures' holds
-interface_objects.lev:79:17: note: not proved: 'Counter.add' requires count > 0 and count < 10
+interface_objects.lev:58:9: note: not proved: this 'ensures' holds
+interface_objects.lev:65:9: note: not proved: this 'ensures' holds
+interface_objects.lev:72:9: note: not proved: this 'ensures' holds
+interface_objects.lev:83:17: note: not proved: 'Counter.add' requires count > 0 and count < 10
 interface_objects.lev: proved 8 of 12 checks; the program makes the other 4 when it runs

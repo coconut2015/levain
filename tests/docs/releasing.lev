@@ -13,11 +13,13 @@ class Connection
         return Connection (host: host, isOpen: true)
     }
 
+    @overrides
     const bool isReleased () const
     {
         return not this.isOpen
     }
 
+    @overrides
     void release ()
     {
         if (this.isOpen)
@@ -51,10 +53,11 @@ class Copier
 class Log
 {
     int64 lines
+    bool isFinished
 
     static Log& getInstance ()
     {
-        return Log (lines: 0)
+        return Log (lines: 0, isFinished: false)
     }
 
     void add (const String line)
@@ -63,14 +66,20 @@ class Log
         print ("log:", line)
     }
 
+    @overrides
     const bool isReleased () const
     {
-        return true
+        return this.isFinished
     }
 
+    @overrides
     void release ()
     {
-        print ("lines in the log:", this.lines)
+        if (not this.isFinished)
+        {
+            print ("lines in the log:", this.lines)
+            this.isFinished = true
+        }
     }
 }
 // [singleton end]

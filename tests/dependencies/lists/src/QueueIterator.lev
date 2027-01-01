@@ -9,11 +9,13 @@ public class QueueIterator
     const Queue<T>& queue
     int64 position
 
+    @overrides
     public const bool hasNext () const
     {
         return this.position < this.queue.size ()
     }
 
+    @overrides
     public const T& next ()
     {
         const int64 current = this.position

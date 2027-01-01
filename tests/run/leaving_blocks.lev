@@ -12,11 +12,13 @@ class Door : Releasable
     const int64 id
     bool closed
 
+    @overrides
     const bool isReleased () const
     {
         return this.closed
     }
 
+    @overrides
     void release ()
     {
         if (not this.closed)

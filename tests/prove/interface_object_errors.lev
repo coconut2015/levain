@@ -13,11 +13,13 @@ class Box : Sized
 {
     const int64 size
 
+    @overrides
     const int64 getSize () const
     {
         return this.size
     }
 
+    @overrides
     const int64 getSafe () const
     {
         return 1

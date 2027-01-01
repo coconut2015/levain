@@ -20,6 +20,7 @@ class Tags
 {
     String[] names
 
+    @overrides
     TagIterator getReadIterator () const
     {
         return TagIterator (tags: this, position: 0)
@@ -37,11 +38,13 @@ class TagIterator
     const Tags& tags
     int64 position
 
+    @overrides
     const bool hasNext () const
     {
         return this.position < this.tags.names.length
     }
 
+    @overrides
     const String next ()
     {
         const int64 current = this.position

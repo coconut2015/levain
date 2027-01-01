@@ -1,0 +1,4 @@
+interface_mark_places.lev:3:2: error: '@overrides' stands before a function of an object, which its class has because of an interface
+interface_mark_places.lev:6:6: error: '@overrides' stands before a function of an object, which its class has because of an interface
+interface_mark_places.lev:9:6: error: '@overrides' stands before a function of an object, which its class has because of an interface
+interface_mark_places.lev:15:6: error: '@overrides' has no arguments

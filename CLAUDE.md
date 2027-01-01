@@ -186,6 +186,7 @@ is now. This file has what they do not: the rules for changes, and where the lan
 - A call that can throw looks like any other one. It is a statement of its own, or a whole value.
 - Exceptions are expected. Errors are mistakes and end the task, unless a `catch (const Error error)` keeps it going.
 - An exception inherits from `Exception`, and only its name ends in that. Names that end in `Error` are for errors.
+- A function of an interface is marked with `@overrides` (`checkMarks`), and one of a base class with `override`, which also makes it `virtual`.
 - Lambdas are one expression. Longer ones are named local functions.
 
 ## Tests

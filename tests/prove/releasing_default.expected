@@ -1,6 +1,6 @@
-releasing_default.lev:22:7: note: not proved: invariant this.visits >= 0, at the end of 'House.release'
-releasing_default.lev:33:9: note: not proved: this 'check' holds
-releasing_default.lev:67:14: note: not proved: 'Main.use' requires not house.isReleased ()
+releasing_default.lev:24:7: note: not proved: invariant this.visits >= 0, at the end of 'House.release'
+releasing_default.lev:35:9: note: not proved: this 'check' holds
+releasing_default.lev:69:14: note: not proved: 'Main.use' requires not house.isReleased ()
 system/Releasable.lev:13:9: note: not proved: this 'ensures' holds
     (in 'House.release')
 releasing_default.lev: proved 8 of 12 checks; the program makes the other 4 when it runs

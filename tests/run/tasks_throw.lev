@@ -22,12 +22,14 @@ class File : Releasable
 {
     bool isOpen
 
+    @overrides
     void release ()
     {
         this.isOpen = false
         print ("closed")
     }
 
+    @overrides
     const bool isReleased () const
     {
         return not this.isOpen

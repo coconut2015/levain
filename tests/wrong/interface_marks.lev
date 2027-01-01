@@ -1,0 +1,94 @@
+// What comes from an interface says so, and nothing else does.
+
+interface Sized
+{
+    const int64 getSize () const
+}
+
+interface Named : Sized
+{
+    const int64 getName () const
+}
+
+@implements (Named)
+class Missing
+{
+    const int64 getSize () const
+    {
+        return 1
+    }
+
+    const int64 getName () const
+    {
+        return 2
+    }
+}
+
+class AfterColon : Sized
+{
+    const int64 getSize () const
+    {
+        return 1
+    }
+}
+
+@implements (Sized)
+class Nothing
+{
+    @overrides
+    const int64 getSize () const
+    {
+        return 1
+    }
+
+    @overrides
+    const int64 getCount () const
+    {
+        return 1
+    }
+}
+
+class Plain
+{
+    @overrides
+    const int64 getSize () const
+    {
+        return 1
+    }
+}
+
+class Base
+{
+    virtual const int64 getSize () const
+        never throws
+    {
+        return 1
+    }
+}
+
+/// It needs both words, since the function is in both.
+class OnlyBase : Base, Sized
+{
+    override const int64 getSize () const
+    {
+        return 1
+    }
+}
+
+/// The interface is not one of its own.
+class OnlyInterface : Base
+{
+    @overrides
+    override const int64 getSize () const
+    {
+        return 1
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        print (Nothing ().getCount ())
+    }
+}

@@ -25,6 +25,7 @@ class Careless
 {
     const int64 size
 
+    @overrides
     const int64 grow (const int64 size) const
     {
         if (size > 5)
@@ -34,11 +35,13 @@ class Careless
         return size
     }
 
+    @overrides
     const String describe () const
     {
         return String.concat ("a", "b")
     }
 
+    @overrides
     const int64 read () const
     {
         return 100 / this.size

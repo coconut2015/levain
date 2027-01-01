@@ -28,8 +28,8 @@ of a class with the interface ``Releasable`` of the module ``system``:
   from its :ref:`invariants <class-invariants>`. If they call another function of the object, that is an error then. A
   contract of ``isReleased ()`` can only use the fields. If the invariants hold again at the end of ``release ()``, the object is
   as good as any other.
-- ``release ()`` can also be called by hand. It is called at the end all the same, so it does nothing if the object is released
-  already. An object that was opened again is released again.
+- ``release ()`` can also be called by hand. **It is called at the end all the same, also if** ``isReleased ()`` **is true.** So it
+  looks itself, and does nothing if the object is released already. An object that was opened again is released again.
 - It cannot throw, since nobody could catch the exception. What can throw comes before, in a function that is called by hand. For a file,
   that is ``close ()``, which writes the rest first, as in Java.
 - A variable that nothing else changes is ``const``, although releasing it changes the object.

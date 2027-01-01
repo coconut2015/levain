@@ -59,11 +59,13 @@ class Steps : MutableIterator<int64>
 
     invariant this.position >= 0 and this.position <= this.values.length
 
+    @overrides
     const bool hasNext () const
     {
         return this.position < this.values.length
     }
 
+    @overrides
     int64& next ()
     {
         this.position++

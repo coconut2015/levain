@@ -13,11 +13,13 @@ interface Counter
 
 class Fixed : Counter
 {
+    @overrides
     const int64 getCount () const
     {
         return 5
     }
 
+    @overrides
     void add (const int64 count)
     {
     }
@@ -27,11 +29,13 @@ class Growing : Counter
 {
     int64 count
 
+    @overrides
     const int64 getCount () const
     {
         return this.count > 0 ? this.count : 0
     }
 
+    @overrides
     void add (const int64 count)
     {
         if (this.count < 1000)

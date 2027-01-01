@@ -6,11 +6,13 @@ public class Shown
 {
     int64 rank
 
+    @overrides
     const int64 getRank () const
     {
         return this.rank
     }
 
+    @overrides
     public void moveTo (const int64 rank)
     {
         this.rank = rank

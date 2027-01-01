@@ -6,11 +6,13 @@ class Steps
 {
     int64 n
 
+    @overrides
     const bool hasNext () const
     {
         return this.n > 0
     }
 
+    @overrides
     const int64 next ()
     {
         --this.n

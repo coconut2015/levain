@@ -15,12 +15,14 @@ class Door : Releasable
     const Rule rule
     bool isClosed
 
+    @overrides
     void release ()
     {
         print (this.rule.getLimit ())
         this.isClosed = true
     }
 
+    @overrides
     const bool isReleased () const
     {
         return this.isClosed

@@ -1,0 +1,34 @@
+import system:Iterator
+
+// A template is checked with its types, and then its functions need the mark too.
+
+@implements (Iterator<T>)
+template <T>
+class Once
+{
+    const T value
+    bool hasValue
+
+    const bool hasNext () const
+    {
+        return this.hasValue
+    }
+
+    @overrides
+    const T next ()
+    {
+        this.hasValue = false
+        return this.value
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        for (const int64 value in Once<int64> (1, true))
+        {
+            print (value)
+        }
+    }
+}

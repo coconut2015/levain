@@ -52,6 +52,7 @@ class Bonus : Step
 {
     const int64 rate
 
+    @overrides
     const int64 getAmount () const
     {
         return this.rate

@@ -1,7 +1,7 @@
 error_kinds.lev: proved 1 of 3 checks; the program makes the other 2 when it runs
 passed T.right
 passed T.any
-error_kinds.lev:44: error: there is no such element: index 1, length 1
+error_kinds.lev:46: error: there is no such element: index 1, length 1
 FAILED T.other: it ended with another error than 'system:ArithmeticError'
 10
 FAILED T.nothing: it ended without an error and not with 'system:IndexError'
@@ -9,7 +9,7 @@ error_kinds.lev: 'T.exception' threw 'OtherException': other
 FAILED T.exception: it ended with an exception and not with 'system:IndexError'
 passed T.closing
 passed T.closingAny
-error_kinds.lev:44: error: there is no such element: index 0, length 0
+error_kinds.lev:46: error: there is no such element: index 0, length 0
 FAILED T.closingOther: it ended with another error than 'system:ArithmeticError'
 passed T.last
 error_kinds.lev: 5 of 9 tests passed

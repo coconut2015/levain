@@ -20,6 +20,7 @@ interface Task
 
 class Counting : Task
 {
+    @overrides
     void run ()
     {
         Global.getInstance ().count = 5

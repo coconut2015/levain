@@ -29,11 +29,13 @@ class File : Releasable
     bool isDone
     const bool failsAtClose
 
+    @overrides
     const bool isReleased () const
     {
         return this.isDone
     }
 
+    @overrides
     void release ()
     {
         this.isDone = true

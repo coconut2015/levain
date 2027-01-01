@@ -10,6 +10,7 @@ class Square : Shape
 {
     const int64 side
 
+    @overrides
     const int64 size () const
     {
         return this.side

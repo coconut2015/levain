@@ -19,11 +19,13 @@ class Files : Releasable
         return this.count
     }
 
+    @overrides
     const bool isReleased () const
     {
         return this.count == 0
     }
 
+    @overrides
     void release ()
     {
         print ("closing", this.count, "and", this.ids.length)
