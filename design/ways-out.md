@@ -143,7 +143,7 @@ More details:
   whole, and a call there that needs `this` whole, also through other functions, is a possible error, if the class can
   be broken. For a call of `isReleased ()`, the rules are [below](#releasing-a-broken-object).
 - With threads there are more sources: an object that was lent to a task which was stopped or had an error, what is in a
-  `Locked`, and what comes out of a queue or a task. Also, a `finally` can then run since the task was stopped in the
+  `SharedContext`, and what comes out of a queue or a task. Also, a `finally` can then run since the task was stopped in the
   middle of a change, which is no error. So there each object counts that the block can have changed, if it can wait.
   Whoever gets an object from one of these can hand it out broken, as from a singleton. They are added with the steps
   that bring them.

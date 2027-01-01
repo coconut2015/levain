@@ -33,8 +33,8 @@ and of the standard library only what most programs need.
 
 | Rust | Levain | Where |
 |---|---|---|
-| `Mutex`, `Condvar` | `Locked` with `lock` and `when` | [threads.md](threads.md) |
-| `RwLock`, atomics, channels | `ReadWriteLocked`, `Atomic`, `MessageQueue` | [threads.md](threads.md) |
+| `Mutex`, `Condvar` | `SharedContext` with `lock` and `when` | [threads.md](threads.md) |
+| `RwLock`, atomics, channels | `ReadWriteContext`, `Atomic`, `MessageQueue` | [threads.md](threads.md) |
 | `async` and `await`, Tokio | No second kind of function. Later the runtime puts a task aside while it waits for I/O, so a few threads serve very many | [threads.md](threads.md), "Waiting" |
 | Rayon | `@parallel` in front of a `for` | [threads.md](threads.md) |
 | `unsafe`, calling C, assembly | `@unsafe`, `@asm` | [unsafe.md](unsafe.md) |
@@ -52,7 +52,7 @@ In the order in which programs need them most:
 2. **A class that contains itself**, as with `Box`: a list whose node has the next one, or a tree with a left and a right side. `Node? next` is an
    error today. It works with `Node[] children`, or with a base class that has `virtual` functions. There is one owner and no cycle, so this is much easier than the next point.
 3. **Data with cycles or parents that changes**: graphs, and trees whose nodes know their parent. Rust uses `Weak`, `RefCell` or an arena with
-   indexes.
+   indexes. [contexts.md](contexts.md) has `Context` and `Link` for that.
 4. **Objects that have to be released in arrays and as `T?`**, such as a list of open connections.
 5. **A `T[]` in an array that changes in place**, such as `rows[i][k] = x` for an `int64[][]`. With a `T[SIZE]` inside it works, as in `int64[][2]`.
 6. **Results that are a part of an argument**, or a slice of `this`, and slices that can change. Today only a part of `this` can be handed out, or a
