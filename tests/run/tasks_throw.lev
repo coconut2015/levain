@@ -474,24 +474,26 @@ class Main
 
     static const int64 assigned (const int64 value)
     {
-        int64 result = 0
         tasks
         {
             try
             {
+                int64 result = 1
                 const Task<int64> task = start Main.negative (value)
                 result = task.get ()
+                result++
+                return result
             }
             catch (const NegativeException exception)
             {
-                result = exception.value
+                return exception.value
             }
             catch (const Error error)
             {
                 print (error.getMessage ())
             }
         }
-        return result
+        return 0
     }
 
     /// The 'break' and the 'continue' stay in the 'catch'.
