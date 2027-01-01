@@ -190,7 +190,7 @@ namespace levain
                     hasNews = finishSome () || hasNews;
                     for (; shown < m_tests.size () && m_progress[shown].isDone (); ++shown)
                     {
-                        takeCoverage (shown);
+                        takeResults (shown);
                         show (m_tests[shown]);
                     }
                     if (!hasNews)
@@ -218,6 +218,7 @@ namespace levain
                 std::uint64_t running = 0;
                 /** Where the test came by, and in which order first. */
                 std::map<std::pair<std::string, int>, std::uint64_t> reached;
+                std::vector<std::pair<std::uint64_t, double>> seconds; // of each order
 
                 bool
                 isDone () const
@@ -270,7 +271,7 @@ namespace levain
              * depends on which was faster.
              */
             void
-            takeCoverage (std::size_t index)
+            takeResults (std::size_t index)
             {
                 Progress& progress = m_progress[index];
                 for (const auto& [place, order] : progress.reached)
@@ -278,6 +279,13 @@ namespace levain
                     if (order <= progress.end)
                     {
                         m_tests[index].reached.insert (place);
+                    }
+                }
+                for (const auto& [order, seconds] : std::exchange (progress.seconds, {}))
+                {
+                    if (order <= progress.end)
+                    {
+                        m_tests[index].seconds += seconds;
                     }
                 }
                 progress.reached.clear ();
@@ -364,7 +372,7 @@ namespace levain
                         hasNews = true;
                         continue;
                     }
-                    test.seconds += time.count ();
+                    progress.seconds.emplace_back (run.order, time.count ());
                     const std::string failure =
                         run.isLate && WIFSIGNALED (status) && WTERMSIG (status) == SIGKILL
                             ? "it took longer than " + describe (test.function->timeLimit)
@@ -421,6 +429,37 @@ namespace levain
                 std::cout << "FAILED " << name << ": " << test.failure << std::endl;
             }
         };
+
+        /**
+         * Whether a singleton that a test can make waits when it is released, after the test. That
+         * is not in the facts of the test. Releasing one can make others.
+         */
+        bool
+        canEndWaiting (const Symbol* test)
+        {
+            std::vector<const Symbol*> found (test->singletons.begin (), test->singletons.end ());
+            std::set<const Symbol*> seen (found.begin (), found.end ());
+            for (std::size_t i = 0; i < found.size (); ++i)
+            {
+                const Symbol* release = found[i]->type->symbol->release;
+                if (release == nullptr)
+                {
+                    continue;
+                }
+                if (release->facts.waits)
+                {
+                    return true;
+                }
+                for (const Symbol* singleton : release->singletons)
+                {
+                    if (seen.insert (singleton).second)
+                    {
+                        found.push_back (singleton);
+                    }
+                }
+            }
+            return false;
+        }
 
         /** The same for each way to write a path that begins at a directory. */
         fs::path
@@ -533,14 +572,6 @@ namespace levain
     findTests (const Program& program, const std::vector<std::string>& only, const fs::path& module,
                bool hasProofs, std::vector<std::string>& unknown)
     {
-        // what a singleton does at its end is not in the facts of a test
-        const bool canEndWaiting = std::any_of (program.classes.begin (), program.classes.end (),
-                                                [] (const Symbol* symbol)
-                                                {
-                                                    return symbol->isSingleton &&
-                                                           symbol->release != nullptr &&
-                                                           symbol->release->facts.waits;
-                                                });
         std::vector<Test> tests;
         std::vector<bool> isKnown (only.size ());
         std::size_t position = 0;
@@ -568,7 +599,7 @@ namespace levain
                 test.function = function;
                 test.position = position;
                 test.isProved = isProved;
-                test.canWait = canEndWaiting || function->facts.waits;
+                test.canWait = function->facts.waits || canEndWaiting (function);
                 tests.push_back (test);
             }
             ++position;

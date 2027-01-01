@@ -3698,7 +3698,10 @@ namespace lv
     inline void
     Turns::remove (Waiter& waiter)
     {
-        s_all.erase (std::remove (s_all.begin (), s_all.end (), &waiter), s_all.end ());
+        if (s_isOn) // or several threads could be here at once
+        {
+            s_all.erase (std::remove (s_all.begin (), s_all.end (), &waiter), s_all.end ());
+        }
     }
 
     inline void
