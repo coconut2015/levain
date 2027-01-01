@@ -1,0 +1,59 @@
+import system:Error
+import system:Task
+
+// a start needs memory before it gets its arguments, so it does not always wait for the other task
+class Main
+{
+    /// If 'value' is not positive, this ends with an error.
+    static const int64 positive (const int64 value)
+    {
+        check (value > 0)
+        return value
+    }
+
+    static void ignore (const int64 value)
+        never errors
+    {
+    }
+
+    static void nested (const int64 value)
+        never errors
+    {
+        tasks
+        {
+            const Task<int64> first = start Main.positive (value)
+            try
+            {
+                start Main.ignore (first.get ())
+            }
+            catch (const Error)
+            {
+                print ("caught")
+            }
+        }
+    }
+
+    /// Here the 'get ()' comes first, so the 'catch' gets each error of the task.
+    static void direct (const int64 value)
+        never errors
+    {
+        tasks
+        {
+            const Task<int64> first = start Main.positive (value)
+            try
+            {
+                print (first.get ())
+            }
+            catch (const Error)
+            {
+                print ("caught")
+            }
+        }
+    }
+
+    static void main ()
+    {
+        Main.nested (1)
+        Main.direct (1)
+    }
+}

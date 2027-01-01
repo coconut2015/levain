@@ -422,6 +422,13 @@ namespace lv
         bool m_isLocked;
     };
 
+    inline std::int64_t
+    memoryUsed (const Context& context)
+    {
+        SharedLock lock (context);
+        return std::int64_t (context.getFootprint ());
+    }
+
     /** Makes the global context the current one, while a singleton is made. */
     class GlobalScope
     {

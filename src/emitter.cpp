@@ -3057,7 +3057,7 @@ namespace levain
                 }
                 if (name == "memoryUsed")
                 {
-                    return "std::int64_t (" + context (node->context) + ".getFootprint ())";
+                    return "lv::memoryUsed (" + context (node->context) + ")";
                 }
                 if (getChangedArray (node) != nullptr && name != "append")
                 {

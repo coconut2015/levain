@@ -59,6 +59,7 @@ class Main
         for (int64 i = 0; i < 20000; i++)
         {
             names.append (copy (Names.getInstance ().first))
+            check (Memory.used () >= 0)
         }
         return names
     }

@@ -4604,6 +4604,10 @@ namespace levain
                 {
                     return false;
                 }
+                if (code->kind == NodeKind::Start)
+                {
+                    return false; // it gets memory before its arguments
+                }
                 const Node* rest = nullptr;
                 for (const Node* child = code->firstChild; child != nullptr; child = child->next)
                 {
