@@ -529,7 +529,58 @@ namespace levain
                 }
             }
 
+            /** The same for the block of a loop, as if it got all that is around it. */
+            void
+            findInRound (const Symbol* function, const Node* loop)
+            {
+                const Node* body = loop->lastChild;
+                Symbols inside;
+                addDeclared (body, inside);
+                addOuter (body, inside);
+                for (const Symbol* singleton : function->singletons)
+                {
+                    m_origins[singleton] = {singleton};
+                }
+                do
+                {
+                    m_isNew = false;
+                    visit (body);
+                } while (m_isNew);
+                findIn (body, function);
+            }
+
         private:
+            Symbols m_outer; // of a round: what was declared before it
+
+            static void
+            addDeclared (const Node* node, Symbols& declared)
+            {
+                if (node->kind != NodeKind::Name && node->symbol != nullptr &&
+                    node->symbol->node == node)
+                {
+                    declared.insert (node->symbol);
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    addDeclared (child, declared);
+                }
+            }
+
+            void
+            addOuter (const Node* node, const Symbols& inside)
+            {
+                if (node->kind == NodeKind::Name && node->symbol != nullptr &&
+                    node->symbol->kind == SymbolKind::Variable && inside.count (node->symbol) == 0)
+                {
+                    m_outer.insert (node->symbol);
+                    m_origins[node->symbol] = {node->symbol};
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    addOuter (child, inside);
+                }
+            }
+
             /** Whether a value has no other place, so C++ moves it. What is in it is counted
              * already. */
             static bool
@@ -599,7 +650,7 @@ namespace levain
                     return originsOfPlace (place); // what a function hands out
                 }
                 const Symbol* symbol = place->symbol;
-                if (symbol->isParameter || symbol->maker != nullptr)
+                if (symbol->isParameter || symbol->maker != nullptr || m_outer.count (symbol) != 0)
                 {
                     return {symbol};
                 }
@@ -1080,7 +1131,7 @@ namespace levain
     canWaitItself (const Node* code)
     {
         if (code->kind == NodeKind::Get || code->kind == NodeKind::Join ||
-            code->kind == NodeKind::Locked ||
+            code->kind == NodeKind::Locked || isParallel (code) ||
             (isQueueCall (code) &&
              (code->symbol->name == "memorySend" || code->symbol->name == "memoryWait" ||
               code->symbol->name == "memoryWaitFirst")))
@@ -1750,6 +1801,14 @@ namespace levain
             out << "can stop with an error: " << facts.error << '\n';
         }
         return out.str ();
+    }
+
+    RoundFacts
+    findRoundFacts (const Symbol* function, const Node* loop)
+    {
+        CountFinder finder;
+        finder.findInRound (function, loop);
+        return {finder.counted, finder.refilled};
     }
 
     void

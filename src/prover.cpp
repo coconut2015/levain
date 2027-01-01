@@ -4730,6 +4730,15 @@ namespace levain
             std::string
             findErrorInStop (const Node* node, unsigned kinds)
             {
+                if (isParallel (node))
+                {
+                    // the rounds go on, and an error in one takes the place of the stop
+                    std::string found = findError (node->lastChild, kinds);
+                    if (!found.empty ())
+                    {
+                        return found;
+                    }
+                }
                 if (isTasks (node))
                 {
                     for (const Node* start : findStarts (node))

@@ -1,0 +1,76 @@
+import system:MessageQueue
+import system:SharedContext
+
+class Account
+{
+    const int64 id
+    int64 balance
+    String name
+}
+
+class Names
+{
+    const String[] all
+}
+
+class Bank
+{
+    const int64 total
+}
+
+class Main
+{
+    static void rename (Account[] accounts, const String name)
+    {
+        @parallel
+        for (Account& account in accounts)
+        {
+            account.name = "nobody"
+        }
+        @parallel
+        for (Account& account in accounts)
+        {
+            const Names names = Names ([name])
+            account.balance = names.all.length
+        }
+        @parallel
+        for (Account& account in accounts)
+        {
+            const Names names = Names ([account.name])
+            account.balance = names.all.length
+        }
+        @parallel
+        for (Account& account in accounts)
+        {
+            const Names names = Names ([copy (name), copy (account.name)])
+            account.balance = names.all.length
+        }
+    }
+
+    static void wait (Account[] accounts, const MessageQueue<int64> queue, const SharedContext<Bank> shared)
+    {
+        @parallel
+        for (Account& account in accounts)
+        {
+            queue.send (account.balance)
+            account.balance = 0
+        }
+        @parallel
+        for (Account& account in accounts)
+        {
+            lock (const Bank bank in shared)
+            {
+                account.balance = bank.total
+            }
+        }
+    }
+
+    static void main ()
+    {
+        Account[] accounts = [Account (id: 1, balance: 2, name: "a")]
+        Main.rename (&accounts, name: "b")
+        const MessageQueue<int64> queue = MessageQueue<int64> (max: 3)
+        const SharedContext<Bank> shared = SharedContext<Bank> (Bank (0))
+        Main.wait (&accounts, queue, shared)
+    }
+}

@@ -281,6 +281,33 @@ the messages of the others are written too, also those of tasks in tasks.
 anything else, it stops the other tasks, and the error comes out at its end. No ``catch`` in the block gets it on the way there. The
 ``get ()`` of another task is something else too, even if that one has failed as well.
 
+.. _parallel-loops:
+
+Loops whose rounds run at the same time
+---------------------------------------
+
+With ``@parallel``, the rounds of a loop through an array are divided among several tasks:
+
+.. literalinclude:: ../../tests/docs/parallel_loops.lev
+   :start-after: // [interest]
+   :end-before: // [interest end]
+   :dedent: 4
+
+The line after the loop runs when all rounds are done. Nothing that one round does can be seen by another one, and the compiler makes sure of that:
+
+- **A round changes its own element and nothing else from outside.** It can read what is around the loop, but not the other elements. So a sum is not a loop of this kind.
+- It can change numbers in its element, but not its texts and arrays, since their memory belongs to all. What a round makes for itself is gone at its end.
+- It cannot ``break`` or ``return``, and the loop has no ``invariant``, since the rounds have no order. ``continue`` works.
+- It cannot wait for something, so there is no ``lock``, no ``tasks`` block and no other ``@parallel`` loop in it, also not in what it calls.
+
+The loop itself waits for its rounds. So it cannot be in a ``lock`` block, or in a function that ``never waits``.
+
+The array is divided into at most 16 parts, and the same parts on each computer. **Each part goes on until its first exception**, and the other parts are
+not stopped by it. Of several exceptions, the one of the first part comes out of the loop. So the exception and the array after it are always the same. An
+error in any part comes out before all exceptions.
+
+Each part is a task, which takes some time to start. So this is worth it for much work, and not for adding up a few numbers.
+
 When all tasks wait
 -------------------
 

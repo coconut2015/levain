@@ -55,6 +55,8 @@ Annotations
      - A ``static`` function that ``levain test`` runs
    * - ``@noAlloc``
      - A function, a block or a loop that must not allocate memory
+   * - ``@parallel``
+     - A loop through an array :ref:`whose rounds run at the same time <parallel-loops>`
    * - ``@singleton``
      - A class with one object in the whole program, which ``getInstance`` gives to everybody
    * - ``@shared``

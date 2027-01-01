@@ -1,0 +1,18 @@
+class Main
+{
+    @noAlloc
+    static void clear (int64[] numbers)
+    {
+        @parallel
+        for (int64& number in numbers)
+        {
+            number = 0
+        }
+    }
+
+    static void main ()
+    {
+        int64[] numbers = [1, 2]
+        Main.clear (&numbers)
+    }
+}

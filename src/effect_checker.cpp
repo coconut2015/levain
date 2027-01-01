@@ -1238,7 +1238,7 @@ namespace levain
         bool isInside = node->type != nullptr && isFixed (node->type);
         bool allocates =
             (node->kind == NodeKind::Array && node->firstChild != nullptr && !isInside) ||
-            node->kind == NodeKind::Start;
+            node->kind == NodeKind::Start || isParallel (node); // each task has memory of its own
         if (isCallOf (node, SymbolKind::Builtin))
         {
             const std::string& name = node->symbol->name;

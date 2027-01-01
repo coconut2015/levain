@@ -1,0 +1,5 @@
+parallel_memory.lev:26:23: error: a round gets or frees memory of 'account', and the rounds of a '@parallel' loop run at the same time; only what has no memory of its own can change, such as numbers
+parallel_memory.lev:31:23: error: a round can count one more name for a part of 'name', which the other rounds can use at the same time; use a 'copy'
+parallel_memory.lev:37:23: error: a round can count one more name for a part of 'account', which the other rounds can use at the same time; use a 'copy'
+parallel_memory.lev:55:19: error: 'system:MessageQueue<int64>.send' can wait, and no round of a '@parallel' loop waits for something
+parallel_memory.lev:61:13: error: this waits for a lock, and no round of a '@parallel' loop waits for something

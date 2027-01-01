@@ -1,0 +1,4 @@
+parallel_loops.lev:41:13: note: not proved: this 'check' holds
+parallel_loops.lev:44:9: note: not proved: this 'check' holds
+parallel_loops.lev:52:14: note: not proved: 'Main.fill' requires numbers[5] == 0
+parallel_loops.lev: proved 8 of 11 checks; the program makes the other 3 when it runs

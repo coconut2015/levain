@@ -1,0 +1,70 @@
+class Account
+{
+    const int64 id
+    int64 balance
+}
+
+class Main
+{
+    static void change (int64[] numbers, Account[] accounts)
+    {
+        int64 sum = 0
+        @parallel
+        for (int64& number in numbers)
+        {
+            sum += number
+            number = 0
+        }
+        @parallel
+        for (const int64 number in numbers)
+        {
+            print (number)
+        }
+        @parallel
+        for (int64& number in numbers)
+            invariant sum >= 0
+        {
+            number = 0
+        }
+        @parallel
+        for (int64& number in numbers)
+        {
+            number = 0
+            break
+        }
+        @parallel
+        for (int64& number in numbers)
+        {
+            number = 0
+            return
+        }
+        @parallel
+        for (Account& account in accounts)
+        {
+            account.balance = 0
+            for (int64 i = 0; i < 3; ++i)
+            {
+                numbers[i] = i
+                break
+            }
+        }
+        @parallel
+        for (int64 i = 0; i < 3; ++i)
+        {
+            sum += i
+        }
+        @parallel
+        while (sum > 0)
+        {
+            sum -= 1
+        }
+        print (sum)
+    }
+
+    static void main ()
+    {
+        int64[] numbers = [1, 2]
+        Account[] accounts = []
+        Main.change (&numbers, accounts: &accounts)
+    }
+}

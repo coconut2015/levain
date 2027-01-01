@@ -264,6 +264,16 @@ namespace levain
             int m_loopDepth = 0;
             int m_rounds = 0; // all loops around, also those around a 'finally'
             int m_switchDepth = 0;
+
+            /** The '@parallel' loop around this: its first scope, and how deep it is. */
+            struct Parallel
+            {
+                std::size_t scope = 0; // or there is none
+                int loopDepth = 0;
+                int switchDepth = 0;
+            };
+
+            Parallel m_parallel;
             bool m_inEnsures = false;
             bool m_inOld = false;
             bool m_inInvariant = false;
@@ -546,6 +556,7 @@ namespace levain
                 auto scopes = std::exchange (m_scopes, {});
                 auto group = std::exchange (m_group, nullptr);
                 auto catching = std::exchange (m_catching, 0);
+                auto parallel = std::exchange (m_parallel, {});
                 auto firstPart = std::exchange (m_firstPart, 0);
                 auto present = std::exchange (m_present, {});
                 auto loops = std::exchange (m_loops, {});
@@ -566,6 +577,7 @@ namespace levain
                 m_scopes = std::move (scopes);
                 m_group = group;
                 m_catching = catching;
+                m_parallel = parallel;
                 m_firstPart = firstPart;
                 m_present = std::move (present);
                 m_loops = std::move (loops);
@@ -2698,6 +2710,15 @@ namespace levain
                              (owner->kind == NodeKind::Function || isBlock || isLoop))
                     {
                         // checkEffects () enforces it
+                    }
+                    else if (name == "parallel" && node->firstChild == nullptr)
+                    {
+                        if (owner->kind != NodeKind::For)
+                        {
+                            fail (node, "'@parallel' stands before a loop through the elements of "
+                                        "an array");
+                        }
+                        // checkFor () checks the loop
                     }
                     else if (name == "unproven" && isBlock)
                     {
@@ -5299,6 +5320,13 @@ namespace levain
                         {
                             requireNoTransaction (node);
                             fail (node, "there is no loop to leave here");
+                        }
+                        if (node->kind == NodeKind::Break && m_parallel.scope != 0 &&
+                            m_loopDepth == m_parallel.loopDepth &&
+                            m_switchDepth == m_parallel.switchDepth)
+                        {
+                            fail (node, "the other rounds of a '@parallel' loop run at the same "
+                                        "time, so none can end the loop");
                         }
                         if (node->kind == NodeKind::Break && m_atBreak != nullptr)
                         {
@@ -7917,6 +7945,11 @@ namespace levain
                 {
                     fail (node, "a 'finally' block cannot return");
                 }
+                if (m_parallel.scope != 0)
+                {
+                    fail (node, "the other rounds of a '@parallel' loop run at the same time, so "
+                                "none can return");
+                }
                 requireNoTransaction (node);
                 Node* value = node->firstChild;
                 if (value != nullptr && isHandingOn (value))
@@ -8148,6 +8181,11 @@ namespace levain
                 Node* body = invariants->next;
                 checkAnnotations (node, annotations);
                 const Type* type = infer (values, nullptr);
+                const bool isAtOnce = isParallel (node);
+                if (isAtOnce)
+                {
+                    requireParallel (node, type);
+                }
                 if (!type->is (TypeKind::Slice))
                 {
                     if (isQueueType (values->type))
@@ -8216,13 +8254,42 @@ namespace levain
                 ++m_loopDepth;
                 ++m_rounds;
                 Carried* atBreak = std::exchange (m_atBreak, nullptr);
+                const Parallel parallel = m_parallel;
+                if (isAtOnce)
+                {
+                    m_parallel = {m_scopes.size () - 1, m_loopDepth, m_switchDepth};
+                }
                 checkBlock (body, body->firstChild);
+                m_parallel = parallel;
                 --m_loopDepth;
                 --m_rounds;
                 m_atBreak = atBreak;
                 m_blocks.pop_back ();
                 m_scopes.pop_back ();
                 m_loops.pop_back ();
+            }
+
+            /** Each round of a '@parallel' loop changes its own element, in no order. */
+            void
+            requireParallel (const Node* node, const Type* type)
+            {
+                const Node* values = node->firstChild->next;
+                if (!type->is (TypeKind::Slice))
+                {
+                    fail (values, "'@parallel' stands before a loop through the elements of an "
+                                  "array");
+                }
+                if (node->declaredType->kind != NodeKind::ReferenceType)
+                {
+                    fail (node, "a round of a '@parallel' loop can only change its own element, so "
+                                "write '&' after the type of '" +
+                                    std::string (node->lexeme.text) + "'");
+                }
+                if (const Node* invariant = values->next->firstChild)
+                {
+                    fail (invariant, "the rounds of a '@parallel' loop have no order, so it has no "
+                                     "'invariant'");
+                }
             }
 
             /** Whether a class has an interface of the module 'system', with any types. */
@@ -10041,6 +10108,21 @@ namespace levain
                 return isErrorType (type) ? type->symbol : resolveException (name);
             }
 
+            /** Whether a variable is in one of the innermost scopes, from one on. */
+            bool
+            isDeclaredSince (std::size_t scope, const Symbol* symbol) const
+            {
+                for (std::size_t i = scope; i < m_scopes.size (); ++i)
+                {
+                    auto found = m_scopes[i].find (symbol->name);
+                    if (found != m_scopes[i].end () && found->second == symbol)
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
             /**
              * After an error, nobody knows how far a block came. So it cannot change anything that
              * is still there then, but for singletons.
@@ -10058,19 +10140,21 @@ namespace levain
                                  "the singleton '" +
                                      symbol->type->name + "'");
                 }
-                if (m_catching == 0 || symbol->maker != nullptr)
+                if (symbol->maker != nullptr)
                 {
                     return;
                 }
-                for (std::size_t i = m_catching; i < m_scopes.size (); ++i)
-                {
-                    auto found = m_scopes[i].find (symbol->name);
-                    if (found != m_scopes[i].end () && found->second == symbol)
-                    {
-                        return;
-                    }
-                }
                 std::string what = symbol->name == "this" ? "the object" : "'" + symbol->name + "'";
+                if (m_parallel.scope != 0 && !isDeclaredSince (m_parallel.scope, symbol))
+                {
+                    fail (place, "the rounds of a '@parallel' loop run at the same time, so they "
+                                 "cannot change " +
+                                     what + " from outside");
+                }
+                if (m_catching == 0 || isDeclaredSince (m_catching, symbol))
+                {
+                    return;
+                }
                 if (m_firstPart == m_catching)
                 {
                     fail (place,

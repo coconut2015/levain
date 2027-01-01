@@ -1,0 +1,61 @@
+import system:Error
+import system:Exception
+
+// An error comes out before any exception, whatever is faster. If nobody catches it, all are
+// written.
+class EmptyException : Exception
+{
+}
+
+class Main
+{
+    static void fill (int64[] numbers, const int64[] values, const int64 wrong)
+    {
+        @parallel
+        for (int64& number in numbers)
+        {
+            if (number == 3)
+            {
+                throw EmptyException ("3")
+            }
+            number = values[number % wrong]
+        }
+    }
+
+    static const int64 tryIt ()
+    {
+        try
+        {
+            int64[] numbers = []
+            for (int64 i = 0; i < 40; ++i)
+            {
+                numbers.append (i)
+            }
+            Main.fill (&numbers, values: [7, 8, 9], wrong: 30)
+            return 0
+        }
+        catch (const EmptyException exception)
+        {
+            return 1
+        }
+        catch (const Error error)
+        {
+            print (error.getMessage ())
+            return 2
+        }
+    }
+
+    static void main ()
+    {
+        print (Main.tryIt ())
+        int64[] numbers = [0, 1, 2, 4, 5]
+        try
+        {
+            Main.fill (&numbers, values: [7, 8, 9], wrong: 30)
+        }
+        catch (const EmptyException exception)
+        {
+            print ("no error")
+        }
+    }
+}

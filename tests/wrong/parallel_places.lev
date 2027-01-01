@@ -1,0 +1,94 @@
+import system:SharedContext
+
+@singleton
+class Counter
+{
+    int64 count
+
+    static Counter& getInstance ()
+    {
+        return Counter (0)
+    }
+
+    const int64 next ()
+    {
+        this.count = int64.wrappingAdd (this.count, 1)
+        return this.count
+    }
+}
+
+class Numbers
+{
+    int64[] all
+
+    void clear ()
+    {
+        @parallel
+        for (int64& number in this.all)
+        {
+            number = 0
+        }
+    }
+}
+
+class Main
+{
+    static void number (int64[] numbers)
+    {
+        @parallel
+        for (int64& number in numbers)
+        {
+            const int64 next = Counter.getInstance ().next ()
+            number = next
+        }
+    }
+
+    /// A loop of this kind waits for its rounds, so none can have another one.
+    static void fillAll (int64[] numbers)
+    {
+        @parallel
+        for (int64& number in numbers)
+        {
+            int64[] own = [number, number]
+            Main.fill (&own)
+            number = own[0]
+        }
+    }
+
+    static void fill (int64[] numbers)
+    {
+        @parallel
+        for (int64& number in numbers)
+        {
+            number = 1
+        }
+    }
+
+    static void clearShared (const SharedContext<Numbers> shared)
+    {
+        lock (Numbers numbers in shared)
+        {
+            numbers.clear ()
+        }
+    }
+
+    static void clearNow (int64[] numbers)
+        never waits
+    {
+        @parallel
+        for (int64& number in numbers)
+        {
+            number = 0
+        }
+    }
+
+    static void main ()
+    {
+        int64[] numbers = [1, 2]
+        Main.number (&numbers)
+        Main.clearNow (&numbers)
+        Main.fillAll (&numbers)
+        const SharedContext<Numbers> shared = SharedContext<Numbers> (Numbers ([1]))
+        Main.clearShared (shared)
+    }
+}

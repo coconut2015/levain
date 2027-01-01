@@ -4297,6 +4297,62 @@ namespace lv
         std::_Exit (isTest () ? 5 : 1); // what is left cannot be released without waiting
     }
 
+    /**
+     * Runs the rounds of a '@parallel' loop. The array is divided into the same parts on each
+     * computer, and each of them is a task. A part ends with its first exception, and the others go
+     * on, so it does not depend on timing either what is done then. Of several exceptions, the one
+     * of the first part goes on.
+     *
+     * @param   rounds
+     *          runs a part, and gets the context for it, its first index, and the one after it
+     */
+    template <class Rounds>
+    void
+    runRounds (Place line, std::int64_t length, const Rounds& rounds)
+    {
+        constexpr std::int64_t PARTS = 16;
+        if (length <= 0)
+        {
+            return;
+        }
+        Waiter::current ()->line = line;
+        Tasks tasks (line);
+        std::array<Task<void>*, std::size_t (PARTS)> parts{};
+        const std::int64_t count = std::min (PARTS, length);
+        for (std::int64_t i = 0; i < count; ++i)
+        {
+            // the first ones have one more, if the length cannot be divided
+            const std::int64_t first = i * (length / count) + std::min (i, length % count);
+            const std::int64_t end = first + length / count + (i < length % count ? 1 : 0);
+            parts[std::size_t (i)] = &tasks.start<void> (
+                line,
+                [&] (Context& context)
+                {
+                    return [&rounds, own = &context, first, end] () -> void
+                    {
+                        rounds (*own, first, end);
+                    };
+                },
+                true);
+        }
+        tasks.wait (); // so an error comes before any exception, whatever was faster
+        const auto end = parts.begin () + count;
+        if (std::none_of (parts.begin (), end, [] (const auto* part) { return part->hasError (); }))
+        {
+            try
+            {
+                std::for_each (parts.begin (), end, [] (auto* part) { part->get (); });
+            }
+            catch (...)
+            {
+                tasks.leave ();
+                tasks.finish ();
+                throw;
+            }
+        }
+        tasks.finish ();
+    }
+
     /** Waits before what was declared in front of it goes away. */
     class TasksGuard
     {

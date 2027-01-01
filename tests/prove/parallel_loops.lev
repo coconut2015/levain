@@ -1,0 +1,54 @@
+import system:Exception
+
+class EmptyException : Exception
+{
+}
+
+class Main
+{
+    /// What holds before the loop can be used in each round.
+    static void divide (int64[] numbers, const int64 by)
+        requires by > 0
+        never errors
+    {
+        @parallel
+        for (int64& number in numbers)
+        {
+            number = number / by
+        }
+        check (numbers.length >= 0)
+    }
+
+    /// Other rounds can have changed their elements before this one throws, so this is not proved.
+    static void fill (int64[] numbers)
+        requires numbers.length > 5
+        requires numbers[5] == 0
+    {
+        try
+        {
+            @parallel
+            for (int64& number in numbers)
+            {
+                if (number == 1)
+                {
+                    throw EmptyException ("1")
+                }
+                number = 2
+            }
+        }
+        catch (const EmptyException exception)
+        {
+            check (numbers[5] == 0)
+            return
+        }
+        check (numbers[5] == 2)
+    }
+
+    static void main ()
+    {
+        int64[] numbers = [4, 5, 6, 7, 8, 0]
+        Main.divide (&numbers, by: 2)
+        print (numbers[1])
+        Main.fill (&numbers)
+    }
+}

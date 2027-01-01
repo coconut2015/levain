@@ -157,10 +157,14 @@ for (Account& account in accounts)
 }
 ```
 
+**Built.**
+
 - A round can change its own element, with the same limits as for what is lent. All around it is read together, as in a
   lambda. So a sum is not a loop of this kind, but a function of the library.
 - A round cannot `break`, or wait for another one.
-- If several rounds throw, the exception of the first one in the array comes out, as without `@parallel`.
+- If several rounds throw, the exception of the first one in the array comes out, as without `@parallel`. Each part of the array goes on until its first
+  exception, whatever the others do. So what is in the array after that does not depend on timing. An error in any part comes out before all exceptions.
+- A loop has no `invariant`, and waits for its rounds. So it cannot be in a `lock` block, or in a round of another one.
 - **The array is divided the same way on each computer**, also for the functions of the library. So a sum of floating point
   numbers does not depend on how many processors there are.
 
@@ -484,7 +488,7 @@ Each step that brings a new way to wait also makes it a place where a task can s
 2. `SharedContext` with `lock` and `when`, `never waits`, singletons, and `@shared`
 3. `MessageQueue`, `wait`, time limits, and noticing when all tasks wait. **Built:** all of it, for what a
    `Context` can have without links, and for a `Context` itself. When all tasks wait, the program ends without a `catch` or a `finally`, since both could wait again. A `Releasable` as a message comes with files: it can have texts in the memory of the sender, which can be gone before somebody receives it, so it is open how it gets memory of its own.
-4. `@parallel`
+4. `@parallel`. **Built**, with at most 16 parts, each of which is a task. Cheaper tasks (step 7) make it worth it for shorter loops too.
 5. `ReadWriteContext`, `PublishedContext` and `Atomic`
 6. Tests with chosen orders
 7. Cheap tasks with `epoll` and `kqueue`, together with files and the network
