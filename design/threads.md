@@ -323,8 +323,8 @@ for (const Job job in jobs)
   new one is made in the memory of the message, so `send (Job (id: 3))` copies nothing. What it keeps from outside is copied,
   as in `send (Job (copy (line)))`. The same holds for the first object of a `SharedContext`.
 
-- **A `Closeable` and a `Context` are handed over by their name**, as to a field: `send (file)`, `send (shop)`. Nothing is copied. The name is gone from the call on, also if `send` ends with an exception or while it waits. Then the object
-  is closed or freed there, and so is what is still in a queue at its end.
+- **A `Closeable` and a `Context` are handed over by their name**, as to a field: `send (file)`, `send (shop)`. Nothing is copied. The name is gone from the call on, and the object belongs to `send` while that waits for room. If `send`
+  ends with an exception or a stop, it closes or frees the object. What is still in a queue at its end is closed or freed there.
 
 **After `finish ()`:**
 
