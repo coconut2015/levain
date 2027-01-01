@@ -182,13 +182,13 @@ It holds only within these limits:
 
 ## 5. Moving it
 
-**A `Context` has one owner, and its name hands it over**, as for a `Closeable` in [syntax.md](syntax.md): with `return shop`, or to a field. The name is gone then. Nothing is copied, however large it is, and all
+**A `Context` has one owner, and its name hands it over**, as for a `Releasable` in [syntax.md](syntax.md): with `return shop`, or to a field. The name is gone then. Nothing is copied, however large it is, and all
 links stay right. So this is a second way out of an `@context` block, next to `copy`.
 
 - It is safe because of section 2: nobody outside has a text or an array of `shop` when it goes.
 - For the checks, handing it over or replacing it is a change of all of it.
 - Arrays have a pointer to their context. So that one stays at its address, and only the pointer to it goes to the new owner.
-- Arrays of contexts come with arrays of what is `Closeable`, which are not designed yet, see [rust.md](rust.md).
+- Arrays of contexts come with arrays of what is `Releasable`, which are not designed yet, see [rust.md](rust.md).
 - **It cannot be copied at first.** The links in the copy would have the numbers of the first one, so `copy` would have to change each of them.
 
 ## 6. Several tasks
@@ -294,5 +294,5 @@ Before step 2, it has to be measured how much memory a small context takes, and 
 
 - A field for a link that has no object yet: `Link<State>?`, or a link that is never right.
 - Whether a `Link<Square>` can be used as a `Link<Shape>`, if `Square` inherits from `Shape`.
-- Whether a `Closeable` can be in a context. All of them would have to be closed when it goes away, and the order is not clear.
+- Whether a `Releasable` can be in a context. All of them would have to be released when it goes away, and the order is not clear.
 - Going through all objects of one class without a list of them.
