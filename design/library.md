@@ -26,8 +26,8 @@ gets the name from there, and its functions as well, as long as they mean the sa
 | `<map>`, `<set>` | `TreeMap`, `TreeSet` |
 | `<deque>`, `<queue>`, `<stack>` | `ArrayDeque`, `PriorityQueue` |
 | `<string>`, `<sstream>`, `<charconv>`, `<format>` | `String`, `StringBuilder`, `int64.parse`, `Format` |
-| `<cstdio>`, `<fstream>`, `<iostream>` | `File`, `InputStream`, `OutputStream`, `BufferedReader`, `BufferedWriter`, `print` |
-| `<filesystem>` | `Files`, `Path`, `Directory` |
+| `<cstdio>`, `<fstream>`, `<iostream>` | `Files`, `FileChannel`, `InputStream`, `OutputStream`, `BufferedReader`, `BufferedWriter`, `print` |
+| `<filesystem>` | `Files`, `Path`, `DirectoryStream` |
 | `<chrono>`, `<ctime>` | `Duration`, `Instant`, `ZonedDateTime`, `Stopwatch` |
 | `<random>` | `Random`, `SecureRandom` |
 | `<cmath>`, `<complex>` | `Math`, and `Complex` in `science` |
@@ -47,8 +47,8 @@ Rules for all of it:
    sentence. Section 9 has the one large exception.
 5. **What waits can be stopped**, as [threads.md](threads.md) says, if the operating system can interrupt it. The network, pipes and processes can. Reading a file on a disk
    cannot: a task stops right after it.
-6. **No function takes a time limit**, since `tasks within` is one for everything. The exception is a `close ()`: nothing stops in it, so **no `close ()` of the library waits for
-   somebody else**. It gives up what is not finished, and a function before it, such as `finish ()`, does it properly.
+6. **No function takes a time limit**, since `tasks within` is one for everything. The exception is a `release ()`: nothing stops in it, so **no `release ()` of the library waits for
+   somebody else**. It gives up what is not finished, and a function before it, such as `close ()`, does it properly.
 7. **Memory of Levain comes from the current context.** What a wrapped library keeps behind a handle comes from `malloc`. It does not count for the limit of a context, and the
    documentation of the class says so.
 
@@ -58,7 +58,7 @@ Rules for all of it:
 
 | Module | What is in it | Changes with |
 |---|---|---|
-| **`system`** | What the compiler knows or what belongs to the basic types: arrays, `String`, `Iterator`, `Exception` and `Error`, `Closeable`, `Transaction`, `Task`, `Context`, `SharedContext`, `MessageQueue`, `Duration`, `Math` | the language |
+| **`system`** | What the compiler knows or what belongs to the basic types: arrays, `String`, `Iterator`, `Exception` and `Error`, `Releasable`, `Transaction`, `Task`, `Context`, `SharedContext`, `MessageQueue`, `Duration`, `Math` | the language |
 | **`std`** | `HashMap` and the like, files, the network, and other useful classes | its own pace, as the goal |
 | **Modules of their own** | `crypto`, `ssh` and others | their own pace |
 
@@ -70,7 +70,7 @@ Rules for all of it:
 | `std:text/...` | `StringBuilder`, `Format` |
 | `std:numbers/...` | `Decimal`, `BigInteger`, `BigDecimal` |
 | `std:io/...` | `InputStream`, `OutputStream`, `BufferedReader`, `BufferedWriter` |
-| `std:files/...` | `File`, `Files`, `Path`, `Directory` |
+| `std:files/...` | `Path`, `Files`, `FileChannel`, `DirectoryStream` |
 | `std:network/...` | `Socket`, `ServerSocket`, `HttpClient`, `HttpServer` |
 | `std:time/...` | `Instant`, `ZonedDateTime`, `Clock`, `Stopwatch` |
 | `std:utils/...` | `Random`, `SecureRandom`, `Program`, `Process` |
@@ -79,7 +79,7 @@ Rules for all of it:
 
 ```
 import std:collections/HashMap
-import std:files/File
+import std:files/Files
 import system:Iterator
 import system:Math
 ```
@@ -236,7 +236,7 @@ when programs need it.
 **All that reads or writes bytes has one of two interfaces:**
 
 ```
-public interface InputStream : Closeable
+public interface InputStream : Releasable
 {
     /// Reads at least one byte, and waits for it. 0 only at the end.
     const int64 read (uint8[] buffer)
@@ -246,7 +246,7 @@ public interface InputStream : Closeable
         changes only this, buffer
 }
 
-public interface OutputStream : Closeable
+public interface OutputStream : Releasable
 {
     /// Writes all of it.
     void write (const uint8[] bytes)
@@ -259,31 +259,34 @@ public interface OutputStream : Closeable
         changes only this
 
     /// Writes what is still kept, and closes it. It is closed after an exception too.
-    void finish ()
-        ensures this.isClosed ()
+    void close ()
+        ensures this.isReleased ()
         throws only IOException
         changes only this
 }
 ```
 
 Files, connections, memory and compressed data have them, so a function that reads a format works with each of them, and a test gives it bytes from
-memory. They are `Closeable`, since otherwise nobody could close a file under this name. For bytes in memory, `close ()` does nothing else than to note it. The exceptions of compression and
+memory. They are `Releasable`, since otherwise nobody could release a file under this name. For bytes in memory, `release ()` does nothing else than to note it. The exceptions of compression and
 TLS inherit from `IOException`, since nothing else can come out of these functions.
 
 | Class | |
 |---|---|
-| `File` | An open file. Reads and writes at a position, or from the front to the end |
-| `Files` | Whole files: `readString (path)`, `readAllBytes`, `writeString`, `exists`, `delete`, `move`, `copyFile` |
-| `Directory` | Lists, makes and deletes directories |
-| `Path` | Takes a path apart and puts it together, and asks nobody. It keeps the bytes, since a file name does not have to be valid UTF-8 |
+| `Path` | Names a file. `resolve`, `getParent`, `getFileName`, `normalize`. It asks nobody whether the file exists, and keeps the bytes, since a file name does not have to be valid UTF-8 |
+| `Files` | All that is done with a path. Whole files: `readString`, `readAllBytes`, `readAllLines`, `writeString`, `write`. Open ones: `newBufferedReader`, `newBufferedWriter`, `newInputStream`, `newOutputStream`. And `exists`, `size`, `delete`, `move`, `copy`, `createDirectory`, `createDirectories`, `createTempFile`, `list` |
+| `FileChannel` | An open file that is read and written at any position |
+| `DirectoryStream` | The files in a large directory, one after the other |
 | `BufferedReader`, `BufferedWriter` | Lines and texts in UTF-8 |
 | `Console` | Reads what somebody types. `print` stays as it is |
+
+**Decided: files follow the design of Java**, in its newer form with `Path` and `Files` (`java.nio.file`), and with its names. C# names files with a text, and has the functions in `File`, `FileInfo` and `FileStream`. There is no class `File`: in
+Java it is an old one that only has a name, and everywhere else it is an open file.
 
 ```
 static const int64 countLines (const Path path)
     throws only IOException, CharacterCodingException
 {
-    BufferedReader reader = BufferedReader.open (path)
+    BufferedReader reader = Files.newBufferedReader (path)
     int64 count = 0
     String? line = reader.readLine ()
     while (line != null)
@@ -295,19 +298,19 @@ static const int64 countLines (const Path path)
 }
 ```
 
-- **All are `Closeable`**, so the end of the block closes them.
-- **Decided: three functions for a writer, and each does one thing:**
+- **All are `Releasable`**, so the end of the block releases them.
+- **Decided: three functions for a writer, and each does one thing.** The first two are those of Java:
 
   | | What it does | Can it throw? |
   |---|---|---|
   | `flush ()` | Hands on what is still kept. The writer stays open | yes |
-  | `finish ()` | Writes the rest and closes the file. All is complete after it | yes |
-  | `close ()` | If the file is still open, closes it and releases what it has. What was not written yet is dropped. The end of the block calls it, and after `finish ()` it does nothing | no |
+  | `close ()` | Writes the rest and closes the file. All is complete after it | yes |
+  | `release ()` | Runs by itself at the end of the block. If the file is still open, closes it, and drops what was not written. After `close ()` it does nothing | no |
 
-  `close ()` cannot throw, since it also runs when there is an exception already. But writing the rest can fail, for example if the disk is full, and other languages lose that. Not calling `finish ()` after an exception is right, since nobody
+  `release ()` cannot throw, since it also runs when there is an exception already. But writing the rest can fail, for example if the disk is full, and then somebody has to hear of it. Not calling `close ()` after an exception is right, since nobody
   wants the half file then. **If it is forgotten, the last bytes are missing.** So the compiler should report a writer that gets to the normal end of its block without it. How is open.
-- **Each function takes a `Path`**, and a program writes `Path ("data.txt")`. Nothing is converted by itself, and there are no two functions with one name. A name from a `Directory` that is not valid UTF-8 can be opened as any other, and `getText ()` throws `CharacterCodingException` for it.
-- **`Files.replaceString (path, text)` gives the old file or the new one, and never half of it**, also if the computer loses power. It writes a new file with a random name in the same directory, gives it
+- **Each function takes a `Path`**, and a program writes `Path ("data.txt")`. Nothing is converted by itself, and there are no two functions with one name. A name from `Files.list` that is not valid UTF-8 can be opened as any other, and `getText ()` throws `CharacterCodingException` for it.
+- **`Files.replaceString (path, text)`, which Java does not have, gives the old file or the new one, and never half of it**, also if the computer loses power. It writes a new file with a random name in the same directory, gives it
   the rights of the old one, waits until it is on the disk (`fsync`, and `F_FULLFSYNC` on macOS), renames it, and waits for the directory. If anything fails or stops it, the new file is deleted. For a link, the file behind it is replaced. This is
   the form that a program should use for its own data.
 - A loop `for (const String line in reader)` is not possible, since an `Iterator` never throws. Whether there is a second interface for that is open.
@@ -346,7 +349,7 @@ tasks within Duration.seconds (5)
 
 - **Each wait for the network can be stopped**, so a server that ends does not hang at a silent client. The operating system cannot interrupt looking up a name, so a thread of the runtime does that, and the task only waits for it. If the task
   stops, nobody wants the answer any more, and the thread ends when it comes.
-- `close ()` of a connection never waits. `finish ()` sends the rest, waits until all is sent, and closes it. `shutdownOutput ()` only says that nothing more comes, so the answer can still be read.
+- `release ()` of a connection never waits. `close ()` sends the rest, waits until all is sent, and closes it. `shutdownOutput ()` only says that nothing more comes, so the answer can still be read.
 - At first, a task that waits needs a thread. Step 7 of [threads.md](threads.md) changes that, and programs stay the same.
 - How a connection that a loop has accepted goes to a new task is open there. Until that is decided, a `MessageQueue` takes it to a worker.
 - **`SocketException` is an `IOException`**, with `ConnectException` and `UnknownHostException` below it.
@@ -398,7 +401,7 @@ So the methods below are those that 3.0 has. Newer ones can follow, since all re
 
 - **The first byte of all that is encrypted says how**, so a later version can use another algorithm and still read the old data.
 - **Old methods are not there**: no MD5, no SHA-1, no ECB. Who has to read old data needs another module, with a name that says so.
-- **A key is a class `SecretKey`**, which is `Closeable`. Its bytes are never in Levain memory, but behind a handle, and `close ()` overwrites them. It cannot be copied, printed or logged. `SecretKey.generate ()` makes one, and `SecretKey.load (path)` and `store (path)` keep one in a file
+- **A key is a class `SecretKey`**, which is `Releasable`. Its bytes are never in Levain memory, but behind a handle, and `release ()` overwrites them. It cannot be copied, printed or logged. `SecretKey.generate ()` makes one, and `SecretKey.load (path)` and `store (path)` keep one in a file
   that only its owner can read, all without the bytes in Levain. A password that was
   typed is a `String`, which nobody overwrites. `Console.readPassword ()` gives a `SecretText` for that, with the same rules.
 - **Whom TLS trusts:** on Linux the certificates of the system, and on macOS the check of the system itself, which also knows what a user has marked as not trusted. OpenSSL alone would not. A test gives its own with `trusting: testCertificate`, and then only that one
@@ -419,7 +422,7 @@ So the methods below are those that 3.0 has. Newer ones can follow, since all re
 - **`Program`** has the arguments, variables of the environment, and the exit code. `Process` starts other programs:
   - The arguments are an array, and never a line for a shell. The program is a path, or a name that is looked up in `PATH` if the caller asks for it.
   - It gets the variables of the environment only as far as the caller says, and none of our open files. So all files and connections of the library are opened in a way that no other program inherits.
-  - `close ()` ends it, and does not wait long. `waitForEnd ()` comes before that.
+  - `release ()` ends it, and does not wait long. `waitForEnd ()` comes before that.
 - **A program that is asked to end** with SIGINT or SIGTERM stops the tasks of `main`, as `stop ()` does. So files are closed, and each `finally` runs. This belongs into [threads.md](threads.md).
 - Arguments, variables and file names can be any bytes. They throw `CharacterCodingException` if somebody wants a text and they are none.
 
@@ -480,13 +483,13 @@ writer.startObject ()
 writer.write (key: "name", value: "lamp")
 writer.write (key: "price", value: 12.5)
 writer.endObject ()
-writer.finish ()
+writer.close ()
 ```
 
 What stays the same:
 
 - **The classes** `JsonValue`, `JsonArray`, `JsonObject`, `JsonReader`, `JsonWriter` and `Event`, with the same events.
-- **Reading**: `hasNext`, `next`, `getEvent`, `getString`, `getDouble`, `isIntegralNumber`, `skipValue`, `skipObject`, `skipArray`, `getDepth`, `getLocation`, and `finish`, which checks that nothing follows. `JsonValue.read (reader)` reads a part into memory.
+- **Reading**: `hasNext`, `next`, `getEvent`, `getString`, `getDouble`, `isIntegralNumber`, `skipValue`, `skipObject`, `skipArray`, `getDepth`, `getLocation`, and `close`, which checks that nothing follows. `JsonValue.read (reader)` reads a part into memory.
 - **Trees**: `getType`, `isNull` and the like, `getArray`, `getObject`, and `set`, `add` and `remove` of an object. An object keeps its order. `findPointer`, `setPointer` and `removePointer` are for paths such as `/items/0/id`.
 - **Writing**: `write`, `startObject`, `startArray`, `writeKey`, `writeRaw`, `toJson`, and the options for indents and digits.
 - **Rules**: RFC 8259, with the same options for comments, trailing commas and `NaN`. Integers of 64 bits are exact. A tree has at most 1000 levels, unless the program says otherwise.
@@ -578,7 +581,7 @@ stops the program at that place, and not somewhere else later. What may change i
 | Constructors | `HashMap<String, int64> ()` | decided, not built |
 | A template that asks for an interface | keys of a `HashMap` and a `TreeMap` | not designed |
 | A result that is a part of `this`, or `null` | `find` | not designed |
-| `Closeable` in arrays and as `T?` | a list of connections | not designed |
+| `Releasable` in arrays and as `T?` | a list of connections | not designed |
 | A `T[]` in an array that changes in place, also in a field of an element | tables, and an array as the value in a map | not designed. It comes first, since so much needs it |
 | Results that are a part of an argument, and slices that change | views of a matrix | not designed |
 | A program that is asked to end stops the tasks of `main` | servers | not designed, belongs into [threads.md](threads.md) |
@@ -598,7 +601,7 @@ A class that contains itself is not needed for the library, since trees can be i
 
 Each step is one pull request or a few. Steps 1 to 6 of [threads.md](threads.md) come before all of them. Its step 7, tasks that cost no thread, comes together with the network.
 
-1. **What the language needs**: arrays in arrays that change in place first, then constructors, `changes only`, templates that ask for an interface, functions of number types in Levain, a part or `null` as a result, and `Closeable` in arrays. Each that is not designed gets a design of its own first.
+1. **What the language needs**: arrays in arrays that change in place first, then constructors, `changes only`, templates that ask for an interface, functions of number types in Levain, a part or `null` as a result, and `Releasable` in arrays. Each that is not designed gets a design of its own first.
 2. **Texts, `TreeMap`, `TreeSet` and `ArrayDeque`.** They need no C. `int128` comes here too.
 3. **`@unsafe` and `@native`**, with the limits that are open and the separate memory. `Math`, the clock and `SecureRandom` are the first users, and then `HashMap` and `HashSet`, which need a random start.
 4. **Files**, input and output, `Program`, time and random numbers.
@@ -618,24 +621,23 @@ Each has a recommendation, which is what the text above describes.
 **What the library is like:**
 
 1. **Wrapped libraries come from the system**, with its updates, and not in an exact version (section 1). The other way is to build each of them in, and to follow every security update ourselves.
-2. **Files are named by a `Path`**, and not by a `String` (section 4). It is a little more to write, and the only way to open each file that exists.
-3. **A log line is written at once** (section 8). The other way is faster, and loses the last lines before a crash.
+2. **A log line is written at once** (section 8). The other way is faster, and loses the last lines before a crash.
 
 **Encryption and the network:**
 
-4. **OpenSSL 3.0 or later** for encryption and TLS, with the methods that it has (section 6). With 3.2 there would be newer ones, but many systems do not have it. libsodium is harder to use wrongly, but has no TLS, so there would be two.
-5. **No old methods, and no way to turn off a check** (section 6).
-6. **HTTP written in Levain**, and not as a wrapper (section 5). It takes longer, and a mistake is ours.
+3. **OpenSSL 3.0 or later** for encryption and TLS, with the methods that it has (section 6). With 3.2 there would be newer ones, but many systems do not have it. libsodium is harder to use wrongly, but has no TLS, so there would be two.
+4. **No old methods, and no way to turn off a check** (section 6).
+5. **HTTP written in Levain**, and not as a wrapper (section 5). It takes longer, and a mistake is ours.
 
 **C:**
 
-7. **Separate memory for what C gets**, always in tests and debug builds, and in release builds for the modules that ask for it (section 10).
+6. **Separate memory for what C gets**, always in tests and debug builds, and in release builds for the modules that ask for it (section 10).
 
 **Science and the order:**
 
-8. **`Matrix.multiply` gives the same everywhere, and `Blas.multiply` is fast** (section 9). The other way is only the fast one.
-9. **A small demonstration comes after step 5**, and the real one after the library.
+7. **`Matrix.multiply` gives the same everywhere, and `Blas.multiply` is fast** (section 9). The other way is only the fast one.
+8. **A small demonstration comes after step 5**, and the real one after the library.
 
 **Decided already:** `system` has only what the language needs, with `Math`. `HashMap` and the like, files, the network with HTTP and what is useful are in `std`, which will change without the compiler one day. Encryption, TLS and SSH are
-modules of their own. C functions have two marks, `@native` and `@unsafe`. `std` throws only exceptions, and no errors. `finish ()` completes and closes, and `close ()` closes what is still open, without completing it. A `HashMap` promises no order. `Math` rounds exactly, and its speed is measured before it is built. If it is much slower, a fast version gets a name of its own. The library is as large as those of C and C++ and has the names of Java, with a hash map and a sorted map. The library comes before a demonstration, input and output, the network and encryption are part of it, wrappers are fine, science is
+modules of their own. C functions have two marks, `@native` and `@unsafe`. `std` throws only exceptions, and no errors. `close ()` completes and closes, and `release ()` closes what is still open, without completing it. Files follow the design of Java. A `HashMap` promises no order. `Math` rounds exactly, and its speed is measured before it is built. If it is much slower, a fast version gets a name of its own. The library is as large as those of C and C++ and has the names of Java, with a hash map and a sorted map. The library comes before a demonstration, input and output, the network and encryption are part of it, wrappers are fine, science is
 considered, `int128` and `uint128` have operators, and no class has any.
