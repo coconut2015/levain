@@ -39,6 +39,7 @@
 #include <levain_float.hpp>
 #include <levain_trace.hpp>
 #include <limits>
+#include <list>
 #include <mutex>
 #include <new>
 #include <optional>
@@ -2393,12 +2394,21 @@ namespace lv
 
         virtual ~AnyTask () = default;
 
-        Context context;
+        std::optional<Context> context{std::in_place}; // until only its error is left
+        std::size_t number = 0; // when it has started, among those of its block
         bool isNamed = false;   // whether a 'get ()' can still come
         bool hasMemory = false; // whether its result can have memory of its context
 
         /** Frees the arguments and the result. They can have memory of other tasks. */
         virtual void clear () = 0;
+
+        /** Frees all but its error, which has no memory of a context. It has to be over. */
+        void
+        keepError ()
+        {
+            clear ();
+            context.reset ();
+        }
 
         /** Whether nothing refers to it or its memory any more. */
         bool
@@ -2506,6 +2516,7 @@ namespace lv
             {
                 writeError ();
             }
+            hasMemory = false; // there is no result
             std::rethrow_exception (std::exchange (m_error, nullptr));
         }
 
@@ -2523,7 +2534,7 @@ namespace lv
         runThread (void* pointer)
         {
             AnyTask& task = *static_cast<AnyTask*> (pointer);
-            currentPointer () = &task.context;
+            currentPointer () = &*task.context;
             reports ().fill (Report::Keep);
             try
             {
@@ -2631,6 +2642,7 @@ namespace lv
         ~Tasks ()
         {
             wait ();
+            m_tasks.splice (m_tasks.end (), m_failed);
             for (const auto& task : m_tasks)
             {
                 task->clear ();
@@ -2648,11 +2660,12 @@ namespace lv
             try
             {
                 auto task = std::make_unique<Started> ();
+                task->number = m_count++;
                 task->isNamed = isNamed;
                 task->hasMemory =
                     !std::is_void<T>::value && !std::is_trivially_destructible<T>::value;
                 {
-                    Context* outer = std::exchange (currentPointer (), &task->context);
+                    Context* outer = std::exchange (currentPointer (), &*task->context);
                     struct Reset
                     {
                         Context* outer;
@@ -2662,7 +2675,7 @@ namespace lv
                             currentPointer () = outer;
                         }
                     } reset{outer};
-                    task->action.emplace (make (task->context));
+                    task->action.emplace (make (*task->context));
                 }
                 Started& result = *task;
                 m_tasks.push_back (std::move (task));
@@ -2700,6 +2713,9 @@ namespace lv
         finish ()
         {
             wait ();
+            m_tasks.splice (m_tasks.end (), m_failed);
+            m_tasks.sort ([] (const auto& left, const auto& right)
+                          { return left->number < right->number; });
             AnyTask* first = nullptr;
             for (const auto& task : m_tasks)
             {
@@ -2723,12 +2739,15 @@ namespace lv
         }
 
     private:
-        std::vector<std::unique_ptr<AnyTask>> m_tasks;
+        std::list<std::unique_ptr<AnyTask>> m_tasks;
+        std::list<std::unique_ptr<AnyTask>> m_failed; // those of which only the error is left
+        std::size_t m_count = 0;                      // how many have started
         std::size_t m_limit = 16; // how many there can be before it looks for those that ended
 
         /**
          * Releases the tasks that are over, so that a server can start one for each request. An
-         * error stays until the end of the block, and so does the memory of a result.
+         * error stays until the end of the block, without the arguments and the memory of its task.
+         * The memory of a result stays too.
          */
         void
         release ()
@@ -2737,22 +2756,26 @@ namespace lv
             {
                 return;
             }
-            std::size_t count = 0;
-            for (auto& task : m_tasks)
+            for (auto i = m_tasks.begin (); i != m_tasks.end ();)
             {
-                if (task->isOver ())
+                const auto place = i++;
+                AnyTask& task = **place;
+                if (!task.isOver ())
                 {
-                    task->wait ();
-                    if (!task->hasError ())
-                    {
-                        task.reset ();
-                        continue;
-                    }
+                    continue;
                 }
-                std::swap (m_tasks[count++], task);
+                task.wait ();
+                if (task.hasError ())
+                {
+                    task.keepError ();
+                    m_failed.splice (m_failed.end (), m_tasks, place);
+                }
+                else
+                {
+                    m_tasks.erase (place);
+                }
             }
-            m_tasks.resize (count);
-            m_limit = std::max (std::size_t (16), 2 * count);
+            m_limit = std::max (std::size_t (16), 2 * m_tasks.size ());
         }
     };
 

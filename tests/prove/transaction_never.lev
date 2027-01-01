@@ -1,5 +1,3 @@
-import system:Transaction
-
 class Main
 {
     /// Nothing goes on to the caller, so this can promise it.
@@ -8,7 +6,6 @@ class Main
         never errors
     {
         const int64 first
-        const Transaction t
         transaction (t)
         {
             const int64 found = values[0]
@@ -25,7 +22,6 @@ class Main
     static const int64 getFirst (const int64[] values)
         never errors
     {
-        const Transaction t
         transaction (t)
         {
             const int64 found = values[0]

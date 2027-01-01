@@ -434,7 +434,7 @@ Each step that brings a new way to wait also makes it a place where a task can s
    counters and memory. **Built** but for exceptions that leave a task, and for stopping. What the first part decides:
    - `tasks` and `start` are only words where nothing else can be meant, and names elsewhere. `Task` comes from `system`.
    - The memory of a task without a name is released at a later `start` or at the end of the block, since whoever has started
-     it frees its arguments. A few that have ended can wait for that.
+     it frees its arguments. A few that have ended can wait for that. Of one that failed, the error stays.
    - A task cannot return something that has to be closed.
    - A `catch` in a `tasks` block cannot be around the `get ()` of a task that changes something from outside.
 2. `Locked` with `lock` and `when`, `never waits`, and singletons

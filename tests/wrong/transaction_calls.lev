@@ -1,5 +1,4 @@
 import system:Closeable
-import system:Transaction
 
 @singleton
 class Counter
@@ -43,7 +42,6 @@ class Main
 
     static void main ()
     {
-        const Transaction t
         transaction (t)
         {
             Main.count ()
@@ -51,7 +49,6 @@ class Main
         complete
         {
         }
-        const Transaction second
         transaction (second)
         {
             const File file = File (isDone: false)

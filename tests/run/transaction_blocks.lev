@@ -1,7 +1,6 @@
 import system:Closeable
 import system:Error
 import system:Exception
-import system:Transaction
 
 class LateException : Exception
 {
@@ -35,7 +34,6 @@ class Main
     static void plain (const int64 number)
     {
         const String text
-        const Transaction t
         @context
         {
             print (1)
@@ -49,15 +47,18 @@ class Main
             {
                 text = promote (made)
             }
+            if (not t.isSuccessful ())
+            {
+                return
+            }
         }
-        print (t.isSuccessful () ? text : "")
+        print (text)
     }
 
     /// What is known about the success stays too.
     static void success (const int64 number)
     {
         const String text
-        const Transaction t
         {
             transaction (t)
             {
@@ -79,7 +80,6 @@ class Main
     static void closing (const int64 number)
     {
         const String text
-        const Transaction t
         {
             const File file = File (isDone: false)
             print (file.isDone)
@@ -91,14 +91,17 @@ class Main
             {
                 text = promote (made)
             }
+            if (not t.isSuccessful ())
+            {
+                return
+            }
         }
-        print (t.isSuccessful () ? text : "")
+        print (text)
     }
 
     static void cleanup (const int64 number)
     {
         const String text
-        const Transaction t
         try
         {
             transaction (t)
@@ -109,19 +112,22 @@ class Main
             {
                 text = promote (made)
             }
+            if (not t.isSuccessful ())
+            {
+                return
+            }
         }
         finally
         {
             print ("finally")
         }
-        print (t.isSuccessful () ? text : "")
+        print (text)
     }
 
     /// Whoever comes here has left the block at its end.
     static void caught (const int64 number)
     {
         const String text
-        const Transaction t
         try
         {
             print (1)
@@ -133,18 +139,21 @@ class Main
             {
                 text = promote (made)
             }
+            if (not t.isSuccessful ())
+            {
+                return
+            }
         }
         catch (const Error)
         {
             return
         }
-        print (t.isSuccessful () ? text : "")
+        print (text)
     }
 
     static void branch (const int64 number)
     {
         const String text
-        const Transaction t
         if (number > 5)
         {
             return
@@ -159,14 +168,17 @@ class Main
             {
                 text = promote (made)
             }
+            if (not t.isSuccessful ())
+            {
+                return
+            }
         }
-        print (t.isSuccessful () ? text : "")
+        print (text)
     }
 
     static void other (const int64 number)
     {
         const String text
-        const Transaction t
         if (number < 5)
         {
             transaction (t)
@@ -177,6 +189,10 @@ class Main
             {
                 text = promote (made)
             }
+            if (not t.isSuccessful ())
+            {
+                return
+            }
         }
         else if (number > 7)
         {
@@ -186,14 +202,13 @@ class Main
         {
             return
         }
-        print (t.isSuccessful () ? text : "")
+        print (text)
     }
 
     /// Only the 'catch' goes on.
     static void handler (const int64 number)
     {
         const String text
-        const Transaction t
         try
         {
             throw LateException (message: "late")
@@ -208,14 +223,17 @@ class Main
             {
                 text = promote (made)
             }
+            if (not t.isSuccessful ())
+            {
+                return
+            }
         }
-        print (t.isSuccessful () ? text : "")
+        print (text)
     }
 
     static void handlers (const int64 number)
     {
         const String text
-        const Transaction t
         try
         {
             Main.fail ()
@@ -231,19 +249,22 @@ class Main
             {
                 text = promote (made)
             }
+            if (not t.isSuccessful ())
+            {
+                return
+            }
         }
         catch (const Error)
         {
             return
         }
-        print (t.isSuccessful () ? text : "")
+        print (text)
     }
 
     /// Each path takes it.
     static void inFinally (const int64 number)
     {
         const String text
-        const Transaction t
         try
         {
             print (1)
@@ -262,14 +283,16 @@ class Main
             {
                 text = promote (made)
             }
+            if (t.isSuccessful ())
+            {
+                print (text)
+            }
         }
-        print (t.isSuccessful () ? text : "")
     }
 
     static void cases (const int64 number)
     {
         const String text
-        const Transaction t
         switch (number)
         {
             case 1:
@@ -283,15 +306,18 @@ class Main
                 {
                     text = promote (made)
                 }
+                if (not t.isSuccessful ())
+                {
+                    return
+                }
         }
-        print (t.isSuccessful () ? text : "")
+        print (text)
     }
 
     /// The step only runs in rounds that began.
     static void step (const int64 number)
     {
         const int64 more
-        const Transaction t
         transaction (t)
         {
             const int64 two = number - 1
@@ -314,7 +340,6 @@ class Main
     static void through (const int64 number)
     {
         const String text
-        const Transaction t
         switch (number)
         {
             case 3:
@@ -328,15 +353,18 @@ class Main
                 {
                     text = promote (made)
                 }
+                if (not t.isSuccessful ())
+                {
+                    return
+                }
         }
-        print (t.isSuccessful () ? text : "")
+        print (text)
     }
 
     /// Each way has a value where it leaves.
     static void breaks (const int64 number)
     {
         const String text
-        const Transaction t
         switch (number)
         {
             case 3:
@@ -348,18 +376,21 @@ class Main
                 {
                     text = promote (made)
                 }
+                if (not t.isSuccessful ())
+                {
+                    return
+                }
                 break
             default:
                 return
         }
-        print (t.isSuccessful () ? text : "")
+        print (text)
     }
 
     /// This 'break' only leaves the loop.
     static void loopInCase (const int64 number)
     {
         const String text
-        const Transaction t
         switch (number)
         {
             default:
@@ -375,15 +406,18 @@ class Main
                 {
                     text = promote (made)
                 }
+                if (not t.isSuccessful ())
+                {
+                    return
+                }
         }
-        print (t.isSuccessful () ? text : "")
+        print (text)
     }
 
     /// Both ways know the same.
     static void known (const int64 number)
     {
         const String text
-        const Transaction t
         transaction (t)
         {
             const String made = String.concat ("a", "b")

@@ -2167,7 +2167,9 @@ namespace levain
                         tree->getName () == std::string (SYSTEM_MODULE) + ":Characters";
                     bool isArrays = tree->getName () == std::string (SYSTEM_MODULE) + ":Arrays";
                     if (tree->getModule () != SYSTEM_MODULE || (isArrays && isCalled) ||
-                        (isCharacters && m_usesCharacters))
+                        (isCharacters && m_usesCharacters) ||
+                        (m_usesTransaction &&
+                         tree == getSystemClass (TRANSACTION_NAME)->node->tree))
                     {
                         open.push_back (tree);
                     }
@@ -4795,7 +4797,20 @@ namespace levain
                         report (node, "this statement is never reached");
                         break;
                     }
-                    attempt ([&] { ends = checkStatement (node); });
+                    Symbol* transaction = nullptr;
+                    attempt (
+                        [&]
+                        {
+                            if (node->kind == NodeKind::Transaction)
+                            {
+                                transaction = declareTransaction (block, node);
+                            }
+                            ends = checkStatement (node);
+                        });
+                    if (transaction != nullptr)
+                    {
+                        m_present.insert (transaction); // also after a mistake in its block
+                    }
                     if (node->kind == NodeKind::Let && node->symbol != nullptr &&
                         node->symbol->isOwner)
                     {
@@ -6429,15 +6444,18 @@ namespace levain
             checkLater (Node* node)
             {
                 const Type* type = nullptr;
+                bool isTransaction = false;
                 try
                 {
                     type = resolveType (node->firstChild);
-                    bool isTransaction = isTransactionType (type);
-                    if (isTransaction && !node->isConst)
+                    isTransaction = isTransactionType (type);
+                    if (isTransaction)
                     {
-                        fail (node, "nobody can change a 'Transaction', so write 'const'");
+                        const std::string name (node->lexeme.text);
+                        fail (node, "a 'transaction (" + name + ")' declares '" + name +
+                                        "' itself, so leave this line out");
                     }
-                    if (!isTransaction && !node->isAdded)
+                    if (!node->isAdded)
                     {
                         requireNoException (node, type);
                     }
@@ -6454,7 +6472,10 @@ namespace levain
                 }
                 catch (const Mistake&)
                 {
-                    addVariable (node, nullptr, !node->isConst, 0);
+                    if (!isTransaction) // its block declares it, which would be a mistake too
+                    {
+                        addVariable (node, nullptr, !node->isConst, 0);
+                    }
                     throw;
                 }
                 Symbol* symbol = addVariable (node, type, !node->isConst, m_context);
@@ -6601,33 +6622,36 @@ namespace levain
                                  "fail after this one has set it");
             }
 
-            /** The 'Transaction' that a block sets. */
+            /**
+             * 'transaction (loading)' declares 'loading' in the block around it, in front of its
+             * own statement. Only what comes after that statement can use it.
+             */
             Symbol*
-            findTransaction (Node* name)
+            declareTransaction (Node* block, Node* statement)
             {
-                std::string text (name->lexeme.text);
-                Symbol* symbol = find (text);
-                if (symbol == nullptr)
+                Node* name = statement->firstChild;
+                const Type* type = getSystemClass (TRANSACTION_NAME)->type;
+                m_usesTransaction = true;
+                Node* unset = makeNode (name, NodeKind::Unset, "");
+                unset->type = type;
+                Node* declaration = makeNode (name, NodeKind::Let, name->lexeme.text,
+                                              {makeType (name, type), unset});
+                declaration->isConst = true;
+                Symbol* symbol = addVariable (declaration, type, false, m_context);
+                m_locals.push_back (symbol);
+                name->symbol = symbol;
+                declaration->next = statement;
+                if (block->firstChild == statement)
                 {
-                    fail (name, "there is nothing named '" + text +
-                                    "'; declare it before the block, as in 'const Transaction " +
-                                    text + "'");
+                    block->firstChild = declaration;
+                    return symbol;
                 }
-                if (symbol->type == nullptr)
+                Node* previous = block->firstChild;
+                while (previous->next != statement)
                 {
-                    throw Mistake (); // reported where it is declared
+                    previous = previous->next;
                 }
-                if (!isTransactionType (symbol->type) || !isLater (symbol))
-                {
-                    fail (name, "a 'transaction' needs a variable that is declared without a "
-                                "value, as in 'const Transaction loading'");
-                }
-                if (symbol->depth != m_context)
-                {
-                    fail (name, "declare '" + text + "' in the same '@context' block");
-                }
-                requireInFirstPart (name, symbol);
-                requireFirstValue (name, symbol);
+                previous->next = declaration;
                 return symbol;
             }
 
@@ -6933,7 +6957,7 @@ namespace levain
                 Node* name = node->firstChild;
                 Node* body = name->next;
                 Node* complete = body->next;
-                Symbol* transaction = findTransaction (name);
+                Symbol* transaction = name->symbol;
                 std::vector<std::pair<Node*, Symbol*>> targets;
                 std::set<Symbol*> variables;
                 std::set<Symbol*> completed; // those that had no value
@@ -8856,8 +8880,8 @@ namespace levain
                 }
                 if (isTransactionType (found->type))
                 {
-                    fail (callee, "only a 'transaction' block makes a 'Transaction'; declare it "
-                                  "without a value");
+                    fail (callee, "only a 'transaction' block makes a 'Transaction', as in "
+                                  "'transaction (loading)'");
                 }
                 if (isAnyException (found))
                 {
@@ -9103,6 +9127,7 @@ namespace levain
 
             /** Calls a function of system:Arrays for an array, as in 'values.sort (less)'. */
             bool m_usesCharacters = false;
+            bool m_usesTransaction = false; // also in a file that does not import the class
 
             /** Calls a function of the module 'system' for a text, as in text.chars (). */
             const Type*

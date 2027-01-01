@@ -1,5 +1,4 @@
 import system:Exception
-import system:Transaction
 
 class LateException : Exception
 {
@@ -15,7 +14,6 @@ class Main
         }
         finally
         {
-            const Transaction t
             transaction (t)
             {
                 return 1

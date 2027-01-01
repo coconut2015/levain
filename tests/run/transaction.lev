@@ -1,6 +1,5 @@
 import system:Closeable
 import system:Exception
-import system:Transaction
 
 class NotFoundException : Exception
 {
@@ -51,7 +50,6 @@ class Main
         const Config config
         const String text
         const int64 size
-        const Transaction loading
         transaction (loading)
         {
             const File file = File (name: "a file", isDone: false, failsAtClose: failsAtClose)
@@ -87,7 +85,6 @@ class Main
         int64[] lengths = []
         for (const String text in texts)
         {
-            const Transaction adding
             transaction (adding)
             {
                 const int64 sum = total + text.byteLength
@@ -110,11 +107,9 @@ class Main
     static const String nested (const bool isBad)
     {
         const String result
-        const Transaction outer
         transaction (outer)
         {
             const String inside
-            const Transaction inner
             transaction (inner)
             {
                 const String made = String.concat ("a", "b")
@@ -147,7 +142,6 @@ class Main
         Main.addAll (["one", "bad", "three"])
         print (Main.nested (false), Main.nested (true))
         // who does not care does nothing with it
-        const Transaction ignored
         transaction (ignored)
         {
             check (1 == 2)

@@ -1,6 +1,5 @@
 import system:Closeable
 import system:Error
-import system:Transaction
 
 /// An object of a class that others inherit from keeps its real class.
 class Source : Closeable
@@ -65,7 +64,6 @@ class Main
     {
         const Source source
         const Pair pair
-        const Transaction t
         transaction (t)
         {
             const Source made = Main.open ("a", count: 2)
@@ -93,7 +91,6 @@ class Main
             const int64[] used = array (10000, 1)
             const Text first
             const Text second
-            const Transaction t
             transaction (t)
             {
                 const Text small = Main.open ("small", count: 10)
@@ -115,7 +112,6 @@ class Main
     static Text openLater ()
     {
         const Text text
-        const Transaction t
         transaction (t)
         {
             const Text opened = Main.open ("part", count: 1)
@@ -135,7 +131,6 @@ class Main
     static Pair makePair ()
     {
         const Text text
-        const Transaction t
         transaction (t)
         {
             const Text opened = Main.open ("first", count: 1)
@@ -156,7 +151,6 @@ class Main
     static void inObject ()
     {
         const Text text
-        const Transaction t
         transaction (t)
         {
             const Text opened = Main.open ("inside", count: 1)
@@ -178,7 +172,6 @@ class Main
     static void inBlock ()
     {
         const String name
-        const Transaction t
         {
             const Text text
             transaction (t)
@@ -197,13 +190,12 @@ class Main
             }
             print (text.name)
         }
-        print (t.isSuccessful (), name)
+        print (name)
     }
 
     static void closedByHand ()
     {
         Text text
-        const Transaction t
         transaction (t)
         {
             const Text opened = Main.open ("by hand", count: 1)
@@ -225,7 +217,6 @@ class Main
         for (int64 i = 0; i < 3; i++)
         {
             const Text text
-            const Transaction t
             transaction (t)
             {
                 const Text opened = Main.open (i == 1 ? "bad" : "good", count: i)
@@ -249,7 +240,6 @@ class Main
         try
         {
             const Text text
-            const Transaction t
             transaction (t)
             {
                 const Text opened = Main.open ("late", count: 1)

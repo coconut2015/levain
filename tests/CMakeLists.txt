@@ -191,6 +191,13 @@ target_include_directories (singleton_threads PRIVATE "${PROJECT_SOURCE_DIR}/run
 add_test (NAME runtime/singleton_threads COMMAND singleton_threads)
 set_tests_properties (runtime/singleton_threads PROPERTIES TIMEOUT 200)
 
+# what tasks that fail leave behind, which a program of Levain cannot see
+add_executable (tasks_memory runtime/tasks_memory.cpp)
+target_compile_options (tasks_memory PRIVATE -fsanitize=address)
+target_link_libraries (tasks_memory PRIVATE cookmem::cookmem Threads::Threads -fsanitize=address)
+target_include_directories (tasks_memory PRIVATE "${PROJECT_SOURCE_DIR}/runtime")
+add_test (NAME runtime/tasks_memory COMMAND tasks_memory)
+
 # float16 and bfloat16 against whole numbers of 128 bits, and against the processor where C++ can use it
 add_executable (small_floats runtime/small_floats.cpp)
 target_compile_options (small_floats PRIVATE -O2 -ffp-contract=off)

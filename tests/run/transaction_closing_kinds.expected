@@ -26,7 +26,7 @@ close text text inside 1
 open block
 text block
 close text text block 1
-true name of text block
+name of text block
 open good
 round 0 text good
 close text text good 0

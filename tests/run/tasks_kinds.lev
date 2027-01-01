@@ -3,7 +3,6 @@ import system:CheckError
 import system:Closeable
 import system:Error
 import system:Task
-import system:Transaction
 
 // arguments and results of all kinds, errors of tasks, and the order in which things are closed
 class Shape
@@ -215,7 +214,6 @@ class Main
     static void inTransaction ()
     {
         const int64 sum
-        const Transaction t
         transaction (t)
         {
             int64 total = 0
