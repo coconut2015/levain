@@ -7,7 +7,7 @@ Each file is a whole program. `levain run <file>` runs it, or `levain test <file
 | [stock.lev](stock.lev) | A class with contracts, an exception with fields, a value that can be missing |
 | [matrix.lev](matrix.lev) | An `invariant` that ties fields together, and contracts for indexes |
 | [binary_search.lev](binary_search.lev) | A loop that is proved completely, with `never errors` |
-| [calculator.lev](calculator.lev) | A parser: going through a text, and functions that call each other |
+| [calculator.lev](calculator.lev) | A parser: going through a text, and wrong input as an exception. All of it is proved |
 | [word_lengths.lev](word_lengths.lev) | Counting in an array that grows, and tests |
 | [number_text.lev](number_text.lev) | A number to a text and back, which the library does not have yet |
 | [states.lev](states.lev) | An `enum` with a `switch`, rules for what can follow, and a promise for the way of an exception |

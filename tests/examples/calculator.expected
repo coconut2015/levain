@@ -3,3 +3,6 @@
 2 * (3 + 4 is wrong at 10 a ')' is missing
 2 + is wrong at 3 a number is missing
 2 3 is wrong at 2 this is too much
+9223372036854775808 is wrong at 9 this number is too large
+1000000000 + 1 is wrong at 14 this number is too large
+1000000000 * 1000000000 is wrong at 23 this number is too large
