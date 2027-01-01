@@ -21,5 +21,5 @@ passed AlwaysTest.makesOneCounter in 100 orders
 passed AlwaysTest.waitsForAnHour in 100 orders
 proved AlwaysTest.addsNumbers
 orders.lev: 4 of 8 tests passed
-'levain test --schedule 6 --only SometimesTest.losesMoney' repeats that order
+to repeat that order: levain test orders.lev --schedule 6 --only SometimesTest.losesMoney
 LEVAIN_TRACE=errors shows the calls that led to each error
