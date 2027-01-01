@@ -1,0 +1,2 @@
+tasks_copy_into_arrays.lev:23:68: error: 'Main.addFirst' gets or frees memory of 'names', which belongs to whoever starts the task; let it return something new
+tasks_copy_into_arrays.lev:23:81: error: 'Main.addFirst' can count one more name for a part of 'book', which others can use at the same time; give the task a 'copy', or let it keep one

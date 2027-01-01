@@ -95,6 +95,19 @@ functions do this, also through others, and checks each call. ``levain facts`` s
 
    example.lev:65:13: error: 'Names.add' can keep memory of this context in 'names', which is there for longer; call it after the '@context' block
 
+**An array knows its own context.** So a copy that becomes an element of it goes there, and such a function can be called in any
+block, for any object:
+
+.. code-block:: levain
+
+   void add (const String name)
+   {
+       this.names.append (copy (name))
+   }
+
+That holds for ``append``, ``insert`` and the like, and for ``this.names[i] = copy (name)``. For a field without an array, as in
+``this.title = copy (title)``, the function does not know where the object is, so the copy is in the current context.
+
 A virtual function counts as one that does it, since nobody knows who replaces it. An array of somebody else is not
 kept but with ``copy``, since they could still change it.
 

@@ -615,6 +615,32 @@ namespace levain
                 return line == nullptr ? nullptr : line->firstChild;
             }
 
+            /** Whether these are the built-in functions that have no type in front of them. */
+            static bool
+            isPlainCall (const std::string& name)
+            {
+                static const std::set<std::string> PLAIN = {"print",   "copy",  "old",
+                                                            "visited", "array", "check"};
+                return PLAIN.count (name) != 0;
+            }
+
+            /** A call has only one meaning, so a parameter cannot take the place of 'copy'. */
+            void
+            requireOwnNames (const Node* declaration)
+            {
+                for (const Node* node = declaration->firstChild->next->firstChild; node != nullptr;
+                     node = node->next)
+                {
+                    std::string name (node->lexeme.text);
+                    if (node->lastChild->kind == NodeKind::FunctionType && isPlainCall (name))
+                    {
+                        fail (node, "'" + name +
+                                        " (...)' has a meaning in the language already, "
+                                        "so a function needs another name");
+                    }
+                }
+            }
+
             /** The first parameter that is a function, or nothing. */
             static const Node*
             getFunctionParameter (const Node* declaration)
@@ -642,6 +668,10 @@ namespace levain
             checkTemplate (const Node* declaration, std::set<std::string_view> names)
             {
                 const Node* first = getFirstType (declaration);
+                if (declaration->kind == NodeKind::Function)
+                {
+                    requireOwnNames (declaration);
+                }
                 for (const Node* node = first; node != nullptr; node = node->next)
                 {
                     std::string name (node->lexeme.text);
@@ -684,6 +714,7 @@ namespace levain
                 {
                     if (node->kind == NodeKind::Function)
                     {
+                        requireOwnNames (node);
                         requireNoStart (node);
                     }
                 }
@@ -5805,8 +5836,7 @@ namespace levain
             findOther (const Node* array) const
             {
                 const Symbol* owner = getOwner (array);
-                bool isOther =
-                    owner == nullptr || (owner->isParameter && owner->maker == nullptr);
+                bool isOther = owner == nullptr || (owner->isParameter && owner->maker == nullptr);
                 return isOther && array->type->is (TypeKind::Slice) && !isFixed (array->type)
                            ? array
                            : nullptr;
@@ -8172,7 +8202,7 @@ namespace levain
             }
 
             /** Whether a 'copy' in an expression goes where the value of the expression goes. */
-            bool
+            static bool
             handsOn (const Node* node)
             {
                 if (node->kind != NodeKind::Call)
@@ -8182,8 +8212,7 @@ namespace levain
                 const Node* callee = node->firstChild;
                 return callee->kind == NodeKind::TypeName ||
                        (callee->kind == NodeKind::Name &&
-                        (callee->lexeme.text == "copy" || callee->lexeme.text == "array") &&
-                        (m_isHandingOver || find (callee->lexeme.text) == nullptr));
+                        (callee->lexeme.text == "copy" || callee->lexeme.text == "array"));
             }
 
             const Type*
@@ -8894,14 +8923,11 @@ namespace levain
                     unsupported (callee, "a call of anything but a named function");
                 }
                 const Symbol* function = find (name);
-                // the 'copy' that hands something over was not written by anybody
-                if (!m_isHandingOver && function != nullptr && isFunction (function))
+                if (function != nullptr && isFunction (function))
                 {
                     return inferLambdaCall (node, function);
                 }
-                static const std::set<std::string> PLAIN = {"print",   "copy",  "old",
-                                                            "visited", "array", "check"};
-                if (PLAIN.count (name) == 0)
+                if (!isPlainCall (name))
                 {
                     auto member = m_class->members.find (name);
                     std::string hint;
