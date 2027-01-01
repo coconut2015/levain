@@ -4484,8 +4484,7 @@ namespace levain
             static bool
             copiesLinks (const Node* node)
             {
-                return (isBuiltin (node, "copy") || isBuiltin (node, "appendAll")) &&
-                       holdsLinks (valueOf (node->lastChild)->type);
+                return isBuiltin (node, "copy") && holdsLinks (valueOf (node->lastChild)->type);
             }
 
             static bool
@@ -4623,8 +4622,7 @@ namespace levain
                     case NodeKind::Index:
                         return INDEX_ERROR;
                     case NodeKind::Call:
-                        return changesSeveralElements (node)     ? CONTRACT_ERROR
-                               : copiesLinks (node)              ? INDEX_ERROR | CONTRACT_ERROR
+                        return changesSeveralElements (node) || copiesLinks (node) ? CONTRACT_ERROR
                                : isBuiltin (node, "check")       ? getErrorKind (node)
                                : isBuiltin (node, "convert")     ? ARITHMETIC_ERROR
                                : isBuiltin (node, "characterAt") ? INDEX_ERROR | CONTRACT_ERROR
