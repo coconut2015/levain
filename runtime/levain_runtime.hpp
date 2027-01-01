@@ -4991,8 +4991,9 @@ namespace lv
             Context& context = *memory;
             {
                 const NamedScope scope (context);
-                m_change.reset (new (std::nothrow) Kept (Content{
-                    std::move (memory), copy (context, old.f_content), NamedEnding (context)}));
+                m_change.reset (new (std::nothrow) Kept (
+                    Content{std::move (memory), copyAt (line, context, old.f_content),
+                            NamedEnding (context)}));
             }
             if (m_change == nullptr)
             {
