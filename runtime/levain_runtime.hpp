@@ -464,14 +464,149 @@ namespace lv
         }
     };
 
-    class Context : public cookmem::CachedMemContext<>
+    /**
+     * The segments that contexts have released, by their size. CookMem takes the smallest one that
+     * is large enough. With a limit it must not be too large either, since a context would fail
+     * then although a new segment fits.
+     */
+    class KeptSegments : public cookmem::PtrRBTree
     {
     public:
-        using cookmem::CachedMemContext<>::CachedMemContext;
+        /** The size that is too large for the context that is looking for one now. */
+        static std::size_t&
+        tooLarge ()
+        {
+            thread_local std::size_t size = ~std::size_t (0);
+            return size;
+        }
 
-        Context () = default;
+        void*
+        remove (std::size_t& size)
+        {
+            const bool isReleased = size == 0; // it goes back to the system
+            return isReleased ? cookmem::PtrRBTree::remove (size)
+                              : cookmem::PtrRBTree::remove (size, tooLarge ());
+        }
+    };
+
+    /** Where a context gets its segments: from those that are kept, or else from the system. */
+    class Segments
+    {
+    public:
+        using Kept = cookmem::CachedArena<cookmem::MmapArena, KeptSegments>;
+
+        explicit Segments (Kept& kept)
+            : m_kept (kept)
+        {
+        }
+
+        void
+        setLimit (std::size_t limit)
+        {
+            m_limit = limit;
+        }
+
+        Kept&
+        getKept () const
+        {
+            return m_kept;
+        }
+
+        void*
+        getSegment (std::size_t& size)
+        {
+            void* segment = nullptr;
+            if (m_limit == 0)
+            {
+                segment = m_kept.getSegment (size);
+            }
+            else
+            {
+                // CookMem only asks for what fits
+                std::size_t& tooLarge = KeptSegments::tooLarge ();
+                const std::size_t before = std::exchange (tooLarge, m_limit - m_used + 1);
+                segment = m_kept.getSegment (size);
+                tooLarge = before;
+            }
+            m_used += segment != nullptr ? size : 0;
+            return segment;
+        }
+
+        bool
+        freeSegment (void* segment, std::size_t size)
+        {
+            m_used -= size;
+            return m_kept.freeSegment (segment, size);
+        }
+
+        void*
+        resizeSegment (void* segment, std::size_t oldSize, std::size_t newSize)
+        {
+            void* resized = m_kept.resizeSegment (segment, oldSize, newSize);
+            m_used += resized != nullptr ? newSize - oldSize : 0;
+            return resized;
+        }
+
+        void
+        releaseAll ()
+        {
+            m_kept.releaseAll ();
+        }
+
+    private:
+        Kept& m_kept; // often that of the context around it
+        std::size_t m_limit = 0;
+        std::size_t m_used = 0;
+    };
+}
+
+namespace cookmem
+{
+    template <> struct ArenaTraits<lv::Segments> : ArenaTraits<lv::Segments::Kept>
+    {
+    };
+}
+
+namespace lv
+{
+    /** What a context needs before CookMem can make it. */
+    struct ContextParts
+    {
+        cookmem::MmapArena system;
+        Segments::Kept kept{system};
+        Segments segments;
+        cookmem::NoActionMemLogger logger;
+
+        explicit ContextParts (Segments::Kept* shared)
+            : segments (shared != nullptr ? *shared : kept)
+        {
+        }
+    };
+
+    class Context : private ContextParts,
+                    public cookmem::MemContext<Segments, cookmem::NoActionMemLogger>
+    {
+    public:
+        Context ()
+            : Context (nullptr)
+        {
+        }
+
+        /** With 'isSharing', both keep the segments that they release for each other. */
+        Context (Context& outer, bool isSharing)
+            : Context (isSharing ? &outer.segments.getKept () : nullptr)
+        {
+        }
+
         Context (const Context&) = delete;
         Context& operator= (const Context&) = delete;
+
+        void
+        setFootprintLimit (std::size_t limit)
+        {
+            segments.setLimit (limit);
+            Base::setFootprintLimit (limit);
+        }
 
         /** Whether the next thing that happens to it is that all of its memory is released. */
         bool isEnding = false;
@@ -513,12 +648,19 @@ namespace lv
 
     protected:
         explicit Context (SharedMemory& shared)
-            : m_shared (&shared)
+            : Context (nullptr)
         {
+            m_shared = &shared;
         }
 
     private:
-        using Base = cookmem::CachedMemContext<>;
+        using Base = cookmem::MemContext<Segments, cookmem::NoActionMemLogger>;
+
+        explicit Context (Segments::Kept* kept)
+            : ContextParts (kept)
+            , Base (ContextParts::segments, ContextParts::logger)
+        {
+        }
 
         SharedMemory* m_shared = nullptr; // where all of its memory comes from, or nothing
     };

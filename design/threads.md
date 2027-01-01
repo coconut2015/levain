@@ -128,6 +128,8 @@ counters stay as they are, and a task writes `copy`. It was not measured on x86.
   afterwards, and an exception of this task is dropped. An error is not. A task that has ended already is not changed by it.
 - It stops at the next place where it waits, also if that would be over at once. A long calculation asks `Task.isStopped ()` itself. That
   is also true if another task of a block around it has failed, and in a `finally`.
+- **The tasks of a block are asked at its end, and not when a `finally` in it starts.** A `get ()` in the `finally` ends as it would without stopping, so it needs a whole result. If the task knew earlier, it could end with
+  half of one, and nobody would notice. A task that only ends when it is asked needs a `stop ()` there, since a `get ()` of it waits forever in the normal case too.
 - **The end of a `tasks` block is such a place too.** A task that is asked there, or at a `close ()` of the block, asks its own tasks,
   waits for them, closes what is open, and stops after that.
 - Stopping runs each `finally` and `close ()`, as an error does. It cannot be caught, and nothing is printed.

@@ -127,6 +127,9 @@ On its way out, a task that stops runs each ``finally``, and closes what is open
 
 - **In a** ``finally`` **or a** ``close ()`` **nothing is stopped.** What waits there waits for the end, so nothing is closed halfway.
   The same holds for what a ``close ()`` ensures, and for ``isClosed ()``.
+- **The other tasks of the block are only asked at its end**, and not yet in its ``finally``. So a ``get ()`` there always gives a whole result, and never
+  that of a task that has ended early. For a task that only ends when it is stopped, call ``stop ()`` there. Its ``get ()`` would wait forever, also if nothing else is
+  stopped.
 - **If one of them ends with an error, that takes the place of the stop.** No ``catch`` of the task gets it, and it comes out where
   somebody waits for the task. The same holds for an error of another task that the stopped one has started.
 - So a function with :ref:`never errors <never-errors>` can have no such error, even with a ``catch`` around it.
