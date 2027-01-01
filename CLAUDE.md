@@ -45,7 +45,7 @@ is now. This file has what they do not: the rules for changes, and where the lan
 - **The prover treats arrays and objects as plain values.** That is right only because nothing changes while
   a second name for it is still used, which the type checker and the reference checker enforce. A new feature
   that allows it breaks the proofs.
-- **Nothing outlives its `@context` block** without `copy`, which always copies to where the value goes.
+- **Nothing outlives its `@context` block** without `promote`.
 - **A text or an array lives as long as something counts it.** Parameters, and the elements of a loop that do not
   change, are only C++ references to what somebody else counts, and so are the names that `src/borrow_finder.cpp`
   finds. So nothing may replace it while they are used. The `freed/` tests report whoever still uses freed memory.
