@@ -336,13 +336,14 @@ namespace levain
 
             /**
              * Whether a value can have a part of a context, or of an object with one, also through
-             * another name for a part of it. A copy has none.
+             * another name for a part of it. A copy has none, but for links, which it only counts.
              */
             static bool
             uses (const Node* node, const Node* context)
             {
                 if (node->kind == NodeKind::Call && node->symbol->kind == SymbolKind::Builtin &&
-                    (node->symbol->name == "copy" || node->symbol->name == "concat"))
+                    (node->symbol->name == "copy" || node->symbol->name == "concat") &&
+                    !holdsLinks (node->type))
                 {
                     return false;
                 }
