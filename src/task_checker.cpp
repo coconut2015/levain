@@ -69,6 +69,7 @@ namespace levain
                     for (const Node* part = locks.back ()->next; part != nullptr; part = part->next)
                     {
                         requireNoWait (part);
+                        checkReading (part, locks);
                     }
                 }
                 checkReplaced (node);
@@ -575,7 +576,7 @@ namespace levain
                     return;
                 }
                 checkRoundSingletons (body);
-                const RoundFacts facts = findRoundFacts (m_function, loop);
+                const BlockFacts facts = findBlockFacts (m_function, body);
                 for (const Symbol* symbol : facts.refilled)
                 {
                     report (loop, "a round gets or frees memory of " + nameOf (symbol) +
@@ -592,6 +593,36 @@ namespace levain
                                       "'copy'");
                     return;
                 }
+            }
+
+            /**
+             * Several tasks can read a ReadWriteContext<T> at the same time, also in a 'when'. So
+             * none of them counts anything in it.
+             */
+            void
+            checkReading (const Node* block, const std::vector<const Node*>& locks)
+            {
+                if (std::none_of (locks.begin (), locks.end (), isReading))
+                {
+                    return;
+                }
+                const BlockFacts facts = findBlockFacts (m_function, block);
+                for (const Node* lock : locks)
+                {
+                    if (isReading (lock) && facts.counted.count (lock->symbol) != 0)
+                    {
+                        report (lock->lastChild->firstChild,
+                                "this block can count one more name for a part of what it reads, "
+                                "and others can read a 'ReadWriteContext' at the same time; use a "
+                                "'copy'");
+                    }
+                }
+            }
+
+            static bool
+            isReading (const Node* lock)
+            {
+                return lock->isConst && isReadWriteType (lock->lastChild->firstChild->type);
             }
 
             static std::string

@@ -10035,8 +10035,9 @@ namespace levain
                 m_known.insert (shared);
                 if (!isSharedType (type))
                 {
-                    fail (shared,
-                          "only a 'SharedContext' can be locked, and this is " + type->name);
+                    fail (shared, "only a 'SharedContext' or a 'ReadWriteContext' can be locked, "
+                                  "and this is " +
+                                      type->name);
                 }
                 if (getRoot (shared) == nullptr)
                 {
@@ -12099,8 +12100,9 @@ namespace levain
                                               : nullptr;
                     if (given != nullptr && isContextType (given->type))
                     {
-                        fail (written, "this is a 'Context' already; use 'SharedContext.from (" +
-                                           given->name + ")' to hand it over");
+                        fail (written, "this is a 'Context' already; use '" +
+                                           getSharedName (found->type) + ".from (" + given->name +
+                                           ")' to hand it over");
                     }
                     Node* made = makeNode (node, NodeKind::Call, "(", {makeType (node, inner)});
                     Node* callee = node->firstChild;
@@ -12190,10 +12192,17 @@ namespace levain
                     return nullptr;
                 }
                 const Symbol* found = findClass (name, name->lexeme.text);
-                return found != nullptr && found->name == std::string (SYSTEM_MODULE) + ":" +
-                                                              SHARED_CONTEXT_NAME
+                const std::string start = std::string (SYSTEM_MODULE) + ":";
+                return found != nullptr && (found->name == start + SHARED_CONTEXT_NAME ||
+                                            found->name == start + READ_WRITE_CONTEXT_NAME)
                            ? found
                            : nullptr;
+            }
+
+            static std::string
+            getSharedName (const Type* type)
+            {
+                return isReadWriteType (type) ? READ_WRITE_CONTEXT_NAME : SHARED_CONTEXT_NAME;
             }
 
             /** 'SharedContext.from (shop)', a new object that takes the context over as its field.
@@ -12202,16 +12211,16 @@ namespace levain
             inferShared (Node* node, const Symbol* shared)
             {
                 Node* context = node->firstChild->next;
+                const std::string name = "'" + getSimpleName (shared->name) + ".from'";
                 if (context == nullptr || context->next != nullptr ||
                     context->kind == NodeKind::Argument)
                 {
-                    fail (node, "'SharedContext.from' takes one argument, without a name");
+                    fail (node, name + " takes one argument, without a name");
                 }
                 const Type* type = infer (context, nullptr);
                 if (!isContextType (type))
                 {
-                    fail (context,
-                          "'SharedContext.from' takes a 'Context', and this is " + type->name);
+                    fail (context, name + " takes a 'Context', and this is " + type->name);
                 }
                 m_known.insert (context);
                 Symbol* made = instantiate (shared, {type->symbol->fields.front ()->type}, node);

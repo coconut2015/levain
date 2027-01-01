@@ -4433,6 +4433,22 @@ namespace lv
             }
         }
 
+        /** How many have a number for changing the object, or wait to read it. For tests. */
+        std::uint64_t
+        countLine () const
+        {
+            const std::lock_guard<std::mutex> lock (m_state->mutex);
+            return m_state->lastWriter - m_state->changes +
+                   std::uint64_t (m_state->waitingReaders);
+        }
+
+    protected:
+        Monitor (Place line, bool isForReaders)
+            : Monitor (line)
+        {
+            m_state->isForReaders = isForReaders;
+        }
+
     private:
         friend class Locked;
         friend class ChangingLock;
@@ -4449,13 +4465,93 @@ namespace lv
 
         struct State
         {
-            std::mutex mutex;
-            // whoever has the lock can look at these
+            std::mutex mutex; // the lock itself, or only for the numbers below
+            // whoever has the lock can look at this
             bool isBroken = false;
+            // needs the mutex too if several can read
             Waiting* waiting = nullptr;
+
+            // For a ReadWriteMonitor. Nobody has to wait forever: who waits to change the object
+            // goes before new readers, and after each change, all readers that wait go on. Those
+            // who change it have numbers and go in their order.
+            bool isForReaders = false;
+            std::int64_t readers = 0; // who have the lock
+            std::int64_t waitingReaders = 0;
+            std::uint64_t lastWriter = 0; // the number that was given out last
+            std::uint64_t changes = 0;    // how many have had their turn
+            std::condition_variable forReaders;
+            std::condition_variable forWriters;
+
+            void
+            lock (bool isReading)
+            {
+                if (!isForReaders)
+                {
+                    mutex.lock ();
+                    return;
+                }
+                std::unique_lock<std::mutex> lock (mutex);
+                if (!isReading)
+                {
+                    const std::uint64_t number = ++lastWriter;
+                    forWriters.wait (lock, [&] { return readers == 0 && number == changes + 1; });
+                }
+                else if (lastWriter != changes) // somebody changes it, or waits for that
+                {
+                    ++waitingReaders;
+                    forReaders.wait (lock, [this, now = changes] { return changes != now; });
+                }
+                else
+                {
+                    ++readers;
+                }
+            }
+
+            void
+            unlock (bool isReading)
+            {
+                if (!isForReaders)
+                {
+                    mutex.unlock ();
+                    return;
+                }
+                std::lock_guard<std::mutex> lock (mutex);
+                if (isReading)
+                {
+                    --readers;
+                }
+                else
+                {
+                    readers = std::exchange (waitingReaders, 0); // they have the lock now
+                    ++changes;
+                    forReaders.notify_all ();
+                }
+                if (readers == 0)
+                {
+                    forWriters.notify_all (); // only one of them is the next
+                }
+            }
+
+            /** What protects the list of those that wait, for who has the lock already. */
+            std::unique_lock<std::mutex>
+            keepList ()
+            {
+                return isForReaders ? std::unique_lock<std::mutex> (mutex)
+                                    : std::unique_lock<std::mutex> ();
+            }
         };
 
         std::unique_ptr<State> m_state;
+    };
+
+    /** The lock of a ReadWriteContext<T>, which several threads can have for reading. */
+    class ReadWriteMonitor : public Monitor
+    {
+    public:
+        explicit ReadWriteMonitor (Place line)
+            : Monitor (line, true)
+        {
+        }
     };
 
     /**
@@ -4541,10 +4637,18 @@ namespace lv
     class Locked
     {
     public:
-        explicit Locked (const Monitor& monitor)
+        explicit Locked (const Monitor& monitor, bool isReading = false)
             : m_state (*monitor.m_state)
-            , m_lock (m_state.mutex, std::defer_lock)
+            , m_isReading (isReading)
         {
+        }
+
+        ~Locked ()
+        {
+            if (m_isTaken)
+            {
+                unlock ();
+            }
         }
 
         Locked (const Locked&) = delete;
@@ -4561,11 +4665,35 @@ namespace lv
         bool
         isTaken () const
         {
-            return m_lock.owns_lock ();
+            return m_isTaken;
         }
 
     private:
-        std::unique_lock<std::mutex> m_lock;
+        const bool m_isReading;
+        bool m_isTaken = false;
+
+        void
+        lock ()
+        {
+            m_state.lock (m_isReading);
+            m_isTaken = true;
+        }
+
+        void
+        unlock ()
+        {
+            m_isTaken = false;
+            m_state.unlock (m_isReading);
+        }
+
+        /** Puts the thread in the list of those that wait. */
+        void
+        enter (Monitor::Waiting& self)
+        {
+            const std::unique_lock<std::mutex> list = m_state.keepList ();
+            self.next = m_state.waiting;
+            m_state.waiting = &self;
+        }
 
         void
         requireWhole (Place line) const
@@ -4591,6 +4719,7 @@ namespace lv
         void
         leave (const Monitor::Waiting& self)
         {
+            const std::unique_lock<std::mutex> list = m_state.keepList ();
             if (self.isWoken)
             {
                 return;
@@ -4620,7 +4749,7 @@ namespace lv
         }
         for (Locked* lock : sorted)
         {
-            lock->m_lock.lock ();
+            lock->lock ();
         }
         (locks.requireWhole (line), ...);
     }
@@ -4654,12 +4783,11 @@ namespace lv
             (static_cast<void> (locks), Monitor::Waiting{waiter, false, nullptr})...};
         for (std::size_t i = 0; i < sorted.size (); ++i)
         {
-            waiting[i].next = sorted[i]->m_state.waiting;
-            sorted[i]->m_state.waiting = &waiting[i];
+            sorted[i]->enter (waiting[i]);
         }
         for (Locked* lock : sorted)
         {
-            lock->m_lock.unlock ();
+            lock->unlock ();
         }
         waiter.waitUntil (
             "a change of what a 'lock' looks at",
@@ -4671,7 +4799,7 @@ namespace lv
             });
         for (std::size_t i = 0; i < sorted.size (); ++i)
         {
-            sorted[i]->m_lock.lock ();
+            sorted[i]->lock ();
             sorted[i]->leave (waiting[i]);
         }
     }

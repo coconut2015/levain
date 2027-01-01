@@ -1,0 +1,24 @@
+import system:Context
+
+/// A 'SharedContext' that several tasks can read at the same time. It is for objects that are read for long or by many,
+/// and seldom changed:
+///
+///     const ReadWriteContext<Table> shared = ReadWriteContext<Table> (Table (rows: []))
+///
+///     lock (const Table table in shared)
+///     {
+///         print (table.count ())
+///     }
+///
+/// With 'const', a block waits only for one that changes the object. Without it, the block has the object alone. Those
+/// who read and those who change it take turns, so nobody waits forever.
+///
+/// Who only reads cannot count names for parts of the object either, since others do that at the same time. So what the
+/// block keeps, and what it gives to others that keep it, needs a 'copy'.
+///
+/// The rest is as for a 'SharedContext', which is faster if all blocks are short.
+template <T>
+public class ReadWriteContext
+{
+    const Context<T> content
+}

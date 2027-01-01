@@ -170,7 +170,7 @@ for (Account& account in accounts)
 
 ## 2. Data that several tasks share
 
-**Built:** `SharedContext` with a `lock` for one or several objects, for changing or only reading, `when`, and singletons with one. `never waits` limits a function, and `SharedContext.from` takes over a `Context`. `@shared` is checked at classes and interfaces. `Atomic` is for single numbers. Still to build: `ReadWriteContext` and `PublishedContext`.
+**Built:** `SharedContext` with a `lock` for one or several objects, for changing or only reading, `when`, and singletons with one. `never waits` limits a function, and `SharedContext.from` takes over a `Context`. `@shared` is checked at classes and interfaces. `Atomic` is for single numbers. `ReadWriteContext` lets several read at once. Still to build: `PublishedContext`.
 
 The model is the **monitor**: a lock and the data that it protects are one object. The data can only be reached with the
 lock, so nobody can forget it.
@@ -215,7 +215,8 @@ says which one it is, so a program can change it later in one place, if the clas
 | `ReadWriteContext<T>` | waits only for a writer | waits for everybody | Long reading, few changes |
 | `PublishedContext<T>` | never waits, and sees the last finished version | waits for other writers, and changes a copy | Settings and tables that everybody reads |
 
-- In a `ReadWriteContext`, a writer that waits goes before new readers. So it always gets its turn.
+- **Built:** in a `ReadWriteContext`, a writer that waits goes before new readers, and after it all readers that wait go on. So everybody gets a turn.
+- Readers at the same time must not count texts, since counters are plain numbers. So the compiler checks a reading block as a round of a `@parallel` loop.
 - In a `PublishedContext`, the end of a writing block publishes the copy at once. After an exception or an error the copy is
   thrown away, and readers never notice. An old version is freed when its last reader is done.
 - `when` with a `PublishedContext` is only for writers.
@@ -489,7 +490,7 @@ Each step that brings a new way to wait also makes it a place where a task can s
 3. `MessageQueue`, `wait`, time limits, and noticing when all tasks wait. **Built:** all of it, for what a
    `Context` can have without links, and for a `Context` itself. When all tasks wait, the program ends without a `catch` or a `finally`, since both could wait again. A `Releasable` as a message comes with files: it can have texts in the memory of the sender, which can be gone before somebody receives it, so it is open how it gets memory of its own.
 4. `@parallel`. **Built**, with at most 16 parts, each of which is a task. Cheaper tasks (step 7) make it worth it for shorter loops too.
-5. `Atomic` (**built**), `ReadWriteContext` and `PublishedContext`
+5. `Atomic` and `ReadWriteContext` (**built**), and `PublishedContext`
 6. Tests with chosen orders
 7. Cheap tasks with `epoll` and `kqueue`, together with files and the network
 

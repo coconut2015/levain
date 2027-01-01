@@ -1,0 +1,66 @@
+import system:ReadWriteContext
+
+class Table
+{
+    String title
+    const String[] names
+}
+
+class Main
+{
+    static const String getTitle (const Table table)
+    {
+        return table.title
+    }
+
+    static const int64 getLength (const Table table)
+    {
+        const String title = Main.getTitle (table)
+        return title.byteLength
+    }
+
+    /// What it calls counts too, for the block and for the condition.
+    static void call (const ReadWriteContext<Table> shared)
+    {
+        lock (const Table table in shared)
+        {
+            print (Main.getLength (table))
+        }
+        lock (const Table table in shared)
+            when Main.getLength (table) > 3
+        {
+            print (table.names.length)
+        }
+    }
+
+    /// Only the one that is read counts.
+    static void two (const ReadWriteContext<Table> first, const ReadWriteContext<Table> second)
+    {
+        lock (Table left in first, const Table right in second)
+        {
+            left.title = Main.getTitle (left)
+            print (Main.getLength (right))
+        }
+    }
+
+    static void change (const ReadWriteContext<Table> shared)
+    {
+        lock (const Table table in shared)
+        {
+            lock (const Table again in shared)
+            {
+                print (again.names.length)
+            }
+            print (table.names.length)
+        }
+    }
+
+    static void main ()
+    {
+        const ReadWriteContext<Table> shared = ReadWriteContext<Table> (Table ("a", names: []))
+        const ReadWriteContext<Table> other = ReadWriteContext<Table> (Table ("b", names: []))
+        Main.call (shared)
+        Main.two (first: shared, second: other)
+        Main.change (shared)
+    }
+}

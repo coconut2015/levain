@@ -114,8 +114,8 @@ namespace levain
                     m_program.diagnostics.push_back (diagnose (
                         node,
                         (called == nullptr ? "this" : "'" + called->name + "'") +
-                            " can change what is in a 'SharedContext', a 'MessageQueue' or an "
-                            "'Atomic', and a 'transaction' only reads what is outside, since "
+                            " can change what tasks share, such as a 'SharedContext' or a "
+                            "'MessageQueue', and a 'transaction' only reads what is outside, since "
                             "nobody would undo it after a "
                             "failure"));
                 }

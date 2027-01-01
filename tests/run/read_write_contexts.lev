@@ -1,0 +1,179 @@
+import system:Atomic
+import system:Context
+import system:ReadWriteContext
+import system:Task
+
+class Table
+{
+    String title
+    int64[] values
+
+    invariant this.values.length > 0
+
+    const int64 sum () const
+    {
+        int64 result = 0
+        for (const int64 value in this.values)
+        {
+            result += value
+        }
+        return result
+    }
+
+    void addOne ()
+    {
+        for (int64& value in this.values)
+        {
+            value += 1
+        }
+    }
+}
+
+@shared
+class Shop
+{
+    const ReadWriteContext<Table> table
+    const Atomic<int64> readers
+}
+
+@singleton
+class Settings
+{
+    const ReadWriteContext<Table> table
+
+    static const Settings& getInstance ()
+    {
+        return Settings (ReadWriteContext<Table> (Table (String.concat ("set", "tings"), values: [7])))
+    }
+}
+
+class Main
+{
+    /// Each waits in its block until all are there, so this only ends if they read at the same time.
+    static void readTogether (const Shop shop, const int64 count)
+    {
+        lock (const Table table in shop.table)
+        {
+            shop.readers.add (1)
+            while (shop.readers.get () < count)
+            {
+            }
+            if (table.sum () != 0)
+            {
+                print ("wrong")
+            }
+        }
+    }
+
+    static void change (const Shop shop)
+    {
+        for (int64 i = 0; i < 200; ++i)
+        {
+            lock (Table table in shop.table)
+            {
+                table.addOne ()
+            }
+        }
+    }
+
+    /// Nobody sees half of a change, so all values are the same.
+    static const int64 countWrong (const Shop shop)
+    {
+        int64 wrong = 0
+        for (int64 i = 0; i < 200; ++i)
+        {
+            lock (const Table table in shop.table)
+            {
+                const int64 first = table.values[0]
+                if (table.sum () != first * table.values.length)
+                {
+                    wrong += 1
+                }
+            }
+        }
+        return wrong
+    }
+
+    /// Several can wait for the same change, without changing anything.
+    static const String waitFor (const Shop shop, const int64 least)
+    {
+        lock (const Table table in shop.table)
+            when table.values[0] >= least
+        {
+            return copy (table.title)
+        }
+    }
+
+    static void rename (const Shop shop)
+    {
+        lock (Table table in shop.table)
+        {
+            table.title = String.concat (table.title, "!")
+            table.values[0] = 1000
+        }
+    }
+
+    /// Reads one and changes the other, in both directions at once.
+    static void move (const ReadWriteContext<Table> first, const ReadWriteContext<Table> second)
+    {
+        for (int64 i = 0; i < 100; ++i)
+        {
+            lock (const Table from in first, Table to in second)
+            {
+                to.values[0] = from.values[0]
+            }
+        }
+    }
+
+    static void main ()
+    {
+        const Shop shop = Shop (table: ReadWriteContext<Table> (Table (String.concat ("ta", "ble"), values: [0, 0, 0])), readers: Atomic<int64> (0))
+        tasks
+        {
+            for (int64 i = 0; i < 4; ++i)
+            {
+                start Main.readTogether (shop, 4)
+            }
+        }
+        print ("all were there at once")
+        tasks
+        {
+            start Main.change (shop)
+            const Task<int64> first = start Main.countWrong (shop)
+            start Main.change (shop)
+            const Task<int64> second = start Main.countWrong (shop)
+            const int64 left = first.get ()
+            const int64 right = second.get ()
+            print (left, right)
+        }
+        lock (const Table table in shop.table)
+        {
+            print (table.sum ())
+        }
+        tasks
+        {
+            const Task<String> first = start Main.waitFor (shop, 1000)
+            const Task<String> second = start Main.waitFor (shop, 1000)
+            start Main.rename (shop)
+            const String left = first.get ()
+            const String right = second.get ()
+            print (left, right)
+        }
+        const Context<Table> made = Context<Table> (Table (String.concat ("ma", "de"), values: [1]))
+        const ReadWriteContext<Table> other = ReadWriteContext.from (made)
+        tasks
+        {
+            start Main.move (first: other, second: shop.table)
+            start Main.move (first: shop.table, second: other)
+        }
+        lock (const Table left in other, const Table right in shop.table)
+        {
+            print (left.values[0] == right.values[0])
+        }
+        const Settings settings = Settings.getInstance ()
+        lock (const Context<Table> context in settings.table)
+        {
+            print (context.getContent ().title)
+        }
+    }
+}

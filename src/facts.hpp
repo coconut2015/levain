@@ -61,15 +61,18 @@ namespace levain
      */
     void findCounted (Program& program);
 
-    /** What the rounds of a '@parallel' loop do with what is there outside of them. */
-    struct RoundFacts
+    /** What a block does with what was there before it, as if it were a function. */
+    struct BlockFacts
     {
         std::set<const Symbol*> counted;  // it can count one more name for a part of these
         std::set<const Symbol*> refilled; // it gets or frees memory of these
     };
 
-    /** Needs what findCounted finds. The element counts as something from outside too. */
-    RoundFacts findRoundFacts (const Symbol* function, const Node* loop);
+    /**
+     * For a round of a '@parallel' loop, where the element counts as something from outside too,
+     * and for a block that reads something together with others. Needs what findCounted finds.
+     */
+    BlockFacts findBlockFacts (const Symbol* function, const Node* block);
 
     /**
      * The facts of a function, each on a line.

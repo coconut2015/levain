@@ -927,7 +927,8 @@ namespace levain
                 }
                 if (isSharedType (symbol->type))
                 {
-                    line ("lv::Monitor monitor;");
+                    line (isReadWriteType (symbol->type) ? "lv::ReadWriteMonitor monitor;"
+                                                         : "lv::Monitor monitor;");
                 }
                 if (isQueueType (symbol->type))
                 {
@@ -1910,7 +1911,7 @@ namespace levain
                     const std::string type = typeOf (shared->type);
                     line ("const " + type + "& shared_" + lock + " = " + value (shared) + ";");
                     line ((node->isConst ? "lv::Locked " : "lv::ChangingLock ") + lock +
-                          " (shared_" + lock + ".monitor);");
+                          " (shared_" + lock + ".monitor" + (node->isConst ? ", true" : "") + ");");
                     // who has the lock can change it, and no object of this class is 'const' in C++
                     line (typeOf (symbol->type) + "& v_" + symbol->name + " = const_cast<" + type +
                           "&> (shared_" + lock + ").f_content;");
@@ -3253,7 +3254,9 @@ namespace levain
                     }
                     if (isSharedType (symbol->type))
                     {
-                        fields.push_back ("lv::Monitor (" + lineOf (node) + ")");
+                        fields.push_back ((isReadWriteType (symbol->type) ? "lv::ReadWriteMonitor ("
+                                                                          : "lv::Monitor (") +
+                                          lineOf (node) + ")");
                     }
                     if (isQueueType (symbol->type))
                     {

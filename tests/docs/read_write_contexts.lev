@@ -1,0 +1,59 @@
+import system:ReadWriteContext
+
+class Prices
+{
+    int64[] values
+
+    void raise (const int64 amount)
+    {
+        for (int64& value in this.values)
+        {
+            value += amount
+        }
+    }
+
+    const int64 findHighest () const
+    {
+        int64 highest = 0
+        for (const int64 value in this.values)
+        {
+            if (value > highest)
+            {
+                highest = value
+            }
+        }
+        return highest
+    }
+}
+
+class Main
+{
+    // [read]
+    static const int64 findHighest (const ReadWriteContext<Prices> shared)
+    {
+        lock (const Prices prices in shared) // others can read at the same time
+        {
+            return prices.findHighest ()
+        }
+    }
+
+    static void raise (const ReadWriteContext<Prices> shared, const int64 amount)
+    {
+        lock (Prices prices in shared) // alone
+        {
+            prices.raise (amount)
+        }
+    }
+    // [read end]
+
+    static void main ()
+    {
+        const ReadWriteContext<Prices> shared = ReadWriteContext<Prices> (Prices ([3, 9, 4]))
+        tasks
+        {
+            start Main.raise (shared, 10)
+            start Main.raise (shared, 20)
+        }
+        print (Main.findHighest (shared))
+    }
+}

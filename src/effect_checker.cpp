@@ -460,8 +460,8 @@ namespace levain
                 if (called != nullptr && called->locks)
                 {
                     report (node, "'" + called->name +
-                                      "' looks into a 'SharedContext', a 'MessageQueue' or an "
-                                      "'Atomic', and others can change that at any time, so no "
+                                      "' looks into what tasks share, such as a 'SharedContext' or "
+                                      "an 'Atomic', and others can change that at any time, so no "
                                       "contract can use it");
                     return;
                 }
