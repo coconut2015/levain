@@ -1,6 +1,8 @@
+import system:Duration
 import system:MessageQueue
 import system:SharedContext
 import system:Task
+import system:TimeoutException
 
 /// The line is known too if a condition or the like waits, and it is not the one of something before it.
 class Box
@@ -107,6 +109,32 @@ class Main
         numbers.send (worker.work (shared) + Main.add (shared, 1))
     }
 
+    static Duration getLimit (const SharedContext<Box> shared)
+    {
+        return Duration.seconds (Main.look (shared, least: 5))
+    }
+
+    static void testLimit (const SharedContext<Box> shared)
+    {
+        tasks
+        {
+            const Task<Duration> limit = start Main.getLimit (shared)
+            const int64 first = Main.look (shared, least: 0)
+            print (first)
+            try
+            {
+                tasks within limit.get ()
+                {
+                    print ("not here")
+                }
+            }
+            catch (const TimeoutException exception)
+            {
+                print (exception.getMessage ())
+            }
+        }
+    }
+
     static void main ()
     {
         const SharedContext<Box> shared = SharedContext<Box> (Box (1))
@@ -119,6 +147,7 @@ class Main
             start Main.testSwitch (shared)
             start Main.testCheck (shared)
             start Main.testCount (shared)
+            start Main.testLimit (shared)
             Main.testNested (shared, others)
         }
     }

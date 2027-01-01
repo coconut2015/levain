@@ -1468,7 +1468,6 @@ namespace levain
             void
             emitCheck (const Node* node)
             {
-                emitWaitLine (node);
                 if (isNeeded (node))
                 {
                     writeCheck (node);
@@ -1489,6 +1488,7 @@ namespace levain
             writeCheck (const Node* node)
             {
                 markLine (node);
+                emitWaitLine (node);
                 // what a contract evaluates is not what the program does
                 const Symbol* covered = m_covered;
                 m_covered = nullptr;
@@ -1705,6 +1705,10 @@ namespace levain
                     {
                         changing.push_back (names.back ());
                     }
+                }
+                if (names.size () > 1)
+                {
+                    emitWaitLine (first); // and not the line of the last object
                 }
                 line ("lv::take (" + lineOf (first) + ", " + join (names) + ");");
                 if (node->lastChild->kind == NodeKind::When)
@@ -2323,6 +2327,10 @@ namespace levain
                 {
                     m_tasks.push_back (unique ("tasks"));
                     const Node* limit = last->firstChild->firstChild->firstChild;
+                    if (limit != nullptr)
+                    {
+                        emitWaitLine (limit);
+                    }
                     line ("lv::Tasks " + m_tasks.back () +
                           (limit == nullptr
                                ? ""
