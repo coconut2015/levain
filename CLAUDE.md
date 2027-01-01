@@ -221,7 +221,7 @@ Singletons are done too, and so are `float16` and
 query`, kept proofs, dependencies from Git, inheritance, templates with types and constants, `T[SIZE]`, lambdas,
 what arrays can do with them, interfaces with `@implements` or after the `:` of a class, loops through
 iterators, `char` with `text.chars ()`, `Releasable`, and `transaction`. Of tasks, `tasks`, `start`, `get ()` and `stop ()` are done, and
-so are the locks, queues, `Atomic` and tests with chosen orders. The cheap tasks are next (`design/threads.md`). After that come the first three steps of `design/agents.md`, which are tools for agents, and then step 9 of
+so are the locks, queues, `Atomic` and tests with chosen orders. Cheap tasks wait for files and the network (`design/threads.md`). Next are the first three steps of `design/agents.md`, which are tools for agents, and then step 9 of
 `design/syntax.md`: libraries.
 
 After them:

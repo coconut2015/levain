@@ -2,24 +2,24 @@ orders.lev: proved 18 of 24 checks; the program makes the other 6 when it runs
 orders.lev:48: error: this does not hold: check (account.balance == 2)
     left:  1
     right: 2
-FAILED SometimesTest.losesMoney: it ended with an error in order 3
+FAILED SometimesTest.losesMoney: it ended with an error in order 6
 orders.lev:68: error: this does not hold: check (sum == 2)
     left:  1
     right: 2
-FAILED SometimesTest.losesCount: it ended with an error in order 3
+FAILED SometimesTest.losesCount: it ended with an error in order 6
 orders.lev:90: error: all tasks wait for each other, so none of them can go on
     orders.lev:90: the test waits for the result of a task
     orders.lev:75: the task that was started at orders.lev:88 waits for a message
     orders.lev:75: the task that was started at orders.lev:89 waits for a message
-FAILED SometimesTest.starves: all of its tasks waited for each other in order 3
+FAILED SometimesTest.starves: all of its tasks waited for each other in order 6
 orders.lev:119: error: this does not hold: check (prices.high == 2 * low)
     left:  20
     right: 2
-FAILED SometimesTest.readsTwoVersions: it ended with an error in order 3
+FAILED SometimesTest.readsTwoVersions: it ended with an error in order 15
 passed AlwaysTest.keepsMoney in 100 orders
 passed AlwaysTest.makesOneCounter in 100 orders
 passed AlwaysTest.waitsForAnHour in 100 orders
 proved AlwaysTest.addsNumbers
 orders.lev: 4 of 8 tests passed
-'levain test --schedule 3 --only SometimesTest.losesMoney' repeats that order
+'levain test --schedule 6 --only SometimesTest.losesMoney' repeats that order
 LEVAIN_TRACE=errors shows the calls that led to each error
