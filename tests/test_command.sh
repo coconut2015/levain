@@ -80,8 +80,14 @@ cp "$orders" "$work/it's here/"
 "$levain" test --no-proof "$work/it's here/orders.lev" --schedules 50 --only losesMoney > "$work/output" 2>&1 &&
     fail "it loses some"
 repeat=$(sed -n "s/^to repeat that order: levain //p" "$work/output")
-eval "\"$levain\" $repeat --no-proof" > "$work/output" 2>&1 && fail "the command repeats the order"
+eval "\"$levain\" $repeat" > "$work/output" 2>&1 && fail "the command repeats the order"
 grep -q "^FAILED .* in order $number\$" "$work/output" || fail "the command is complete"
+case $repeat in
+    *" --no-proof --schedule $number --only SometimesTest.losesMoney") ;;
+    *) fail "the command has the options" ;;
+esac
+"$levain" test --no-proof --release "$orders" --schedules 50 --only losesMoney > "$work/output" 2>&1 && fail "it loses some"
+grep -q "^to repeat that order: .* --no-proof --release --schedule $number " "$work/output" || fail "it is the same build"
 for run in 1 2 3
 do
     "$levain" test --no-proof "$orders" --schedule "$number" --only losesMoney \

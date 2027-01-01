@@ -685,7 +685,9 @@ namespace
             return status;
         }
         const std::string command =
-            options.path.empty () ? "levain test" : "levain test " + quoteForShell (options.path);
+            std::string ("levain test") +
+            (options.path.empty () ? "" : " " + quoteForShell (options.path)) +
+            (options.hasProofs ? "" : " --no-proof") + (options.isRelease ? " --release" : "");
         status = levain::runTests (tests, executable, directory.path, sources.name, command,
                                    options.schedules);
         if (!options.report.empty () && status < 128)
