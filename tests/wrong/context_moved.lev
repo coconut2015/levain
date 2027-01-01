@@ -21,20 +21,6 @@ class Main
         const Context<Point> second = point
     }
 
-    static void completes ()
-    {
-        Context<Point> point = Context<Point> (Point (1))
-        transaction (moving)
-        {
-            const Context<Point> next = Context<Point> (Point (2))
-        }
-        complete
-        {
-            point = next
-        }
-        print (moving.isSuccessful ())
-    }
-
     static Context<Point> make ()
     {
         return Context<Point> (Point (1))

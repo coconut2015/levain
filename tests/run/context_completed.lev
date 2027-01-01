@@ -1,0 +1,170 @@
+import system:Context
+import system:Exception
+
+/// A context that the first part of a transaction has made is handed over in 'complete'. If the
+/// first part fails, all is as before.
+class Shop
+{
+    String title
+    String[] names
+
+    void add (const String name)
+    {
+        this.title = String.concat (this.title, "+")
+        this.names.append (copy (name))
+    }
+}
+
+/// An object with nothing but contexts and numbers goes the same way.
+class Stock
+{
+    Context<Shop> first
+    const Context<Shop> second
+    const int64 number
+}
+
+class ReadException : Exception
+{
+}
+
+class Server
+{
+    Context<Shop> shop
+
+    /// Sets a field, which 'complete' cannot do itself.
+    const bool update (const String title, const bool isBad)
+    {
+        const Context<Shop> next
+        transaction (reading)
+        {
+            const Context<Shop> read = Main.read (title: title, isBad: isBad)
+        }
+        complete
+        {
+            next = read
+        }
+        if (not reading.isSuccessful ())
+        {
+            return false
+        }
+        this.shop = next
+        return true
+    }
+}
+
+class Main
+{
+    static Context<Shop> make (const String title)
+    {
+        return Context<Shop> (Shop (title: String.concat (title, "'s shop"), names: [String.concat ("owner ", title)]))
+    }
+
+    static Context<Shop> read (const String title, const bool isBad)
+    {
+        Context<Shop> shop = Main.make (title)
+        @context (shop)
+        {
+            shop.getMutableContent ().add ("read")
+        }
+        if (isBad)
+        {
+            throw ReadException ("half of it is missing")
+        }
+        return shop
+    }
+
+    static Stock makeStock (const int64 number)
+    {
+        return Stock (first: Main.make ("first"), second: Main.make ("second"), number: number)
+    }
+
+    /// The result is the new one, or one that was there before.
+    static Context<Shop> readOrMake (const String title, const bool isBad)
+    {
+        Context<Shop> shop = Main.make ("nobody")
+        transaction (reading)
+        {
+            const Context<Shop> read = Main.read (title: title, isBad: isBad)
+        }
+        complete
+        {
+            shop = read
+        }
+        print ("read", reading.isSuccessful ())
+        return shop
+    }
+
+    static void show (const Context<Shop> shop)
+    {
+        const Shop content = shop.getContent ()
+        print (content.title, content.names.length, content.names[0])
+    }
+
+    static void main ()
+    {
+        // replaces one, or leaves it
+        Context<Shop> shop = Main.make ("Ada")
+        String title = ""
+        for (int64 i = 0; i < 4; ++i)
+        {
+            transaction (reading)
+            {
+                const Context<Shop> next = Main.read (title: shop.getContent ().title, isBad: i == 1)
+                const String text = copy (next.getContent ().title)
+                check (i != 2)
+            }
+            complete
+            {
+                shop = next
+                title = copy (text)
+            }
+            print (i, reading.isSuccessful (), title)
+            Main.show (shop)
+        }
+
+        // in a field
+        Server server = Server (Main.make ("server"))
+        const bool isUpdated = server.update (title: "Eve", isBad: true)
+        print (isUpdated)
+        Main.show (server.shop)
+        const bool isNow = server.update (title: "Eve", isBad: false)
+        print (isNow)
+        Main.show (server.shop)
+
+        // a result
+        const Context<Shop> bad = Main.readOrMake (title: "Bob", isBad: true)
+        Main.show (bad)
+        const Context<Shop> good = Main.readOrMake (title: "Bob", isBad: false)
+        Main.show (good)
+
+        // an object with several, through an inner transaction, while another context is the current one
+        Stock stock = Main.makeStock (1)
+        @context (shop)
+        {
+            transaction (outer)
+            {
+                Stock inner = Main.makeStock (2)
+                transaction (trying)
+                {
+                    const Stock next = Main.makeStock (3)
+                }
+                complete
+                {
+                    inner = next
+                }
+                check (trying.isSuccessful ())
+                inner.first = Main.make ("changed")
+            }
+            complete
+            {
+                stock = inner
+            }
+            print (outer.isSuccessful ())
+            shop.getMutableContent ().add ("last")
+        }
+        print (stock.number)
+        Main.show (stock.first)
+        Main.show (stock.second)
+        Main.show (shop)
+    }
+}

@@ -1,0 +1,59 @@
+import system:Context
+
+/// Nobody can use what was in a context any more when 'complete' has replaced it.
+class Shop
+{
+    const String title
+}
+
+class Office
+{
+    const String name
+    const Context<Shop> shop
+}
+
+class Main
+{
+    static Context<Shop> make ()
+    {
+        return Context<Shop> (Shop ("shop"))
+    }
+
+    static void hasName ()
+    {
+        Context<Shop> shop = Main.make ()
+        const Shop content = shop.getContent ()
+        transaction (t)
+        {
+            const Context<Shop> next = Main.make ()
+        }
+        complete
+        {
+            shop = next
+        }
+        print (t.isSuccessful ())
+        print (content.title)
+    }
+
+    static void hasNameInBlock ()
+    {
+        Context<Shop> shop = Main.make ()
+        Shop kept = Shop ("kept")
+        transaction (t)
+        {
+            const Context<Shop> next = Main.make ()
+            const Shop content = next.getContent ()
+        }
+        complete
+        {
+            shop = next
+            kept = copy (content)
+        }
+        print (t.isSuccessful ())
+        print (kept.title)
+    }
+
+    static void main ()
+    {
+    }
+}

@@ -149,6 +149,8 @@ kept but with ``copy``, since they could still change it.
 arrays``. That is every function that keeps or returns a text or an array that it was given, without ``copy``. Nothing depends
 on these two yet. They are for functions that run at the same time.
 
+.. _memory-with-a-name:
+
 Memory with a name
 ------------------
 
@@ -225,6 +227,17 @@ An object can have one in a field, such as a server that reads its data again fr
   a text, are where the object is, as always.
 - What ``getShop ()`` hands out is in a context, but a caller does not know in which one. They can read it and change a number in it. A text or an array is
   put into it by a function of the object.
+
+**In a** :doc:`transaction <transactions>`, ``complete`` takes over what the first part has made, by its name and without ``copy``. If the first part fails, all
+is as it was:
+
+.. literalinclude:: ../../tests/docs/context.lev
+   :start-after: // [complete]
+   :end-before: // [complete end]
+   :dedent: 4
+
+``complete`` sets variables of the function, so ``next`` goes into the field after that. An object with a ``Context`` can be handed over like this if it has
+no text and no array next to it, since those are in the memory of the block.
 
 It cannot be in an array, a ``?``, a singleton, another ``Context`` or an exception yet, and not in a class that is ``Releasable``, inherits from
 another one or has others that inherit from it. No field and no result can refer to one with ``&``.

@@ -1,0 +1,7 @@
+context_completed.lev:31:20: error: this is handed over and not copied, so write only 'next'
+context_completed.lev:46:20: error: 'other' can only be handed over in the block that it is declared in
+context_completed.lev:62:22: error: 'next' is handed over above, so it is gone
+context_completed.lev:78:17: error: this block uses 'shop', so nobody can replace it or hand it over in it
+context_completed.lev:93:22: error: 'Office' has a text or an array next to its 'Context', which is in the memory of the block; hand over the 'Context', and make the object after the block
+context_completed.lev:107:13: error: 'complete' only sets variables that the function declares itself, and 'shop' is none
+context_completed.lev:124:16: error: 'shop' only has a value where 't.isSuccessful ()' is known to hold

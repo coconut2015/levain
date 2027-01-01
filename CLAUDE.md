@@ -97,6 +97,8 @@ is now. This file has what they do not: the rules for changes, and where the lan
   (`declareTransaction`), as a `Let` in front of the statement. The block ends with the values for `complete`, which go to hidden variables around the
   `try`. An `if (t.isSuccessful ())` after it moves them, which cannot fail. A variable without a value (`isLater`) is an
   `lv::Later` in C++, and can only be used where it is in `m_present`.
+- **`complete` moves a `Context` to its hidden variable**, and from there to its own (`checkKept`, `emitCompletion`). It has its own memory, so nothing is copied, and nobody
+  has to release it.
 - **`complete` hands a `Releasable` over in two steps** (`NodeKind::HandOver`): when all values are made, the copies get the duty to
   release, and at the end of the block the variables get it. Neither can fail. Whether something without a value from the start has
   to be released, only the program knows (`NodeKind::MustRelease`), so the prover must not believe that it is released.

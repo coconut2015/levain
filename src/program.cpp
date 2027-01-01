@@ -853,8 +853,8 @@ namespace levain
         bool isReturn = statement->kind == NodeKind::Return;
         bool isKept = statement->kind == NodeKind::Assign && statement->isAdded &&
                       statement->lastChild->kind == NodeKind::Call;
-        const bool isReplacing = statement->kind == NodeKind::Assign && !statement->isAdded &&
-                                 holdsContext (statement->firstChild->type);
+        const bool isReplacing =
+            statement->kind == NodeKind::Assign && holdsContext (statement->firstChild->type);
         if ((!isReturn && !isKept && !isReplacing && statement->kind != NodeKind::Let) ||
             statement->firstChild == nullptr)
         {

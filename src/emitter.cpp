@@ -1799,10 +1799,16 @@ namespace levain
                 bool isMade = source->kind == NodeKind::Name && source->symbol->node->isAdded &&
                               isLater (source->symbol);
                 std::string text = isMade ? "std::move (v_" + source->symbol->name + ")"
-                                          : value (source, symbol->type);
+                                   : holdsContext (symbol->type) ? moved (source)
+                                                                 : value (source, symbol->type);
                 if (symbol->node->isAdded)
                 {
                     emitReach (node, CoveragePoint::Statement); // a line of 'complete'
+                }
+                if (!isLater (symbol) && holdsContext (symbol->type))
+                {
+                    line ("lv::replace (v_" + symbol->name + ", " + text + ");");
+                    return;
                 }
                 line (isLater (symbol) ? "later_" + symbol->name + ".set (" + text + ");"
                                        : "v_" + symbol->name + " = " + text + ";");

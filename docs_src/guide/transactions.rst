@@ -72,6 +72,8 @@ After a failure it is released with the rest. So it is released once, whatever h
 releases it itself, it can only be handed over once, and nothing else in the block may still refer to it. ``file`` is declared without
 a value, so that there is nothing else to release.
 
+**A** ``Context`` **is handed over by its name too**, since it has memory of its own. See :ref:`memory-with-a-name`.
+
 **In another transaction**, the variable has to be declared in the first part of the outer one. Otherwise it would be set although
 the outer one can still fail.
 

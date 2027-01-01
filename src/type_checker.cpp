@@ -7785,7 +7785,7 @@ namespace levain
                         fail (node, "a 'transaction (" + name + ")' declares '" + name +
                                         "' itself, so leave this line out");
                     }
-                    if (!node->isAdded)
+                    if (!node->isAdded && !(type->is (TypeKind::Class) && holdsContext (type)))
                     {
                         requireNoException (node, type);
                     }
@@ -8072,6 +8072,7 @@ namespace levain
                         {
                             infer (target, nullptr);
                             requireMutable (target);
+                            requireNoBlock (target);
                             isRight = true;
                         });
                     m_catching = catching;
@@ -8169,6 +8170,23 @@ namespace levain
                 return result;
             }
 
+            /** Whether an object with a context also has memory that is not in one. */
+            static bool
+            hasMemoryOutside (const Type* type)
+            {
+                if (isContextType (type))
+                {
+                    return false;
+                }
+                if (!holdsContext (type))
+                {
+                    return holdsPointers (type);
+                }
+                const std::vector<Symbol*>& fields = type->symbol->fields;
+                return std::any_of (fields.begin (), fields.end (), [] (const Symbol* field)
+                                    { return hasMemoryOutside (field->type); });
+            }
+
             /** A value of the first part that 'complete' needs, which goes to a place for it. */
             void
             checkKept (Node* node)
@@ -8176,11 +8194,8 @@ namespace levain
                 Node* target = node->firstChild;
                 Node* value = node->lastChild;
                 becomeVariable (target, find (std::string (target->lexeme.text)));
-                if (holdsContext (target->type))
-                {
-                    unsupported (value, "handing over a 'Context' in 'complete'");
-                }
-                if (isReleasable (target->type) && value->kind == NodeKind::Call)
+                const bool isContext = holdsContext (target->type);
+                if ((isContext || isReleasable (target->type)) && value->kind == NodeKind::Call)
                 {
                     std::string name (value->lastChild->lexeme.text);
                     fail (value,
@@ -8203,7 +8218,14 @@ namespace levain
                 m_targetArray = nullptr;
                 try
                 {
-                    expect (value, target->type);
+                    if (isContext)
+                    {
+                        replaceContext (target, value); // it moves there, and has its own memory
+                    }
+                    else
+                    {
+                        expect (value, target->type);
+                    }
                 }
                 catch (const Mistake&)
                 {
@@ -8213,6 +8235,17 @@ namespace levain
                 }
                 m_hasTarget = false;
                 m_isHandingOver = false;
+                if (isContext)
+                {
+                    if (hasMemoryOutside (target->type))
+                    {
+                        fail (value, "'" + target->type->name +
+                                         "' has a text or an array next to its 'Context', which is "
+                                         "in the memory of the block; hand over the 'Context', and "
+                                         "make the object after the block");
+                    }
+                    return;
+                }
                 const Type* type = value->type;
                 const Type* inner = type->is (TypeKind::Optional) ? type->element : type;
                 if (value->kind == NodeKind::Name && (holdsPointers (type) || isInPlace (inner)))
