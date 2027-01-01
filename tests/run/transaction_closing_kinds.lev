@@ -102,9 +102,9 @@ class Main
                 second = promote (large)
             }
             print (used.length, t.isSuccessful ())
-            if (t.error != null)
+            if (t.getError () != null)
             {
-                print (t.error.getName ())
+                print (t.getError ().getName ())
             }
         }
     }

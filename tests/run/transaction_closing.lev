@@ -53,9 +53,9 @@ class Main
         {
             print ("use", first.name, second.name, first.isDone)
         }
-        else if (opening.error != null)
+        else if (opening.getError () != null)
         {
-            print (opening.error.getMessage ())
+            print (opening.getError ().getMessage ())
         }
     }
 

@@ -28,13 +28,13 @@ use it, up to the end of the block around it. To give it to a function, import `
 
    * - ``isSuccessful ()``
      - All has worked, also each ``promote`` and each ``close ()``
-   * - ``exception``
+   * - ``getException ()``
      - The exception that was the reason for a failure, or ``null``
-   * - ``error``
+   * - ``getError ()``
      - The error that was the reason for a failure, or ``null``: a mistake in the program, or no memory
 
-After a success both fields are ``null``, and after a failure exactly one of them is not. They can be read after a test for
-``null``, and be given to functions, but not be stored or thrown again. ``getName ()`` tells which class it was. Whoever needs the
+After a success both are ``null``, and after a failure exactly one of them is not. What they return can be used after a test for
+``null``, as in the example, and be given to functions, but not be stored or thrown again. ``getName ()`` tells which class it was. Whoever needs the
 own fields of an exception catches it in the first part.
 
 Who does not care does nothing with the ``Transaction``. The failure is dropped then, and nothing is written.

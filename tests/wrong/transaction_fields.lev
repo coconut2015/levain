@@ -1,0 +1,36 @@
+import system:Error
+import system:Exception
+import system:Transaction
+
+// what became of a transaction is read with functions, and only after a test
+class Main
+{
+    static void show (const Transaction t)
+    {
+        print (t.getException ().getMessage ())
+        if (t.getException () != null)
+        {
+            print (t.getException ().getMessage ())
+            print (t.getError ().getMessage ())
+        }
+    }
+
+    static void keep (const Transaction t)
+    {
+        const Exception? exception = t.getException ()
+        print (t.getError (1) == null)
+    }
+
+    static void main ()
+    {
+        transaction (t)
+        {
+            print ("nothing")
+        }
+        complete
+        {
+        }
+        Main.show (t)
+        Main.keep (t)
+    }
+}

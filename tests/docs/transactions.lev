@@ -53,13 +53,13 @@ class Shop
             this.orders.appendAll (newOrders)
             this.total = newTotal
         }
-        else if (adding.exception != null)
+        else if (adding.getException () != null)
         {
-            print ("nothing added:", adding.exception.getMessage ())
+            print ("nothing added:", adding.getException ().getMessage ())
         }
-        else if (adding.error != null)
+        else if (adding.getError () != null)
         {
-            adding.error.printTrace ()
+            adding.getError ().printTrace ()
         }
     }
 }

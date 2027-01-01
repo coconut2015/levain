@@ -24,8 +24,13 @@ public class Account
 {
     public static const int64 MAX_BALANCE = 1000000000000
 
-    public const uint64 id
+    const uint64 id
     int64 balance
+
+    public const uint64 getId () const
+    {
+        return this.id
+    }
 
     public const int64 getBalance () const
     {
@@ -196,6 +201,10 @@ Fees.addFee (&total)            // total is 105
 ```
 
 A `const` number is passed in a register, as in C++.
+
+**Decided: what is public uses getters and setters**, such as `getBalance ()`, above all where that costs nothing. Others never depend on
+a field then, so it can still change. A public field needs a reason, such as a measured cost. Within a module AI decides, and a field is fine. The
+compiler does not enforce this.
 
 **Decided: a missing `const` is an error, except where it is public.** If something never changes, the
 compiler asks for `const`:

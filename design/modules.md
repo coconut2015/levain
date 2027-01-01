@@ -179,11 +179,16 @@ used in all files of its module, and nowhere else. There is no other list of wha
 ```
 public class Vault
 {
-    public const uint64 id
+    const uint64 id
     int64 coins
 
+    public const uint64 getId () const
+    {
+        return this.id
+    }
+
     public static Vault open (const uint64 id)
-        ensures result.id == id and result.total () == 0
+        ensures result.getId () == id and result.total () == 0
     {
         return Vault (id: id, coins: 0)
     }
@@ -202,9 +207,9 @@ public class Vault
 }
 ```
 
-- Another module can keep, copy and pass a `Vault`, read `id`, and call the public functions.
-- It can change a public field, unless that is `const`.
-- It can only make a `Vault` with `Vault.open`, since `Vault (id: 1, coins: 0)` names a field that is
+- Another module can keep, copy and pass a `Vault`, and call the public functions.
+- It can change a public field, unless that is `const`. But what is public uses getters and setters, see [syntax.md](syntax.md).
+- It can only make a `Vault` with `Vault.open`, since `Vault (id: 1, coins: 0)` names fields that are
   not public. A class of which all fields are public can be made anywhere.
 - A public contract cannot name `coins`, so it speaks through functions such as `total`. Inside the
   module the prover knows the fact that `total ()` is `this.coins`, and needs it to prove `put`. Others

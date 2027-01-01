@@ -198,6 +198,10 @@ namespace levain
             getUsed (const Node* node)
             {
                 const Symbol* symbol = node->symbol;
+                if (node->kind == NodeKind::Member && node->isAdded)
+                {
+                    return nullptr; // somebody wrote a call of its getter, which is public
+                }
                 if (node->kind == NodeKind::Member)
                 {
                     const Type* type = node->firstChild->type;
@@ -257,6 +261,10 @@ namespace levain
             static const Symbol*
             getHiddenField (const Symbol* symbol)
             {
+                if (isTransactionType (symbol->type))
+                {
+                    return nullptr; // only a 'transaction' makes one, which is checked before
+                }
                 for (const Symbol* field : symbol->fields)
                 {
                     if (!field->node->isPublic && !isGivenMessage (field))
@@ -282,7 +290,8 @@ namespace levain
                 const std::string file = field->node->tree->getName ();
                 const std::string system = std::string (SYSTEM_MODULE) + ":";
                 if (field->kind == SymbolKind::Function || field->name.empty () ||
-                    (file != system + "Exception" && file != system + "Error"))
+                    (file != system + "Exception" && file != system + "Error" &&
+                     file != system + "Transaction"))
                 {
                     return "";
                 }

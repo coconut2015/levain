@@ -6538,6 +6538,33 @@ namespace levain
                 return part;
             }
 
+            /**
+             * Turns 'loading.getException ()' into its field, which nobody else can read. So a
+             * test for null counts for the next call too, and nothing gets a second name for an
+             * exception. Returns whether it was such a call.
+             */
+            bool
+            isPartOfTransaction (Node* call, const std::string& name)
+            {
+                Node* callee = call->firstChild;
+                Node* object = callee->firstChild;
+                const Symbol* transaction =
+                    object->kind == NodeKind::Name ? find (object->lexeme.text) : nullptr;
+                if (transaction == nullptr || transaction->type == nullptr ||
+                    !isTransactionType (transaction->type) || callee->next != nullptr ||
+                    (name != "getException" && name != "getError"))
+                {
+                    return false;
+                }
+                call->kind = NodeKind::Member;
+                call->lexeme = callee->lexeme;
+                call->lexeme.text = name == "getError" ? "error" : "exception";
+                call->firstChild = object;
+                call->lastChild = object;
+                call->isAdded = true;
+                return true;
+            }
+
             /** After 'loading.isSuccessful ()', the variables of its 'complete' have values. */
             void
             addCompleted (const Node* call)
@@ -8781,6 +8808,10 @@ namespace levain
                     if (task != nullptr && task->type != nullptr && task->type->is (TypeKind::Task))
                     {
                         return inferGet (node, callee, task);
+                    }
+                    if (isPartOfTransaction (node, name))
+                    {
+                        return infer (node, hint);
                     }
                     return callee->firstChild->kind == NodeKind::TypeName
                                ? inferStaticCall (node, callee, name)

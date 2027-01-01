@@ -63,8 +63,10 @@ be used in the whole module and nowhere else.
   nobody can keep track of who uses them. The compiler knows every use in the module, and so does AI with
   ``levain query``. A field can change together with all code that uses it. So how the classes of a module
   work together is up to AI.
-- **No getters and setters just in case.** A function around a field is written if it does something, and
-  not because it may do something one day.
+  The same goes for getters and setters: within a module, a field is enough.
+- **What is public uses getters and setters**, such as ``getMessage ()``, since a field that others use can
+  never change again. In a release build, the C++ compiler sees the whole program at once, so such a small function usually
+  costs nothing. A public field is possible, but needs a reason.
 - **What leaves the module is a promise.** Others come to depend on it, and they cannot be changed
   together with it. AI can propose what is ``public``, but this is one of the decisions that people should
   review.
