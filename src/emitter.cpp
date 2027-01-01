@@ -1085,6 +1085,7 @@ namespace levain
                 open ();
                 line ("lv::Context& context0 = lv::current ();");
                 line ("(void)context0;");
+                emitWaiting (function);
                 m_nextPoint = 0;
                 if (!function->isVirtual)
                 {
@@ -1124,6 +1125,7 @@ namespace levain
                     {
                         line ("lv::Context& context0 = lv::current ();");
                         line ("(void)context0;");
+                        emitWaiting (function);
                         emitEntry (function);
                     }
                     emitWholeCheck (function);
@@ -1145,12 +1147,23 @@ namespace levain
                     line ("(void)v_this;");
                     line ("lv::Context& context0 = lv::current ();");
                     line ("(void)context0;");
+                    emitWaiting (function);
                     emitEntry (function);
                     emitWholeCheck (function);
                 }
                 emitProtection (function);
                 emitChecked (function, contracts);
                 close ();
+            }
+
+            /** The caller can still wait after this, with its own line (see 'getWaitLine'). */
+            void
+            emitWaiting (const Symbol* function)
+            {
+                if (function->node->tree->getModule () != SYSTEM_MODULE && canWait (function))
+                {
+                    line ("const lv::WaitingCall " + unique ("waiting") + ";");
+                }
             }
 
             /**

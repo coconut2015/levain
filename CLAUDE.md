@@ -135,7 +135,8 @@ is now. This file has what they do not: the rules for changes, and where the lan
   counts it (`findErrorInStop`, `Facts::errorsInStop`).
 - **`lv::Awake` counts the threads that can go on by themselves**, to notice when all tasks wait for each other. Who waits without a time limit in
   `lv::Waiter::waitUntil` is not counted, and whoever wakes it counts it again in the same step. So a new way to wait has to go through `waitUntil`,
-  and a thread that waits for something else, such as I/O, stays counted. Before each statement that can wait, the emitter notes its line (`lv::waitsAt`).
+  and a thread that waits for something else, such as I/O, stays counted. Before each statement that can wait, the emitter notes its line (`lv::waitsAt`), and a function
+  that can wait gives its caller the old one back (`lv::WaitingCall`).
 - **A `lock` is a block with a `Context` that nobody wrote** (`checkLock`), and an `@context` block for it. So all rules for a `Context` hold for what is in a `SharedContext`, and nothing else has to know it.
   The variable has an unknown value (`NodeKind::Locked`), since others can have changed it. In C++ it is a reference into the `SharedContext`, which is always `const` in Levain and never in C++. `Locked` counts as a place that can wait,
   and `requireNoWait` in `src/task_checker.cpp` keeps all such places out of the block. So each new way to wait has to be in `canWait`. `never waits` is checked with the same function, and is all that a `virtual` one is known for. What others see of a lock is in `Symbol::locks` and `Symbol::changesLocked`,

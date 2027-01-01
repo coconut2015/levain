@@ -3381,6 +3381,29 @@ namespace lv
         Waiter::current ()->line = line;
     }
 
+    /** A function that can wait. After it, the line of its caller counts again. */
+    class WaitingCall
+    {
+    public:
+        WaitingCall ()
+            : m_waiter (*Waiter::current ())
+            , m_line (m_waiter.line)
+        {
+        }
+
+        WaitingCall (const WaitingCall&) = delete;
+        WaitingCall& operator= (const WaitingCall&) = delete;
+
+        ~WaitingCall ()
+        {
+            m_waiter.line = m_line;
+        }
+
+    private:
+        Waiter& m_waiter;
+        const Place m_line;
+    };
+
     /** In a 'finally' or a 'release ()', a wait ends as if nobody had asked for a stop. */
     class Protected
     {
