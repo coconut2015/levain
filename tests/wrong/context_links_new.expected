@@ -1,0 +1,2 @@
+context_links_new.lev:41:36: error: this is gone after this line, and the result of 'Main.getFirst' can be a link of it; give it a name first
+context_links_new.lev:42:51: error: this is gone after this line, and the result of 'Main.getFirst' can be a link of it; give it a name first

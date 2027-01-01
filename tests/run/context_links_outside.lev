@@ -23,6 +23,7 @@ class Graph
 class Machine
 {
     Context<Graph> graph
+    Context<Graph> spare
     int64 steps
 
     void build ()
@@ -36,6 +37,8 @@ class Machine
             last = state
             ++this.steps
         }
+        this.spare = Main.build ()
+        print (this.graph.get (last).name, this.spare.contains (last))
     }
 }
 
@@ -175,7 +178,8 @@ class Main
         Context<Graph> other = Context<Graph> (Graph (all: [], first: null))
         Main.replace (&other)
         print (other.getContent ().all.length)
-        Machine machine = Machine (graph: Context<Graph> (Graph (all: [], first: null)), steps: 0)
+        Machine machine = Machine (graph: Context<Graph> (Graph (all: [], first: null)),
+                                   spare: Main.build (), steps: 0)
         machine.build ()
         const Link<State>? first = machine.graph.getContent ().first
         if (first != null)

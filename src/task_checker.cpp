@@ -52,6 +52,7 @@ namespace levain
                 }
                 checkReplaced (node);
                 checkHandedOver (node);
+                requireNamedContext (node);
                 if (!m_contexts.empty ())
                 {
                     checkSingletons (node);
@@ -107,16 +108,39 @@ namespace levain
                 }
             }
 
+            /** A link that comes from a new context can be there a little longer than that one. */
+            void
+            requireNamedContext (const Node* call)
+            {
+                const Symbol* function = call->kind == NodeKind::Call ? call->symbol : nullptr;
+                if (function == nullptr || function->kind != SymbolKind::Function ||
+                    function->type == nullptr || !holdsLinks (function->type) ||
+                    holdsContext (function->type))
+                {
+                    return;
+                }
+                for (const Node* child = call->firstChild->next; child != nullptr;
+                     child = child->next)
+                {
+                    const Node* value = valueOf (child);
+                    if (holdsContext (value->type) && getRoot (value) == nullptr)
+                    {
+                        report (value, "this is gone after this line, and the result of '" +
+                                           function->name +
+                                           "' can be a link of it; give it a name first");
+                    }
+                }
+            }
+
             /** Returns whether there is no variable with a link of it. */
             bool
             requireNoLinks (const Node* place, const std::string& what)
             {
-                const Symbol* holder = getRoot (place)->symbol;
                 for (const Symbol* variable : m_variables)
                 {
                     for (const Symbol* source : variable->comesFrom)
                     {
-                        if (isContextType (source->type) && getHolder (source) == holder)
+                        if (isContextType (source->type) && isContextAt (source, place))
                         {
                             report (place, what + " '" + describePlace (place) + "', and '" +
                                                variable->name +

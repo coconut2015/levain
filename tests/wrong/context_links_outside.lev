@@ -53,6 +53,20 @@ class Main
         print (keeper.kept == link)
     }
 
+    /// The new context is gone after the line.
+    static void ofTemporary ()
+    {
+        const Link<Node> link = copy (Main.getFirst (Main.make ()))
+        Link<Node>[] all = [copy (Main.getFirst (Main.make ()))]
+        all.append (copy (link))
+        print (all.length)
+    }
+
+    static const Link<Node> getFirst (const Context<Shop> shop)
+    {
+        return shop.getContent ().all[0]
+    }
+
     static void mixed (Context<Shop> shop, Context<Shop> other)
     {
         Link<Node> link = Main.add (&shop)
@@ -89,6 +103,7 @@ class Main
         Context<Shop> other = Main.make ()
         Main.tooEarly ()
         Main.inObject (&shop)
+        Main.ofTemporary ()
         Main.mixed (shop: &shop, other: &other)
         Main.completed (1)
         print (Main.getAll (shop).length)

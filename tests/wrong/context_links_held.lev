@@ -30,6 +30,23 @@ class Office
     }
 }
 
+class TwoShops
+{
+    Context<Shop> first
+    Context<Shop> second
+
+    /// Only the first one has the link.
+    void work ()
+    {
+        const Link<Node> link = Main.add (&this.first)
+        this.second = Main.make ()
+        Main.replace (&this.second)
+        this.first = Main.make ()
+        Main.replace (&this.first)
+        print (link == link)
+    }
+}
+
 interface Changer
 {
     void change (Context<Shop> shop)
@@ -162,5 +179,7 @@ class Main
         Main.inObject ()
         Office office = Office (Main.make ())
         office.work ()
+        TwoShops shops = TwoShops (first: Main.make (), second: Main.make ())
+        shops.work ()
     }
 }

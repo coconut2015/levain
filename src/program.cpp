@@ -1801,14 +1801,33 @@ namespace levain
         return type->is (TypeKind::Link);
     }
 
+    namespace
+    {
+        /** The place of a context in a field, for which it has a symbol of its own, or nothing. */
+        const Node*
+        getPlaceOf (const Symbol* context)
+        {
+            const Node* node = context->node;
+            const bool isPlace =
+                node != nullptr && (node->kind == NodeKind::Member || node->kind == NodeKind::Call);
+            return isPlace && getRoot (node) != nullptr ? node : nullptr;
+        }
+    }
+
     const Symbol*
     getHolder (const Symbol* context)
     {
-        // one in a field stands for its place
-        const bool isPlace = context->node != nullptr && (context->node->kind == NodeKind::Member ||
-                                                          context->node->kind == NodeKind::Call);
-        const Node* root = isPlace ? getRoot (context->node) : nullptr;
-        return root != nullptr ? root->symbol : context;
+        const Node* place = getPlaceOf (context);
+        return place != nullptr ? getRoot (place)->symbol : context;
+    }
+
+    bool
+    isContextAt (const Symbol* context, const Node* place)
+    {
+        const Node* own = getPlaceOf (context);
+        return own != nullptr ? getRoot (own)->symbol == getRoot (place)->symbol &&
+                                    arePartsOfEachOther (own, place)
+                              : getRoot (place)->symbol == context;
     }
 
     bool

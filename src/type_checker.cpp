@@ -6824,6 +6824,10 @@ namespace levain
                     {
                         const Origin links = originOf (node->lastChild);
                         origin.sources.insert (links.sources.begin (), links.sources.end ());
+                        if (links.region == INSIDE_REGION)
+                        {
+                            origin.region = INSIDE_REGION; // nobody knows for how long they stay
+                        }
                     }
                     return;
                 }
@@ -7136,6 +7140,11 @@ namespace levain
                 }
                 for (const auto& [variable, value] : m_first)
                 {
+                    if (variable->node->kind == NodeKind::For &&
+                        originOf (value).region == INSIDE_REGION)
+                    {
+                        report (value, describeInside (value)); // the loop keeps the array
+                    }
                     addSourcesOfLinks (variable, value);
                 }
             }

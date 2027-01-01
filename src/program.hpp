@@ -709,6 +709,9 @@ namespace levain
     /** The variable that a Context<T> in Symbol::comesFrom is in, or is. */
     const Symbol* getHolder (const Symbol* context);
 
+    /** Whether a Context<T> in Symbol::comesFrom is in a place, or the place is in it. */
+    bool isContextAt (const Symbol* context, const Node* place);
+
     /** Whether it is an array with a length that is a part of its type, a T[SIZE]. */
     bool isFixed (const Type* type);
 
