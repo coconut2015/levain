@@ -1,19 +1,19 @@
-import system:Closeable
 import system:Error
+import system:Releasable
 import system:Task
 
-// all of a 'close ()' runs to its end while a task stops, also the checks after its body, and the
+// all of a 'release ()' runs to its end while a task stops, also the checks after its body, and the
 // errors of two tasks are not caught one after the other
-class Checked : Closeable
+class Checked : Releasable
 {
     bool isShut
 
-    const bool isClosed () const
+    const bool isReleased () const
     {
         return Main.waitFor (this.isShut)
     }
 
-    void close ()
+    void release ()
         ensures Main.waitFor (this.isShut)
     {
         this.isShut = true
@@ -60,7 +60,7 @@ class Main
     {
         Checked checked = Checked (isShut: false)
         print ("asked", Main.untilStopped () >= 0)
-        checked.close ()
+        checked.release ()
         print ("checked")
         print (Main.waitFor (true))
         print ("not reached")

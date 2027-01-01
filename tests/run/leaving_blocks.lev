@@ -1,23 +1,23 @@
-import system:Closeable
 import system:Error
 import system:Exception
+import system:Releasable
 
 class BadException : Exception
 {
     const int64 id
 }
 
-class Door : Closeable
+class Door : Releasable
 {
     const int64 id
     bool closed
 
-    const bool isClosed () const
+    const bool isReleased () const
     {
         return this.closed
     }
 
-    void close ()
+    void release ()
     {
         if (not this.closed)
         {

@@ -1,0 +1,271 @@
+import system:Error
+import system:Releasable
+
+/// An object of a class that others inherit from keeps its real class.
+class Source : Releasable
+{
+    const String name
+    bool isDone
+
+    virtual const String describe () const
+        never throws
+    {
+        return "a source"
+    }
+
+    const bool isReleased () const
+    {
+        return this.isDone
+    }
+
+    virtual void release ()
+        never throws
+    {
+        this.isDone = true
+        print ("close source", this.name)
+    }
+}
+
+class Text : Source
+{
+    int64[] lines
+
+    override const String describe () const
+        never throws
+    {
+        return this.name
+    }
+
+    override void release ()
+        never throws
+    {
+        this.isDone = true
+        print ("close text", this.name, this.lines.length)
+        this.lines.clear ()
+    }
+}
+
+/// The compiler writes 'release' for it.
+class Pair : Releasable
+{
+    const Source source
+    const Text text
+}
+
+class Main
+{
+    static Text open (const String name, const int64 count)
+    {
+        print ("open", name)
+        return Text (name: String.concat ("text ", name), isDone: false, lines: array (count, 1))
+    }
+
+    static void kinds ()
+    {
+        const Source source
+        const Pair pair
+        transaction (t)
+        {
+            const Source made = Main.open ("a", count: 2)
+            const Text second = Main.open ("b", count: 3)
+            const Text third = Main.open ("c", count: 4)
+            const Pair both = Pair (source: second, text: third)
+        }
+        complete
+        {
+            pair = both
+            source = made
+        }
+        if (t.isSuccessful ())
+        {
+            const String text = source.describe ()
+            print (text, pair.text.lines.length, pair.source.name)
+        }
+    }
+
+    /// The copy of the first one fits, and that of the second one does not.
+    static void noMemory ()
+    {
+        @context (limit: 256KB)
+        {
+            const int64[] used = array (10000, 1)
+            const Text first
+            const Text second
+            transaction (t)
+            {
+                const Text small = Main.open ("small", count: 10)
+                const Text large = Main.open ("large", count: 25000)
+            }
+            complete
+            {
+                first = small
+                second = large
+            }
+            print (used.length, t.isSuccessful ())
+            if (t.getError () != null)
+            {
+                print (t.getError ().getName ())
+            }
+        }
+    }
+
+    static Text openLater ()
+    {
+        const Text text
+        transaction (t)
+        {
+            const Text opened = Main.open ("part", count: 1)
+        }
+        complete
+        {
+            text = opened
+        }
+        if (not t.isSuccessful ())
+        {
+            return Main.open ("other", count: 0)
+        }
+        return text
+    }
+
+    /// What came out of a transaction goes on into another object.
+    static Pair makePair ()
+    {
+        const Text text
+        transaction (t)
+        {
+            const Text opened = Main.open ("first", count: 1)
+        }
+        complete
+        {
+            text = opened
+        }
+        const Text second = Main.openLater ()
+        if (not t.isSuccessful ())
+        {
+            const Text third = Main.open ("third", count: 0)
+            return Pair (source: third, text: second)
+        }
+        return Pair (source: text, text: second)
+    }
+
+    static void inObject ()
+    {
+        const Text text
+        transaction (t)
+        {
+            const Text opened = Main.open ("inside", count: 1)
+        }
+        complete
+        {
+            text = opened
+        }
+        const Text second = Main.openLater ()
+        if (not t.isSuccessful ())
+        {
+            return
+        }
+        const Pair pair = Pair (source: text, text: second)
+        print (pair.source.name, pair.text.name)
+    }
+
+    /// The end of the inner block releases the file, and what is known about the transaction stays.
+    static void inBlock ()
+    {
+        const String name
+        {
+            const Text text
+            transaction (t)
+            {
+                const Text opened = Main.open ("block", count: 1)
+                const String made = String.concat ("name of ", opened.name)
+            }
+            complete
+            {
+                text = opened
+                name = copy (made)
+            }
+            if (not t.isSuccessful ())
+            {
+                return
+            }
+            print (text.name)
+        }
+        print (name)
+    }
+
+    static void closedByHand ()
+    {
+        Text text
+        transaction (t)
+        {
+            const Text opened = Main.open ("by hand", count: 1)
+        }
+        complete
+        {
+            text = opened
+        }
+        if (t.isSuccessful ())
+        {
+            text.lines.append (5)
+            text.release ()
+            print (text.isReleased ())
+        }
+    }
+
+    static void inLoop ()
+    {
+        for (int64 i = 0; i < 3; i++)
+        {
+            const Text text
+            transaction (t)
+            {
+                const Text opened = Main.open (i == 1 ? "bad" : "good", count: i)
+                check (i != 1)
+            }
+            complete
+            {
+                text = opened
+            }
+            if (not t.isSuccessful ())
+            {
+                continue
+            }
+            print ("round", i, text.name)
+        }
+    }
+
+    /// If something fails later, the file is released all the same.
+    static void errorAfter ()
+    {
+        try
+        {
+            const Text text
+            transaction (t)
+            {
+                const Text opened = Main.open ("late", count: 1)
+            }
+            complete
+            {
+                text = opened
+            }
+            check (not t.isSuccessful ())
+        }
+        catch (const Error error)
+        {
+            print (error.getMessage ())
+        }
+    }
+
+    static void main ()
+    {
+        Main.kinds ()
+        Main.noMemory ()
+        Main.closedByHand ()
+        const Pair pair = Main.makePair ()
+        print (pair.source.name)
+        Main.inObject ()
+        Main.inBlock ()
+        Main.inLoop ()
+        Main.errorAfter ()
+    }
+}

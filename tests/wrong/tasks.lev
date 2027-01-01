@@ -1,5 +1,5 @@
-import system:Closeable
 import system:Error
+import system:Releasable
 import system:Task
 
 // what tasks can be, and what they can use
@@ -13,16 +13,16 @@ class Viewer
     const Item& item
 }
 
-class File : Closeable
+class File : Releasable
 {
     bool isDone
 
-    const bool isClosed () const
+    const bool isReleased () const
     {
         return this.isDone
     }
 
-    void close ()
+    void release ()
     {
         this.isDone = true
     }

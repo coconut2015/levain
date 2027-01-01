@@ -1,8 +1,8 @@
 import files:File
-import system:Closeable
+import system:Releasable
 
 /// What it has is not public.
-public class Folder : Closeable
+public class Folder : Releasable
 {
     const File list
 

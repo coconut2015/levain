@@ -345,7 +345,8 @@ namespace levain
                 }
                 for (const Symbol* symbol : m_program.functions)
                 {
-                    if (symbol->isSingleton && !m_isSplit && symbol->type->symbol->close != nullptr)
+                    if (symbol->isSingleton && !m_isSplit &&
+                        symbol->type->symbol->release != nullptr)
                     {
                         // it can use one that comes later
                         declare ({nameOfSingleton (symbol)},
@@ -760,9 +761,9 @@ namespace levain
                 {
                     line ("bool isBroken = false; // also of the classes that inherit from this");
                 }
-                if (symbol->invariant != nullptr && symbol->close != nullptr)
+                if (symbol->invariant != nullptr && symbol->release != nullptr)
                 {
-                    // the invariants of what the object really is, for the end of 'close'
+                    // the invariants of what the object really is, for the end of 'release'
                     line ("virtual void checkAll () const;");
                 }
                 line ("");
@@ -840,7 +841,7 @@ namespace levain
             void
             emitEntries (const Symbol* symbol)
             {
-                if (symbol->isOpen && symbol->invariant != nullptr && symbol->close != nullptr)
+                if (symbol->isOpen && symbol->invariant != nullptr && symbol->release != nullptr)
                 {
                     line ("");
                     line ("void S_" + getId (symbol->name) + "::checkAll () const");
@@ -992,21 +993,21 @@ namespace levain
                 line ("");
                 line (getSingletonSignature (function));
                 open ();
-                const Symbol* closing = function->type->symbol->close;
-                if (closing == nullptr)
+                const Symbol* releasing = function->type->symbol->release;
+                if (releasing == nullptr)
                 {
                     line ("return " + name + "_place.get (" + nameOf (function) + ");");
                     close ();
                     return;
                 }
                 std::string others; // it needs them when the program ends
-                for (const Symbol* singleton : closing->singletons)
+                for (const Symbol* singleton : releasing->singletons)
                 {
                     others += nameOfSingleton (singleton->maker) + " (); ";
                 }
                 line ("return " + name + "_place.get ([] { " + others + "return " +
                       nameOf (function) + " (); }, [] (" + type + "& object) { " +
-                      nameOf (closing) + " (" + (isOpen (function->type) ? "*" : "") +
+                      nameOf (releasing) + " (" + (isOpen (function->type) ? "*" : "") +
                       "object); });");
                 close ();
             }
@@ -1022,7 +1023,7 @@ namespace levain
             {
                 std::vector<Node*> contracts = getContracts (function);
                 m_owner = function->owner;
-                m_isInClose = isClosing (function);
+                m_isInRelease = isReleasing (function);
                 m_context = 0;
                 m_isReference = function->isReference;
                 m_result = function->type;
@@ -1103,8 +1104,9 @@ namespace levain
             }
 
             /**
-             * Nothing stops in the middle of a 'close ()', also not in what it ensures. 'isClosed'
-             * decides whether something has to be closed, so that has to have an answer too.
+             * Nothing stops in the middle of a 'release ()', also not in what it ensures.
+             * 'isReleased' decides whether something has to be released, so that has to have an
+             * answer too.
              */
             void
             emitProtection (const Symbol* function)
@@ -1117,8 +1119,8 @@ namespace levain
 
             /**
              * A function relies on the invariants of its object. They only do not hold here if an
-             * error has left the object in the middle of a change. 'close' and 'isClosed' have to
-             * work even then.
+             * error has left the object in the middle of a change. 'release' and 'isReleased' have
+             * to work even then.
              */
             void
             emitWholeCheck (const Symbol* function)
@@ -1199,7 +1201,8 @@ namespace levain
                         ? ""
                         : checkInvariants (function->owner, function->node->keepsInvariantIfThrown);
                 // the object can be whole again at the end, also if it was broken before
-                bool canMend = isClosing (function) && !getInvariants (function->owner).empty () &&
+                bool canMend = isReleasing (function) &&
+                               !getInvariants (function->owner).empty () &&
                                !checkAll (function->owner).empty ();
                 if (!canBreakInvariant (function) ||
                     (!canMend && atEnd.empty () && ifThrown.empty () && isWithoutError (function)))
@@ -1208,16 +1211,16 @@ namespace levain
                     return;
                 }
 
-                std::string closing =
-                    function->isReference ? "" : closeOf (function->type, "result");
-                closing = closing.empty () ? "" : ", [&] (auto& result) { " + closing + " }";
+                std::string releasing =
+                    function->isReference ? "" : releaseOf (function->type, "result");
+                releasing = releasing.empty () ? "" : ", [&] (auto& result) { " + releasing + " }";
                 std::string check = "[&] { " + checkInvariants (function->owner, false) + "; }";
                 line (std::string (canMend ? "" : "return ") + "lv::keep (v_this, [&] () -> " +
                       typeOf (function));
                 open ();
                 emitBody (function, first);
                 close (", [&] { " + atEnd + (atEnd.empty () ? "" : "; ") + "}, [&] { " + ifThrown +
-                       (ifThrown.empty () ? "" : "; ") + "}, " + check + closing + ");");
+                       (ifThrown.empty () ? "" : "; ") + "}, " + check + releasing + ");");
                 if (canMend)
                 {
                     line ("lv::mend (v_this, [&] { " + checkAll (function->owner) + "; });");
@@ -1296,14 +1299,14 @@ namespace levain
                     return;
                 }
                 bool hasResult = !function->type->is (TypeKind::Nothing);
-                std::string closing =
-                    function->isReference ? "" : closeOf (function->type, "v_result");
+                std::string releasing =
+                    function->isReference ? "" : releaseOf (function->type, "v_result");
                 line (std::string (hasResult ? "decltype (auto) v_result = " : "") + "[&] () -> " +
                       typeOf (function));
                 open ();
                 emitPromised (function, first, promises);
                 close (" ();");
-                if (!closing.empty ())
+                if (!releasing.empty ())
                 {
                     line ("try");
                     open ();
@@ -1312,12 +1315,12 @@ namespace levain
                 {
                     writeCheck (node);
                 }
-                if (!closing.empty ())
+                if (!releasing.empty ())
                 {
                     close ();
                     line ("catch (...)");
                     open ();
-                    line (closing); // the caller does not get it
+                    line (releasing); // the caller does not get it
                     line ("throw;");
                     close ();
                 }
@@ -1367,7 +1370,7 @@ namespace levain
             }
 
             const Symbol* m_owner = nullptr; // the class of the function
-            bool m_isInClose = false;        // whether it closes its object
+            bool m_isInRelease = false;      // whether it releases its object
             static constexpr const char* KNOWN = "_known";
 
             /**
@@ -1646,7 +1649,7 @@ namespace levain
                         }
                         for (const Node* name : getHandedOver (node))
                         {
-                            line (m_closing.at (name->symbol) + ".dismiss ();");
+                            line (m_releasing.at (name->symbol) + ".dismiss ();");
                         }
                         break;
                     case NodeKind::Assign:
@@ -1695,7 +1698,7 @@ namespace levain
                         emitHandOver (node);
                         break;
                     case NodeKind::Join:
-                        // only the last one tells of errors, when all is closed
+                        // only the last one tells of errors, when all is released
                         line (m_tasks.back () + (node->isAdded ? ".wait ();" : ".finish ();"));
                         break;
                     case NodeKind::Try:
@@ -1772,10 +1775,10 @@ namespace levain
                 const Symbol* copy = node->firstChild->symbol;
                 if (node->firstChild == node->lastChild)
                 {
-                    line (m_closing.at (copy) + ".dismiss ();");
+                    line (m_releasing.at (copy) + ".dismiss ();");
                     return;
                 }
-                line (m_closing.at (node->lastChild->symbol) + ".dismiss ();");
+                line (m_releasing.at (node->lastChild->symbol) + ".dismiss ();");
                 line ("later_" + copy->name + ".own ();");
             }
 
@@ -1943,7 +1946,8 @@ namespace levain
                 close ();
             }
 
-            std::map<const Symbol*, std::string> m_closing; // the C++ names that close each owner
+            std::map<const Symbol*, std::string>
+                m_releasing; // the C++ names that release each owner
 
             /** Whether something runs between making a result and giving it to the caller. */
             bool
@@ -1969,18 +1973,18 @@ namespace levain
                 return false;
             }
 
-            /** What closes an object that has no name yet, or nothing. */
+            /** What releases an object that has no name yet, or nothing. */
             static std::string
-            closeOf (const Type* type, const std::string& object)
+            releaseOf (const Type* type, const std::string& object)
             {
-                return type->is (TypeKind::Class) && type->symbol->close != nullptr
-                           ? nameOf (type->symbol->close) + " (" + object + ");"
+                return type->is (TypeKind::Class) && type->symbol->release != nullptr
+                           ? nameOf (type->symbol->release) + " (" + object + ");"
                            : "";
             }
 
             /**
              * Returns a value, after all that has to be cleaned up. If that ends with an error,
-             * the result is still a variable, which is freed, and closed if it has to be. Making
+             * the result is still a variable, which is freed, and released if it has to be. Making
              * it can throw too, so it comes before anything is handed over.
              */
             void
@@ -1991,7 +1995,7 @@ namespace levain
                 line (typeOf (m_result) + " " + name + " = " + value (node->firstChild) + ";");
                 for (const Node* owner : getHandedOver (node))
                 {
-                    line (m_closing.at (owner->symbol) + ".dismiss ();");
+                    line (m_releasing.at (owner->symbol) + ".dismiss ();");
                 }
                 emitLeaving (name);
                 close ();
@@ -2040,18 +2044,18 @@ namespace levain
                 std::string result = "(*" + slot + ")";
                 if (!cleanup.empty ())
                 {
-                    emitCleanup (cleanup, closeOf (m_result, result));
+                    emitCleanup (cleanup, releaseOf (m_result, result));
                 }
                 emitLeaving (result);
                 close ();
                 close ();
             }
 
-            /** Cleans up while there is a result, which is closed if the caller cannot get it. */
+            /** Cleans up while there is a result, which is released if the caller cannot get it. */
             void
-            emitCleanup (const std::string& cleanup, const std::string& closing)
+            emitCleanup (const std::string& cleanup, const std::string& releasing)
             {
-                if (closing.empty ())
+                if (releasing.empty ())
                 {
                     line (cleanup + ".run ();");
                     return;
@@ -2062,7 +2066,7 @@ namespace levain
                 close ();
                 line ("catch (...)");
                 open ();
-                line (closing);
+                line (releasing);
                 line ("throw;");
                 close ();
             }
@@ -2085,7 +2089,7 @@ namespace levain
                 std::string cleanup = unique ("cleanup");
                 if (node->symbol != nullptr)
                 {
-                    m_closing[node->symbol] = cleanup;
+                    m_releasing[node->symbol] = cleanup;
                 }
                 line ("auto " + cleanup + " = lv::finally ([&] ()");
                 open ();
@@ -2420,7 +2424,7 @@ namespace levain
                         return value (node); // what a function hands out
                     default:
                         return node->symbol->maker != nullptr || node->isWholeObject ||
-                                       node->isAskedIfClosed
+                                       node->isAskedIfReleased
                                    ? name (node)
                                    : "v_" + node->symbol->name;
                 }
@@ -2605,8 +2609,8 @@ namespace levain
                         return binary (node);
                     case NodeKind::Compare:
                         return compare (node);
-                    case NodeKind::MustClose:
-                        return "later_" + node->symbol->name + ".mustClose ()";
+                    case NodeKind::MustRelease:
+                        return "later_" + node->symbol->name + ".mustRelease ()";
                     case NodeKind::Conditional:
                     {
                         const Node* first = node->firstChild->next;
@@ -2707,11 +2711,12 @@ namespace levain
                 }
                 std::string name = "v_" + node->symbol->name;
                 // whatever an error has left there, the object can be whole again
-                std::string mend = m_isInClose && (node->isAskedIfClosed || node->isWholeObject) &&
+                std::string mend = m_isInRelease &&
+                                           (node->isAskedIfReleased || node->isWholeObject) &&
                                            !checkAll (m_owner).empty ()
                                        ? "lv::mend (v_this, [&] { " + checkAll (m_owner) + "; })"
                                        : "";
-                if (node->isAskedIfClosed && !mend.empty ())
+                if (node->isAskedIfReleased && !mend.empty ())
                 {
                     return "(" + mend + ", " + name + ")";
                 }

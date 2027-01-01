@@ -11,7 +11,7 @@ and of the standard library only what most programs need.
 | Memory safety without a garbage collector | The checks for owners and references, and `@context` blocks that release everything at once |
 | Ownership, borrowing | One owner for what can change, and `&` at calls. A result can refer to a part of `this` with `const T&`, or `T&`. No lifetimes are written, since the compiler finds what refers to what |
 | `Rc<str>`, `Rc<[T]>` | Texts and `T[]` are counted without writing it, and a `T[SIZE]` is a plain value. A task only borrows them, or makes a `copy` |
-| `Drop` | `Closeable`, closed at the end of the block |
+| `Drop` | `Releasable`, released at the end of the block |
 | `Option` for a value that may be missing | `T?`, which has to be checked for `null` |
 | `Result` and `?` to pass failures on | Exceptions, which the compiler finds and `throws only` limits. A call needs no mark |
 | `panic`, `catch_unwind` | Errors, and `catch (const Error error)` |
@@ -53,7 +53,7 @@ In the order in which programs need them most:
    error today. It works with `Node[] children`, or with a base class that has `virtual` functions. There is one owner and no cycle, so this is much easier than the next point.
 3. **Data with cycles or parents that changes**: graphs, and trees whose nodes know their parent. Rust uses `Weak`, `RefCell` or an arena with
    indexes.
-4. **Objects that have to be closed in arrays and as `T?`**, such as a list of open connections.
+4. **Objects that have to be released in arrays and as `T?`**, such as a list of open connections.
 5. **A `T[]` in an array that changes in place**, such as `rows[i][k] = x` for an `int64[][]`. With a `T[SIZE]` inside it works, as in `int64[][2]`.
 6. **Results that are a part of an argument**, or a slice of `this`, and slices that can change. Today only a part of `this` can be handed out, or a
    new object with a field that refers to the argument.

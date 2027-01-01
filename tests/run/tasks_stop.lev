@@ -1,7 +1,7 @@
 import system:CheckError
-import system:Closeable
 import system:Error
 import system:Exception
+import system:Releasable
 import system:Task
 
 // tasks that are asked to stop: where they do, what still runs on the way, and what nobody catches
@@ -9,35 +9,35 @@ class SmallException : Exception
 {
 }
 
-/// Closing it ends with an error.
-class Window : Closeable
+/// Releasing it ends with an error.
+class Window : Releasable
 {
     bool isShut
 
-    const bool isClosed () const
+    const bool isReleased () const
     {
         return this.isShut
     }
 
-    void close ()
+    void release ()
     {
         this.isShut = true
         check (not this.isShut)
     }
 }
 
-/// Closing it waits for a task, which is not interrupted.
-class Door : Closeable
+/// Releasing it waits for a task, which is not interrupted.
+class Door : Releasable
 {
     const String name
     bool isShut
 
-    const bool isClosed () const
+    const bool isReleased () const
     {
         return this.isShut
     }
 
-    void close ()
+    void release ()
     {
         tasks
         {
@@ -302,7 +302,7 @@ class Main
         print ("all have ended")
     }
 
-    /// It stops where the block waits before it closes the window, so that error takes its place.
+    /// It stops where the block waits before it releases the window, so that error takes its place.
     static void closing ()
     {
         try

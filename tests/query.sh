@@ -973,20 +973,20 @@ expect callers Range.high --no-proof <<'E2'
 src/Range.lev:7: kept:Range.invariant reads kept:Range.high
 src/Range.lev:16: kept:Range.set changes kept:Range.high
 E2
-# what the compiler writes for a class that only contains objects to close
+# what the compiler writes for a class that only contains objects to release
 cat > src/Door.lev <<'E2'
-import system:Closeable
+import system:Releasable
 
-class Door : Closeable
+class Door : Releasable
 {
     bool closed
 
-    const bool isClosed () const
+    const bool isReleased () const
     {
         return this.closed
     }
 
-    void close ()
+    void release ()
     {
         this.closed = true
     }
@@ -994,17 +994,17 @@ class Door : Closeable
 E2
 cat > src/House.lev <<'E2'
 import kept:Door
-import system:Closeable
+import system:Releasable
 
-class House : Closeable
+class House : Releasable
 {
     const Door door
 }
 E2
-expect show House.isClosed --no-proof <<'E2'
-src/House.lev:4: function kept:House.isClosed
-    const bool isClosed () const // written by the compiler
-      - is also called through system:Closeable.isClosed
+expect show House.isReleased --no-proof <<'E2'
+src/House.lev:4: function kept:House.isReleased
+    const bool isReleased () const // written by the compiler
+      - is also called through system:Releasable.isReleased
       - changes nothing
 E2
 exit 0

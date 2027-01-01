@@ -378,7 +378,7 @@ namespace levain
                 if (node->isAdded &&
                     (node->kind == NodeKind::Function || node->kind == NodeKind::CallStatement))
                 {
-                    return; // the compiler closes what it has to, whoever can see it
+                    return; // the compiler releases what it has to, whoever can see it
                 }
                 if (const Symbol* symbol = findUnknown (node))
                 {

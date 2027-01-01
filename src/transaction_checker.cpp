@@ -42,7 +42,7 @@ namespace levain
                     const Node* part = node->firstChild->firstChild;
                     while (part->kind == NodeKind::Try && part->isAdded)
                     {
-                        part = part->firstChild->firstChild; // around it, the copies are closed
+                        part = part->firstChild->firstChild; // around it, the copies are released
                     }
                     Symbols own;
                     addDeclared (part, own);

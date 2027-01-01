@@ -1,4 +1,4 @@
-import system:Closeable
+import system:Releasable
 
 class Name
 {
@@ -33,17 +33,17 @@ class Square : Shape
     const int64 side
 }
 
-class Door : Closeable
+class Door : Releasable
 {
     const String name
     bool closed
 
-    const bool isClosed () const
+    const bool isReleased () const
     {
         return this.closed
     }
 
-    void close ()
+    void release ()
     {
         this.closed = true
     }

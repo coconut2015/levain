@@ -1,0 +1,93 @@
+import system:Releasable
+
+// [class]
+@implements (Releasable)
+class Connection
+{
+    const String host
+    bool isOpen
+
+    static Connection open (const String host)
+    {
+        print ("open", host)
+        return Connection (host: host, isOpen: true)
+    }
+
+    const bool isReleased () const
+    {
+        return not this.isOpen
+    }
+
+    void release ()
+    {
+        if (this.isOpen)
+        {
+            print ("close", this.host)
+            this.isOpen = false
+        }
+    }
+}
+// [class end]
+
+// [field]
+@implements (Releasable)
+class Copier
+{
+    const Connection source
+    const Connection target
+
+    static Copier open ()
+    {
+        const Connection source = Connection.open ("source")
+        const Connection target = Connection.open ("target")
+        return Copier (source: source, target: target)
+    }
+}
+// [field end]
+
+// [singleton]
+@implements (Releasable)
+@singleton
+class Log
+{
+    int64 lines
+
+    static Log& getInstance ()
+    {
+        return Log (lines: 0)
+    }
+
+    void add (const String line)
+    {
+        this.lines += 1
+        print ("log:", line)
+    }
+
+    const bool isReleased () const
+    {
+        return true
+    }
+
+    void release ()
+    {
+        print ("lines in the log:", this.lines)
+    }
+}
+// [singleton end]
+
+class Main
+{
+    static void main ()
+    {
+        // [use]
+        {
+            const Connection first = Connection.open ("first")
+            const Connection second = Connection.open ("second")
+            print ("use", first.host, second.host)
+        }
+        // [use end]
+        const Copier copier = Copier.open ()
+        print (copier.isReleased ())
+        Log.getInstance ().add ("done")
+    }
+}

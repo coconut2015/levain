@@ -43,15 +43,15 @@ namespace levain
     X (Lambda) X (ForAll) X (Exists) X (Binary) X (Unary) X (Compare) X (Conditional)              \
     X (Range) X (Assembly) X (Operands) X (Instruction)                                \
     X (Start) X (Get) X (Stop) X (Call) X (Argument) X (Operator) X (Index) X (Member) X (Array)                              \
-    X (Name) X (Number) X (Character) X (Size) X (Duration) X (String) X (True) X (False) X (None) X (Unset) X (MustClose)
+    X (Name) X (Number) X (Character) X (Size) X (Duration) X (String) X (True) X (False) X (None) X (Unset) X (MustRelease)
     // clang-format on
 
     /** The name of the function that has the invariants of a class. Nobody can write it. */
     inline constexpr std::string_view INVARIANT_NAME = "invariant";
 
-    /** The functions of a 'Closeable'. */
-    inline constexpr std::string_view CLOSE_NAME = "close";
-    inline constexpr std::string_view IS_CLOSED_NAME = "isClosed";
+    /** The functions of a 'Releasable'. */
+    inline constexpr std::string_view RELEASE_NAME = "release";
+    inline constexpr std::string_view IS_RELEASED_NAME = "isReleased";
 
     /** The class that 'Task<int64>' is written with. */
     inline constexpr const char* TASK_NAME = "Task";
@@ -103,7 +103,8 @@ namespace levain
         const Node* array = nullptr;
         /**
          * Whether nobody wrote it: a statement that is a part of another one, or a function. Of a
-         * 'Join': whether it is before something in a 'tasks' block is closed, and not at its end.
+         * 'Join': whether it is before something in a 'tasks' block is released, and not at its
+         * end.
          */
         bool isAdded = false;
         bool isPublic = false;
@@ -150,8 +151,8 @@ namespace levain
         bool keepsRequired = false;
         /** Whether this is the whole object of a function that can change it, for others to use. */
         bool isWholeObject = false;
-        /** Whether this is the object of a function that only asks whether it is closed. */
-        bool isAskedIfClosed = false;
+        /** Whether this is the object of a function that only asks whether it is released. */
+        bool isAskedIfReleased = false;
         /** Whether the invariants of an object are proved here, where others could rely on them. */
         bool keepsInvariant = false;
         /** Of a function: the same for each exception that leaves it. */

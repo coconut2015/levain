@@ -63,7 +63,7 @@ compiler makes sure that it stays so.
 ``never errors`` is about the checks in the code. Memory that is used up can still end the function, also between the two
 changes. It is also only shown with proofs: ``--no-proof`` says that it did not look.
 
-An error usually ends the program, and then nobody sees what is half done. But the ``finally`` blocks and each ``close ()``
+An error usually ends the program, and then nobody sees what is half done. But the ``finally`` blocks and each ``release ()``
 still run, and what is outside of the program stays as it is: a file that is half written, or a message that is sent.
 
 For each path, ask
@@ -80,10 +80,10 @@ These questions are the same for a result code, an exception and an error:
    * - Is something half changed?
      - Do first what can fail, and change things afterwards. An :ref:`invariant <class-invariants>` has to hold when an
        exception leaves the object. If an error has left it in the middle of a change, its functions cannot be called any
-       more. Its fields can still be read, and ``isClosed ()`` and ``close ()`` still run, so they have to cope with
+       more. Its fields can still be read, and ``isReleased ()`` and ``release ()`` still run, so they have to cope with
        such an object.
-   * - Is everything closed?
-     - The compiler calls ``close ()`` on each path. See :doc:`closing`.
+   * - Is everything released?
+     - The compiler calls ``release ()`` on each path. See :doc:`releasing`.
    * - Does something have to be undone?
      - ``finally`` runs on each path, also when all went well or nothing had changed yet. So it has to know what was done,
        and undoing can fail too. Doing first what can fail is easier, and a ``transaction`` does that for many pieces at

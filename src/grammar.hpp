@@ -831,10 +831,11 @@ namespace levain
             {
                 if (mark->kind == NodeKind::Annotation)
                 {
-                    fail (mark->lexeme, mark->lexeme.text == "implements"
-                                            ? "an interface has the functions of others with a ':', "
-                                              "as in 'interface Clickable : Closeable'"
-                                            : "an interface has no annotations");
+                    fail (mark->lexeme,
+                          mark->lexeme.text == "implements"
+                              ? "an interface has the functions of others with a ':', "
+                                "as in 'interface Clickable : Releasable'"
+                              : "an interface has no annotations");
                 }
             }
             if (others != nullptr)

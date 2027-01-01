@@ -1,1 +1,0 @@
-closed_contract_inherited.lev:16:28: error: 'Base.isClosed' also has to work after an error in the middle of a change, so its contract can only use the fields of the object

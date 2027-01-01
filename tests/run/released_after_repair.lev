@@ -1,0 +1,115 @@
+import system:Error
+import system:Releasable
+
+// 'release' repairs the object, and then 'isReleased' can use its other functions again, also at the end of 'release'
+class Files : Releasable
+{
+    int64[] ids
+    int64 count
+
+    invariant this.count == this.ids.length
+
+    void open (const int64 id)
+    {
+        this.count++
+        this.ids.append (100 / id)
+    }
+
+    const int64 getCount () const
+    {
+        return this.count
+    }
+
+    const bool isReleased () const
+    {
+        return this.getCount () == 0
+    }
+
+    void release ()
+    {
+        print ("closing", this.count, "and", this.ids.length)
+        this.ids.clear ()
+        this.count = 0
+        if (this.isReleased ())
+        {
+            print ("closed", this.getCount ())
+        }
+    }
+}
+
+class Folders : Releasable
+{
+    int64[] ids
+    int64 count
+
+    invariant this.count == this.ids.length
+
+    void open (const int64 id)
+    {
+        this.count++
+        this.ids.append (100 / id)
+    }
+
+    const int64 getCount () const
+    {
+        return this.count
+    }
+
+    const bool isReleased () const
+    {
+        return this.getCount () == 0
+    }
+
+    void release ()
+    {
+        print ("closing folders", this.count, "and", this.ids.length)
+        this.ids.clear ()
+        this.count = 0
+    }
+}
+
+class Main
+{
+    static void use (const int64 id)
+    {
+        Files files = Files (ids: [], count: 0)
+        files.open (id)
+    }
+
+    static void useFolders (const int64 id)
+    {
+        Folders folders = Folders (ids: [], count: 0)
+        try
+        {
+            folders.open (id)
+        }
+        finally
+        {
+            folders.release ()
+            print ("it can be used again:", folders.getCount ())
+        }
+    }
+
+    static void main ()
+    {
+        for (int64 i = 0; i < 2; ++i)
+        {
+            try
+            {
+                Main.use (1 - i)
+            }
+            catch (const Error error)
+            {
+                print (error.getMessage ())
+            }
+            try
+            {
+                Main.useFolders (1 - i)
+            }
+            catch (const Error error)
+            {
+                print (error.getMessage ())
+            }
+        }
+    }
+}

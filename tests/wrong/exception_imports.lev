@@ -1,6 +1,6 @@
-import system:Closeable as CloseException
 import system:Error as Mistake
 import system:Exception as Failure
+import system:Releasable as CloseException
 
 class Main
 {

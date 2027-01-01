@@ -37,7 +37,7 @@ else
 
 - **The first part does the work, in memory of its own**, as in an `@context` block. Everything from outside is read-only.
 - **`complete` says what stays.** It runs if the first part has worked, and only sets variables.
-- **If anything fails, in either part, none of these variables is set.** All that was made is closed and freed.
+- **If anything fails, in either part, none of these variables is set.** All that was made is released and freed.
 - **`transaction (loading)` declares `loading`**, a `const Transaction` that says whether it worked, and why not. The program goes on after the block in both cases.
 
 **Nothing has to be undone**, since nothing outside has changed. What is done with the results afterwards is ordinary code. It can be
@@ -49,7 +49,7 @@ written so that little is left that could fail: here the config is in the right 
 
 | | |
 |---|---|
-| `isSuccessful ()` | All has worked, also each `promote` and each `close ()` |
+| `isSuccessful ()` | All has worked, also each `promote` and each `release ()` |
 | `getException ()` | The exception that was the reason, or `null`. Its type is `Exception?` |
 | `getError ()` | The error that was the reason, or `null`: a mistake in the program, or no memory. Its type is `Error?` |
 
@@ -103,8 +103,8 @@ knows what a function changes, so it finds that too. Who wants to change an obje
 - **`reserve` is allowed for an array from outside**, right in the block and not in a function that it calls, since its elements and its length stay the same. Only the spare room grows, and stays if the
   transaction fails. For all else it is a change as before: `capacity` can be another number, the function needs memory in the context
   of the array, and no other name may refer to an element.
-- Nothing from outside can be closed or handed over.
-- **The rule also holds for each `close ()` that nobody wrote**, at the end of the block or after a failure. An object whose `close ()` changes a
+- Nothing from outside can be released or handed over.
+- **The rule also holds for each `release ()` that nobody wrote**, at the end of the block or after a failure. An object whose `release ()` changes a
   singleton, or something that it refers to outside, cannot be made in the block. For a function that others can replace, all that its
   parameters allow counts, as always.
 - **`print` is allowed**, and what it wrote stays. A singleton that is used for the first time is made, and stays too. Making one cannot change
@@ -135,17 +135,17 @@ must not be `const`, and nobody may still refer to what it has.
 
 Each variable can be set once.
 
-**A `Closeable` is handed over**, since it cannot be copied. `file = promote (opened)` is the only place where `promote` takes one:
+**A `Releasable` is handed over**, since it cannot be copied. `file = promote (opened)` is the only place where `promote` takes one:
 
-- `opened` is a variable of the first part that has to close the object, and can be handed over once.
-- `file` has no value before, so nothing has to be closed for it.
+- `opened` is a variable of the first part that has to release the object, and can be handed over once.
+- `file` has no value before, so nothing has to be released for it.
 - What the object has in the memory of the block, such as its name, is copied, for its real class. It cannot have a field with `&`, as for each
   `promote`, since what that refers to would be gone.
 - **`opened` stays the owner until all values are made.** Up to then, the copies are only memory: if anything fails, they are freed and never
-  closed, and `opened` is closed as always. Then each copy gets the duty to close, which cannot fail. If a `close ()` in the block
-  fails after that, the copies are closed in place of the originals. Nobody can tell the difference, since nothing refers to those any more.
-- **Nothing else may still refer to `opened`** when `complete` begins. A `close ()` at the end of the block counts as a use. So if another object of
-  the block has a field `File& file` for it and is closed at the end, handing `opened` over is a mistake: that `close ()` could close the file
+  released, and `opened` is released as always. Then each copy gets the duty to release, which cannot fail. If a `release ()` in the block
+  fails after that, the copies are released in place of the originals. Nobody can tell the difference, since nothing refers to those any more.
+- **Nothing else may still refer to `opened`** when `complete` begins. A `release ()` at the end of the block counts as a use. So if another object of
+  the block has a field `File& file` for it and is released at the end, handing `opened` over is a mistake: that `release ()` could release the file
   after its copy was made.
 
 ## Variables without a value
@@ -159,28 +159,28 @@ Each variable can be set once.
   the second round would set it again. In the loop, it is declared there.
 - **A `Transaction` has a value wherever its name is known**, after a success and after a failure. A `finally` around the block cannot name it, so nobody can ask for it after
   something before the block has failed, or the task was stopped. Only in its own block it has none yet.
-- In C++ it is empty memory. The object begins when it is set, and only then it is freed and closed at the end.
+- In C++ it is empty memory. The object begins when it is set, and only then it is freed and released at the end.
 
 A variable that has a value already can be set too. After a failure it still has the one from right before `complete`. For an array that is the
 same one, but a `reserve` in the first part can have given it more room.
 
 ## Order
 
-1. The first part runs. Its inner blocks end as always, with their `finally` and `close ()`.
+1. The first part runs. Its inner blocks end as always, with their `finally` and `release ()`.
 2. The values of `complete` are made.
-3. What the first part has declared is closed, but for what is handed over.
+3. What the first part has declared is released, but for what is handed over.
 4. The variables are set, and the `Transaction` says that it worked.
 5. The memory of the block is released.
 
-After a failure, the `Transaction` gets the last one, when all is closed and before the memory is released.
+After a failure, the `Transaction` gets the last one, when all is released and before the memory is released.
 
-If a value in step 2 cannot be made, all is closed in the usual order, the last one declared first.
+If a value in step 2 cannot be made, all is released in the usual order, the last one declared first.
 
-If a `close ()` in step 3 fails, the transaction has failed and no variable is set. The rest is still closed in the usual order, and after that what was to be
-handed over, also the last one declared first. Nothing refers to those any more, so they can wait. Each object is closed once, and the `Transaction` gets the last error.
+If a `release ()` in step 3 fails, the transaction has failed and no variable is set. The rest is still released in the usual order, and after that what was to be
+handed over, also the last one declared first. Nothing refers to those any more, so they can wait. Each object is released once, and the `Transaction` gets the last error.
 
-**A task can only stop in step 1.** Later nothing waits but a `close ()`, and that is never interrupted ([threads.md](threads.md), "Stopping"). So who is asked to stop in step 2 or 3 ends the
-transaction as usual, and stops at the next place where it waits. After a stop in step 1, all that is open is closed as after a failure.
+**A task can only stop in step 1.** Later nothing waits but a `release ()`, and that is never interrupted ([threads.md](threads.md), "Stopping"). So who is asked to stop in step 2 or 3 ends the
+transaction as usual, and stops at the next place where it waits. After a stop in step 1, all that is open is released as after a failure.
 
 **After step 4 the transaction is done, and stays done.** If something fails after it, the variables keep their new values.
 
@@ -219,7 +219,7 @@ also what can fail in it while the task is stopped, in the block or in what it c
 the prover forgets each variable that a `complete` in the `try` can set.
 
 **A `finally` also runs after a success**, so there each such variable is always forgotten. So is what a `catch`
-or a `close ()` on the way there can have changed, as before. The prover now relies on a block that catches errors changing nothing, so this rule in `CLAUDE.md` and [syntax.md](syntax.md) changes when it is built. [exceptions.md](exceptions.md) has it already.
+or a `release ()` on the way there can have changed, as before. The prover now relies on a block that catches errors changing nothing, so this rule in `CLAUDE.md` and [syntax.md](syntax.md) changes when it is built. [exceptions.md](exceptions.md) has it already.
 
 ## What the compiler needs
 
@@ -229,24 +229,24 @@ or a `close ()` on the way there can have changed, as before. The prover now rel
   length is known as before, and the capacity is not: after a success, after a failure, in a `catch` and in a `finally`. The elements are only known
   after a success for now, since a `reserve` counts as a change of them.
 - **Type checker:** the forms above, and for each variable without a value whether it has one, has none, or both can be.
-- **Facts:** `looksAround` for a `transaction`, also for all callers and if the function is `never errors`. What the block changes, and whether a function closes something that it was given. `reserve` stays a change there, since the
+- **Facts:** `looksAround` for a `transaction`, also for all callers and if the function is `never errors`. What the block changes, and whether a function releases something that it was given. `reserve` stays a change there, since the
   reference checker needs it. Only the check of the first part leaves it out, for calls that are right in the block.
 - **C++:** the `@context` block that exists, with the two steps before its end.
 
 ## Left out
 
 - **Changing objects from outside in the block, and undoing it.** It needs a copy of everything that could change, or something for each kind of change that
-  takes it back. The earlier design did the first. Its rules were long: what can be put back, who still refers to it, and what is closed.
+  takes it back. The earlier design did the first. Its rules were long: what can be put back, who still refers to it, and what is released.
 - **Reserving memory in a context.** Memory is only reserved for arrays, which know how many places they need. For the rest, `promote` tries it.
 - **A `transaction` without a `Transaction`**, which would pass the failure on. One form is enough, and with it everybody sees that the block can fail.
 - **More than setting variables in `complete`.** It would need undoing again.
-- **Setting a variable that has a `Closeable`.** The old one would have to be closed, which can fail.
+- **Setting a variable that has a `Releasable`.** The old one would have to be released, which can fail.
 
 ## Tests
 
-- `run/`: a `Transaction` that nobody asks, a failure in the first part, in each `promote`, and in a `close ()`. Files that are closed, and one that is handed over. One transaction in another one.
-- `wrong/`: each rule above, also with a change in a called function, by a `close ()`, and past an outer transaction. A name for an
-  element that is used after a `reserve`, and handing over a file that another object still closes.
+- `run/`: a `Transaction` that nobody asks, a failure in the first part, in each `promote`, and in a `release ()`. Files that are released, and one that is handed over. One transaction in another one.
+- `wrong/`: each rule above, also with a change in a called function, by a `release ()`, and past an outer transaction. A name for an
+  element that is used after a `reserve`, and handing over a file that another object still releases.
   Using a variable without asking, using `getException ()` or `getError ()` without a test, and storing one.
 - `prove/`: what is known after the block and in a `catch`. What must not be proved: the old value in a `catch`
   around the transaction, the old value in a `finally`, the old capacity after `reserve`, also after a
@@ -257,4 +257,4 @@ or a `close ()` on the way there can have changed, as before. The prover now rel
 
 1. `getName ()` for `Exception` and `Error`
 2. Variables without a value, `Transaction`, and the block with `complete`
-3. Handing over a `Closeable`
+3. Handing over a `Releasable`

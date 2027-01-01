@@ -1,16 +1,16 @@
-import system:Closeable
+import system:Releasable
 
-class File : Closeable
+class File : Releasable
 {
     const String name
     bool isDone
 
-    const bool isClosed () const
+    const bool isReleased () const
     {
         return this.isDone
     }
 
-    void close ()
+    void release ()
         ensures this.isDone
     {
         this.isDone = true
@@ -18,18 +18,18 @@ class File : Closeable
 }
 
 /// It reads the file of somebody else.
-@implements (Closeable)
+@implements (Releasable)
 class Reader
 {
     const File& file
     bool isDone
 
-    const bool isClosed () const
+    const bool isReleased () const
     {
         return this.isDone
     }
 
-    void close ()
+    void release ()
     {
         this.isDone = true
         print (this.file.name)
