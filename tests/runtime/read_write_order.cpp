@@ -34,9 +34,12 @@ namespace
         void
         add (char name, bool isReading)
         {
+            const std::uint64_t count = monitor.countLine ();
             m_threads.emplace_back ([this, name, isReading] { enter (name, isReading); });
-            // long enough for it to wait, so that the next one comes after it
-            std::this_thread::sleep_for (std::chrono::milliseconds (100));
+            while (monitor.countLine () == count) // until it waits, so the next one is behind it
+            {
+                std::this_thread::yield ();
+            }
         }
 
         void

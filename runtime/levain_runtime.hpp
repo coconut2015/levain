@@ -4433,6 +4433,15 @@ namespace lv
             }
         }
 
+        /** How many have a number for changing the object, or wait to read it. For tests. */
+        std::uint64_t
+        countLine () const
+        {
+            const std::lock_guard<std::mutex> lock (m_state->mutex);
+            return m_state->lastWriter - m_state->changes +
+                   std::uint64_t (m_state->waitingReaders);
+        }
+
     protected:
         Monitor (Place line, bool isForReaders)
             : Monitor (line)
