@@ -15,7 +15,7 @@ one.
 - Tasks cannot share anything that changes. See :doc:`../guide/tasks`.
 - ``levain query`` does not know which tests reach a place; ``levain test --covers`` does.
 - A ``Context<T>`` can be in a field of an object, but not in an array, a ``?``, a singleton, another ``Context``, or a class with others above or below it.
-- A function cannot return a ``Link`` of a context in a field, as in ``this.shop``, and no array of links.
+- A function cannot return an array of links.
   Only one object that a link leads to can be used while it changes, and a loop over links cannot change what they lead to.
 - The prover knows nothing about links yet, so each use of one is checked when the program runs.
 - Going over the limit of a context is an error like all others. It is meant to be an exception,

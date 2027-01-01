@@ -1,0 +1,66 @@
+import system:Context
+import system:Link
+
+/// A link of a context in an object that is gone, or that goes into another context.
+class Node
+{
+    const int64 points
+}
+
+class Shop
+{
+    Link<Node>[] all
+    Link<Node>? first
+}
+
+class Office
+{
+    Context<Shop> shop
+
+    const Link<Node> getFirst () const
+    {
+        return this.shop.getContent ().all[0]
+    }
+}
+
+class Main
+{
+    static Office make ()
+    {
+        return Office (Context<Shop> (Shop (all: [], first: null)))
+    }
+
+    static const Link<Node> lose ()
+    {
+        const Office office = Main.make ()
+        return office.getFirst ()
+    }
+
+    static void keep ()
+    {
+        Link<Node>[] all = [Main.make ().getFirst ()]
+        if (all.length == 1)
+        {
+            const Office office = Main.make ()
+            all.append (office.getFirst ())
+        }
+        print (all.length)
+    }
+
+    static void mix (const Office office, Context<Shop> shop)
+    {
+        const Link<Node> link = office.getFirst ()
+        shop.getMutableContent ().first = link
+        shop.getMutableContent ().all.append (copy (office.getFirst ()))
+    }
+
+    static void main ()
+    {
+        const Link<Node> link = Main.lose ()
+        print (link == link)
+        Main.keep ()
+        const Office office = Main.make ()
+        Context<Shop> shop = Context<Shop> (Shop (all: [], first: null))
+        Main.mix (office, &shop)
+    }
+}

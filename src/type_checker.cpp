@@ -6695,6 +6695,7 @@ namespace levain
                                          {
                                              origin.addPart (originOf (value));
                                          }
+                                         addContextsOfFields (node, value, parameter, origin);
                                      });
                     if (node->symbol->returnsNewMemory)
                     {
@@ -6727,6 +6728,63 @@ namespace levain
                     origin.add (originOf (child));
                 }
                 return origin;
+            }
+
+            /** The result can have links of contexts in fields of an argument. */
+            void
+            addContextsOfFields (const Node* call, const Node* value, const Symbol* parameter,
+                                 Origin& origin)
+            {
+                for (const Symbol* source : call->symbol->comesFrom)
+                {
+                    if (source == parameter || !isContextType (source->type) ||
+                        getHolder (source) != parameter)
+                    {
+                        continue;
+                    }
+                    if (getRoot (value) == nullptr || !isFieldPlace (source->node))
+                    {
+                        origin.region = INSIDE_REGION; // it goes away, or nobody knows which one
+                        continue;
+                    }
+                    const Node*& place = m_contextsOfCalls[{call, source}];
+                    if (place == nullptr)
+                    {
+                        place = makePlace (source->node, value);
+                    }
+                    origin.sources.insert (symbolOf (place));
+                }
+            }
+
+            /** Where each call finds the contexts of which its result can have links. */
+            std::map<std::pair<const Node*, const Symbol*>, const Node*> m_contextsOfCalls;
+
+            /** Whether it is a field of a variable, also through several objects. */
+            static bool
+            isFieldPlace (const Node* place)
+            {
+                while (place->kind == NodeKind::Member)
+                {
+                    place = place->firstChild;
+                }
+                return place->kind == NodeKind::Name;
+            }
+
+            /** The same field as a place in a called function, but of the argument. */
+            Node*
+            makePlace (const Node* field, const Node* object)
+            {
+                Node* result = makeNode (object, NodeKind::Member, field->lexeme.text);
+                const bool isOfObject = field->kind == NodeKind::Name;
+                *result = isOfObject ? *object : *field;
+                result->next = nullptr;
+                if (!isOfObject)
+                {
+                    Node* outer = makePlace (field->firstChild, object);
+                    result->firstChild = outer;
+                    result->lastChild = outer;
+                }
+                return result;
             }
 
             /** Something is in a context that a call gets as an argument. */
@@ -6916,8 +6974,8 @@ namespace levain
             }
 
             /**
-             * A link can be returned if it is in a context that the caller gave. 'comesFrom' tells
-             * the caller about it.
+             * A link can be returned if it is in a context that the caller gave, also in a field.
+             * 'comesFrom' tells the caller about it.
              */
             static bool
             isLinkOfParameter (const Result& result, const Origin& origin)
@@ -6927,9 +6985,11 @@ namespace levain
                        std::all_of (origin.sources.begin (), origin.sources.end (),
                                     [&] (const Symbol* source)
                                     {
+                                        const Symbol* holder = getHolder (source);
                                         return !isContextType (source->type) ||
-                                               std::find (parameters.begin (), parameters.end (),
-                                                          source) != parameters.end ();
+                                               ((source == holder || isFieldPlace (source->node)) &&
+                                                std::find (parameters.begin (), parameters.end (),
+                                                           holder) != parameters.end ());
                                     });
             }
 
