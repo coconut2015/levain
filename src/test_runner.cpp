@@ -281,7 +281,7 @@ namespace levain
                         m_tests[index].reached.insert (place);
                     }
                 }
-                for (const auto& [order, seconds] : progress.seconds)
+                for (const auto& [order, seconds] : std::exchange (progress.seconds, {}))
                 {
                     if (order <= progress.end)
                     {
@@ -289,7 +289,6 @@ namespace levain
                     }
                 }
                 progress.reached.clear ();
-                progress.seconds.clear ();
             }
 
             void
