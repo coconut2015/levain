@@ -840,7 +840,8 @@ namespace levain
             {"IndexError", INDEX_ERROR},
             {"ArithmeticError", ARITHMETIC_ERROR},
             {"BrokenObjectError", BROKEN_OBJECT_ERROR},
-            {"OutOfMemoryError", OUT_OF_MEMORY_ERROR}};
+            {"OutOfMemoryError", OUT_OF_MEMORY_ERROR},
+            {"TimeoutError", TIMEOUT_ERROR}};
         auto found = kinds.find (std::string (symbol->node->lexeme.text));
         return found == kinds.end () ? unsigned (ALL_ERRORS) : found->second;
     }
@@ -1432,6 +1433,14 @@ namespace levain
                                 ? last->firstChild->firstChild
                                 : nullptr;
         return first != nullptr && first->kind == NodeKind::Join && first->next == nullptr;
+    }
+
+    bool
+    isLimited (const Node* statement)
+    {
+        const Node* last = statement->lastChild;
+        return statement->kind == NodeKind::Try && catchesErrors (last) &&
+               getErrorKinds (last->firstChild->symbol) == TIMEOUT_ERROR;
     }
 
     bool

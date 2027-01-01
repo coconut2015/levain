@@ -52,7 +52,7 @@ def find_words():
     for rule in re.findall(r'cookcc::lex \((.*?)\)\]\]', grammar, re.DOTALL):
         token = re.search(r',\s*token = (\w+)', rule)
         if token is not None:
-            for word in re.findall(r'"(@?[a-z]\w*)"', rule[:token.start()]):
+            for word in re.findall(r'"(@?[a-z]\w*)"', rule[:token.start()].split('"/')[0] + '"'):
                 result[word] = KINDS.get(token.group(1), Keyword)
     return result
 
@@ -78,6 +78,8 @@ EXAMPLES = {
     '@asm (arch: "x86_64")\n{\n    add $1   ; not Levain\n}\nreturn': [Name.Decorator, Keyword],
     'i++// not': [],
     'start = tasks (start)': [],
+    'tasks within limit\n{': [Keyword, Keyword],
+    'within = tasks + within': [],
     'print  (x)': [],
     'lock (Account account in shared)\n    when account.balance > 0\n{': [Keyword, Name.Class, Keyword, Keyword],
     'lock (Account account in shared) // for a while\n    when (when > 0)\n{': [Keyword, Name.Class, Keyword, Keyword],

@@ -115,6 +115,8 @@ is now. This file has what they do not: the rules for changes, and where the lan
 - **A `tasks` block is a `try` around an `@context` block that nobody wrote** (`isTasks`), whose `finally` waits for the tasks
   (`NodeKind::Join`). What is released in the block waits before that too, with a `Join` that is added (`Node::isAdded`) and
   tells of no errors.
+- **`tasks within limit` is a `try` around the `tasks` block that nobody wrote** (`checkLimit`, `isLimited`). When the time is over, the block ends with a `TimeoutError`, which only this `catch` can name,
+  and which makes the `TimeoutException`. So all rules for a block that catches errors hold. Only the thread of the block looks at the time, where it waits (`Waiter::findTarget`), and it stops its tasks as after a failure.
 - **Nothing locks for a task.** So the reference checker keeps others away from what a task changes until its `get ()`, and
   `src/task_checker.cpp` needs `Facts::counted` and `Facts::refilled` to be complete. Whoever starts a task makes and frees its
   arguments. Only the global context can be used by several threads at once (`GlobalContext`, with the

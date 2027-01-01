@@ -2394,7 +2394,11 @@ namespace levain
                     if (tree->getModule () != SYSTEM_MODULE || (isArrays && isCalled) ||
                         (isCharacters && m_usesCharacters) ||
                         (m_usesTransaction &&
-                         tree == getSystemClass (TRANSACTION_NAME)->node->tree))
+                         tree == getSystemClass (TRANSACTION_NAME)->node->tree) ||
+                        (m_usesLimit &&
+                         (tree == getSystemClass (DURATION_NAME)->node->tree ||
+                          tree == getSystemClass (TIMEOUT_ERROR_NAME)->node->tree ||
+                          tree == getSystemClass (TIMEOUT_EXCEPTION_NAME)->node->tree)))
                     {
                         open.push_back (tree);
                     }
@@ -9464,7 +9468,18 @@ namespace levain
             checkTasks (Node* node)
             {
                 Node* body = node->firstChild;
-                Node* waiting = makeReleasing (node, body, {makeNode (node, NodeKind::Join, "")});
+                Node* limit = std::exchange (body->next, nullptr);
+                if (limit != nullptr && !limit->isAdded)
+                {
+                    return checkLimit (node, body, limit);
+                }
+                Node* join = makeNode (node, NodeKind::Join, "");
+                if (limit != nullptr)
+                {
+                    infer (limit, nullptr);
+                    addChild (join, limit);
+                }
+                Node* waiting = makeReleasing (node, body, {join});
                 node->kind = NodeKind::Block;
                 node->firstChild = nullptr;
                 node->lastChild = nullptr;
@@ -9481,6 +9496,52 @@ namespace levain
                 --m_context;
                 addCarried (m_carried);
                 return ends;
+            }
+
+            /**
+             * 'tasks within ...' has a 'try' around it that nobody wrote. When the time is over,
+             * the end of the inner block throws an error that only this one catches, and it makes
+             * an exception of it. So all rules for a block that an error can stop halfway hold.
+             */
+            bool
+            checkLimit (Node* node, Node* body, Node* limit)
+            {
+                m_usesLimit = true;
+                // the depth of the block is enough to tell it from those around this, and changes
+                // nothing in other functions, whose C++ and proofs are kept
+                const std::string_view name =
+                    m_program.keepName ("limit_" + std::to_string (m_scopes.size ()));
+                Node* length =
+                    makeNode (limit, NodeKind::Let, name,
+                              {makeType (limit, getSystemClass (DURATION_NAME)->type), limit});
+                length->isConst = true;
+                length->isAdded = true;
+                Node* used = makeNode (limit, NodeKind::Name, name);
+                used->isAdded = true;
+                Node* tasks = makeNode (node, NodeKind::Tasks, "tasks", {body, used});
+
+                Node* text =
+                    makeNode (node, NodeKind::String, "\"the time of this block is over\"");
+                Node* made = makeNode (
+                    node, NodeKind::Call, "(",
+                    {makeType (node, getSystemClass (TIMEOUT_EXCEPTION_NAME)->type), text});
+                Node* thrown = makeNode (node, NodeKind::Throw, "throw", {made});
+                thrown->isAdded = true;
+                Node* handler =
+                    makeNode (node, NodeKind::Catch, "",
+                              {makeType (node, getSystemClass (TIMEOUT_ERROR_NAME)->type),
+                               makeNode (node, NodeKind::Block, "{", {thrown})});
+                handler->isAdded = true;
+                Node* around = makeNode (node, NodeKind::Try, "try",
+                                         {makeNode (node, NodeKind::Block, "{", {tasks}), handler});
+                around->isAdded = true;
+                node->kind = NodeKind::Block;
+                node->firstChild = nullptr;
+                node->lastChild = nullptr;
+                addChild (node, makeNode (node, NodeKind::Annotations, ""));
+                addChild (node, length);
+                addChild (node, around);
+                return checkInnerBlock (node);
             }
 
             ////////////////////////////////////////////////////////////////////
@@ -9714,6 +9775,7 @@ namespace levain
 
             // how many scopes are around the innermost block whose errors are caught, or 0
             std::size_t m_catching = 0;
+            bool m_isLimited = false; // whether that block is a 'tasks within ...'
 
             /** The class of what a 'catch' is for: an exception, or the one for errors. */
             Symbol*
@@ -9759,6 +9821,12 @@ namespace levain
                           "a 'transaction' only reads what is outside, so it cannot change " +
                               what + "; change a copy, and set variables in 'complete'");
                 }
+                if (m_isLimited)
+                {
+                    fail (place, "this block stops halfway when its time is over, so it cannot "
+                                 "change " +
+                                     what + " from outside; use 'return' to get a result out");
+                }
                 fail (place, "this block catches errors, so it cannot change " + what +
                                  " from outside: an error could stop it halfway");
             }
@@ -9770,19 +9838,25 @@ namespace levain
                 std::size_t returned = m_returned.size ();
                 std::set<Symbol*> caught;
                 std::size_t catching = m_catching;
+                const bool isLimited = m_isLimited;
                 for (Node* child = body->next; child != nullptr; child = child->next)
                 {
                     if (child->kind == NodeKind::Catch)
                     {
                         Node* name = child->firstChild;
                         attempt ([&] { name->symbol = resolveCaught (name); });
-                        m_catching = catchesErrors (child) ? m_scopes.size () : m_catching;
+                        if (catchesErrors (child))
+                        {
+                            m_catching = m_scopes.size ();
+                            m_isLimited = getErrorKinds (name->symbol) == TIMEOUT_ERROR;
+                        }
                     }
                 }
                 bool ends = checkBlock (body, body->firstChild);
                 Carried carried = m_carried;
                 Carried cleaned; // in the 'finally', which each path takes
                 m_catching = catching;
+                m_isLimited = isLimited;
                 for (Node* child = body->next; child != nullptr; child = child->next)
                 {
                     if (child->kind == NodeKind::Finally)
@@ -12103,6 +12177,7 @@ namespace levain
 
             /** Calls a function of system:Arrays for an array, as in 'values.sort (less)'. */
             bool m_usesCharacters = false;
+            bool m_usesLimit = false;       // in a 'tasks within ...'
             bool m_usesTransaction = false; // also in a file that does not import the class
 
             /** Calls a function of the module 'system' for a text, as in text.chars (). */

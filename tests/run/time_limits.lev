@@ -1,0 +1,270 @@
+import system:Duration
+import system:Error
+import system:MessageQueue
+import system:SharedContext
+import system:TimeoutException
+
+class Box
+{
+    int64 count
+}
+
+class Main
+{
+    // waits until it is stopped
+    static void wait (const MessageQueue<int64> numbers)
+    {
+        for (const int64 number in numbers)
+        {
+            print (number)
+        }
+    }
+
+    // the outer limit is not for the inner 'catch'
+    static void testNested (const MessageQueue<int64> numbers, const Duration outer, const Duration inner)
+    {
+        try
+        {
+            tasks within outer
+            {
+                try
+                {
+                    tasks within inner
+                    {
+                        start Main.wait (numbers)
+                    }
+                }
+                catch (const TimeoutException exception)
+                {
+                    print ("inner")
+                }
+                start Main.wait (numbers)
+            }
+        }
+        catch (const TimeoutException exception)
+        {
+            print ("outer")
+        }
+    }
+
+    static void pause (const MessageQueue<int64> numbers, const Duration time)
+    {
+        try
+        {
+            tasks within time
+            {
+                Main.wait (numbers)
+            }
+        }
+        catch (const TimeoutException exception)
+        {
+            print ("go on")
+        }
+    }
+
+    // the first time that is over counts, also if nobody looks before both are
+    static void testBothOver (const MessageQueue<int64> numbers, const Duration outer, const Duration inner)
+    {
+        try
+        {
+            tasks within outer
+            {
+                try
+                {
+                    tasks within inner
+                    {
+                        try
+                        {
+                            print ("pause")
+                        }
+                        finally
+                        {
+                            // the limits around this do not count here, so both are over after it
+                            Main.pause (numbers, Duration.milliseconds (1100))
+                        }
+                        Main.wait (numbers)
+                    }
+                }
+                catch (const TimeoutException exception)
+                {
+                    print ("inner")
+                }
+            }
+        }
+        catch (const TimeoutException exception)
+        {
+            print ("outer")
+        }
+    }
+
+    static void fail (const int64 number)
+    {
+        check (number > 3)
+    }
+
+    // the error of a task comes first
+    static void testFailed (const MessageQueue<int64> numbers)
+    {
+        try
+        {
+            tasks within Duration.seconds (20)
+            {
+                start Main.wait (numbers)
+                start Main.fail (1)
+            }
+        }
+        catch (const TimeoutException exception)
+        {
+            print ("time")
+        }
+        catch (const Error error)
+        {
+            print (error.getMessage ())
+        }
+    }
+
+    static void clean (const MessageQueue<int64> numbers, const int64 number)
+    {
+        try
+        {
+            Main.wait (numbers)
+        }
+        catch (const Error error)
+        {
+            print ("never here")
+        }
+        finally
+        {
+            print ("cleaned")
+            check (number > 3)
+        }
+    }
+
+    // an error in a 'finally' on the way out takes the place of the exception
+    static void testFinally (const MessageQueue<int64> numbers)
+    {
+        for (int64 i = 3; i < 5; ++i)
+        {
+            try
+            {
+                tasks within Duration.milliseconds (20)
+                {
+                    Main.clean (numbers, i)
+                }
+            }
+            catch (const TimeoutException exception)
+            {
+                print ("time")
+            }
+            catch (const Error error)
+            {
+                print (error.getMessage ())
+            }
+        }
+    }
+
+    // what does not wait is not stopped
+    static void testNothing (const MessageQueue<int64> numbers)
+    {
+        tasks within Duration.seconds (0)
+        {
+            print ("nothing waits")
+        }
+        try
+        {
+            tasks within Duration.seconds (-1)
+            {
+                start Main.wait (numbers)
+            }
+        }
+        catch (const TimeoutException exception)
+        {
+            print (exception.getName ())
+        }
+    }
+
+    static const int64 find (const MessageQueue<int64> numbers, const int64 wanted)
+    {
+        for (int64 i = 0; i < 3; ++i)
+        {
+            tasks within Duration.seconds (20)
+            {
+                if (i == 2)
+                {
+                    break
+                }
+                const int64 next = numbers.receive ()
+                if (next == wanted)
+                {
+                    return next
+                }
+            }
+        }
+        return 0
+    }
+
+    static const int64 take (const SharedContext<Box> shared, const Duration limit)
+    {
+        tasks within limit
+        {
+            lock (Box box in shared)
+                when box.count > 0
+            {
+                box.count -= 1
+                return box.count
+            }
+        }
+    }
+
+    static void testWhen ()
+    {
+        const SharedContext<Box> shared = SharedContext<Box> (Box (1))
+        try
+        {
+            const int64 first = Main.take (shared, limit: Duration.seconds (20))
+            print (first)
+            const int64 second = Main.take (shared, limit: Duration.milliseconds (20))
+            print (second)
+        }
+        catch (const TimeoutException exception)
+        {
+            print ("time")
+        }
+    }
+
+    static void testNames ()
+    {
+        const int64 within = 3
+        const int64 tasks = within
+        print (tasks, within)
+        const Duration length = Duration.minutes (2)
+        print (length.getSeconds (), length.getMilliseconds (), length.getNanoseconds ())
+        const Duration short = Duration.microseconds (-1500)
+        print (short.getSeconds (), short.getMilliseconds (), short.getNanoseconds ())
+        const Duration long = Duration.hours (3)
+        const Duration least = Duration.nanoseconds (7)
+        print (long.getSeconds (), least.getNanoseconds ())
+    }
+
+    static void main ()
+    {
+        const MessageQueue<int64> numbers = MessageQueue<int64> (max: 2)
+        Main.testNested (numbers, outer: Duration.seconds (1), inner: Duration.milliseconds (20))
+        Main.testNested (numbers, outer: Duration.milliseconds (20), inner: Duration.seconds (20))
+        Main.testBothOver (numbers, outer: Duration.seconds (1), inner: Duration.milliseconds (1))
+        Main.testBothOver (numbers, outer: Duration.milliseconds (1), inner: Duration.milliseconds (2))
+        Main.testFailed (numbers)
+        Main.testFinally (numbers)
+        Main.testNothing (numbers)
+        numbers.send (3)
+        numbers.send (4)
+        const int64 found = Main.find (numbers, 4)
+        print (found)
+        numbers.send (3)
+        numbers.send (3)
+        const int64 missing = Main.find (numbers, 4)
+        print (missing)
+        Main.testWhen ()
+        Main.testNames ()
+    }
+}

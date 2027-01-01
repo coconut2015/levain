@@ -55,6 +55,10 @@ namespace levain
 
     /** The class that 'Task<int64>' is written with. */
     inline constexpr const char* TASK_NAME = "Task";
+    /** The classes for 'tasks within ...'. */
+    inline constexpr const char* DURATION_NAME = "Duration";
+    inline constexpr const char* TIMEOUT_ERROR_NAME = "TimeoutError";
+    inline constexpr const char* TIMEOUT_EXCEPTION_NAME = "TimeoutException";
     /** The class that says what became of a 'transaction'. */
     inline constexpr const char* TRANSACTION_NAME = "Transaction";
     inline constexpr const char* CONTEXT_NAME = "Context"; // memory with a name

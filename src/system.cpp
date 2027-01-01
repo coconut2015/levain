@@ -38,17 +38,18 @@ namespace levain
             return false;
         }
 
-        /** A 'transaction' declares a variable whose class the file does not have to name. */
+        /** Whether some code has a node of this kind. */
+        template <class Check>
         bool
-        hasTransaction (const Node* node)
+        has (const Node* node, Check check)
         {
-            if (node->kind == NodeKind::Transaction)
+            if (check (node))
             {
                 return true;
             }
             for (const Node* child = node->firstChild; child != nullptr; child = child->next)
             {
-                if (hasTransaction (child))
+                if (has (child, check))
                 {
                     return true;
                 }
@@ -81,9 +82,18 @@ namespace levain
         {
             names.push_back ("Characters");
         }
-        if (hasTransaction (tree.getRoot ()))
+        // these use classes that the file does not have to name
+        if (has (tree.getRoot (),
+                 [] (const Node* node) { return node->kind == NodeKind::Transaction; }))
         {
             names.push_back (TRANSACTION_NAME);
+        }
+        if (has (tree.getRoot (), [] (const Node* node)
+                 { return node->kind == NodeKind::Tasks && node->firstChild != node->lastChild; }))
+        {
+            names.push_back (DURATION_NAME);
+            names.push_back (TIMEOUT_ERROR_NAME);
+            names.push_back (TIMEOUT_EXCEPTION_NAME);
         }
         std::string start = std::string (SYSTEM_MODULE) + ":";
         for (const Node* node = tree.getRoot ()->firstChild;

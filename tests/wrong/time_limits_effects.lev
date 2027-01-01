@@ -1,0 +1,26 @@
+import system:Duration
+import system:MessageQueue
+
+class Main
+{
+    static void wait (const MessageQueue<int64> numbers)
+    {
+        for (const int64 number in numbers)
+        {
+            print (number)
+        }
+    }
+
+    static void testThrows (const MessageQueue<int64> numbers)
+        never throws
+    {
+        tasks within Duration.seconds (5)
+        {
+            start Main.wait (numbers)
+        }
+    }
+
+    static void main ()
+    {
+    }
+}

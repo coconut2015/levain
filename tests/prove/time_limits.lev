@@ -1,0 +1,87 @@
+import system:Duration
+import system:MessageQueue
+import system:QueueFinishedException
+import system:TimeoutException
+
+class Range
+{
+    int64 low
+    int64 high
+
+    invariant this.low <= this.high
+
+    const int64 getLow () const
+        never throws
+    {
+        return this.low
+    }
+
+    // waits while the invariant does not hold
+    void move (const MessageQueue<int64> numbers)
+    {
+        this.low = this.high + 1
+        try
+        {
+            const int64 next = numbers.receive ()
+            print (next)
+        }
+        catch (const QueueFinishedException exception)
+        {
+            print ("finished")
+        }
+        this.high = this.low
+    }
+}
+
+@singleton
+class Holder
+{
+    Range range
+
+    static Holder& getInstance ()
+    {
+        return Holder (Range (low: 1, high: 2))
+    }
+}
+
+class Main
+{
+    static const int64 look ()
+        never errors
+    {
+        return Holder.getInstance ().range.getLow ()
+    }
+
+    static const int64 getFour (const MessageQueue<int64> numbers)
+        never errors
+        throws only TimeoutException
+        ensures result == 4
+    {
+        tasks within Duration.milliseconds (20)
+        {
+            for (const int64 number in numbers)
+            {
+                print (number)
+            }
+            return 4
+        }
+    }
+
+    static void main ()
+    {
+        const MessageQueue<int64> numbers = MessageQueue<int64> (max: 2)
+        try
+        {
+            tasks within Duration.milliseconds (20)
+            {
+                Holder.getInstance ().range.move (numbers)
+            }
+        }
+        catch (const TimeoutException exception)
+        {
+            print ("time")
+        }
+        const int64 low = Main.look ()
+        print (low)
+    }
+}

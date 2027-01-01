@@ -241,6 +241,7 @@ namespace levain
         [[cookcc::lex ("complete", token = COMPLETE, state = "INITIAL,NESTED")]]
         // these two are names everywhere else: 'tasks' without a block after it, and 'start' without a call
         [[cookcc::lex (R"("tasks"/[ \t\r]*{comment}?(\n[ \t\r]*{comment}?)*\n[ \t\r]*"{")", token = TASKS)]]
+        [[cookcc::lex (R"("tasks"/[ \t]+"within"[ \t(])", token = TASKS)]]
         // and so is 'lock', unless ' in ' follows in the same parentheses, and not in a text or a comment
         [[cookcc::lex (R"("lock"/[ \t]*"("([^"'()/]|"/"[^"'()/]|{comment}\n)*([ \t\r\n]"in"|{comment}\n"in")[ \t\r\n/])", token = LOCK)]]
         [[cookcc::lex (R"("start"/[ ]+("and"|"or")[^a-zA-Z0-9])", token = NAME)]]
@@ -1872,6 +1873,14 @@ namespace levain
         tasks (Lexeme word, Node* body)
         {
             return node (NodeKind::Tasks, at (word), {body});
+        }
+
+        // the name is 'within', since 'tasks' is only such a word in front of that
+        [[cookcc::rule (statement, "TASKS NAME expr NEWLINE block NEWLINE", args = (1, 3, 5))]]
+        Node*
+        tasksWithin (Lexeme word, Node* limit, Node* body)
+        {
+            return node (NodeKind::Tasks, at (word), {body, limit});
         }
 
         // only here, 'when' is not a name
