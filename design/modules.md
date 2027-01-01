@@ -654,7 +654,7 @@ GCC can then use a library built with Clang.
   know who calls.
 - **Calls also go back into the program.** If a GUI library gets a `MyButton` as its `Widget`, it calls the
   `draw` of the program. So an object of a class with `virtual` functions brings a table with it: its size,
-  how to copy and promote it, and its virtual functions, all in C. The rules above hold in this direction
+  how to copy it, and its virtual functions, all in C. The rules above hold in this direction
   too: the context is passed, and exceptions are returned and thrown again on the other side. The table has no
   names, so the library learns nothing about `MyButton`.
 - **A library is never unloaded.** The checker lets text from literals live forever, and that text is in
@@ -738,7 +738,7 @@ that was chosen.
   contract is only weaker or stronger is a question for Z3, and can come later.
 - **One library for each configuration**, and so for each platform. A program with several configurations names one for
   each.
-- **The library also has functions that copy and promote** each public class with private arrays or
+- **The library also has functions that copy** each public class with private arrays or
   text. The user cannot see those fields, so only the library can do it. The compiler makes them.
 
 ## 8. Libraries in C

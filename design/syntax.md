@@ -589,7 +589,7 @@ public class File : Releasable
 - **If a class is `Releasable`, its base class has to be too**, and each interface after the `:` as well. Otherwise a
   `FileWidget` could be used as a `Widget`, which can be copied and is never released. So a GUI has a `Widget` that
   is `Releasable`. An interface can have others after a `:`, as in `interface Clickable : Releasable`.
-- `promote` of such an object is an error, like `copy`. The same holds for each class that has one as a field.
+- `copy` of such an object is an error. The same holds for each class that has one as a field.
 - **An object is handed over to a field by its name**: `return Holder (file: file)`, or `Holder holder = Holder (file:
   file)` in the block of `file`. The name is gone then. `Holder (file: File.open (path))` is an error, since nobody
   would release the file if a later argument fails.
@@ -734,7 +734,7 @@ The body runs once. Each later call gives the same object without running it.
 several threads make the first call at once, one of them makes the object and the others wait for it.
 
 **Decided: it always uses the global context**, which exists once and as long as the program, and never that of a
-`@context` block around the call. What is stored in it later from inside a `@context` block has to be promoted, as for
+`@context` block around the call. What is stored in it later from inside a `@context` block has to be copied, as for
 any variable outside of the block.
 
 **Decided: it can change, but its memory stays** until the program ends. So `global.requests += 1` works, and the object
@@ -783,7 +783,7 @@ step 9.
   at another moment.
 - **One that can change cannot throw while it is made.** Its uses are parts of other statements, where nobody could
   catch the exception. A `const` one can: `const Settings settings = Settings.getInstance ()`.
-- `promote` puts a text or an array into the global context when a singleton keeps it, also outside of `@context`.
+- `copy` puts a text or an array into the global context when a singleton keeps it, also outside of `@context`.
 - **Making one cannot change another one.** Any use can be the first, also in the middle of an expression, where nobody
   would expect a change of something else. It can look at others. A function of its own can fill a list of others.
 - The object itself has a fixed place, so making it only allocates if the function does. One that does cannot be used
@@ -1745,11 +1745,11 @@ public class Calculator
 
 ## 11. Built-in functions
 
-**Decided:** a short list belongs to no class: `print`, `copy`, `promote`, `array`, `check`, `old` and
+**Decided:** a short list belongs to no class: `print`, `copy`, `array`, `check`, `old` and
 `visited`. The others belong to a type, such as `String.concat`, `values.append`, `values.reserve` and
 `int64.wrappingAdd`. `memory_used ()` becomes `Memory.used ()`.
 
-Annotations of the language are lower case: `@context (limit: 64MB)`, `@test`, `@singleton`, `@noAlloc`,
+Annotations of the language are lower case: `@context (limit: 64MB)`, `@test`, `@singleton`, `@shared`, `@noAlloc`,
 `@unsafe ("reason")`, `@native`. `@unproven`, which exists now, goes away with it.
 
 ### The module `system`
@@ -1780,7 +1780,7 @@ import bank:transfer/Limits
 
 Proposed, and not decided:
 
-- `copy`, `promote`, `array`, `check`, `old` and `visited` stay a part of the language. They are no functions that somebody
+- `copy`, `array`, `check`, `old` and `visited` stay a part of the language. They are no functions that somebody
   could write in Levain, since they work with any type or only have a meaning for the prover.
 
 ## Can it be parsed?
@@ -1799,10 +1799,10 @@ has its own tables, so its parser has to show it again before any program is cha
   `values.slice (from: 0, to: values.length)` does it, without a copy.
 - Arrays of objects that have to be released, and `T?` for them
 - What a GUI needs beyond inheritance: how an override calls the function that it replaces, whether there is
-  `protected`, and how a widget refers to its parent, which is a case for handles
+  `protected`, and how a widget refers to its parent, which is a case for the links in [contexts.md](contexts.md)
 - How a template asks for an interface, such as a `T` that is `Comparable`
-- Handles, for graphs and objects that others also refer to
-- Maps, sets, files and the rest of a standard library. [library.md](library.md) has a proposal.
+- Graphs, and objects that others also refer to. [contexts.md](contexts.md) has links for them
+- Maps, sets, files and the rest of a standard library. [library.md](library.md) has the design.
 - `int128` and `uint128`. **Decided:** they come later, as types of the compiler, with the same operators and rules as `int64`. They are
   numbers, of a fixed size and without memory of their own.
 - `Decimal`, `BigInteger` and `BigDecimal`. **Decided:** they also come later, as code of the standard library, in
