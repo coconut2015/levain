@@ -1,0 +1,63 @@
+---
+name: levain
+description: Writes, changes and checks code in Levain, a language with proved contracts. Use it for each task with .lev files or a module.toml.
+---
+
+# Working with Levain
+
+You have not seen much Levain, and it is not C++, Java or Rust. The compiler explains it, for its own version and without a network:
+
+- `levain guide mistakes` has what you would write, and what Levain has in its place. **Read it before your first line.**
+- `levain guide` lists the other topics. Read the one that you need, such as `levain guide tasks`.
+
+## Before you change something
+
+Ask the compiler. That is shorter than reading the files, and includes what no file says, such as the exceptions of a function.
+
+- `levain query show Account.withdraw`: its declaration, contract and facts
+- `levain query impact Account.withdraw`: what a change can break
+- `levain query exceptions Account.withdraw`: what it can throw, and where that comes from
+
+## The loop
+
+1. Write the signature with its contract: `requires`, `ensures`, `throws only`.
+2. Write the body.
+3. `levain check`. Fix the first message first, since others can follow from it. Most say how to write it.
+4. Look at what is not proved. `levain guide contracts` says what to do. It is checked at run time, so it is no mistake.
+5. Write a test for what no proof covers, and run `levain test`. With tasks, run `levain test --schedules 100`.
+
+`levain check --no-proof` is faster while you still look for mistakes.
+
+## What people rely on
+
+People review the signatures, the contracts and the decisions, and not each line. So:
+
+- **Never make a contract weaker to get rid of a message**, and never remove a test for that. Fix the code, or say what is wrong with the contract.
+- Do not catch an `Error` to hide it. It is a mistake in the program.
+- Do not write `never errors` or `throws only` where nobody needs it. They are promises.
+- Say in your answer which contracts are new or different, and what is not proved.
+
+## A file to start from
+
+```levain
+class Main
+{
+    static const int64 half (const int64 value)
+        requires value >= 0
+        ensures result * 2 <= value
+    {
+        return value / 2
+    }
+
+    static void main ()
+    {
+        print (Main.half (7))
+    }
+}
+```
+
+```output
+3
+```
+
+`levain run first.lev` runs it.

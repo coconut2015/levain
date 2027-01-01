@@ -63,6 +63,14 @@ foreach (name ArithmeticError Arrays Atomic BrokenObjectError Characters CheckEr
                   library/system/src/${name}.lev)
 endforeach ()
 configure_file (src/system_sources.hpp.in generated/system_sources.hpp @ONLY)
+
+# the pages of 'levain guide', in the order of the list on its first page
+foreach (name overview mistakes syntax types contracts exceptions memory generic tasks sharing modules tests)
+    file (READ guide/${name}.md page)
+    string (APPEND GUIDE_PAGES "        {\"${name}\", R\"levain(${page})levain\"},\n")
+    set_property (DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS guide/${name}.md)
+endforeach ()
+configure_file (src/guide_pages.hpp.in generated/guide_pages.hpp @ONLY)
 target_include_directories (levain PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 
 # toml++ 3.4.0 reads module files; only src/module.cpp includes it

@@ -28,6 +28,9 @@ Without a file, the command is about the module that the current directory is in
    * - ``facts``
      - Prints what the callers of each function know about it besides its contract:
        what it changes, what it can throw, and what its result refers to
+   * - ``guide [<topic>]``
+     - Explains the language in a few lines, or one topic such as ``guide tasks``. It is made for AI, and needs no network.
+       ``skills/levain/SKILL.md`` in the repository tells an agent how to work with Levain
    * - ``query <question> [<name>]``
      - Answers a question about the module; see :doc:`../guide/questions`
    * - ``add <address> [<version>]``, ``add <directory>``

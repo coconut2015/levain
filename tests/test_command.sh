@@ -52,6 +52,17 @@ done
 "$levain" test --no-proof --only putAdds --only Wrong > "$work/output" 2>&1 && fail "wrong name"
 grep -q "passed" "$work/output" && fail "nothing should run"
 
+# the guide is in the compiler, and each topic in its list is there
+for topic in $("$levain" guide | sed -n 's/^| `\([a-z]*\)` |.*/\1/p')
+do
+    "$levain" guide "$topic" > "$work/output" 2>&1 || fail "the guide has no '$topic'"
+    "$levain" guide "$topic" | cmp - "$tests/../guide/$topic.md" || fail "'$topic' is another page"
+done
+grep -q "^# Tests" "$work/output" || fail "the last topic is 'tests'"
+"$levain" guide nothing > "$work/output" 2>&1 && fail "there is no such topic"
+grep -q "no topic 'nothing', but: overview mistakes" "$work/output" || fail "it lists the topics"
+"$levain" guide tasks --json > "$work/output" 2>&1 && fail "the guide has no options"
+
 # the order of tasks: a wrong number is no number, and there is only one of the two options
 for options in "--schedules 0" "--schedules 2x" "--schedules 1000001" "--schedule -1" "--schedule" \
     "--schedule 1 --schedules 2"

@@ -60,8 +60,8 @@ Every function belongs to a class:
   ``Account.open (1)``. A constant is ``static const``, and is written without the
   class inside of it.
 - Each function of a class has its own name.
-- ``public`` goes in front of what other modules can use. It has no effect yet,
-  since there are no modules, except that a missing ``const`` is no error there.
+- ``public`` goes in front of what :doc:`other modules <modules>` can use. A missing ``const`` is no
+  error there.
 - A program starts with the ``static void main ()`` of one of its classes.
 
 What can change
