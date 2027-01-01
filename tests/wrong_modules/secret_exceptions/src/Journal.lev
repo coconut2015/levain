@@ -15,6 +15,7 @@ public class Journal : Releasable
         return Journal (closed: false)
     }
 
+    @overrides
     public void release ()
     {
         this.closed = true
@@ -28,6 +29,7 @@ public class Journal : Releasable
         }
     }
 
+    @overrides
     public const bool isReleased () const
     {
         return this.closed

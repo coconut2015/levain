@@ -50,11 +50,13 @@ class Pool : Releasable
 {
     int64 open
 
+    @overrides
     const bool isReleased () const
     {
         return this.open == 0
     }
 
+    @overrides
     void release ()
     {
         try

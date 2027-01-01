@@ -34,11 +34,11 @@ Main.made
 Main.longest
     changes nothing
     counts texts or arrays of names
-    can stop with an error: line 64, not proved: there is such an element
+    can stop with an error: line 66, not proved: there is such an element
 Main.search
     changes nothing
     may run forever
-    can stop with an error: line 72, not proved: there is such an element
+    can stop with an error: line 74, not proved: there is such an element
 Main.sorted
     changes nothing
     result refers to nothing else
@@ -69,12 +69,12 @@ Main.part
     changes nothing
     result refers to nothing else
     allocates memory
-    can stop with an error: line 100, not proved: there are such elements
+    can stop with an error: line 102, not proved: there are such elements
 Main.pick
     changes nothing
     result refers to nothing else
     allocates memory
-    can stop with an error: line 106, not proved: there is such an element
+    can stop with an error: line 108, not proved: there is such an element
 Main.main
     changes Registry.getInstance ().last
     uses the singleton Registry.getInstance ()
@@ -84,7 +84,7 @@ Main.main
     depends on more than its arguments
     may run forever
     can wait in Main.describe, until another task has made Registry
-    can stop with an error: line 64, not proved: there is such an element
+    can stop with an error: line 66, not proved: there is such an element
 system:Releasable.isReleased
     has no body, so each class with this interface has to have it
     changes nothing

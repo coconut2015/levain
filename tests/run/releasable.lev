@@ -31,11 +31,13 @@ class Door
         return door
     }
 
+    @overrides
     const bool isReleased () const
     {
         return not this.isOpen
     }
 
+    @overrides
     void release ()
     {
         if (this.isOpen)
@@ -82,11 +84,13 @@ class Room : Releasable
         this.guests.append (guest)
     }
 
+    @overrides
     const bool isReleased () const
     {
         return this.front.isReleased ()
     }
 
+    @overrides
     void release ()
     {
         if (this.isReleased ())

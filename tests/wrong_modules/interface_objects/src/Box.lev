@@ -2,6 +2,7 @@ import interfaceObjects:Inner
 
 public class Box : Inner
 {
+    @overrides
     public const int64 getSize () const
     {
         return 1

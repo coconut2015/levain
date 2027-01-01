@@ -1,11 +1,11 @@
-catch_errors.lev:46:13: error: this block catches errors, so it cannot change the object from outside: an error could stop it halfway
-catch_errors.lev:47:18: error: this block catches errors, so it cannot change the object from outside: an error could stop it halfway
-catch_errors.lev:63:13: error: this block catches errors, so it cannot change 'count' from outside: an error could stop it halfway
-catch_errors.lev:64:13: error: this block catches errors, so it cannot change 'values' from outside: an error could stop it halfway
-catch_errors.lev:65:13: error: this block catches errors, so it cannot change 'values' from outside: an error could stop it halfway
-catch_errors.lev:66:21: error: this block catches errors, so it cannot change 'account' from outside: an error could stop it halfway
-catch_errors.lev:67:13: error: this block catches errors, so it cannot change 'account' from outside: an error could stop it halfway
-catch_errors.lev:68:35: error: this block catches errors, so it cannot change 'accounts' from outside: an error could stop it halfway
-catch_errors.lev:88:20: error: this block catches errors, so it cannot change 'door' from outside: an error could stop it halfway
-catch_errors.lev:105:22: error: 'system:Error' is already caught above
-catch_errors.lev:113:15: error: only a check that fails makes an error, such as 'check (...)'
+catch_errors.lev:50:13: error: this block catches errors, so it cannot change the object from outside: an error could stop it halfway
+catch_errors.lev:51:18: error: this block catches errors, so it cannot change the object from outside: an error could stop it halfway
+catch_errors.lev:67:13: error: this block catches errors, so it cannot change 'count' from outside: an error could stop it halfway
+catch_errors.lev:68:13: error: this block catches errors, so it cannot change 'values' from outside: an error could stop it halfway
+catch_errors.lev:69:13: error: this block catches errors, so it cannot change 'values' from outside: an error could stop it halfway
+catch_errors.lev:70:21: error: this block catches errors, so it cannot change 'account' from outside: an error could stop it halfway
+catch_errors.lev:71:13: error: this block catches errors, so it cannot change 'account' from outside: an error could stop it halfway
+catch_errors.lev:72:35: error: this block catches errors, so it cannot change 'accounts' from outside: an error could stop it halfway
+catch_errors.lev:92:20: error: this block catches errors, so it cannot change 'door' from outside: an error could stop it halfway
+catch_errors.lev:109:22: error: 'system:Error' is already caught above
+catch_errors.lev:117:15: error: only a check that fails makes an error, such as 'check (...)'

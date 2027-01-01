@@ -1,7 +1,7 @@
-released_in_change.lev:20:9: note: not proved: this 'check' holds
-released_in_change.lev:21:30: note: not proved: invariant this.count >= 0, here, where others get the object
-released_in_change.lev:25:10: note: not proved: invariant this.limit == 10, at the end of 'Files.release'
-released_in_change.lev:35:9: note: not proved: this 'check' holds
+released_in_change.lev:21:9: note: not proved: this 'check' holds
+released_in_change.lev:22:30: note: not proved: invariant this.count >= 0, here, where others get the object
+released_in_change.lev:27:10: note: not proved: invariant this.limit == 10, at the end of 'Files.release'
+released_in_change.lev:37:9: note: not proved: this 'check' holds
 system/Releasable.lev:13:9: note: not proved: this 'ensures' holds
     (in 'Files.release')
 released_in_change.lev: proved 7 of 12 checks; the program makes the other 5 when it runs

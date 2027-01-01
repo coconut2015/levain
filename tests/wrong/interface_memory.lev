@@ -9,6 +9,7 @@ class Box : Labeled
 {
     String label
 
+    @overrides
     void setLabel (const String label)
     {
         this.label = label

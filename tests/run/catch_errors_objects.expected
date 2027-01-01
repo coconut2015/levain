@@ -13,7 +13,7 @@ in close: this does not hold: check (this.open == 1)
     left:  2
     right: 1
 division by zero 3
-catch_errors_objects.lev:163: error: this does not hold: check (sum == 0)
+catch_errors_objects.lev:165: error: this does not hold: check (sum == 0)
     left:  1
     right: 0
 exit code 1

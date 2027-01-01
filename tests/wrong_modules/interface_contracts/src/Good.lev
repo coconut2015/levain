@@ -3,6 +3,7 @@ import reader:Contract
 @implements (Contract)
 public class Good
 {
+    @overrides
     public const bool isGood () const
     {
         return true

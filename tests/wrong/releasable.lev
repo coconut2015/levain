@@ -18,11 +18,13 @@ class Door
         return door
     }
 
+    @overrides
     const bool isReleased () const
     {
         return not this.isOpen
     }
 
+    @overrides
     void release ()
         ensures old (this).name == this.name
     {
@@ -46,11 +48,13 @@ class Gate
         return Gate (isOpen: true)
     }
 
+    @overrides
     const bool isReleased () const
     {
         return not this.isOpen
     }
 
+    @overrides
     void release ()
     {
         this.isOpen = false
@@ -68,11 +72,13 @@ class House
     Door front
     Door back
 
+    @overrides
     const bool isReleased () const
     {
         return this.front.isReleased ()
     }
 
+    @overrides
     void release ()
     {
     }

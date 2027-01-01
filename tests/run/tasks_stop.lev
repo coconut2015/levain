@@ -14,11 +14,13 @@ class Window : Releasable
 {
     bool isShut
 
+    @overrides
     const bool isReleased () const
     {
         return this.isShut
     }
 
+    @overrides
     void release ()
     {
         this.isShut = true
@@ -32,11 +34,13 @@ class Door : Releasable
     const String name
     bool isShut
 
+    @overrides
     const bool isReleased () const
     {
         return this.isShut
     }
 
+    @overrides
     void release ()
     {
         tasks

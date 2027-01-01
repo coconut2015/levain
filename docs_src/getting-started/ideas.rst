@@ -66,7 +66,8 @@ class says that it keeps to it:
    @implements (Iterator<int64>)
    class Countdown
 
-- **The compiler checks the class itself**, where it is written, and not where a template uses it. It says which function is missing.
+- **The compiler checks the class itself**, where it is written, and not where a template uses it. It says which function is missing,
+  and each one that is there because of the interface is marked with ``@overrides``.
 - **The contracts count too.** What the interface promises is proved or checked for each class.
 - **It costs nothing when the program runs**, but for contracts that are not proved. Nothing is inherited, and a template calls the
   functions of the class directly.

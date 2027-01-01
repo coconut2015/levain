@@ -15,11 +15,13 @@ class FileWidget : Widget, Releasable
 {
     bool isOpen
 
+    @overrides
     const bool isReleased () const
     {
         return not this.isOpen
     }
 
+    @overrides
     void release ()
     {
         this.isOpen = false
@@ -36,16 +38,19 @@ class File : Releasable, Named
 {
     bool isOpen
 
+    @overrides
     const String getName () const
     {
         return "file"
     }
 
+    @overrides
     const bool isReleased () const
     {
         return not this.isOpen
     }
 
+    @overrides
     void release ()
     {
         this.isOpen = false
@@ -57,11 +62,13 @@ class Door
 {
     bool isOpen
 
+    @overrides
     const bool isReleased () const
     {
         return not this.isOpen
     }
 
+    @overrides
     void release ()
     {
         this.isOpen = false
@@ -78,11 +85,13 @@ class Room : Releasable
 {
     bool isOpen
 
+    @overrides
     virtual const bool isReleased () const
     {
         return not this.isOpen
     }
 
+    @overrides
     void release ()
     {
         this.isOpen = false
@@ -105,11 +114,13 @@ class BadException : Exception
 {
     const int64 code
 
+    @overrides
     const bool isReleased () const
     {
         return true
     }
 
+    @overrides
     void release ()
     {
     }

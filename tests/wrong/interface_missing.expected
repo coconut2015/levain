@@ -1,3 +1,3 @@
 interface_missing.lev:14:15: error: 'Empty' has no function 'const int64 getSize () const', as in 'Sized'
-interface_missing.lev:20:17: error: 'Sized.getSize' returns 'const int64', and 'Different' has this interface
-interface_missing.lev:38:11: error: 'Maker.make' returns any object with the interface 'Sized', so 'Quiet' needs it after its ':', and not with '@implements'
+interface_missing.lev:21:17: error: 'Sized.getSize' returns 'const int64', and 'Different' has this interface
+interface_missing.lev:41:11: error: 'Maker.make' returns any object with the interface 'Sized', so 'Quiet' needs it after its ':', and not with '@implements'

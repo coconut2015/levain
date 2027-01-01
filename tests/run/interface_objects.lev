@@ -27,16 +27,19 @@ class Square : Shape
 {
     int64 side
 
+    @overrides
     const int64 getArea () const
     {
         return this.side > 0 and this.side < 10000 ? this.side * this.side : 0
     }
 
+    @overrides
     const String getName () const
     {
         return "square"
     }
 
+    @overrides
     void grow (const int64 by)
     {
         if (this.side < 100000)
@@ -68,21 +71,25 @@ class Cube : Widget, Solid, Marker
     int64 side
     const String[] notes
 
+    @overrides
     const int64 getArea () const
     {
         return 6
     }
 
+    @overrides
     const int64 getVolume () const
     {
         return 27
     }
 
+    @overrides
     override const String getName () const
     {
         return String.concat (this.label, this.notes[0])
     }
 
+    @overrides
     void grow (const int64 by)
     {
         this.side = by

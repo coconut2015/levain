@@ -42,11 +42,13 @@ class QueueIterator
     const Queue<T>& queue
     int64 position
 
+    @overrides
     const bool hasNext () const
     {
         return this.position < this.queue.items.length
     }
 
+    @overrides
     const T& next ()
     {
         const int64 current = this.position
@@ -63,6 +65,7 @@ class Queue
     T[] items
     const int64 limit
 
+    @overrides
     QueueIterator<T> getReadIterator () const
     {
         return QueueIterator<T> (queue: this, position: 0)
@@ -74,16 +77,19 @@ class Queue
         this.items.append (item)
     }
 
+    @overrides
     const int64 getSize () const
     {
         return this.items.length
     }
 
+    @overrides
     const bool isFull () const
     {
         return this.items.length == this.limit
     }
 
+    @overrides
     const int64 getLimit () const
     {
         return this.limit
@@ -96,11 +102,13 @@ class Countdown
 {
     int64 rest
 
+    @overrides
     const bool hasNext () const
     {
         return this.rest > 0
     }
 
+    @overrides
     const int64 next ()
     {
         --this.rest
@@ -114,6 +122,7 @@ class Shape
 {
     const int64 width
 
+    @overrides
     virtual const int64 getSize () const
     {
         return this.width > 0 ? this.width : 0

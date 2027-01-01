@@ -16,11 +16,13 @@ class Clicks
 {
     int64 count
 
+    @overrides
     void increase ()
     {
         ++this.count
     }
 
+    @overrides
     const int64 getCount () const
     {
         return this.count
@@ -33,6 +35,7 @@ class Lazy
 {
     int64 count
 
+    @overrides
     void increase ()
     {
         if (this.count == 7)
@@ -41,6 +44,7 @@ class Lazy
         }
     }
 
+    @overrides
     const int64 getCount () const
     {
         return this.count

@@ -6,11 +6,13 @@ class Base : Releasable
 {
     bool isOpen
 
+    @overrides
     virtual const bool isReleased () const
     {
         return not this.isOpen
     }
 
+    @overrides
     virtual void release ()
     {
         this.isOpen = false

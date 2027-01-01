@@ -1,0 +1,65 @@
+// A function of an interface says so with '@overrides', and one of a base class with 'override'.
+
+interface Sized
+{
+    const int64 getSize () const
+        ensures result > 0
+        never throws
+}
+
+class Base
+{
+    virtual const int64 getSize () const
+        never throws
+    {
+        return 1
+    }
+}
+
+/// The function comes from both.
+class Both : Base, Sized
+{
+    @overrides
+    override const int64 getSize () const
+    {
+        return 2
+    }
+}
+
+/// The interface is the one of its base class, so 'override' is enough.
+class Below : Both
+{
+    override const int64 getSize () const
+    {
+        return 3
+    }
+}
+
+/// Another annotation can stand there too, and others can replace the function.
+class First : Sized
+{
+    /// How many there are.
+    @noAlloc
+    @overrides
+    virtual const int64 getSize () const
+    {
+        return 4
+    }
+}
+
+class Main
+{
+    static const int64 measure (const Sized sized)
+        never throws
+    {
+        return sized.getSize ()
+    }
+
+    static void main ()
+    {
+        const Both both = Both ()
+        const Below below = Below ()
+        const First first = First ()
+        print (Main.measure (both), Main.measure (below), Main.measure (first))
+    }
+}

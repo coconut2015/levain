@@ -3,6 +3,7 @@ import bank:SecretException
 
 class OldDoor : Door
 {
+    @overrides
     void enter () const
     {
         throw SecretException ("")

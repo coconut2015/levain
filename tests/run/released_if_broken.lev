@@ -16,11 +16,13 @@ class Files : Releasable
         this.ids.append (100 / id)
     }
 
+    @overrides
     const bool isReleased () const
     {
         return not this.isOpen
     }
 
+    @overrides
     void release ()
     {
         if (this.isReleased ())

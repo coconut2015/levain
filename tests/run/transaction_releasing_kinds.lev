@@ -13,11 +13,13 @@ class Source : Releasable
         return "a source"
     }
 
+    @overrides
     const bool isReleased () const
     {
         return this.isDone
     }
 
+    @overrides
     virtual void release ()
         never throws
     {

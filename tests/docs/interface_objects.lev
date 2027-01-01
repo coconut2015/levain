@@ -12,11 +12,13 @@ class Button : Clickable
     const String label
     int64 clicks
 
+    @overrides
     const String getTooltip () const
     {
         return this.label
     }
 
+    @overrides
     void click ()
     {
         if (this.clicks < 1_000_000)
@@ -30,11 +32,13 @@ class Switch : Clickable
 {
     bool isOn
 
+    @overrides
     const String getTooltip () const
     {
         return this.isOn ? "turn it off" : "turn it on"
     }
 
+    @overrides
     void click ()
     {
         this.isOn = not this.isOn

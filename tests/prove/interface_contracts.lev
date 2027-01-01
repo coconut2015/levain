@@ -16,6 +16,7 @@ interface Unused
 @implements (Ratio)
 class Careful
 {
+    @overrides
     const int64 getPart (const int64 x) const
     {
         return 100
@@ -25,6 +26,7 @@ class Careful
 @implements (Ratio)
 class Careless
 {
+    @overrides
     const int64 getPart (const int64 x) const
     {
         return 5

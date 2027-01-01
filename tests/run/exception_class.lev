@@ -11,6 +11,7 @@ class NoMoneyException : Exception
 {
     const int64 missing
 
+    @overrides
     const int64 getCode () const
     {
         return this.missing * 10

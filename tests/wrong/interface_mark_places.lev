@@ -1,0 +1,28 @@
+// '@overrides' stands before the functions of an object only.
+
+@overrides
+class Box
+{
+    @overrides
+    const int64 size
+
+    @overrides
+    static const int64 getStatic ()
+    {
+        return 1
+    }
+
+    @overrides ("Sized")
+    const int64 getSize () const
+    {
+        return this.size
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        print (Box (1).getSize (), Box.getStatic ())
+    }
+}

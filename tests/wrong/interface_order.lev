@@ -11,6 +11,7 @@ interface Extra : Item
 @implements (Extra, Item)
 public class Box
 {
+    @overrides
     const int64 getSize () const
     {
         return 0
@@ -36,6 +37,7 @@ class Sub : Base
 @implements (Limited)
 class Base
 {
+    @overrides
     virtual const bool isOk () const
     {
         return true
@@ -45,6 +47,7 @@ class Base
 @implements (Free, Limited)
 class Both
 {
+    @overrides
     const bool isOk () const
     {
         return true

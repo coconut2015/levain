@@ -9,11 +9,13 @@ class QueueIterator
     const Queue<T>& queue
     int64 position
 
+    @overrides
     const bool hasNext () const
     {
         return this.position < this.queue.items.length
     }
 
+    @overrides
     const T& next ()
     {
         const int64 current = this.position
@@ -34,6 +36,7 @@ class Queue
         this.items.append (item)
     }
 
+    @overrides
     QueueIterator<T> getReadIterator () const
     {
         return QueueIterator<T> (queue: this, position: 0)
@@ -46,11 +49,13 @@ class Countdown
 {
     int64 rest
 
+    @overrides
     const bool hasNext () const
     {
         return this.rest > 0
     }
 
+    @overrides
     const int64 next ()
     {
         --this.rest
@@ -63,6 +68,7 @@ class Numbers : Iterable<int64>
 {
     const int64 count
 
+    @overrides
     Steps getReadIterator () const
     {
         return Steps (count: this.count, position: 0)
@@ -74,11 +80,13 @@ class Steps : Iterator<int64>
     const int64 count
     int64 position
 
+    @overrides
     const bool hasNext () const
     {
         return this.position < this.count
     }
 
+    @overrides
     const int64 next ()
     {
         ++this.position

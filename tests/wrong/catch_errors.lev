@@ -5,11 +5,13 @@ class Door : Releasable
 {
     bool closed
 
+    @overrides
     const bool isReleased () const
     {
         return this.closed
     }
 
+    @overrides
     void release ()
     {
         this.closed = true
@@ -20,11 +22,13 @@ class House : Releasable
 {
     Door door
 
+    @overrides
     const bool isReleased () const
     {
         return this.door.isReleased ()
     }
 
+    @overrides
     void release ()
     {
     }

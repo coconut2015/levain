@@ -555,12 +555,14 @@ public class File : Releasable
 {
     int32 handle
 
-    public override const bool isReleased () const
+    @overrides
+    public const bool isReleased () const
     {
         return this.handle < 0
     }
 
-    public override void release ()
+    @overrides
+    public void release ()
     {
         if (not this.isReleased ())
         {
@@ -611,11 +613,13 @@ public class Copier : Releasable
 This is the same as if somebody had written:
 
 ```
+    @overrides
     public const bool isReleased () const
     {
         return this.source.isReleased () and this.target.isReleased ()
     }
 
+    @overrides
     public void release ()
     {
     }
@@ -638,6 +642,7 @@ there is a default, what `isReleased ()` says, and what is released.
   ()`, that is only right if the object is not released yet, since it can run twice:
 
 ```
+    @overrides
     public void release ()
     {
         if (not this.isReleased ())
@@ -1482,6 +1487,7 @@ public class Queue
 {
     ...
 
+    @overrides
     public QueueIterator<T> getReadIterator () const
     {
         return QueueIterator<T> (queue: this, position: 0)
@@ -1491,6 +1497,10 @@ public class Queue
 
 - **It is a promise that the compiler checks**, and nothing else. It changes nothing about how a function is called.
   So it costs nothing when the program runs, unlike inheritance, but for contracts that are not proved.
+- **`@overrides` marks each function that comes from an interface** which the class names itself, as decided on 2027-01-01. Without it,
+  nobody would see at the function that it has contracts of an interface too. If it is missing, or if there is no such interface, that is an
+  error. It is not the word `override`, since that one also says that others can replace the function, which would make it `virtual`. A
+  function that comes from an interface and a base class has both.
 - Several are written as `@implements (Iterable<T>, Comparable<T>)`. If two of them have the same function, the
   class keeps the contracts of both. If one of them requires something, that is an error, since whoever only knows the
   other one does not know about it.
@@ -1560,11 +1570,13 @@ public class QueueIterator
     const Queue<T>& queue
     int64 position
 
+    @overrides
     public const bool hasNext () const
     {
         return this.position < this.queue.items.length
     }
 
+    @overrides
     public const T& next ()
     {
         const int64 current = this.position
@@ -1590,11 +1602,13 @@ public class MutableQueueIterator
     Queue<T>& queue
     int64 position
 
+    @overrides
     public const bool hasNext () const
     {
         return this.position < this.queue.items.length
     }
 
+    @overrides
     public T& next ()
     {
         const int64 current = this.position

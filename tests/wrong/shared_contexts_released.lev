@@ -43,12 +43,14 @@ class Printer : Releasable
         return Printer ("printer")
     }
 
+    @overrides
     void release ()
     {
         const Journal journal = Journal.getInstance ()
         print (journal.name)
     }
 
+    @overrides
     const bool isReleased () const
     {
         return true

@@ -8,11 +8,13 @@ class Gate : Releasable
 {
     int64 state
 
+    @overrides
     const bool isReleased () const
     {
         return this.state == 0
     }
 
+    @overrides
     void release ()
     {
         check (this.state > 0)

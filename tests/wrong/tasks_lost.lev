@@ -12,11 +12,13 @@ class File : Releasable
 {
     bool isOpen
 
+    @overrides
     void release ()
     {
         this.isOpen = false
     }
 
+    @overrides
     const bool isReleased () const
     {
         return not this.isOpen
