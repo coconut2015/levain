@@ -5,8 +5,14 @@ class Entry
     const String[] parts
 }
 
+class Page
+{
+    String[] lines
+}
+
 class Book
 {
+    Page page
     String title
     String[] names
     Entry[] entries
@@ -26,6 +32,17 @@ class Book
         this.entries.append (Entry (name: copy (name), parts: []))
     }
 
+    Page& getPage ()
+    {
+        return &this.page
+    }
+
+    // what is called to find the array is called only once, so it is not asked for its context
+    void addLine (const String line)
+    {
+        this.getPage ().lines.append (copy (line))
+    }
+
     void add (const String name)
     {
         this.names.append (copy (name))
@@ -36,13 +53,14 @@ class Main
 {
     static void main ()
     {
-        Book book = Book (title: "", names: ["a"], entries: [])
+        Book book = Book (page: Page (lines: []), title: "", names: ["a"], entries: [])
         @context
         {
             const String text = String.concat ("a", "b")
             book.rename (text)
             book.addLonger (text)
             book.addEntry (text)
+            book.addLine (text)
             book.add (text)
         }
     }

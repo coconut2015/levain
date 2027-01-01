@@ -5830,11 +5830,21 @@ namespace levain
 
             /**
              * An array of which this function does not know the context, since somebody else has
-             * it. The array itself knows it. An array with a fixed length has none.
+             * it. The array itself knows it. An array with a fixed length has none. The C++ looks
+             * for the array once more to ask it, so there must be nothing that is called or
+             * checked on the way to it.
              */
             const Node*
             findOther (const Node* array) const
             {
+                for (const Node* node = array; node->kind != NodeKind::Name;
+                     node = node->firstChild)
+                {
+                    if (node->kind != NodeKind::Member)
+                    {
+                        return nullptr;
+                    }
+                }
                 const Symbol* owner = getOwner (array);
                 bool isOther = owner == nullptr || (owner->isParameter && owner->maker == nullptr);
                 return isOther && array->type->is (TypeKind::Slice) && !isFixed (array->type)

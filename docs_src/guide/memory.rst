@@ -105,7 +105,8 @@ block, for any object:
        this.names.append (copy (name))
    }
 
-That holds for ``append``, ``insert`` and the like, and for ``this.names[i] = copy (name)``. For a field without an array, as in
+That holds for ``append``, ``insert`` and the like, and for ``this.names[i] = copy (name)``, if no function is called to find the
+array. For a field without an array, as in
 ``this.title = copy (title)``, the function does not know where the object is, so the copy is in the current context.
 
 A virtual function counts as one that does it, since nobody knows who replaces it. An array of somebody else is not

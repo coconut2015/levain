@@ -168,7 +168,7 @@ set_tests_properties (emit/endless_count PROPERTIES TIMEOUT 200
 add_golden_test (run_proved_debug/order_in run order_in run --proof --debug)
 
 # whoever uses memory after it is freed is reported by AddressSanitizer, which needs malloc for that
-foreach (name borrowed_texts copy_into_arrays copy_into_called conditional_arguments conditional_texts finally_result order_in references releases releases_contracts releases_loops
+foreach (name borrowed_texts copy_into_arrays conditional_arguments conditional_texts finally_result order_in references releases releases_contracts releases_loops
          releases_objects releases_results releases_second_names releases_shared releases_texts switches array_functions array_owners array_parts array_self
          singletons singleton_exception small_floats tasks tasks_kinds tasks_locals tasks_many tasks_order)
     add_golden_test (freed/${name} run ${name} run --no-proof --debug)

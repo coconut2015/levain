@@ -129,7 +129,6 @@ namespace levain
             int m_depth = 0;
             int m_unique = 0;
             std::vector<Loop> m_loops;
-            std::map<const Node*, std::string> m_arrays; // those that a statement looks for once
             std::map<const Node*, std::string> m_old;
             int m_context = 0;
             bool m_isReference = false; // whether the function gives back a part of an object
@@ -1654,14 +1653,6 @@ namespace levain
                         emitAssign (node);
                         break;
                     case NodeKind::CallStatement:
-                        if (const Node* array = findCalledArray (node->firstChild))
-                        {
-                            open ();
-                            nameArray (array);
-                            line (value (node->firstChild) + ";");
-                            close ();
-                            break;
-                        }
                         line (value (node->firstChild) + ";");
                         break;
                     case NodeKind::Return:
@@ -1788,46 +1779,6 @@ namespace levain
                 line ("later_" + copy->name + ".own ();");
             }
 
-            /**
-             * The array that gets a 'copy' in an expression, if something is called to find it. The
-             * C++ needs the array twice, and the call only once.
-             */
-            static const Node*
-            findCalledArray (const Node* node)
-            {
-                if (node->array != nullptr && hasCall (node->array))
-                {
-                    return node->array;
-                }
-                const Node* found = nullptr;
-                for (const Node* child = node->firstChild; child != nullptr && found == nullptr;
-                     child = child->next)
-                {
-                    found = findCalledArray (child);
-                }
-                return found;
-            }
-
-            static bool
-            hasCall (const Node* node)
-            {
-                bool found = node->kind == NodeKind::Call;
-                for (const Node* child = node->firstChild; child != nullptr && !found;
-                     child = child->next)
-                {
-                    found = hasCall (child);
-                }
-                return found;
-            }
-
-            void
-            nameArray (const Node* array)
-            {
-                std::string name = unique ("array");
-                line ("auto& " + name + " = " + place (array) + ";");
-                m_arrays[array] = name;
-            }
-
             void
             emitAssign (const Node* node)
             {
@@ -1841,10 +1792,6 @@ namespace levain
                 }
                 // the value first, and the place only once
                 open ();
-                if (const Node* array = findCalledArray (source))
-                {
-                    nameArray (array);
-                }
                 std::string name = unique ("value");
                 bool isMoved = holdsPointers (target->type);
                 // how many bits to shift can have a type of its own
@@ -2462,11 +2409,6 @@ namespace levain
             std::string
             place (const Node* node)
             {
-                auto known = m_arrays.find (node);
-                if (known != m_arrays.end ())
-                {
-                    return known->second;
-                }
                 switch (node->kind)
                 {
                     case NodeKind::Member:
