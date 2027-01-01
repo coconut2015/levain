@@ -1,0 +1,5 @@
+there is no such element: index 6, length 3
+2
+parallel_errors.lev:21: error: there is no such element: index 5, length 3
+parallel_errors.lev:21: error: there is no such element: index 4, length 3
+exit code 1

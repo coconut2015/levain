@@ -1,0 +1,29 @@
+class Account
+{
+    int64 balance
+}
+
+class Main
+{
+    // [interest]
+    static void addInterest (Account[] accounts, const int64 percent)
+        requires percent >= 0
+        requires percent <= 100
+    {
+        @parallel
+        for (Account& account in accounts)
+        {
+            const int64 cents = account.balance % 1000000
+            account.balance += cents * percent / 100
+        }
+    }
+    // [interest end]
+
+    static void main ()
+    {
+        Account[] accounts = [Account (200), Account (300)]
+        Main.addInterest (&accounts, percent: 10)
+        print (accounts[0].balance)
+        print (accounts[1].balance)
+    }
+}

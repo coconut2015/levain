@@ -1436,6 +1436,24 @@ namespace levain
     }
 
     bool
+    isParallel (const Node* statement)
+    {
+        if (statement->kind != NodeKind::For)
+        {
+            return false;
+        }
+        for (const Node* mark = statement->firstChild->firstChild; mark != nullptr;
+             mark = mark->next)
+        {
+            if (mark->kind == NodeKind::Annotation && mark->lexeme.text == "parallel")
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool
     isLimit (const Node* part)
     {
         return part->declaredType == nullptr;

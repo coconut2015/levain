@@ -157,6 +157,9 @@ namespace levain
      */
     bool isTasks (const Node* statement);
 
+    /** Whether it is a loop with '@parallel', whose rounds run in several tasks. */
+    bool isParallel (const Node* statement);
+
     /** Whether a 'case' of a 'wait' is for a time, and not for a queue. */
     bool isLimit (const Node* part);
 

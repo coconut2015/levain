@@ -1,0 +1,56 @@
+class Point
+{
+    int64 x
+    const String? name
+}
+
+class Main
+{
+    static const int64 measure (const String text, const int64 number)
+    {
+        const String more = String.concat (text, text)
+        return more.byteLength + number
+    }
+
+
+    static void main ()
+    {
+        const String start = String.concat ("a", "b")
+        Point[] points = []
+        for (int64 i = 0; i < 200; ++i)
+        {
+            points.append (Point (i, name: start))
+        }
+        int64 total = 0
+        @context
+        {
+            const String inner = String.concat (start, "c")
+            const int64[] steps = [1, 2, inner.byteLength]
+            @parallel
+            for (Point& point in points)
+            {
+                String[] parts = []
+                @context
+                {
+                    for (const int64 step in steps)
+                    {
+                        const String part = String.concat (inner, start)
+                        parts.append (copy (part))
+                        point.x += step
+                    }
+                }
+                const String? name = copy (point.name)
+                if (name != null)
+                {
+                    point.x += Main.measure (name, number: parts.length)
+                }
+                point.x += Main.measure (inner, number: 0)
+            }
+            for (const Point point in points)
+            {
+                total += point.x
+            }
+        }
+        print (total)
+    }
+}

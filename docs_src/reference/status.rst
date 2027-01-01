@@ -3,7 +3,7 @@ Status
 
 What works is described in the guide. This is what does not work yet.
 
-**Parsed, but not supported:** ``@asm``, ``@parallel``, ``@simd``,
+**Parsed, but not supported:** ``@asm``, ``@simd``,
 ``@when``, ``@config`` and annotations of libraries. The compiler says so when it finds
 one.
 

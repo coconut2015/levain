@@ -1,0 +1,1 @@
+parallel_stop.lev:18:15: error: 'Main.work' could stop with an error: line 11, not proved: there is such an element; no 'catch' gets this while the task is stopped

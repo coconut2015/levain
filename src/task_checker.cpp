@@ -36,11 +36,22 @@ namespace levain
             }
 
             void
+            visit (const Symbol* function)
+            {
+                m_function = function;
+                visit (function->node);
+            }
+
+            void
             visit (const Node* node)
             {
                 if (node->kind == NodeKind::Start)
                 {
                     check (node->firstChild);
+                }
+                if (isParallel (node))
+                {
+                    checkRounds (node);
                 }
                 const std::size_t outer = m_contexts.size ();
                 const std::size_t variables = m_variables.size ();
@@ -152,6 +163,8 @@ namespace levain
             std::string m_noWait = ", and nothing can wait in a 'lock' block";
             std::vector<const Symbol*> m_variables; // which are there now and can have links
 
+            const Symbol* m_function = nullptr;
+            bool m_isInRound = false;          // whether a round of a '@parallel' loop is checked
             const Symbol* m_limited = nullptr; // the function whose 'never waits' is checked
 
             /**
@@ -164,9 +177,16 @@ namespace levain
                 bool isReported = false;
                 if (const std::vector<const Node*> locks = getLocks (node); !locks.empty ())
                 {
-                    report (locks.front (), (m_limited == nullptr ? "this waits for another lock"
+                    report (locks.front (),
+                            (m_limited == nullptr && !m_isInRound ? "this waits for another lock"
                                                                   : "this waits for a lock") +
-                                                m_noWait);
+                                m_noWait);
+                    return true;
+                }
+                if (m_isInRound && node->kind == NodeKind::Start)
+                {
+                    report (node, "the rounds of a '@parallel' loop run at the same time, so none "
+                                  "can start a task in the block around the loop");
                     return true;
                 }
                 if (isTasks (node))
@@ -536,6 +556,74 @@ namespace levain
                 m_program.diagnostics.push_back (diagnose (node, message));
             }
 
+            /**
+             * The rounds of a '@parallel' loop run in several tasks. The reference checker keeps
+             * each away from the elements of the others, and all read the rest together.
+             */
+            void
+            checkRounds (const Node* loop)
+            {
+                const Node* body = loop->lastChild;
+                const std::string outer = std::exchange (
+                    m_noWait, ", and no round of a '@parallel' loop waits for something");
+                m_isInRound = true;
+                const bool isReported = requireNoWait (body);
+                m_isInRound = false;
+                m_noWait = outer;
+                if (isReported)
+                {
+                    return;
+                }
+                checkRoundSingletons (body);
+                const RoundFacts facts = findRoundFacts (m_function, loop);
+                for (const Symbol* symbol : facts.refilled)
+                {
+                    report (loop, "a round gets or frees memory of " + nameOf (symbol) +
+                                      ", and the rounds of a '@parallel' loop run at the same "
+                                      "time; only what has no memory of its own can change, such "
+                                      "as numbers");
+                    return;
+                }
+                for (const Symbol* symbol : facts.counted)
+                {
+                    report (loop, "a round can count one more name for a part of " +
+                                      nameOf (symbol) +
+                                      ", which the other rounds can use at the same time; use a "
+                                      "'copy'");
+                    return;
+                }
+            }
+
+            static std::string
+            nameOf (const Symbol* symbol)
+            {
+                return symbol->maker != nullptr ? "the singleton '" + symbol->type->name + "'"
+                       : symbol->name == "this" ? std::string ("the object")
+                                                : "'" + symbol->name + "'";
+            }
+
+            void
+            checkRoundSingletons (const Node* node)
+            {
+                if (const Symbol* called = getCalled (node))
+                {
+                    for (const Symbol* singleton : called->singletons)
+                    {
+                        if (singleton->isMutable)
+                        {
+                            report (node, "this uses " + nameOf (singleton) +
+                                              ", which can change, and the rounds of a "
+                                              "'@parallel' loop run at the same time");
+                            return;
+                        }
+                    }
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    checkRoundSingletons (child);
+                }
+            }
+
             void
             check (const Node* call)
             {
@@ -695,7 +783,7 @@ namespace levain
         TaskChecker checker (program);
         for (const Symbol* function : program.functions)
         {
-            checker.visit (function->node);
+            checker.visit (function);
             checker.checkLimit (function);
         }
     }

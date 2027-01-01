@@ -1,0 +1,143 @@
+import system:Exception
+
+// The array is divided into the same parts on each computer. So what is done after an exception is
+// always the same too.
+class EmptyException : Exception
+{
+}
+
+class OddException : Exception
+{
+}
+
+@singleton
+class Settings
+{
+    const int64 percent
+    const String name
+
+    static const Settings& getInstance ()
+    {
+        return Settings (percent: 10, name: String.concat ("set", "tings"))
+    }
+}
+
+class Account
+{
+    const int64 id
+    const String name
+    int64 balance
+
+    void addInterest (const int64 percent)
+        requires percent >= 0
+        requires percent <= 100
+    {
+        this.balance += this.balance % 1000000 * percent / 100
+    }
+}
+
+class Bank
+{
+    Account[] accounts
+
+    void addInterest ()
+    {
+        const int64 percent = Settings.getInstance ().percent
+        @parallel
+        for (Account& account in this.accounts)
+        {
+            account.addInterest (percent)
+        }
+    }
+}
+
+class Main
+{
+    /// A round has memory of its own, and can make as much as it needs.
+    static void measure (Account[] accounts, const String start)
+    {
+        @parallel
+        for (Account& account in accounts)
+        {
+            String text = copy (start)
+            for (int64 i = 0; i < 20; ++i)
+            {
+                if (i % 2 == 0)
+                {
+                    continue
+                }
+                text = String.concat (text, account.name)
+                if (text.byteLength > 30)
+                {
+                    break
+                }
+            }
+            account.balance = text.byteLength
+        }
+    }
+
+    static void requireAll (Account[] accounts)
+        throws only EmptyException, OddException
+    {
+        @parallel
+        for (Account& account in accounts)
+        {
+            if (account.id == 60)
+            {
+                throw OddException ("60 comes after 30")
+            }
+            if (account.id % 30 == 0)
+            {
+                throw EmptyException ("the first one is 30")
+            }
+            account.balance = 1
+        }
+    }
+
+    static const int64 add (const Account[] accounts)
+    {
+        int64 sum = 0
+        for (const Account account in accounts)
+        {
+            sum += account.balance
+        }
+        return sum
+    }
+
+    static void main ()
+    {
+        Bank bank = Bank ([])
+        bank.addInterest ()
+        for (int64 i = 1; i <= 100; ++i)
+        {
+            bank.accounts.append (Account (id: i, name: String.concat ("An", "na"), balance: i * 100))
+        }
+        bank.addInterest ()
+        print (Main.add (bank.accounts))
+        Main.measure (&bank.accounts, start: String.concat ("a", "b"))
+        print (Main.add (bank.accounts))
+        for (Account& account in bank.accounts)
+        {
+            account.balance = 0
+        }
+        try
+        {
+            Main.requireAll (&bank.accounts)
+        }
+        catch (const EmptyException exception)
+        {
+            print (exception.getMessage ())
+        }
+        print (Main.add (bank.accounts))
+
+        int64[3] few = [1, 2, 3]
+        const int64 factor = few[2]
+        @parallel
+        for (int64& number in few)
+        {
+            number = number * factor
+        }
+        print (few[0])
+        print (few[2])
+    }
+}

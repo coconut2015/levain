@@ -1,0 +1,63 @@
+class Account
+{
+    const int64 id
+    int64 balance
+}
+
+class Bank
+{
+    Account[] accounts
+    int64 total
+
+    const int64 count () const
+    {
+        return this.accounts.length + this.total
+    }
+
+    void spread ()
+    {
+        @parallel
+        for (Account& account in this.accounts)
+        {
+            account.balance = this.count ()
+        }
+        @parallel
+        for (Account& account in this.accounts)
+        {
+            account.balance = this.total + this.accounts.length
+        }
+        this.total = 1
+    }
+}
+
+class Main
+{
+    static const int64 first (const Account[] accounts)
+        requires accounts.length > 0
+    {
+        return accounts[0].balance
+    }
+
+    static void look (Account[] accounts)
+        requires accounts.length > 0
+    {
+        @parallel
+        for (Account& account in accounts)
+        {
+            account.balance = accounts[0].balance
+        }
+        @parallel
+        for (Account& account in accounts)
+        {
+            account.balance = Main.first (accounts)
+        }
+    }
+
+    static void main ()
+    {
+        Bank bank = Bank ([], total: 0)
+        bank.spread ()
+        Account[] accounts = [Account (id: 1, balance: 2)]
+        Main.look (&accounts)
+    }
+}

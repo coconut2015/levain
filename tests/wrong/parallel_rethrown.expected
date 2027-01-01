@@ -1,0 +1,2 @@
+parallel_rethrown.lev:27:23: error: a round of a '@parallel' loop cannot throw what a 'catch' around the loop has caught; throw a new exception
+parallel_rethrown.lev:58:23: error: the rounds of a '@parallel' loop run at the same time, so they cannot change 'shop' from outside

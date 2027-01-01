@@ -1,0 +1,35 @@
+import system:Error
+
+class Main
+{
+    static const int64 fill (const int64[] values)
+    {
+        int64[] numbers = [1, 2, 3]
+        @parallel
+        for (int64& number in numbers)
+        {
+            number = values[number]
+        }
+        return numbers[0]
+    }
+
+    /// The 'catch' gets the error of a round, but not if the task is stopped at the same time.
+    static void work (const int64[] values)
+        never errors
+    {
+        try
+        {
+            const int64 first = Main.fill (values)
+            print (first)
+        }
+        catch (const Error error)
+        {
+            print ("error")
+        }
+    }
+
+    static void main ()
+    {
+        Main.work ([1, 2, 3, 4])
+    }
+}

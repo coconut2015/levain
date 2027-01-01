@@ -2100,6 +2100,31 @@ namespace levain
                 emitWaitLine (values);
                 line (std::string (isNamed ? "const auto& " : "const auto ") + cppValues + " = " +
                       value (values) + ";");
+                if (isParallel (node))
+                {
+                    // each part is a task with its own memory
+                    const std::string first = unique ("first");
+                    const std::string end = unique ("end");
+                    const std::string own = context (m_context);
+                    line ("lv::runRounds (" + lineOf (node) + ", " + cppValues + ".length (), " +
+                          "[&] (lv::Context& " + own + ", std::int64_t " + first +
+                          ", std::int64_t " + end + ")");
+                    open ();
+                    line ("(void)" + own + ";");
+                    line ("for (std::int64_t " + cppIndex + " = " + first + "; " + cppIndex +
+                          " < " + end + "; ++" + cppIndex + ")");
+                    open ();
+                    m_loops.push_back (Loop{nullptr, cppValues, cppIndex});
+                    line (variable + " = " + cppValues + ".proved (" + cppIndex + ");");
+                    line ("(void)v_" + node->symbol->name + ";");
+                    emitBlock (node->lastChild->firstChild);
+                    m_loops.pop_back ();
+                    close ();
+                    close ();
+                    line (");");
+                    close ();
+                    return;
+                }
                 line ("for (std::int64_t " + cppIndex + " = 0;; ++" + cppIndex + ")");
                 open ();
                 m_loops.push_back (

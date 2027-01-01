@@ -1,0 +1,54 @@
+import system:Duration
+import system:Task
+import system:TimeoutException
+
+// The rounds are not stopped halfway, but nobody wants their result any more.
+class Main
+{
+    static const int64 mix (const int64 start)
+    {
+        int64 value = start
+        for (int64 i = 0; i < 5000000; ++i)
+        {
+            value = int64.wrappingAdd (int64.wrappingMul (value, 6364136223846793005), i)
+        }
+        return value
+    }
+
+    static void fill (const int64 start)
+    {
+        int64[] numbers = [1, 2, 3, 4, 5, 6, 7, 8]
+        @parallel
+        for (int64& number in numbers)
+        {
+            number = Main.mix (number + start % 10)
+        }
+        print (numbers[0])
+    }
+
+    static void fillWithin ()
+    {
+        tasks within Duration.milliseconds (1)
+        {
+            Main.fill (1)
+        }
+    }
+
+    static void main ()
+    {
+        try
+        {
+            Main.fillWithin ()
+        }
+        catch (const TimeoutException exception)
+        {
+            print ("the time is over")
+        }
+        tasks
+        {
+            const Task<void> task = start Main.fill (2)
+            task.stop ()
+        }
+        print ("stopped")
+    }
+}
