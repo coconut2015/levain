@@ -8,10 +8,24 @@ class Box
         this.text = text
         return this.text
     }
+
+    /// The other box gets the text too, and nothing but this object says so.
+    const bool passOn (Box other, const String text)
+    {
+        this.text = text
+        other.text = this.text
+        return true
+    }
 }
 
 class Main
 {
+    static void passOnNew (Box other, const String text)
+    {
+        const bool isDone = Box ("").passOn (other: &other, text: text)
+        print (isDone)
+    }
+
     static void main ()
     {
         String title = ""
@@ -20,6 +34,14 @@ class Main
             const String text = String.concat ("a", "b")
             title = Box ("").exchange (copy (text))
         }
-        print (title)
+        Box outer = Box ("")
+        @context
+        {
+            const String text = String.concat ("a", "b")
+            const bool isDone = Box ("").passOn (other: &outer, text: text)
+            print (isDone)
+            Main.passOnNew (other: &outer, text: text)
+        }
+        print (title, outer.text)
     }
 }

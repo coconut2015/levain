@@ -6425,6 +6425,22 @@ namespace levain
                 return isNew;
             }
 
+            /**
+             * What an argument has during the call. A new object that the function changes can have
+             * more than it was made with, and no variable says so.
+             */
+            Origin
+            originOfArgument (const Node* call, const Node* value, const Symbol* parameter)
+            {
+                Origin origin = originOf (value);
+                const bool isChanged = parameter->getsNewMemory || !parameter->kept.empty ();
+                if (isChanged && getRoot (value) == nullptr)
+                {
+                    origin.add (Origin{call->context, true, {}});
+                }
+                return origin;
+            }
+
             /** What a call leaves in one of its arguments. */
             Origin
             originOfKept (const Node* call, const Symbol* keeper)
@@ -6439,7 +6455,7 @@ namespace levain
                                  {
                                      if (keeper->kept.count (parameter) != 0)
                                      {
-                                         origin.add (originOf (value));
+                                         origin.add (originOfArgument (call, value, parameter));
                                      }
                                  });
                 return origin;
@@ -6489,7 +6505,7 @@ namespace levain
                     [&] (const Node* value, const Symbol* other)
                     {
                         if (parameter->kept.count (other) == 0 ||
-                            describeLost (originOf (value).region, owner, "").empty ())
+                            describeLost (originOfArgument (call, value, other).region, owner, "").empty ())
                         {
                             return;
                         }
