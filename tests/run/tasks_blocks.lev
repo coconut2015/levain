@@ -1,0 +1,133 @@
+import system:Error
+import system:Task
+
+// a task that has ended in an 'if', a loop, a 'switch' or a 'catch' lends nothing after it
+class Item
+{
+    int64 value
+}
+
+class Main
+{
+    static void change (Item item)
+    {
+        for (int64 i = 0; i < 1000; i++)
+        {
+            item.value = int64.wrappingAdd (item.value, 1)
+        }
+    }
+
+    static const int64 read (const Item item)
+    {
+        return item.value
+    }
+
+    static void afterIf (const int64 number)
+    {
+        Item item = Item (value: 0)
+        tasks
+        {
+            if (number == 1)
+            {
+                const Task<void> task = start Main.change (&item)
+                task.get ()
+            }
+            else if (number == 2)
+            {
+                item.value = 5
+                const Task<int64> task = start Main.read (item)
+                print (task.get ())
+            }
+            print (item.value)
+            item.value = 7
+        }
+        print (item.value)
+    }
+
+    static void afterLoops ()
+    {
+        Item item = Item (value: 0)
+        tasks
+        {
+            for (int64 i = 0; i < 3; i++)
+            {
+                item.value = int64.wrappingAdd (item.value, 1)
+                for (int64 j = 0; j < 2; j++)
+                {
+                    if (i == 1)
+                    {
+                        continue
+                    }
+                    const Task<void> task = start Main.change (&item)
+                    task.get ()
+                    if (i == 2)
+                    {
+                        break
+                    }
+                }
+                print (item.value)
+            }
+            item.value = int64.wrappingAdd (item.value, 1)
+            print (item.value)
+        }
+    }
+
+    static void afterSwitch (const int64 number)
+    {
+        Item item = Item (value: 0)
+        tasks
+        {
+            switch (number)
+            {
+                case 0:
+                    const Task<void> task = start Main.change (&item)
+                    task.get ()
+                    break
+                case 1:
+                    item.value = 3
+                    break
+                default:
+                    const Task<void> other = start Main.change (&item)
+                    other.get ()
+            }
+            print (item.value)
+        }
+    }
+
+    static const int64 divide (const int64 by)
+    {
+        return 10 / by
+    }
+
+    static void afterCatch (const int64 by)
+    {
+        const Item item = Item (value: 4)
+        Item other = Item (value: 1)
+        tasks
+        {
+            try
+            {
+                print (Main.divide (by))
+            }
+            catch (const Error error)
+            {
+                const Task<void> task = start Main.change (&other)
+                task.get ()
+                print (error.getName ())
+            }
+            print (item.value, other.value)
+        }
+    }
+
+    static void main ()
+    {
+        for (int64 i = 0; i < 3; i++)
+        {
+            Main.afterIf (i)
+            Main.afterSwitch (i)
+        }
+        Main.afterLoops ()
+        Main.afterCatch (5)
+        Main.afterCatch (0)
+    }
+}

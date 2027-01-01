@@ -1,0 +1,116 @@
+import system:Task
+
+// the last line that uses a text takes it over, but not while a task can still read it
+class Item
+{
+    String name
+}
+
+class Main
+{
+    static const int64 count (const String text, const String same)
+    {
+        int64 found = 0
+        for (int64 i = 0; i < 100_000; i++)
+        {
+            if (text == same)
+            {
+                found++
+            }
+        }
+        return found
+    }
+
+    static const int64 total (const int64[] values)
+    {
+        int64 sum = 0
+        for (int64 i = 0; i < 100; i++)
+        {
+            for (const int64 value in values)
+            {
+                sum = int64.wrappingAdd (sum, value)
+            }
+        }
+        return sum
+    }
+
+    static void assigned (const String part)
+    {
+        tasks
+        {
+            const String text = String.concat (part, " and a text that is long enough")
+            const Task<int64> task = start Main.count (text, same: "a and a text that is long enough")
+            String other = text
+            other = String.concat (part, "!")
+            print (other)
+            print (task.get ())
+        }
+    }
+
+    static void inObject (const String part)
+    {
+        tasks
+        {
+            const String text = String.concat (part, " and a text that is long enough")
+            const Task<int64> task = start Main.count (text, same: "a and a text that is long enough")
+            Item item = Item (name: text)
+            item.name = String.concat (part, "?")
+            print (item.name)
+            print (task.get ())
+        }
+    }
+
+    static void inArray (const String part)
+    {
+        String[] names = []
+        tasks
+        {
+            const String text = String.concat (part, " and a text that is long enough")
+            start Main.ignore (text)
+            String[] inside = [text]
+            inside[0] = String.concat (part, "#")
+            print (inside[0])
+            names.append ("end")
+        }
+        print (names.length)
+    }
+
+    static const String returned (const String part)
+    {
+        tasks
+        {
+            const String text = String.concat (part, " and a text that is long enough")
+            start Main.ignore (text)
+            return promote (text)
+        }
+    }
+
+    static int64[] returnedArray ()
+    {
+        tasks
+        {
+            const int64[] values = array (1000, 1)
+            start Main.ignoreAll (values)
+            return promote (values)
+        }
+    }
+
+    static void ignore (const String text)
+    {
+        check (Main.count (text, same: text) == 100_000)
+    }
+
+    static void ignoreAll (const int64[] values)
+    {
+        check (Main.total (values) == 100_000)
+    }
+
+    static void main ()
+    {
+        Main.assigned ("a")
+        Main.inObject ("a")
+        Main.inArray ("a")
+        print (Main.returned ("a"))
+        print (Main.returnedArray ().length)
+    }
+}

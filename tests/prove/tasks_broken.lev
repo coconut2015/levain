@@ -1,0 +1,54 @@
+import system:ContractError
+
+// a task that ends with an error can leave an object broken for the one who has lent it
+class Pair
+{
+    int64 low
+    int64 high
+
+    invariant this.low <= this.high
+
+    void set (const int64 low, const int64 high)
+    {
+        this.low = low
+        this.high = high
+    }
+
+    const int64 size () const
+    {
+        return this.high - this.low
+    }
+}
+
+class Main
+{
+    static void broken (const int64 value)
+        never errors
+    {
+        try
+        {
+            Pair pair = Pair (low: 1, high: 2)
+            try
+            {
+                tasks
+                {
+                    start pair.set (low: value, high: 3)
+                }
+            }
+            finally
+            {
+                print (pair.high)
+                const int64 size = pair.size ()
+                print (size)
+            }
+        }
+        catch (const ContractError)
+        {
+        }
+    }
+
+    static void main ()
+    {
+        Main.broken (2)
+    }
+}

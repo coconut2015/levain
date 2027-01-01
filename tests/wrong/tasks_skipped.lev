@@ -1,0 +1,357 @@
+import system:Exception
+import system:Task
+
+// each way through the code that leaves out a 'get ()' leaves the task running
+class Item
+{
+    int64 value
+}
+
+class SkippedException : Exception
+{
+}
+
+class Main
+{
+    static void change (Item item)
+    {
+        item.value = 1
+    }
+
+    static void withBreak (const bool isShort)
+    {
+        Item item = Item (value: 0)
+        tasks
+        {
+            for (int64 i = 0; i < 3; i++)
+            {
+                print (item.value)
+                for (int64 k = 0; k < 3; k++)
+                {
+                    const Task<void> task = start Main.change (&item)
+                    if (isShort)
+                    {
+                        break
+                    }
+                    task.get ()
+                }
+            }
+        }
+    }
+
+    static void withContinue (const bool isShort)
+    {
+        Item item = Item (value: 0)
+        tasks
+        {
+            for (int64 i = 0; i < 3; i++)
+            {
+                for (int64 k = 0; k < 3; k++)
+                {
+                    print (item.value)
+                    const Task<void> task = start Main.change (&item)
+                    if (isShort)
+                    {
+                        continue
+                    }
+                    task.get ()
+                }
+            }
+        }
+    }
+
+    static void withSwitch (const int64 number)
+    {
+        Item item = Item (value: 0)
+        tasks
+        {
+            const Task<void> task = start Main.change (&item)
+            switch (number)
+            {
+                case 1:
+                    task.get ()
+                    break
+                default:
+                    break
+            }
+            print (item.value)
+        }
+    }
+
+    static void withSwitchInLoop (const int64 number)
+    {
+        Item item = Item (value: 0)
+        tasks
+        {
+            for (int64 i = 0; i < 3; i++)
+            {
+                print (item.value)
+                switch (number)
+                {
+                    default:
+                        const Task<void> task = start Main.change (&item)
+                        if (i == 1)
+                        {
+                            break
+                        }
+                        task.get ()
+                }
+            }
+        }
+    }
+
+    static void conditional (const bool isShort)
+    {
+        Item item = Item (value: 0)
+        tasks
+        {
+            const Task<bool> task = start Main.isDone (&item)
+            if (isShort and task.get ())
+            {
+                print (1)
+            }
+            print (item.value)
+        }
+    }
+
+    static void fallsThrough (const int64 number)
+    {
+        Item item = Item (value: 0)
+        tasks
+        {
+            const Task<void> task = start Main.change (&item)
+            switch (number)
+            {
+                case 1:
+                    task.get ()
+                default:
+                    print (item.value)
+            }
+        }
+    }
+
+    static void twiceInSwitch (const int64 number)
+    {
+        const Item item = Item (value: 0)
+        tasks
+        {
+            const Task<int64> task = start Main.read (item)
+            switch (number)
+            {
+                case 1:
+                    print (task.get ())
+                default:
+                    print (task.get ())
+            }
+        }
+    }
+
+    static const int64 read (const Item item)
+    {
+        return item.value
+    }
+
+    static void apartInLoop (const int64 number)
+    {
+        Item item = Item (value: 0)
+        tasks
+        {
+            for (int64 i = 0; i < 3; i++)
+            {
+                if (i == number)
+                {
+                    start Main.change (&item)
+                }
+                else
+                {
+                    print (item.value)
+                }
+            }
+        }
+    }
+
+    static void oneWay (const int64 number)
+    {
+        Item item = Item (value: 0)
+        tasks
+        {
+            const Task<void> task = start Main.change (&item)
+            if (number == 0)
+            {
+                task.get ()
+            }
+            else if (number == 1)
+            {
+                return
+            }
+            print (item.value)
+        }
+    }
+
+    static void breaksInBoth (const int64 number)
+    {
+        Item item = Item (value: 0)
+        tasks
+        {
+            const Task<void> other = start Main.change (&item)
+            for (int64 i = 0; i < 2; i++)
+            {
+                if (i == number)
+                {
+                    break
+                }
+                else
+                {
+                    other.get ()
+                    break
+                }
+            }
+            print (item.value)
+        }
+    }
+
+    static void afterReturn (const int64 number)
+    {
+        const Item item = Item (value: 0)
+        tasks
+        {
+            const Task<int64> task = start Main.read (item)
+            try
+            {
+                if (number == 0)
+                {
+                    print (task.get ())
+                    return
+                }
+            }
+            finally
+            {
+                print (task.get ())
+            }
+        }
+    }
+
+    static void caughtInRound ()
+    {
+        Item item = Item (value: 0)
+        tasks
+        {
+            for (int64 i = 0; i < 2; i++)
+            {
+                print (item.value)
+                try
+                {
+                    const Task<void> task = start Main.change (&item)
+                    Main.fail (i)
+                    task.get ()
+                }
+                catch (const SkippedException)
+                {
+                    print ("skipped")
+                }
+            }
+        }
+    }
+
+    static void fail (const int64 number)
+    {
+        if (number == 0)
+        {
+            throw SkippedException ("skipped")
+        }
+    }
+
+    static void nextOuterRound (const int64 number)
+    {
+        Item item = Item (value: 0)
+        tasks
+        {
+            for (int64 i = 0; i < 2; i++)
+            {
+                print (item.value)
+                for (int64 j = 0; j < 2; j++)
+                {
+                    const Task<void> task = start Main.change (&item)
+                    if (number == j)
+                    {
+                        break
+                    }
+                    task.get ()
+                }
+            }
+        }
+    }
+
+    static const int64 beforeFinally (const bool isShort)
+    {
+        const Item item = Item (value: 0)
+        tasks
+        {
+            const Task<int64> task = start Main.read (item)
+            try
+            {
+                tasks
+                {
+                    if (isShort)
+                    {
+                        print (task.get ())
+                        return 1
+                    }
+                }
+            }
+            finally
+            {
+                print (task.get ())
+            }
+        }
+        return 2
+    }
+
+    static const int64 beforeReturn (const int64 number)
+    {
+        const Item item = Item (value: 0)
+        tasks
+        {
+            const Task<int64> task = start Main.read (item)
+            for (int64 i = 0; i < 2; i++)
+            {
+                if (number > 0)
+                {
+                    print (task.get ())
+                    if (number > 1)
+                    {
+                        break
+                    }
+                    return 1
+                }
+                break
+            }
+            return task.get ()
+        }
+    }
+
+    static const bool isDone (Item item)
+    {
+        item.value = 1
+        return true
+    }
+
+    static void main ()
+    {
+        Main.withBreak (true)
+        Main.withContinue (true)
+        Main.withSwitch (2)
+        Main.withSwitchInLoop (2)
+        Main.conditional (false)
+        Main.fallsThrough (2)
+        Main.apartInLoop (2)
+        Main.oneWay (2)
+        Main.breaksInBoth (0)
+        Main.afterReturn (0)
+        print (Main.beforeFinally (true))
+        Main.caughtInRound ()
+        Main.nextOuterRound (0)
+        print (Main.beforeReturn (2))
+        Main.twiceInSwitch (1)
+    }
+}

@@ -1,0 +1,14 @@
+/// A call that runs at the same time as the rest. 'start' in a 'tasks' block makes one:
+///
+///     tasks
+///     {
+///         const Task<int64> left = start Main.sum (firstHalf)
+///         const Task<int64> right = start Main.sum (secondHalf)
+///         print (left.get () + right.get ())
+///     }
+///
+/// In the '<...>' is what the function returns, which can be 'void'. 'get ()' waits for the end of the task and
+/// gives the result. Each task has at most one, and the block waits for all others.
+public class Task
+{
+}

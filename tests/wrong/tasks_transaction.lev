@@ -1,0 +1,33 @@
+
+// a task in a transaction changes nothing from outside either
+class Item
+{
+    int64 value
+}
+
+class Main
+{
+    static void change (Item item)
+    {
+        item.value = 1
+    }
+
+    static void main ()
+    {
+        Item item = Item (value: 0)
+        const int64 done
+        transaction (t)
+        {
+            const int64 one = 1
+            tasks
+            {
+                start Main.change (&item)
+            }
+        }
+        complete
+        {
+            done = one
+        }
+        print (item.value)
+    }
+}

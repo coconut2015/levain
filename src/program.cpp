@@ -540,6 +540,14 @@ namespace levain
     }
 
     const Type*
+    Program::getTask (const Type* result)
+    {
+        Type type{TypeKind::Task, std::string (TASK_NAME) + "<" + result->name + ">"};
+        type.element = result;
+        return getType (type);
+    }
+
+    const Type*
     Program::getRange (const Type* element)
     {
         Type type{TypeKind::Range, "range of " + element->name};
@@ -1168,6 +1176,35 @@ namespace levain
     {
         std::set<const Symbol*> seen;
         return isA (symbol, base, seen);
+    }
+
+    bool
+    isTasks (const Node* statement)
+    {
+        const Node* last = statement->lastChild;
+        const Node* first = statement->kind == NodeKind::Try && last->kind == NodeKind::Finally
+                                ? last->firstChild->firstChild
+                                : nullptr;
+        return first != nullptr && first->kind == NodeKind::Join && first->next == nullptr;
+    }
+
+    std::vector<const Node*>
+    findStarts (const Node* code)
+    {
+        std::vector<const Node*> starts;
+        for (const Node* child = code->firstChild; child != nullptr; child = child->next)
+        {
+            if (child->kind == NodeKind::Start)
+            {
+                starts.push_back (child);
+            }
+            else if (!isTasks (child))
+            {
+                std::vector<const Node*> more = findStarts (child);
+                starts.insert (starts.end (), more.begin (), more.end ());
+            }
+        }
+        return starts;
     }
 
     bool

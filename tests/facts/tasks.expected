@@ -1,0 +1,16 @@
+Main.set
+    changes item.value
+Main.one
+    changes nothing
+    prints
+Main.changes
+    changes item.value
+    allocates memory
+Main.prints
+    changes nothing
+    allocates memory
+    prints
+Main.main
+    changes nothing
+    allocates memory
+    prints

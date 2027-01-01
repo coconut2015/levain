@@ -1,0 +1,8 @@
+tasks.lev:31: error: this does not hold: check (Main.both (4) == 5)
+    left:  4
+    right: 5
+FAILED MainTest.addsHalves: it ended with an error
+tasks.lev: 0 of 1 tests passed
+LEVAIN_TRACE=errors shows the calls that led to each error
+tasks.lev:10: no test comes by here (proved: it never errors)
+the tests reach 7 of 8 statements, 1 of 2 branches and 2 of 2 functions

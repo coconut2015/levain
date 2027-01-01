@@ -1472,6 +1472,12 @@ namespace levain
                 switch (node->kind)
                 {
                     case NodeKind::Let:
+                        if (node->lastChild->kind == NodeKind::Start)
+                        {
+                            start (node->lastChild, node->symbol);
+                            finishStatement (node, before);
+                            break;
+                        }
                         m_state.values[node->symbol] =
                             evaluateOrUnknown (node->lastChild, node->symbol->type,
                                                node->symbol->name);
@@ -1547,6 +1553,84 @@ namespace levain
                         break;
                     default:
                         break;
+                }
+            }
+
+            /**
+             * What each task with a name ensures, which is only true after its end. The arguments
+             * and the result are the same as those of a call at the start, since nobody else can
+             * see or change them until then.
+             */
+            std::map<const Symbol*, std::vector<std::string>> m_ensured;
+            bool m_isStarting = false; // in the call of a task
+
+            void
+            start (const Node* node, const Symbol* task)
+            {
+                m_ensured[task].clear ();
+                std::string result = evaluateOrGiveUp (node);
+                const Type* type = node->type->element;
+                if (result.empty ())
+                {
+                    forget (node);
+                    result = type->is (TypeKind::Nothing) ? "true" : makeUnknown (task->name, type);
+                }
+                else
+                {
+                    m_ensured[task] = std::move (m_laterFacts);
+                }
+                m_laterFacts.clear ();
+                m_state.values[task] =
+                    type->is (TypeKind::Nothing) ? result : nameTerm (result, type);
+            }
+
+            std::vector<std::string> m_laterFacts; // of the task that was started last
+
+            std::string
+            evaluateStart (const Node* node)
+            {
+                const Node* call = node->firstChild;
+                std::vector<std::string> arguments;
+                const Node* child = call->firstChild->next;
+                for (const Symbol* parameter : call->symbol->parameters)
+                {
+                    arguments.push_back (evaluate (valueOf (child), parameter->type));
+                    child = child->next;
+                }
+                m_laterFacts.clear ();
+                m_isStarting = true;
+                try
+                {
+                    std::string result = evaluateFunction (call, arguments);
+                    m_isStarting = false;
+                    return result;
+                }
+                catch (const Opaque&)
+                {
+                    m_isStarting = false;
+                    throw;
+                }
+            }
+
+            std::string
+            evaluateGet (const Node* node)
+            {
+                for (const std::string& fact : m_ensured[node->symbol])
+                {
+                    addFact (fact);
+                }
+                return m_state.values.at (node->symbol);
+            }
+
+            /** Moves the facts from a position on to those that a task ensures. */
+            void
+            keepForLater (bool isStarting, std::size_t first)
+            {
+                if (isStarting)
+                {
+                    auto begin = m_state.facts.begin () + std::ptrdiff_t (first);
+                    m_laterFacts.insert (m_laterFacts.end (), begin, m_state.facts.end ());
+                    m_state.facts.erase (begin, m_state.facts.end ());
                 }
             }
 
@@ -2417,6 +2501,10 @@ namespace levain
                     case NodeKind::ForAll:
                     case NodeKind::Exists:
                         return evaluateQuantifier (node);
+                    case NodeKind::Start:
+                        return evaluateStart (node);
+                    case NodeKind::Get:
+                        return evaluateGet (node);
                     case NodeKind::Argument:
                         return evaluate (node->firstChild);
                     case NodeKind::Call:
@@ -2920,6 +3008,7 @@ namespace levain
             evaluateFunction (const Node* node, const std::vector<std::string>& arguments)
             {
                 const Symbol* function = node->symbol;
+                const bool isStarting = std::exchange (m_isStarting, false);
                 checkSeparateElements (node);
 
                 // what the contract of the function means here
@@ -2931,7 +3020,9 @@ namespace levain
                 bindReplaced (function, inside);
                 if (!m_isQuiet)
                 {
+                    const std::size_t count = m_state.facts.size ();
                     checkRequires (node, inside);
+                    keepForLater (isStarting, count); // if it fails, the task ends, and not this
                     if (!m_isBound && m_function != nullptr && canThrow (node))
                     {
                         followCall (node, inside);
@@ -2961,8 +3052,10 @@ namespace levain
                 forgetSingletons (function, function->facts.changes);
                 if (!m_isQuiet && !m_isBound)
                 {
+                    const std::size_t count = m_state.facts.size ();
                     assumeEnsures (function, before, inside, result);
                     assumeKept (function, inside);
+                    keepForLater (isStarting, count);
                 }
                 // what it ensures is only true until the caller changes the result
                 child = node->firstChild->next;
@@ -4463,21 +4556,118 @@ namespace levain
              * The first check in a piece of code, or in what it calls, that is not proved. Only the
              * ones that make an error of these kinds count.
              */
-            std::string
-            findError (const Node* node, unsigned kinds)
+            /**
+             * Whether a 'get ()' certainly gets the result or the error of a task. Nothing can keep
+             * the program from it, not even too little memory.
+             */
+            bool
+            isTaken (const Node* statement, const Symbol* task)
             {
-                if (isCheck (node) && (getKind (node) & kinds) != 0 && !node->isProved &&
-                    m_checks.count (node) + m_unclear.count (node) > 0)
+                while (statement != nullptr)
                 {
-                    return m_program.getPlace (node) + ", " + describe (node);
+                    if (statement->kind == NodeKind::Try && !isTasks (statement))
+                    {
+                        statement = statement->firstChild->firstChild;
+                        continue;
+                    }
+                    if (statement->kind == NodeKind::If)
+                    {
+                        const Node* condition = statement->firstChild;
+                        return takesFirst (condition, task) ||
+                               (!canStop (condition) && isTakenInBoth (statement, task));
+                    }
+                    if (statement->kind != NodeKind::Let && statement->kind != NodeKind::Assign &&
+                        statement->kind != NodeKind::Return &&
+                        statement->kind != NodeKind::CallStatement)
+                    {
+                        return false;
+                    }
+                    if (takesFirst (statement, task))
+                    {
+                        return true;
+                    }
+                    if (statement->kind == NodeKind::Return || canStop (statement))
+                    {
+                        return false;
+                    }
+                    statement = statement->next;
                 }
-                const bool hasContracts = (kinds & CONTRACT_ERROR) != 0;
-                auto unproved = m_unprovedInvariants.lower_bound (Required (node, nullptr));
-                if (hasContracts && unproved != m_unprovedInvariants.end () &&
-                    unproved->first == node)
+                return false;
+            }
+
+            /** Whether an exception or an error can leave some code, also one for too little
+             * memory. */
+            bool
+            canStop (const Node* code)
+            {
+                return canThrowInside (code) || findAllocation (code) != nullptr ||
+                       !findError (code, ~0u).empty ();
+            }
+
+            bool
+            isTakenInBoth (const Node* node, const Symbol* task)
+            {
+                const Node* body = node->firstChild->next;
+                const Node* otherwise = body->next;
+                return otherwise != nullptr && isTaken (body->firstChild, task) &&
+                       isTaken (otherwise->kind == NodeKind::If ? otherwise : otherwise->firstChild,
+                                task);
+            }
+
+            /** Whether some code always waits for a task before it does anything else. */
+            bool
+            takesFirst (const Node* code, const Symbol* task)
+            {
+                if (code->kind == NodeKind::Get)
                 {
-                    return m_program.getPlace (node) + ", " + describeInvariant (*unproved);
+                    return code->symbol == task;
                 }
+                if (code->kind == NodeKind::Conditional || code->lexeme.text == "and" ||
+                    code->lexeme.text == "or")
+                {
+                    return false;
+                }
+                if (code->kind == NodeKind::Start)
+                {
+                    return false; // it gets memory before its arguments
+                }
+                const Node* rest = nullptr;
+                for (const Node* child = code->firstChild; child != nullptr; child = child->next)
+                {
+                    if (child->firstChild == nullptr && child->kind != NodeKind::Get)
+                    {
+                        if (!findError (child, ~0u).empty ())
+                        {
+                            return false;
+                        }
+                    }
+                    else if (std::exchange (rest, child) != nullptr)
+                    {
+                        return false;
+                    }
+                }
+                return rest != nullptr && takesFirst (rest, task);
+            }
+
+            /** Adds the tasks whose errors never come out at the end of their block. */
+            void
+            addTaken (const Node* code, std::set<const Node*>& taken)
+            {
+                for (const Node* child = code->firstChild; child != nullptr; child = child->next)
+                {
+                    if (child->kind == NodeKind::Let && child->lastChild->kind == NodeKind::Start &&
+                        isTaken (child->next, child->symbol))
+                    {
+                        taken.insert (child->lastChild);
+                    }
+                    addTaken (child, taken);
+                }
+            }
+
+            /** The errors of a called function, without those of its arguments. */
+            std::string
+            findErrorInCalled (const Node* node, unsigned kinds)
+            {
                 if ((kinds & BROKEN_OBJECT_ERROR) != 0)
                 {
                     if (const Symbol* broken = m_broken.findNeeded (node, m_sources))
@@ -4504,10 +4694,84 @@ namespace levain
                 {
                     return error;
                 }
+                return "";
+            }
+
+            /** The error of a check that is not proved. */
+            std::string
+            findOwnError (const Node* node, unsigned kinds)
+            {
+                return isCheck (node) && (getKind (node) & kinds) != 0 && !node->isProved &&
+                               m_checks.count (node) + m_unclear.count (node) > 0
+                           ? m_program.getPlace (node) + ", " + describe (node)
+                           : "";
+            }
+
+            std::string
+            findError (const Node* node, unsigned kinds)
+            {
+                if (node->kind == NodeKind::Start)
+                {
+                    // here the arguments can fail, and that they are apart; for the rest, see below
+                    const Node* argument = node->firstChild->firstChild->next;
+                    for (; argument != nullptr; argument = argument->next)
+                    {
+                        std::string found = findError (argument, kinds);
+                        if (!found.empty ())
+                        {
+                            return found;
+                        }
+                    }
+                    return findOwnError (node->firstChild, kinds);
+                }
+                std::string own = findOwnError (node, kinds);
+                if (!own.empty ())
+                {
+                    return own;
+                }
+                const bool hasContracts = (kinds & CONTRACT_ERROR) != 0;
+                auto unproved = m_unprovedInvariants.lower_bound (Required (node, nullptr));
+                if (hasContracts && unproved != m_unprovedInvariants.end () &&
+                    unproved->first == node)
+                {
+                    return m_program.getPlace (node) + ", " + describeInvariant (*unproved);
+                }
+                std::string inCalled = findErrorInCalled (node, kinds);
+                if (!inCalled.empty ())
+                {
+                    return inCalled;
+                }
                 if (node->kind == NodeKind::Name && node->symbol != nullptr &&
                     node->symbol->kind == SymbolKind::Constant && node->symbol->number.empty ())
                 {
                     std::string found = findError (node->symbol->node, kinds);
+                    if (!found.empty ())
+                    {
+                        return found;
+                    }
+                }
+                // the error of a task comes out where it is waited for
+                std::vector<const Node*> starts;
+                if (node->kind == NodeKind::Get)
+                {
+                    starts.push_back (node->symbol->node->lastChild);
+                }
+                else if (isTasks (node))
+                {
+                    starts = findStarts (node);
+                }
+                std::set<const Node*> taken;
+                if (!starts.empty () && node->kind != NodeKind::Get)
+                {
+                    addTaken (node, taken);
+                }
+                for (const Node* start : starts)
+                {
+                    if (taken.count (start) != 0)
+                    {
+                        continue; // its error is one of its 'get ()', which is in the block
+                    }
+                    std::string found = findErrorInCalled (start->firstChild, kinds);
                     if (!found.empty ())
                     {
                         return found;

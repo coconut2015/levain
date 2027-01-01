@@ -1,0 +1,15 @@
+tasks_shared.lev:60:18: error: 'item.value' cannot change here, since the task 'first' uses it until its end
+tasks_shared.lev:64:13: error: 'values' cannot change here, since the task 'second' uses it until its end
+tasks_shared.lev:67:13: error: 'text' cannot change here, since the task 'third' uses it until its end
+tasks_shared.lev:80:20: error: 'item.value' cannot be used here, since the task 'first' can change it until its end
+tasks_shared.lev:89:20: error: 'item.value' cannot be used here, since the task 'second' can change it until its end
+tasks_shared.lev:101:37: error: 'item' cannot be used here, since a task without a name can change it until its end
+tasks_shared.lev:101:28: error: 'item.value' cannot be used here, since a task without a name can change it until its end
+tasks_shared.lev:108:24: error: 'item.value' cannot be used here, since a task without a name can change it until its end
+tasks_shared.lev:109:37: error: 'item' cannot be used here, since a task without a name can change it until its end
+tasks_shared.lev:109:28: error: 'item.value' cannot be used here, since a task without a name can change it until its end
+tasks_shared.lev:122:61: error: 'item' cannot be used here, since the task 'task' can change it until its end
+tasks_shared.lev:122:52: error: 'item.value' cannot be used here, since the task 'task' can change it until its end
+tasks_shared.lev:143:31: error: each task has one 'get ()', and the next round of this loop would need another one for 'second'
+tasks_shared.lev:139:26: error: 'first.get ()' is above already, and each task has only one; give the result a name
+tasks_shared.lev:169:18: error: 'file.isDone' cannot change here, since the task 'isClosed' uses it until its end

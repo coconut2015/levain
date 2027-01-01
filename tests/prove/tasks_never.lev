@@ -1,0 +1,37 @@
+import system:CheckError
+import system:Task
+
+// a 'catch' around the start does not catch what goes wrong in the task
+class Main
+{
+    /// If 'value' is not positive, this ends with an error.
+    static const int64 positive (const int64 value)
+        ensures value > 0
+        ensures result == value
+    {
+        check (value > 0)
+        return value
+    }
+
+    /// The error comes out at the end of the block, and not where the task starts.
+    static void late (const int64 value)
+        never errors
+    {
+        tasks
+        {
+            try
+            {
+                const Task<int64> first = start Main.positive (value)
+            }
+            catch (const CheckError)
+            {
+                print ("no")
+            }
+        }
+    }
+
+    static void main ()
+    {
+        Main.late (1)
+    }
+}

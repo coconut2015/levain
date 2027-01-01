@@ -1,0 +1,35 @@
+caught this does not hold: check (value == 0)
+    left:  100
+    right: 0
+caught outside this does not hold: check (value == 0)
+    left:  200
+    right: 0
+caught in the task
+tasks_nested.lev:10: error: this does not hold: check (value == 0)
+    left:  300
+    right: 0
+tasks_nested.lev:10: error: this does not hold: check (value == 0)
+    left:  22
+    right: 0
+tasks_nested.lev:10: error: this does not hold: check (value == 0)
+    left:  21
+    right: 0
+tasks_nested.lev:10: error: this does not hold: check (value == 0)
+    left:  20
+    right: 0
+tasks_nested.lev:10: error: this does not hold: check (value == 0)
+    left:  30
+    right: 0
+tasks_nested.lev:10: error: this does not hold: check (value == 0)
+    left:  31
+    right: 0
+tasks_nested.lev:10: error: this does not hold: check (value == 0)
+    left:  12
+    right: 0
+tasks_nested.lev:10: error: this does not hold: check (value == 0)
+    left:  11
+    right: 0
+tasks_nested.lev:10: error: this does not hold: check (value == 0)
+    left:  10
+    right: 0
+exit code 1

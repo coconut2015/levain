@@ -1,0 +1,71 @@
+import system:Task
+
+// a 'get ()' comes before all that is to its right, also when C++ could take another order
+class Item
+{
+    int64 value
+}
+
+class Pair
+{
+    const int64 left
+    const int64 right
+}
+
+class Main
+{
+    static const int64 set (Item item, const int64 value)
+    {
+        int64 total = 0
+        for (int64 i = 0; i < 300000; i++)
+        {
+            total = int64.wrappingAdd (total, i % 3)
+        }
+        item.value = value + total % 2 * 0
+        return 1
+    }
+
+    static const int64 difference (const int64 left, const int64 right)
+    {
+        return right - left
+    }
+
+    static void main ()
+    {
+        Item item = Item (value: 0)
+        const int64[] values = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+        tasks
+        {
+            const Task<int64> a = start Main.set (&item, value: 1)
+            print (a.get () + item.value)
+            const Task<int64> b = start Main.set (&item, value: 2)
+            print (b.get () < item.value)
+            const Task<int64> c = start Main.set (&item, value: 3)
+            print (Main.difference (left: c.get (), right: item.value))
+            const Task<int64> d = start Main.set (&item, value: 4)
+            const Pair pair = Pair (left: d.get (), right: item.value)
+            print (pair.left, pair.right)
+            const Task<int64> e = start Main.set (&item, value: 5)
+            const int64[] both = [e.get (), item.value]
+            print (both[0], both[1])
+            const Task<int64> f = start Main.set (&item, value: 6)
+            print (f.get (), item.value)
+            const Task<int64> g = start Main.set (&item, value: 7)
+            print (values[g.get () + item.value])
+            const Task<int64> h = start Main.set (&item, value: 8)
+            print (h.get () == 1 and item.value == 8)
+            const Task<int64> i = start Main.set (&item, value: 9)
+            print (i.get () == 1 ? item.value : 0)
+            const Task<int64> j = start Main.set (&item, value: 2)
+            const int64[] part = values.slice (from: j.get (), to: item.value)
+            print (part.length)
+            const Task<int64> k = start Main.set (&item, value: 11)
+            print (int64.wrappingAdd (k.get (), item.value))
+            const Task<int64> l = start Main.set (&item, value: 12)
+            const int64[] filled = array (l.get (), item.value)
+            print (filled[0])
+            const Task<int64> m = start Main.set (&item, value: 13)
+            check (m.get () != item.value)
+        }
+    }
+}

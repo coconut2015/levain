@@ -1,0 +1,282 @@
+import system:Error
+import system:Exception
+import system:Task
+
+// what is declared in the block itself is there until all of its tasks have ended
+class SmallException : Exception
+{
+}
+
+class Item
+{
+    int64 value
+    int64[] numbers
+}
+
+class Main
+{
+    static const int64 slowSum (const int64[] values)
+    {
+        int64 total = 0
+        for (int64 i = 0; i < 20000; i++)
+        {
+            for (const int64 value in values)
+            {
+                total = int64.wrappingAdd (total, value)
+            }
+        }
+        return total
+    }
+
+    static void sum (const int64[] values)
+    {
+        const int64 total = Main.slowSum (values)
+        check (total == 20000 * 10)
+    }
+
+    static void change (Item item)
+        requires item.numbers.length > 0
+    {
+        item.value = Main.slowSum (item.numbers)
+        item.numbers[0] = 5
+    }
+
+    static const int64 changed (Item item)
+    {
+        item.value = 7
+        return 1
+    }
+
+    static const int64 leaves (const int64 way)
+    {
+        tasks
+        {
+            const int64[] values = [1, 2, 3, 4]
+            Item item = Item (value: 0, numbers: [1, 2, 3])
+            start Main.sum (values)
+            start Main.sum (values.slice (from: 0, to: 4))
+            start Main.change (&item)
+            if (way == 1)
+            {
+                return 1
+            }
+            if (way == 2)
+            {
+                throw SmallException ("way 2")
+            }
+            const String text = String.concat ("way ", "3")
+            const Task<int64> length = start Main.length (text)
+        }
+        return 0
+    }
+
+    static const int64 length (const String text)
+    {
+        return text.byteLength
+    }
+
+    static void nested (const bool isRight)
+    {
+        Item item = Item (value: 0, numbers: [1])
+        tasks
+        {
+            if (isRight)
+            {
+                tasks
+                {
+                    start Main.change (&item)
+                }
+            }
+            print (item.value)
+            const Task<int64> one = start Main.changed (&item)
+            const int64 two = 1 + one.get ()
+            print (two, item.value)
+        }
+    }
+
+    static void inBranches (const bool isLeft)
+    {
+        Item item = Item (value: 3, numbers: [1])
+        tasks
+        {
+            if (isLeft)
+            {
+                start Main.change (&item)
+            }
+            else
+            {
+                item.value = 4
+                print (item.value)
+            }
+        }
+        const Item other = Item (value: 5, numbers: [])
+        tasks
+        {
+            const Task<int64> task = start Main.read (other)
+            const int64 value = isLeft ? task.get () : task.get () + 1
+            print (value)
+        }
+    }
+
+    static const int64 read (const Item item)
+    {
+        return item.value
+    }
+
+    static const int64 bothWays (const int64 way)
+    {
+        Item item = Item (value: 0, numbers: [1])
+        tasks
+        {
+            const Task<int64> task = start Main.changed (&item)
+            if (way == 0)
+            {
+                print (task.get ())
+            }
+            else if (way == 1)
+            {
+                return task.get () + 10
+            }
+            else
+            {
+                const int64 one = way == 2 ? task.get () : task.get () + 1
+                print (one, item.value)
+            }
+            print (item.value)
+            const Task<int64> other = start Main.read (item)
+            if (way == 2)
+            {
+                return other.get ()
+            }
+            return other.get () + 20
+        }
+    }
+
+    static int64[] numbers (const int64 count)
+    {
+        return array (count, 2)
+    }
+
+    // the array has memory of the first task, and the second one has the array
+    static void handedOn ()
+    {
+        tasks
+        {
+            const Task<int64[]> first = start Main.numbers (10)
+            const Task<int64> second = start Main.slowSum (first.get ())
+            const Task<int64[]> third = start Main.numbers (3)
+            const Task<int64> fourth = start Main.count (third.get ())
+            print (second.get (), fourth.get ())
+        }
+    }
+
+    static void manyRounds ()
+    {
+        int64 sum = 0
+        tasks
+        {
+            for (int64 i = 0; i < 2000; i++)
+            {
+                const Task<int64> length = start Main.count (array (1000, i))
+                sum = int64.wrappingAdd (sum, length.get ())
+            }
+        }
+        print (sum)
+    }
+
+    static const int64 count (const int64[] values)
+    {
+        return values.length
+    }
+
+    static void afterBlocks ()
+    {
+        Item item = Item (value: 0, numbers: [1])
+        tasks
+        {
+            const Task<int64> first = start Main.changed (&item)
+            tasks
+            {
+                const Task<int64> inner = start Main.count ([1, 2])
+                print (inner.get (), first.get ())
+            }
+            print (item.value)
+            const Task<void> second = start Main.change (&item)
+            try
+            {
+                second.get ()
+            }
+            finally
+            {
+                print ("finally")
+            }
+            print (item.value)
+        }
+    }
+
+    /// Nothing leaves a round between its start and its 'get ()', so no task meets the next one.
+    static void inRounds (const int64 count)
+    {
+        try
+        {
+            Item item = Item (value: 0, numbers: [1])
+            tasks
+            {
+                for (int64 i = 0; i < count; i++)
+                {
+                    if (i == 1)
+                    {
+                        continue
+                    }
+                    const Task<void> task = start Main.change (&item)
+                    for (int64 j = 0; j < 3; j++)
+                    {
+                        if (j == 1)
+                        {
+                            continue
+                        }
+                    }
+                    task.get ()
+                    print (i, item.value)
+                    if (i == 2)
+                    {
+                        continue
+                    }
+                    item.value = i
+                }
+            }
+            check (count < 0)
+        }
+        catch (const Error error)
+        {
+            print (error.getMessage ())
+        }
+    }
+
+    static void main ()
+    {
+        for (int64 way = 0; way < 3; way++)
+        {
+            try
+            {
+                const int64 left = Main.leaves (way)
+                print (left)
+            }
+            catch (const SmallException exception)
+            {
+                print (exception.getMessage ())
+            }
+        }
+        Main.nested (true)
+        Main.inBranches (true)
+        Main.inBranches (false)
+        Main.handedOn ()
+        Main.afterBlocks ()
+        Main.inRounds (4)
+        Main.manyRounds ()
+        for (int64 way = 0; way < 4; way++)
+        {
+            print (Main.bothWays (way))
+        }
+    }
+}

@@ -1,0 +1,24 @@
+import system:Task
+
+// a task stays in its block, so its type is nowhere else
+class Keeper
+{
+    const Task<int64> task
+    const Task<void>[] others
+}
+
+class Main
+{
+    static const Task<int64> asResult ()
+    {
+        return Task ()
+    }
+
+    static void asArgument (const Task<int64> task)
+    {
+    }
+
+    static void main ()
+    {
+    }
+}

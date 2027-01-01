@@ -1075,6 +1075,11 @@ namespace levain
             void
             checkValue (const Node* node)
             {
+                if (node->kind == NodeKind::Start)
+                {
+                    checkValue (node->firstChild);
+                    return;
+                }
                 const Symbol* called = getCalled (node);
                 int effects = called != nullptr && hasEffect (node, called);
                 effects += getChangedArray (node) != nullptr;
@@ -1157,7 +1162,9 @@ namespace levain
     {
         // a T[SIZE] is in the variable itself
         bool isInside = node->type != nullptr && isFixed (node->type);
-        bool allocates = node->kind == NodeKind::Array && node->firstChild != nullptr && !isInside;
+        bool allocates =
+            (node->kind == NodeKind::Array && node->firstChild != nullptr && !isInside) ||
+            node->kind == NodeKind::Start;
         if (isCallOf (node, SymbolKind::Builtin))
         {
             const std::string& name = node->symbol->name;
@@ -1177,6 +1184,11 @@ namespace levain
         if (getCalled (node) != nullptr)
         {
             allocates = getCalled (node)->allocates;
+        }
+        if (node->kind == NodeKind::Get)
+        {
+            // what the task runs out of comes out here
+            allocates = getCalled (node->symbol->node->lastChild->firstChild)->allocates;
         }
         if (allocates || (catchesErrors (node) && node->symbol != nullptr)) // for the message
         {

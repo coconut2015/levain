@@ -1,0 +1,13 @@
+import system:Task
+
+// only a call can be a task
+class Main
+{
+    static void main ()
+    {
+        tasks
+        {
+            start 5
+        }
+    }
+}

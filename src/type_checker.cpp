@@ -453,6 +453,7 @@ namespace levain
             stepOut (Action action)
             {
                 auto scopes = std::exchange (m_scopes, {});
+                auto group = std::exchange (m_group, nullptr);
                 auto catching = std::exchange (m_catching, 0);
                 auto firstPart = std::exchange (m_firstPart, 0);
                 auto present = std::exchange (m_present, {});
@@ -470,6 +471,7 @@ namespace levain
                 bool hasTarget = std::exchange (m_hasTarget, false);
                 action (); // it reports mistakes, and throws none
                 m_scopes = std::move (scopes);
+                m_group = group;
                 m_catching = catching;
                 m_firstPart = firstPart;
                 m_present = std::move (present);
@@ -1310,6 +1312,11 @@ namespace levain
             void
             capture (Symbol* function, const Node* lambda, Symbol* used)
             {
+                if (used->type != nullptr && used->type->is (TypeKind::Task))
+                {
+                    fail (lambda,
+                          "a task stays in its block, so a lambda cannot use '" + used->name + "'");
+                }
                 std::string_view name = m_program.keepName (used->name);
                 Node* use = makeNode (lambda, NodeKind::Name, name);
                 const Type* type =
@@ -3794,6 +3801,11 @@ namespace levain
             resolveType (Node* node)
             {
                 bool allowsInterface = std::exchange (m_allowsInterface, false);
+                if (isTaskName (node))
+                {
+                    fail (node, "a 'Task' is only the type of a variable that 'start' sets, in a "
+                                "'tasks' block");
+                }
                 if (node->kind == NodeKind::SliceType)
                 {
                     const Type* element = resolveType (node->firstChild);
@@ -4715,6 +4727,7 @@ namespace levain
                 symbol->isMutable = isMutable;
                 symbol->depth = m_context;
                 symbol->region = isMutable ? m_context : region;
+                m_blockOf[symbol] = m_blocks.back ();
                 node->symbol = symbol;
                 addToScope (symbol);
                 return symbol;
@@ -4831,6 +4844,17 @@ namespace levain
                     case NodeKind::CallStatement:
                     {
                         Node* value = node->firstChild;
+                        if (value->kind == NodeKind::Start)
+                        {
+                            checkStart (value);
+                            if (value->type->element != m_nothing)
+                            {
+                                fail (value, "nobody gets the result of this task, of type " +
+                                                 value->type->element->name +
+                                                 "; give the task a name");
+                            }
+                            return false;
+                        }
                         const Type* type = infer (value, nullptr);
                         if (type != m_nothing && !takesOut (value))
                         {
@@ -4883,6 +4907,8 @@ namespace levain
                     case NodeKind::Transaction:
                         checkTransaction (node);
                         return false;
+                    case NodeKind::Tasks:
+                        return checkTasks (node);
                     case NodeKind::Try:
                         return checkTry (node);
                     case NodeKind::Block:
@@ -4981,7 +5007,15 @@ namespace levain
                 object->type = symbol->type;
                 Node* close = isLater (symbol) ? makeCloseIfOwned (variable, symbol)
                                                : makeClose (variable, object);
-                Node* closing = makeClosing (variable, rest, {close});
+                std::vector<Node*> calls{close};
+                if (m_group != nullptr && m_group->block == m_blocks.back ())
+                {
+                    // a task can still use it
+                    Node* join = makeNode (variable, NodeKind::Join, "");
+                    join->isAdded = true;
+                    calls.insert (calls.begin (), join);
+                }
+                Node* closing = makeClosing (variable, rest, calls);
                 closing->symbol = symbol;
                 addChild (block, closing);
 
@@ -5318,6 +5352,11 @@ namespace levain
                     return;
                 }
                 Node* child = node->firstChild->next;
+                if (child->kind == NodeKind::Start || isTaskName (node->firstChild))
+                {
+                    checkTask (node);
+                    return;
+                }
                 bool isMutable = !node->isConst;
                 const Type* type = nullptr;
                 bool isOwner = false;
@@ -6146,6 +6185,7 @@ namespace levain
                 m_loops.push_back (Loop{isName ? values->symbol : nullptr, changes,
                                         changes.size () == 1 ? getFirstField (values) : nullptr});
                 m_scopes.emplace_back ();
+                m_blocks.push_back (++m_blockCount); // its variable is gone after each round
                 // the next element may not exist
                 checkInvariants (invariants);
                 attempt (
@@ -6166,6 +6206,7 @@ namespace levain
                 --m_loopDepth;
                 --m_rounds;
                 m_atBreak = atBreak;
+                m_blocks.pop_back ();
                 m_scopes.pop_back ();
                 m_loops.pop_back ();
             }
@@ -6334,6 +6375,7 @@ namespace levain
                 Node* body = invariants->next;
                 checkAnnotations (node, node->firstChild);
                 m_scopes.emplace_back ();
+                m_blocks.push_back (++m_blockCount); // its variable is gone after each round
                 attempt (
                     [&]
                     {
@@ -6356,6 +6398,7 @@ namespace levain
                         checkAssign (step);
                         m_present = present;
                     });
+                m_blocks.pop_back ();
                 m_scopes.pop_back ();
             }
 
@@ -7015,6 +7058,281 @@ namespace levain
                 m_completed[transaction] = std::move (completed);
             }
 
+            ////////////////////////////////////////////////////////////////////
+            // Tasks
+            ////////////////////////////////////////////////////////////////////
+
+            /** A 'tasks' block. */
+            struct Group
+            {
+                int context;        // the one of the block
+                int block;          // its number
+                std::size_t scopes; // how many are around it
+            };
+
+            /** What is known about a task that has a name. */
+            struct Started
+            {
+                Group group;
+                bool canChange; // something that it was given
+            };
+
+            const Group* m_group = nullptr;         // the innermost block around a statement
+            std::map<const Symbol*, int> m_blockOf; // where each variable is declared
+            std::map<const Symbol*, Started> m_started;
+
+            bool
+            isTaskName (const Node* node)
+            {
+                const Symbol* found = node->kind == NodeKind::TypeName && node->bound == nullptr &&
+                                              node->lexeme.text == TASK_NAME
+                                          ? findClass (node, TASK_NAME)
+                                          : nullptr;
+                return found != nullptr &&
+                       found->name == std::string (SYSTEM_MODULE) + ":" + TASK_NAME;
+            }
+
+            /** The result that a type such as 'Task<int64>' names. */
+            const Type*
+            resolveTask (Node* node)
+            {
+                if (!isTaskName (node))
+                {
+                    fail (node, "what 'start' gives is a 'Task' from the module 'system', as in "
+                                "'const Task<int64> sum = start Main.sum (values)'");
+                }
+                Node* result = node->firstChild;
+                if (result == nullptr || result->next != nullptr || !isTypeNode (result))
+                {
+                    fail (node, "write what the function returns, as in 'Task<int64>' or "
+                                "'Task<void>'");
+                }
+                bool isVoid = result->lexeme.text == "void" && result->kind == NodeKind::TypeName;
+                return m_program.getTask (isVoid ? m_nothing : resolveType (result));
+            }
+
+            /** The variable for a task. */
+            void
+            checkTask (Node* node)
+            {
+                Node* start = node->lastChild;
+                try
+                {
+                    const Type* type = resolveTask (node->firstChild);
+                    if (start->kind != NodeKind::Start)
+                    {
+                        fail (start, "only 'start' makes a task, as in 'start Main.sum (values)'");
+                    }
+                    checkStart (start);
+                    if (start->type != type)
+                    {
+                        fail (start,
+                              "expected " + type->name + ", but this is " + start->type->name);
+                    }
+                    if (!node->isConst)
+                    {
+                        fail (node, "nobody can change a 'Task', so write 'const'");
+                    }
+                }
+                catch (const Mistake&)
+                {
+                    addVariable (node, nullptr, !node->isConst, 0);
+                    throw;
+                }
+                Symbol* symbol = addVariable (node, start->type, false, STATIC_REGION);
+                m_started[symbol] = Started{*m_group, canChangeArgument (start->firstChild)};
+            }
+
+            /** Whether a function gets something of the caller that it can change. */
+            static bool
+            canChangeArgument (const Node* call)
+            {
+                const Node* child = call->firstChild->next;
+                for (const Symbol* parameter : call->symbol->parameters)
+                {
+                    if (parameter->isMutable && getRoot (valueOf (child)) != nullptr)
+                    {
+                        return true;
+                    }
+                    child = child->next;
+                }
+                return false;
+            }
+
+            /**
+             * A call that runs at the same time. What it refers to has to be there until the end of
+             * the block, and its result goes to whoever has started it.
+             */
+            void
+            checkStart (Node* node)
+            {
+                Node* call = node->firstChild;
+                if (m_group == nullptr)
+                {
+                    fail (node, "a task needs a 'tasks' block around it, which waits for its end");
+                }
+                if (m_context != m_group->context)
+                {
+                    fail (node, "a task can run for longer than the memory of the '@context' or "
+                                "'transaction' block around it, so start it outside of that");
+                }
+                const Type* type = infer (call, nullptr);
+                if (call->kind != NodeKind::Call || call->symbol->kind != SymbolKind::Function)
+                {
+                    fail (node, "only a call of a function of a class can be a task");
+                }
+                const std::string& name = call->symbol->name;
+                if (call->symbol->isReference || holdsReferences (type))
+                {
+                    fail (node, "the result of '" + name +
+                                    "' refers to something else, so it cannot be that of a task");
+                }
+                if (isCloseable (type))
+                {
+                    fail (node, "'" + name +
+                                    "' returns something that has to be closed, and nobody "
+                                    "would do that if its task is stopped");
+                }
+                const Node* child = call->firstChild->next;
+                for (const Symbol* parameter : call->symbol->parameters)
+                {
+                    checkGiven (valueOf (child), parameter);
+                    child = child->next;
+                }
+                lend (call);
+                node->type = m_program.getTask (type);
+                node->context = m_context;
+            }
+
+            /** Marks what is declared in the block itself, which has to be there until the end. */
+            void
+            lend (const Node* node)
+            {
+                if (node->kind == NodeKind::Name && node->symbol != nullptr)
+                {
+                    auto block = m_blockOf.find (node->symbol);
+                    if (block != m_blockOf.end () && block->second == m_group->block)
+                    {
+                        const_cast<Symbol*> (node->symbol)->isLent = true;
+                    }
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    lend (child);
+                }
+            }
+
+            void
+            checkGiven (const Node* value, const Symbol* parameter)
+            {
+                if (isPlain (parameter->type) && !holdsPointers (parameter->type) &&
+                    !parameter->isMutable)
+                {
+                    return; // a copy
+                }
+                if (isHandedOut (value))
+                {
+                    fail (value, "a part that a function hands out so that it can change is only "
+                                 "used in this statement, and the task runs for longer");
+                }
+                const Node* place = value;
+                while (isSliceCall (place))
+                {
+                    place = valueOf (place->firstChild->next);
+                }
+                const Node* root = getRoot (place);
+                if (root == nullptr)
+                {
+                    if (holdsReferences (value->type))
+                    {
+                        fail (value, "this refers to something else, so give it a name first, "
+                                     "directly in the 'tasks' block or outside of it");
+                    }
+                    requireNoAlias (value, parameter->type);
+                    return;
+                }
+                if (root->symbol->kind == SymbolKind::Constant)
+                {
+                    return;
+                }
+                if (root->symbol->maker != nullptr && root->symbol->isMutable)
+                {
+                    fail (value, "a task cannot use the singleton '" + root->symbol->type->name +
+                                     "', which can change");
+                }
+                auto block = m_blockOf.find (root->symbol);
+                if (block != m_blockOf.end () && block->second > m_group->block)
+                {
+                    fail (value,
+                          "the task can run for longer than '" + root->symbol->name +
+                              "' exists, so declare it directly in the 'tasks' block, or use "
+                              "'copy'");
+                }
+            }
+
+            /** 'left.get ()', which waits for a task and takes its result. */
+            const Type*
+            inferGet (Node* node, Node* callee, Symbol* task)
+            {
+                std::string_view name = callee->lexeme.text;
+                if (name != "get")
+                {
+                    fail (callee, "a task has no '" + std::string (name) +
+                                      "'; 'get ()' waits for its result");
+                }
+                if (callee->next != nullptr)
+                {
+                    fail (callee->next, "'get' takes no arguments");
+                }
+                if (m_quantifiers > 0 || m_inInvariant)
+                {
+                    fail (node,
+                          "a condition of 'forall', 'exists' or 'invariant' can run many times "
+                          "or never, and each task has one 'get ()'; give the result a name "
+                          "first");
+                }
+                const Started& started = m_started.at (task);
+                if (started.canChange && m_catching > started.group.scopes)
+                {
+                    fail (node, "this block catches errors, and '" + task->name +
+                                    "' can change something from outside: an error could stop it "
+                                    "halfway");
+                }
+                node->kind = NodeKind::Get;
+                node->symbol = task;
+                node->firstChild = nullptr;
+                node->lastChild = nullptr;
+                node->context = started.group.context; // the memory of the task goes with it
+                return task->type->element;
+            }
+
+            /**
+             * Turns a 'tasks' block into an '@context' block with a 'try' in it, whose 'finally'
+             * waits for the tasks. So nothing after this has to know another block.
+             */
+            bool
+            checkTasks (Node* node)
+            {
+                Node* body = node->firstChild;
+                Node* waiting = makeClosing (node, body, {makeNode (node, NodeKind::Join, "")});
+                node->kind = NodeKind::Block;
+                node->firstChild = nullptr;
+                node->lastChild = nullptr;
+                addChild (node, makeNode (node, NodeKind::Annotations, "",
+                                          {makeNode (node, NodeKind::Annotation, "context")}));
+                addChild (node, waiting);
+                ++m_context;
+                m_blocks.push_back (++m_blockCount);
+                Group group{m_context, m_blocks.back (), m_scopes.size ()};
+                const Group* outer = std::exchange (m_group, &group);
+                bool ends = checkStatements (body, body->firstChild);
+                m_group = outer;
+                m_blocks.pop_back ();
+                --m_context;
+                addCarried (m_carried);
+                return ends;
+            }
+
             // how many scopes are around the innermost block whose errors are caught, or 0
             std::size_t m_catching = 0;
 
@@ -7133,6 +7451,7 @@ namespace levain
                     }
                     caught.insert (exception->symbol);
                     m_scopes.emplace_back ();
+                    m_blocks.push_back (++m_blockCount);
                     m_caught.push_back (nullptr);
                     if (!child->lexeme.text.empty ())
                     {
@@ -7150,6 +7469,7 @@ namespace levain
                     ends = child->alwaysLeaves && ends;
                     meet (carried, m_carried);
                     m_caught.pop_back ();
+                    m_blocks.pop_back ();
                     m_scopes.pop_back ();
                 }
                 addCarried (carried);
@@ -7272,7 +7592,8 @@ namespace levain
                 {
                     return true; // it is handed over
                 }
-                if (!holdsSlices (node->type) || node->kind == NodeKind::None)
+                if (!holdsSlices (node->type) || node->kind == NodeKind::None ||
+                    node->kind == NodeKind::Get)
                 {
                     return true;
                 }
@@ -7811,6 +8132,8 @@ namespace levain
                         return inferQuantifier (node);
                     case NodeKind::Call:
                         return inferCall (node, hint);
+                    case NodeKind::Get:
+                        return node->type;
                     case NodeKind::TypeName:
                         fail (node, "'" + describeType (node, findType (node)) +
                                         "' is a type, and not a value");
@@ -7974,6 +8297,11 @@ namespace levain
                 if (symbol->type == nullptr)
                 {
                     throw Mistake (); // reported where it is declared
+                }
+                if (symbol->type->is (TypeKind::Task))
+                {
+                    fail (node, "a task stays in its block, and '" + symbol->name +
+                                    ".get ()' is all that can be done with it");
                 }
                 if (isLater (symbol) && !symbol->node->isAdded)
                 {
@@ -8375,6 +8703,8 @@ namespace levain
                 return m_bool;
             }
 
+            int m_quantifiers = 0; // whose conditions are around an expression
+
             const Type*
             inferQuantifier (Node* node)
             {
@@ -8401,15 +8731,19 @@ namespace levain
                     }
                     requireElementType (node, type->element);
                 }
+                const int quantifiers = m_quantifiers;
                 m_scopes.emplace_back ();
                 try
                 {
                     Symbol* symbol = addVariable (node, type->element, false, regionOf (values));
                     m_bound.insert (symbol);
+                    ++m_quantifiers;
                     expect (node->lastChild, m_bool);
+                    --m_quantifiers;
                 }
                 catch (const Mistake&)
                 {
+                    m_quantifiers = quantifiers;
                     m_scopes.pop_back ();
                     throw;
                 }
@@ -8438,6 +8772,14 @@ namespace levain
                 }
                 if (callee->kind == NodeKind::Member)
                 {
+                    const Node* object = callee->firstChild;
+                    Symbol* task = object->kind == NodeKind::Name && object->symbol == nullptr
+                                       ? find (object->lexeme.text)
+                                       : nullptr;
+                    if (task != nullptr && task->type != nullptr && task->type->is (TypeKind::Task))
+                    {
+                        return inferGet (node, callee, task);
+                    }
                     return callee->firstChild->kind == NodeKind::TypeName
                                ? inferStaticCall (node, callee, name)
                                : inferMethodCall (node, callee, name);
@@ -8531,6 +8873,10 @@ namespace levain
                                       missing->name +
                                       "' has no body; make one of a class that "
                                       "inherits from it");
+                }
+                if (isTaskName (callee))
+                {
+                    fail (callee, "only 'start' makes a task, as in 'start Main.sum (values)'");
                 }
                 if (isTransactionType (found->type))
                 {

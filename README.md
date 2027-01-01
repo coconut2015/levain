@@ -34,10 +34,11 @@ function that is proved completely, so it runs without a single check.
 - **Contracts**: `requires`, `ensures`, `invariant`, `never errors` and more
 - **Types** without implicit conversions or silent overflow, where only a `T?` can be `null`
 - **Exceptions** that the compiler tracks, and limits such as `throws only`
+- **Tasks** that run at the same time, without data races
 - **Memory** that is freed as soon as nothing refers to it, in contexts, with
   [CookMem](https://github.com/coconut2015/cookmem) built in
 
-Generics, tasks and a standard library do not exist yet, and modules only find each other by their path. The documentation has the
+A standard library does not exist yet, and tasks cannot share data that changes. The documentation has the
 [full list](https://coconut2015.github.io/levain/reference/status.html).
 
 ## Using it

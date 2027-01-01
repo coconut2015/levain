@@ -514,6 +514,7 @@ namespace levain
             isNew (const Node* value)
             {
                 return value->kind == NodeKind::Array || value->kind == NodeKind::Conditional ||
+                       value->kind == NodeKind::Get ||
                        (value->kind == NodeKind::Call && !value->symbol->isReference &&
                         !isBuiltinCall (value, "old"));
             }

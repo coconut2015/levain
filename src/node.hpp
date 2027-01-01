@@ -39,10 +39,10 @@ namespace levain
     X (TypeName) X (FunctionType) X (SliceType) X (OptionalType) X (ReferenceType)                                  \
     X (Block) X (Let) X (Assign) X (CallStatement) X (Return) X (Throw) X (Break)           \
     X (Continue)                                                                                   \
-    X (If) X (For) X (Count) X (While) X (Transaction) X (HandOver) X (Try) X (Catch) X (Finally)                               \
+    X (If) X (For) X (Count) X (While) X (Transaction) X (Tasks) X (Join) X (HandOver) X (Try) X (Catch) X (Finally)                               \
     X (Lambda) X (ForAll) X (Exists) X (Binary) X (Unary) X (Compare) X (Conditional)              \
     X (Range) X (Assembly) X (Operands) X (Instruction)                                \
-    X (Call) X (Argument) X (Operator) X (Index) X (Member) X (Array)                              \
+    X (Start) X (Get) X (Call) X (Argument) X (Operator) X (Index) X (Member) X (Array)                              \
     X (Name) X (Number) X (Character) X (Size) X (Duration) X (String) X (True) X (False) X (None) X (Unset) X (MustClose)
     // clang-format on
 
@@ -53,6 +53,8 @@ namespace levain
     inline constexpr std::string_view CLOSE_NAME = "close";
     inline constexpr std::string_view IS_CLOSED_NAME = "isClosed";
 
+    /** The class that 'Task<int64>' is written with. */
+    inline constexpr const char* TASK_NAME = "Task";
     /** The class that says what became of a 'transaction'. */
     inline constexpr const char* TRANSACTION_NAME = "Transaction";
 
@@ -94,7 +96,10 @@ namespace levain
         const SyntaxTree* tree = nullptr;
         /** Whether '&' is in front of this argument, since the function can change it. */
         bool isMarked = false;
-        /** Whether nobody wrote it: a statement that is a part of another one, or a function. */
+        /**
+         * Whether nobody wrote it: a statement that is a part of another one, or a function. Of a
+         * 'Join': whether it is before something in a 'tasks' block is closed, and not at its end.
+         */
         bool isAdded = false;
         bool isPublic = false;
         bool isStatic = false;

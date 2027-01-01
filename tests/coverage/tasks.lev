@@ -1,0 +1,33 @@
+import system:Task
+
+// what tasks reach counts like everything else, and waiting for them is no statement of its own
+class Main
+{
+    static const int64 half (const int64 value)
+    {
+        if (value % 2 == 1)
+        {
+            return 0
+        }
+        return value / 2
+    }
+
+    static const int64 both (const int64 value)
+    {
+        tasks
+        {
+            const Task<int64> first = start Main.half (value)
+            const Task<int64> second = start Main.half (value)
+            return int64.wrappingAdd (first.get (), second.get ())
+        }
+    }
+}
+
+class MainTest
+{
+    @test
+    static void addsHalves ()
+    {
+        check (Main.both (4) == 5)
+    }
+}

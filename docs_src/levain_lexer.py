@@ -40,6 +40,9 @@ class LevainLexer(RegexLexer):
             (r"'(\\.|[^'\\\n])*'", String.Char),
             (r'(import)([ \t]+)([\w:/]+)', bygroups(Keyword, Text, Name.Namespace)),
             (words(CONTRACT_WORDS, prefix=r'\b', suffix=r'\b'), Keyword.Declaration),
+            # these are names everywhere else
+            (r'\btasks\b(?=[ \t]*(//[^\n]*)?\n\s*\{)', Keyword),
+            (r'\bstart\b(?=[ ]+[a-zA-Z])(?![ ]+(and|or)\b)', Keyword),
             (words(WORDS, prefix=r'\b', suffix=r'\b'), Keyword),
             (words(VALUES, prefix=r'\b', suffix=r'\b'), Keyword.Constant),
             (words(TYPES, prefix=r'\b', suffix=r'\b'), Keyword.Type),

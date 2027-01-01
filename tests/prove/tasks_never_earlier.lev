@@ -1,0 +1,45 @@
+import system:Error
+import system:Task
+
+// the first task can run out of memory, and then nobody waits for the second one in the block
+class Main
+{
+    /// If 'value' is not positive, this ends with an error.
+    static const int64 positive (const int64 value)
+    {
+        check (value > 0)
+        return value
+    }
+
+    static const int64 length (const int64 count)
+        requires count >= 0
+        requires count < 1000
+    {
+        const int64[] values = array (count, 0)
+        return values.length
+    }
+
+    static void both (const int64 value)
+        never errors
+    {
+        tasks
+        {
+            const Task<int64> first = start Main.length (10)
+            const Task<int64> second = start Main.positive (value)
+            try
+            {
+                const int64 length = first.get ()
+                print (length, second.get ())
+            }
+            catch (const Error)
+            {
+                print ("caught")
+            }
+        }
+    }
+
+    static void main ()
+    {
+        Main.both (1)
+    }
+}

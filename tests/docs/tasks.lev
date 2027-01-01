@@ -1,0 +1,70 @@
+import system:Task
+
+// [records]
+class Account
+{
+    const String owner
+    int64 balance
+
+    void deposit (const int64 amount)
+    {
+        this.balance = int64.wrappingAdd (this.balance, amount)
+    }
+}
+// [records end]
+
+class Main
+{
+    // [idea]
+    static const int64 sum (const int64[] values)
+    {
+        int64 total = 0
+        for (const int64 value in values)
+        {
+            total = int64.wrappingAdd (total, value)
+        }
+        return total
+    }
+
+    static const int64 sumOfBoth (const int64[] left, const int64[] right)
+    {
+        tasks
+        {
+            const Task<int64> first = start Main.sum (left)
+            const int64 second = Main.sum (right)
+            return int64.wrappingAdd (first.get (), second)
+        }
+    }
+    // [idea end]
+
+    // [copy]
+    static const String ownerOf (const Account account)
+    {
+        return copy (account.owner)
+    }
+    // [copy end]
+
+    static void main ()
+    {
+        print (Main.sumOfBoth (left: [1, 2, 3], right: [4, 5]))
+
+        // [lent]
+        Account ada = Account (owner: "ada", balance: 10)
+        Account alan = Account (owner: "alan", balance: 20)
+        tasks
+        {
+            const Task<void> deposit = start ada.deposit (5)
+            start alan.deposit (1)
+            deposit.get ()
+            print (ada.balance)
+        }
+        print (alan.balance)
+        // [lent end]
+
+        tasks
+        {
+            const Task<String> owner = start Main.ownerOf (ada)
+            print (owner.get ())
+        }
+    }
+}

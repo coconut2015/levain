@@ -76,7 +76,7 @@ namespace levain
         {
             std::string command = getSetting ("CXX", LEVAIN_CXX);
             command += isRelease ? RELEASE_OPTIONS : " -O0 -g";
-            command += " -std=c++17 -fno-strict-aliasing -w";
+            command += " -std=c++17 -pthread -fno-strict-aliasing -w";
             // a * b + c is rounded twice everywhere, and a loop that never ends really does not end
             command += " -ffp-contract=off -fno-finite-loops";
             return command + " -I" + quote (getIncludeDirectory ().string ());

@@ -170,13 +170,19 @@ add_golden_test (run_proved_debug/order_in run order_in run --proof --debug)
 # whoever uses memory after it is freed is reported by AddressSanitizer, which needs malloc for that
 foreach (name borrowed_texts conditional_arguments conditional_texts finally_result order_in references releases releases_contracts releases_loops
          releases_objects releases_results releases_second_names releases_shared releases_texts switches array_functions array_owners array_parts array_self
-         singletons singleton_exception small_floats)
+         singletons singleton_exception small_floats tasks tasks_kinds tasks_locals tasks_many tasks_order)
     add_golden_test (freed/${name} run ${name} run --no-proof --debug)
     set_tests_properties (freed/${name} PROPERTIES ENVIRONMENT
         "CXX=${CMAKE_CXX_COMPILER} -fsanitize=address -DLEVAIN_CHECK_FREED;ASAN_OPTIONS=detect_leaks=0")
 endforeach ()
 
-# threads that use a singleton for the first time at once; Levain has no threads yet, so this is C++
+# whatever two tasks use at once without waiting for each other is reported by ThreadSanitizer
+foreach (name tasks tasks_kinds tasks_locals tasks_many tasks_order)
+    add_golden_test (threads/${name} run ${name} run --no-proof --debug)
+    set_tests_properties (threads/${name} PROPERTIES ENVIRONMENT "CXX=${CMAKE_CXX_COMPILER} -fsanitize=thread")
+endforeach ()
+
+# threads that use a singleton for the first time at once, which is C++ to get them there together
 find_package (Threads REQUIRED)
 add_executable (singleton_threads runtime/singleton_threads.cpp)
 target_compile_options (singleton_threads PRIVATE -fsanitize=thread)
@@ -184,6 +190,13 @@ target_link_libraries (singleton_threads PRIVATE cookmem::cookmem Threads::Threa
 target_include_directories (singleton_threads PRIVATE "${PROJECT_SOURCE_DIR}/runtime")
 add_test (NAME runtime/singleton_threads COMMAND singleton_threads)
 set_tests_properties (runtime/singleton_threads PROPERTIES TIMEOUT 200)
+
+# what tasks that fail leave behind, which a program of Levain cannot see
+add_executable (tasks_memory runtime/tasks_memory.cpp)
+target_compile_options (tasks_memory PRIVATE -fsanitize=address)
+target_link_libraries (tasks_memory PRIVATE cookmem::cookmem Threads::Threads -fsanitize=address)
+target_include_directories (tasks_memory PRIVATE "${PROJECT_SOURCE_DIR}/runtime")
+add_test (NAME runtime/tasks_memory COMMAND tasks_memory)
 
 # float16 and bfloat16 against whole numbers of 128 bits, and against the processor where C++ can use it
 add_executable (small_floats runtime/small_floats.cpp)

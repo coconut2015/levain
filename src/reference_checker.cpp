@@ -69,6 +69,7 @@ namespace levain
                     checkMaking ();
                 }
                 visit (m_function->node->lastChild);
+                checkGets ();
                 for (const Event& event : m_events)
                 {
                     checkEvent (event);
@@ -111,9 +112,83 @@ namespace levain
                 int end; // of its loop, or 0 if it is needed up to its last use
             };
 
+            /** A piece of code that does not have to run to its end, or at all. */
+            struct Region
+            {
+                int begin;
+                int end;       // or 0 as long as this is in it
+                bool isCaught; // whether the code goes on after an exception or an error in it
+            };
+
+            /** A place where a task has ended for certain. */
+            struct End
+            {
+                const Node* node;
+                int position;
+                Branches branches;
+                std::vector<std::size_t> regions; // those around it
+                bool isReturn = false;            // nothing of the function comes after its part
+            };
+
+            /** What a task was given, which it uses until its end. */
+            struct Task
+            {
+                const Symbol* symbol; // or nothing if it has no name
+                References references;
+                int position;
+                Branches branches;
+                std::vector<std::size_t> regions;
+                std::size_t loops; // how many are around it
+                int round;         // where the next round of a loop in the block begins, or 0
+                std::size_t loop;  // that loop
+                int tries;         // around its block, of those that somebody wrote
+                bool isRepeated;   // that round can begin before the end of this one
+                std::vector<End> ends;
+                int end; // of its block, or 0 as long as this is in it
+            };
+
+            /** A 'break' or a 'continue'. */
+            struct Jump
+            {
+                int position;
+                std::size_t loops; // how many are around it
+                std::size_t loop;  // the innermost one
+                bool isLeft;       // it is over then
+            };
+
+            /** A loop or a 'switch' around a piece of code. */
+            struct Target
+            {
+                int number;
+                bool isLoop;
+            };
+
+            /** A 'break' or a 'continue', and what it is for. */
+            struct Exit
+            {
+                int position;
+                int target;
+            };
+
+            /** A 'tasks' block around a piece of code. */
+            struct Group
+            {
+                std::size_t firstTask;
+                std::size_t loops; // how many are around it
+                int tries;         // the same, of those that somebody wrote
+            };
+
             Program& m_program;
             const Symbol* m_function;
             int m_position = 0;
+            std::vector<Region> m_regions;
+            std::vector<std::size_t> m_openRegions;
+            std::vector<Task> m_tasks;
+            std::vector<Group> m_groups;
+            std::vector<Jump> m_jumps;
+            std::vector<Target> m_openTargets;
+            std::vector<Exit> m_exits;
+            int m_targets = 0; // how many there were so far
             std::set<std::tuple<const SyntaxTree*, int, int>> m_reported;
             std::vector<Event> m_events;
             std::vector<Loop> m_loops;
@@ -125,6 +200,7 @@ namespace levain
             std::set<std::size_t> m_left;
             std::vector<std::size_t> m_openSwitches; // how many loops were open before each
             std::vector<std::size_t> m_openTries;    // how many loops were open at each 'try'
+            int m_writtenTries = 0;                  // those of them that somebody wrote
 
             /**
              * Any use of a singleton can be the one that makes it, also in the middle of an
@@ -303,6 +379,28 @@ namespace levain
                         use (node, nullptr);
                         run (node);
                         break;
+                    case NodeKind::Binary:
+                    case NodeKind::Conditional:
+                        if (node->kind == NodeKind::Binary && node->lexeme.text != "and" &&
+                            node->lexeme.text != "or")
+                        {
+                            visitChildren (node);
+                            break;
+                        }
+                        // all but the first one can be skipped
+                        visit (node->firstChild);
+                        for (const Node* child = node->firstChild->next; child != nullptr;
+                             child = child->next)
+                        {
+                            m_branches.emplace_back (node, child == node->lastChild);
+                            visit (child);
+                            m_branches.pop_back ();
+                        }
+                        if (node->kind == NodeKind::Conditional)
+                        {
+                            joinWays (node, false, false);
+                        }
+                        break;
                     case NodeKind::Member:
                         if (node->firstChild->kind == NodeKind::Name)
                         {
@@ -313,6 +411,12 @@ namespace levain
                         visitChildren (node);
                         break;
                     case NodeKind::Let:
+                        if (node->lastChild->kind == NodeKind::Start)
+                        {
+                            visitChildren (node->lastChild);
+                            addTask (node->lastChild, node->symbol);
+                            break;
+                        }
                         visit (node->lastChild);
                         handOver (node);
                         addName (node);
@@ -330,6 +434,23 @@ namespace levain
                         break;
                     case NodeKind::Call:
                         visitCall (node);
+                        break;
+                    case NodeKind::Start:
+                        visitChildren (node);
+                        addTask (node, nullptr);
+                        break;
+                    case NodeKind::Break:
+                    case NodeKind::Continue:
+                        addJump (node);
+                        break;
+                    case NodeKind::Get:
+                        visitGet (node);
+                        break;
+                    case NodeKind::Join:
+                        for (std::size_t i = m_groups.back ().firstTask; i < m_tasks.size (); ++i)
+                        {
+                            addEnd (m_tasks[i], node);
+                        }
                         break;
                     case NodeKind::Block:
                         visitBlock (node);
@@ -422,18 +543,444 @@ namespace levain
                 return false;
             }
 
+            /** Whether something in a piece of code can leave out the rest of it. */
+            static bool
+            hasJump (const Node* node)
+            {
+                if (node->kind == NodeKind::Continue || node->kind == NodeKind::Break)
+                {
+                    return true;
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    if (hasJump (child))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            /** Notes a 'break' or a 'continue', and the loop that it is for. */
+            void
+            addJump (const Node* node)
+            {
+                const bool isForSwitch = node->kind == NodeKind::Break &&
+                                         !m_openSwitches.empty () &&
+                                         m_openSwitches.back () == m_openLoops.size ();
+                for (std::size_t i = m_openTargets.size (); i-- > 0;)
+                {
+                    if (node->kind == NodeKind::Break || m_openTargets[i].isLoop)
+                    {
+                        m_exits.push_back (Exit{++m_position, m_openTargets[i].number});
+                        break;
+                    }
+                }
+                if (!m_openLoops.empty ())
+                {
+                    m_jumps.push_back (Jump{++m_position, m_openLoops.size (), m_openLoops.back (),
+                                            node->kind == NodeKind::Break && !isForSwitch});
+                }
+            }
+
+            /**
+             * Whether the next round of the outermost loop can begin although a task has not come
+             * to one of its ends, since a jump goes around that.
+             */
+            bool
+            canSkip (const Task& task, const End& end) const
+            {
+                return std::any_of (m_jumps.begin (), m_jumps.end (),
+                                    [&] (const Jump& jump)
+                                    {
+                                        // one for a loop between both comes back before the end
+                                        return jump.position > task.position &&
+                                               jump.position < end.position &&
+                                               jump.loops <= task.loops &&
+                                               !(jump.isLeft && jump.loop == task.loop);
+                                    });
+            }
+
             void
             visitLoop (const Node* first)
             {
                 std::size_t number = m_loops.size ();
+                std::size_t region = openRegion ();
+                const int target = ++m_targets;
+                const int begin = ++m_position;
                 m_openLoops.push_back (number);
-                m_loops.push_back (Loop{++m_position, 0});
+                m_openTargets.push_back (Target{target, true});
+                m_loops.push_back (Loop{begin, 0});
                 for (const Node* node = first; node != nullptr; node = node->next)
                 {
                     visit (node);
                 }
                 m_loops[number].end = ++m_position;
                 m_openLoops.pop_back ();
+                m_openTargets.pop_back ();
+                closeRegion (region);
+                passEnds (begin, target, region, m_branches);
+            }
+
+            std::size_t
+            openRegion (bool isCaught = false)
+            {
+                m_regions.push_back (Region{m_position + 1, 0, isCaught});
+                m_openRegions.push_back (m_regions.size () - 1);
+                return m_regions.size () - 1;
+            }
+
+            void
+            closeRegion (std::size_t region)
+            {
+                m_regions[region].end = ++m_position;
+                m_openRegions.pop_back ();
+            }
+
+            ////////////////////////////////////////////////////////////////////
+            // Tasks
+            ////////////////////////////////////////////////////////////////////
+
+            /** Adds a task with all that it was given, but for copies. */
+            void
+            addTask (const Node* start, const Symbol* symbol)
+            {
+                References references;
+                const Node* call = start->firstChild;
+                const Node* argument = call->firstChild->next;
+                for (const Symbol* parameter : call->symbol->parameters)
+                {
+                    const Node* value = valueOf (argument);
+                    argument = argument->next;
+                    if (isPlain (parameter->type) && !holdsPointers (parameter->type) &&
+                        !parameter->isMutable)
+                    {
+                        continue;
+                    }
+                    while (isSliceCall (value))
+                    {
+                        value = valueOf (value->firstChild->next);
+                    }
+                    add (references, getRoot (value) != nullptr
+                                         ? referTo (value, parameter->isMutable)
+                                         : findShared (value));
+                }
+                const std::size_t outer = m_groups.back ().loops;
+                bool isInLoop = m_openLoops.size () > outer;
+                const int round = isInLoop ? m_loops[m_openLoops[outer]].begin : 0;
+                bool isRepeated = false;
+                for (std::size_t region : m_openRegions)
+                {
+                    // what is caught outside of the loop ends the loop, and waits for the tasks
+                    isRepeated = isRepeated ||
+                                 (m_regions[region].isCaught && m_regions[region].begin > round);
+                }
+                m_tasks.push_back (Task{symbol,
+                                        references,
+                                        ++m_position,
+                                        m_branches,
+                                        m_openRegions,
+                                        m_openLoops.size (),
+                                        round,
+                                        isInLoop ? m_openLoops[outer] : 0,
+                                        m_groups.back ().tries,
+                                        isRepeated,
+                                        {},
+                                        0});
+            }
+
+            void
+            addEnd (Task& task, const Node* node)
+            {
+                task.ends.push_back (End{node, ++m_position, m_branches, m_openRegions, false});
+            }
+
+            /**
+             * After a piece of code that does not have to run: a task that was started in it has
+             * ended if it always does so there. But a 'break' or a 'continue' can go around that
+             * and still come here. The region is the one of the code itself.
+             */
+            void
+            passEnds (int begin, int target, std::size_t region, const Branches& branches)
+            {
+                std::vector<std::size_t> regions = m_openRegions;
+                regions.push_back (region);
+                for (Task& task : m_tasks)
+                {
+                    const bool isEnded =
+                        task.position > begin &&
+                        std::any_of (task.ends.begin (), task.ends.end (),
+                                     [&] (const End& end)
+                                     {
+                                         return end.regions == regions &&
+                                                end.branches == branches &&
+                                                !hasExit (target, task.position, end.position);
+                                     });
+                    if (isEnded)
+                    {
+                        addEnd (task, m_function->node);
+                    }
+                }
+            }
+
+            bool
+            hasExit (int target, int from, int to) const
+            {
+                return std::any_of (m_exits.begin (), m_exits.end (),
+                                    [&] (const Exit& exit)
+                                    {
+                                        return exit.target == target && exit.position > from &&
+                                               exit.position < to;
+                                    });
+            }
+
+            /** Which part of a node a task was started in, or -1. */
+            int
+            findPart (const Task& task, const Node* node) const
+            {
+                const std::size_t depth = m_branches.size ();
+                const bool isInside = task.branches.size () > depth &&
+                                      startsWith (task.branches, m_branches) &&
+                                      task.branches[depth].first == node;
+                return isInside ? task.branches[depth].second : -1;
+            }
+
+            /**
+             * After two ways of which the program takes one: a task has ended if it has in both, or
+             * if the other one never comes here or does not start it. The ways are the parts 0 and
+             * 1 of a node.
+             */
+            void
+            joinWays (const Node* node, bool isFirstLeft, bool isSecondLeft)
+            {
+                for (Task& task : m_tasks)
+                {
+                    bool hasEnded[2] = {isFirstLeft, isSecondLeft};
+                    bool isNew = false;
+                    const int part = findPart (task, node);
+                    if (part != -1)
+                    {
+                        hasEnded[1 - part] = true;
+                    }
+                    for (const End& end : task.ends)
+                    {
+                        if (end.branches.size () == m_branches.size () + 1 &&
+                            end.branches.back ().first == node &&
+                            startsWith (end.branches, m_branches) &&
+                            startsWith (m_openRegions, end.regions))
+                        {
+                            hasEnded[end.branches.back ().second] = true;
+                            isNew = true;
+                        }
+                    }
+                    if (isNew && hasEnded[0] && hasEnded[1])
+                    {
+                        addEnd (task, node);
+                    }
+                }
+            }
+
+            /** The code after a block that catches nothing only runs if all of the block has. */
+            void
+            passTry (const Node* node, std::size_t region)
+            {
+                for (const Node* part = node->firstChild; part != nullptr; part = part->next)
+                {
+                    if (part->kind == NodeKind::Catch)
+                    {
+                        return;
+                    }
+                }
+                std::vector<std::size_t> regions = m_openRegions;
+                regions.push_back (region);
+                for (Task& task : m_tasks)
+                {
+                    if (std::any_of (
+                            task.ends.begin (), task.ends.end (), [&] (const End& end)
+                            { return end.regions == regions && end.branches == m_branches; }))
+                    {
+                        addEnd (task, node);
+                    }
+                }
+            }
+
+            /** The same after a 'catch' for the tasks that it has started. */
+            void
+            passCatches (const Node* node)
+            {
+                for (Task& task : m_tasks)
+                {
+                    const int part = findPart (task, node);
+                    Branches branches = m_branches;
+                    branches.emplace_back (node, part);
+                    if (part != -1 &&
+                        std::any_of (
+                            task.ends.begin (), task.ends.end (), [&] (const End& end)
+                            { return end.regions == m_openRegions && end.branches == branches; }))
+                    {
+                        addEnd (task, node);
+                    }
+                }
+            }
+
+            /** Notes that the function ends after a part, unless something leads around its
+             * 'return'. */
+            void
+            endWith (const Node* part, int position)
+            {
+                const Node* last = part->lastChild;
+                if (last == nullptr || last->kind != NodeKind::Return || hasJump (part))
+                {
+                    return;
+                }
+                for (Task& task : m_tasks)
+                {
+                    if (task.tries != m_writtenTries)
+                    {
+                        continue; // a 'finally' can come after the 'return', and use the task
+                    }
+                    for (End& end : task.ends)
+                    {
+                        end.isReturn = end.isReturn || end.position > position;
+                    }
+                }
+            }
+
+            void
+            visitGet (const Node* node)
+            {
+                for (Task& task : m_tasks)
+                {
+                    if (task.symbol != node->symbol)
+                    {
+                        continue;
+                    }
+                    for (std::size_t i = task.loops; i < m_openLoops.size (); ++i)
+                    {
+                        if (m_left.count (m_openLoops[i]) == 0)
+                        {
+                            report (node, "each task has one 'get ()', and the next round of this "
+                                          "loop would need another one for '" +
+                                              task.symbol->name + "'");
+                            break;
+                        }
+                    }
+                    addEnd (task, node);
+                }
+            }
+
+            /** Checks that no way through the code takes the result of a task twice. */
+            void
+            checkGets ()
+            {
+                for (const Task& task : m_tasks)
+                {
+                    for (std::size_t i = 0; i < task.ends.size (); ++i)
+                    {
+                        for (std::size_t j = 0; j < i; ++j)
+                        {
+                            if (task.ends[i].node->kind == NodeKind::Get &&
+                                task.ends[j].node->kind == NodeKind::Get &&
+                                !task.ends[j].isReturn &&
+                                !areApart (task.ends[i].branches, task.ends[j].branches))
+                            {
+                                report (task.ends[i].node,
+                                        "'" + task.symbol->name +
+                                            ".get ()' is above already, and each "
+                                            "task has only one; give the result "
+                                            "a name");
+                            }
+                        }
+                    }
+                }
+            }
+
+            template <class T>
+            static bool
+            startsWith (const std::vector<T>& branches, const std::vector<T>& first)
+            {
+                return first.size () <= branches.size () &&
+                       std::equal (first.begin (), first.end (), branches.begin ());
+            }
+
+            /** Whether a task can still run at a position. */
+            bool
+            isRunning (const Task& task, const Event& event) const
+            {
+                if (event.position > task.end)
+                {
+                    return false;
+                }
+                // the one of the round before is another task, also after the 'get ()' of this
+                // round
+                const bool isEarlier =
+                    task.round != 0 && event.position >= task.round &&
+                    event.position <= m_loops[task.loop].end &&
+                    (task.isRepeated ||
+                     std::none_of (task.ends.begin (), task.ends.end (),
+                                   [&] (const End& end)
+                                   {
+                                       return startsWith (task.branches, end.branches) &&
+                                              end.regions == task.regions && !canSkip (task, end);
+                                   }));
+                if (isEarlier || event.position < task.position ||
+                    areApart (event.branches, task.branches))
+                {
+                    return isEarlier;
+                }
+                for (const End& end : task.ends)
+                {
+                    bool isCertain =
+                        end.position < event.position && startsWith (event.branches, end.branches);
+                    for (std::size_t region : end.regions)
+                    {
+                        isCertain = isCertain && event.position <= m_regions[region].end;
+                    }
+                    if (isCertain)
+                    {
+                        return false;
+                    }
+                }
+                return true;
+            }
+
+            bool
+            checkTasksAt (const Event& event)
+            {
+                for (const Task& task : m_tasks)
+                {
+                    for (const Reference& reference : task.references)
+                    {
+                        if (!(event.isChange || reference.canChange) ||
+                            !reference.path.overlaps (event.path) || !isRunning (task, event))
+                        {
+                            continue;
+                        }
+                        const std::string who = task.symbol == nullptr
+                                                    ? "a task without a name"
+                                                    : "the task '" + task.symbol->name + "'";
+                        report (event.node,
+                                describe (event.path) +
+                                    (reference.canChange ? " cannot be used here, since " + who +
+                                                               " can change it until its end"
+                                                         : " cannot change here, since " + who +
+                                                               " uses it until its end"));
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            /** Whether an 'else' never comes to its end, which can be an 'if' again. */
+            static bool
+            leaves (const Node* part)
+            {
+                if (part->kind != NodeKind::If)
+                {
+                    return leavesCase (part);
+                }
+                const Node* first = part->firstChild->next;
+                return leavesCase (first) && first->next != nullptr && leaves (first->next);
             }
 
             void
@@ -442,7 +989,9 @@ namespace levain
                 const Node* body = node->firstChild->next;
                 visit (node->firstChild);
                 m_branches.emplace_back (node, 0);
+                const int position = m_position;
                 visit (body);
+                endWith (body, position);
                 m_branches.back ().second = 1;
                 if (body->next != nullptr)
                 {
@@ -450,9 +999,12 @@ namespace levain
                     {
                         checkStatement (body->next);
                     }
+                    const int start = m_position;
                     visit (body->next);
+                    endWith (body->next, start);
                 }
                 m_branches.pop_back ();
+                joinWays (node, leavesCase (body), body->next != nullptr && leaves (body->next));
             }
 
             void
@@ -460,16 +1012,30 @@ namespace levain
             {
                 visit (node->firstChild);
                 m_openSwitches.push_back (m_openLoops.size ());
+                const int target = ++m_targets;
+                const int begin = ++m_position;
+                m_openTargets.push_back (Target{target, false});
+                std::vector<std::pair<std::size_t, int>> parts;
                 int number = 0;
                 for (const Node* part = node->firstChild->next; part != nullptr; part = part->next)
                 {
                     // a part that goes on into the next one is not an alternative to it
                     m_branches.emplace_back (node, number);
+                    std::size_t region = openRegion (); // the switch can begin at a later part
                     visit (part->lastChild);
+                    closeRegion (region);
                     m_branches.pop_back ();
+                    parts.emplace_back (region, number);
                     number += leavesCase (part->lastChild);
                 }
                 m_openSwitches.pop_back ();
+                m_openTargets.pop_back ();
+                for (const auto& [region, part] : parts)
+                {
+                    Branches branches = m_branches;
+                    branches.emplace_back (node, part);
+                    passEnds (begin, target, region, branches);
+                }
             }
 
             /** What refers to an object that goes to another owner refers to the old place. */
@@ -488,7 +1054,15 @@ namespace levain
             {
                 std::size_t returned = m_returned.size ();
                 int number = 0;
+                const bool hasTasks = isTasks (node);
+                if (hasTasks)
+                {
+                    m_groups.push_back (
+                        Group{m_tasks.size (), m_openLoops.size (), m_writtenTries});
+                }
+                m_writtenTries += hasTasks ? 0 : 1;
                 m_openTries.push_back (m_openLoops.size ());
+                const std::size_t body = m_regions.size ();
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
                     std::size_t first = m_names.size ();
@@ -506,7 +1080,18 @@ namespace levain
                     {
                         m_branches.emplace_back (node, ++number);
                     }
-                    visit (child);
+                    if (child == node->firstChild)
+                    {
+                        const Node* next = child->next;
+                        std::size_t region =
+                            openRegion (next != nullptr && next->kind == NodeKind::Catch);
+                        visit (child);
+                        closeRegion (region);
+                    }
+                    else
+                    {
+                        visit (child);
+                    }
                     if (isCatch)
                     {
                         m_branches.pop_back ();
@@ -517,6 +1102,19 @@ namespace levain
                     }
                 }
                 m_openTries.pop_back ();
+                m_writtenTries -= hasTasks ? 0 : 1;
+                passTry (node, body);
+                passCatches (node);
+                if (hasTasks)
+                {
+                    ++m_position;
+                    for (std::size_t i = m_groups.back ().firstTask; i < m_tasks.size (); ++i)
+                    {
+                        // those of a block in this one have ended there
+                        m_tasks[i].end = m_tasks[i].end == 0 ? m_position : m_tasks[i].end;
+                    }
+                    m_groups.pop_back ();
+                }
             }
 
             void
@@ -920,6 +1518,10 @@ namespace levain
             void
             checkEvent (const Event& event)
             {
+                if (checkTasksAt (event))
+                {
+                    return;
+                }
                 for (const Name& name : m_names)
                 {
                     if (name.position > event.position || name.symbol == event.path.variable)

@@ -20,6 +20,7 @@
 #include <map>
 #include <set>
 #include <sstream>
+#include <unordered_map>
 
 namespace levain
 {
@@ -587,6 +588,8 @@ namespace levain
                         return "lv::Range<" + typeOf (type->element) + ">";
                     case TypeKind::None:
                         return "std::nullopt_t";
+                    case TypeKind::Task:
+                        return "lv::Task<" + typeOf (type->element) + ">";
                 }
                 return "";
             }
@@ -1620,6 +1623,12 @@ namespace levain
                 {
                     case NodeKind::Let:
                         emitLet (node);
+                        if (node->symbol->isLent)
+                        {
+                            // C++ frees it at the end of its block, before the tasks are finished
+                            line ("lv::TasksGuard " + unique ("guard") + " (" + m_tasks.back () +
+                                  ");");
+                        }
                         for (const Node* name : getHandedOver (node))
                         {
                             line (m_closing.at (name->symbol) + ".dismiss ();");
@@ -1670,6 +1679,10 @@ namespace levain
                     case NodeKind::HandOver:
                         emitHandOver (node);
                         break;
+                    case NodeKind::Join:
+                        // only the last one tells of errors, when all is closed
+                        line (m_tasks.back () + (node->isAdded ? ".wait ();" : ".finish ();"));
+                        break;
                     case NodeKind::Try:
                         emitTry (node);
                         break;
@@ -1685,6 +1698,12 @@ namespace levain
             emitLet (const Node* node)
             {
                 const Symbol* symbol = node->symbol;
+                if (node->lastChild->kind == NodeKind::Start)
+                {
+                    line ("lv::NamedTask<" + typeOf (symbol->type->element) + "> v_" +
+                          symbol->name + " (" + startTask (node->lastChild, true) + ");");
+                    return;
+                }
                 if (symbol->isElement)
                 {
                     line (placeTypeOf (symbol->type) + "& v_" + symbol->name + " = " +
@@ -2043,6 +2062,11 @@ namespace levain
                     return;
                 }
                 open ();
+                if (isTasks (node))
+                {
+                    m_tasks.push_back (unique ("tasks"));
+                    line ("lv::Tasks " + m_tasks.back () + ";");
+                }
                 std::string cleanup = unique ("cleanup");
                 if (node->symbol != nullptr)
                 {
@@ -2053,7 +2077,73 @@ namespace levain
                 emitStatements (last->firstChild->firstChild);
                 close (");");
                 emitEnding (node, cleanup, [&] { emitCleanedUp (node, cleanup); });
+                if (isTasks (node))
+                {
+                    m_tasks.pop_back ();
+                }
                 close ();
+            }
+
+            std::vector<std::string> m_tasks; // the objects of the 'tasks' blocks around this
+
+            /**
+             * Starts a task. A lambda evaluates the arguments in the context of the task, and gives
+             * another one that has them and makes the call.
+             */
+            std::string
+            startTask (const Node* node, bool isNamed)
+            {
+                const Node* call = node->firstChild;
+                const Symbol* function = call->symbol;
+                const std::string own = context (m_context);
+                const bool canChange = canReplaceTexts (function);
+                std::string statements = "(void)" + own + "; ";
+                std::vector<std::string> kept;
+                std::vector<std::string> arguments;
+                std::vector<std::string> elements;
+                const Node* child = call->firstChild->next;
+                for (const Symbol* parameter : function->parameters)
+                {
+                    const Node* argument = valueOf (child);
+                    child = child->next;
+                    const std::string name = "a" + std::to_string (kept.size ());
+                    const Type* type = parameter->type;
+                    bool isPlace = getRoot (argument) != nullptr && !isSliceCall (argument) &&
+                                   (argument->kind != NodeKind::Name ||
+                                    argument->symbol->kind != SymbolKind::Constant);
+                    bool isCopied = !isLarge (type) && (!holdsPointers (type) || canChange);
+                    bool isSame = argument->type == type || isOpen (type);
+                    if (isPlace && (parameter->isMutable || (!isCopied && isSame)))
+                    {
+                        // the task refers to something that is there until its end
+                        statements += "auto* " + name + " = std::addressof (" +
+                                      (parameter->isMutable ? place (argument) : value (argument)) +
+                                      "); ";
+                        kept.push_back (name);
+                        arguments.push_back ("*" + name);
+                        if (parameter->isMutable && argument->kind == NodeKind::Index)
+                        {
+                            elements.push_back (name);
+                        }
+                        continue;
+                    }
+                    statements += typeOf (isOpen (type) ? argument->type : type) + " " + name +
+                                  " = " + this->argument (argument, type) + "; ";
+                    kept.push_back (name + " = std::move (" + name + ")");
+                    arguments.push_back (name);
+                }
+                if (elements.size () > 1 && !call->isProved)
+                {
+                    statements +=
+                        "lv::checkSeparate ({" + join (elements) + "}, " + lineOf (call) + "); ";
+                }
+                bool isKnown = call->keepsRequired && hasTwoEntries (function);
+                const std::string result = typeOf (node->type->element);
+                return m_tasks.back () + ".start<" + result + "> (" + lineOf (node) +
+                       ", [&] (lv::Context& " + own + ") { " + statements + "return [" +
+                       join (kept) + "] () mutable -> " + result + " { return " +
+                       nameOf (function) + (isKnown ? KNOWN : "") + " (" + join (arguments) +
+                       "); }; }, " + (isNamed ? "true" : "false") + ")";
             }
 
             /** The blocks before the finally block. */
@@ -2355,6 +2445,30 @@ namespace levain
                 }
             }
 
+            std::unordered_map<const Node*, bool> m_hasGet; // so each node is only looked at once
+
+            bool
+            hasGet (const Node* node)
+            {
+                if (m_tasks.empty ())
+                {
+                    return false;
+                }
+                auto known = m_hasGet.find (node);
+                if (known != m_hasGet.end ())
+                {
+                    return known->second;
+                }
+                bool found = node->kind == NodeKind::Get;
+                for (const Node* child = node->firstChild; child != nullptr && !found;
+                     child = child->next)
+                {
+                    found = hasGet (child);
+                }
+                m_hasGet[node] = found;
+                return found;
+            }
+
             /**
              * Writes an expression whose operands are evaluated from left to right, each once. C++
              * leaves their order open, but a check can be proved by one that comes before it.
@@ -2374,7 +2488,8 @@ namespace levain
                 int count = 0;
                 for (const Operand& operand : operands)
                 {
-                    count += !isSimple (operand.node);
+                    // even a name after it has to wait for the end of the task
+                    count += hasGet (operand.node) ? 2 : !isSimple (operand.node);
                 }
                 std::string statements;
                 std::vector<std::string> texts;
@@ -2473,6 +2588,10 @@ namespace levain
                         return value (node->firstChild);
                     case NodeKind::Call:
                         return call (node);
+                    case NodeKind::Start:
+                        return startTask (node, false);
+                    case NodeKind::Get:
+                        return "v_" + node->symbol->name + ".get ()";
                     default:
                         return "";
                 }
@@ -2946,7 +3065,7 @@ namespace levain
                 }
                 if (name == "memoryUsed")
                 {
-                    return "std::int64_t (" + context (node->context) + ".getFootprint ())";
+                    return "lv::memoryUsed (" + context (node->context) + ")";
                 }
                 if (getChangedArray (node) != nullptr && name != "append")
                 {

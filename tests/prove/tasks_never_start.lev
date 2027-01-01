@@ -1,0 +1,33 @@
+import system:IndexError
+import system:Task
+
+// what goes wrong with an argument goes wrong at the start, and not at the end of the block
+class Main
+{
+    static const int64 same (const int64 value)
+        never errors
+    {
+        return value
+    }
+
+    static void element (const int64[] values, const int64 i)
+        never errors
+    {
+        tasks
+        {
+            try
+            {
+                const Task<int64> task = start Main.same (values[i])
+            }
+            catch (const IndexError)
+            {
+                print ("no such element")
+            }
+        }
+    }
+
+    static void main ()
+    {
+        Main.element ([0, 0], i: 2)
+    }
+}

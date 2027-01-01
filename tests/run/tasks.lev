@@ -1,0 +1,148 @@
+import system:Task
+
+// tasks that read together, that change something of their own, and what comes back from them
+class Account
+{
+    int64 balance
+    const String owner
+
+    void deposit (const int64 amount)
+    {
+        this.balance = int64.wrappingAdd (this.balance, amount)
+    }
+}
+
+class Report
+{
+    String[] lines
+    int64 total
+}
+
+class Main
+{
+    static const int64 sum (const int64[] values)
+    {
+        int64 total = 0
+        for (const int64 value in values)
+        {
+            total = int64.wrappingAdd (total, value)
+        }
+        return total
+    }
+
+    static void fill (int64[] values, const int64 first)
+    {
+        for (int64 i = 0; i < values.length; i++)
+        {
+            values[i] = int64.wrappingAdd (first, i)
+        }
+    }
+
+    static Report describe (const Account[] accounts, const String title)
+    {
+        Report report = Report (lines: [], total: 0)
+        for (const Account account in accounts)
+        {
+            report.lines.append (String.concat (title, account.owner))
+            report.total = int64.wrappingAdd (report.total, account.balance)
+        }
+        return report
+    }
+
+    static const int64 length (const String text)
+    {
+        return text.byteLength
+    }
+
+    static void deposit (Account account, const int64 times)
+    {
+        for (int64 i = 0; i < times; i++)
+        {
+            account.deposit (2)
+        }
+    }
+
+    static const int64 fibonacci (const int64 n)
+    {
+        if (n < 12)
+        {
+            return n < 2 ? n : int64.wrappingAdd (Main.fibonacci (n - 1),
+                                                  Main.fibonacci (n - 2))
+        }
+        tasks
+        {
+            const Task<int64> left = start Main.fibonacci (n - 1)
+            const int64 right = Main.fibonacci (n - 2)
+            return int64.wrappingAdd (left.get (), right)
+        }
+    }
+
+    static const String best (const Account[] accounts)
+    {
+        tasks
+        {
+            const Task<Report> report = start Main.describe (accounts, title: "best ")
+            const Report made = report.get ()
+            for (const String line in made.lines)
+            {
+                if (line.byteLength > 8)
+                {
+                    return promote (line)
+                }
+            }
+        }
+        return "nobody"
+    }
+
+    static void main ()
+    {
+        int64[] values = array (1000, 0)
+        tasks
+        {
+            const Task<void> filled = start Main.fill (&values, first: 1)
+            filled.get ()
+            const int64[] firstHalf = values.slice (from: 0, to: 500)
+            const Task<int64> left = start Main.sum (firstHalf)
+            const Task<int64> right = start Main.sum (values.slice (from: 500, to: 1000))
+            print (left.get () + right.get ())
+        }
+        values[0] = 7
+        print (Main.sum (values))
+
+        Account[] accounts = [Account (balance: 1, owner: "ada"), Account (balance: 2, owner: "grace")]
+        Account other = Account (balance: 10, owner: "alan")
+        tasks
+        {
+            start Main.deposit (&other, times: 1000)
+            const Task<Report> report = start Main.describe (accounts, title: "account of ")
+            const Task<int64> made = start Main.length (String.concat ("made for ", accounts[1].owner))
+            print (made.get ())
+            const Report result = report.get ()
+            for (const String line in result.lines)
+            {
+                print (line)
+            }
+            print (result.total)
+        }
+        print (other.owner, other.balance)
+        accounts[0].balance = 5
+        print (Main.best (accounts), Main.fibonacci (20))
+
+        // many, without names
+        int64 start = 0
+        tasks
+        {
+            for (int64 i = 0; i < 200; i++)
+            {
+                start Main.sum2 (i, [i, 1])
+            }
+            start = start + 1
+        }
+        print ("done", start)
+    }
+
+    static void sum2 (const int64 number, const int64[] values)
+    {
+        check (values[0] == number and values[1] == 1)
+    }
+}

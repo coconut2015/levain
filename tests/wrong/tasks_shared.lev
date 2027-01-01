@@ -1,0 +1,182 @@
+import system:Closeable
+import system:Task
+
+// nobody changes what a task uses, or uses what it changes, until its end
+class Item
+{
+    int64 value
+}
+
+class File : Closeable
+{
+    bool isDone
+
+    const bool isClosed () const
+    {
+        return this.isDone
+    }
+
+    void close ()
+    {
+        this.isDone = true
+    }
+}
+
+class Main
+{
+    static void change (Item item)
+    {
+        item.value = 1
+    }
+
+    static const int64 read (const Item item)
+    {
+        return item.value
+    }
+
+    static const int64 length (const String text)
+    {
+        return text.byteLength
+    }
+
+    static const int64 sum (const int64[] values)
+    {
+        return values.length
+    }
+
+    static const bool ask (const File file)
+    {
+        return file.isClosed ()
+    }
+
+    static void changed ()
+    {
+        Item item = Item (value: 0)
+        int64[] values = [1, 2]
+        String text = "a"
+        tasks
+        {
+            const Task<int64> first = start Main.read (item)
+            item.value = 1
+            print (first.get ())
+            item.value = 2
+            const Task<int64> second = start Main.sum (values.slice (from: 0, to: 1))
+            values[1] = 2
+            print (second.get ())
+            const Task<int64> third = start Main.length (text)
+            text = "b"
+            print (third.get ())
+            text = "c"
+        }
+        print (item.value, values[0], text)
+    }
+
+    static void lent (const bool isRight)
+    {
+        Item item = Item (value: 0)
+        tasks
+        {
+            const Task<void> first = start Main.change (&item)
+            print (item.value)
+            first.get ()
+            print (item.value)
+            const Task<void> second = start Main.change (&item)
+            if (isRight)
+            {
+                second.get ()
+                print (item.value)
+            }
+            print (item.value)
+        }
+        print (item.value)
+    }
+
+    static void unnamed ()
+    {
+        Item item = Item (value: 0)
+        tasks
+        {
+            for (int64 i = 0; i < 3; i++)
+            {
+                start Main.change (&item)
+            }
+        }
+        tasks
+        {
+            for (int64 i = 0; i < 3; i++)
+            {
+                print (item.value)
+                start Main.change (&item)
+            }
+        }
+        tasks
+        {
+            for (int64 i = 0; i < 3; i++)
+            {
+                const Task<void> task = start Main.change (&item)
+                task.get ()
+                print (item.value)
+            }
+            for (int64 i = 0; i < 3; i++)
+            {
+                const Task<void> task = start Main.change (&item)
+                if (i == 1)
+                {
+                    continue
+                }
+                task.get ()
+            }
+        }
+    }
+
+    static void twice (const bool isRight)
+    {
+        const Item item = Item (value: 0)
+        tasks
+        {
+            const Task<int64> first = start Main.read (item)
+            print (first.get ())
+            print (first.get ())
+            const Task<int64> second = start Main.read (item)
+            for (int64 i = 0; i < 2; i++)
+            {
+                print (second.get ())
+            }
+            const Task<int64> third = start Main.read (item)
+            if (isRight)
+            {
+                print (third.get ())
+            }
+            else
+            {
+                print (third.get ())
+            }
+            const Task<int64> fourth = start Main.read (item)
+            for (int64 i = 0; i < 2; i++)
+            {
+                print (fourth.get ())
+                break
+            }
+        }
+    }
+
+    static void closed ()
+    {
+        tasks
+        {
+            File file = File (isDone: false)
+            const Task<bool> isClosed = start Main.ask (file)
+            file.close ()
+            print (isClosed.get ())
+        }
+    }
+
+    static void main ()
+    {
+        Main.changed ()
+        Main.lent (true)
+        Main.unnamed ()
+        Main.twice (true)
+        Main.closed ()
+    }
+}

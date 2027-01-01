@@ -1,0 +1,36 @@
+import system:Task
+
+// what an argument changes would get memory of the new task, which can go away before the object
+class Item
+{
+    String name
+}
+
+class Main
+{
+    static const int64 rename (Item item, const String text)
+    {
+        item.name = String.concat ("name ", text)
+        return 1
+    }
+
+    static const int64 same (const int64 value)
+    {
+        return value
+    }
+
+    static void ignore (const int64 value)
+    {
+    }
+
+    static void main ()
+    {
+        tasks
+        {
+            Item item = Item (name: "b")
+            start Main.ignore (Main.rename (&item, text: "x"))
+            const Task<int64> task = start Main.same (Main.rename (&item, text: "y"))
+            print (task.get (), item.name)
+        }
+    }
+}
