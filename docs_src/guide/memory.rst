@@ -159,7 +159,7 @@ A ``Context<Shop>`` from ``system`` is memory of its own for one object, its con
    :end-before: // [use end]
    :dedent: 4
 
-It goes away as a whole with the block of its variable. Until then, objects can come and go in it, and nothing else gets mixed in. A
+It goes away as a whole with its variable. Until then, objects can come and go in it, and nothing else gets mixed in. A
 small one takes about 2 KB.
 
 - ``getContent ()`` gives the content for reading, and ``getMutableContent ()`` for changing it. Neither copies anything.
@@ -198,8 +198,22 @@ current one for a block:
 ``Context<Shop> (Shop (...), limit: 64MB)`` sets a limit. Going over it is an error, as for ``@context``, and does not count for the contexts around it.
 ``shop.getUsed ()`` tells how many bytes it has taken. Another task cannot ask for that, since it would change at the same time.
 
-The content is an object of a class that is not ``Releasable`` and has no ``virtual`` functions. A ``Context`` stays in the block where
-it was made: it cannot be copied, replaced, returned, or kept in an object, an array or a ``?`` yet.
+The content is an object of a class that is not ``Releasable`` and has no ``virtual`` functions.
+
+A ``Context`` has one name at a time, and is handed over without copying anything, however much is in it. A function can return it, and it can take
+the place of another one:
+
+.. literalinclude:: ../../tests/docs/context.lev
+   :start-after: // [move]
+   :end-before: // [move end]
+   :dedent: 4
+
+- After ``shop = next``, the old content is gone with all its memory, and so is the name ``next``. If ``readShop`` throws, ``shop`` is still what it was.
+- It is handed over in the block where its name is, and not in its own ``@context (shop)``.
+- Nothing may still refer to what was in it: no other name, no loop, no task. A function that can replace ``shop`` cannot get a text of it as another
+  argument either, only a ``copy``.
+
+It cannot be copied, and cannot be kept in an object, an array or a ``?`` yet.
 
 When to use one
 ---------------

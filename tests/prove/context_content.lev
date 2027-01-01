@@ -41,6 +41,30 @@ class Main
         return first.getContent ().x
     }
 
+    /// The new one has taken the place of the old one.
+    static const int64 getReplaced ()
+        ensures result == 2
+    {
+        Context<Point> point = Context<Point> (Point (1))
+        const Context<Point> next = Context<Point> (Point (2))
+        point = next
+        return point.getContent ().x
+    }
+
+    static void renew (Context<Point> point)
+    {
+        point = Context<Point> (Point (5))
+    }
+
+    /// The function can have put another one there.
+    static const int64 getRenewed ()
+        ensures result == 1
+    {
+        Context<Point> point = Context<Point> (Point (1))
+        Main.renew (&point)
+        return point.getContent ().x
+    }
+
     /// How much memory there is can change, although nothing in the context does.
     static const bool getSame (const Context<Point> point)
         ensures result
@@ -50,7 +74,7 @@ class Main
 
     static void main ()
     {
-        print (Main.getNew (), Main.getChanged (), Main.getFirst ())
+        print (Main.getNew (), Main.getChanged (), Main.getFirst (), Main.getReplaced ())
         print (Main.getGiven (Context<Point> (Point (3))))
     }
 }

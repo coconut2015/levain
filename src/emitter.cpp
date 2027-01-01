@@ -1701,7 +1701,7 @@ namespace levain
                         line (node->firstChild == nullptr ? "return;"
                               : node->firstChild->isMarked
                                   ? "return " + place (node->firstChild) + ";"
-                                  : "return " + value (node->firstChild) + ";");
+                                  : "return " + moved (node->firstChild) + ";");
                         break;
                     case NodeKind::Throw:
                         // C++ would only copy the part that the name shows
@@ -1772,11 +1772,13 @@ namespace levain
                     return;
                 }
                 bool isReference = isReferenceInCpp (node);
-                line (
-                    (symbol->isMutable || symbol->isHandedOver || symbol->isOwner ? "" : "const ") +
-                    (isReference ? placeTypeOf (symbol->type) : typeOf (symbol->type)) +
-                    (isReference ? "&" : "") + " v_" + symbol->name + " = " +
-                    value (node->lastChild, symbol->type) + ";");
+                line ((symbol->isMutable || symbol->isHandedOver || symbol->isOwner ||
+                               isContextType (symbol->type)
+                           ? ""
+                           : "const ") +
+                      (isReference ? placeTypeOf (symbol->type) : typeOf (symbol->type)) +
+                      (isReference ? "&" : "") + " v_" + symbol->name + " = " +
+                      value (node->lastChild, symbol->type) + ";");
             }
 
             /** What a 'transaction' sets: a value that it has made, or the variable that gets it.
@@ -1825,6 +1827,16 @@ namespace levain
                 if (node->isAdded)
                 {
                     emitCompletion (node);
+                    return;
+                }
+                if (isContextType (target->type))
+                {
+                    // all that making the new one needed of the old one is gone before that
+                    open ();
+                    std::string name = unique ("value");
+                    line (typeOf (target->type) + " " + name + " = " + moved (source) + ";");
+                    line ("lv::replace (" + place (target) + ", std::move (" + name + "));");
+                    close ();
                     return;
                 }
                 // the value first, and the place only once
@@ -2016,6 +2028,15 @@ namespace levain
                            : "";
             }
 
+            /** A value. A Context<T> that has a name is not copied, and its variable is empty then.
+             */
+            std::string
+            moved (const Node* node)
+            {
+                const bool isMoved = isContextType (node->type) && node->kind == NodeKind::Name;
+                return isMoved ? "std::move (" + value (node) + ")" : value (node);
+            }
+
             /**
              * Returns a value, after all that has to be cleaned up. If that ends with an error,
              * the result is still a variable, which is freed, and released if it has to be. Making
@@ -2026,10 +2047,13 @@ namespace levain
             {
                 std::string name = unique ("result");
                 open ();
-                line (typeOf (m_result) + " " + name + " = " + value (node->firstChild) + ";");
+                line (typeOf (m_result) + " " + name + " = " + moved (node->firstChild) + ";");
                 for (const Node* owner : getHandedOver (node))
                 {
-                    line (m_releasing.at (owner->symbol) + ".dismiss ();");
+                    if (owner->symbol->isOwner)
+                    {
+                        line (m_releasing.at (owner->symbol) + ".dismiss ();");
+                    }
                 }
                 emitLeaving (name);
                 close ();

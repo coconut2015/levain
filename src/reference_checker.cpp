@@ -444,7 +444,7 @@ namespace levain
                         visit (node->lastChild);
                         visit (node->firstChild);
                         change (node->firstChild);
-                        handOver (node); // only 'complete' does that
+                        handOver (node); // what 'complete' sets, or a context
                         break;
                     case NodeKind::Return:
                         visitChildren (node);

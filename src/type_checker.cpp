@@ -3753,8 +3753,8 @@ namespace levain
                 }
                 if (isContextType (type))
                 {
-                    unsupported (node, "a 'Context' that leaves the block where it was made, or "
-                                       "has a second name");
+                    unsupported (node, "a 'Context' in another object, an array, a '?' or a task, "
+                                       "and a reference to one");
                 }
                 if (node->tree->getName () == std::string (SYSTEM_MODULE) + ":" + TRANSACTION_NAME)
                 {
@@ -4153,7 +4153,8 @@ namespace levain
                 m_allowsInterface = function->owner->isInterface && type != nullptr &&
                                     type->kind == NodeKind::TypeName;
                 function->type = written == nullptr ? m_nothing : resolveType (type);
-                if (written != nullptr)
+                if (written != nullptr &&
+                    (!isContextType (function->type) || function->isReference))
                 {
                     requireNoException (type, function->type);
                 }
@@ -5452,8 +5453,11 @@ namespace levain
                     {
                         requireNewException (node, type, child);
                     }
-                    else if (!isContextType (type) || child->kind != NodeKind::Call ||
-                             child->symbol->kind != SymbolKind::Class)
+                    else if (isContextType (type))
+                    {
+                        requireNewContext (child);
+                    }
+                    else
                     {
                         requireNoException (child, type); // an error
                     }
@@ -5462,7 +5466,8 @@ namespace levain
                     {
                         requireOwner (child);
                     }
-                    if (isMutable || !isReferencePlace (child) || child->type != type)
+                    if (!isContextType (type) &&
+                        (isMutable || !isReferencePlace (child) || child->type != type))
                     {
                         requireCopy (child, isMutable);
                         if (isMutable && holdsSlices (type) && !isFresh (child))
@@ -5616,7 +5621,17 @@ namespace levain
                 m_hasTarget = true;
                 if (isContextType (type))
                 {
-                    unsupported (target, "replacing a whole 'Context'");
+                    try
+                    {
+                        replaceContext (target, value);
+                    }
+                    catch (const Mistake&)
+                    {
+                        m_hasTarget = false;
+                        throw;
+                    }
+                    m_hasTarget = false;
+                    return;
                 }
                 m_targetArray = findHome (target);
                 if (m_targetArray == nullptr && target->kind == NodeKind::Index)
@@ -5647,6 +5662,71 @@ namespace levain
                           "a variable that can change needs elements of its own; use 'copy'");
                 }
                 requireOutlives (value, target, type);
+            }
+
+            /** Nothing is copied, and the old memory goes away as a whole. */
+            void
+            replaceContext (const Node* target, Node* value)
+            {
+                requireNoBlock (target);
+                expect (value, target->type);
+                if (value->kind != NodeKind::Name)
+                {
+                    requireNewContext (value);
+                    return;
+                }
+                if (value->symbol == target->symbol)
+                {
+                    fail (value, "this is '" + value->symbol->name + "' already");
+                }
+                handContextOver (value);
+                if (m_blockOf.at (value->symbol) != m_blocks.back ())
+                {
+                    fail (value, "'" + value->symbol->name +
+                                     "' can only be handed over in the block that it is declared "
+                                     "in");
+                }
+                m_gone.insert (value->symbol);
+            }
+
+            /** A Context<T> that nobody has yet: a new one, or the result of a function. */
+            void
+            requireNewContext (const Node* value)
+            {
+                value = valueOf (value);
+                if (value->kind != NodeKind::Call || isReferenceCall (value) ||
+                    value->symbol->kind == SymbolKind::Builtin)
+                {
+                    fail (value,
+                          "a 'Context' has one name and is not copied; a function can get it "
+                          "as an argument, and 'return' and '=' can hand it over");
+                }
+            }
+
+            /** The variable of a Context<T> gives it away. */
+            void
+            handContextOver (const Node* name)
+            {
+                if (name->symbol->isParameter)
+                {
+                    fail (name, "'" + name->symbol->name +
+                                    "' belongs to the caller, so it cannot be handed over");
+                }
+                requireNoBlock (name);
+            }
+
+            /** While a block takes memory in a context, that one has to stay. */
+            void
+            requireNoBlock (const Node* name)
+            {
+                for (const NamedBlock* block = m_namedBlock; block != nullptr; block = block->outer)
+                {
+                    if (block->home == name->symbol)
+                    {
+                        fail (name, "this block uses '" + name->symbol->name +
+                                        "', so nobody can replace it or hand it over in it");
+                    }
+                }
             }
 
             static const Symbol*
@@ -7078,6 +7158,19 @@ namespace levain
                     throw;
                 }
                 m_hasTarget = false;
+                if (isContextType (m_function->type))
+                {
+                    const Node* context = valueOf (value);
+                    if (context->kind != NodeKind::Name)
+                    {
+                        requireNewContext (context);
+                        return;
+                    }
+                    handContextOver (context);
+                    requireInside (context, context->symbol);
+                    m_returned.emplace_back (context, context->symbol);
+                    return;
+                }
                 addDestination (value, Destination{nullptr, nullptr, nullptr});
                 requireNoSlice (value);
                 if (holdsPointers (m_function->type))
@@ -7950,6 +8043,10 @@ namespace levain
                 Node* target = node->firstChild;
                 Node* value = node->lastChild;
                 becomeVariable (target, find (std::string (target->lexeme.text)));
+                if (isContextType (target->type))
+                {
+                    unsupported (value, "handing over a 'Context' in 'complete'");
+                }
                 if (isReleasable (target->type) && value->kind == NodeKind::Call)
                 {
                     std::string name (value->lastChild->lexeme.text);
@@ -8332,6 +8429,10 @@ namespace levain
                     fail (node, "the result of '" + name +
                                     "' refers to something else, so it cannot be that of a task");
                 }
+                if (isContextType (type))
+                {
+                    requireNoException (node, type);
+                }
                 if (isReleasable (type))
                 {
                     fail (node, "'" + name +
@@ -8579,7 +8680,12 @@ namespace levain
                         for (std::size_t i = returned; i < m_returned.size (); ++i)
                         {
                             const auto& [value, symbol] = m_returned[i];
-                            if (changes (cleanup, symbol))
+                            if (isContextType (value->type) && uses (cleanup, symbol))
+                            {
+                                report (value, "the 'finally' block uses '" + symbol->name +
+                                                   "' after it is handed over");
+                            }
+                            else if (changes (cleanup, symbol))
                             {
                                 report (value, "the 'finally' block changes '" + symbol->name +
                                                    (isReleasable (value->type)
@@ -9549,8 +9655,7 @@ namespace levain
                 node->symbol = symbol;
                 if (m_gone.count (symbol) != 0)
                 {
-                    fail (node, "'" + symbol->name +
-                                    "' is handed over to another object above, so it is gone");
+                    fail (node, "'" + symbol->name + "' is handed over above, so it is gone");
                 }
                 if (symbol->kind == SymbolKind::Constant)
                 {
@@ -10202,6 +10307,17 @@ namespace levain
                     content->next = nullptr; // it is no field
                     node->lastChild = content;
                 }
+                // a 'copy' in it goes into the new context, wherever that one goes
+                const Symbol* target = std::exchange (m_target, nullptr);
+                const bool hasTarget = std::exchange (m_hasTarget, false);
+                const Node* array = std::exchange (m_targetArray, nullptr);
+                auto reset = [&]
+                {
+                    --m_context;
+                    m_target = target;
+                    m_hasTarget = hasTarget;
+                    m_targetArray = array;
+                };
                 ++m_context;
                 try
                 {
@@ -10209,10 +10325,10 @@ namespace levain
                 }
                 catch (const Mistake&)
                 {
-                    --m_context;
+                    reset ();
                     throw;
                 }
-                --m_context;
+                reset ();
             }
 
             // Account.open (...), int64.wrappingAdd (...), String.concat (...) and Memory.used ()

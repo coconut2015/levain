@@ -1,0 +1,2 @@
+context_replaced_early.lev:31:14: error: 'shop' cannot change here, since 'old' refers to it and is still needed
+context_replaced_early.lev:40:13: error: 'shop' cannot change here, since the task 'reading' uses it until its end

@@ -1,4 +1,5 @@
 import system:Context
+import system:Task
 
 /// What a context with a name cannot do yet, or at all.
 class Point
@@ -20,10 +21,31 @@ class Main
         const Context<Point> second = point
     }
 
-    static void replaces ()
+    static void completes ()
     {
         Context<Point> point = Context<Point> (Point (1))
-        point = Context<Point> (Point (2))
+        transaction (moving)
+        {
+            const Context<Point> next = Context<Point> (Point (2))
+        }
+        complete
+        {
+            point = next
+        }
+        print (moving.isSuccessful ())
+    }
+
+    static Context<Point> make ()
+    {
+        return Context<Point> (Point (1))
+    }
+
+    static void isTask ()
+    {
+        tasks
+        {
+            const Task<Context<Point>> making = start Main.make ()
+        }
     }
 
     static void holds ()

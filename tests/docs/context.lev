@@ -42,10 +42,27 @@ class Main
     }
     // [block end]
 
+    // [move]
+    static Context<Shop> readShop (const String title)
+    {
+        Context<Shop> shop = Context<Shop> (Shop (title: copy (title), customers: []))
+        shop.getMutableContent ().customers.append ("Ada")
+        return shop
+    }
+
+    static void update (Context<Shop> shop)
+    {
+        const Context<Shop> next = Main.readShop ("New books")
+        shop = next
+    }
+    // [move end]
+
     static void main ()
     {
         Context<Shop> shop = Context<Shop> (Shop (title: "Books", customers: []), limit: 1MB)
         Main.setOwner (shop: &shop, name: "Ada")
+        print (shop.getContent ().title)
+        Main.update (&shop)
         print (shop.getContent ().title)
         print (Main.openShop (title: "Books", names: ["Ada", "Grace"]))
     }

@@ -492,6 +492,7 @@ namespace levain
         public:
             Symbols counted;
             Symbols refilled;
+            Symbols replaced;
 
             void
             find (const Symbol* function)
@@ -613,6 +614,15 @@ namespace levain
                 return false;
             }
 
+            void
+            replace (const Node* place)
+            {
+                if (place->kind == NodeKind::Name && place->symbol->isParameter)
+                {
+                    replaced.insert (place->symbol);
+                }
+            }
+
             /** Whoever has a place gets the memory for it. */
             void
             refill (const Node* place)
@@ -637,6 +647,10 @@ namespace levain
                         if (holdsPointers (node->firstChild->type))
                         {
                             refill (node->firstChild);
+                        }
+                        if (isContextType (node->firstChild->type))
+                        {
+                            replace (node->firstChild);
                         }
                         break;
                     case NodeKind::Return:
@@ -774,6 +788,10 @@ namespace levain
                     if (called->facts.refilled.count (parameter) != 0)
                     {
                         refill (value);
+                    }
+                    if (called->facts.replaced.count (parameter) != 0)
+                    {
+                        replace (value);
                     }
                     argument = argument->next;
                 }
@@ -1507,6 +1525,7 @@ namespace levain
         };
         addVariables ("counts texts or arrays of ", facts.counted);
         addVariables ("gets or frees memory of ", facts.refilled);
+        addVariables ("can replace ", facts.replaced);
         if (!facts.handedOut.empty ())
         {
             out << "lets the caller change " << describe (function, facts.handedOut) << '\n';
@@ -1587,6 +1606,10 @@ namespace levain
                     if (variable->isMutable)
                     {
                         function->facts.refilled.insert (variable);
+                        if (isContextType (variable->type))
+                        {
+                            function->facts.replaced.insert (variable);
+                        }
                     }
                 }
             }
@@ -1605,9 +1628,11 @@ namespace levain
                 finder.find (function);
                 Facts& facts = function->facts;
                 isNew = isNew || finder.counted.size () != facts.counted.size () ||
-                        finder.refilled.size () != facts.refilled.size ();
+                        finder.refilled.size () != facts.refilled.size () ||
+                        finder.replaced.size () != facts.replaced.size ();
                 facts.counted = finder.counted;
                 facts.refilled = finder.refilled;
+                facts.replaced = finder.replaced;
             }
         }
     }
