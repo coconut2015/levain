@@ -1,0 +1,72 @@
+/// A length of time, such as 'Duration.seconds (5)'. It is a whole number of nanoseconds, and at most 292 years.
+public class Duration
+{
+    const int64 length
+
+    public static Duration nanoseconds (const int64 count)
+        never throws
+        ensures result.getNanoseconds () == count
+    {
+        return Duration (count)
+    }
+
+    public static Duration microseconds (const int64 count)
+        never throws
+        requires -9223372036854775 <= count and count <= 9223372036854775
+        ensures result.getNanoseconds () == count * 1000
+    {
+        return Duration (count * 1000)
+    }
+
+    public static Duration milliseconds (const int64 count)
+        never throws
+        requires -9223372036854 <= count and count <= 9223372036854
+        ensures result.getNanoseconds () == count * 1000000
+    {
+        return Duration (count * 1000000)
+    }
+
+    public static Duration seconds (const int64 count)
+        never throws
+        requires -9223372036 <= count and count <= 9223372036
+        ensures result.getNanoseconds () == count * 1000000000
+    {
+        return Duration (count * 1000000000)
+    }
+
+    public static Duration minutes (const int64 count)
+        never throws
+        requires -153722867 <= count and count <= 153722867
+        ensures result.getNanoseconds () == count * 60000000000
+    {
+        return Duration (count * 60000000000)
+    }
+
+    public static Duration hours (const int64 count)
+        never throws
+        requires -2562047 <= count and count <= 2562047
+        ensures result.getNanoseconds () == count * 3600000000000
+    {
+        return Duration (count * 3600000000000)
+    }
+
+    public const int64 getNanoseconds () const
+        never throws
+    {
+        return this.length
+    }
+
+    /// Without the rest that is less than a millisecond.
+    public const int64 getMilliseconds () const
+        never throws
+    {
+        return this.length / 1000000
+    }
+
+    /// Without the rest that is less than a second.
+    public const int64 getSeconds () const
+        never throws
+    {
+        return this.length / 1000000000
+    }
+}

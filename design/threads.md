@@ -360,7 +360,8 @@ wait
 
 If several are ready, the first one in the source is taken. A queue that is finished and empty is left out. If all of them are,
 and there is no `within`, the `wait` throws `QueueFinishedException`. A time limit for a whole block is `tasks within
-Duration.seconds (5)`. When the time is over, its tasks are stopped, and the block throws `TimeoutException`.
+Duration.seconds (5)`. When the time is over, its tasks are stopped, and the block throws `TimeoutException`. (Done. It can stop
+halfway, so it changes nothing from outside, and a result leaves it with `return`.)
 
 **How the runtime waits** is not visible in a program, so it can change:
 

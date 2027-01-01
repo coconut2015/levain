@@ -63,7 +63,7 @@ namespace levain
             isTransaction (const Node* node)
             {
                 return node->kind == NodeKind::Try && node->isAdded &&
-                       node->lastChild->kind == NodeKind::Catch;
+                       node->lastChild->kind == NodeKind::Catch && !isLimited (node);
             }
 
             static void

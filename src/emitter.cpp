@@ -2248,7 +2248,12 @@ namespace levain
                 if (isTasks (node))
                 {
                     m_tasks.push_back (unique ("tasks"));
-                    line ("lv::Tasks " + m_tasks.back () + ";");
+                    const Node* limit = last->firstChild->firstChild->firstChild;
+                    line ("lv::Tasks " + m_tasks.back () +
+                          (limit == nullptr
+                               ? ""
+                               : " (std::chrono::nanoseconds (" + value (limit) + ".f_length))") +
+                          ";");
                 }
                 std::string cleanup = unique ("cleanup");
                 if (node->symbol != nullptr)

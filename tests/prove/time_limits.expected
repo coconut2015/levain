@@ -1,0 +1,1 @@
+time_limits.lev:50:15: error: 'Main.look' could stop with an error: line 52, an earlier error in 'Range.move' can have left a 'Range' broken

@@ -1,0 +1,45 @@
+import system:Duration
+import system:Error
+import system:MessageQueue
+import system:TimeoutException
+
+class Main
+{
+    static void clean (const MessageQueue<int64> numbers, const int64 number)
+    {
+        try
+        {
+            for (const int64 next in numbers)
+            {
+                print (next)
+            }
+        }
+        finally
+        {
+            check (number > 3)
+        }
+    }
+
+    static void run (const MessageQueue<int64> numbers, const int64 number)
+        never errors
+        throws only TimeoutException
+    {
+        tasks within Duration.milliseconds (20)
+        {
+            try
+            {
+                Main.clean (numbers, number)
+            }
+            catch (const Error error)
+            {
+                print ("caught")
+            }
+        }
+    }
+
+    static void main ()
+    {
+        const MessageQueue<int64> numbers = MessageQueue<int64> (max: 2)
+        Main.run (numbers, 3)
+    }
+}

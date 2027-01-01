@@ -27,6 +27,7 @@
 #include <array>
 #include <atomic>
 #include <charconv>
+#include <chrono>
 #include <cmath>
 #include <condition_variable>
 #include <cookmem_mt.h>
@@ -139,6 +140,13 @@ namespace lv
         static constexpr int kind = 5;
     };
 
+    /** The time of a 'tasks' block is over. The block around it makes an exception of this. */
+    struct TimeoutError : Unwind
+    {
+        static constexpr const char* fullName = "system:TimeoutError";
+        static constexpr int kind = 6;
+    };
+
     /**
      * Stops a task, or the block of 'tasks', at a place where it waits. It is no error for the
      * program, but leaves objects as one does, and no 'catch' of the program gets it.
@@ -156,7 +164,7 @@ namespace lv
         Nobody, // that there was one is enough
     };
 
-    typedef std::array<Report, 6> Reports; // for each kind
+    typedef std::array<Report, 7> Reports; // for each kind
 
     /** What is known about errors in some code, and the stop that was on its way at its start. */
     struct Reporting
@@ -3150,8 +3158,32 @@ namespace lv
         waitUntil (Until until)
         {
             std::unique_lock<std::mutex> lock (m_mutex);
-            m_changed.wait (lock, until);
+            for (;;)
+            {
+                // before the question, so that no end can come by unnoticed between the two
+                const std::optional<Clock::time_point> end = findEnd ();
+                if (until ())
+                {
+                    return;
+                }
+                if (end.has_value ())
+                {
+                    m_changed.wait_until (lock, *end);
+                }
+                else
+                {
+                    m_changed.wait (lock);
+                }
+            }
         }
+
+        typedef std::chrono::steady_clock Clock; // it never goes back
+
+        /**
+         * When the next time is over of a block that a stop could go to. One that is over already
+         * does not count: who waits knows that, and can still have to wait for tasks to end.
+         */
+        std::optional<Clock::time_point> findEnd () const;
 
         /** What has to end at a place where the thread waits. */
         struct Target
@@ -3567,8 +3599,9 @@ namespace lv
     class Tasks
     {
     public:
-        Tasks ()
-            : m_waiter (*Waiter::current ())
+        explicit Tasks (std::optional<std::chrono::nanoseconds> limit = std::nullopt)
+            : m_end (getEnd (limit))
+            , m_waiter (*Waiter::current ())
             , m_outer (std::exchange (m_waiter.block, this))
             , m_protection (m_waiter.protection)
             , m_before (stopping ())
@@ -3672,6 +3705,8 @@ namespace lv
                 m_waiter.waitUntil ([&] { return haveEnded () || m_waiter.findTarget ().isFound; });
                 if (!haveEnded ())
                 {
+                    const Waiter::Target target = m_waiter.findTarget ();
+                    m_isTimedOut = target.block == this && m_failed.load () == 0;
                     ask ();
                 }
                 startOuterStop (); // what is released after this is a part of it
@@ -3726,12 +3761,17 @@ namespace lv
             {
                 throw Stop ();
             }
+            if (m_isTimedOut && !m_isStopping && (!m_isLeft || isLeftByStop ()))
+            {
+                throw TimeoutError ();
+            }
         }
 
     private:
         friend class Waiter;
         friend class AnyTask;
 
+        const std::optional<Waiter::Clock::time_point> m_end; // when its time is over
         Waiter& m_waiter; // of the thread that runs the block
         Tasks* m_outer;   // the next one around this in the same thread
         int m_protection; // how many 'finally' and 'release ()' are around it
@@ -3740,6 +3780,7 @@ namespace lv
         std::atomic<std::size_t> m_running{0};
         std::atomic<std::size_t> m_failed{0}; // those with an error that nobody has got yet
         bool m_isAsked = false;               // whether its tasks have to stop
+        bool m_isTimedOut = false;            // whether that is since its time is over
         bool m_isLeft = false;                // whether something else is on its way out of it
         bool m_isTarget = false;              // whether a stop goes up to its end
         bool m_isStopping = false; // whether its end is where a stop has started that goes further
@@ -3749,6 +3790,46 @@ namespace lv
         bool m_isWaitedFor = true;                  // whether all have ended
         std::size_t m_count = 0;                      // how many have started
         std::size_t m_limit = 16; // how many there can be before it looks for those that ended
+
+        static std::optional<Waiter::Clock::time_point>
+        getEnd (std::optional<std::chrono::nanoseconds> limit)
+        {
+            if (!limit.has_value ())
+            {
+                return std::nullopt;
+            }
+            const Waiter::Clock::time_point now = Waiter::Clock::now ();
+            if (*limit <= std::chrono::nanoseconds::zero ())
+            {
+                return now;
+            }
+            const Waiter::Clock::time_point last = Waiter::Clock::time_point::max ();
+            return *limit > last - now ? last : now + *limit;
+        }
+
+        bool
+        isOver () const
+        {
+            return m_end.has_value () && Waiter::Clock::now () >= *m_end;
+        }
+
+        /** Whether what leaves the block is the stop that its time limit has started. */
+        bool
+        isLeftByStop () const
+        {
+            try
+            {
+                std::rethrow_exception (std::current_exception ()); // it is there if it is left
+            }
+            catch (const Stop&)
+            {
+                return true;
+            }
+            catch (...)
+            {
+                return false; // an error has taken its place
+            }
+        }
 
         /** If the thread has to stop here, and not only because one of these tasks has failed. */
         void
@@ -3867,12 +3948,32 @@ namespace lv
                                awaited->hasEnded () && awaited->hasError ();
             const std::size_t own = isOwn ? 1 : 0; // others can have failed too
             if (next->m_protection == protection &&
-                next->m_failed.load (std::memory_order_acquire) > own)
+                (next->m_failed.load (std::memory_order_acquire) > own || next->isOver ()))
             {
                 target = {true, next};
             }
         }
         return target;
+    }
+
+    inline std::optional<Waiter::Clock::time_point>
+    Waiter::findEnd () const
+    {
+        std::optional<Clock::time_point> first;
+        std::optional<Clock::time_point> now; // most blocks have no limit
+        for (const Tasks* next = block; next != nullptr; next = next->m_outer)
+        {
+            if (next->m_protection != protection || !next->m_end.has_value ())
+            {
+                continue;
+            }
+            now = now.has_value () ? now : Clock::now ();
+            if (*next->m_end > *now && (!first.has_value () || *next->m_end < *first))
+            {
+                first = next->m_end;
+            }
+        }
+        return first;
     }
 
     inline bool
@@ -3881,7 +3982,8 @@ namespace lv
         bool hasFailed = false;
         for (const Tasks* next = block; next != nullptr; next = next->m_outer)
         {
-            hasFailed = hasFailed || next->m_failed.load (std::memory_order_acquire) != 0;
+            hasFailed = hasFailed || next->m_failed.load (std::memory_order_acquire) != 0 ||
+                        next->isOver ();
         }
         return hasFailed || isAsked ();
     }
@@ -3895,6 +3997,8 @@ namespace lv
         if (target.block != nullptr)
         {
             target.block->m_isTarget = true;
+            target.block->m_isTimedOut =
+                target.block->m_failed.load (std::memory_order_acquire) == 0;
             outside = target.block->m_reports;
         }
         stopping () = {count.fetch_add (1, std::memory_order_relaxed) + 1, outside};

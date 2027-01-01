@@ -1,0 +1,7 @@
+import system:Error
+
+/// How the end of a 'tasks within ...' block says that its time is over. The compiler turns it into a 'TimeoutException'
+/// at once, so no program sees it.
+class TimeoutError : Error
+{
+}

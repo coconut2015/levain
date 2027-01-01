@@ -1,0 +1,48 @@
+import system:Duration
+import system:MessageQueue
+import system:Task
+import system:TimeoutException
+
+class Main
+{
+    static const int64 add (const MessageQueue<int64> numbers)
+    {
+        int64 sum = 0
+        for (const int64 number in numbers)
+        {
+            sum += number
+        }
+        return sum
+    }
+
+    // [limit]
+    static const int64 addInTime (const MessageQueue<int64> numbers, const Duration limit)
+        throws only TimeoutException
+    {
+        tasks within limit
+        {
+            const Task<int64> first = start Main.add (numbers)
+            const Task<int64> second = start Main.add (numbers)
+            return first.get () + second.get ()
+        }
+    }
+    // [limit end]
+
+    static void main ()
+    {
+        const MessageQueue<int64> numbers = MessageQueue<int64> (max: 2)
+        try
+        {
+            const int64 sum = Main.addInTime (numbers, limit: Duration.milliseconds (20))
+            print (sum)
+        }
+        catch (const TimeoutException exception)
+        {
+            print (exception.getMessage ())
+        }
+        numbers.send (3)
+        numbers.finish ()
+        const int64 sum = Main.addInTime (numbers, limit: Duration.seconds (10))
+        print (sum)
+    }
+}

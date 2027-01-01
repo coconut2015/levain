@@ -295,6 +295,26 @@ On its way out, a task that stops runs each ``finally``, and releases what is op
 - So a function with :ref:`never errors <never-errors>` can have no such error, even with a ``catch`` around it.
 - An object in the middle of a change can be :ref:`broken <broken-objects>` after that, as after an error.
 
+Time limits
+-----------
+
+``tasks within`` gives a block a time limit. When its time is over, its tasks are stopped, and the block throws ``TimeoutException``:
+
+.. literalinclude:: ../../tests/docs/time_limits.lev
+   :start-after: // [limit]
+   :end-before: // [limit end]
+   :dedent: 4
+
+A ``Duration`` is made with ``Duration.seconds (5)``, ``milliseconds``, ``minutes`` and the like. ``Duration`` and ``TimeoutException`` only need an
+``import`` where a file names them.
+
+- **The time is only looked at where something waits**, as for ``stop ()``. So a block can take longer than its limit if it calculates, or if a
+  ``finally`` or a ``release ()`` waits. A block that never waits after its time is over ends normally, since its result is there.
+- **The limit holds for the block itself too**, and not only for its tasks. So it can have no task at all, and be around a single ``receive ()``.
+- **The block cannot change anything from outside**, but for what tasks share, since it can stop halfway. A result leaves it with ``return``.
+- **An error of a task comes out instead** of the ``TimeoutException``, since it says more.
+- **In a block within another one, the first limit counts.** If it is the outer one, no ``catch`` between the two blocks gets anything.
+
 A task that serves somebody
 ---------------------------
 

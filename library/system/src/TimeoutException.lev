@@ -1,0 +1,6 @@
+import system:Exception
+
+/// The time of a 'tasks within ...' block was over before its tasks had ended, so they were stopped.
+public class TimeoutException : Exception
+{
+}

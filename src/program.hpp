@@ -157,6 +157,9 @@ namespace levain
      */
     bool isTasks (const Node* statement);
 
+    /** Whether this is the 'try' that a 'tasks within ...' has around it. */
+    bool isLimited (const Node* statement);
+
     /** The tasks that a piece of code starts, but for those of other 'tasks' blocks in it. */
     std::vector<const Node*> findStarts (const Node* code);
 
@@ -248,6 +251,7 @@ namespace levain
         ARITHMETIC_ERROR = 8,
         BROKEN_OBJECT_ERROR = 16,
         OUT_OF_MEMORY_ERROR = 32,
+        TIMEOUT_ERROR = 64, // no program sees it
         /** What 'never errors' is about. */
         PROVABLE_ERRORS = 31,
         ALL_ERRORS = 63

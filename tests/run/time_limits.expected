@@ -1,0 +1,23 @@
+inner
+outer
+outer
+this does not hold: check (number > 3)
+    left:  1
+    right: 3
+cleaned
+this does not hold: check (number > 3)
+    left:  3
+    right: 3
+cleaned
+time
+nothing waits
+system:TimeoutException
+4
+0
+0
+time
+3 3
+120 120000 120000000000
+0 -1 -1500000
+10800 7
+exit code 0
