@@ -42,7 +42,7 @@ class LevainLexer(RegexLexer):
             (words(CONTRACT_WORDS, prefix=r'\b', suffix=r'\b'), Keyword.Declaration),
             # these are names everywhere else
             (r'\btasks\b(?=[ \t]*(//[^\n]*)?\n\s*\{)', Keyword),
-            (r'\block\b(?=[ ]*\(([^()"\'/]|/[^()"\'/]|//[^\n]*\n)*(?<=\s)in\s)', Keyword),
+            (r'\block\b(?=[ ]*\(([^()"\'/]|/[^()"\'/]|//[^\n]*\n)*(?<=\s)in[\s/])', Keyword),
             (r'\bstart\b(?=[ ]+[a-zA-Z])(?![ ]+(and|or)\b)', Keyword),
             (words(WORDS, prefix=r'\b', suffix=r'\b'), Keyword),
             (words(VALUES, prefix=r'\b', suffix=r'\b'), Keyword.Constant),
