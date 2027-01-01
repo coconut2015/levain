@@ -1748,7 +1748,7 @@ public class Calculator
 `int64.wrappingAdd`. `memory_used ()` becomes `Memory.used ()`.
 
 Annotations of the language are lower case: `@context (limit: 64MB)`, `@test`, `@singleton`, `@noAlloc`,
-`@unsafe ("reason")`. `@unproven`, which exists now, goes away with it.
+`@unsafe ("reason")`, `@native`. `@unproven`, which exists now, goes away with it.
 
 ### The module `system`
 

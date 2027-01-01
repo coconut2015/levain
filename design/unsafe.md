@@ -223,6 +223,7 @@ They hold for now, and can change once the first libraries are written with them
 4. **A program has to allow it for each module**, with a list in its own module file. The modules `system` and `std` need no permission, as long as they
    come with the compiler.
 5. **`@unproven` goes away.**
+6. **C functions that only calculate have `@native`**, without a reason, and all others `@unsafe` ([library.md](library.md), section 10).
 
 Still open: the names of three limits. Several tasks can call it at once, the same arguments give the same result, and it always
 returns and does nothing outside.

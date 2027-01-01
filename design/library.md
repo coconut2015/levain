@@ -524,15 +524,16 @@ GPUs are left out for now.
 
 ## 10. Wrapping C
 
-[unsafe.md](unsafe.md) has the rules, and the library is their first large user. Two additions are proposed here:
+[unsafe.md](unsafe.md) has the rules, and the library is their first large user. Here are two additions. The first one is decided, and the second one proposed.
 
-**Two marks in place of one.** Many C functions only calculate, such as those of `Math`. If they have the same mark as `memcpy`, people stop looking at it.
+**Decided: two marks in place of one.** Many C functions only calculate, such as those of `Math`. If they have the same mark as `memcpy`, people stop looking at it.
 
 | | For | What is believed |
 |---|---|---|
-| `@native ("reason")` | Functions that only calculate | The same arguments always give the same result. It touches nothing else, never waits, never throws, and always returns |
+| `@native` | Functions that only calculate | The same arguments always give the same result. It touches nothing else, never waits, never throws, and always returns |
 | `@unsafe ("reason")` | All others | What its contract says, see [unsafe.md](unsafe.md) |
 
+- **`@native` needs no reason**, since it is always the same one: the function only calculates.
 - **The types alone do not decide it.** `close (number)` and `kill (process, signal)` only take numbers too, and are as `@unsafe` as it gets. So is the clock, since it gives another result each time.
 - The compiler checks that a `@native` function only has numbers, `bool`, `char` and enums. The rest is a promise, but a much simpler one.
 - A contract can use a `@native` function, and a task can call it. This answers two of the open limits in [unsafe.md](unsafe.md) for the simple case.
@@ -618,14 +619,13 @@ Each has a recommendation, which is what the text above describes.
 
 **C:**
 
-11. **Two marks, `@native` and `@unsafe`** (section 10).
-12. **Separate memory for what C gets**, always in tests and debug builds, and in release builds for the modules that ask for it (section 10).
+11. **Separate memory for what C gets**, always in tests and debug builds, and in release builds for the modules that ask for it (section 10).
 
 **Science and the order:**
 
-13. **`Matrix.multiply` gives the same everywhere, and `Blas.multiply` is fast** (section 9). The other way is only the fast one.
-14. **A small demonstration comes after step 5**, and the real one after the library.
+12. **`Matrix.multiply` gives the same everywhere, and `Blas.multiply` is fast** (section 9). The other way is only the fast one.
+13. **A small demonstration comes after step 5**, and the real one after the library.
 
 **Decided already:** `system` has only what the language needs, with `Math`. `HashMap` and the like, files, the network with HTTP and what is useful are in `std`, which will change without the compiler one day. Encryption, TLS and SSH are
-modules of their own. The library is as large as those of C and C++ and has the names of Java, with a hash map and a sorted map. The library comes before a demonstration, input and output, the network and encryption are part of it, wrappers are fine, science is
+modules of their own. C functions have two marks, `@native` and `@unsafe`. The library is as large as those of C and C++ and has the names of Java, with a hash map and a sorted map. The library comes before a demonstration, input and output, the network and encryption are part of it, wrappers are fine, science is
 considered, `int128` and `uint128` have operators, and no class has any.
