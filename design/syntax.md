@@ -1817,16 +1817,13 @@ has its own tables, so its parser has to show it again before any program is cha
     still open, as for `int128`.
 - Threads, and with them singletons that change and are used by several threads. They are decided, in
   [threads.md](threads.md), and not built.
-- **Decided: the global context has a simple mutex**, since each thread can allocate in it, for a singleton and for an
-  array that grows in one. The shared pool of CookMem 2.0 replaces it later. All other contexts belong to one thread and
-  stay without locks.
+- **Decided: all threads can use the global context at once**, for a singleton and for an array that grows in one. It is the
+  `GeneralMemContext` of CookMem 2.0, which keeps free memory for each thread, so threads hardly wait for each other. It takes a few hundred
+  kilobytes, and is only made at its first use. All other contexts belong to one thread.
 
-  `main` has a context of its own, next to the global one. Otherwise nearly every allocation of a program
-  without threads would take the mutex, for nothing.
+  `main` has a context of its own, next to the global one, which needs less memory.
 
-  The mutex comes with threads. Until then nobody else can allocate there.
-
-  The mutex does not protect the counters of texts and arrays in that context. A task writes `copy` for what it keeps.
+  Nothing protects the counters of texts and arrays in that context. A task writes `copy` for what it keeps.
 - Calling C and C++, and assembly. It is decided, in [unsafe.md](unsafe.md), and not built.
 - Building with measured branches, as GCC and Clang can do, in place of writing in the source how likely a branch
   is
