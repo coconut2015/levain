@@ -1,7 +1,7 @@
 import system:Context
 import system:Link
 
-/// A link stays in its context. So only variables in a block for the context can have one.
+/// A link stays in its context. So no object outside can have one.
 class Node
 {
     String name

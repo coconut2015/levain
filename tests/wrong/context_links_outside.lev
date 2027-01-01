@@ -1,0 +1,96 @@
+import system:Context
+import system:Link
+
+/// Which variables outside of the block for a context can have links of it.
+class Node
+{
+    const int64 points
+}
+
+class Shop
+{
+    Link<Node>[] all
+    Link<Node>? first
+}
+
+class Keeper
+{
+    const Link<Node> kept
+}
+
+class Main
+{
+    static Context<Shop> make ()
+    {
+        return Context<Shop> (Shop (all: [], first: null))
+    }
+
+    static const Link<Node> add (Context<Shop> shop)
+    {
+        @context (shop)
+        {
+            return shop.add (Node (1))
+        }
+    }
+
+    /// They are still there when the context is gone.
+    static void tooEarly ()
+    {
+        Link<Node>? early = null
+        Link<Node>[] all = []
+        Context<Shop> shop = Main.make ()
+        early = Main.add (&shop)
+        const Link<Node> link = Main.add (&shop)
+        all.append (link)
+        all = copy (shop.getContent ().all)
+        print (early == null, all.length)
+    }
+
+    static void inObject (Context<Shop> shop)
+    {
+        const Link<Node> link = Main.add (&shop)
+        const Keeper keeper = Keeper (link)
+        print (keeper.kept == link)
+    }
+
+    static void mixed (Context<Shop> shop, Context<Shop> other)
+    {
+        Link<Node> link = Main.add (&shop)
+        link = Main.add (&other)
+        shop.getMutableContent ().first = link
+    }
+
+    static void completed (const int64 points)
+    {
+        Link<Node>[] all = []
+        transaction (t)
+        {
+            Context<Shop> shop = Main.make ()
+            const Link<Node> link = Main.add (&shop)
+            const Link<Node>[] two = [link, link]
+        }
+        complete
+        {
+            all = copy (two)
+        }
+        print (all.length, points)
+    }
+
+    static Link<Node>[] getAll (const Context<Shop> shop)
+    {
+        Link<Node>[] result = []
+        result.appendAll (shop.getContent ().all)
+        return result
+    }
+
+    static void main ()
+    {
+        Context<Shop> shop = Main.make ()
+        Context<Shop> other = Main.make ()
+        Main.tooEarly ()
+        Main.inObject (&shop)
+        Main.mixed (shop: &shop, other: &other)
+        Main.completed (1)
+        print (Main.getAll (shop).length)
+    }
+}

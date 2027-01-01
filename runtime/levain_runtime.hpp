@@ -2633,6 +2633,62 @@ namespace lv
         return result;
     }
 
+    /**
+     * Counts links once more, for a variable that can be outside of their context. An array of them
+     * is made anew.
+     */
+    template <class T>
+    T
+    copyLinks (Context&, const T& links)
+    {
+        return links;
+    }
+
+    template <class T>
+    Slice<T>
+    copyLinks (Context& context, const Slice<T>& links)
+    {
+        if (links.length () == 0)
+        {
+            return Slice<T> (context);
+        }
+        Slice<T> result (allocate<T> (context, links.length (), 0), 0, context);
+        result.fillWith (links.length (),
+                         [&] (std::int64_t i) { return copyLinks (context, links.get (i)); });
+        return result;
+    }
+
+    template <class T>
+    Capped<T>
+    copyLinks (Context& context, const Capped<T>& links)
+    {
+        Capped<T> result (context, links.capacity (), 0);
+        for (std::int64_t i = 0; i < links.length (); ++i)
+        {
+            result.append (copyLinks (context, links.get (i)), 0);
+        }
+        return result;
+    }
+
+    template <class T, std::int64_t LENGTH>
+    Fixed<T, LENGTH>
+    copyLinks (Context& context, const Fixed<T, LENGTH>& links)
+    {
+        Fixed<T, LENGTH> result;
+        for (std::int64_t i = 0; i < LENGTH; ++i)
+        {
+            result.data[i] = copyLinks (context, links.data[i]);
+        }
+        return result;
+    }
+
+    template <class T>
+    std::optional<T>
+    copyLinks (Context& context, const std::optional<T>& links)
+    {
+        return links.has_value () ? std::optional<T> (copyLinks (context, *links)) : std::nullopt;
+    }
+
     /** The copy has as much room. */
     template <class T>
     Capped<T>

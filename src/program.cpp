@@ -1792,6 +1792,26 @@ namespace levain
     }
 
     bool
+    isOnlyLinks (const Type* type)
+    {
+        while (type->is (TypeKind::Optional) || type->is (TypeKind::Slice))
+        {
+            type = type->element;
+        }
+        return type->is (TypeKind::Link);
+    }
+
+    const Symbol*
+    getHolder (const Symbol* context)
+    {
+        // one in a field stands for its place
+        const bool isPlace = context->node != nullptr && (context->node->kind == NodeKind::Member ||
+                                                          context->node->kind == NodeKind::Call);
+        const Node* root = isPlace ? getRoot (context->node) : nullptr;
+        return root != nullptr ? root->symbol : context;
+    }
+
+    bool
     isFixed (const Type* type)
     {
         return type->is (TypeKind::Slice) && type->length >= 0;

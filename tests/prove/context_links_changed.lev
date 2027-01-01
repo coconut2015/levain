@@ -1,0 +1,39 @@
+import system:Context
+import system:Link
+
+/// A variable with a link can lead to another object later.
+class Node
+{
+    const int64 points
+}
+
+class Shop
+{
+    const Link<Node>[] all
+}
+
+class Main
+{
+    /// Only the first check is always right.
+    static void changed (const Context<Shop> shop, const Link<Node> one, const Link<Node> two)
+    {
+        Link<Node> link = one
+        check (link == one)
+        link = two
+        check (link == one)
+        check (shop.get (link).points == shop.get (one).points)
+    }
+
+    static void copied (const Context<Shop> shop)
+    {
+        const Link<Node>[] all = copy (shop.getContent ().all)
+        check (all.length == shop.getContent ().all.length)
+        check (all.length > 0)
+        check (shop.contains (all[0]))
+    }
+
+    static void main ()
+    {
+        print ("x")
+    }
+}

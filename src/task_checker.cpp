@@ -40,11 +40,18 @@ namespace levain
                     check (node->firstChild);
                 }
                 const std::size_t outer = m_contexts.size ();
+                const std::size_t variables = m_variables.size ();
                 if (const Node* context = getNamedContext (node))
                 {
                     m_contexts.push_back (context);
                 }
+                if (node->kind == NodeKind::For && holdsLinks (node->firstChild->next->type) &&
+                    getRoot (node->firstChild->next) == nullptr)
+                {
+                    m_variables.push_back (node->symbol); // a new array stays until the loop ends
+                }
                 checkReplaced (node);
+                checkHandedOver (node);
                 if (!m_contexts.empty ())
                 {
                     checkSingletons (node);
@@ -67,11 +74,60 @@ namespace levain
                     visit (child);
                 }
                 m_contexts.resize (outer);
+                m_variables.resize (variables);
+                if (node->kind == NodeKind::Let && node->symbol != nullptr &&
+                    isOnlyLinks (node->symbol->type))
+                {
+                    m_variables.push_back (node->symbol); // until its block ends
+                }
             }
 
         private:
             Program& m_program;
             std::vector<const Node*> m_contexts; // of each '@context (shop)' around this
+            std::vector<const Symbol*> m_variables; // which are there now and can have links
+
+            /**
+             * A variable with links changes their counters when it goes away. So until then, the
+             * context has to stay, and stay here. Whoever returns it ends the variables too.
+             */
+            void
+            checkHandedOver (const Node* node)
+            {
+                if (node->kind == NodeKind::Assign && holdsContext (node->firstChild->type))
+                {
+                    requireNoLinks (node->firstChild, "this replaces");
+                }
+                if (node->kind != NodeKind::Return)
+                {
+                    for (const Node* name : getHandedOver (node))
+                    {
+                        requireNoLinks (name, "this hands over");
+                    }
+                }
+            }
+
+            /** Returns whether there is no variable with a link of it. */
+            bool
+            requireNoLinks (const Node* place, const std::string& what)
+            {
+                const Symbol* holder = getRoot (place)->symbol;
+                for (const Symbol* variable : m_variables)
+                {
+                    for (const Symbol* source : variable->comesFrom)
+                    {
+                        if (isContextType (source->type) && getHolder (source) == holder)
+                        {
+                            report (place, what + " '" + describePlace (place) + "', and '" +
+                                               variable->name +
+                                               "' can have links of it until its block ends; put "
+                                               "what needs them into a block of its own");
+                            return false;
+                        }
+                    }
+                }
+                return true;
+            }
 
             /**
              * While a block takes memory in a context, that one has to stay. And a text of it that
@@ -115,6 +171,10 @@ namespace levain
                         report (replaced, what + "which this block uses; call it after the block");
                         return;
                     }
+                }
+                if (!requireNoLinks (replaced, "'" + call->symbol->name + "' can replace"))
+                {
+                    return;
                 }
                 for (const Node* child = call->firstChild->next; child != nullptr;
                      child = child->next)

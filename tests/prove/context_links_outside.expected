@@ -1,0 +1,1 @@
+context_links_outside.lev:32:15: error: 'Main.moveAll' could stop with an error: line 34, not proved: the links belong to the context of the copy

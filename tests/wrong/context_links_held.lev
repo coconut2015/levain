@@ -1,0 +1,166 @@
+import system:Context
+import system:Link
+
+/// While a variable can have a link of a context, nobody replaces the context or hands it over.
+class Node
+{
+    const int64 points
+}
+
+class Shop
+{
+    const Link<Node>[] all
+}
+
+class Office
+{
+    Context<Shop> shop
+
+    void renew ()
+    {
+        this.shop = Main.make ()
+    }
+
+    void work ()
+    {
+        const Link<Node> link = Main.add (&this.shop)
+        this.renew ()
+        this.shop = Main.make ()
+        print (link == link)
+    }
+}
+
+interface Changer
+{
+    void change (Context<Shop> shop)
+}
+
+class Renewer : Changer
+{
+    void change (Context<Shop> shop)
+    {
+        shop = Main.make ()
+    }
+}
+
+class Main
+{
+    static Context<Shop> make ()
+    {
+        return Context<Shop> (Shop ([]))
+    }
+
+    static const Link<Node> add (Context<Shop> shop)
+    {
+        @context (shop)
+        {
+            return shop.add (Node (1))
+        }
+    }
+
+    static void replace (Context<Shop> shop)
+    {
+        shop = Main.make ()
+    }
+
+    static void deeper (Context<Shop> shop)
+    {
+        Main.replace (&shop)
+    }
+
+    static void replaced (Context<Shop> shop)
+    {
+        const Link<Node> link = Main.add (&shop)
+        shop = Main.make ()
+        Main.deeper (&shop)
+        print (link == link)
+    }
+
+    /// The array gets its links only after that, but the next time it has them.
+    static void inLoop (Context<Shop> shop)
+    {
+        Link<Node>[] all = []
+        for (int64 i = 0; i < 3; ++i)
+        {
+            Main.replace (&shop)
+            const Link<Node> link = Main.add (&shop)
+            all.append (link)
+        }
+    }
+
+    /// The loop keeps the new array until its end.
+    static void overNew (Context<Shop> shop)
+    {
+        for (const Link<Node> link in [Main.getFirst (shop)])
+        {
+            Main.replace (&shop)
+            print (link == link)
+        }
+    }
+
+    static const Link<Node> getFirst (const Context<Shop> shop)
+    {
+        return shop.getContent ().all[0]
+    }
+
+    static void copied (Context<Shop> shop)
+    {
+        const Link<Node>[] all = copy (shop.getContent ().all)
+        shop = Main.make ()
+        print (all.length)
+    }
+
+    static void handedOver ()
+    {
+        Context<Shop> shop = Main.make ()
+        const Link<Node> link = Main.add (&shop)
+        const Office office = Office (shop)
+        print (office.shop.contains (link))
+    }
+
+    static void inInterface (Changer changer, Context<Shop> shop)
+    {
+        const Link<Node> link = Main.add (&shop)
+        changer.change (&shop)
+        print (link == link)
+    }
+
+    static void completed (Context<Shop> shop)
+    {
+        Link<Node>[] all = []
+        transaction (t)
+        {
+            const Link<Node>[] here = copy (shop.getContent ().all)
+        }
+        complete
+        {
+            all = copy (here)
+        }
+        shop = Main.make ()
+        print (all.length)
+    }
+
+    static void inObject ()
+    {
+        Office office = Office (Main.make ())
+        const Link<Node> link = Main.add (&office.shop)
+        office = Office (Main.make ())
+        print (link == link)
+    }
+
+    static void main ()
+    {
+        Context<Shop> shop = Main.make ()
+        Main.replaced (&shop)
+        Main.inLoop (&shop)
+        Main.overNew (&shop)
+        Main.copied (&shop)
+        Main.handedOver ()
+        Renewer changer = Renewer ()
+        Main.inInterface (&changer, &shop)
+        Main.completed (&shop)
+        Main.inObject ()
+        Office office = Office (Main.make ())
+        office.work ()
+    }
+}

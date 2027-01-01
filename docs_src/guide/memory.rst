@@ -265,8 +265,18 @@ places of the context as needed. So the same customer can be in a list and be th
   links to ``null``.
 - ``==`` tells whether two links lead to the same object. They have no order.
 
-**A link stays in its context.** In the block of an ``@context (shop)``, variables, arrays and objects can have links of ``shop``. Outside of it, a link
-can only be used where it is, as in the loop above, or be an argument. A function can return a link of a context that it was given. Everywhere else, keep
+**A link stays in its context.** In the block of an ``@context (shop)``, variables, arrays and objects can have links of ``shop``. Outside of it, only variables
+for links and arrays of them can, such as a list of what is still to visit:
+
+.. literalinclude:: ../../tests/docs/links.lev
+   :start-after: // [walk]
+   :end-before: // [walk end]
+   :dedent: 4
+
+They count too, so the context has to be there for longer. Such a variable is declared after the context, and until the block of the variable ends, nobody can replace
+``shop`` or hand it over. Only ``return shop`` is fine. If that gets in the way, put what needs the links into a block or a function of its own.
+
+A function can return a link of a context that it was given, but not an array of them. No field of an object outside can have a link. There, keep
 a name or a number, and look for the object again.
 
 **A link only works with its own context.** With another one, ``get`` is an error, and never gives somebody else's object. ``contains (link)`` tells

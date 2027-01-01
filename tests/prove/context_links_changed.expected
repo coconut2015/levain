@@ -1,0 +1,7 @@
+context_links_changed.lev:23:9: note: not proved: this 'check' holds
+context_links_changed.lev:24:9: note: not proved: this 'check' holds
+context_links_changed.lev:24:21: note: not proved: 'system:Context<Shop>.get<Node>' requires this.contains (link)
+context_links_changed.lev:24:47: note: not proved: 'system:Context<Shop>.get<Node>' requires this.contains (link)
+context_links_changed.lev:31:9: note: not proved: this 'check' holds
+context_links_changed.lev:32:9: note: not proved: this 'check' holds
+context_links_changed.lev: proved 3 of 9 checks; the program makes the other 6 when it runs

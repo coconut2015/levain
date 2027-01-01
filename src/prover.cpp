@@ -4484,7 +4484,8 @@ namespace levain
             static bool
             copiesLinks (const Node* node)
             {
-                return isBuiltin (node, "copy") && holdsLinks (valueOf (node->lastChild)->type);
+                return isBuiltin (node, "copy") && !node->isCounting &&
+                       holdsLinks (valueOf (node->lastChild)->type);
             }
 
             static bool

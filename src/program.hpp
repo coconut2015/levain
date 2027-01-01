@@ -703,6 +703,12 @@ namespace levain
     /** Whether a value has a link in it, which has to stay in its context. */
     bool holdsLinks (const Type* type);
 
+    /** Whether it is a link, or an array of them, as a variable outside of a context can have. */
+    bool isOnlyLinks (const Type* type);
+
+    /** The variable that a Context<T> in Symbol::comesFrom is in, or is. */
+    const Symbol* getHolder (const Symbol* context);
+
     /** Whether it is an array with a length that is a part of its type, a T[SIZE]. */
     bool isFixed (const Type* type);
 
