@@ -1757,8 +1757,11 @@ namespace levain
             {
                 if (place->kind == NodeKind::Member)
                 {
+                    // the length of an array or a text is no field, and so is like nothing else
                     const Type* type = place->firstChild->type;
-                    path.push_back (type->symbol->findField (place->lexeme.text));
+                    path.push_back (type->is (TypeKind::Class)
+                                        ? type->symbol->findField (place->lexeme.text)
+                                        : nullptr);
                 }
                 else
                 {

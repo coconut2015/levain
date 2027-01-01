@@ -124,10 +124,17 @@ namespace levain
                 {
                     for (std::size_t i = 0; i < m_classList.size (); ++i)
                     {
-                        if (m_stages[m_classList[i]] < stage)
+                        // more about a class made from a template that is wrong would only confuse
+                        if (m_stages[m_classList[i]] < stage &&
+                            (m_classList[i]->instance == nullptr ||
+                             m_broken.count (m_classList[i]) == 0))
                         {
                             takeStage (m_classList[i], stage);
                         }
+                    }
+                    if (stage == ORDER && m_program.diagnostics.empty ())
+                    {
+                        checkMessages ();
                     }
                     if (stage >= ORDER && !m_program.diagnostics.empty ())
                     {
@@ -653,6 +660,17 @@ namespace levain
                             next = symbol;
                         }
                     }
+                    if (m_stage >= ORDER && (next == nullptr || m_stages[next] >= ORDER))
+                    {
+                        if (m_program.diagnostics.size () == mistakes)
+                        {
+                            checkMessages ();
+                        }
+                        if (m_program.diagnostics.size () != mistakes)
+                        {
+                            break; // nobody can look through a class that contains itself
+                        }
+                    }
                     if (next == nullptr)
                     {
                         break;
@@ -674,6 +692,7 @@ namespace levain
                 if (m_program.diagnostics.size () != mistakes)
                 {
                     m_broken.insert (done.begin (), done.end ());
+                    m_messages.clear (); // a class can contain itself
                     throw Mistake ();
                 }
             }
@@ -2058,7 +2077,14 @@ namespace levain
                 }
                 if (found->name == std::string (SYSTEM_MODULE) + ":" + MESSAGE_QUEUE_NAME)
                 {
-                    requireMessage (node, types.front ());
+                    if (m_stage < ORDER)
+                    {
+                        m_messages.emplace_back (node, types.front ());
+                    }
+                    else
+                    {
+                        requireMessage (node, types.front ());
+                    }
                 }
                 return instantiate (found, types, node)->type;
             }
@@ -2075,6 +2101,19 @@ namespace levain
                            : nullptr;
             }
 
+            // What the queues in fields hand over. Only when the order of the classes is known, all
+            // fields are there, and no class contains itself.
+            std::vector<std::pair<const Node*, const Type*>> m_messages;
+
+            void
+            checkMessages ()
+            {
+                for (const auto& message : std::exchange (m_messages, {}))
+                {
+                    attempt ([&] { requireMessage (message.first, message.second); });
+                }
+            }
+
             /** Checks that a queue can hand something over, which has to be all in its message. */
             void
             requireMessage (const Node* node, const Type* type)
@@ -2082,7 +2121,7 @@ namespace levain
                 if (isContextType (type))
                 {
                     // it is handed over as it is, and nobody may have made one before this
-                    requireInContext (node, type->symbol->fields.front ()->type);
+                    requireInContext (node, type->symbol->instance->types.front ());
                     return;
                 }
                 if (canBeOpen (type) || holdsOpen (type) || isReleasable (type) ||
@@ -9770,14 +9809,14 @@ namespace levain
             static bool
             isSameObject (const Node* left, const Node* right)
             {
-                if (left->kind != right->kind || left->symbol == nullptr ||
-                    left->symbol != right->symbol)
+                if (left->kind == NodeKind::Member && right->kind == NodeKind::Member)
                 {
-                    return false;
+                    const Symbol* field = getField (left);
+                    return field != nullptr && field == getField (right) &&
+                           isSameObject (left->firstChild, right->firstChild);
                 }
-                return left->kind == NodeKind::Name ||
-                       (left->kind == NodeKind::Member &&
-                        isSameObject (left->firstChild, right->firstChild));
+                return left->kind == NodeKind::Name && right->kind == NodeKind::Name &&
+                       left->symbol != nullptr && left->symbol == right->symbol;
             }
 
             /** One of the objects that a 'lock' takes. */

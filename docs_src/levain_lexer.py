@@ -31,7 +31,7 @@ class LevainLexer(RegexLexer):
     tokens = {
         'root': [
             # only in front of a condition on a line of its own, and a name everywhere else
-            (r'(\n\s*)(when)(?=[ ]+(?!(and|or|in)\b)[\w("\'-])', bygroups(Text, Keyword)),
+            (r'(\n\s*)(when)(?=[ ]+(?!(and|or|in)\b|-=)[\w("\'-])', bygroups(Text, Keyword)),
             (r'\s+', Text),
             (r'///.*', String.Doc),
             (r'//.*', Comment.Single),

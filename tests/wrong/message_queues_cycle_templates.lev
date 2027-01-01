@@ -1,0 +1,24 @@
+import system:MessageQueue
+
+/// Like message_queues_cycle, but with templates.
+template <T>
+class Hub
+{
+    const MessageQueue<Item<T>> items
+}
+
+template <T>
+class Item
+{
+    const T number
+    const Item<T> item
+}
+
+class Main
+{
+    static void main ()
+    {
+        const Hub<int64> hub = Hub<int64> (MessageQueue<Item<int64>> (max: 2))
+        hub.items.finish ()
+    }
+}
