@@ -41,6 +41,12 @@ class Box
         this.entry = copy (entry)
     }
 
+    const String keepAndRead (const String text)
+    {
+        this.text = text
+        return text
+    }
+
     const String swap (const String text)
     {
         const String before = this.text
@@ -118,6 +124,12 @@ class Main
         print (title, both[0], both[1], noise)
     }
 
+    /// The copy goes to the singleton, so nothing in the box is new memory of this function.
+    static void keepForBoth (Box box, const String text)
+    {
+        Settings.getInstance ().title = box.keepAndRead (copy (text))
+    }
+
     /// In a loop, so that memory which is gone is used again.
     static void loop (Box box)
     {
@@ -149,6 +161,7 @@ class Main
             title = Main.pick (left: title, right: copy (text))
             Main.fill (first: &outer, second: &inner, text: copy (text))
             inner.setText (text)
+            Main.keepForBoth (box: &outer, text: text)
             last = outer.swap (Main.pick (left: copy (text), right: "x"))
         }
         print (outer.text, title, Settings.getInstance ().title, last)

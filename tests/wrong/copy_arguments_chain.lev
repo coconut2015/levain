@@ -1,0 +1,55 @@
+/// Each variable uses the one before it twice, which must not take longer and longer to check.
+class Main
+{
+    static void main ()
+    {
+        String title = ""
+        @context
+        {
+            const String text = String.concat ("a", "b")
+            const String t0 = String.concat (text, "c")
+            const String t1 = text.byteLength > 1 ? t0 : t0
+            const String t2 = text.byteLength > 2 ? t1 : t1
+            const String t3 = text.byteLength > 3 ? t2 : t2
+            const String t4 = text.byteLength > 4 ? t3 : t3
+            const String t5 = text.byteLength > 5 ? t4 : t4
+            const String t6 = text.byteLength > 6 ? t5 : t5
+            const String t7 = text.byteLength > 7 ? t6 : t6
+            const String t8 = text.byteLength > 8 ? t7 : t7
+            const String t9 = text.byteLength > 9 ? t8 : t8
+            const String t10 = text.byteLength > 10 ? t9 : t9
+            const String t11 = text.byteLength > 11 ? t10 : t10
+            const String t12 = text.byteLength > 12 ? t11 : t11
+            const String t13 = text.byteLength > 13 ? t12 : t12
+            const String t14 = text.byteLength > 14 ? t13 : t13
+            const String t15 = text.byteLength > 15 ? t14 : t14
+            const String t16 = text.byteLength > 16 ? t15 : t15
+            const String t17 = text.byteLength > 17 ? t16 : t16
+            const String t18 = text.byteLength > 18 ? t17 : t17
+            const String t19 = text.byteLength > 19 ? t18 : t18
+            const String t20 = text.byteLength > 20 ? t19 : t19
+            const String t21 = text.byteLength > 21 ? t20 : t20
+            const String t22 = text.byteLength > 22 ? t21 : t21
+            const String t23 = text.byteLength > 23 ? t22 : t22
+            const String t24 = text.byteLength > 24 ? t23 : t23
+            const String t25 = text.byteLength > 25 ? t24 : t24
+            const String t26 = text.byteLength > 26 ? t25 : t25
+            const String t27 = text.byteLength > 27 ? t26 : t26
+            const String t28 = text.byteLength > 28 ? t27 : t27
+            const String t29 = text.byteLength > 29 ? t28 : t28
+            const String t30 = text.byteLength > 30 ? t29 : t29
+            const String t31 = text.byteLength > 31 ? t30 : t30
+            const String t32 = text.byteLength > 32 ? t31 : t31
+            const String t33 = text.byteLength > 33 ? t32 : t32
+            const String t34 = text.byteLength > 34 ? t33 : t33
+            const String t35 = text.byteLength > 35 ? t34 : t34
+            const String t36 = text.byteLength > 36 ? t35 : t35
+            const String t37 = text.byteLength > 37 ? t36 : t36
+            const String t38 = text.byteLength > 38 ? t37 : t37
+            const String t39 = text.byteLength > 39 ? t38 : t38
+            const String t40 = text.byteLength > 40 ? t39 : t39
+            title = t40
+        }
+        print (title)
+    }
+}

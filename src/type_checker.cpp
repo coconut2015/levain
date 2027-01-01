@@ -6209,12 +6209,14 @@ namespace levain
                 return isKnown;
             }
 
+            std::map<const Symbol*, bool> m_longer; // what canLiveLonger says about variables
+
             /**
              * Whether a value can turn out to live longer than regionOf says, since it is what a
              * function returns of its arguments.
              */
             bool
-            canLiveLonger (const Node* node) const
+            canLiveLonger (const Node* node)
             {
                 node = valueOf (node);
                 if (!holdsPointers (node->type))
@@ -6226,7 +6228,17 @@ namespace levain
                     case NodeKind::Name:
                     {
                         auto value = m_values.find (node->symbol);
-                        return value != m_values.end () && canLiveLonger (value->second);
+                        if (value == m_values.end ())
+                        {
+                            return false;
+                        }
+                        auto known = m_longer.find (node->symbol);
+                        if (known == m_longer.end ())
+                        {
+                            const bool isLonger = canLiveLonger (value->second);
+                            known = m_longer.emplace (node->symbol, isLonger).first;
+                        }
+                        return known->second;
                     }
                     case NodeKind::Member:
                     case NodeKind::Index:
@@ -6257,7 +6269,7 @@ namespace levain
             }
 
             bool
-            canOneLiveLonger (const Node* first) const
+            canOneLiveLonger (const Node* first)
             {
                 for (const Node* child = first; child != nullptr; child = child->next)
                 {
@@ -6308,8 +6320,20 @@ namespace levain
                 {
                     function->returnsNewMemory = known.count (function) == 0;
                 }
-                // What is found only becomes more, so this ends. The places belong to the last
-                // round.
+                // What is found only becomes more, so this ends. What stays where does not depend on
+                // what is new, so after the first time all copies have their places.
+                while (findKept ())
+                {
+                }
+                // Before that, a copy can have been in a place where it counted as new.
+                for (Symbol* function : m_program.functions)
+                {
+                    function->returnsNewMemory = known.count (function) == 0;
+                    for (Symbol* parameter : function->parameters)
+                    {
+                        parameter->getsNewMemory = parameter->getsNewMemory && function->isVirtual;
+                    }
+                }
                 while (findKept ())
                 {
                 }
