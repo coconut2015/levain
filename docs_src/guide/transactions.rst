@@ -1,5 +1,5 @@
-All or Nothing
-==============
+Transactions: All or Nothing
+============================
 
 Some steps consist of many pieces: files are opened, texts are read, objects are built. If one of them fails, all of it
 should be gone. If everything works, a few results stay. That is a ``transaction``:
@@ -12,7 +12,7 @@ should be gone. If everything works, a few results stay. That is a ``transaction
 - ``complete`` **says what stays.** It runs if the first part has worked, and only sets variables.
 - **If anything fails, none of these variables is set**, also if it is the last ``promote``. All that was made is closed and
   freed.
-- **The** ``Transaction`` **says what became of it**, and the program goes on after the block in both cases.
+- ``transaction (adding)`` **declares** ``adding``, which says what became of it. The program goes on after the block in both cases.
 
 Nothing has to be undone, since nothing outside has changed. The result is used after the block, with ordinary code. It is good
 to leave little there that can fail: here the new orders are in the right memory already, and the array has its room.
@@ -20,7 +20,8 @@ to leave little there that can fail: here the new orders are in the right memory
 What became of it
 -----------------
 
-``Transaction`` is a class of the module ``system``. It is declared without a value, and its block gives it one.
+The name in the parentheses is a ``const`` variable of the class ``Transaction`` from the module ``system``. Everything after the block can
+use it, up to the end of the block around it. To give it to a function, import ``system:Transaction`` for its parameter.
 
 .. list-table::
    :widths: 30 70
@@ -71,8 +72,8 @@ After a failure it is closed with the rest. So it is closed once, whatever happe
 closes it itself, it can only be handed over once, and nothing else in the block may still refer to it. ``file`` is declared without
 a value, so that there is nothing else to close.
 
-**In another transaction**, the variable and the ``Transaction`` have to be declared in the first part of the outer one. Otherwise they
-would be set although the outer one can still fail.
+**In another transaction**, the variable has to be declared in the first part of the outer one. Otherwise it would be set although
+the outer one can still fail.
 
 Variables without a value
 -------------------------

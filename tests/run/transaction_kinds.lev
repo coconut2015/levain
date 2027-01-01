@@ -58,7 +58,6 @@ class Kinds
     const bool addAll (const int64[] others)
     {
         const int64[] added
-        const Transaction adding
         transaction (adding)
         {
             this.values.reserve (this.values.length + others.length)
@@ -93,7 +92,6 @@ class Main
         const Pair pair
         const int64[3] three
         const String[] texts
-        const Transaction t
         int64? found = null
         String? name = null
         transaction (t)
@@ -137,7 +135,6 @@ class Main
         String kept = "none"
         @context
         {
-            const Transaction t
             transaction (t)
             {
                 const String made = String.concat ("from ", "inside")
@@ -166,7 +163,6 @@ class Main
     static void limited ()
     {
         const int64[] all
-        const Transaction t
         @context (limit: 64KB)
         {
             print ("in between")
@@ -191,7 +187,6 @@ class Main
         int64 total = 1
         try
         {
-            const Transaction t
             transaction (t)
             {
                 const int64 two = 2
@@ -225,7 +220,6 @@ class Main
         print (isSecond, kinds.count)
         Names.getInstance ().all.append (promote (String.concat ("a", "b")))
         const String copied
-        const Transaction t
         transaction (t)
         {
             const String first = Names.getInstance ().all[0]

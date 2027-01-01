@@ -1,5 +1,4 @@
 import system:Closeable
-import system:Transaction
 
 class File : Closeable
 {
@@ -49,7 +48,6 @@ class Main
     {
         const File first
         const File second
-        const Transaction t
         transaction (t)
         {
             const File opened = Main.open ()
@@ -65,7 +63,6 @@ class Main
     {
         const File outer = Main.open ()
         const File first
-        const Transaction t
         transaction (t)
         {
         }
@@ -74,7 +71,6 @@ class Main
             first = promote (outer)
         }
         const File second
-        const Transaction u
         transaction (u)
         {
         }
@@ -87,7 +83,6 @@ class Main
     static void withValue ()
     {
         File file = Main.open ()
-        const Transaction t
         transaction (t)
         {
             const File opened = Main.open ()
@@ -101,7 +96,6 @@ class Main
     static void withoutPromote ()
     {
         const File file
-        const Transaction t
         transaction (t)
         {
             const File opened = Main.open ()
@@ -116,7 +110,6 @@ class Main
     {
         File outer = Main.open ()
         const Closer closer
-        const Transaction t
         transaction (t)
         {
             const int64 one = 1
@@ -130,7 +123,6 @@ class Main
     static void unknown ()
     {
         const File file
-        const Transaction t
         transaction (t)
         {
             const File opened = Main.open ()

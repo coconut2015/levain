@@ -1,5 +1,3 @@
-import system:Transaction
-
 @singleton
 class Counter
 {
@@ -30,7 +28,6 @@ class Main
     {
         for (int64 i = 0; i < 2; i++)
         {
-            const Transaction t
             transaction (t)
             {
                 size = 1

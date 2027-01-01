@@ -1,6 +1,5 @@
 import system:Closeable
 import system:Exception
-import system:Transaction
 
 class WrongLineException : Exception
 {
@@ -31,7 +30,6 @@ class Shop
     {
         const Order[] newOrders
         const int64 newTotal
-        const Transaction adding
         transaction (adding)
         {
             Order[] orders = []
@@ -95,7 +93,6 @@ class Main
     static void copyAll (const String[] names)
     {
         const File file
-        const Transaction opening
         transaction (opening)
         {
             const File list = File.open ("list")
@@ -118,7 +115,6 @@ class Main
         int64 total = 0
         for (const String line in lines)
         {
-            const Transaction adding
             transaction (adding)
             {
                 const Order order = Order.parse (line)

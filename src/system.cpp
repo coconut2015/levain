@@ -37,6 +37,24 @@ namespace levain
             }
             return false;
         }
+
+        /** A 'transaction' declares a variable whose class the file does not have to name. */
+        bool
+        hasTransaction (const Node* node)
+        {
+            if (node->kind == NodeKind::Transaction)
+            {
+                return true;
+            }
+            for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+            {
+                if (hasTransaction (child))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
     }
 
     bool
@@ -62,6 +80,10 @@ namespace levain
         if (calls (tree.getRoot (), isSystemTextFunction))
         {
             names.push_back ("Characters");
+        }
+        if (hasTransaction (tree.getRoot ()))
+        {
+            names.push_back (TRANSACTION_NAME);
         }
         std::string start = std::string (SYSTEM_MODULE) + ":";
         for (const Node* node = tree.getRoot ()->firstChild;

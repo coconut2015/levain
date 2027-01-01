@@ -91,7 +91,8 @@ is now. This file has what they do not: the rules for changes, and where the lan
   result of such a function depends on more than its arguments. A `transaction` in the block is the exception: it can set variables
   from outside and give arrays more room, so the prover forgets these in the `catch`.
 - **A `transaction` is a `try` around an `@context` block that nobody wrote** (`checkTransaction`), so nothing but
-  `src/transaction_checker.cpp` knows it. The block ends with the values for `complete`, which go to hidden variables around the
+  `src/transaction_checker.cpp` knows it. `transaction (t)` declares `t` in the block around it
+  (`declareTransaction`), as a `Let` in front of the statement. The block ends with the values for `complete`, which go to hidden variables around the
   `try`. An `if (t.isSuccessful ())` after it moves them, which cannot fail. A variable without a value (`isLater`) is an
   `lv::Later` in C++, and can only be used where it is in `m_present`.
 - **`complete` hands a `Closeable` over in two steps** (`NodeKind::HandOver`): when all values are made, the copies get the duty to

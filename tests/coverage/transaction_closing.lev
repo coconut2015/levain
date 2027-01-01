@@ -1,5 +1,4 @@
 import system:Closeable
-import system:Transaction
 
 // what the compiler writes to hand over a file is no statement of the program
 class File : Closeable
@@ -24,7 +23,6 @@ class Main
     static const bool open (const bool isBad)
     {
         const File file
-        const Transaction t
         transaction (t)
         {
             const File other = File (isDone: false, isBad: isBad)

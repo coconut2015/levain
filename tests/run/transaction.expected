@@ -6,10 +6,10 @@ closed a file
 exception: NotFoundException nothing there
 load 2 5 false
 closed a file
-error: system:IndexError there is no such element: index 5, length 2 60
+error: system:IndexError there is no such element: index 5, length 2 58
 load 2 1 true
 closed a file
-error: system:CheckError this does not hold: check (not this.failsAtClose) 42
+error: system:CheckError this does not hold: check (not this.failsAtClose) 41
 true 3 one! 1
 false 3 one! 1
 true 8 three! 2
