@@ -95,6 +95,7 @@ Where a value goes nowhere, as in an argument that is only read, the copy is in 
 - A function that makes memory for parts of two contexts cannot be called, since only one is the current one.
 - It is also the cheap way: the result of a function is made inside at once. Without the block it is made outside and then copied.
 - At the end of the block, its variables are freed one by one, and `shop` stays.
+- **The block needs a context that can change**, also if nothing in `shop` is changed in it, since it takes memory there. So a task with a `const` loan cannot have such a block, and no function can for a `const` parameter.
 - An `@context` without a name can be in it, for what is only needed for a short time. In a block for another context, nothing in `shop` can get new memory by such functions.
 - **While the block runs, `shop` can change, but nobody can replace, hand over or free it**, also no function that is called in it. **It cannot be lent to a task for changes either**, since both would take memory and count texts
   there without a lock. That holds for the callers of a function too, if the block is there. To lend it as `const` is fine, but the task cannot call a function that reads how much
