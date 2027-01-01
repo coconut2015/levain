@@ -49,8 +49,18 @@ class Box
     }
 }
 
+class Label
+{
+    const String text
+}
+
 class Main
 {
+    static Label wrap (const String text)
+    {
+        return Label (text)
+    }
+
     static const String pick (const String left, const String right)
     {
         const String chosen = left.byteLength > right.byteLength ? left : right
@@ -93,6 +103,21 @@ class Main
         box.setText (isLong ? String.concat (name, name) : name)
     }
 
+    /// Also through a part of the result, and in an array with a fixed length.
+    static void parts (const String text)
+    {
+        String title = ""
+        String[2] both = ["", ""]
+        @context
+        {
+            const String inner = String.concat (text, "s")
+            title = Main.wrap (copy (inner)).text
+            both = array (2, Main.pick (left: copy (inner), right: ""))
+        }
+        const String noise = String.concat ("noise", "!")
+        print (title, both[0], both[1], noise)
+    }
+
     /// In a loop, so that memory which is gone is used again.
     static void loop (Box box)
     {
@@ -129,6 +154,7 @@ class Main
         print (outer.text, title, Settings.getInstance ().title, last)
         print (Main.pickLater ("abc"))
         Main.nested (box: &outer, text: String.concat ("ne", "sted"))
+        Main.parts (String.concat ("part", ""))
         Main.loop (&outer)
         Main.keepPair (box: &outer, name: String.concat ("a", "b"), isLong: true)
         print (outer.text)

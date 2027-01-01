@@ -5936,6 +5936,10 @@ namespace levain
             addDestination (Node* value, const Destination& destination)
             {
                 value = valueOf (value);
+                while (value->kind == NodeKind::Member || value->kind == NodeKind::Index)
+                {
+                    value = value->firstChild; // a part goes there with what it is a part of
+                }
                 Node* child = nullptr;
                 if (value->kind == NodeKind::Conditional)
                 {
@@ -6240,6 +6244,11 @@ namespace levain
                         if (isReferenceCall (node) || takesOut (node))
                         {
                             return canLiveLonger (node->firstChild->next);
+                        }
+                        if (isFixed (node->type) && node->symbol->kind == SymbolKind::Builtin &&
+                            node->symbol->name == "array")
+                        {
+                            return canLiveLonger (node->lastChild);
                         }
                         return knowsResult (node);
                     default:
