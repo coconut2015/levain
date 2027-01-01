@@ -865,7 +865,7 @@ namespace levain
         };
         if (isKept)
         {
-            // what 'complete' promotes
+            // what 'complete' hands over
             if (isOwner (value->lastChild))
             {
                 names.push_back (value->lastChild);

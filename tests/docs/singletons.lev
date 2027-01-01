@@ -18,7 +18,7 @@ class Singletons
     static void countRequest (const String user)
     {
         Statistics.getInstance ().requests += 1
-        Statistics.getInstance ().lastUser = promote (user)
+        Statistics.getInstance ().lastUser = copy (user)
     }
     // [use end]
 

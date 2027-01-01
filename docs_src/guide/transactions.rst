@@ -10,7 +10,7 @@ should be gone. If everything works, a few results stay. That is a ``transaction
 
 - **The first part does the work, in memory of its own**, as in an ``@context`` block. What is outside is read-only.
 - ``complete`` **says what stays.** It runs if the first part has worked, and only sets variables.
-- **If anything fails, none of these variables is set**, also if it is the last ``promote``. All that was made is closed and
+- **If anything fails, none of these variables is set**, also if it is the last ``copy``. All that was made is closed and
   freed.
 - ``transaction (adding)`` **declares** ``adding``, which says what became of it. The program goes on after the block in both cases.
 
@@ -27,7 +27,7 @@ use it, up to the end of the block around it. To give it to a function, import `
    :widths: 30 70
 
    * - ``isSuccessful ()``
-     - All has worked, also each ``promote`` and each ``close ()``
+     - All has worked, also each ``copy`` and each ``close ()``
    * - ``getException ()``
      - The exception that was the reason for a failure, or ``null``
    * - ``getError ()``
@@ -54,7 +54,7 @@ The first part
 
 Each line sets one variable that the function has declared before the block:
 
-- ``variable = promote (name)`` for texts, arrays and objects. It copies them to where the variable is.
+- ``variable = copy (name)`` for texts, arrays and objects. It copies them to where the variable is.
 - ``variable = name`` for a number, a ``bool``, a ``char`` or an ``enum``.
 
 Calculations belong to the first part. First all values are made, which can fail, and then all variables are set, which
@@ -67,7 +67,7 @@ cannot.
    :end-before: // [closing end]
    :dedent: 4
 
-This is the only place where ``promote`` takes such an object. After a success, ``file`` closes it at the end of its own block.
+It is handed over by its name, without ``copy``. After a success, ``file`` closes it at the end of its own block.
 After a failure it is closed with the rest. So it is closed once, whatever happens. It has to be a variable of the first part that
 closes it itself, it can only be handed over once, and nothing else in the block may still refer to it. ``file`` is declared without
 a value, so that there is nothing else to close.

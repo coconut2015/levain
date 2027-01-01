@@ -20,7 +20,7 @@ class Main
         }
         complete
         {
-            others = promote (made)
+            others = copy (made)
         }
         print (first[0])
     }

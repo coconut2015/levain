@@ -58,7 +58,7 @@ class Append
             for (int64 i = 0; i < 3; ++i)
             {
                 word = String.concat (word, "b")
-                words.append (promote (word))
+                words.append (copy (word))
             }
             print (Memory.used () > 0)
         }

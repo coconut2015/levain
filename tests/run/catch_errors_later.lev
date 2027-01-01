@@ -164,7 +164,7 @@ class Main
             }
             catch (const Error error)
             {
-                kept = promote (error.getMessage ())
+                kept = copy (error.getMessage ())
             }
         }
         return kept

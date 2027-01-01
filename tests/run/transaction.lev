@@ -59,8 +59,8 @@ class Main
         }
         complete
         {
-            config = promote (read)
-            text = promote (joined)
+            config = copy (read)
+            text = copy (joined)
             size = found
         }
         if (loading.isSuccessful ())
@@ -97,8 +97,8 @@ class Main
             complete
             {
                 total = sum
-                last = promote (name)
-                lengths = promote (longer)
+                last = copy (name)
+                lengths = copy (longer)
             }
             print (adding.isSuccessful (), total, last, lengths.length)
         }
@@ -116,7 +116,7 @@ class Main
             }
             complete
             {
-                inside = promote (made)
+                inside = copy (made)
             }
             check (not isBad)
             check (inner.isSuccessful ())
@@ -124,7 +124,7 @@ class Main
         }
         complete
         {
-            result = promote (more)
+            result = copy (more)
         }
         if (not outer.isSuccessful ())
         {

@@ -70,7 +70,7 @@ class Kinds
         }
         complete
         {
-            added = promote (made)
+            added = copy (made)
         }
         if (adding.isSuccessful ())
         {
@@ -109,15 +109,15 @@ class Main
         }
         complete
         {
-            shape = promote (made)
+            shape = copy (made)
             color = best
             isGood = isBest
             letter = first
-            pair = promote (both)
-            three = promote (numbers)
-            texts = promote (all)
+            pair = copy (both)
+            three = copy (numbers)
+            texts = copy (all)
             found = some
-            name = promote (text)
+            name = copy (text)
         }
         if (t.isSuccessful ())
         {
@@ -141,7 +141,7 @@ class Main
             }
             complete
             {
-                kept = promote (made)
+                kept = copy (made)
             }
             if (t.getError () != null)
             {
@@ -177,7 +177,7 @@ class Main
         }
         complete
         {
-            all = promote (made)
+            all = copy (made)
         }
         print (Main.describe (t), t.isSuccessful () and all[999] == 999)
     }
@@ -218,7 +218,7 @@ class Main
         print (isFirst, kinds.count)
         const bool isSecond = kinds.addAll ([3, 0])
         print (isSecond, kinds.count)
-        Names.getInstance ().all.append (promote (String.concat ("a", "b")))
+        Names.getInstance ().all.append (copy (String.concat ("a", "b")))
         const String copied
         transaction (t)
         {
@@ -226,7 +226,7 @@ class Main
         }
         complete
         {
-            copied = promote (first)
+            copied = copy (first)
         }
         print (Main.describe (t), t.isSuccessful () ? copied : "")
         Main.inTry ()

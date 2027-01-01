@@ -197,8 +197,8 @@ class Releases
                     const String text = Releases.line (i % 100)
                     if (text.byteLength >= longest.byteLength)
                     {
-                        longest = promote (text)
-                        most = promote ([i, i, i])
+                        longest = copy (text)
+                        most = copy ([i, i, i])
                     }
                 }
             }

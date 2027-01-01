@@ -84,7 +84,7 @@ class Main
                 list.names.append (String.concat ("n", "m"))
             }
             list.child = Leaf (value: count, few: [7])
-            return promote (list)
+            return copy (list)
         }
     }
 
@@ -120,8 +120,8 @@ class Main
         print (nodes[1].getNumbers ().length)
         const Node[][] deep = [copy (nodes), copy (nodes.slice (from: 0, to: 1))]
         print (deep.length)
-        Keeper.getInstance ().current = promote (nodes[0])
-        Keeper.getInstance ().all.append (promote (node))
+        Keeper.getInstance ().current = copy (nodes[0])
+        Keeper.getInstance ().all.append (copy (node))
         print (Keeper.getInstance ().current.describe ())
         print (Keeper.getInstance ().all[0].value)
         for (Node& each in nodes)

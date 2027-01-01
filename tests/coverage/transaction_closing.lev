@@ -30,7 +30,7 @@ class Main
         }
         complete
         {
-            file = promote (opened)
+            file = opened
         }
         return t.isSuccessful ()
     }

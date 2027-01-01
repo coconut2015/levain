@@ -22,11 +22,11 @@ class Context
                 lines[i] = line
                 if (line.byteLength > longest.byteLength)
                 {
-                    longest = promote (line)
+                    longest = copy (line)
                 }
             }
             const Report report = Report (title: "report", lines: copy (Context.linesOf (lines)))
-            return promote (report)
+            return copy (report)
         }
     }
 

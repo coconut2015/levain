@@ -82,7 +82,7 @@ class Main
 
     static void remember (const Name name)
     {
-        Registry.getInstance ().last = promote (name.text)
+        Registry.getInstance ().last = copy (name.text)
     }
 
     static const int64 look ()

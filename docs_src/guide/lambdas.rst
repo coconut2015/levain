@@ -26,6 +26,7 @@ A function can take another function, such as the order of the elements that it 
      :dedent: 8
 
 - **It cannot be stored.** A parameter that is a function can only be called, or be handed on to another function.
+  Its name cannot be ``copy``, ``print`` or another function without a type in front that the language has.
   Its own parameters have no names in a call.
 - It cannot throw an exception, since the function that calls it could be in the middle of a change, such as sorting. Nor can it change a singleton.
 - The types of a template can follow from it. Here ``U`` is what the lambda returns:

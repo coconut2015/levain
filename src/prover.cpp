@@ -3390,7 +3390,7 @@ namespace levain
                     }
                     return "true";
                 }
-                if (name == "copy" || name == "promote")
+                if (name == "copy")
                 {
                     return evaluate (first);
                 }

@@ -36,7 +36,7 @@ class Main
         }
         complete
         {
-            file = promote (opened)
+            file = opened
         }
         if (t.isSuccessful ())
         {

@@ -73,8 +73,8 @@ class Main
         }
         complete
         {
-            pair = promote (both)
-            source = promote (made)
+            pair = both
+            source = made
         }
         if (t.isSuccessful ())
         {
@@ -98,8 +98,8 @@ class Main
             }
             complete
             {
-                first = promote (small)
-                second = promote (large)
+                first = small
+                second = large
             }
             print (used.length, t.isSuccessful ())
             if (t.getError () != null)
@@ -118,7 +118,7 @@ class Main
         }
         complete
         {
-            text = promote (opened)
+            text = opened
         }
         if (not t.isSuccessful ())
         {
@@ -137,7 +137,7 @@ class Main
         }
         complete
         {
-            text = promote (opened)
+            text = opened
         }
         const Text second = Main.openLater ()
         if (not t.isSuccessful ())
@@ -157,7 +157,7 @@ class Main
         }
         complete
         {
-            text = promote (opened)
+            text = opened
         }
         const Text second = Main.openLater ()
         if (not t.isSuccessful ())
@@ -181,8 +181,8 @@ class Main
             }
             complete
             {
-                text = promote (opened)
-                name = promote (made)
+                text = opened
+                name = copy (made)
             }
             if (not t.isSuccessful ())
             {
@@ -202,7 +202,7 @@ class Main
         }
         complete
         {
-            text = promote (opened)
+            text = opened
         }
         if (t.isSuccessful ())
         {
@@ -224,7 +224,7 @@ class Main
             }
             complete
             {
-                text = promote (opened)
+                text = opened
             }
             if (not t.isSuccessful ())
             {
@@ -246,7 +246,7 @@ class Main
             }
             complete
             {
-                text = promote (opened)
+                text = opened
             }
             check (not t.isSuccessful ())
         }

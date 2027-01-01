@@ -34,9 +34,7 @@ The functions of a type have pages of their own: :doc:`../library/string`,
    * - ``HttpStatus.fromNumber (x)``, ...
      - The value of an enum with this number, or ``null``
    * - ``copy (x)``
-     - A copy of a value and everything that it points to
-   * - ``promote (x)``
-     - A copy that outlives the ``@context`` block around it
+     - A copy of a value and everything that it points to, in the context where it goes
    * - ``old (x)``
      - In ``ensures``: the value at the call
    * - ``visited (values)``

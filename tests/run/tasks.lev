@@ -87,7 +87,7 @@ class Main
             {
                 if (line.byteLength > 8)
                 {
-                    return promote (line)
+                    return copy (line)
                 }
             }
         }

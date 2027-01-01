@@ -28,7 +28,7 @@ class Append
         @context
         {
             outer.append (String.concat ("a", "b"))
-            outer.append (promote (String.concat ("a", "b")))
+            outer.append (copy (String.concat ("a", "b")))
         }
     }
 }
