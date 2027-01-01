@@ -40,6 +40,7 @@ Context<Shop> shop = Context<Shop> (Shop ())
 **The content is one object, and all that it has is in the memory of the context**: its maps and arrays, with their texts. So nobody has to tell a map to which context it
 belongs. An array knows its context already today, and grows there. For a single map, the map is the content: `Context<HashMap<String, int64>>`.
 
+- **The content owns all that it refers to, and so does each object that is added.** A class with a field such as `const Item& item`, also deeper inside, cannot be in a context: `copy` copies only the reference, and the context could go on longer than the item, or to another task. That is the rule for a `SharedContext` too.
 - The first content is made in the memory of the context, as for a `SharedContext` in [threads.md](threads.md).
 - `shop.getContent ()` reads it, and `shop.getMutableContent ()` changes it. Both give a part of `shop`, and not a copy.
 - `Context<Shop> (Shop (), limit: 64MB)` sets a limit, as for `@context`. As for the context of a task, its memory does not count for the limit of an `@context` around it.
@@ -231,6 +232,8 @@ lock (Context<Shop> shop in shared)
 
 - `lock (Shop content in shared)` is for the usual case, a content without links.
 - **The block of a writer is an `@context` for what it has locked.** So `put` works in it, and memory is taken and freed only by the one who has the lock. What goes in or out follows section 2.
+- **With two objects in one `lock`, the current context stays that of the task**, since there can only be one. A change of numbers and an assignment with `copy` work as always. For a function that makes memory, the block says which one is meant:
+  `@context (from)` around it, for a `Context<Shop> from`.
 - A reader has its own current context, gets a `const` object, and puts nothing into it. So a `copy` to there is an error.
 
 **That is also how memory gets to all tasks.** A context that is handed to a `SharedContext` in a singleton stays as long as the program, and every task can reach it. So nobody has to copy large data into the global

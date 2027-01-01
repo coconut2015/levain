@@ -178,7 +178,7 @@ lock (Account account in shared)
   such as `amount` here. Otherwise it could become true and nobody would look.
 - **`const` makes it a reader**: `lock (const Account account in shared)`.
 - **Nothing gets out of the block** but by `copy`. The object cannot have other names outside.
-- What is in a `SharedContext` has a context of its own, which the lock protects too. The block of a writer makes its memory there, and `copy` goes in and out, as [contexts.md](contexts.md) says. It is only made when something needs memory, so a single number in one stays small.
+- What is in a `SharedContext` has a context of its own, which the lock protects too. The block of a writer makes its memory there, if it has only one object, and `copy` goes in and out, as [contexts.md](contexts.md) says. It is only made when something needs memory, so a single number in one stays small.
 - **A reader puts nothing there**, since several of them can be in the block at once. For it, the object is read together:
   what it makes is in its own context, a `copy` to there is an error, and what it keeps needs one.
 - **The object owns all that it refers to.** A class with a field such as `const Item& item` cannot be in one, since `copy`
