@@ -2759,9 +2759,8 @@ namespace lv
         void
         take ()
         {
-            [[maybe_unused]] bool isSecond = std::exchange (m_isTaken, true);
 #ifdef LEVAIN_CHECK_FREED
-            if (isSecond || m_waiter.isAsked ())
+            if (m_isTaken || m_waiter.isAsked ())
             {
                 std::abort ();
             }
@@ -2776,8 +2775,9 @@ namespace lv
                 });
             if (target.isFound)
             {
-                waiter.stop (target);
+                waiter.stop (target); // the task still runs
             }
+            m_isTaken = true;
             wait ();
             passError ();
         }

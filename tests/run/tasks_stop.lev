@@ -48,6 +48,17 @@ class Door : Closeable
     }
 }
 
+class Shape
+{
+    const int64 size
+
+    virtual const int64 area () const
+        never throws
+    {
+        return this.size
+    }
+}
+
 class Pair
 {
     int64 low
@@ -243,6 +254,52 @@ class Main
             // nothing
         }
         print ("not reached")
+    }
+
+    static Shape shapeAfter (const int64 value)
+    {
+        return Shape (size: Main.spin (value))
+    }
+
+    static void ignore (const int64 value)
+    {
+    }
+
+    /// The tasks still run in the 'finally', also while the block looks for those that have ended.
+    static void startingLate (const bool isFirst)
+    {
+        tasks
+        {
+            const Task<Shape> shape = start Main.shapeAfter (1)
+            try
+            {
+                const Task<int64> number = start Main.spin (1)
+                if (isFirst)
+                {
+                    print (number.get ())
+                }
+                const Shape result = shape.get ()
+                print (result.area ())
+            }
+            finally
+            {
+                for (int64 i = 0; i < 100; i++)
+                {
+                    start Main.ignore (i)
+                }
+                print ("started more")
+            }
+        }
+    }
+
+    static void stoppedLate (const bool isFirst)
+    {
+        tasks
+        {
+            const Task<void> one = start Main.startingLate (isFirst)
+            one.stop ()
+        }
+        print ("all have ended")
     }
 
     /// It stops where the block waits before it closes the window, so that error takes its place.
@@ -480,6 +537,8 @@ class Main
         Main.failingFinally ()
         Main.failingTasks ()
         Main.failingClose ()
+        Main.stoppedLate (true)
+        Main.stoppedLate (false)
         Main.exceptions ()
         Main.errors ()
         Main.caught ()

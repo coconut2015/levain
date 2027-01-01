@@ -15,6 +15,10 @@ open false
 close closing 42
 finally 8 true
 the error of a close
+started more
+all have ended
+started more
+all have ended
 close exception 42
 finally 8 true
 exception small
