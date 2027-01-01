@@ -1,12 +1,9 @@
-import system:Transaction
-
 class Main
 {
     static void main ()
     {
         int64[] values = [1, 2]
         const int64[] part = values.slice (from: 0, to: 1)
-        const Transaction t
         transaction (t)
         {
             values.reserve (100)
@@ -17,7 +14,6 @@ class Main
         print (part[0])
         int64[] others = [1, 2]
         const int64[] first = others.slice (from: 0, to: 1)
-        const Transaction second
         transaction (second)
         {
             const int64[] made = [3]

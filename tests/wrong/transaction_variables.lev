@@ -11,7 +11,6 @@ class Main
     static void before ()
     {
         const Config config
-        const Transaction t
         print (t.isSuccessful ())
         print (config.name)
         transaction (t)
@@ -37,8 +36,6 @@ class Main
     static void again ()
     {
         const int64 size
-        const Transaction t
-        const Transaction other
         for (int64 i = 0; i < 2; i++)
         {
             transaction (t)
@@ -64,7 +61,6 @@ class Main
         complete
         {
         }
-        const Transaction last
         transaction (last)
         {
             const int64 one = 1
@@ -88,18 +84,11 @@ class Main
         complete
         {
         }
-        transaction (nothing)
-        {
-        }
-        complete
-        {
-        }
         print (unset)
     }
 
     static void fields ()
     {
-        const Transaction t
         transaction (t)
         {
             check (1 == 2)
@@ -117,7 +106,6 @@ class Main
 
     static void inFinally ()
     {
-        const Transaction t
         try
         {
             print ("before")

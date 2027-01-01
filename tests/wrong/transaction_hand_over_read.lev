@@ -1,5 +1,4 @@
 import system:Closeable
-import system:Transaction
 
 class File : Closeable
 {
@@ -42,7 +41,6 @@ class Main
     static void main ()
     {
         const File file
-        const Transaction t
         transaction (t)
         {
             const File opened = File (name: "a", isDone: false)

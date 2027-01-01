@@ -1,2 +1,2 @@
-transaction_calls.lev:49:18: error: 'Main.count' can change the singleton 'Counter', and a 'transaction' only reads what is outside, since nobody would undo it after a failure
-transaction_calls.lev:57:24: error: 'File.close' can change the singleton 'Counter', and a 'transaction' only reads what is outside, since nobody would undo it after a failure
+transaction_calls.lev:47:18: error: 'Main.count' can change the singleton 'Counter', and a 'transaction' only reads what is outside, since nobody would undo it after a failure
+transaction_calls.lev:54:24: error: 'File.close' can change the singleton 'Counter', and a 'transaction' only reads what is outside, since nobody would undo it after a failure

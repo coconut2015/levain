@@ -1,5 +1,4 @@
 import system:Error
-import system:Transaction
 
 class Main
 {
@@ -16,7 +15,6 @@ class Main
     {
         int64 total = start
         const int64 made
-        const Transaction t
         transaction (t)
         {
             const int64 half = Main.half (total)
@@ -49,7 +47,6 @@ class Main
         int64 total = 0
         try
         {
-            const Transaction t
             transaction (t)
             {
                 const int64 one = 1
@@ -73,7 +70,6 @@ class Main
 
     static const bool canMake ()
     {
-        const Transaction t
         transaction (t)
         {
             const String text = String.concat ("a", "b")
@@ -96,7 +92,6 @@ class Main
         requires values.length == 2
     {
         const int64 room = values.capacity
-        const Transaction t
         transaction (t)
         {
             values.reserve (100)
@@ -116,7 +111,6 @@ class Main
         const int64 before = values[1]
         try
         {
-            const Transaction t
             transaction (t)
             {
                 values.reserve (100)

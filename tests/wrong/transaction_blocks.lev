@@ -1,6 +1,5 @@
 import system:Error
 import system:Exception
-import system:Transaction
 
 class LateException : Exception
 {
@@ -16,7 +15,6 @@ class Main
     static void branch (const int64 number)
     {
         const String text
-        const Transaction t
         if (number > 5)
         {
             print (1)
@@ -31,14 +29,17 @@ class Main
             {
                 text = promote (made)
             }
+            if (not t.isSuccessful ())
+            {
+                return
+            }
         }
-        print (t.isSuccessful () ? text : "")
+        print (text)
     }
 
     static void other (const int64 number)
     {
         const String text
-        const Transaction t
         if (number < 5)
         {
             transaction (t)
@@ -49,18 +50,21 @@ class Main
             {
                 text = promote (made)
             }
+            if (not t.isSuccessful ())
+            {
+                return
+            }
         }
         else if (number > 7)
         {
             return
         }
-        print (t.isSuccessful () ? text : "")
+        print (text)
     }
 
     static void caught (const int64 number)
     {
         const String text
-        const Transaction t
         try
         {
             print (1)
@@ -71,19 +75,22 @@ class Main
             complete
             {
                 text = promote (made)
+            }
+            if (not t.isSuccessful ())
+            {
+                return
             }
         }
         catch (const Error)
         {
             print (2)
         }
-        print (t.isSuccessful () ? text : "")
+        print (text)
     }
 
     static void cleanup (const int64 number)
     {
         const String text
-        const Transaction t
         try
         {
             print (1)
@@ -95,17 +102,20 @@ class Main
             {
                 text = promote (made)
             }
+            if (not t.isSuccessful ())
+            {
+                return
+            }
         }
         finally
         {
-            print (t.isSuccessful () ? text : "")
+            print (text)
         }
     }
 
     static void loop (const int64 number)
     {
         const String text
-        const Transaction t
         for (int64 i = 0; i < number; i++)
         {
             {
@@ -117,15 +127,18 @@ class Main
                 {
                     text = promote (made)
                 }
+                if (not t.isSuccessful ())
+                {
+                    return
+                }
             }
         }
-        print (t.isSuccessful () ? text : "")
+        print (text)
     }
 
     static void success (const int64 number)
     {
         const String text
-        const Transaction t
         {
             transaction (t)
             {
@@ -146,7 +159,6 @@ class Main
     static void handler (const int64 number)
     {
         const String text
-        const Transaction t
         try
         {
             Main.fail ()
@@ -161,14 +173,17 @@ class Main
             {
                 text = promote (made)
             }
+            if (not t.isSuccessful ())
+            {
+                return
+            }
         }
-        print (t.isSuccessful () ? text : "")
+        print (text)
     }
 
     static void handlers (const int64 number)
     {
         const String text
-        const Transaction t
         try
         {
             Main.fail ()
@@ -184,18 +199,21 @@ class Main
             {
                 text = promote (made)
             }
+            if (not t.isSuccessful ())
+            {
+                return
+            }
         }
         catch (const Error)
         {
             print (1)
         }
-        print (t.isSuccessful () ? text : "")
+        print (text)
     }
 
     static void cases (const int64 number)
     {
         const String text
-        const Transaction t
         switch (number)
         {
             case 1:
@@ -210,14 +228,17 @@ class Main
                 {
                     text = promote (made)
                 }
+                if (not t.isSuccessful ())
+                {
+                    return
+                }
         }
-        print (t.isSuccessful () ? text : "")
+        print (text)
     }
 
     static void skipped (const int64 number)
     {
         const String text
-        const Transaction t
         switch (number)
         {
             case 1:
@@ -229,16 +250,19 @@ class Main
                 {
                     text = promote (made)
                 }
+                if (not t.isSuccessful ())
+                {
+                    return
+                }
             default:
                 print (1)
         }
-        print (t.isSuccessful () ? text : "")
+        print (text)
     }
 
     static void inLoop (const int64 number)
     {
         const String text
-        const Transaction t
         switch (number)
         {
             default:
@@ -258,14 +282,17 @@ class Main
                 {
                     text = promote (made)
                 }
+                if (not t.isSuccessful ())
+                {
+                    return
+                }
         }
-        print (t.isSuccessful () ? text : "")
+        print (text)
     }
 
     static void missing (const int64 number)
     {
         const String text
-        const Transaction t
         switch (number)
         {
             case 1:
@@ -277,14 +304,17 @@ class Main
                 {
                     text = promote (made)
                 }
+                if (not t.isSuccessful ())
+                {
+                    return
+                }
         }
-        print (t.isSuccessful () ? text : "")
+        print (text)
     }
 
     static void broken (const int64 number)
     {
         const String text
-        const Transaction t
         switch (number)
         {
             case 1:
@@ -302,14 +332,17 @@ class Main
                 {
                     text = promote (made)
                 }
+                if (not t.isSuccessful ())
+                {
+                    return
+                }
         }
-        print (t.isSuccessful () ? text : "")
+        print (text)
     }
 
     static void step (const int64 number)
     {
         const int64 more
-        const Transaction t
         transaction (t)
         {
             const int64 two = number - 1
@@ -330,7 +363,6 @@ class Main
     static void afterLoop (const int64 number)
     {
         const int64 more
-        const Transaction t
         transaction (t)
         {
             const int64 two = number - 1
@@ -358,7 +390,6 @@ class Main
     static void known (const int64 number)
     {
         const String text
-        const Transaction t
         transaction (t)
         {
             const String made = String.concat ("a", "b")

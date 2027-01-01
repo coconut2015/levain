@@ -1,12 +1,9 @@
-import system:Transaction
-
 // a line of 'complete' only counts if it sets its variable, and nobody has to test what the compiler wrote
 class Half
 {
     static const int64 get (const int64[] values, const int64 index)
     {
         const int64 result
-        const Transaction t
         transaction (t)
         {
             const int64 half = values[index] / 2

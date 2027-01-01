@@ -11,7 +11,6 @@ gone. If everything works, a few results stay.
 ```
 const Config newConfig
 const String[] newNames
-const Transaction loading
 
 transaction (loading)
 {
@@ -39,14 +38,14 @@ else
 - **The first part does the work, in memory of its own**, as in an `@context` block. Everything from outside is read-only.
 - **`complete` says what stays.** It runs if the first part has worked, and only sets variables.
 - **If anything fails, in either part, none of these variables is set.** All that was made is closed and freed.
-- **The `Transaction` says whether it worked, and why not.** The program goes on after the block in both cases.
+- **`transaction (loading)` declares `loading`**, a `const Transaction` that says whether it worked, and why not. The program goes on after the block in both cases.
 
 **Nothing has to be undone**, since nothing outside has changed. What is done with the results afterwards is ordinary code. It can be
 written so that little is left that could fail: here the config is in the right memory already, and the array has its room.
 
 ## What became of it
 
-`Transaction` is a class of the module `system`. Only a `transaction` block can make one, for a variable that is declared without a value:
+`Transaction` is a class of the module `system`. Only a `transaction` block can make one. It declares the variable too:
 
 | | |
 |---|---|
@@ -77,7 +76,9 @@ else if (loading.error != null)
   leaves the function or the round of a loop. The type checker decides that by the form of the code, as for `null`.
 - **Who does not care whether it worked does nothing with it.** That is no mistake, also not as a variable that nobody uses. The failure is then dropped, and nothing
   is printed.
-- It is always `const`, belongs to one block, and is never copied. In a loop, it is declared in the loop.
+- It is always `const`, belongs to one block, and is never copied. Its name is known after the block, up to the end of the block around that.
+- **Nobody declares it apart from its block.** At first it was `const Transaction loading`, and then `transaction (loading)`. That gave a `const` variable a value without the `&` that
+  marks a change everywhere else, and needed a line that says nothing.
 
 **Each `transaction` has one.** So whoever reads the block sees that it can fail, and where the answer is. Who wants the caller to know throws an
 exception of its own:
@@ -124,7 +125,7 @@ values are made in the order of the lines, and an error has the line of its `pro
 `this.config = promote (config)` is a mistake, and is written after the block. The usual rules for an assignment stay: a variable with a value
 must not be `const`, and nobody may still refer to what it has.
 
-**In an outer transaction**, the variable has to be declared in the first part of that one, and so has the `Transaction` of the inner one. Otherwise it would be set although the outer one can still fail.
+**In an outer transaction**, the variable has to be declared in the first part of that one, as the `Transaction` of the inner one is anyway. Otherwise it would be set although the outer one can still fail.
 
 **It works in two steps**, so that it is all or nothing without undoing anything:
 
@@ -149,15 +150,15 @@ Each variable can be set once.
 
 ## Variables without a value
 
-`const Config newConfig` without a `=` is new. Only a `complete` can set such a variable, and only the block itself a `Transaction`.
+`const Config newConfig` without a `=` is new. Only a `complete` can set such a variable.
 
 - **It can only be used where it has a value for certain**, on each way there: where
   `isSuccessful ()` is known. After an `if`, a `switch` or a `try`, that is what all ways that
   come there have in common, and what a `finally` adds.
 - **It can only be set where it has none for certain.** So a transaction in a loop cannot set one that is declared outside of the loop, since
   the second round would set it again. In the loop, it is declared there.
-- **A `Transaction` has a value wherever the program goes on after its block**, after a success and after a failure. In a `finally` or a `close ()` around the block it has
-  none for certain, since something before the block can have failed, or the task was stopped. Both rules above hold for it too, also for passing it on.
+- **A `Transaction` has a value wherever its name is known**, after a success and after a failure. A `finally` around the block cannot name it, so nobody can ask for it after
+  something before the block has failed, or the task was stopped. Only in its own block it has none yet.
 - In C++ it is empty memory. The object begins when it is set, and only then it is freed and closed at the end.
 
 A variable that has a value already can be set too. After a failure it still has the one from right before `complete`. For an array that is the
@@ -192,7 +193,6 @@ could stop it halfway. The `catch` itself can. In a `transaction` that cannot ha
 int64 total = 0
 for (const String line in lines)
 {
-    const Transaction adding
     transaction (adding)
     {
         const Order order = Order.parse (line)

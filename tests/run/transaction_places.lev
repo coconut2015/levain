@@ -1,6 +1,5 @@
 import system:Error
 import system:Exception
-import system:Transaction
 
 class GivenUpException : Exception
 {
@@ -15,7 +14,6 @@ class Box
     const bool replace (const T other)
     {
         const T made
-        const Transaction t
         transaction (t)
         {
             const T copied = copy (other)
@@ -42,7 +40,6 @@ class Main
             const int64[] used = array (20000, 1)
             int64 total = used.length
             int64[] all = [7]
-            const Transaction t
             transaction (t)
             {
                 const int64[] made = array (20000, 1)
@@ -66,7 +63,6 @@ class Main
     {
         String[] first = ["x"]
         String[] second = ["y"]
-        const Transaction t
         transaction (t)
         {
             const String[] made = [String.concat ("m", "n")]
@@ -90,7 +86,6 @@ class Main
         finally
         {
             const String text
-            const Transaction t
             transaction (t)
             {
                 const String made = String.concat ("in ", "finally")
@@ -116,7 +111,6 @@ class Main
                 print (text)
             }
             // giving up only ends the transaction, and not the 'finally' block
-            const Transaction second
             transaction (second)
             {
                 throw GivenUpException (message: "given up")
@@ -135,7 +129,6 @@ class Main
     static void withTry ()
     {
         const int64 result
-        const Transaction t
         transaction (t)
         {
             int64 made = 1

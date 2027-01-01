@@ -1,9 +1,8 @@
 import system:Error
 import system:Exception
 
-/// What became of a 'transaction' block. Only the block makes one, for a variable that is declared without a value:
+/// What became of a 'transaction' block. Only the block makes one, and declares the name for it:
 ///
-///     const Transaction loading
 ///     transaction (loading)
 ///     {
 ///         ...

@@ -1,1 +1,1 @@
-transaction_hand_over_gone.lev:37:30: error: 'a' is handed over to another object above, so it is gone
+transaction_hand_over_gone.lev:35:30: error: 'a' is handed over to another object above, so it is gone
