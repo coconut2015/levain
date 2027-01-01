@@ -18,15 +18,16 @@ and of the standard library only what most programs need.
 | Generics with types and constants | `template <T>` and `template <const int64 SIZE>` |
 | Traits, static and with `dyn` | Interfaces, with `@implements` or after the `:` |
 | Closures as arguments, which only read what is around them | Lambdas |
-| Iterators | `Iterator` and `Iterable`, and `MutableIterator` and `MutableIterable` for elements that change, if these hold no arrays |
+| Iterators | `Iterator` and `Iterable`, and `MutableIterator` and `MutableIterable` for elements that change, if these hold no `T[]` |
 | Slices for reading, arrays of a fixed size | `slice`, `T[SIZE]`, and `T[max]` with room for at most `max` |
-| Constants | `static const`, calculated by the compiler if no function is called |
+| Constants | `static const`, where the compiler only knows simple integers in advance |
 | Checked and wrapping calculation | Always checked, and `wrappingAdd`, `saturatingAdd` and the like |
 | Scoped threads | `tasks`, `start`, `get ()` |
 | Modules, Cargo, dependencies from Git | Modules with `public`, `module.toml` |
 | Tests, documentation in the code | `@test`, `levain test` with coverage, `///` |
 
-**What Rust does not have in the language or its tools:** contracts that are proved or checked, proofs that remove checks, `transaction`, and `levain query`.
+**What stable Rust does not have built in:** contracts that are proved where possible and checked otherwise, proofs that remove checks, `transaction`, and
+`levain query`. For contracts, Rust has experiments and tools of others, such as Kani.
 
 ## Decided, and not built
 
@@ -37,7 +38,7 @@ and of the standard library only what most programs need.
 | `async` and `await`, Tokio | No second kind of function. Later the runtime puts a task aside while it waits for I/O, so a few threads serve very many | [threads.md](threads.md), "Waiting" |
 | Rayon | `@parallel` in front of a `for` | [threads.md](threads.md) |
 | `unsafe`, calling C, assembly | `@unsafe`, `@asm` | [unsafe.md](unsafe.md) |
-| `const fn` | A `static const` that calls functions, and `if const` | [syntax.md](syntax.md), section 10 |
+| `const fn`, and constants known for certain when compiling | Each `static const` is computed by the compiler, also with functions, and `if const` | [syntax.md](syntax.md), section 10 |
 | `cfg`, features | Configurations of a module | [modules.md](modules.md) |
 | `i128` | `int128` in the standard library | [syntax.md](syntax.md) |
 | Libraries that are compiled already | The format, the contracts in it, and what is believed. A wrong promise of such a library can remove a check, which is an exception to two rules of `CLAUDE.md` | [modules.md](modules.md) |
@@ -53,8 +54,9 @@ In the order in which programs need them most:
 3. **Data with cycles or parents that changes**: graphs, and trees whose nodes know their parent. Rust uses `Weak`, `RefCell` or an arena with
    indexes.
 4. **Objects that have to be closed in arrays and as `T?`**, such as a list of open connections.
-5. **Arrays in arrays that change in place.** With a borrow that can change, Rust can change any part.
-6. **Results that refer to a part of an argument**, or to a slice of `this`, and slices that can change. Today only a part of `this` can be handed out.
+5. **A `T[]` in an array that changes in place**, such as `rows[i][k] = x` for an `int64[][]`. With a `T[SIZE]` inside it works, as in `int64[][2]`.
+6. **Results that are a part of an argument**, or a slice of `this`, and slices that can change. Today only a part of `this` can be handed out, or a
+   new object with a field that refers to the argument.
 7. **Maps, sets, files and the network**, as libraries. That they come is clear, but not what they look like.
 8. **Sharing any object**, as `Rc` and `Arc` do. Only texts and arrays are counted, and not across tasks.
 9. **Lambdas that are kept**, as `Box<dyn Fn>`, and lambdas that change what is around them. For the first, an interface with one function does it today.
@@ -78,9 +80,9 @@ These were decided against, each for a reason. Whether the goal changes that is 
 | **Types that are left out (`let x = ...`)** | AI writes the type, and people read it | The type |
 
 **Of these, enums with data are the largest gap.** The result of a parser, a message or a syntax tree is often one of several kinds, each with its own
-values. Today a class has an `enum` field and all values, and a contract such as `requires this.kind == NodeKind.NUMBER` keeps others from reading the
-wrong one. But somebody has to write that for each value, nothing stops an object with the wrong values for its kind, and a `switch` does not
-have to treat all kinds.
+values. Today a class has an `enum` field and all values. A contract such as `requires this.kind == NodeKind.NUMBER` keeps others from reading the
+wrong one, and an `invariant` keeps the values right for the kind. But somebody has to write both for each kind, the compiler does not
+derive them from the `enum`, and a `switch` does not have to treat all kinds.
 
 `Result` as a value belongs here too, such as an array with what became of each request. So does a missing value within one that may be missing
 (`Option<Option<T>>`), which `T?` cannot say.
