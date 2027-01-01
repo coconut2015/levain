@@ -434,7 +434,7 @@ namespace levain
                     function->locks = true;
                     function->changesLocked = function->changesLocked || changes;
                 }
-                if (isQueueCall (node))
+                if (usesQueue (node))
                 {
                     isNew = isNew || !function->changesLocked;
                     function->locks = true;

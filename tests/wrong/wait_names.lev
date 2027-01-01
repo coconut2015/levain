@@ -1,0 +1,28 @@
+import system:MessageQueue
+
+/// Each name is reported once, without those that nobody wrote.
+class Main
+{
+    static void testNames (const MessageQueue<int64> numbers, const int64 number)
+    {
+        wait
+        {
+            case const int64 number in numbers:
+                print (number)
+        }
+        wait
+        {
+            case const int64 next in numbers:
+                wait
+                {
+                    case const int64 next in numbers:
+                        print (next)
+                }
+        }
+    }
+
+    static void main ()
+    {
+        print ("x")
+    }
+}

@@ -8346,6 +8346,12 @@ namespace levain
                           "'wait' is for a 'MessageQueue', and this is " + queue->type->name);
                 }
                 requireKnownQueue (queue);
+                const std::string text (part->lexeme.text);
+                if (find (text) != nullptr)
+                {
+                    fail (part,
+                          "there is already something named '" + text + "'; choose another name");
+                }
                 m_known.insert (queue);
                 Node* take = makeTaken (part, queue);
                 Node* last = take->next == nullptr ? take : take->next;

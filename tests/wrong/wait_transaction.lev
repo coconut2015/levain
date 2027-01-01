@@ -1,0 +1,55 @@
+import system:Duration
+import system:MessageQueue
+
+/// A 'transaction' takes no message, since nobody would put it back. To wait for some time is fine.
+class Main
+{
+    static const bool take (const MessageQueue<int64> numbers)
+    {
+        transaction (t)
+        {
+            wait
+            {
+                case const int64 number in numbers:
+                    check (number > 100)
+                case within Duration.seconds (0):
+                    print ("nothing")
+            }
+        }
+        complete
+        {
+        }
+        return t.isSuccessful ()
+    }
+
+    static void sleep ()
+    {
+        wait
+        {
+            case within Duration.milliseconds (1):
+                print ("go on")
+        }
+    }
+
+    static const bool pause ()
+    {
+        transaction (t)
+        {
+            Main.sleep ()
+            wait
+            {
+                case within Duration.milliseconds (1):
+                    print ("go on")
+            }
+        }
+        complete
+        {
+        }
+        return t.isSuccessful ()
+    }
+
+    static void main ()
+    {
+        print ("x")
+    }
+}

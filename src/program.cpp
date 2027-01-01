@@ -1528,6 +1528,17 @@ namespace levain
     }
 
     bool
+    usesQueue (const Node* node)
+    {
+        if (!isQueueCall (node) || node->symbol->name != "memoryWaitFirst")
+        {
+            return isQueueCall (node);
+        }
+        const Node* first = node->firstChild->next; // the limit comes last
+        return first != nullptr && isQueueType (first->type);
+    }
+
+    bool
     isMarkedShared (const Symbol* symbol)
     {
         for (const Node* mark = symbol->node->firstChild->firstChild; mark != nullptr;

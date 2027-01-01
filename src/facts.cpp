@@ -1582,7 +1582,8 @@ namespace levain
             {
                 if (canWaitItself (node))
                 {
-                    reasons.insert ("for another task that uses the queue");
+                    reasons.insert (usesQueue (node) ? "for another task that uses the queue"
+                                                     : "for some time");
                 }
             }
             else if (canWaitItself (node))

@@ -205,6 +205,9 @@ namespace levain
     /** Whether this is what the functions of a MessageQueue<T> are made of. */
     bool isQueueCall (const Node* node);
 
+    /** Whether such a call is for a queue, and not only a 'wait' for some time. */
+    bool usesQueue (const Node* node);
+
     /** The name of a context that a 'send' of a MessageQueue<T> hands over, or nothing. */
     const Node* getSent (const Node* call);
 

@@ -1,0 +1,37 @@
+import system:Duration
+
+/// To wait for some time changes nothing, so a 'transaction' can do it.
+class Main
+{
+    static void sleep ()
+    {
+        wait
+        {
+            case within Duration.milliseconds (1):
+                print ("go on")
+        }
+    }
+
+    static const bool pause ()
+    {
+        transaction (t)
+        {
+            Main.sleep ()
+            wait
+            {
+                case within Duration.milliseconds (1):
+                    print ("go on")
+            }
+        }
+        complete
+        {
+        }
+        return t.isSuccessful ()
+    }
+
+    static void main ()
+    {
+        const bool done = Main.pause ()
+        print (done)
+    }
+}

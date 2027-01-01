@@ -1,0 +1,78 @@
+Main.receive
+    changes nothing
+    prints
+    depends on more than its arguments
+    can wait for another task that uses the queue
+Main.sleep
+    changes nothing
+    prints
+    depends on more than its arguments
+    can wait for some time
+Main.main
+    changes nothing
+    prints
+system:Duration.nanoseconds
+    changes nothing
+system:Duration.microseconds
+    changes nothing
+system:Duration.milliseconds
+    changes nothing
+system:Duration.seconds
+    changes nothing
+system:Duration.minutes
+    changes nothing
+system:Duration.hours
+    changes nothing
+system:Duration.getNanoseconds
+    changes nothing
+    is known in its module to be: return this.length
+system:Duration.getMilliseconds
+    changes nothing
+system:Duration.getSeconds
+    changes nothing
+system:Exception.getMessage
+    changes nothing
+    counts texts or arrays of this
+    result refers to this
+    is known in its module to be: return this.message
+system:Exception.getName
+    changes nothing
+    result refers to nothing else
+    depends on more than its arguments
+system:Exception.printTrace
+    changes nothing
+    prints
+system:MessageQueue<int64>.send
+    changes nothing
+    allocates memory
+    depends on more than its arguments
+    can wait for another task that uses the queue
+    can stop with an error: system/MessageQueue.lev:33, not proved: this 'check' holds
+system:MessageQueue<int64>.receive
+    changes nothing
+    can throw system:QueueFinishedException, after changing nothing
+    depends on more than its arguments
+    may run forever
+    can wait in system:MessageQueue<int64>.waitForMessage
+system:MessageQueue<int64>.finish
+    changes nothing
+    depends on more than its arguments
+system:MessageQueue<int64>.waitForMessage
+    changes nothing
+    depends on more than its arguments
+    can wait for another task that uses the queue
+system:MessageQueue<int64>.invariant
+    changes nothing
+system:Context<system:Message<int64>>.getContent
+    changes nothing
+    result refers to this
+    is known in its module to be: return this.content
+system:Context<system:Message<int64>>.getMutableContent
+    changes nothing
+    lets the caller change this.content
+    result refers to this
+    is known in its module to be: return &this.content
+system:Context<system:Message<int64>>.getUsed
+    changes nothing
+    gets or frees memory of this
+    depends on more than its arguments

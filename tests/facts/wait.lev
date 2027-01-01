@@ -1,0 +1,31 @@
+import system:Duration
+import system:MessageQueue
+
+/// A 'wait' only changes what tasks share if it is for a queue.
+class Main
+{
+    static void receive (const MessageQueue<int64> numbers)
+    {
+        wait
+        {
+            case const int64 number in numbers:
+                print (number)
+            case within Duration.seconds (1):
+                print ("nothing")
+        }
+    }
+
+    static void sleep ()
+    {
+        wait
+        {
+            case within Duration.seconds (1):
+                print ("go on")
+        }
+    }
+
+    static void main ()
+    {
+        print ("x")
+    }
+}

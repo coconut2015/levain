@@ -104,7 +104,10 @@ namespace levain
                     }
                 }
                 const Symbol* called = getCalled (node);
-                if (((called != nullptr && called->changesLocked) || changesLocked (node)) &&
+                // what a 'wait' takes out after it is a part of it
+                const bool takes = usesQueue (node) && node->symbol->name != "memoryTake";
+                if (((called != nullptr && called->changesLocked) || changesLocked (node) ||
+                     takes) &&
                     m_reported.insert (node).second)
                 {
                     m_program.diagnostics.push_back (diagnose (
