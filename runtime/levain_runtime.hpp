@@ -356,6 +356,10 @@ namespace lv
     public:
         using cookmem::CachedMemContext<>::CachedMemContext;
 
+        Context () = default;
+        Context (const Context&) = delete;
+        Context& operator= (const Context&) = delete;
+
         /** Whether the next thing that happens to it is that all of its memory is released. */
         bool isEnding = false;
 

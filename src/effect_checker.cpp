@@ -1185,6 +1185,11 @@ namespace levain
         {
             allocates = getCalled (node)->allocates;
         }
+        if (node->kind == NodeKind::Get)
+        {
+            // what the task runs out of comes out here
+            allocates = getCalled (node->symbol->node->lastChild->firstChild)->allocates;
+        }
         if (allocates || (catchesErrors (node) && node->symbol != nullptr)) // for the message
         {
             return node;
