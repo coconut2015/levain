@@ -182,6 +182,13 @@ namespace levain
                 int tries;         // the same, of those that somebody wrote
             };
 
+            /** A place where an exception can come from. */
+            struct Throw
+            {
+                int position;
+                std::set<const Node*> handlers; // each 'catch' that can get it
+            };
+
             Program& m_program;
             const Symbol* m_function;
             int m_position = 0;
@@ -192,9 +199,10 @@ namespace levain
             std::vector<Jump> m_jumps;
             std::vector<Target> m_openTargets;
             std::vector<Exit> m_exits;
-            int m_targets = 0;         // how many there were so far
-            std::size_t m_depth = 0;   // how many blocks are around this
-            std::vector<int> m_throws; // where an exception can come from
+            int m_targets = 0;                     // how many there were so far
+            std::size_t m_depth = 0;               // how many blocks are around this
+            std::vector<const Node*> m_openBlocks; // of each 'try' around this
+            std::vector<Throw> m_throws;
             std::set<std::tuple<const SyntaxTree*, int, int>> m_reported;
             std::vector<Event> m_events;
             std::vector<Loop> m_loops;
@@ -938,35 +946,88 @@ namespace levain
                 }
             }
 
-            /** Notes that an exception can come from a place. */
+            /** Notes that an exception can come from a place, and where it can go from there. */
             void
             addThrow (const Node* node)
             {
-                const Symbol* called = getThrowing (node);
-                if (node->kind == NodeKind::Throw ||
-                    (called != nullptr && !called->exceptions.empty ()))
+                std::vector<Thrown> thrown;
+                const Symbol* source = getThrowing (node);
+                if (node->kind == NodeKind::Throw && !node->isRethrown)
                 {
-                    m_throws.push_back (++m_position);
+                    thrown.push_back (Thrown{node->firstChild->type->symbol, false, {}});
+                }
+                else if (node->kind == NodeKind::Throw)
+                {
+                    source = node->firstChild->symbol; // what was caught
+                }
+                if (source != nullptr)
+                {
+                    for (const auto& [exception, way] : source->exceptions)
+                    {
+                        thrown.push_back (exception);
+                    }
+                }
+                std::set<const Node*> handlers;
+                for (auto block = m_openBlocks.rbegin (); block != m_openBlocks.rend (); ++block)
+                {
+                    for (const Node* handler = (*block)->firstChild->next; handler != nullptr;
+                         handler = handler->next)
+                    {
+                        if (handler->kind != NodeKind::Catch)
+                        {
+                            continue;
+                        }
+                        std::vector<Thrown> rest;
+                        for (const Thrown& exception : thrown)
+                        {
+                            const Symbol* caught = handler->firstChild->symbol;
+                            if (getCaught (exception, caught))
+                            {
+                                handlers.insert (handler);
+                            }
+                            if (auto other = getUncaught (exception, caught))
+                            {
+                                rest.push_back (*other);
+                            }
+                        }
+                        thrown = rest;
+                    }
+                }
+                if (!handlers.empty ())
+                {
+                    m_throws.push_back (Throw{++m_position, handlers});
                 }
             }
 
-            /** The 'get ()' that is the whole first statement of a block, or its value. */
+            /** The 'get ()' that is the whole next statement, or its value. */
             static const Node*
-            findFirstGet (const Node* block)
+            findNextGet (const Node* statement)
             {
-                const Node* first = block->firstChild;
-                while (first != nullptr &&
-                       (first->kind == NodeKind::Block || first->kind == NodeKind::Annotations))
+                while (statement != nullptr && (statement->kind == NodeKind::Block ||
+                                                statement->kind == NodeKind::Annotations))
                 {
                     // the first part of a 'transaction' is a block of its own
-                    first = first->kind == NodeKind::Block ? first->firstChild : first->next;
+                    statement = statement->kind == NodeKind::Block ? statement->firstChild
+                                                                   : statement->next;
                 }
-                if (first == nullptr ||
-                    (first->kind != NodeKind::Let && first->kind != NodeKind::CallStatement))
+                if (statement == nullptr || (statement->kind != NodeKind::Let &&
+                                             statement->kind != NodeKind::CallStatement))
                 {
                     return nullptr;
                 }
-                return first->lastChild->kind == NodeKind::Get ? first->lastChild : nullptr;
+                return statement->lastChild->kind == NodeKind::Get ? statement->lastChild : nullptr;
+            }
+
+            /** Whether nothing between two positions can lead to a 'catch' for exceptions. */
+            bool
+            isQuiet (const Node* handler, int from, int to) const
+            {
+                return std::none_of (m_throws.begin (), m_throws.end (),
+                                     [&] (const Throw& place)
+                                     {
+                                         return place.position > from && place.position < to &&
+                                                place.handlers.count (handler) != 0;
+                                     });
             }
 
             /**
@@ -982,7 +1043,7 @@ namespace levain
             void
             passException (const Node* node, const Node* handler, int begin, std::size_t region)
             {
-                const Node* get = findFirstGet (node->firstChild);
+                const Node* get = findNextGet (node->firstChild->firstChild);
                 std::vector<std::size_t> regions = m_openRegions;
                 regions.push_back (region);
                 Branches branches = m_branches;
@@ -990,21 +1051,59 @@ namespace levain
                 for (Task& task : m_tasks)
                 {
                     const int first = std::max (begin, task.position);
-                    const bool isEnded = std::any_of (
-                        task.ends.begin (), task.ends.end (),
-                        [&] (const End& end)
-                        {
-                            return end.regions == regions && end.branches == branches &&
-                                   end.position > first &&
-                                   (!catchesErrors (handler) || end.node == get) &&
-                                   std::none_of (
-                                       m_throws.begin (), m_throws.end (), [&] (int position)
-                                       { return position > first && position < end.position; });
-                        });
+                    const bool isEnded =
+                        std::any_of (task.ends.begin (), task.ends.end (),
+                                     [&] (const End& end)
+                                     {
+                                         return end.regions == regions &&
+                                                end.branches == branches && end.position > first &&
+                                                (!catchesErrors (handler) || end.node == get) &&
+                                                isQuiet (handler, first, end.position);
+                                     });
                     if (isEnded)
                     {
                         addEnd (task, handler);
                     }
+                    else if (task.position > begin && task.end == 0)
+                    {
+                        requireGetBefore (task, handler);
+                    }
+                }
+            }
+
+            /**
+             * Checks that a 'catch' does not go on in the 'tasks' block although it has left out
+             * the 'get ()' of a task that was started in its block and can throw.
+             */
+            void
+            requireGetBefore (const Task& task, const Node* handler)
+            {
+                const Node* last = handler->lastChild->lastChild;
+                if (task.symbol == nullptr || task.start->symbol->exceptions.empty () ||
+                    (last != nullptr && last->kind == NodeKind::Throw && handler->alwaysLeaves))
+                {
+                    return; // it throws again, so that exception counts
+                }
+                const Node* get = findNextGet (task.symbol->node->next);
+                const bool isCertain =
+                    std::any_of (task.ends.begin (), task.ends.end (),
+                                 [&] (const End& end)
+                                 {
+                                     return end.regions == task.regions &&
+                                            end.branches == task.branches &&
+                                            (catchesErrors (handler)
+                                                 ? end.node == get
+                                                 : isQuiet (handler, task.position, end.position));
+                                 });
+                if (!isCertain)
+                {
+                    report (handler->firstChild,
+                            "'" + task.start->symbol->name +
+                                "' can throw, and nobody would get that exception if this 'catch' "
+                                "gets something else first; call '" +
+                                task.symbol->name +
+                                ".get ()' before anything else can fail, or put the whole 'tasks' "
+                                "block into the 'try'");
                 }
             }
 
@@ -1235,7 +1334,9 @@ namespace levain
                         const Node* next = child->next;
                         std::size_t region =
                             openRegion (next != nullptr && next->kind == NodeKind::Catch);
+                        m_openBlocks.push_back (node);
                         visit (child);
+                        m_openBlocks.pop_back ();
                         closeRegion (region);
                     }
                     else

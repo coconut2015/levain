@@ -192,6 +192,81 @@ class Main
         }
     }
 
+    static const int64 small (const int64 value)
+    {
+        if (value > 10)
+        {
+            throw LargeException ("more than ten")
+        }
+        return value
+    }
+
+    static const int64 negative (const int64 value)
+    {
+        if (value < 0)
+        {
+            throw NegativeException ("below zero", value: value)
+        }
+        return value
+    }
+
+    /// 'small' cannot lead to this 'catch', so the 'get ()' always comes before it.
+    static void otherKind (const int64 first, const int64 second)
+    {
+        Item item = Item (value: 1)
+        tasks
+        {
+            const Task<int64> task = start Main.negative (second)
+            try
+            {
+                const int64 own = Main.small (first)
+                const int64 result = task.get ()
+                print (own, result)
+            }
+            catch (const NegativeException exception)
+            {
+                print ("other kind", exception.value)
+            }
+            item.value++
+        }
+        print (item.value)
+    }
+
+    /// Started in the 'try', and each time with its 'get ()' right after it.
+    static void startedInside ()
+    {
+        tasks
+        {
+            try
+            {
+                for (int64 i = 3; i > -3; i--)
+                {
+                    const Task<int64> task = start Main.negative (i)
+                    const int64 result = task.get ()
+                    print (result)
+                }
+            }
+            catch (const NegativeException exception)
+            {
+                print ("started inside", exception.value)
+            }
+        }
+        try
+        {
+            tasks
+            {
+                const Task<int64> task = start Main.negative (-7)
+                const int64 own = Main.small (20)
+                const int64 result = task.get ()
+                print (own, result)
+            }
+        }
+        catch (const Exception exception)
+        {
+            print (exception.getMessage ())
+        }
+    }
+
     static const int64 divide (const int64 value)
     {
         const int64 root = Main.root (value)
@@ -209,6 +284,9 @@ class Main
         Main.lent (7)
         Main.inLoop ()
         Main.dropped ()
+        Main.otherKind (first: 1, second: 2)
+        Main.otherKind (first: 1, second: -2)
+        Main.startedInside ()
         Main.errorToo (5)
         Main.errorToo (0)
         Main.errorToo (2000)

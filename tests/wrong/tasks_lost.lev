@@ -120,6 +120,44 @@ class Main
         }
     }
 
+    /// The 'catch' goes on in the block, and the exception of the task is lost.
+    static void inTry (const int64 value)
+    {
+        tasks
+        {
+            try
+            {
+                const Task<int64> task = start Main.fail (value)
+                Main.failAlone (value)
+                const int64 same = task.get ()
+                print (same)
+            }
+            catch (const SmallException)
+            {
+                print ("caught")
+            }
+            print ("goes on")
+        }
+    }
+
+    static void inTryWithErrors (const int64 value)
+    {
+        tasks
+        {
+            try
+            {
+                const Task<int64> task = start Main.fail (value)
+                print (10 / value)
+                const int64 same = task.get ()
+                print (same)
+            }
+            catch (const Error)
+            {
+                print ("caught")
+            }
+        }
+    }
+
     static void main ()
         throws only SmallException
     {
@@ -130,5 +168,7 @@ class Main
         Main.inLoop ()
         Main.otherFirst (1)
         Main.error (1)
+        Main.inTry (1)
+        Main.inTryWithErrors (1)
     }
 }

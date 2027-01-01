@@ -5,3 +5,5 @@ tasks_lost.lev:71:21: error: 'Main.fail' can throw, and nobody would get that ex
 tasks_lost.lev:75:21: error: 'Main.fail' can throw, and nobody would get that exception here; call 'task.get ()' on each way before this
 tasks_lost.lev:87:49: error: 'Main.fail' can throw, and nobody would get that exception if the block ends without a 'get ()'; call 'task.get ()' on each way through the block
 tasks_lost.lev:105:49: error: 'Main.fail' can throw, and nobody would get that exception if the block ends without a 'get ()'; call 'task.get ()' on each way through the block
+tasks_lost.lev:135:26: error: 'Main.fail' can throw, and nobody would get that exception if this 'catch' gets something else first; call 'task.get ()' before anything else can fail, or put the whole 'tasks' block into the 'try'
+tasks_lost.lev:154:26: error: 'Main.fail' can throw, and nobody would get that exception if this 'catch' gets something else first; call 'task.get ()' before anything else can fail, or put the whole 'tasks' block into the 'try'

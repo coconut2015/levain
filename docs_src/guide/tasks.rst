@@ -85,6 +85,8 @@ After that, the task has ended too, so ``account`` can be used again.
   not in each ``case``.
 - **A task without a name cannot throw**, since nobody could call its ``get ()``. It catches its exceptions itself.
 - If another exception leaves the block first, the block waits for all tasks, and only that exception goes on.
+- A ``catch`` in the block goes on there. So if it can get something else before the ``get ()`` of a task that was started in its ``try``,
+  that is a mistake too. Put the whole ``tasks`` block into the ``try`` instead.
 - As with each call that can throw, the ``get ()`` is a statement of its own, or a whole value.
 
 Errors
