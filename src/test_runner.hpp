@@ -78,11 +78,13 @@ namespace levain
      *
      * @param   directory
      *          for the output of the tests, and for where they come by if the program tells it
+     * @param   command
+     *          what runs these tests again, for one that failed in some order
      * @return  0 if none failed, or 128 and the signal that stopped them
      */
     int runTests (std::vector<Test>& tests, const std::filesystem::path& executable,
                   const std::filesystem::path& directory, const std::string& name,
-                  const Schedules& schedules);
+                  const std::string& command, const Schedules& schedules);
 
     /** Writes what came out as the XML of JUnit, which tools for continuous integration read. */
     void writeReport (const std::vector<Test>& tests, const std::filesystem::path& path,

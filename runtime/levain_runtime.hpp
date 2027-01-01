@@ -3634,7 +3634,9 @@ namespace lv
     inline void
     Turns::passTurn ()
     {
-        s_time += std::chrono::microseconds (10);
+        constexpr Clock::duration STEP = std::chrono::microseconds (10);
+        // the time can be at its end, after a wait with a limit that is as long as possible
+        s_time += std::min (STEP, Clock::time_point::max () - s_time);
         Waiter& self = *Waiter::current ();
         Waiter* next = choose (&self);
         if (next != &self)
@@ -3842,6 +3844,8 @@ namespace lv
                 error<OutOfMemoryError> (line, "there is no room for one more task");
             }
             m_isRunning = true;
+            // or a loop that starts many would have all their threads before the first one can end
+            Turns::pass ();
         }
 
         /** Asks the task to stop, and does not wait for that. */
@@ -4864,36 +4868,54 @@ namespace lv
             std::condition_variable forWriters;
             bool isTaken = false; // only if threads take turns, and then not the mutex
 
+            /** Waits for one of the numbers above, which others change with the mutex. */
+            template <class Until>
+            void
+            waitFor (std::unique_lock<std::mutex>& lock, std::condition_variable& changed,
+                     Until until)
+            {
+                if (!Turns::isOn ())
+                {
+                    changed.wait (lock, until);
+                    return;
+                }
+                lock.unlock (); // nobody gives the turn away with it, and only who has it changes
+                                // them
+                while (!until ())
+                {
+                    Turns::waitFor (this, "a lock");
+                }
+                lock.lock ();
+            }
+
             void
             lock (bool isReading)
             {
-                if (Turns::isOn ())
+                if (!isForReaders)
                 {
-                    // whoever gets it first could also have come first
-                    const bool isShared = isForReaders && isReading;
-                    while (isTaken || (!isShared && readers > 0))
+                    if (!Turns::isOn ())
+                    {
+                        mutex.lock ();
+                        return;
+                    }
+                    while (isTaken) // it promises no order, so anybody can get it next
                     {
                         Turns::waitFor (this, "a lock");
                     }
-                    isTaken = !isShared;
-                    readers += isShared;
-                    return;
-                }
-                if (!isForReaders)
-                {
-                    mutex.lock ();
+                    isTaken = true;
                     return;
                 }
                 std::unique_lock<std::mutex> lock (mutex);
                 if (!isReading)
                 {
                     const std::uint64_t number = ++lastWriter;
-                    forWriters.wait (lock, [&] { return readers == 0 && number == changes + 1; });
+                    waitFor (lock, forWriters,
+                             [&] { return readers == 0 && number == changes + 1; });
                 }
                 else if (lastWriter != changes) // somebody changes it, or waits for that
                 {
                     ++waitingReaders;
-                    forReaders.wait (lock, [this, now = changes] { return changes != now; });
+                    waitFor (lock, forReaders, [this, now = changes] { return changes != now; });
                 }
                 else
                 {
@@ -4906,13 +4928,15 @@ namespace lv
             {
                 if (Turns::isOn ())
                 {
-                    readers -= isForReaders && isReading;
-                    isTaken = false;
-                    Turns::free (this);
-                    return;
+                    Turns::free (this); // they look again when it is their turn, which is later
                 }
                 if (!isForReaders)
                 {
+                    if (Turns::isOn ())
+                    {
+                        isTaken = false;
+                        return;
+                    }
                     mutex.unlock ();
                     return;
                 }

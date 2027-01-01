@@ -190,6 +190,7 @@ namespace levain
                     hasNews = finishSome () || hasNews;
                     for (; shown < m_tests.size () && m_progress[shown].isDone (); ++shown)
                     {
+                        takeCoverage (shown);
                         show (m_tests[shown]);
                     }
                     if (!hasNews)
@@ -215,6 +216,8 @@ namespace levain
                 std::uint64_t next = 0;
                 std::uint64_t end = 1; // it ends with the first one that failed
                 std::uint64_t running = 0;
+                /** Where the test came by, and in which order first. */
+                std::map<std::pair<std::string, int>, std::uint64_t> reached;
 
                 bool
                 isDone () const
@@ -256,9 +259,28 @@ namespace levain
                 {
                     // a line without an end is not complete
                     std::size_t space = text.rfind (' ');
-                    m_tests[run.test].reached.emplace (text.substr (0, space),
-                                                       std::atoi (text.c_str () + space + 1));
+                    auto [place, isNew] = m_progress[run.test].reached.try_emplace (
+                        {text.substr (0, space), std::atoi (text.c_str () + space + 1)}, run.order);
+                    place->second = std::min (place->second, run.order);
                 }
+            }
+
+            /**
+             * Only orders up to the one that failed count. Some after it have run too, but how many
+             * depends on which was faster.
+             */
+            void
+            takeCoverage (std::size_t index)
+            {
+                Progress& progress = m_progress[index];
+                for (const auto& [place, order] : progress.reached)
+                {
+                    if (order <= progress.end)
+                    {
+                        m_tests[index].reached.insert (place);
+                    }
+                }
+                progress.reached.clear ();
             }
 
             void
@@ -563,7 +585,7 @@ namespace levain
 
     int
     runTests (std::vector<Test>& tests, const fs::path& executable, const fs::path& directory,
-              const std::string& name, const Schedules& schedules)
+              const std::string& name, const std::string& command, const Schedules& schedules)
     {
         stoppedBy = 0;
         SignalCatcher interrupt (SIGINT);
@@ -594,8 +616,8 @@ namespace levain
                                          { return test.schedule.has_value (); });
         if (first != tests.end () && schedules.count > 1)
         {
-            std::cout << "'levain test --schedule " << *first->schedule << " --only "
-                      << first->function->name << "' repeats that order" << std::endl;
+            std::cout << "to repeat that order: " << command << " --schedule " << *first->schedule
+                      << " --only " << first->function->name << std::endl;
         }
         if (failed != 0 && getSetting ("LEVAIN_TRACE", "").empty ())
         {

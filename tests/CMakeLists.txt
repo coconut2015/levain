@@ -234,6 +234,15 @@ target_link_libraries (read_write_order PRIVATE cookmem::cookmem Threads::Thread
 target_include_directories (read_write_order PRIVATE "${PROJECT_SOURCE_DIR}/runtime")
 add_test (NAME runtime/read_write_order COMMAND read_write_order)
 
+# threads that take turns, in each of the three ways to choose the next one
+add_executable (turns runtime/turns.cpp)
+target_compile_options (turns PRIVATE -fsanitize=undefined -fno-sanitize-recover=undefined)
+target_link_libraries (turns PRIVATE cookmem::cookmem Threads::Threads -fsanitize=undefined)
+target_include_directories (turns PRIVATE "${PROJECT_SOURCE_DIR}/runtime")
+foreach (number 3 4 5)
+    add_test (NAME runtime/turns_${number} COMMAND turns ${number})
+endforeach ()
+
 # what tasks that fail leave behind, which a program of Levain cannot see
 add_executable (tasks_memory runtime/tasks_memory.cpp)
 target_compile_options (tasks_memory PRIVATE -fsanitize=address)

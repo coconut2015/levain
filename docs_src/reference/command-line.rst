@@ -64,6 +64,10 @@ Without a file, the command is about the module that the current directory is in
      - Runs only a test, or those of a class or a directory. It can be there several times
    * - ``--report <file>``
      - Writes the results of ``test`` as JUnit XML
+   * - ``--schedules <count>``
+     - Runs each test with its tasks in so many orders, such as ``--schedules 100``
+   * - ``--schedule <number>``
+     - Runs the tests in the order with this number, to repeat one that failed
    * - ``--coverage``
      - Lists what no test reaches
    * - ``--covers <place>``
