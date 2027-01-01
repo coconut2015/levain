@@ -621,7 +621,7 @@ A class that contains itself is not needed for the library, since trees can be i
 
 ## Steps
 
-Each step is one pull request or a few. Steps 1 to 6 of [threads.md](threads.md) come before all of them. Its step 7, tasks that cost no thread, comes together with the network.
+Each step is one pull request or a few. Steps 1 to 6 of [threads.md](threads.md) come before all of them, and so do steps 1 to 3 of [agents.md](agents.md). Its step 7, tasks that cost no thread, comes together with the network.
 
 1. **What the language needs**: arrays in arrays that change in place first, then constructors, `changes only`, templates that ask for an interface, functions of number types in Levain, a part or `null` as a result, and `Releasable` in arrays. Each that is not designed gets a design of its own first.
 2. **Texts, `TreeMap`, `TreeSet`, `PriorityQueue` and `ArrayDeque`.** They need no C. `int128` comes here too.
@@ -632,6 +632,7 @@ Each step is one pull request or a few. Steps 1 to 6 of [threads.md](threads.md)
    - **The algorithm is that of Ville Laurikari**: an automaton with tags, which remembers where each group begins and ends in one pass over the text. So the time only grows with the length of the text, whatever the pattern is.
    - It follows all states at once, and builds a DFA from that for speed, up to a limit. There are no backreferences, since nobody knows how to do them in that time. At first, classes of characters are only those of ASCII.
    - **It is tested against TRE**, the C library of the same author: both get the same patterns and texts. Where they have different rules, such as which of several matches counts, the tests say so. Backreferences and matches that only fit roughly, which TRE also has, are left out. No program needs TRE.
+   - **The search tool is the own ripgrep of Levain**, as decided on 2027-01-01: it looks through a directory with several tasks, and is measured against ripgrep, which is hard to reach.
    - The goal is that the search is `never errors`. TRE had holes where a pattern damages memory, so this shows what the checks are worth. The speed of both is compared too.
 7. **The network**, with the end of a program by a signal, then HTTP, and `crypto` and `ssl`, which make it HTTPS.
 8. **`sqlite`, `zlib`, `zstd`, `ssh`, `xml` and `unicode`.**
