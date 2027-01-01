@@ -96,6 +96,33 @@ least for now, since each reason below is one that Levain is built on:
 What this gives up is loading classes that nobody knew when the program was compiled, and asking for
 their functions. Whoever needs plugins like that would have to agree on an interface first.
 
+All or nothing
+--------------
+
+A function can end with an exception, when something expected goes wrong, or with an error, when somebody made a mistake. So each call
+can be the last one that runs, and whatever was half done stays behind. In other languages, somebody has to think of that at each line, and
+to undo what was done so far. That is easy to get wrong, and hard to see in a review.
+
+A ``transaction`` is the answer to that. Either all of the block works, or nothing outside of it has changed:
+
+.. code-block:: levain
+
+   transaction (counting)
+   {
+       const int64 newFirst = Main.count (left)
+       const int64 newSecond = Main.count (right)
+   }
+   complete
+   {
+       first = newFirst
+       second = newSecond
+   }
+   print (counting.isSuccessful (), first, second)
+
+The first part only reads what is outside, which the compiler checks. So if the second ``count`` throws, nothing has to be undone: ``first``
+and ``second`` are as before. ``complete`` sets both of them or none. A reviewer only has to look at ``complete`` to see what can change. See
+:doc:`../guide/transactions`.
+
 Closing without destructors
 ---------------------------
 
