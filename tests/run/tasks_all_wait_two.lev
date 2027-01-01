@@ -1,0 +1,31 @@
+import system:SharedContext
+
+// The line is the one on which the lock of both starts.
+class Box
+{
+    int64 count
+}
+
+class Main
+{
+    static void both (const SharedContext<Box> first, const SharedContext<Box> second)
+    {
+        lock (Box one in first,
+              Box two in second)
+            when one.count + two.count > 5
+        {
+            one.count = 0
+            two.count = 0
+        }
+    }
+
+    static void main ()
+    {
+        const SharedContext<Box> first = SharedContext<Box> (Box (1))
+        const SharedContext<Box> second = SharedContext<Box> (Box (1))
+        tasks
+        {
+            start Main.both (first: first, second: second)
+        }
+    }
+}

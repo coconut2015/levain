@@ -4212,12 +4212,19 @@ namespace lv
     {
         for (const Tasks* block = waiter.block; block != nullptr; block = block->m_outer)
         {
-            for (const auto* tasks : {&block->m_done, &block->m_tasks})
+            std::vector<const AnyTask*> tasks; // those that are over can be in any order
+            for (const auto* some : {&block->m_done, &block->m_tasks})
             {
-                for (const std::unique_ptr<AnyTask>& task : *tasks)
+                for (const std::unique_ptr<AnyTask>& task : *some)
                 {
-                    task->writeErrors ();
+                    tasks.push_back (task.get ());
                 }
+            }
+            std::sort (tasks.begin (), tasks.end (), [] (const AnyTask* left, const AnyTask* right)
+                       { return left->number < right->number; });
+            for (const AnyTask* task : tasks)
+            {
+                task->writeErrors ();
             }
         }
     }
