@@ -12,7 +12,7 @@ one.
 **Limits of what is there:**
 
 - A module can use others by their path or from Git, but not as a compiled library.
-- An exception cannot leave a task, a task cannot be stopped, and tasks cannot share anything that changes. See
+- A task cannot be stopped, and tasks cannot share anything that changes. See
   :doc:`../guide/tasks`.
 - ``levain query`` does not know which tests reach a place; ``levain test --covers`` does.
 - Going over the limit of a context is an error like all others. It is meant to be an exception,
