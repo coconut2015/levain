@@ -104,7 +104,7 @@ import system:Math
 | `zstd` | Newer compression, which is faster and smaller | zstd |
 | `sqlite` | | SQLite |
 | `unicode` | Upper case, sorting and encodings for all languages | ICU |
-| `regex` | Regular expressions. Small enough for `std` later | |
+| `regex` | Regular expressions, written in Levain. Small enough for `std` later | |
 | `blas` | Calculates with vectors and matrices, section 9 | BLAS |
 | `lapack` | Solves systems of equations and the like, section 9 | LAPACK, `blas` |
 
@@ -607,7 +607,11 @@ Each step is one pull request or a few. Steps 1 to 6 of [threads.md](threads.md)
 3. **`@unsafe` and `@native`**, with the limits that are open and the separate memory. `Math`, the clock and `SecureRandom` are the first users, and then `HashMap` and `HashSet`, which need a random start.
 4. **Files**, input and output, `Program`, time and random numbers.
 5. **`Log`**, and JSON.
-6. **A small demonstration**, such as an engine for regular expressions. It shows what is missing before more is built.
+6. **Decided: a small demonstration**, which is the module `regex` and a search tool like `grep` on top of it. It shows what is missing before more is built.
+   - **The algorithm is that of Ville Laurikari**: an automaton with tags, which remembers where each group begins and ends in one pass over the text. So the time only grows with the length of the text, whatever the pattern is.
+   - It follows all states at once, and builds a DFA from that for speed, up to a limit. There are no backreferences, since nobody knows how to do them in that time. At first, classes of characters are only those of ASCII.
+   - **It is tested against TRE**, the C library of the same author: both get the same patterns and texts. Where they have different rules, such as which of several matches counts, the tests say so. No program needs TRE.
+   - The goal is that the search is `never errors`. TRE had holes where a pattern damages memory, so this shows what the checks are worth. The speed of both is compared too.
 7. **The network**, with the end of a program by a signal, then HTTP, and `crypto` and `ssl`, which make it HTTPS.
 8. **`sqlite`, `zlib` and `zstd`.**
 9. **`Decimal`**, `BigInteger` and `BigDecimal`.
@@ -615,14 +619,8 @@ Each step is one pull request or a few. Steps 1 to 6 of [threads.md](threads.md)
 
 Steps 7 to 10 do not depend on each other. So their order can change with what is needed most.
 
-## To decide
+## Decided
 
-Each has a recommendation, which is what the text above describes.
-
-**The order:**
-
-1. **A small demonstration comes after step 5**, and the real one after the library.
-
-**Decided already:** `system` has only what the language needs, with `Math`. `HashMap` and the like, files, the network with HTTP and what is useful are in `std`, which will change without the compiler one day. Encryption, TLS and SSH are
-modules of their own. C functions have two marks, `@native` and `@unsafe`. `std` throws only exceptions, and no errors. `close ()` completes and closes, and `release ()` closes what is still open, without completing it. Files follow the design of Java. Encryption has no old methods and no way to turn off a check. Wrapped libraries come from the system, with its updates, and not in an exact version. OpenSSL has to be 3.0 or later. HTTP is written in Levain. A log line is written at once, and in the background if a program asks for it. No matrix ships with Levain, but there is a module `blas` and a module `lapack`. What C gets has separate memory: always in tests and debug builds, and in release builds for the modules that ask for it. A `HashMap` promises no order. `Math` rounds exactly, and its speed is measured before it is built. If it is much slower, a fast version gets a name of its own. The library is as large as those of C and C++ and has the names of Java, with a hash map and a sorted map. The library comes before a demonstration, input and output, the network and encryption are part of it, wrappers are fine, science is
+`system` has only what the language needs, with `Math`. `HashMap` and the like, files, the network with HTTP and what is useful are in `std`, which will change without the compiler one day. Encryption, TLS and SSH are
+modules of their own. C functions have two marks, `@native` and `@unsafe`. `std` throws only exceptions, and no errors. `close ()` completes and closes, and `release ()` closes what is still open, without completing it. Files follow the design of Java. Encryption has no old methods and no way to turn off a check. Wrapped libraries come from the system, with its updates, and not in an exact version. OpenSSL has to be 3.0 or later. A small demonstration comes midway: our own `regex`, tested against TRE. HTTP is written in Levain. A log line is written at once, and in the background if a program asks for it. No matrix ships with Levain, but there is a module `blas` and a module `lapack`. What C gets has separate memory: always in tests and debug builds, and in release builds for the modules that ask for it. A `HashMap` promises no order. `Math` rounds exactly, and its speed is measured before it is built. If it is much slower, a fast version gets a name of its own. The library is as large as those of C and C++ and has the names of Java, with a hash map and a sorted map. The library comes before a demonstration, input and output, the network and encryption are part of it, wrappers are fine, science is
 considered, `int128` and `uint128` have operators, and no class has any.
