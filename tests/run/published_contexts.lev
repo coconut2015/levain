@@ -1,0 +1,337 @@
+import system:Atomic
+import system:Context
+import system:Error
+import system:Exception
+import system:PublishedContext
+import system:SharedContext
+import system:Task
+
+class FullException : Exception
+{
+}
+
+class Settings
+{
+    String name
+    int64[] levels
+
+    invariant this.levels.length > 0
+
+    void set (const String name, const int64 level)
+    {
+        this.name = copy (name)
+        for (int64& old in this.levels)
+        {
+            old = level
+        }
+    }
+
+    const bool isWhole () const
+    {
+        for (const int64 level in this.levels)
+        {
+            if (level != this.levels[0])
+            {
+                return false
+            }
+        }
+        return true
+    }
+}
+
+class Counter
+{
+    int64 value
+}
+
+class Numbers
+{
+    int64[] values
+}
+
+@shared
+class Service
+{
+    const PublishedContext<Settings> settings
+    const Atomic<int64> step
+}
+
+@singleton
+class Defaults
+{
+    const PublishedContext<Settings> settings
+
+    static const Defaults& getInstance ()
+    {
+        return Defaults (PublishedContext<Settings> (Settings (String.concat ("de", "fault"), levels: [3])))
+    }
+}
+
+class Main
+{
+    static PublishedContext<Settings> make (const int64 level)
+    {
+        return PublishedContext<Settings> (Settings (String.concat ("fir", "st"), levels: [level, level, level]))
+    }
+
+    static void waitFor (const Atomic<int64> step, const int64 least)
+    {
+        while (step.get () < least)
+        {
+        }
+    }
+
+    /// Is in the middle of its change until the reader has read.
+    static void change (const Service service)
+    {
+        synchronized (Settings settings in service.settings)
+        {
+            settings.set (String.concat ("sec", "ond"), level: 2)
+            service.step.set (1)
+            Main.waitFor (service.step, 2)
+        }
+        service.step.set (3)
+    }
+
+    /// Reads while another task changes it, and keeps its version after that.
+    static void read (const Service service)
+    {
+        Main.waitFor (service.step, 1)
+        synchronized (const Settings settings in service.settings)
+        {
+            print (settings.name, settings.levels[0])
+            service.step.set (2)
+            Main.waitFor (service.step, 3)
+            print (settings.name, settings.levels[0])
+        }
+        synchronized (const Settings settings in service.settings)
+        {
+            print (settings.name, settings.levels[0])
+        }
+    }
+
+    static void changeOften (const PublishedContext<Settings> shared, const int64 start)
+    {
+        for (int64 i = 0; i < 100; ++i)
+        {
+            synchronized (Settings settings in shared)
+            {
+                settings.set (String.concat ("new", "er"), level: start + i)
+            }
+        }
+    }
+
+    static const int64 countWrong (const PublishedContext<Settings> shared)
+    {
+        int64 wrong = 0
+        for (int64 i = 0; i < 300; ++i)
+        {
+            synchronized (const Settings settings in shared)
+            {
+                if (not settings.isWhole ())
+                {
+                    wrong += 1
+                }
+            }
+        }
+        return wrong
+    }
+
+    /// Nothing of the change is left after an exception.
+    static void fail (const PublishedContext<Settings> shared)
+    {
+        synchronized (Settings settings in shared)
+        {
+            settings.set (String.concat ("bro", "ken"), level: -1)
+            throw FullException ("full")
+        }
+    }
+
+    static void check (const PublishedContext<Settings> shared, const int64 index)
+    {
+        synchronized (Settings settings in shared)
+        {
+            settings.name = String.concat ("bro", "ken")
+            settings.levels[index] = 1
+        }
+    }
+
+    /// Each 'break' and 'return' publishes too.
+    static const int64 addTen (const PublishedContext<Settings> shared)
+    {
+        while (true)
+        {
+            synchronized (Settings settings in shared)
+            {
+                settings.levels[0] += 5
+                break
+            }
+        }
+        synchronized (Settings settings in shared)
+        {
+            settings.levels[0] += 5
+            return settings.levels[0]
+        }
+    }
+
+    /// Who changes it can wait for somebody else who does.
+    static const String takeTurn (const PublishedContext<Settings> shared, const int64 level)
+    {
+        synchronized (Settings settings in shared)
+            when settings.levels[0] == level
+        {
+            settings.levels[0] = level + 1
+            return copy (settings.name)
+        }
+    }
+
+    /// Several at once, also of different kinds, and the whole context.
+    static void addTo (const PublishedContext<Settings> first, const PublishedContext<Settings> second, const SharedContext<Counter> counter)
+    {
+        synchronized (const Settings from in first, Settings to in second, Counter all in counter)
+            when all.value >= 0
+        {
+            to.levels[0] = from.levels[0]
+            all.value += 1
+        }
+        synchronized (Context<Settings> context in second)
+        {
+            context.getMutableContent ().name = String.concat ("wh", "ole")
+        }
+    }
+
+    /// A copy has as much room as the version before. So the condition still holds in the block.
+    static void reserve ()
+    {
+        const PublishedContext<Numbers> shared = PublishedContext<Numbers> (Numbers ([]))
+        synchronized (Numbers numbers in shared)
+        {
+            numbers.values.reserve (50)
+        }
+        synchronized (Numbers numbers in shared)
+            when numbers.values.capacity >= 50
+        {
+            print (numbers.values.capacity >= 50, numbers.values.length)
+            numbers.values.append (2)
+        }
+        synchronized (Numbers numbers in shared)
+        {
+            numbers.values.append (3)
+            print (numbers.values.capacity >= 50, numbers.values.length, numbers.values[1])
+        }
+    }
+
+    /// Reading never waits, so the rounds of a loop can do it.
+    static void scale (const PublishedContext<Settings> shared, int64[] numbers)
+    {
+        @parallel
+        for (int64& number in numbers)
+        {
+            synchronized (const Settings settings in shared)
+            {
+                number *= settings.levels[0]
+            }
+        }
+    }
+
+    /// Each object is there once, also if a block only reads it.
+    static void readAndChange (const PublishedContext<Settings> first, const PublishedContext<Settings> second)
+    {
+        try
+        {
+            synchronized (const Settings from in first, Settings to in second)
+            {
+                to.name = copy (from.name)
+            }
+            print ("changed")
+        }
+        catch (const Error error)
+        {
+            print (error.getMessage ())
+        }
+        try
+        {
+            synchronized (const Settings left in first, const Settings right in second)
+            {
+                print (left.name == right.name)
+            }
+        }
+        catch (const Error error)
+        {
+            print (error.getMessage ())
+        }
+    }
+
+    static void show (const PublishedContext<Settings> shared)
+        never waits
+    {
+        synchronized (const Settings settings in shared)
+        {
+            print (settings.name)
+            for (const int64 level in settings.levels)
+            {
+                print (level)
+            }
+        }
+    }
+
+    static void main ()
+    {
+        const Service service = Service (Main.make (1), step: Atomic<int64> (0))
+        tasks
+        {
+            start Main.change (service)
+            start Main.read (service)
+        }
+        const PublishedContext<Settings> shared = Main.make (0)
+        tasks
+        {
+            start Main.changeOften (shared, 0)
+            const Task<int64> first = start Main.countWrong (shared)
+            start Main.changeOften (shared, 1000)
+            const Task<int64> second = start Main.countWrong (shared)
+            const int64 left = first.get ()
+            const int64 right = second.get ()
+            print (left, right)
+        }
+        const Context<Settings> made = Context<Settings> (Settings (String.concat ("ma", "de"), levels: [7, 7]))
+        const PublishedContext<Settings> other = PublishedContext.from (made)
+        try
+        {
+            Main.fail (other)
+        }
+        catch (const FullException exception)
+        {
+            print (exception.getMessage ())
+        }
+        try
+        {
+            Main.check (other, 5)
+        }
+        catch (const Error error)
+        {
+            print (error.getMessage ())
+        }
+        Main.show (other)
+        const int64 level = Main.addTen (other)
+        print (level)
+        tasks
+        {
+            const Task<String> last = start Main.takeTurn (other, 18)
+            const Task<String> first = start Main.takeTurn (other, 17)
+            const String left = last.get ()
+            const String right = first.get ()
+            print (left, right)
+        }
+        const Defaults defaults = Defaults.getInstance ()
+        const SharedContext<Counter> counter = SharedContext<Counter> (Counter (0))
+        Main.addTo (first: other, second: defaults.settings, counter: counter)
+        Main.show (defaults.settings)
+        int64[] numbers = [1, 2, 3]
+        Main.scale (defaults.settings, &numbers)
+        print (numbers[0], numbers[1], numbers[2])
+        Main.reserve ()
+        Main.readAndChange (first: other, second: other)
+        Main.readAndChange (first: other, second: defaults.settings)
+    }
+}

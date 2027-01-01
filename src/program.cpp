@@ -1514,7 +1514,7 @@ namespace levain
     {
         static const std::string START =
             std::string (SYSTEM_MODULE) + ":" + SHARED_CONTEXT_NAME + "<";
-        return isReadWriteType (type) ||
+        return isReadWriteType (type) || isPublishedType (type) ||
                (type != nullptr && type->is (TypeKind::Class) &&
                 type->symbol->name.compare (0, START.size (), START) == 0);
     }
@@ -1526,6 +1526,22 @@ namespace levain
             std::string (SYSTEM_MODULE) + ":" + READ_WRITE_CONTEXT_NAME + "<";
         return type != nullptr && type->is (TypeKind::Class) &&
                type->symbol->name.compare (0, START.size (), START) == 0;
+    }
+
+    bool
+    isPublishedType (const Type* type)
+    {
+        static const std::string START =
+            std::string (SYSTEM_MODULE) + ":" + PUBLISHED_CONTEXT_NAME + "<";
+        return type != nullptr && type->is (TypeKind::Class) &&
+               type->symbol->name.compare (0, START.size (), START) == 0;
+    }
+
+    bool
+    isVersion (const Node* locked)
+    {
+        return locked->kind == NodeKind::Locked && locked->isConst &&
+               isPublishedType (locked->firstChild->type);
     }
 
     bool

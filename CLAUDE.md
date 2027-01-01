@@ -164,6 +164,8 @@ is now. This file has what they do not: the rules for changes, and where the lan
   For transactions, contracts and conditions, a queue counts as something that is locked and changed (`Symbol::changesLocked`).
 - **A `ReadWriteContext<T>` is a `SharedContext<T>` for all but two places** (`isSharedType` holds for both): its lock is an `lv::ReadWriteMonitor`, which readers have together, and `checkReading` in
   `src/task_checker.cpp` makes sure that no reading block, and no `when` of one, counts something in it (`findBlockFacts`, as for the rounds of a `@parallel` loop).
+- **Who reads a `PublishedContext<T>` has a version and no lock** (`isVersion`, `lv::Version`), so that `Locked` does not wait (`canWaitItself`), and the emitter takes the version after all locks and the `when`. Who changes it has an
+  `lv::PublishingLock`, which makes the copy after the `when`, and publishes it in its destructor if no exception leaves the block. So nobody ever meets a broken one, which the prover knows. `checkReading` holds for its readers too, and for each `when`, which looks at the version of the others.
 - **An `Atomic<T>` counts as a queue that nobody waits for** (`isSharedCall`), so transactions, contracts and conditions treat it as one. Only `atomicGet` changes nothing. Its number is an `lv::Atomic` next to the field, which has
   the value from the start, and the prover knows nothing about it.
 - **A `wait` is an `if` for each `case`** (`checkWait`), behind a call that waits and says which one it is (`memoryWaitFirst`), so nothing after the type checker knows it. `lv::Mailbox::waitForFirst` stands in the line of

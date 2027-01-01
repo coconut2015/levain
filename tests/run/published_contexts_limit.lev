@@ -1,0 +1,44 @@
+import system:Context
+import system:PublishedContext
+
+class Names
+{
+    String[] names
+}
+
+/// The copy has a text for each name, so it can need more than the limit allows. The error says where the block is.
+class Main
+{
+    static const String makeLong ()
+    {
+        String text = "0123456789abcdef"
+        for (int64 i = 0; i < 12; ++i)
+        {
+            text = String.concat (text, text)
+        }
+        return text
+    }
+
+    static void main ()
+    {
+        Context<Names> names = Context<Names> (Names ([]), limit: 1MB)
+        @context (names)
+        {
+            const String text = Main.makeLong ()
+            for (int64 i = 0; i < 100; ++i)
+            {
+                names.getMutableContent ().names.append (text)
+            }
+        }
+        const PublishedContext<Names> shared = PublishedContext.from (names)
+        synchronized (const Names read in shared)
+        {
+            print (read.names.length)
+        }
+        synchronized (Names changed in shared)
+        {
+            changed.names.append ("one more")
+        }
+        print ("not reached")
+    }
+}

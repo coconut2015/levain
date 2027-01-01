@@ -1,0 +1,83 @@
+import system:PublishedContext
+import system:SharedContext
+
+class Settings
+{
+    String name
+}
+
+class Main
+{
+    static const String getName (const Settings settings)
+    {
+        return settings.name
+    }
+
+    static const int64 getLength (const Settings settings)
+    {
+        const String name = Main.getName (settings)
+        return name.byteLength
+    }
+
+    /// Others can have the same version.
+    static void count (const PublishedContext<Settings> shared)
+    {
+        synchronized (const Settings settings in shared)
+        {
+            print (Main.getLength (settings))
+        }
+    }
+
+    /// The condition looks at the version that others read, and only the block has a copy.
+    static void wait (const PublishedContext<Settings> shared)
+    {
+        synchronized (Settings settings in shared)
+            when Main.getLength (settings) > 3
+        {
+            settings.name = "long"
+            print (Main.getLength (settings))
+        }
+    }
+
+    /// Who changes it waits for others who do, and who reads it does not.
+    static void change (const PublishedContext<Settings> shared)
+        never waits
+    {
+        synchronized (const Settings settings in shared)
+        {
+            print (settings.name.byteLength)
+        }
+        synchronized (Settings settings in shared)
+        {
+            settings.name = "b"
+        }
+    }
+
+    static void nest (const PublishedContext<Settings> first, const SharedContext<Settings> second)
+    {
+        synchronized (Settings settings in second)
+        {
+            synchronized (const Settings read in first)
+            {
+                settings.name = copy (read.name)
+            }
+        }
+        synchronized (const Settings read in first)
+        {
+            synchronized (const Settings settings in second)
+            {
+                print (read.name == settings.name)
+            }
+        }
+    }
+
+    static void main ()
+    {
+        const PublishedContext<Settings> shared = PublishedContext<Settings> (Settings ("a"))
+        const SharedContext<Settings> other = SharedContext<Settings> (Settings ("a"))
+        Main.count (shared)
+        Main.wait (shared)
+        Main.change (shared)
+        Main.nest (shared, other)
+    }
+}

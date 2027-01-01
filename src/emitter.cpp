@@ -917,6 +917,13 @@ namespace levain
                     emitNamedContext (symbol);
                     return;
                 }
+                if (isPublishedType (symbol->type))
+                {
+                    line ("lv::PublishedMonitor<" + typeOf (symbol->fields.front ()) +
+                          "> monitor;"); // it has all versions
+                    close (";");
+                    return;
+                }
                 std::string copies;
                 for (const Symbol* field : getOwnFields (symbol))
                 {
@@ -1675,14 +1682,29 @@ namespace levain
                        join (names) + "});";
             }
 
+            /** Names a version of a PublishedContext<T>. */
+            void
+            emitVersion (const Node* node, const std::string& version)
+            {
+                const std::string name = "v_" + node->symbol->name;
+                line (typeOf (node->symbol->type) + "& " + name + " = " +
+                      m_locks.at (node->symbol) + version + ";");
+                line ("(void)" + name + ";");
+            }
+
             /** Waits until the condition of a 'synchronized' block holds. Nothing has changed until
              * then. */
             void
-            emitWhen (const Node* block, const std::string& locks)
+            emitWhen (const Node* block, const std::string& locks,
+                      const std::vector<const Node*>& published)
             {
                 line ("for (;;)");
                 open ();
                 line ("lv::look (" + lineOf (block->lastChild) + ", " + locks + ");");
+                for (const Node* node : published)
+                {
+                    emitVersion (node, ".getNow ()");
+                }
                 for (const Node* node = block->firstChild->next; node != block->lastChild;
                      node = node->next)
                 {
@@ -1702,13 +1724,26 @@ namespace levain
             {
                 std::vector<std::string> names;
                 std::vector<std::string> changing;
+                std::vector<std::string> monitors;
+                std::vector<const Node*> published; // which the block changes
+                std::vector<const Node*> versions;  // which it reads, as late as possible
                 const Node* node = first;
                 for (; node->kind == NodeKind::Let && node->lastChild->kind == NodeKind::Locked;
                      node = node->next)
                 {
                     emitStatement (node);
+                    monitors.push_back ("&shared_" + m_locks.at (node->symbol) + ".monitor");
+                    if (isVersion (node->lastChild))
+                    {
+                        versions.push_back (node);
+                        continue;
+                    }
                     names.push_back (m_locks.at (node->symbol));
-                    if (!node->isConst)
+                    if (isPublishedType (node->lastChild->firstChild->type))
+                    {
+                        published.push_back (node);
+                    }
+                    else if (!node->isConst)
                     {
                         changing.push_back (names.back ());
                     }
@@ -1717,11 +1752,30 @@ namespace levain
                 {
                     emitWaitLine (first); // and not the line of the last object
                 }
-                line ("lv::take (" + lineOf (first) + ", " + join (names) + ");");
+                if (!versions.empty () && monitors.size () > 1)
+                {
+                    line ("lv::requireDifferent (" + lineOf (first) + ", {" + join (monitors) +
+                          "});");
+                }
+                if (!names.empty ())
+                {
+                    line ("lv::take (" + lineOf (first) + ", " + join (names) + ");");
+                }
                 if (node->lastChild->kind == NodeKind::When)
                 {
-                    emitWhen (node, join (names));
+                    emitWhen (node, join (names), published);
                     node = node->next;
+                }
+                for (const Node* version : versions)
+                {
+                    const std::string& lock = m_locks.at (version->symbol);
+                    line ("const lv::Version<" + typeOf (version->symbol->type) + "> " + lock +
+                          " (shared_" + lock + ".monitor);");
+                    emitVersion (version, ".get ()");
+                }
+                for (const Node* change : published)
+                {
+                    emitVersion (change, ".startChange (" + lineOf (change) + ")");
                 }
                 if (changing.empty ())
                 {
@@ -1911,6 +1965,16 @@ namespace levain
                     const std::string lock = m_locks[symbol] = unique ("lock");
                     const std::string type = typeOf (shared->type);
                     line ("const " + type + "& shared_" + lock + " = " + value (shared) + ";");
+                    if (isVersion (node->lastChild))
+                    {
+                        return; // it gets one when the block has all locks
+                    }
+                    if (isPublishedType (shared->type))
+                    {
+                        line ("lv::PublishingLock<" + typeOf (symbol->type) + "> " + lock +
+                              " (shared_" + lock + ".monitor);");
+                        return; // who changes it gets a copy after the 'when'
+                    }
                     line ((node->isConst ? "lv::Locked " : "lv::ChangingLock ") + lock +
                           " (shared_" + lock + ".monitor" + (node->isConst ? ", true" : "") + ");");
                     // who has the lock can change it, and no object of this class is 'const' in C++
@@ -3253,7 +3317,12 @@ namespace levain
                     {
                         return whole (node, namedContext (node, fields.front ()));
                     }
-                    if (isSharedType (symbol->type))
+                    if (isPublishedType (symbol->type))
+                    {
+                        fields = {"lv::PublishedMonitor<" + typeOf (symbol->fields.front ()) +
+                                  "> (" + lineOf (node) + ", " + fields.front () + ")"};
+                    }
+                    else if (isSharedType (symbol->type))
                     {
                         fields.push_back ((isReadWriteType (symbol->type) ? "lv::ReadWriteMonitor ("
                                                                           : "lv::Monitor (") +

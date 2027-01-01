@@ -67,6 +67,8 @@ namespace levain
     inline constexpr const char* MESSAGE_NAME = "Message";
     inline constexpr const char* ATOMIC_NAME = "Atomic";
     inline constexpr const char* MESSAGE_QUEUE_NAME = "MessageQueue";
+    inline constexpr const char* PUBLISHED_CONTEXT_NAME =
+        "PublishedContext"; // nobody waits to read
     inline constexpr const char* READ_WRITE_CONTEXT_NAME = "ReadWriteContext"; // and many read it
     inline constexpr const char* SHARED_CONTEXT_NAME = "SharedContext"; // the same with a lock
     inline constexpr const char* LINK_NAME = "Link";       // leads to an object in such memory

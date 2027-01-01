@@ -1,0 +1,28 @@
+import system:PublishedContext
+
+class Settings
+{
+    String name
+}
+
+class Main
+{
+    static void publish (const PublishedContext<Settings> shared)
+    {
+        transaction (t)
+        {
+            synchronized (Settings settings in shared)
+            {
+                settings.name = "c"
+            }
+        }
+        complete
+        {
+        }
+    }
+
+    static void main ()
+    {
+        Main.publish (PublishedContext<Settings> (Settings ("a")))
+    }
+}

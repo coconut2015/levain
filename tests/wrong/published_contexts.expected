@@ -1,0 +1,4 @@
+published_contexts.lev:19:38: error: who only reads a 'PublishedContext' never waits, so there is no 'when'; leave out 'const' to wait for a change
+published_contexts.lev:29:38: error: who only reads a 'PublishedContext' never waits, so there is no 'when'; leave out 'const' to wait for a change
+published_contexts.lev:38:46: error: a 'PublishedContext' copies what is in it, and cannot have links, as Item has
+published_contexts.lev:49:22: error: 'settings' cannot change, since it is 'const'

@@ -176,9 +176,13 @@ namespace levain
             requireNoWait (const Node* node)
             {
                 bool isReported = false;
-                if (const std::vector<const Node*> locks = getLocks (node); !locks.empty ())
+                const std::vector<const Node*> locks = getLocks (node);
+                const auto waiting =
+                    std::find_if (locks.begin (), locks.end (),
+                                  [] (const Node* lock) { return canWait (lock->lastChild); });
+                if (waiting != locks.end ())
                 {
-                    report (locks.front (),
+                    report (*waiting,
                             (m_limited == nullptr && !m_isInRound ? "this waits for another lock"
                                                                   : "this waits for a lock") +
                                 m_noWait);
@@ -596,33 +600,45 @@ namespace levain
             }
 
             /**
-             * Several tasks can read a ReadWriteContext<T> at the same time, also in a 'when'. So
-             * none of them counts anything in it.
+             * Several tasks can read a ReadWriteContext<T>, or the same version of a
+             * PublishedContext<T>, at the same time. So none of them counts anything in it.
              */
             void
             checkReading (const Node* block, const std::vector<const Node*>& locks)
             {
-                if (std::none_of (locks.begin (), locks.end (), isReading))
+                const bool isWhen = block->next != nullptr; // the other one comes last
+                const auto isShared = [&] (const Node* lock)
+                {
+                    return isReading (lock, isWhen);
+                };
+                if (std::none_of (locks.begin (), locks.end (), isShared))
                 {
                     return;
                 }
                 const BlockFacts facts = findBlockFacts (m_function, block);
                 for (const Node* lock : locks)
                 {
-                    if (isReading (lock) && facts.counted.count (lock->symbol) != 0)
+                    if (isShared (lock) && facts.counted.count (lock->symbol) != 0)
                     {
                         report (lock->lastChild->firstChild,
-                                "this block can count one more name for a part of what it reads, "
-                                "and others can read a 'ReadWriteContext' at the same time; use a "
-                                "'copy'");
+                                (isWhen ? "this 'when'" : "this block") +
+                                    std::string (" can count one more name for a part of what it "
+                                                 "reads, and others can read it at the same time; "
+                                                 "use a 'copy'"));
                     }
                 }
             }
 
+            /**
+             * Whether others can read the same object at the same time. Who changes a
+             * PublishedContext<T> has a copy, but not before the 'when' holds.
+             */
             static bool
-            isReading (const Node* lock)
+            isReading (const Node* lock, bool isWhen)
             {
-                return lock->isConst && isReadWriteType (lock->lastChild->firstChild->type);
+                const Type* type = lock->lastChild->firstChild->type;
+                return (lock->isConst && isReadWriteType (type)) ||
+                       ((lock->isConst || isWhen) && isPublishedType (type));
             }
 
             static std::string

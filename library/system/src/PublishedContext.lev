@@ -1,0 +1,24 @@
+import system:Context
+
+/// A 'SharedContext' whose readers never wait. It is for what nearly everybody only reads, such as settings:
+///
+///     const PublishedContext<Settings> shared = PublishedContext<Settings> (Settings (level: 1))
+///
+///     synchronized (const Settings settings in shared)
+///     {
+///         print (settings.level)
+///     }
+///
+/// With 'const', a block gets the last version that is finished, and keeps it until its end. Without it, the block
+/// changes a copy, and its end publishes that one. If an exception or an error leaves the block, the copy is gone, and
+/// nobody ever sees it. Those who change it wait for each other.
+///
+/// Each change copies the whole object, so take a 'ReadWriteContext' if it is large and changes often. It cannot have
+/// links, since those of a copy would still lead to the old version.
+///
+/// As for a 'ReadWriteContext', who only reads cannot count names for parts of the object, and needs a 'copy'.
+template <T>
+public class PublishedContext
+{
+    const Context<T> content
+}

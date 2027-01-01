@@ -1,0 +1,40 @@
+import system:PublishedContext
+
+class Settings
+{
+    int64 level
+    String title
+}
+
+class Main
+{
+    // [publish]
+    static void log (const PublishedContext<Settings> shared, const int64 level, const String line)
+    {
+        synchronized (const Settings settings in shared) // never waits
+        {
+            if (level >= settings.level)
+            {
+                print (settings.title, line)
+            }
+        }
+    }
+
+    static void change (const PublishedContext<Settings> shared, const int64 level)
+    {
+        synchronized (Settings settings in shared) // a copy
+        {
+            settings.level = level
+            settings.title = String.concat (settings.title, "!")
+        } // from here on, all new readers get it
+    }
+    // [publish end]
+
+    static void main ()
+    {
+        const PublishedContext<Settings> shared = PublishedContext<Settings> (Settings (level: 3, title: "log"))
+        Main.log (shared, level: 2, line: "starting")
+        Main.change (shared, 1)
+        Main.log (shared, level: 2, line: "running")
+    }
+}
