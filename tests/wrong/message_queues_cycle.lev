@@ -1,0 +1,26 @@
+import system:MessageQueue
+
+/// What a queue hands over is only looked at when no class contains itself.
+class Hub
+{
+    const MessageQueue<Item> items
+}
+
+class Item
+{
+    const int64 number
+    const Other other
+}
+
+class Other
+{
+    const Item item
+}
+
+class Main
+{
+    static void main ()
+    {
+        print ("x")
+    }
+}

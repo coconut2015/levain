@@ -129,19 +129,15 @@ namespace levain
                             takeStage (m_classList[i], stage);
                         }
                     }
+                    if (stage == ORDER && m_program.diagnostics.empty ())
+                    {
+                        checkMessages ();
+                    }
                     if (stage >= ORDER && !m_program.diagnostics.empty ())
                     {
                         return;
                     }
                     m_stage = stage;
-                    if (stage == MEMBERS)
-                    {
-                        m_fieldsAreKnown = true;
-                        for (const auto& message : m_messages)
-                        {
-                            attempt ([&] { requireMessage (message.first, message.second); });
-                        }
-                    }
                 }
                 m_classesAreKnown = true;
                 for (std::size_t i = 0; i < m_program.functions.size (); ++i)
@@ -661,6 +657,17 @@ namespace levain
                             next = symbol;
                         }
                     }
+                    if (m_stage >= ORDER && (next == nullptr || m_stages[next] >= ORDER))
+                    {
+                        if (m_program.diagnostics.size () == mistakes)
+                        {
+                            checkMessages ();
+                        }
+                        if (m_program.diagnostics.size () != mistakes)
+                        {
+                            break; // nobody can look through a class that contains itself
+                        }
+                    }
                     if (next == nullptr)
                     {
                         break;
@@ -682,6 +689,7 @@ namespace levain
                 if (m_program.diagnostics.size () != mistakes)
                 {
                     m_broken.insert (done.begin (), done.end ());
+                    m_messages.clear (); // a class can contain itself
                     throw Mistake ();
                 }
             }
@@ -2066,13 +2074,13 @@ namespace levain
                 }
                 if (found->name == std::string (SYSTEM_MODULE) + ":" + MESSAGE_QUEUE_NAME)
                 {
-                    if (m_fieldsAreKnown)
+                    if (m_stage < ORDER)
                     {
-                        requireMessage (node, types.front ());
+                        m_messages.emplace_back (node, types.front ());
                     }
                     else
                     {
-                        m_messages.emplace_back (node, types.front ());
+                        requireMessage (node, types.front ());
                     }
                 }
                 return instantiate (found, types, node)->type;
@@ -2090,9 +2098,18 @@ namespace levain
                            : nullptr;
             }
 
-            bool m_fieldsAreKnown = false; // of all classes that are no instances of templates
-            // what the queues in fields hand over, which is only checked when that is so
+            // What the queues in fields hand over. Only when the order of the classes is known, all
+            // fields are there, and no class contains itself.
             std::vector<std::pair<const Node*, const Type*>> m_messages;
+
+            void
+            checkMessages ()
+            {
+                for (const auto& message : std::exchange (m_messages, {}))
+                {
+                    attempt ([&] { requireMessage (message.first, message.second); });
+                }
+            }
 
             /** Checks that a queue can hand something over, which has to be all in its message. */
             void
