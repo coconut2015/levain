@@ -59,6 +59,15 @@ class Shared
     }
 }
 
+/// 'lock' stays a name everywhere else.
+class Door
+{
+    const String lock (const String key, const char letter) const
+    {
+        return String.concat (key, letter == ' ' ? " ..." : ".")
+    }
+}
+
 class Bank
 {
     const SharedContext<Account> first
@@ -220,5 +229,8 @@ class Main
         const int64 after = Main.leave (bank.second)
         print (after)
         Main.breakIt (shared)
+        const Door door = Door ()
+        const int64 lock = 1
+        print (door.lock (key: "key in hand", letter: ' '), lock)
     }
 }
