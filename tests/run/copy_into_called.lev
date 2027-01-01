@@ -1,0 +1,53 @@
+// a copy for an array that another function hands out
+class Page
+{
+    String[] lines
+}
+
+class Book
+{
+    Page left
+    Page right
+
+    Page& find (const bool isLeft)
+    {
+        if (isLeft)
+        {
+            return &this.left
+        }
+        return &this.right
+    }
+
+    void write (const String line)
+    {
+        this.find (true).lines.append (copy (line))
+    }
+
+    void writeFirst (const String line)
+    {
+        this.find (false).lines.insert (index: 0, value: copy (line))
+    }
+
+    void replace (const String line)
+    {
+        this.find (true).lines[0] = copy (line)
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        Book book = Book (left: Page (lines: []), right: Page (lines: []))
+        @context
+        {
+            const String text = String.concat ("li", "ne")
+            book.write (String.concat (text, "1"))
+            book.write (String.concat (text, "2"))
+            book.writeFirst (String.concat (text, "4"))
+            book.replace (String.concat (text, "5"))
+        }
+        print (book.left.lines.length, book.left.lines[0])
+        print (book.right.lines.length, book.right.lines[0])
+    }
+}

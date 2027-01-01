@@ -3141,7 +3141,8 @@ namespace levain
                 }
                 if (name == "copy")
                 {
-                    // another function has made the array, and only the array knows where
+                    // another function has made the array, and only the array knows where; its place
+                    // is there twice, which is fine, since what hands out a part changes nothing
                     std::string target = node->array != nullptr
                                              ? place (node->array) + ".context ()"
                                              : context (node->context);
