@@ -33,7 +33,7 @@ class Main
 
     static void show (const SharedContext<Shop> shared)
     {
-        lock (const Shop shop in shared)
+        synchronized (const Shop shop in shared)
         {
             print (shop.title)
         }

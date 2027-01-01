@@ -10,7 +10,7 @@ CONTRACT_WORDS = (
 WORDS = (
     'import', 'as', 'class', 'interface', 'public', 'static', 'virtual', 'override', 'template', 'const',
     'this', 'enum', 'switch', 'case', 'default', 'return', 'break', 'continue', 'if', 'else',
-    'for', 'while', 'in', 'try', 'transaction', 'complete', 'catch', 'finally', 'throw', 'and', 'or', 'not',
+    'for', 'while', 'in', 'try', 'transaction', 'complete', 'synchronized', 'catch', 'finally', 'throw', 'and', 'or', 'not',
 )
 
 VALUES = ('true', 'false', 'null')
@@ -47,7 +47,6 @@ class LevainLexer(RegexLexer):
             (r'\bwait\b(?=([ \t]*(//[^\n]*)?\n)+[ \t]*\{)', Keyword),
             (r'\b(case)([ \t]+)(within)(?=[ \t]+[\w(])', bygroups(Keyword, Text, Keyword)),
             (r'\b(tasks)([ \t]+)(within)(?=[ \t(])', bygroups(Keyword, Text, Keyword)),
-            (r'\block\b(?=[ ]*\(([^()"\'/]|/[^()"\'/]|//[^\n]*\n)*(?<=\s)in[\s/])', Keyword),
             (r'\bstart\b(?=[ ]+[a-zA-Z])(?![ ]+(and|or)\b)', Keyword),
             (words(WORDS, prefix=r'\b', suffix=r'\b'), Keyword),
             (words(VALUES, prefix=r'\b', suffix=r'\b'), Keyword.Constant),

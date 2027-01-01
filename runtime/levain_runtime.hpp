@@ -4790,7 +4790,7 @@ namespace lv
             lock->unlock ();
         }
         waiter.waitUntil (
-            "a change of what a 'lock' looks at",
+            "a change of what a 'synchronized' block looks at",
             [&]
             {
                 return std::any_of (waiting.begin (), waiting.end (),

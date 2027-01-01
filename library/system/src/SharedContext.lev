@@ -1,10 +1,10 @@
 import system:Context
 
-/// An object that several tasks can use and change. Only a 'lock' block reaches it, and one at a time has the lock:
+/// An object that several tasks can use and change. Only a 'synchronized' block reaches it, and one at a time has the lock:
 ///
 ///     const SharedContext<Account> shared = SharedContext<Account> (Account (balance: 0))
 ///
-///     lock (Account account in shared)
+///     synchronized (Account account in shared)
 ///     {
 ///         account.deposit (10)
 ///     }
@@ -15,7 +15,7 @@ import system:Context
 /// a 'Context'. Nothing in the block can wait, so two tasks never wait for each other.
 ///
 /// It is always 'const', although what is in it can change. An error in a block that can change the object leaves it
-/// broken, and then each later 'lock' is an error.
+/// broken, and then each later 'synchronized' block is an error.
 template <T>
 public class SharedContext
 {

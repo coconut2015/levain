@@ -59,7 +59,7 @@ class Shared
     }
 }
 
-/// 'lock' stays a name everywhere else.
+/// 'lock' is no word of the language, so it can be a name.
 class Door
 {
     const String lock (const String key, const char letter) const
@@ -84,7 +84,7 @@ class Bank
     /// It changes what it locks, and is 'const' all the same.
     const int64 withdraw (const int64 amount) const
     {
-        lock (Account account in this.first)
+        synchronized (Account account in this.first)
         {
             account.withdraw (amount > 0 ? amount : 0)
             return account.balance
@@ -103,7 +103,7 @@ class Main
     {
         for (int64 i = 0; i < count; ++i)
         {
-            lock (Account account in shared)
+            synchronized (Account account in shared)
             {
                 account.deposit (1)
                 account.rename (name)
@@ -116,7 +116,7 @@ class Main
     {
         for (int64 i = 0; i < count; ++i)
         {
-            lock (Context<Account> context in shared)
+            synchronized (Context<Account> context in shared)
             {
                 const Link<Entry> entry = context.add (Entry (text: String.concat ("entry", "s"), count: 0))
                 context.getMutable (entry).count += i
@@ -127,7 +127,7 @@ class Main
 
     static const int64 countEntries (const SharedContext<Account> shared)
     {
-        lock (const Context<Account> context in shared)
+        synchronized (const Context<Account> context in shared)
         {
             int64 total = 0
             for (const Link<Entry> entry in context.getContent ().entries)
@@ -140,7 +140,7 @@ class Main
 
     static const int64 getBalance (const SharedContext<Account> shared)
     {
-        lock (
+        synchronized (
             const Account account // it is only read, in here
             in// what several tasks have
             shared)
@@ -151,7 +151,7 @@ class Main
 
     static const String getOwner (const SharedContext<Account> shared)
     {
-        lock (const Account account in shared)
+        synchronized (const Account account in shared)
         {
             return copy (account.owner)
         }
@@ -162,7 +162,7 @@ class Main
     {
         for (int64 i = 0; i < 10; ++i)
         {
-            lock (Account account in shared)
+            synchronized (Account account in shared)
             {
                 if (i == 1)
                 {
@@ -175,7 +175,7 @@ class Main
                 }
             }
         }
-        lock (Account account in shared)
+        synchronized (Account account in shared)
         {
             account.deposit (100)
             return account.balance
@@ -186,7 +186,7 @@ class Main
     {
         try
         {
-            lock (Account account in shared)
+            synchronized (Account account in shared)
             {
                 account.rename ("half")
                 account.deposit (-1)
@@ -219,7 +219,7 @@ class Main
             const Shared everybody = Shared.getInstance ()
             start Main.deposit (everybody.account, name: "alan", count: 25)
             Main.deposit (everybody.account, name: "alan", count: 25)
-            lock (Account account in everybody.account)
+            synchronized (Account account in everybody.account)
             {
                 account.deposit (0)
             }

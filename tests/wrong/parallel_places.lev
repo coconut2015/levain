@@ -85,7 +85,7 @@ class Main
 
     static void clearShared (const SharedContext<Numbers> shared)
     {
-        lock (Numbers numbers in shared)
+        synchronized (Numbers numbers in shared)
         {
             numbers.clear ()
         }

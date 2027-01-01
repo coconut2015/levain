@@ -21,7 +21,7 @@ class Main
 
     static void serve (const SharedContext<Shop> shared)
     {
-        lock (const Shop shop in shared)
+        synchronized (const Shop shop in shared)
         {
             print (shop.title, shop.items.length)
         }
@@ -29,7 +29,7 @@ class Main
 
     static void rename (const SharedContext<Shop> shared)
     {
-        lock (Shop shop in shared)
+        synchronized (Shop shop in shared)
         {
             shop.title = "Tea"
         }

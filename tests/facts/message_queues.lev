@@ -26,7 +26,7 @@ class Main
         for (const Job job in jobs)
         {
             const int64 cost = job.getCost ()
-            lock (Statistics all in statistics)
+            synchronized (Statistics all in statistics)
             {
                 all.done += 1
                 all.cost += cost
@@ -58,7 +58,7 @@ class Main
     {
         const SharedContext<Statistics> statistics = SharedContext<Statistics> (Statistics (done: 0, cost: 0))
         Main.runAll (["one", "two", "three"], statistics)
-        lock (const Statistics all in statistics)
+        synchronized (const Statistics all in statistics)
         {
             print (all.done, all.cost)
         }

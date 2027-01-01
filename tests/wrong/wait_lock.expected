@@ -1,1 +1,1 @@
-wait_lock.lev:10:13: error: this can wait, and nothing can wait in a 'lock' block
+wait_lock.lev:10:13: error: this can wait, and nothing can wait in a 'synchronized' block

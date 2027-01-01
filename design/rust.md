@@ -33,7 +33,7 @@ and of the standard library only what most programs need.
 
 | Rust | Levain | Where |
 |---|---|---|
-| `Mutex`, `Condvar` | `SharedContext` with `lock` and `when` | [threads.md](threads.md) |
+| `Mutex`, `Condvar` | `SharedContext` with `synchronized` and `when` | [threads.md](threads.md) |
 | `RwLock`, atomics, channels | `ReadWriteContext`, `Atomic`, `MessageQueue` | [threads.md](threads.md) |
 | `async` and `await`, Tokio | No second kind of function. Later the runtime puts a task aside while it waits for I/O, so a few threads serve very many | [threads.md](threads.md), "Waiting" |
 | Rayon | `@parallel` in front of a `for` | [threads.md](threads.md) |

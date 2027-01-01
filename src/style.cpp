@@ -116,7 +116,7 @@ namespace levain
                     // its 'case' lines are those of a 'switch'
                     m_beforeSwitch =
                         m_beforeSwitch || (word == "wait" && isAlone (line, first + 4));
-                    m_isAfterLock = word == "lock" && line.substr (first, 6) == "lock (";
+                    m_isAfterLock = word == "synchronized";
                     checkIndentation (line, first);
                 }
                 if (m_blocks == 0 && line.substr (first, 7) == "import ")

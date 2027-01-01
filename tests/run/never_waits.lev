@@ -56,7 +56,7 @@ class Main
         const SharedContext<Account> shared = SharedContext<Account> (Account (0))
         const Strict rule = Strict ()
         const Bonus bonus = Bonus (5)
-        lock (Account account in shared)
+        synchronized (Account account in shared)
         {
             account.apply (step: bonus, rule: rule)
             print (account.balance, rule.getLimit ())

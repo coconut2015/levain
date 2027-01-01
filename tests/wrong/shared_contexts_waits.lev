@@ -1,7 +1,7 @@
 import system:SharedContext
 import system:Task
 
-/// Nothing waits in a 'lock' block, so no two tasks can wait for each other's lock.
+/// Nothing waits in a 'synchronized' block, so no two tasks can wait for each other's lock.
 class Account
 {
     int64 balance
@@ -30,7 +30,7 @@ class Main
 {
     static const int64 getBalance (const SharedContext<Account> shared)
     {
-        lock (const Account account in shared)
+        synchronized (const Account account in shared)
         {
             return account.balance
         }
@@ -43,7 +43,7 @@ class Main
 
     static void addStep (const SharedContext<Account> shared, const Step step)
     {
-        lock (Account account in shared)
+        synchronized (Account account in shared)
         {
             account.balance = step.getAmount ()
         }
@@ -53,9 +53,9 @@ class Main
     {
         const SharedContext<Account> shared = SharedContext<Account> (Account (0))
         const SharedContext<Account> other = SharedContext<Account> (Account (0))
-        lock (Account account in shared)
+        synchronized (Account account in shared)
         {
-            lock (Account second in other)
+            synchronized (Account second in other)
             {
                 second.balance = 1
             }
@@ -70,7 +70,7 @@ class Main
         tasks
         {
             const Task<int64> balance = start Main.getBalance (other)
-            lock (Account account in shared)
+            synchronized (Account account in shared)
             {
                 account.balance = balance.get ()
             }

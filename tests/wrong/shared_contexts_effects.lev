@@ -24,7 +24,7 @@ class Journal
 
     static const Journal& getInstance ()
     {
-        lock (Account account in Hub.getInstance ().account)
+        synchronized (Account account in Hub.getInstance ().account)
         {
             account.balance = 2
         }
@@ -36,7 +36,7 @@ class Main
 {
     static const int64 take (const SharedContext<Account> shared)
     {
-        lock (Account account in shared)
+        synchronized (Account account in shared)
         {
             account.balance = 0
             return account.balance
@@ -45,7 +45,7 @@ class Main
 
     static const int64 getBalance (const SharedContext<Account> shared)
     {
-        lock (const Account account in shared)
+        synchronized (const Account account in shared)
         {
             return account.balance
         }
@@ -53,7 +53,7 @@ class Main
 
     static const bool takeAll (const SharedContext<Account> shared)
     {
-        lock (Account account in shared)
+        synchronized (Account account in shared)
         {
             account.balance = 0
             return true

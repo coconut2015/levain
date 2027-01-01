@@ -20,7 +20,7 @@ class Main
 
     static const int64 look (const SharedContext<Box> shared)
     {
-        lock (const Box box in shared)
+        synchronized (const Box box in shared)
             when box.count > 3
         {
             return box.count

@@ -2910,7 +2910,7 @@ namespace levain
                     const bool isLocked = argument->kind == NodeKind::Name &&
                                           argument->symbol->isElement &&
                                           argument->symbol->isMutable;
-                    if (!isLocked) // the block of a 'lock' does not count as a change
+                    if (!isLocked) // what 'synchronized' stands for does not count as a change
                     {
                         requireMutable (argument); // it takes memory there
                     }
@@ -7838,14 +7838,16 @@ namespace levain
                     }
                     if (const std::size_t end = name.find ('_'); end != std::string::npos)
                     {
-                        // a 'lock' with several objects, which only gave names to their contents
+                        // a 'synchronized' block with several objects, which only names their
+                        // contents
                         const std::string content = name.substr (end + 1);
-                        report (object,
-                                function + " can make memory of this context for a part of '" +
-                                    content + "', which has its own; write '" + home->type->name +
-                                    " " + content +
-                                    "' in the 'lock', and call it in a block with '@context (" +
-                                    content + ")'");
+                        report (object, function +
+                                            " can make memory of this context for a part of '" +
+                                            content + "', which has its own; write '" +
+                                            home->type->name + " " + content +
+                                            "' in the 'synchronized' block, and call it in a block "
+                                            "with '@context (" +
+                                            content + ")'");
                         return;
                     }
                     report (object, function + " can make memory of this context for a part of '" +
@@ -9923,7 +9925,8 @@ namespace levain
             ////////////////////////////////////////////////////////////////////
 
             /**
-             * Turns a 'lock' into a block with a variable for the Context<T> that it takes, and an
+             * Turns a 'synchronized' block into a block with a variable for the Context<T> that it
+             * takes, and an
              * '@context' block for it with a name for its content. So all rules for contexts hold
              * for it, and nothing gets out without a 'copy'. What is in there is new for each
              * block, since others can have changed it. A 'when' is a small block of its own before
@@ -10011,7 +10014,7 @@ namespace levain
                        left->symbol != nullptr && left->symbol == right->symbol;
             }
 
-            /** One of the objects that a 'lock' takes. */
+            /** One of the objects that a 'synchronized' block takes. */
             struct Lock
             {
                 std::string name;
@@ -10094,7 +10097,7 @@ namespace levain
                                      ", so nobody can change what it waits for");
             }
 
-            /** The name of what is in a context that a 'lock' has taken. */
+            /** The name of what is in a context that a 'synchronized' block has taken. */
             Node*
             makeContentLet (const Lock& lock, bool isMutable)
             {
@@ -10133,7 +10136,7 @@ namespace levain
                 return false;
             }
 
-            /** The context that a 'lock' has taken. It belongs to nobody here. */
+            /** The context that a 'synchronized' block has taken. It belongs to nobody here. */
             void
             checkLocked (Node* node)
             {

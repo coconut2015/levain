@@ -94,7 +94,7 @@ class Main
 {
     static void add (const SharedContext<Account> shared, const int64 amount)
     {
-        lock (Account account in shared)
+        synchronized (Account account in shared)
         {
             account.balance = int64.saturatingAdd (account.balance, amount)
         }
@@ -117,7 +117,7 @@ class Main
             start Main.work (statistics, 100)
             start Main.work (statistics, 100)
         }
-        lock (const Account account in statistics.total)
+        synchronized (const Account account in statistics.total)
         {
             print (account.balance, statistics.title)
         }

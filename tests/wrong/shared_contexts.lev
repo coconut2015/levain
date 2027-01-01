@@ -2,7 +2,7 @@ import system:Context
 import system:Link
 import system:SharedContext
 
-/// Nothing gets out of a 'lock' block without a 'copy', and only a 'lock' looks into a SharedContext.
+/// Nothing gets out of a 'synchronized' block without a 'copy', and only a 'synchronized' block looks into a SharedContext.
 class Node
 {
     const int64 points
@@ -29,7 +29,7 @@ class Main
 {
     static const String getOwner (const SharedContext<Account> shared)
     {
-        lock (const Account account in shared)
+        synchronized (const Account account in shared)
         {
             return account.owner
         }
@@ -37,7 +37,7 @@ class Main
 
     static Context<Account> take (const SharedContext<Account> shared)
     {
-        lock (Context<Account> context in shared)
+        synchronized (Context<Account> context in shared)
         {
             context.getMutableContent ().owner = copy ("taken")
             return context
@@ -49,35 +49,35 @@ class Main
         const SharedContext<Account> shared = SharedContext<Account> (Account (owner: "ada", nodes: []))
         Context<Account> plain = Context<Account> (Account (owner: "alan", nodes: []))
         String owner = ""
-        lock (const Account account in shared)
+        synchronized (const Account account in shared)
         {
             owner = account.owner
         }
-        lock (const Account account in shared)
+        synchronized (const Account account in shared)
         {
             account.owner = "alan"
         }
-        lock (Context<Account> context in shared)
+        synchronized (Context<Account> context in shared)
         {
             context = plain
         }
-        lock (const Account account in plain)
+        synchronized (const Account account in plain)
         {
             print (account.owner)
         }
-        lock (const Node account in shared)
+        synchronized (const Node account in shared)
         {
             print (account.points)
         }
-        lock (const Account owner in shared)
+        synchronized (const Account owner in shared)
         {
             print (owner.owner)
         }
-        lock (Account account in SharedContext<Account> (Account (owner: "ada", nodes: [])))
+        synchronized (Account account in SharedContext<Account> (Account (owner: "ada", nodes: [])))
         {
             account.owner = ""
         }
-        lock (const Context<Account> context in shared)
+        synchronized (const Context<Account> context in shared)
         {
             @context (context)
             {

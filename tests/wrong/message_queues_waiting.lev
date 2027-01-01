@@ -11,7 +11,7 @@ class Main
 {
     static void testLock (const MessageQueue<String> texts, const SharedContext<Job> shared)
     {
-        lock (const Job job in shared)
+        synchronized (const Job job in shared)
         {
             texts.send (copy (job.name))
         }

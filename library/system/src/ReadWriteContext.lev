@@ -5,7 +5,7 @@ import system:Context
 ///
 ///     const ReadWriteContext<Table> shared = ReadWriteContext<Table> (Table (rows: []))
 ///
-///     lock (const Table table in shared)
+///     synchronized (const Table table in shared)
 ///     {
 ///         print (table.count ())
 ///     }

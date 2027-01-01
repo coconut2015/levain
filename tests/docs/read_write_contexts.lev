@@ -31,7 +31,7 @@ class Main
     // [read]
     static const int64 findHighest (const ReadWriteContext<Prices> shared)
     {
-        lock (const Prices prices in shared) // others can read at the same time
+        synchronized (const Prices prices in shared) // others can read at the same time
         {
             return prices.findHighest ()
         }
@@ -39,7 +39,7 @@ class Main
 
     static void raise (const ReadWriteContext<Prices> shared, const int64 amount)
     {
-        lock (Prices prices in shared) // alone
+        synchronized (Prices prices in shared) // alone
         {
             prices.raise (amount)
         }

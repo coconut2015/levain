@@ -164,13 +164,13 @@ for (Account& account in accounts)
 - A round cannot `break`, or wait for another one.
 - If several rounds throw, the exception of the first one in the array comes out, as without `@parallel`. Each part of the array goes on until its first
   exception, whatever the others do. So what is in the array after that does not depend on timing. An error in any part comes out before all exceptions.
-- A loop has no `invariant`, and waits for its rounds. So it cannot be in a `lock` block, or in a round of another one.
+- A loop has no `invariant`, and waits for its rounds. So it cannot be in a `synchronized` block, or in a round of another one.
 - **The array is divided the same way on each computer**, also for the functions of the library. So a sum of floating point
   numbers does not depend on how many processors there are.
 
 ## 2. Data that several tasks share
 
-**Built:** `SharedContext` with a `lock` for one or several objects, for changing or only reading, `when`, and singletons with one. `never waits` limits a function, and `SharedContext.from` takes over a `Context`. `@shared` is checked at classes and interfaces. `Atomic` is for single numbers. `ReadWriteContext` lets several read at once. Still to build: `PublishedContext`.
+**Built:** `SharedContext` with a `synchronized` block for one or several objects, for changing or only reading, `when`, and singletons with one. `never waits` limits a function, and `SharedContext.from` takes over a `Context`. `@shared` is checked at classes and interfaces. `Atomic` is for single numbers. `ReadWriteContext` lets several read at once. Still to build: `PublishedContext`.
 
 The model is the **monitor**: a lock and the data that it protects are one object. The data can only be reached with the
 lock, so nobody can forget it.
@@ -180,7 +180,7 @@ const SharedContext<Account> shared = SharedContext<Account> (Account (balance: 
 ```
 
 ```
-lock (Account account in shared)
+synchronized (Account account in shared)
     when account.balance >= amount
 {
     account.withdraw (amount)
@@ -191,7 +191,7 @@ lock (Account account in shared)
   somebody has changed the object. A forgotten `notify`, or an `if` that had to be a `while`, cannot happen. The
   condition follows the rules of an invariant. Besides the object, it can only use what nobody changes while it waits,
   such as `amount` here. Otherwise it could become true and nobody would look.
-- **`const` makes it a reader**: `lock (const Account account in shared)`.
+- **`const` makes it a reader**: `synchronized (const Account account in shared)`.
 - **Nothing gets out of the block** but by `copy`. The object cannot have other names outside.
 - What is in a `SharedContext` has a context of its own, which the lock protects too. The block of a writer makes its memory there, if it has only one object, and `copy` goes in and out, as [contexts.md](contexts.md) says. It is only made when something needs memory, so a single number in one stays small.
 - **A reader puts nothing there**, since several of them can be in the block at once. For it, the object is read together:
@@ -204,9 +204,12 @@ again when the block ends. The prover knows the invariants and the `when` at the
 about the object. An exception that leaves the block has to leave the object whole too. If an error leaves it in the
 middle of a change, the next one who uses it gets an error, and no wrong data.
 
+**The word is `synchronized`, as in Java.** It was `lock` at first, which sounds like a mutex that somebody takes and gives back. C# uses `lock`
+for the same.
+
 ### One statement, three types
 
-The same `lock` works for one at a time, for one writer with many readers, and for readers that never wait. Only the type
+The same `synchronized` block works for one at a time, for one writer with many readers, and for readers that never wait. Only the type
 says which one it is, so a program can change it later in one place, if the class can be copied where `PublishedContext` needs it:
 
 | Type | A reader (`const`) | A writer | Good for |
@@ -226,18 +229,18 @@ says which one it is, so a program can change it later in one place, if the clas
 
 ### No waiting with a lock
 
-**In a `lock` block, nothing can wait**: no `get ()`, no queue, no reading from a file or the network, and no other
-`lock`. The compiler knows which functions can wait, also through others. That keeps locks short, and two tasks can never
+**In a `synchronized` block, nothing can wait**: no `get ()`, no queue, no reading from a file or the network, and no other
+`synchronized` block. The compiler knows which functions can wait, also through others. That keeps locks short, and two tasks can never
 wait for each other's lock. `print` is allowed, although it writes to a file.
 
 **A call that gives a singleton can wait**, since another task may be making it at that moment. So it comes before the
-block: `const Settings settings = Settings.getInstance ()`. In `lock (Statistics all in Shared.getInstance ().statistics)` it runs
+block: `const Settings settings = Settings.getInstance ()`. In `synchronized (Statistics all in Shared.getInstance ().statistics)` it runs
 before the lock is taken, so that is fine.
 
 Who needs two objects takes both at once:
 
 ```
-lock (Account from in first, Account to in second)
+synchronized (Account from in first, Account to in second)
 {
     from.transferTo (&to, amount)
 }
@@ -252,7 +255,7 @@ A `SharedContext` is `const` and is read together like all else, although what i
 `ReadWriteContext`, `PublishedContext`, `MessageQueue` and `Atomic`, and for nothing else. So:
 
 - No contract can look into one, and no invariant of the object around it.
-- Two `lock` blocks for the same object have nothing to do with each other. The prover forgets everything in between.
+- Two `synchronized` blocks for the same object have nothing to do with each other. The prover forgets everything in between.
 
 ### Singletons
 
@@ -426,7 +429,7 @@ static void run (const MessageQueue<Job> jobs, const SharedContext<Statistics> s
     for (const Job job in jobs)
     {
         job.run ()
-        lock (Statistics all in statistics)
+        synchronized (Statistics all in statistics)
         {
             all.done++
         }
@@ -452,7 +455,7 @@ Data races are impossible in Levain, but the order of locks and messages can sti
 - **Type checker:** one `get ()` or `stop ()` for each task, and types that own all they refer to.
 - **Facts:** whether a function can wait, which locks it takes, whether it counts what it was given, and whether it gets or
   gives back memory of an argument.
-- **Prover:** a `lock` block starts with an object of which only the invariants and `when` are known.
+- **Prover:** a `synchronized` block starts with an object of which only the invariants and `when` are known.
 - **Runtime:** threads, the current context for each thread, and a global context that all threads can use at once: the
   `GeneralMemContext` of CookMem 2.0. A `print` writes its line at once.
 - **Our own tests** run with the thread sanitizer.
@@ -472,7 +475,7 @@ each such call. That is open.
 
 ## Steps
 
-They come after class invariants and errors that can be caught, since `lock` and the errors of tasks need them, after
+They come after class invariants and errors that can be caught, since `synchronized` and the errors of tasks need them, after
 [transaction.md](transaction.md), and before the standard library.
 
 Each step that brings a new way to wait also makes it a place where a task can stop.
@@ -486,7 +489,7 @@ Each step that brings a new way to wait also makes it a place where a task can s
    - A task that can throw needs a `get ()` on each way through the block that ends normally. In a `switch`, one in each `case` is not enough yet, and one in a `finally` does not count for a `return` in its `try`. The
      compiler finds the ways as it finds those on which a lent object is free again.
    - A `catch` in a `tasks` block cannot be around the `get ()` of a task that changes something from outside.
-2. `SharedContext` with `lock` and `when`, `never waits`, singletons, and `@shared`
+2. `SharedContext` with `synchronized` and `when`, `never waits`, singletons, and `@shared`
 3. `MessageQueue`, `wait`, time limits, and noticing when all tasks wait. **Built:** all of it, for what a
    `Context` can have without links, and for a `Context` itself. When all tasks wait, the program ends without a `catch` or a `finally`, since both could wait again. A `Releasable` as a message comes with files: it can have texts in the memory of the sender, which can be gone before somebody receives it, so it is open how it gets memory of its own.
 4. `@parallel`. **Built**, with at most 16 parts, each of which is a task. Cheaper tasks (step 7) make it worth it for shorter loops too.
@@ -498,13 +501,13 @@ Each step that brings a new way to wait also makes it a place where a task can s
 
 1. **No `async` and `await`.** That a function can wait is only a fact, which `never waits` limits.
 2. **No waiting with a lock, not even for another lock.** It is strict, and rules out deadlocks between locks. Two objects
-   need one `lock` for both.
+   need one `synchronized` block for both.
 3. **A task writes `copy` for a text that it keeps**, so that counters stay fast. Atomic counters and a check of the owner
    were measured, and both cost something that can be noticed (section 1, "Memory").
 4. **One statement for three types.** With `PublishedContext`, a writer changes a copy that the block makes. Elsewhere a copy is
    always written, so this is an exception from the rule.
 5. **Stopping cannot be caught.** A task that has to clean up uses `finally` or `release ()`.
-6. **The names:** `tasks`, `start`, `lock`, `when`, `wait`, `within`, `SharedContext`, `ReadWriteContext`, `PublishedContext`, `MessageQueue`.
+6. **The names:** `tasks`, `start`, `synchronized`, `when`, `wait`, `within`, `SharedContext`, `ReadWriteContext`, `PublishedContext`, `MessageQueue`.
 
 Still open:
 

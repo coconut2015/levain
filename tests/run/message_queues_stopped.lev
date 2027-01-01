@@ -30,7 +30,7 @@ class Main
         for (const Job job in jobs)
         {
             const int64 more = job.number + job.name.byteLength + job.values.length
-            lock (Total all in total)
+            synchronized (Total all in total)
             {
                 all.sum += more
                 all.count += 1
@@ -63,7 +63,7 @@ class Main
             }
             jobs.finish ()
         }
-        lock (const Total all in total)
+        synchronized (const Total all in total)
         {
             print (all.sum, all.count)
         }

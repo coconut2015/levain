@@ -25,7 +25,7 @@ class Main
 {
     static const int64 look (const SharedContext<Box> shared, const int64 least)
     {
-        lock (const Box box in shared)
+        synchronized (const Box box in shared)
             when box.count >= least
         {
             return box.count

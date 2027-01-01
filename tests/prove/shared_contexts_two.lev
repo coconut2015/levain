@@ -1,7 +1,7 @@
 import system:BrokenObjectError
 import system:SharedContext
 
-// Two names can be for the same object, and then the 'lock' is an error. Nothing
+// Two names can be for the same object, and then the 'synchronized' block is an error. Nothing
 // but the 'when' is known about the two.
 
 class Box
@@ -21,7 +21,7 @@ class Main
     {
         try
         {
-            lock (const Box one in first, const Box two in second)
+            synchronized (const Box one in first, const Box two in second)
             {
                 print (one.count, two.count)
             }
@@ -38,7 +38,7 @@ class Main
     {
         try
         {
-            lock (const Box one in first, const Label two in second)
+            synchronized (const Box one in first, const Label two in second)
             {
                 print (one.count, two.text)
             }

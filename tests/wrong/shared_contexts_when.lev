@@ -18,17 +18,17 @@ class Main
     {
         const SharedContext<Box> shared = SharedContext<Box> (Box (0))
         const int64 limit = 3
-        lock (const Box box in shared)
+        synchronized (const Box box in shared)
             when box.count
         {
             print (box.count)
         }
-        lock (const Box box in shared)
+        synchronized (const Box box in shared)
             when limit > 2
         {
             print (box.count)
         }
-        lock (Box box in shared)
+        synchronized (Box box in shared)
             when box.addOne ()
         {
             box.count = 0

@@ -88,7 +88,7 @@ class Main
         }
         const Context<Shop> second = others.receive ()
         const SharedContext<Shop> shared = SharedContext.from (second)
-        lock (const Shop all in shared)
+        synchronized (const Shop all in shared)
         {
             print (all.name, all.values.length)
         }

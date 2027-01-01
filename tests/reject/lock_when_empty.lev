@@ -10,7 +10,7 @@ class Main
     static void main ()
     {
         const SharedContext<Box> shared = SharedContext<Box> (Box (0))
-        lock (Box box in shared)
+        synchronized (Box box in shared)
             when
         {
             box.count = 1

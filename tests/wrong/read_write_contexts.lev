@@ -22,11 +22,11 @@ class Main
     /// What it calls counts too, for the block and for the condition.
     static void call (const ReadWriteContext<Table> shared)
     {
-        lock (const Table table in shared)
+        synchronized (const Table table in shared)
         {
             print (Main.getLength (table))
         }
-        lock (const Table table in shared)
+        synchronized (const Table table in shared)
             when Main.getLength (table) > 3
         {
             print (table.names.length)
@@ -36,7 +36,7 @@ class Main
     /// Only the one that is read counts.
     static void two (const ReadWriteContext<Table> first, const ReadWriteContext<Table> second)
     {
-        lock (Table left in first, const Table right in second)
+        synchronized (Table left in first, const Table right in second)
         {
             left.title = Main.getTitle (left)
             print (Main.getLength (right))
@@ -45,9 +45,9 @@ class Main
 
     static void change (const ReadWriteContext<Table> shared)
     {
-        lock (const Table table in shared)
+        synchronized (const Table table in shared)
         {
-            lock (const Table again in shared)
+            synchronized (const Table again in shared)
             {
                 print (again.names.length)
             }

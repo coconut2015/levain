@@ -1675,7 +1675,8 @@ namespace levain
                        join (names) + "});";
             }
 
-            /** Waits until the condition of a 'lock' holds. Nothing has changed until then. */
+            /** Waits until the condition of a 'synchronized' block holds. Nothing has changed until
+             * then. */
             void
             emitWhen (const Node* block, const std::string& locks)
             {
