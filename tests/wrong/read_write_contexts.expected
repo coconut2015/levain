@@ -1,4 +1,4 @@
 read_write_contexts.lev:25:44: error: this block can count one more name for a part of what it reads, and others can read it at the same time; use a 'copy'
-read_write_contexts.lev:29:44: error: this block can count one more name for a part of what it reads, and others can read it at the same time; use a 'copy'
+read_write_contexts.lev:29:44: error: this 'when' can count one more name for a part of what it reads, and others can read it at the same time; use a 'copy'
 read_write_contexts.lev:39:65: error: this block can count one more name for a part of what it reads, and others can read it at the same time; use a 'copy'
 read_write_contexts.lev:50:13: error: this waits for another lock, and nothing can wait in a 'synchronized' block

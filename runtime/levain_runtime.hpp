@@ -276,6 +276,17 @@ namespace lv
         return place;
     }
 
+    /**
+     * Whether a copy keeps the room that arrays have for more elements. That of a PublishedContext
+     * does, since it takes the place of what it is a copy of.
+     */
+    inline bool&
+    keepsRoom ()
+    {
+        thread_local bool isKept = false;
+        return isKept;
+    }
+
     /** Needs no memory, since there can be none left. */
     inline void
     printError (const char* file, int line, const char* message, const std::string& detail)
@@ -1607,13 +1618,13 @@ namespace lv
         /** Makes the elements of a new array, one after the other. There is room for all. */
         template <class Make>
         void
-        fillWith (std::int64_t count, Make make)
+        fillWith (std::int64_t count, Make make, std::int64_t room = 0)
         {
             for (; m_length < count; ++m_length)
             {
                 new (m_data + m_length) T (make (m_length));
             }
-            m_capacity = count;
+            m_capacity = std::max (count, room);
         }
 
         void
@@ -2631,14 +2642,15 @@ namespace lv
     Slice<T>
     copy (Context& context, const Slice<T>& slice)
     {
-        if (slice.length () == 0)
+        const std::int64_t room = keepsRoom () ? slice.capacity () : slice.length ();
+        if (room == 0)
         {
             return Slice<T> (context);
         }
         // if there is no memory for all of it, what is there already is freed
-        Slice<T> result (allocate<T> (context, slice.length (), 0), 0, context);
-        result.fillWith (slice.length (),
-                         [&] (std::int64_t i) { return copy (context, slice.get (i)); });
+        Slice<T> result (allocate<T> (context, room, 0), 0, context);
+        result.fillWith (
+            slice.length (), [&] (std::int64_t i) { return copy (context, slice.get (i)); }, room);
         return result;
     }
 
@@ -4989,8 +5001,17 @@ namespace lv
             const Content& old = getNow ();
             NamedMemory memory (line, old.context ().getFootprintLimit ());
             Context& context = *memory;
+            struct KeepRoom
+            {
+                bool before = std::exchange (keepsRoom (), true);
+                ~KeepRoom ()
+                {
+                    keepsRoom () = before;
+                }
+            };
             {
                 const NamedScope scope (context);
+                const KeepRoom room;
                 m_change.reset (new (std::nothrow) Kept (
                     Content{std::move (memory), copyAt (line, context, old.f_content),
                             NamedEnding (context)}));

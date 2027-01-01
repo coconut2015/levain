@@ -44,6 +44,11 @@ class Counter
     int64 value
 }
 
+class Numbers
+{
+    int64[] values
+}
+
 @shared
 class Service
 {
@@ -195,6 +200,27 @@ class Main
         }
     }
 
+    /// A copy has as much room as the version before. So the condition still holds in the block.
+    static void reserve ()
+    {
+        const PublishedContext<Numbers> shared = PublishedContext<Numbers> (Numbers ([]))
+        synchronized (Numbers numbers in shared)
+        {
+            numbers.values.reserve (50)
+        }
+        synchronized (Numbers numbers in shared)
+            when numbers.values.capacity >= 50
+        {
+            print (numbers.values.capacity >= 50, numbers.values.length)
+            numbers.values.append (2)
+        }
+        synchronized (Numbers numbers in shared)
+        {
+            numbers.values.append (3)
+            print (numbers.values.capacity >= 50, numbers.values.length, numbers.values[1])
+        }
+    }
+
     /// Reading never waits, so the rounds of a loop can do it.
     static void scale (const PublishedContext<Settings> shared, int64[] numbers)
     {
@@ -304,6 +330,7 @@ class Main
         int64[] numbers = [1, 2, 3]
         Main.scale (defaults.settings, &numbers)
         print (numbers[0], numbers[1], numbers[2])
+        Main.reserve ()
         Main.readAndChange (first: other, second: other)
         Main.readAndChange (first: other, second: defaults.settings)
     }
