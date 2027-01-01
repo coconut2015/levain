@@ -13,6 +13,7 @@ class Settings
     const int64 amount
 
     static const Settings& getInstance ()
+        never waits
     {
         return Settings (3)
     }

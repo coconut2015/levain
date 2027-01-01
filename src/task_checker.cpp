@@ -117,7 +117,13 @@ namespace levain
                                              : ", and what '" + function->name +
                                                    "' replaces says 'never waits'");
                 m_limited = function;
-                if (!requireNoWait (function->node))
+                if (function->isSingleton)
+                {
+                    report (own != nullptr ? own : function->node,
+                            "another task can be making '" + function->type->name + "' now" +
+                                m_noWait);
+                }
+                else if (!requireNoWait (function->node))
                 {
                     // what runs here besides what somebody wrote in it
                     const std::vector<Node*> contracts = getContracts (function);
