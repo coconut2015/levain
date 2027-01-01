@@ -28,6 +28,17 @@ class Main
         }
     }
 
+    /// The condition looks at the version that others read, and only the block has a copy.
+    static void wait (const PublishedContext<Settings> shared)
+    {
+        synchronized (Settings settings in shared)
+            when Main.getLength (settings) > 3
+        {
+            settings.name = "long"
+            print (Main.getLength (settings))
+        }
+    }
+
     /// Who changes it waits for others who do, and who reads it does not.
     static void change (const PublishedContext<Settings> shared)
         never waits
@@ -65,6 +76,7 @@ class Main
         const PublishedContext<Settings> shared = PublishedContext<Settings> (Settings ("a"))
         const SharedContext<Settings> other = SharedContext<Settings> (Settings ("a"))
         Main.count (shared)
+        Main.wait (shared)
         Main.change (shared)
         Main.nest (shared, other)
     }

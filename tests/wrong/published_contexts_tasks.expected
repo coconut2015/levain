@@ -1,3 +1,4 @@
 published_contexts_tasks.lev:25:50: error: this block can count one more name for a part of what it reads, and others can read it at the same time; use a 'copy'
-published_contexts_tasks.lev:39:9: error: this waits for a lock, and 'Main.change' says 'never waits'
-published_contexts_tasks.lev:56:13: error: this waits for another lock, and nothing can wait in a 'synchronized' block
+published_contexts_tasks.lev:34:44: error: this 'when' can count one more name for a part of what it reads, and others can read it at the same time; use a 'copy'
+published_contexts_tasks.lev:50:9: error: this waits for a lock, and 'Main.change' says 'never waits'
+published_contexts_tasks.lev:67:13: error: this waits for another lock, and nothing can wait in a 'synchronized' block

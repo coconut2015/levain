@@ -196,7 +196,6 @@ class Main
     }
 
     static void show (const PublishedContext<Settings> shared)
-        never errors
         never waits
     {
         synchronized (const Settings settings in shared)

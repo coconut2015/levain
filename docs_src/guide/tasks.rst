@@ -198,7 +198,7 @@ For what nearly everybody only reads, such as settings, there is the ``Published
 - Those who change it wait for each other, and can have a ``when``. A reader has none, since it never waits.
 - With several objects in one block, each is published by itself. So a reader of two can get a new version of one and an old version of the other.
 - **Each change copies the whole object.** It cannot have links, since those of a copy would still lead to the old version.
-- As in a ``ReadWriteContext``, a block that only reads counts nothing in the object.
+- As in a ``ReadWriteContext``, a block that only reads counts nothing in the object, and no ``when`` does, since there is no copy before it holds.
 
 Which one to take:
 
