@@ -1,0 +1,111 @@
+// A function does not know in which context the object of its caller is, but an array knows it. So
+// its caller can be in any block.
+class Entry
+{
+    const String name
+    const String[] parts
+}
+
+@singleton
+class Log
+{
+    String[] lines
+
+    static Log& getInstance ()
+    {
+        return Log (lines: [])
+    }
+}
+
+class Book
+{
+    String[] names
+    Entry[] entries
+    int64[][] rows
+
+    void add (const String name)
+    {
+        this.names.append (copy (name))
+    }
+
+    void insertFirst (const String name)
+    {
+        this.names.insert (index: 0, value: copy (name))
+    }
+
+    void rename (const int64 index, const String name)
+        requires (0 <= index and index < this.names.length)
+    {
+        this.names[index] = copy (name)
+    }
+
+    void addEntry (const String name, const String[] parts)
+    {
+        this.entries.append (Entry (name: copy (name), parts: copy (parts)))
+    }
+
+    void addCopy (const Entry entry)
+    {
+        this.entries.append (copy (entry))
+    }
+
+    void addRow (const int64[] row)
+    {
+        this.rows.append (copy (row))
+    }
+
+    /// Two functions, and a block in between.
+    void addTwice (const String name)
+    {
+        @context
+        {
+            const String longer = String.concat (name, "+")
+            this.add (longer)
+            this.add (copy (longer))
+            this.names.append (copy (longer))
+        }
+    }
+}
+
+class Main
+{
+    static void addTo (String[] names, const String name)
+    {
+        names.append (copy (name))
+    }
+
+    static void main ()
+    {
+        Book book = Book (names: [], entries: [], rows: [])
+        for (int64 i = 0; i < 2; ++i)
+        {
+            @context
+            {
+                const String text = String.concat ("text", i == 0 ? "A" : "B")
+                book.add (text)
+                book.insertFirst (text)
+                book.addEntry (name: text, parts: [copy (text), text])
+                const Entry entry = Entry (name: text, parts: [copy (text)])
+                book.addCopy (entry)
+                book.addRow ([i, i + 1])
+                book.addTwice (text)
+                book.rename (index: 1, name: text)
+                Main.addTo (names: &book.names, name: text)
+                Main.addTo (names: &Log.getInstance ().lines, name: text)
+            }
+        }
+        for (const String name in book.names)
+        {
+            print (name)
+        }
+        for (const Entry entry in book.entries)
+        {
+            print (entry.name, entry.parts.length)
+        }
+        print (book.rows.length, book.rows[1][1])
+        for (const String line in Log.getInstance ().lines)
+        {
+            print (line)
+        }
+    }
+}

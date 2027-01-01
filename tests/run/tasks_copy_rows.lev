@@ -1,0 +1,46 @@
+import system:Task
+
+// a copy of an array shares nothing with it, also if the copy goes into an array of somebody else,
+// so several tasks can copy the same numbers
+class Tree
+{
+    const int64 value
+    const Tree[] children
+}
+
+class Main
+{
+    static void add (int64[][] rows, const int64[] row)
+    {
+        rows.append (copy (row))
+    }
+
+    static void addTree (Tree[] trees, const Tree tree)
+    {
+        trees.append (copy (tree))
+    }
+
+    static const int64 count (const int64[] row, const Tree tree)
+    {
+        int64[][] rows = []
+        Main.add (rows: &rows, row)
+        Main.add (rows: &rows, row)
+        Tree[] trees = []
+        Main.addTree (trees: &trees, tree)
+        return rows[1].length + trees[0].children[0].value
+    }
+
+    static void main ()
+    {
+        const int64[] row = [1, 2, 3]
+        const Tree tree = Tree (value: 1, children: [Tree (value: 7, children: [])])
+        tasks
+        {
+            const Task<int64> first = start Main.count (row, tree)
+            const Task<int64> second = start Main.count (row, tree)
+            const int64 one = first.get ()
+            const int64 two = second.get ()
+            print (one, two)
+        }
+    }
+}
