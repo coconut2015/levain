@@ -74,7 +74,7 @@ Where a value goes nowhere, as in an argument that is only read, the copy is in 
 - **Arguments of calls**, as in `shop.getMutableContent ().setTitle (copy (text))`. Today only an assignment, a declaration, a `return` and `append` know where a value goes. In an argument, the copy is in the current context. The place becomes
   the context of the object in which the function keeps its argument. The compiler knows that object.
 - If the function can return the argument, as in `title = Main.pick (left: a, right: copy (b))`, the place is the one where the result goes. If it does neither, it is the current context.
-- If a function can keep an argument in two objects of different contexts, there is no single place, and the call is an error.
+- If a function can keep an argument in two objects of different contexts, there is no single place, and the call is an error. It is the same if the function keeps the argument in one context and also returns it into another one.
 - **For a parameter, it is the current context.** In `static void rename (Shop content, const String title)`, nobody knows in which context `content` is. So its callers need the block of the next section.
 - **An array knows its context**, also in a function. So `this.names.append (copy (name))` copies to there, and the callers need no block.
 
@@ -97,7 +97,8 @@ Where a value goes nowhere, as in an argument that is only read, the copy is in 
 - At the end of the block, its variables are freed one by one, and `shop` stays.
 - An `@context` without a name can be in it, for what is only needed for a short time. In a block for another context, nothing in `shop` can get new memory by such functions.
 - **While the block runs, `shop` can change, but nobody can replace, hand over or free it**, also no function that is called in it. **It cannot be lent to a task for changes either**, since both would take memory and count texts
-  there without a lock. That holds for the callers of a function too, if the block is there. To lend it as `const` is fine.
+  there without a lock. That holds for the callers of a function too, if the block is there. To lend it as `const` is fine, but the task cannot call a function that reads how much
+  memory it uses, such as `getUsed ()`, since the block changes that.
 
 If an exception leaves the block, `shop` stays as it is at that moment, as with any other object. Who wants all or nothing makes a new context and then replaces the old one:
 
