@@ -80,7 +80,7 @@ namespace levain
                     }
                 }
                 symbol->isBorrowed = !symbol->isMutable && last != nullptr &&
-                                     !isGivenToTask (let, symbol) && canBorrow (let, last);
+                                     !isGivenToTask (let, nullptr, symbol) && canBorrow (let, last);
                 if (symbol->isBorrowed)
                 {
                     return;
@@ -92,14 +92,17 @@ namespace levain
                 bool isSimple = last->kind == NodeKind::Let || last->kind == NodeKind::Assign ||
                                 last->kind == NodeKind::CallStatement ||
                                 last->kind == NodeKind::Return;
-                symbol->isHandedOver = isSimple && handOver (last, symbol);
+                // a task that has started can still read it, unless it gets the text itself
+                symbol->isHandedOver =
+                    isSimple && !isGivenToTask (let, last, symbol) && handOver (last, symbol);
             }
 
-            /** A task uses what it was given for longer than its line. */
+            /** A task uses what it was given for longer than its line. Looks at all before 'end'.
+             */
             static bool
-            isGivenToTask (const Node* let, const Symbol* symbol)
+            isGivenToTask (const Node* let, const Node* end, const Symbol* symbol)
             {
-                for (const Node* statement = let->next; statement != nullptr;
+                for (const Node* statement = let->next; statement != end;
                      statement = statement->next)
                 {
                     if (hasStart (statement, symbol))
