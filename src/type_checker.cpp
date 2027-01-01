@@ -9262,6 +9262,20 @@ namespace levain
                 return checkInnerBlock (node);
             }
 
+            /** Whether two places are the same for sure. The program finds the others. */
+            static bool
+            isSameObject (const Node* left, const Node* right)
+            {
+                if (left->kind != right->kind || left->symbol == nullptr ||
+                    left->symbol != right->symbol)
+                {
+                    return false;
+                }
+                return left->kind == NodeKind::Name ||
+                       (left->kind == NodeKind::Member &&
+                        isSameObject (left->firstChild, right->firstChild));
+            }
+
             /** One of the objects that a 'lock' takes. */
             struct Lock
             {
@@ -9298,7 +9312,7 @@ namespace levain
                 for (const Lock& other : others)
                 {
                     isTaken = isTaken || other.name == text;
-                    if (arePartsOfEachOther (other.taken->lastChild->firstChild, shared))
+                    if (isSameObject (other.taken->lastChild->firstChild, shared))
                     {
                         fail (shared, "this is the same object as '" + other.name +
                                           "', and each object is locked once");

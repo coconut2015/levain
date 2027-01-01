@@ -9,6 +9,11 @@ class Box
     const int64 count
 }
 
+class Label
+{
+    const String text
+}
+
 class Main
 {
     static void show (const SharedContext<Box> first, const SharedContext<Box> second)
@@ -27,10 +32,28 @@ class Main
         }
     }
 
+    // these two cannot be the same object, so this is proved
+    static void showBoth (const SharedContext<Box> first, const SharedContext<Label> second)
+        never errors
+    {
+        try
+        {
+            lock (const Box one in first, const Label two in second)
+            {
+                print (one.count, two.text)
+            }
+        }
+        catch (const BrokenObjectError error)
+        {
+            print (error.getName ())
+        }
+    }
+
     static void main ()
     {
         const SharedContext<Box> first = SharedContext<Box> (Box (0))
         const SharedContext<Box> second = SharedContext<Box> (Box (0))
         Main.show (first: first, second: second)
+        Main.showBoth (first: first, second: SharedContext<Label> (Label ("b")))
     }
 }

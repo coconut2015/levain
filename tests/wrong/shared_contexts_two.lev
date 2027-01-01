@@ -13,6 +13,12 @@ class Box
     }
 }
 
+class Pair
+{
+    const SharedContext<Box> first
+    const SharedContext<Box> second
+}
+
 class Main
 {
     static SharedContext<Box> make ()
@@ -29,6 +35,11 @@ class Main
         {
             one.fill ()
             two.fill ()
+        }
+        const Pair pair = Pair (first: Main.make (), second: Main.make ())
+        lock (const Box one in pair.first, const Box two in pair.first)
+        {
+            print (one.count, two.count)
         }
         lock (Box one in first, Box one in second)
         {

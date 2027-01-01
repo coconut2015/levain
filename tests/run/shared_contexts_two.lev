@@ -38,6 +38,12 @@ class Account
     }
 }
 
+class Bank
+{
+    const SharedContext<Account> first
+    const SharedContext<Account> second
+}
+
 class Main
 {
     static SharedContext<Account> open (const String owner, const int64 balance)
@@ -224,5 +230,12 @@ class Main
             start Main.addSlowly (edsger, 300)
         }
         Main.fail (first: ada, second: alan)
+        const Bank bank = Bank (first: Main.open (owner: "b", balance: 5), second: Main.open (owner: "c", balance: 6))
+        lock (Account one in bank.first, Account two in bank.second)
+        {
+            one.deposit (two.balance)
+            two.deposit (one.balance)
+            print (one.balance, two.balance)
+        }
     }
 }
