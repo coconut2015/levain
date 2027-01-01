@@ -689,6 +689,7 @@ namespace levain
             {
                 const Node* value_ = node->firstChild;
                 bool hasDefault = false;
+                emitWaitLine (value_);
                 line ("switch (" + value (value_) + ")");
                 open ();
                 for (const Node* part = value_->next; part != nullptr; part = part->next)
@@ -1084,6 +1085,7 @@ namespace levain
                 open ();
                 line ("lv::Context& context0 = lv::current ();");
                 line ("(void)context0;");
+                emitWaiting (function);
                 m_nextPoint = 0;
                 if (!function->isVirtual)
                 {
@@ -1123,6 +1125,7 @@ namespace levain
                     {
                         line ("lv::Context& context0 = lv::current ();");
                         line ("(void)context0;");
+                        emitWaiting (function);
                         emitEntry (function);
                     }
                     emitWholeCheck (function);
@@ -1144,12 +1147,23 @@ namespace levain
                     line ("(void)v_this;");
                     line ("lv::Context& context0 = lv::current ();");
                     line ("(void)context0;");
+                    emitWaiting (function);
                     emitEntry (function);
                     emitWholeCheck (function);
                 }
                 emitProtection (function);
                 emitChecked (function, contracts);
                 close ();
+            }
+
+            /** The caller can still wait after this, with its own line (see 'getWaitLine'). */
+            void
+            emitWaiting (const Symbol* function)
+            {
+                if (function->node->tree->getModule () != SYSTEM_MODULE && canWait (function))
+                {
+                    line ("const lv::WaitingCall " + unique ("waiting") + ";");
+                }
             }
 
             /**
@@ -1474,6 +1488,7 @@ namespace levain
             writeCheck (const Node* node)
             {
                 markLine (node);
+                emitWaitLine (node);
                 // what a contract evaluates is not what the program does
                 const Symbol* covered = m_covered;
                 m_covered = nullptr;
@@ -1691,6 +1706,10 @@ namespace levain
                         changing.push_back (names.back ());
                     }
                 }
+                if (names.size () > 1)
+                {
+                    emitWaitLine (first); // and not the line of the last object
+                }
                 line ("lv::take (" + lineOf (first) + ", " + join (names) + ");");
                 if (node->lastChild->kind == NodeKind::When)
                 {
@@ -1744,6 +1763,45 @@ namespace levain
                 close ();
             }
 
+            /** Whether a statement has no others in it, which remember their own lines. */
+            static bool
+            hasNoOthers (const Node* node)
+            {
+                switch (node->kind)
+                {
+                    case NodeKind::Let:
+                    case NodeKind::Assign:
+                    case NodeKind::CallStatement:
+                    case NodeKind::Return:
+                    case NodeKind::Throw:
+                        return true;
+                    default:
+                        return false;
+                }
+            }
+
+            /**
+             * Remembers the line before something that can wait, for when all tasks do. The lines
+             * of what the standard library does for it would say less.
+             */
+            std::string
+            getWaitLine (const Node* node) const
+            {
+                return node->tree->getModule () != SYSTEM_MODULE && canWait (node)
+                           ? "lv::waitsAt (" + lineOf (node) + ")"
+                           : "";
+            }
+
+            void
+            emitWaitLine (const Node* node)
+            {
+                const std::string text = getWaitLine (node);
+                if (!text.empty ())
+                {
+                    line (text + ";");
+                }
+            }
+
             void
             emitStatement (const Node* node)
             {
@@ -1751,6 +1809,10 @@ namespace levain
                 if (!node->isAdded)
                 {
                     emitReach (node, CoveragePoint::Statement);
+                }
+                if (hasNoOthers (node))
+                {
+                    emitWaitLine (node);
                 }
                 switch (node->kind)
                 {
@@ -1972,6 +2034,7 @@ namespace levain
             emitIf (const Node* node)
             {
                 const Node* body = node->firstChild->next;
+                emitWaitLine (node->firstChild);
                 line ("if (" + value (node->firstChild) + ")");
                 if (node->isAdded)
                 {
@@ -2034,6 +2097,7 @@ namespace levain
                                        " v_" + node->symbol->name;
                 open ();
                 bool isNamed = !values->type->is (TypeKind::Range) && getRoot (values) != nullptr;
+                emitWaitLine (values);
                 line (std::string (isNamed ? "const auto& " : "const auto ") + cppValues + " = " +
                       value (values) + ";");
                 line ("for (std::int64_t " + cppIndex + " = 0;; ++" + cppIndex + ")");
@@ -2077,11 +2141,15 @@ namespace levain
                            "; return " +
                            arithmetic (getOperator (step), type, variable, name, step) + "; }()";
                 }
+                const std::string wait = getWaitLine (step);
+                next = wait.empty () ? next : "(" + wait + ", " + next + ")";
                 open ();
+                emitWaitLine (start);
                 emitLet (start);
                 line ("for (;; " + variable + " = " + next + ")");
                 open ();
                 emitInvariants (step->next);
+                emitWaitLine (condition);
                 line ("if (!(" + value (condition) + "))");
                 open ();
                 line ("break;");
@@ -2098,6 +2166,7 @@ namespace levain
                 line ("for (;;)");
                 open ();
                 emitInvariants (condition->next);
+                emitWaitLine (condition);
                 line ("if (!(" + value (condition) + "))");
                 open ();
                 line ("break;");
@@ -2257,11 +2326,15 @@ namespace levain
                 {
                     m_tasks.push_back (unique ("tasks"));
                     const Node* limit = last->firstChild->firstChild->firstChild;
-                    line ("lv::Tasks " + m_tasks.back () +
+                    if (limit != nullptr)
+                    {
+                        emitWaitLine (limit);
+                    }
+                    line ("lv::Tasks " + m_tasks.back () + " (" + lineOf (node) +
                           (limit == nullptr
                                ? ""
-                               : " (std::chrono::nanoseconds (" + value (limit) + ".f_length))") +
-                          ";");
+                               : ", std::chrono::nanoseconds (" + value (limit) + ".f_length)") +
+                          ");");
                 }
                 std::string cleanup = unique ("cleanup");
                 if (node->symbol != nullptr)

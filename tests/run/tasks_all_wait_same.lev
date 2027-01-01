@@ -1,0 +1,64 @@
+import system:MessageQueue
+
+// All tasks that fail were started in the same line, by tasks that were started in the same line.
+// The first one takes the longest, and still comes first.
+class Main
+{
+    static void receive (const MessageQueue<int64> numbers, const MessageQueue<int64> other)
+    {
+        try
+        {
+            for (const int64 number in numbers)
+            {
+                print (number)
+            }
+        }
+        finally
+        {
+            for (const int64 number in other)
+            {
+                print (number)
+            }
+        }
+    }
+
+    static void failLate (const int64[] values, const int64 index)
+    {
+        check (values[index] == 0)
+    }
+
+    static void nestAgain (const MessageQueue<int64> numbers, const MessageQueue<int64> other, const int64 sum, const int64 index)
+    {
+        tasks
+        {
+            start Main.receive (numbers, other: other)
+            start Main.failLate ([sum, 2], index: index)
+        }
+    }
+
+    static void nest (const MessageQueue<int64> numbers, const MessageQueue<int64> other, const int64 index, const int64 rounds)
+    {
+        int64 sum = 0
+        for (int64 i = 0; i < rounds; ++i)
+        {
+            sum = int64.wrappingAdd (sum, i)
+        }
+        tasks
+        {
+            start Main.nestAgain (numbers, other: other, sum: sum, index: index)
+        }
+    }
+
+    static void main ()
+    {
+        const MessageQueue<int64> numbers = MessageQueue<int64> (max: 2)
+        const MessageQueue<int64> other = MessageQueue<int64> (max: 2)
+        tasks
+        {
+            for (int64 i = 0; i < 8; ++i)
+            {
+                start Main.nest (numbers, other: other, index: 100 + i, rounds: (7 - i) * 1000000)
+            }
+        }
+    }
+}

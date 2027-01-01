@@ -1,0 +1,54 @@
+import system:MessageQueue
+import system:SharedContext
+import system:Task
+
+/// The program notices that no task can go on any more, and says what each one waits for.
+class Box
+{
+    const int64 count
+}
+
+class Main
+{
+    static void move (const MessageQueue<int64> from, const MessageQueue<int64> to)
+    {
+        for (const int64 number in from)
+        {
+            to.send (number)
+        }
+    }
+
+    static const int64 look (const SharedContext<Box> shared)
+    {
+        lock (const Box box in shared)
+            when box.count > 3
+        {
+            return box.count
+        }
+    }
+
+    static void fill (const MessageQueue<int64> numbers)
+    {
+        numbers.send (1)
+        numbers.send (2)
+        numbers.send (3)
+    }
+
+    static void main ()
+    {
+        const MessageQueue<int64> first = MessageQueue<int64> (max: 2)
+        const MessageQueue<int64> second = MessageQueue<int64> (max: 2)
+        const MessageQueue<int64> third = MessageQueue<int64> (max: 2)
+        const SharedContext<Box> shared = SharedContext<Box> (Box (1))
+        print ("start")
+        tasks
+        {
+            start Main.move (from: first, to: second)
+            start Main.move (from: second, to: first)
+            start Main.fill (third)
+            const Task<int64> task = start Main.look (shared)
+            const int64 found = task.get ()
+            print (found)
+        }
+    }
+}

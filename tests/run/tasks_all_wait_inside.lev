@@ -1,0 +1,70 @@
+import system:Duration
+import system:MessageQueue
+import system:TimeoutException
+
+/// A time limit is a way out, and so is a stop. After both, a 'finally' that waits for nobody is not.
+class Main
+{
+    static void receive (const MessageQueue<int64> numbers)
+    {
+        for (const int64 number in numbers)
+        {
+            print (number)
+        }
+    }
+
+    // tasks in tasks
+    static void split (const MessageQueue<int64> numbers)
+    {
+        tasks
+        {
+            start Main.receive (numbers)
+            start Main.receive (numbers)
+        }
+    }
+
+    static void clean (const MessageQueue<int64> numbers, const MessageQueue<int64> other)
+    {
+        try
+        {
+            Main.receive (numbers)
+        }
+        finally
+        {
+            print ("cleaning")
+            Main.receive (other)
+        }
+    }
+
+    static void main ()
+    {
+        const MessageQueue<int64> numbers = MessageQueue<int64> (max: 2)
+        for (int64 i = 0; i < 3; ++i)
+        {
+            try
+            {
+                tasks within Duration.milliseconds (5)
+                {
+                    start Main.split (numbers)
+                }
+            }
+            catch (const TimeoutException exception)
+            {
+                print ("time")
+            }
+        }
+        const MessageQueue<int64> other = MessageQueue<int64> (max: 2)
+        try
+        {
+            tasks within Duration.milliseconds (5)
+            {
+                start Main.clean (numbers, other: other)
+                start Main.split (other)
+            }
+        }
+        catch (const TimeoutException exception)
+        {
+            print ("not here")
+        }
+    }
+}

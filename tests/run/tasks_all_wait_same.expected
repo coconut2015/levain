@@ -1,0 +1,35 @@
+tasks_all_wait_same.lev:27: error: there is no such element: index 100, length 2
+tasks_all_wait_same.lev:27: error: there is no such element: index 101, length 2
+tasks_all_wait_same.lev:27: error: there is no such element: index 102, length 2
+tasks_all_wait_same.lev:27: error: there is no such element: index 103, length 2
+tasks_all_wait_same.lev:27: error: there is no such element: index 104, length 2
+tasks_all_wait_same.lev:27: error: there is no such element: index 105, length 2
+tasks_all_wait_same.lev:27: error: there is no such element: index 106, length 2
+tasks_all_wait_same.lev:27: error: there is no such element: index 107, length 2
+tasks_all_wait_same.lev:56: error: all tasks wait for each other, so none of them can go on
+    tasks_all_wait_same.lev:56: 'main' waits for the end of its tasks
+    tasks_all_wait_same.lev:18: the task that was started at tasks_all_wait_same.lev:34 waits for a message
+    tasks_all_wait_same.lev:18: the task that was started at tasks_all_wait_same.lev:34 waits for a message
+    tasks_all_wait_same.lev:18: the task that was started at tasks_all_wait_same.lev:34 waits for a message
+    tasks_all_wait_same.lev:18: the task that was started at tasks_all_wait_same.lev:34 waits for a message
+    tasks_all_wait_same.lev:18: the task that was started at tasks_all_wait_same.lev:34 waits for a message
+    tasks_all_wait_same.lev:18: the task that was started at tasks_all_wait_same.lev:34 waits for a message
+    tasks_all_wait_same.lev:18: the task that was started at tasks_all_wait_same.lev:34 waits for a message
+    tasks_all_wait_same.lev:18: the task that was started at tasks_all_wait_same.lev:34 waits for a message
+    tasks_all_wait_same.lev:32: the task that was started at tasks_all_wait_same.lev:48 waits for the end of its tasks
+    tasks_all_wait_same.lev:32: the task that was started at tasks_all_wait_same.lev:48 waits for the end of its tasks
+    tasks_all_wait_same.lev:32: the task that was started at tasks_all_wait_same.lev:48 waits for the end of its tasks
+    tasks_all_wait_same.lev:32: the task that was started at tasks_all_wait_same.lev:48 waits for the end of its tasks
+    tasks_all_wait_same.lev:32: the task that was started at tasks_all_wait_same.lev:48 waits for the end of its tasks
+    tasks_all_wait_same.lev:32: the task that was started at tasks_all_wait_same.lev:48 waits for the end of its tasks
+    tasks_all_wait_same.lev:32: the task that was started at tasks_all_wait_same.lev:48 waits for the end of its tasks
+    tasks_all_wait_same.lev:32: the task that was started at tasks_all_wait_same.lev:48 waits for the end of its tasks
+    tasks_all_wait_same.lev:46: the task that was started at tasks_all_wait_same.lev:60 waits for the end of its tasks
+    tasks_all_wait_same.lev:46: the task that was started at tasks_all_wait_same.lev:60 waits for the end of its tasks
+    tasks_all_wait_same.lev:46: the task that was started at tasks_all_wait_same.lev:60 waits for the end of its tasks
+    tasks_all_wait_same.lev:46: the task that was started at tasks_all_wait_same.lev:60 waits for the end of its tasks
+    tasks_all_wait_same.lev:46: the task that was started at tasks_all_wait_same.lev:60 waits for the end of its tasks
+    tasks_all_wait_same.lev:46: the task that was started at tasks_all_wait_same.lev:60 waits for the end of its tasks
+    tasks_all_wait_same.lev:46: the task that was started at tasks_all_wait_same.lev:60 waits for the end of its tasks
+    tasks_all_wait_same.lev:46: the task that was started at tasks_all_wait_same.lev:60 waits for the end of its tasks
+exit code 1

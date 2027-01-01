@@ -1,0 +1,51 @@
+import system:MessageQueue
+
+// The reason is an error of a task that has ended, so that is shown too, and before the others.
+
+class Main
+{
+    static void hold (const MessageQueue<int64> numbers, const MessageQueue<int64> other)
+    {
+        try
+        {
+            for (const int64 number in numbers)
+            {
+                print (number)
+            }
+        }
+        finally
+        {
+            // waits for an answer that the failed task would have sent
+            for (const int64 number in other)
+            {
+                print (number)
+            }
+        }
+    }
+
+    static void answer (const MessageQueue<int64> other, const int64[] values)
+    {
+        other.send (values[3])
+        other.finish ()
+    }
+
+    /// The task that has failed belongs to another one.
+    static void nest (const MessageQueue<int64> numbers, const MessageQueue<int64> other)
+    {
+        tasks
+        {
+            start Main.hold (numbers, other: other)
+            start Main.answer (other, [1, 2])
+        }
+    }
+
+    static void main ()
+    {
+        const MessageQueue<int64> numbers = MessageQueue<int64> (max: 2)
+        const MessageQueue<int64> other = MessageQueue<int64> (max: 2)
+        tasks
+        {
+            start Main.nest (numbers, other: other)
+        }
+    }
+}

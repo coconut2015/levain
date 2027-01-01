@@ -79,7 +79,7 @@ namespace
     {
         bool isFirst = false;
         {
-            lv::Tasks tasks;
+            lv::Tasks tasks (0);
             for (int i = 0; i < TASKS; ++i)
             {
                 tasks.start<void> (
@@ -119,7 +119,7 @@ namespace
     ordered ()
     {
         std::atomic<bool> canEnd{false};
-        lv::Tasks tasks;
+        lv::Tasks tasks (0);
         for (int i = 0; i < TASKS; ++i)
         {
             tasks.start<void> (
@@ -152,7 +152,7 @@ namespace
     bool
     caught ()
     {
-        lv::Tasks tasks;
+        lv::Tasks tasks (0);
         for (int i = 0; i < TASKS; ++i)
         {
             auto& task = tasks.start<std::string> (
@@ -188,7 +188,7 @@ namespace
     bool
     kept ()
     {
-        lv::Tasks tasks;
+        lv::Tasks tasks (0);
         for (int i = 0; i < TASKS; ++i)
         {
             auto& task = tasks.start<std::string> (
@@ -231,7 +231,7 @@ namespace
     {
         for (int count = 0; count < 8; ++count)
         {
-            lv::Tasks tasks;
+            lv::Tasks tasks (0);
             tasks.start<void> (
                 1,
                 [count] (lv::Context&)

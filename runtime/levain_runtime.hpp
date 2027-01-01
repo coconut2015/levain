@@ -51,6 +51,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -3103,6 +3104,56 @@ namespace lv
         std::unique_ptr<AnyMessage> next;
     };
 
+    class Waiter;
+
+    /**
+     * Notices when all threads wait for each other. It counts those that can go on by themselves,
+     * also since a time will be over. Whoever wakes another one counts it again, and not that one
+     * itself, which can need a moment for that. So nobody can go on any more when there are none.
+     */
+    class Awake
+    {
+    public:
+        /** Whether a test runs, which never expects this. */
+        static bool&
+        isTest ()
+        {
+            static bool isIt = false;
+            return isIt;
+        }
+
+        static void
+        add ()
+        {
+            s_count.fetch_add (1, std::memory_order_acq_rel); // 'fail' reads what all have done
+        }
+
+        /** The last one ends the program. What it waits for is known by then. */
+        static void
+        remove ()
+        {
+            if (s_count.fetch_sub (1, std::memory_order_acq_rel) == 1)
+            {
+                fail ();
+            }
+        }
+
+        static void addWaiter (Waiter& waiter);
+        static void removeWaiter (Waiter& waiter);
+
+    private:
+        static inline std::atomic<std::int64_t> s_count{1}; // 'main' is there from the start
+        static inline std::mutex s_mutex;                   // for the list
+        static inline Waiter* s_first = nullptr;            // the tasks, and not 'main'
+        static inline Waiter* s_last = nullptr;
+
+        typedef std::vector<std::pair<std::size_t, std::size_t>> Path;
+
+        static Path findPath (const Waiter& waiter);
+        static void writeErrors (const Waiter& waiter);
+        [[noreturn]] static void fail ();
+    };
+
     /** What a thread waits with. Others wake it up, or ask it to stop. */
     class Waiter
     {
@@ -3114,12 +3165,23 @@ namespace lv
         Tasks* block = nullptr; // the innermost one of this thread
         int protection = 0;     // how many 'finally' and 'release ()' are around this
         std::unique_ptr<AnyMessage> message; // from a queue, until the next line takes it
+        Place line = 0;                      // the last one of the program that could wait
+        Place start = 0;                     // where the task was started
+        const AnyTask* task = nullptr;       // whose thread it is, and none for 'main'
 
         static Waiter*&
         current ()
         {
             thread_local Waiter own;
             thread_local Waiter* waiter = &own;
+            return waiter;
+        }
+
+        /** The one of the thread that runs 'main', once that has asked for it. */
+        static Waiter&
+        ofMain ()
+        {
+            static Waiter& waiter = *current ();
             return waiter;
         }
 
@@ -3144,6 +3206,7 @@ namespace lv
         {
             std::lock_guard<std::mutex> lock (m_mutex); // who waits has looked already, or will
             change ();
+            setAsleep (false);
             m_changed.notify_one ();
         }
 
@@ -3155,24 +3218,37 @@ namespace lv
 
         typedef std::chrono::steady_clock Clock; // it never goes back
 
-        /** Waits until a condition holds, or a time is over, if there is one. */
+        /**
+         * Waits until a condition holds, or a time is over, if there is one.
+         *
+         * @param   what
+         *          what it waits for, if all others wait too
+         * @param   canStop
+         *          whether the condition also holds if the time of a block is over. If not, that
+         *          time does not help, and who waits cannot go on without others
+         */
         template <class Until>
         void
-        waitUntil (Until until, const std::optional<Clock::time_point>& limit = std::nullopt)
+        waitUntil (const char* what, Until until,
+                   const std::optional<Clock::time_point>& limit = std::nullopt,
+                   bool canStop = true)
         {
             std::unique_lock<std::mutex> lock (m_mutex);
+            m_what = what; // only here, since others can look at it while this one sleeps
             for (;;)
             {
                 // before the question, so that no end can come by unnoticed between the two
-                std::optional<Clock::time_point> end = findEnd ();
+                std::optional<Clock::time_point> end = canStop ? findEnd () : std::nullopt;
                 if (until () || (limit.has_value () && Clock::now () >= *limit))
                 {
+                    setAsleep (false);
                     return;
                 }
                 if (limit.has_value () && (!end.has_value () || *limit < *end))
                 {
                     end = limit;
                 }
+                setAsleep (!end.has_value ());
                 if (end.has_value ())
                 {
                     m_changed.wait_until (lock, *end);
@@ -3226,9 +3302,82 @@ namespace lv
         bool mustStop () const;
 
     private:
+        friend class Awake;
+
         std::mutex m_mutex;
         std::condition_variable m_changed;
         std::atomic<bool> m_isAsked{false};
+        bool m_isAsleep = false;      // whether only others can wake it
+        const char* m_what = nullptr; // it waits for
+        Waiter* m_before = nullptr;   // in the list of Awake
+        Waiter* m_next = nullptr;
+
+        /** The caller has the lock. */
+        void
+        setAsleep (bool isAsleep)
+        {
+            if (m_isAsleep == isAsleep)
+            {
+                return;
+            }
+            m_isAsleep = isAsleep;
+            if (isAsleep)
+            {
+                Awake::remove ();
+            }
+            else
+            {
+                Awake::add ();
+            }
+        }
+    };
+
+    inline void
+    Awake::addWaiter (Waiter& waiter)
+    {
+        std::lock_guard<std::mutex> lock (s_mutex);
+        waiter.m_before = s_last;
+        (s_last == nullptr ? s_first : s_last->m_next) = &waiter;
+        s_last = &waiter;
+    }
+
+    inline void
+    Awake::removeWaiter (Waiter& waiter)
+    {
+        std::lock_guard<std::mutex> lock (s_mutex);
+        (waiter.m_before == nullptr ? s_first : waiter.m_before->m_next) = waiter.m_next;
+        (waiter.m_next == nullptr ? s_last : waiter.m_next->m_before) = waiter.m_before;
+    }
+
+    /** All others sleep and nobody wakes them, so this can look at them. */
+    /** Remembers the line of the program, before something in it that can wait. */
+    inline void
+    waitsAt (Place line)
+    {
+        Waiter::current ()->line = line;
+    }
+
+    /** A function that can wait. After it, the line of its caller counts again. */
+    class WaitingCall
+    {
+    public:
+        WaitingCall ()
+            : m_waiter (*Waiter::current ())
+            , m_line (m_waiter.line)
+        {
+        }
+
+        WaitingCall (const WaitingCall&) = delete;
+        WaitingCall& operator= (const WaitingCall&) = delete;
+
+        ~WaitingCall ()
+        {
+            m_waiter.line = m_line;
+        }
+
+    private:
+        Waiter& m_waiter;
+        const Place m_line;
     };
 
     /** In a 'finally' or a 'release ()', a wait ends as if nobody had asked for a stop. */
@@ -3307,8 +3456,18 @@ namespace lv
             if (isStarted)
             {
                 pthread_attr_setstacksize (&options, STACK);
+                m_waiter.task = this;
+                m_waiter.start = line;
+                m_waiter.line = line;
+                Awake::addWaiter (m_waiter);
+                Awake::add ();
                 isStarted = pthread_create (&m_thread, &options, &AnyTask::runThread, this) == 0;
                 pthread_attr_destroy (&options);
+                if (!isStarted)
+                {
+                    Awake::remove ();
+                    Awake::removeWaiter (m_waiter);
+                }
             }
             if (!isStarted)
             {
@@ -3330,6 +3489,10 @@ namespace lv
         {
             if (m_isRunning)
             {
+                // no time limit ends this. The thread still has to end after it, but that waits for
+                // nobody any more
+                Waiter::current ()->waitUntil (
+                    "the end of its tasks", [&] { return hasEnded (); }, std::nullopt, false);
                 pthread_join (m_thread, nullptr);
                 m_isRunning = false;
                 if (!hasError ())
@@ -3370,12 +3533,12 @@ namespace lv
 #endif
             Waiter& waiter = *Waiter::current ();
             Waiter::Target target;
-            waiter.waitUntil (
-                [&]
-                {
-                    target = waiter.findTarget (this);
-                    return target.isFound || hasEnded ();
-                });
+            waiter.waitUntil ("the result of a task",
+                              [&]
+                              {
+                                  target = waiter.findTarget (this);
+                                  return target.isFound || hasEnded ();
+                              });
             if (target.isFound)
             {
                 waiter.stop (target); // the task still runs
@@ -3413,19 +3576,25 @@ namespace lv
             }
             else if (report == Report::Print)
             {
-                for (const std::exception_ptr& error : m_errors)
-                {
-                    try
-                    {
-                        std::rethrow_exception (error);
-                    }
-                    catch (const Unwind& unwind)
-                    {
-                        printError (unwind);
-                    }
-                }
+                writeErrors ();
             }
             m_errors.clear ();
+        }
+
+        void
+        writeErrors () const
+        {
+            for (const std::exception_ptr& error : m_errors)
+            {
+                try
+                {
+                    std::rethrow_exception (error);
+                }
+                catch (const Unwind& unwind)
+                {
+                    printError (unwind);
+                }
+            }
         }
 
         /** Lets an error or an exception of the task go on here. Only one gets it. */
@@ -3514,7 +3683,9 @@ namespace lv
                 task.m_error = std::current_exception ();
                 task.m_isException = true;
             }
+            Awake::removeWaiter (task.m_waiter);
             task.noteEnd ();
+            Awake::remove (); // the one that has started it can sleep again already
             return nullptr;
         }
     };
@@ -3617,8 +3788,9 @@ namespace lv
     class Tasks
     {
     public:
-        explicit Tasks (std::optional<std::chrono::nanoseconds> limit = std::nullopt)
-            : m_end (limit.has_value () ? std::optional (Waiter::getEnd (*limit)) : std::nullopt)
+        explicit Tasks (Place line, std::optional<std::chrono::nanoseconds> limit = std::nullopt)
+            : m_line (line)
+            , m_end (limit.has_value () ? std::optional (Waiter::getEnd (*limit)) : std::nullopt)
             , m_waiter (*Waiter::current ())
             , m_outer (std::exchange (m_waiter.block, this))
             , m_protection (m_waiter.protection)
@@ -3714,6 +3886,7 @@ namespace lv
             {
                 return; // each name that a task was lent waits too
             }
+            m_waiter.line = m_line; // nothing in the program says that it waits here
             auto haveEnded = [&]
             {
                 return m_running.load (std::memory_order_acquire) == 0;
@@ -3722,16 +3895,16 @@ namespace lv
             {
                 // what has ended this wait counts, also if the last task ends a moment later
                 Waiter::Target target;
-                m_waiter.waitUntil (
-                    [&]
-                    {
-                        if (haveEnded ())
-                        {
-                            return true;
-                        }
-                        target = m_waiter.findTarget ();
-                        return target.isFound;
-                    });
+                m_waiter.waitUntil ("the end of its tasks",
+                                    [&]
+                                    {
+                                        if (haveEnded ())
+                                        {
+                                            return true;
+                                        }
+                                        target = m_waiter.findTarget ();
+                                        return target.isFound;
+                                    });
                 if (target.isFound)
                 {
                     m_isTimedOut = target.block == this && m_failed.load () == 0;
@@ -3796,9 +3969,11 @@ namespace lv
         }
 
     private:
+        friend class Awake;
         friend class Waiter;
         friend class AnyTask;
 
+        const Place m_line;
         const std::optional<Waiter::Clock::time_point> m_end; // when its time is over
         Waiter& m_waiter; // of the thread that runs the block
         Tasks* m_outer;   // the next one around this in the same thread
@@ -4039,6 +4214,89 @@ namespace lv
         stopping () = {count.fetch_add (1, std::memory_order_relaxed) + 1, outside};
     }
 
+    /** Which task it is, from 'main' on: for each one the depth of its block, and its number there.
+     */
+    inline Awake::Path
+    Awake::findPath (const Waiter& waiter)
+    {
+        Path path;
+        for (const AnyTask* task = waiter.task; task != nullptr;)
+        {
+            const Tasks& block = task->getBlock ();
+            std::size_t depth = 0;
+            for (const Tasks* outer = block.m_outer; outer != nullptr; outer = outer->m_outer)
+            {
+                ++depth;
+            }
+            path.emplace_back (depth, task->number);
+            task = block.m_waiter.task;
+        }
+        std::reverse (path.begin (), path.end ());
+        return path;
+    }
+
+    /** The errors of all tasks in the blocks of a thread that waits. */
+    inline void
+    Awake::writeErrors (const Waiter& waiter)
+    {
+        for (const Tasks* block = waiter.block; block != nullptr; block = block->m_outer)
+        {
+            std::vector<const AnyTask*> tasks; // those that are over can be in any order
+            for (const auto* some : {&block->m_done, &block->m_tasks})
+            {
+                for (const std::unique_ptr<AnyTask>& task : *some)
+                {
+                    tasks.push_back (task.get ());
+                }
+            }
+            std::sort (tasks.begin (), tasks.end (), [] (const AnyTask* left, const AnyTask* right)
+                       { return left->number < right->number; });
+            for (const AnyTask* task : tasks)
+            {
+                task->writeErrors ();
+            }
+        }
+    }
+
+    inline void
+    Awake::fail ()
+    {
+        std::lock_guard<std::mutex> lock (s_mutex);
+        const Waiter& main = Waiter::ofMain ();
+        // tasks of several threads come in any order, and the same mistake should look the same
+        std::vector<const Waiter*> waiters;
+        for (const Waiter* waiter = s_first; waiter != nullptr; waiter = waiter->m_next)
+        {
+            waiters.push_back (waiter);
+        }
+        const auto getOrder = [] (const Waiter* waiter)
+        {
+            return std::make_tuple (std::string (waiter->start.getFile ()), waiter->start.line,
+                                    std::string (waiter->line.getFile ()), waiter->line.line,
+                                    std::string (waiter->m_what), findPath (*waiter));
+        };
+        std::sort (waiters.begin (), waiters.end (), [&] (const Waiter* left, const Waiter* right)
+                   { return getOrder (left) < getOrder (right); });
+        // what has gone wrong before is the reason more often than not
+        writeErrors (main);
+        for (const Waiter* waiter : waiters)
+        {
+            writeErrors (*waiter);
+        }
+        printError (main.line.getFile (), main.line.line,
+                    "all tasks wait for each other, so none of them can go on", "");
+        std::fprintf (stderr, "    %s:%d: %s waits for %s\n", main.line.getFile (), main.line.line,
+                      isTest () ? "the test" : "'main'", main.m_what);
+        for (const Waiter* waiter : waiters)
+        {
+            std::fprintf (stderr, "    %s:%d: the task that was started at %s:%d waits for %s\n",
+                          waiter->line.getFile (), waiter->line.line, waiter->start.getFile (),
+                          waiter->start.line, waiter->m_what);
+        }
+        std::fflush (stderr);
+        std::_Exit (isTest () ? 5 : 1); // what is left cannot be released without waiting
+    }
+
     /** Waits before what was declared in front of it goes away. */
     class TasksGuard
     {
@@ -4263,6 +4521,7 @@ namespace lv
             lock->m_lock.unlock ();
         }
         waiter.waitUntil (
+            "a change of what a 'lock' looks at",
             [&]
             {
                 return std::any_of (waiting.begin (), waiting.end (),
@@ -4333,7 +4592,7 @@ namespace lv
             stopIfAsked ();
             while (!m_state->isFinished && m_state->count >= max)
             {
-                wait (lock, m_state->senders);
+                wait (lock, m_state->senders, "room in a queue");
             }
             if (m_state->isFinished)
             {
@@ -4355,7 +4614,7 @@ namespace lv
             stopIfAsked ();
             while (!m_state->isFinished && m_state->count == 0)
             {
-                wait (lock, m_state->receivers);
+                wait (lock, m_state->receivers, "a message");
             }
             if (m_state->count == 0)
             {
@@ -4415,8 +4674,9 @@ namespace lv
                 {
                     return -1;
                 }
-                waiter.waitUntil ([&] { return places.isWoken () || waiter.findTarget ().isFound; },
-                                  end);
+                waiter.waitUntil (
+                    "a message", [&] { return places.isWoken () || waiter.findTarget ().isFound; },
+                    end);
             }
         }
 
@@ -4648,13 +4908,14 @@ namespace lv
 
         /** Gives the lock back until somebody wakes this thread. This is a place to stop. */
         static void
-        wait (std::unique_lock<std::mutex>& lock, Line& line)
+        wait (std::unique_lock<std::mutex>& lock, Line& line, const char* what)
         {
             Waiter& waiter = *Waiter::current ();
             Waiting waiting;
             line.add (waiting);
             lock.unlock ();
-            waiter.waitUntil ([&] { return waiting.isWoken || waiter.findTarget ().isFound; });
+            waiter.waitUntil (what,
+                              [&] { return waiting.isWoken || waiter.findTarget ().isFound; });
             lock.lock ();
             if (!waiting.isWoken)
             {
@@ -5084,6 +5345,8 @@ namespace lv
             // what it writes is still there after a crash, and in the right order
             std::setvbuf (stdout, nullptr, _IOLBF, BUFSIZ);
         }
+        Awake::isTest () = isTest;
+        Waiter::ofMain ();
         TraceSetting::get (); // what the program does later does not change it
         GlobalContext global; // it is released last
         globalPointer () = &global;

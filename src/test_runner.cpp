@@ -103,6 +103,10 @@ namespace levain
             {
                 return ""; // only a test that expects this one ends so
             }
+            if (code == 5)
+            {
+                return "all of its tasks waited for each other";
+            }
             if (found.empty ())
             {
                 return "it crashed";

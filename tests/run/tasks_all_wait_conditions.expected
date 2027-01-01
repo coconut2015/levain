@@ -1,0 +1,19 @@
+1
+1
+1
+1
+1
+tasks_all_wait_conditions.lev:109: error: all tasks wait for each other, so none of them can go on
+    tasks_all_wait_conditions.lev:109: 'main' waits for room in a queue
+    tasks_all_wait_conditions.lev:28: the task that was started at tasks_all_wait_conditions.lev:39 waits for a change of what a 'lock' looks at
+    tasks_all_wait_conditions.lev:28: the task that was started at tasks_all_wait_conditions.lev:53 waits for a change of what a 'lock' looks at
+    tasks_all_wait_conditions.lev:28: the task that was started at tasks_all_wait_conditions.lev:70 waits for a change of what a 'lock' looks at
+    tasks_all_wait_conditions.lev:28: the task that was started at tasks_all_wait_conditions.lev:81 waits for a change of what a 'lock' looks at
+    tasks_all_wait_conditions.lev:28: the task that was started at tasks_all_wait_conditions.lev:121 waits for a change of what a 'lock' looks at
+    tasks_all_wait_conditions.lev:95: the task that was started at tasks_all_wait_conditions.lev:145 waits for room in a queue
+    tasks_all_wait_conditions.lev:42: the task that was started at tasks_all_wait_conditions.lev:146 waits for the result of a task
+    tasks_all_wait_conditions.lev:56: the task that was started at tasks_all_wait_conditions.lev:147 waits for the result of a task
+    tasks_all_wait_conditions.lev:73: the task that was started at tasks_all_wait_conditions.lev:148 waits for the result of a task
+    tasks_all_wait_conditions.lev:84: the task that was started at tasks_all_wait_conditions.lev:149 waits for the result of a task
+    tasks_all_wait_conditions.lev:126: the task that was started at tasks_all_wait_conditions.lev:150 waits for the result of a task
+exit code 1

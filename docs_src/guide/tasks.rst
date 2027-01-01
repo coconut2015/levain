@@ -281,6 +281,28 @@ the messages of the others are written too, also those of tasks in tasks.
 anything else, it stops the other tasks, and the error comes out at its end. No ``catch`` in the block gets it on the way there. The
 ``get ()`` of another task is something else too, even if that one has failed as well.
 
+When all tasks wait
+-------------------
+
+Tasks can wait for each other through queues, a ``when`` or ``get ()``, and the compiler cannot find that. But if none of them can go on any more, the
+program notices it at once. It ends, and says where each one waits:
+
+.. code-block:: text
+
+   work.lev:50: error: all tasks wait for each other, so none of them can go on
+       work.lev:50: 'main' waits for the result of a task
+       work.lev:15: the task that was started at work.lev:46 waits for a message
+       work.lev:34: the task that was started at work.lev:48 waits for room in a queue
+
+- **Errors of tasks that have failed come first**, since they can be the reason: who waits for a message may wait for the one that such a task did not
+  send any more. An error that is still on its way to a ``catch`` is not shown.
+- **No** ``catch`` **gets this, and no** ``finally`` **runs**, since these could wait too. ``never errors`` says nothing about it, so such a function can still wait
+  forever.
+- **A wait with a time limit ends by itself**, so there is nothing to notice before that.
+- As long as one task can go on, nothing is reported, even if all others wait for each other. A task that
+  waits since another one makes the same singleton counts as one that can go on. So if making a singleton waits forever, this is only noticed while no second task needs it.
+- A test that ends so has always failed, also with ``errors: true``.
+
 Stopping
 --------
 

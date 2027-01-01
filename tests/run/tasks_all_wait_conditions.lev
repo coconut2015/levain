@@ -1,0 +1,154 @@
+import system:Duration
+import system:MessageQueue
+import system:SharedContext
+import system:Task
+import system:TimeoutException
+
+/// The line is known too if a condition or the like waits, and it is not the one of something before it.
+class Box
+{
+    const int64 count
+}
+
+class Worker
+{
+    const int64 number
+
+    virtual const int64 work (const SharedContext<Box> shared) const
+        never throws
+    {
+        return this.number + Main.look (shared, least: 0)
+    }
+}
+
+class Main
+{
+    static const int64 look (const SharedContext<Box> shared, const int64 least)
+    {
+        lock (const Box box in shared)
+            when box.count >= least
+        {
+            return box.count
+        }
+    }
+
+    static void testIf (const SharedContext<Box> shared)
+    {
+        tasks
+        {
+            const Task<int64> task = start Main.look (shared, least: 5)
+            const int64 first = Main.look (shared, least: 0)
+            print (first)
+            if (task.get () > 0)
+            {
+                print ("not here")
+            }
+        }
+    }
+
+    static void testSwitch (const SharedContext<Box> shared)
+    {
+        tasks
+        {
+            const Task<int64> task = start Main.look (shared, least: 5)
+            const int64 first = Main.look (shared, least: 0)
+            print (first)
+            switch (task.get ())
+            {
+                case 1:
+                    print ("not here")
+                default:
+                    print ("not here")
+            }
+        }
+    }
+
+    static void testCheck (const SharedContext<Box> shared)
+    {
+        tasks
+        {
+            const Task<int64> task = start Main.look (shared, least: 5)
+            const int64 first = Main.look (shared, least: 0)
+            print (first)
+            check (task.get () > 0)
+        }
+    }
+
+    static void testCount (const SharedContext<Box> shared)
+    {
+        tasks
+        {
+            const Task<int64> task = start Main.look (shared, least: 5)
+            const int64 first = Main.look (shared, least: 0)
+            print (first)
+            for (int64 i = task.get (); i < 3; ++i)
+            {
+                print ("not here")
+            }
+        }
+    }
+
+    // what an argument has waited for is over
+    static void testArgument (const SharedContext<Box> shared, const MessageQueue<int64> numbers)
+    {
+        numbers.send (1)
+        numbers.send (Main.look (shared, least: 0))
+    }
+
+    // the one that calls a 'requires' waits too, and 'virtual' functions and those with two entries
+    static const int64 add (const SharedContext<Box> shared, const int64 number)
+        requires number > 0
+    {
+        return number + Main.look (shared, least: 0)
+    }
+
+    static void testNested (const SharedContext<Box> shared, const MessageQueue<int64> numbers)
+    {
+        const Worker worker = Worker (1)
+        numbers.send (1)
+        numbers.send (worker.work (shared) + Main.add (shared, 1))
+    }
+
+    static Duration getLimit (const SharedContext<Box> shared)
+    {
+        return Duration.seconds (Main.look (shared, least: 5))
+    }
+
+    static void testLimit (const SharedContext<Box> shared)
+    {
+        tasks
+        {
+            const Task<Duration> limit = start Main.getLimit (shared)
+            const int64 first = Main.look (shared, least: 0)
+            print (first)
+            try
+            {
+                tasks within limit.get ()
+                {
+                    print ("not here")
+                }
+            }
+            catch (const TimeoutException exception)
+            {
+                print (exception.getMessage ())
+            }
+        }
+    }
+
+    static void main ()
+    {
+        const SharedContext<Box> shared = SharedContext<Box> (Box (1))
+        const MessageQueue<int64> numbers = MessageQueue<int64> (max: 1)
+        const MessageQueue<int64> others = MessageQueue<int64> (max: 1)
+        tasks
+        {
+            start Main.testArgument (shared, numbers)
+            start Main.testIf (shared)
+            start Main.testSwitch (shared)
+            start Main.testCheck (shared)
+            start Main.testCount (shared)
+            start Main.testLimit (shared)
+            Main.testNested (shared, others)
+        }
+    }
+}
