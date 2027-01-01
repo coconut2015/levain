@@ -127,8 +127,10 @@ is now. This file has what they do not: the rules for changes, and where the lan
   a user wrote in a `finally`, and each `release ()` with what it ensures, and each `isReleased ()`, is `lv::Protected` if it can wait.
 - **An error while a task stops gets past each `catch`** that the stop would have passed (`lv::isPassedByStop`), so `never errors`
   counts it (`findErrorInStop`, `Facts::errorsInStop`).
-- **New memory only goes into an object of the current context.** `Symbol::keepsMemory` says which parameters can get
-  some, and the type checker looks at each call.
+- **New memory only goes into an object of the current context.** `Symbol::getsNewMemory` says which parameters can get some, and
+  `Symbol::kept` which other arguments stay in them. `returned` and `returnsNewMemory` say the same for the result. All four are only known when all functions are checked
+  (`findPlaces`). Then a `copy` in an argument gets its place (`findContext`), and each call is checked. Before that, `regionOf` takes each
+  result for new, and only reports what stays wrong in any case (`canLiveLonger`). When in doubt, it is new memory.
 - The parser uses `ecs` tables: the compressed ones of CookCC 1.0 make parsers from cookcc-cpp loop
   forever.
 

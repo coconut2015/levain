@@ -1,6 +1,6 @@
 # `Context` and `Link`: memory that moves, and objects that link to each other
 
-**Status: decided, and nothing here is built.** What the user has decided is at the end. The details can still change in the steps. The examples use
+**Status: decided. Step 1 is built, and nothing else.** What the user has decided is at the end. The details can still change in the steps. The examples use
 the syntax of [syntax.md](syntax.md), and names of the library that is still to come.
 
 ## The idea
@@ -71,10 +71,10 @@ Where a value goes nowhere, as in an argument that is only read, the copy is in 
 
 **What has to be built for a `Context`:**
 
-- **Arguments of calls**, as in `shop.getMutableContent ().setTitle (copy (text))`. Today only an assignment, a declaration, a `return` and `append` know where a value goes. In an argument, the copy is in the current context. The place becomes
-  the context of the object in which the function keeps its argument. The compiler knows that object.
+- **Arguments of calls**, as in `shop.getMutableContent ().setTitle (copy (text))`. Between blocks this is built: the place is
+  the context of the object in which the function keeps its argument.
 - If the function can return the argument, as in `title = Main.pick (left: a, right: copy (b))`, the place is the one where the result goes. If it does neither, it is the current context.
-- If a function can keep an argument in two objects of different contexts, there is no single place, and the call is an error. It is the same if the function keeps the argument in one context and also returns it into another one.
+- If a function can keep an argument in two objects of different contexts, or keeps it and also returns it, the blocks of `@context` have an answer: the context that stays for longest. This is built. If one of them is a `Context`, there is no single place, and the call is an error.
 - **For a parameter, it is the current context.** In `static void rename (Shop content, const String title)`, nobody knows in which context `content` is. So its callers need the block of the next section.
 - **An array knows its context**, also in a function. So `this.names.append (copy (name))` copies to there, and the callers need no block.
 
@@ -91,7 +91,7 @@ Where a value goes nowhere, as in an argument that is only read, the copy is in 
 
 - Without the block, such a call is an error of the compiler, whose message says to write the block.
 - **Changing a number, `append` for an array of numbers or links, and an assignment with `copy` need no block.**
-- Two facts take the place of `keeps memory in shop`: that a function keeps an argument there, for which a copy as the argument is enough, and that it makes new memory for it, which needs the block. An array that grows is not new memory in this sense, since it grows in its own context, also in a function. A virtual function counts as one that makes some.
+- Two facts have taken the place of `keeps memory in shop` (built, as `keeps name in shop` and `makes memory for shop`): that a function keeps an argument there, for which a copy as the argument is enough, and that it makes new memory for it, which needs the block. An array that grows is not new memory in this sense, since it grows in its own context, also in a function. A virtual function counts as one that makes some.
 - A function that makes memory for parts of two contexts cannot be called, since only one is the current one.
 - It is also the cheap way: the result of a function is made inside at once. Without the block it is made outside and then copied.
 - At the end of the block, its variables are freed one by one, and `shop` stays.
@@ -291,7 +291,7 @@ context.
 
 ## Steps
 
-1. **`copy` in arguments and for arrays**, and the two facts of section 3. That helps without a `Context` too.
+1. **Done: `copy` in arguments and for arrays**, and the two facts of section 3. That helps without a `Context` too.
 2. **`Context` with a content**, `@context (shop)`, handing over, and the checks for what is copied in and out. All rules in `CLAUDE.md` about contexts and broken objects are changed with it. It comes before `SharedContext`, which is made from it.
 3. **`Link`**, with `add`, `get`, `getMutable` and `contains`, and `Link<T>?`.
 4. **`SharedContext` and messages** with a `Context` in them, in steps 2 and 3 of [threads.md](threads.md).
