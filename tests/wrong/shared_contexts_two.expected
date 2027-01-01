@@ -1,0 +1,5 @@
+shared_contexts_two.lev:34:44: error: this is the same object as 'one', and each object is locked once
+shared_contexts_two.lev:44:37: error: there is already something named 'one'; choose another name
+shared_contexts_two.lev:48:50: error: there is nothing named 'one'
+shared_contexts_two.lev:54:13: error: 'one' cannot change, since it is 'const'
+shared_contexts_two.lev:57:24: error: this does not look at 'one' or another locked object, so nobody can change what it waits for

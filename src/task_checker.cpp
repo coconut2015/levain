@@ -52,9 +52,9 @@ namespace levain
                 {
                     m_variables.push_back (node->symbol); // a new array stays until the loop ends
                 }
-                if (const Node* locked = getLocked (node))
+                if (const std::vector<const Node*> locks = getLocks (node); !locks.empty ())
                 {
-                    for (const Node* part = locked->next; part != nullptr; part = part->next)
+                    for (const Node* part = locks.back ()->next; part != nullptr; part = part->next)
                     {
                         requireNoWait (part);
                     }
@@ -106,10 +106,11 @@ namespace levain
             requireNoWait (const Node* node)
             {
                 bool isReported = false;
-                if (const Node* locked = getLocked (node))
+                if (const std::vector<const Node*> locks = getLocks (node); !locks.empty ())
                 {
-                    report (locked, "this waits for another lock, and nothing can wait in a 'lock' "
-                                    "block");
+                    report (locks.front (),
+                            "this waits for another lock, and nothing can wait in a 'lock' "
+                            "block");
                     return true;
                 }
                 if (isTasks (node))

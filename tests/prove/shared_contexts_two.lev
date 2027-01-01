@@ -1,0 +1,59 @@
+import system:BrokenObjectError
+import system:SharedContext
+
+// Two names can be for the same object, and then the 'lock' is an error. Nothing
+// but the 'when' is known about the two.
+
+class Box
+{
+    const int64 count
+}
+
+class Label
+{
+    const String text
+}
+
+class Main
+{
+    static void show (const SharedContext<Box> first, const SharedContext<Box> second)
+        never errors
+    {
+        try
+        {
+            lock (const Box one in first, const Box two in second)
+            {
+                print (one.count, two.count)
+            }
+        }
+        catch (const BrokenObjectError error)
+        {
+            print (error.getName ())
+        }
+    }
+
+    // these two cannot be the same object, so this is proved
+    static void showBoth (const SharedContext<Box> first, const SharedContext<Label> second)
+        never errors
+    {
+        try
+        {
+            lock (const Box one in first, const Label two in second)
+            {
+                print (one.count, two.text)
+            }
+        }
+        catch (const BrokenObjectError error)
+        {
+            print (error.getName ())
+        }
+    }
+
+    static void main ()
+    {
+        const SharedContext<Box> first = SharedContext<Box> (Box (0))
+        const SharedContext<Box> second = SharedContext<Box> (Box (0))
+        Main.show (first: first, second: second)
+        Main.showBoth (first: first, second: SharedContext<Label> (Label ("b")))
+    }
+}

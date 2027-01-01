@@ -1652,11 +1652,11 @@ namespace levain
 
             /** Waits until the condition of a 'lock' holds. Nothing has changed until then. */
             void
-            emitWhen (const Node* block, const std::string& lock)
+            emitWhen (const Node* block, const std::string& locks)
             {
                 line ("for (;;)");
                 open ();
-                line (lock + ".look (" + lineOf (block->lastChild) + ");");
+                line ("lv::look (" + lineOf (block->lastChild) + ", " + locks + ");");
                 for (const Node* node = block->firstChild->next; node != block->lastChild;
                      node = node->next)
                 {
@@ -1666,7 +1666,48 @@ namespace levain
                 open ();
                 line ("break;");
                 close ();
-                line (lock + ".wait ();");
+                line ("lv::wait (" + locks + ");");
+                close ();
+            }
+
+            /** Takes all locks of a block at once, and writes the rest of the block. */
+            void
+            emitLocks (const Node* first)
+            {
+                std::vector<std::string> names;
+                std::vector<std::string> changing;
+                const Node* node = first;
+                for (; node->kind == NodeKind::Let && node->lastChild->kind == NodeKind::Locked;
+                     node = node->next)
+                {
+                    emitStatement (node);
+                    names.push_back (m_locks.at (node->symbol));
+                    if (!node->isConst)
+                    {
+                        changing.push_back (names.back ());
+                    }
+                }
+                line ("lv::take (" + lineOf (first) + ", " + join (names) + ");");
+                if (node->lastChild->kind == NodeKind::When)
+                {
+                    emitWhen (node, join (names));
+                    node = node->next;
+                }
+                if (changing.empty ())
+                {
+                    emitStatements (node);
+                    return;
+                }
+                // after an error, nobody knows how far the change came
+                line ("try");
+                emitBlock (node);
+                line ("catch (const lv::Unwind&)");
+                open ();
+                for (const std::string& lock : changing)
+                {
+                    line (lock + ".setBroken ();");
+                }
+                line ("throw;");
                 close ();
             }
 
@@ -1675,31 +1716,12 @@ namespace levain
             {
                 for (const Node* node = first; node != nullptr; node = node->next)
                 {
-                    emitStatement (node);
-                    if (node->kind == NodeKind::Let && node->lastChild->kind == NodeKind::Locked &&
-                        node->next->lastChild->kind == NodeKind::When)
+                    if (node->kind == NodeKind::Let && node->lastChild->kind == NodeKind::Locked)
                     {
-                        emitWhen (node->next, m_locks.at (node->symbol));
-                        if (node->isConst)
-                        {
-                            node = node->next;
-                            continue;
-                        }
-                    }
-                    if (node->kind == NodeKind::Let && node->lastChild->kind == NodeKind::Locked &&
-                        !node->isConst)
-                    {
-                        // after an error, nobody knows how far the change came
-                        line ("try");
-                        const Node* body = node->next;
-                        emitBlock (body->next != nullptr ? body->next : body);
-                        line ("catch (const lv::Unwind&)");
-                        open ();
-                        line (m_locks.at (node->symbol) + ".setBroken ();");
-                        line ("throw;");
-                        close ();
+                        emitLocks (node);
                         return;
                     }
+                    emitStatement (node);
                     if (isContext && node->kind == NodeKind::Let &&
                         holdsPointers (node->symbol->type))
                     {
@@ -1817,7 +1839,7 @@ namespace levain
                     const std::string type = typeOf (shared->type);
                     line ("const " + type + "& shared_" + lock + " = " + value (shared) + ";");
                     line ((node->isConst ? "lv::Locked " : "lv::ChangingLock ") + lock +
-                          " (shared_" + lock + ".monitor, " + lineOf (node) + ");");
+                          " (shared_" + lock + ".monitor);");
                     // who has the lock can change it, and no object of this class is 'const' in C++
                     line (typeOf (symbol->type) + "& v_" + symbol->name + " = const_cast<" + type +
                           "&> (shared_" + lock + ").f_content;");

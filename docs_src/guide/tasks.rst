@@ -123,6 +123,23 @@ With ``when``, the block only starts when a condition holds:
 
 ``when`` is a name everywhere else.
 
+Two objects at once
+~~~~~~~~~~~~~~~~~~~
+
+Who needs two objects takes both with one ``lock``. More than two work too:
+
+.. literalinclude:: ../../tests/docs/shared_contexts.lev
+   :start-after: // [two]
+   :end-before: // [two end]
+   :dedent: 4
+
+- **The order does not matter.** The program always takes them in the same order, so two tasks that transfer in opposite directions never wait for each other forever.
+- **Each object is locked once.** If two of them are the same one, that is an error.
+- With ``const`` in front of a type, that object is only read, and an error in the block does not leave it broken.
+- ``when`` can look at any of them, and the task looks again when one of them has changed.
+- **Nothing goes from one to the other without a** ``copy``. What the block makes is in the memory of the task, since there can only be one current context. For a function that
+  makes memory for one of them, lock the whole ``Context`` and say which one is meant, with ``@context (from)`` around the call.
+
 Something that all tasks can reach
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

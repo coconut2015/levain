@@ -538,7 +538,7 @@ namespace levain
                     checkStatement (child);
                     visit (child);
                 }
-                if (const Node* locked = getLocked (node))
+                for (const Node* locked : getLocks (node))
                 {
                     // the lock is given back here, so until then it has to be there
                     m_uses[locked->symbol].push_back (Use{++m_position, m_branches});

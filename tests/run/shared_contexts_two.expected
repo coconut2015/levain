@@ -1,0 +1,11 @@
+100
+100 0 2 2
+system:ContractError two of these are the same object, and each object is locked once
+100
+300 200 200
+200
+system:CheckError
+system:BrokenObjectError
+200
+11 17
+exit code 0

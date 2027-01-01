@@ -3965,6 +3965,8 @@ namespace lv
     private:
         friend class Locked;
         friend class ChangingLock;
+        template <class... Locks> friend void wait (Locks&... locks);
+        template <class... Locks> friend void take (Place line, Locks&... locks);
 
         /** A thread whose 'when' does not hold yet. It is in the stack of that thread. */
         struct Waiting
@@ -3986,59 +3988,34 @@ namespace lv
     };
 
     /**
-     * Has a lock until its block ends. Nothing waits in such a block, so this is only a short time,
-     * and a task that has to stop does not do so here, but for a 'when'.
+     * Has a lock from 'take' until its block ends. Nothing waits in such a block, so this is only a
+     * short time, and a task that has to stop does not do so here, but for a 'when'.
      */
     class Locked
     {
     public:
-        Locked (const Monitor& monitor, Place line)
+        explicit Locked (const Monitor& monitor)
             : m_state (*monitor.m_state)
-            , m_lock (m_state.mutex)
+            , m_lock (m_state.mutex, std::defer_lock)
         {
-            requireWhole (line);
         }
 
         Locked (const Locked&) = delete;
         Locked& operator= (const Locked&) = delete;
 
-        /** Before each look at the condition of a 'when'. This is a place where a task can stop. */
-        void
-        look (Place line)
-        {
-            Waiter& waiter = *Waiter::current ();
-            const Waiter::Target target = waiter.findTarget ();
-            if (target.isFound)
-            {
-                waiter.stop (target);
-            }
-            requireWhole (line);
-        }
-
-        /** Gives the lock back until somebody has changed the object, or the task has to stop. */
-        void
-        wait ()
-        {
-            Waiter& waiter = *Waiter::current ();
-            Monitor::Waiting self{waiter, false, m_state.waiting};
-            m_state.waiting = &self;
-            m_lock.unlock ();
-            waiter.waitUntil ([&] { return self.isWoken || waiter.findTarget ().isFound; });
-            m_lock.lock ();
-            if (self.isWoken)
-            {
-                return; // it is not in the list any more
-            }
-            Monitor::Waiting** place = &m_state.waiting;
-            while (*place != &self)
-            {
-                place = &(*place)->next;
-            }
-            *place = self.next;
-        }
+        template <class... Locks> friend void take (Place line, Locks&... locks);
+        template <class... Locks> friend void look (Place line, Locks&... locks);
+        template <class... Locks> friend void wait (Locks&... locks);
 
     protected:
         Monitor::State& m_state;
+
+        /** Not if 'take' has ended with an error before that. */
+        bool
+        isTaken () const
+        {
+            return m_lock.owns_lock ();
+        }
 
     private:
         std::unique_lock<std::mutex> m_lock;
@@ -4052,7 +4029,104 @@ namespace lv
                     line, "an error has left what this locks in the middle of a change");
             }
         }
+
+        /** Puts all locks in an order that is the same for each task, so none waits for another. */
+        template <std::size_t COUNT>
+        static void
+        sort (std::array<Locked*, COUNT>& locks)
+        {
+            std::sort (
+                locks.begin (), locks.end (), [] (const Locked* left, const Locked* right)
+                { return std::less<const Monitor::State*> () (&left->m_state, &right->m_state); });
+        }
+
+        /** Takes the thread out of the list of those that wait, if nobody has done that. */
+        void
+        leave (const Monitor::Waiting& self)
+        {
+            if (self.isWoken)
+            {
+                return;
+            }
+            Monitor::Waiting** place = &m_state.waiting;
+            while (*place != &self)
+            {
+                place = &(*place)->next;
+            }
+            *place = self.next;
+        }
     };
+
+    template <class... Locks>
+    void
+    take (Place line, Locks&... locks)
+    {
+        std::array<Locked*, sizeof...(Locks)> sorted{&locks...};
+        Locked::sort (sorted);
+        for (std::size_t i = 1; i < sorted.size (); ++i)
+        {
+            if (&sorted[i - 1]->m_state == &sorted[i]->m_state)
+            {
+                error<ContractError> (line, "two of these are the same object, and each object is "
+                                            "locked once");
+            }
+        }
+        for (Locked* lock : sorted)
+        {
+            lock->m_lock.lock ();
+        }
+        (locks.requireWhole (line), ...);
+    }
+
+    /** Before each look at the condition of a 'when'. This is a place where a task can stop. */
+    template <class... Locks>
+    void
+    look (Place line, Locks&... locks)
+    {
+        Waiter& waiter = *Waiter::current ();
+        const Waiter::Target target = waiter.findTarget ();
+        if (target.isFound)
+        {
+            waiter.stop (target);
+        }
+        (locks.requireWhole (line), ...);
+    }
+
+    /**
+     * Gives the locks back until somebody has changed one of the objects, or the task has to stop.
+     */
+    template <class... Locks>
+    void
+    wait (Locks&... locks)
+    {
+        Waiter& waiter = *Waiter::current ();
+        std::array<Locked*, sizeof...(Locks)> sorted{&locks...};
+        Locked::sort (sorted);
+        // one in the list of each lock
+        std::array<Monitor::Waiting, sizeof...(Locks)> waiting{
+            (static_cast<void> (locks), Monitor::Waiting{waiter, false, nullptr})...};
+        for (std::size_t i = 0; i < sorted.size (); ++i)
+        {
+            waiting[i].next = sorted[i]->m_state.waiting;
+            sorted[i]->m_state.waiting = &waiting[i];
+        }
+        for (Locked* lock : sorted)
+        {
+            lock->m_lock.unlock ();
+        }
+        waiter.waitUntil (
+            [&]
+            {
+                return std::any_of (waiting.begin (), waiting.end (),
+                                    [] (const Monitor::Waiting& one) { return one.isWoken; }) ||
+                       waiter.findTarget ().isFound;
+            });
+        for (std::size_t i = 0; i < sorted.size (); ++i)
+        {
+            sorted[i]->m_lock.lock ();
+            sorted[i]->leave (waiting[i]);
+        }
+    }
 
     /** A lock whose block can change the object. So at its end, all who wait look again. */
     class ChangingLock : public Locked
@@ -4062,6 +4136,10 @@ namespace lv
 
         ~ChangingLock ()
         {
+            if (!isTaken ())
+            {
+                return;
+            }
             Monitor::Waiting* next = std::exchange (m_state.waiting, nullptr);
             while (next != nullptr)
             {

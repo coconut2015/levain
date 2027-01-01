@@ -1,0 +1,39 @@
+import system:SharedContext
+
+/// Nothing waits while several are locked, and a 'transaction' cannot change any of them.
+class Box
+{
+    int64 count
+}
+
+class Main
+{
+    static SharedContext<Box> make ()
+    {
+        return SharedContext<Box> (Box (0))
+    }
+
+    static const int64 getCount (const SharedContext<Box> shared)
+    {
+        lock (const Box box in shared)
+        {
+            return box.count
+        }
+    }
+
+    static void main ()
+    {
+        const SharedContext<Box> first = Main.make ()
+        const SharedContext<Box> second = Main.make ()
+        const SharedContext<Box> third = Main.make ()
+        lock (const Box one in first, Box two in second)
+        {
+            two.count = one.count
+            two.count = Main.getCount (third)
+            lock (const Box three in third)
+            {
+                two.count = three.count
+            }
+        }
+    }
+}

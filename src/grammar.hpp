@@ -508,25 +508,56 @@ namespace levain
             return node (NodeKind::Annotations);
         }
 
-        [[cookcc::rule (declarations, "declarations declaration")]]
-        [[cookcc::rule (members, "members member")]]
-        [[cookcc::rule (interface_members, "interface_members interface_member")]]
-        [[cookcc::rule (enum_values, "enum_values enum_value")]]
-        [[cookcc::rule (prefix, "prefix annotation NEWLINE")]]
-        [[cookcc::rule (marks, "marks annotation NEWLINE")]]
-        [[cookcc::rule (inline_marks, "inline_marks annotation")]]
-        [[cookcc::rule (parameters, "parameters ',' parameter", args = (1, 3))]]
-        [[cookcc::rule (contracts, "contracts contract NEWLINE")]]
-        [[cookcc::rule (type_names, "type_names ',' type_name", args = (1, 3))]]
-        [[cookcc::rule (statements, "statements statement")]]
-        [[cookcc::rule (invariants, "invariants invariant NEWLINE")]]
-        [[cookcc::rule (catches, "catches catch")]]
-        [[cookcc::rule (arguments, "arguments ',' argument", args = (1, 3))]]
-        [[cookcc::rule (lambda_parameters, "lambda_parameters ',' lambda_parameter",
-                        args = (1, 3))]]
-        [[cookcc::rule (call_arguments, "call_arguments ',' call_argument", args = (1, 3))]]
-        [[cookcc::rule (annotation_arguments, "annotation_arguments ',' annotation_argument",
-                        args = (1, 3))]]
+        [[cookcc::rule (declarations, "declarations declaration")]] [[cookcc::rule (
+            members, "members member")]] [[cookcc::
+                                               rule (interface_members, "interface_members "
+                                                                        "interface_"
+                                                                        "member")]] [[cookcc::rule (
+            enum_values,
+            "enum_values enum_value")]] [[cookcc::
+                                              rule (prefix, "prefix annotation "
+                                                            "NEWLINE")]] [[cookcc::rule (
+            marks,
+            "marks annotation NEWLINE")]] [[cookcc::
+                                                rule (inline_marks, "inline_marks "
+                                                                    "annotation")]] [[cookcc::rule (
+            parameters, "parameters ',' parameter",
+            args = (1, 3))]] [[cookcc::
+                                   rule (contracts, "contracts contract NEWLINE")]] [[cookcc::rule (
+            type_names, "type_names ',' type_name",
+            args =
+                (1,
+                 3))]] [[cookcc::
+                             rule (
+                                 statements,
+                                 "statements statement")]] [[cookcc::
+                                                                 rule (invariants, "invariants "
+                                                                                   "invariant "
+                                                                                   "NEWLIN"
+                                                                                   "E")]] [[cookcc::rule (
+            catches,
+            "catches catch")]] [[cookcc::
+                                     rule (arguments, "arguments ',' argument", args = (1, 3))]] [[cookcc::rule (
+            lambda_parameters, "lambda_parameters ',' lambda_parameter",
+            args = (1,
+                    3))]] [[cookcc::
+                                rule (
+                                    all_locked, "all_locked ',' locked",
+                                    args =
+                                        (1,
+                                         3))]] [[cookcc::
+                                                     rule (
+                                                         call_arguments,
+                                                         "call_arguments ',' call_argument",
+                                                         args =
+                                                             (1,
+                                                              3))]] [[cookcc::
+                                                                          rule (
+                                                                              annotation_arguments,
+                                                                              "annotation_"
+                                                                              "arguments ',' "
+                                                                              "annotation_argument",
+                                                                              args = (1, 3))]]
         Node*
         append (Node* list, Node* item)
         {
@@ -1863,24 +1894,35 @@ namespace levain
             return nullptr;
         }
 
-        [[cookcc::rule (statement,
-                        "LOCK '(' CONST type NAME IN expr ')' NEWLINE opt_when block NEWLINE",
-                        args = (1, 4, 5, 7, 10, 11))]]
+        [[cookcc::rule (locked, "CONST type NAME IN expr", args = (2, 3, 5))]]
         Node*
-        readLocked (Lexeme word, Node* type, Lexeme name, Node* shared, Node* when, Node* body)
+        readLocked (Node* type, Lexeme name, Node* shared)
         {
-            Node* statement = changeLocked (word, type, name, shared, when, body);
-            statement->isConst = true;
-            return statement;
+            Node* locked = changeLocked (type, name, shared);
+            locked->isConst = true;
+            return locked;
         }
 
-        [[cookcc::rule (statement, "LOCK '(' type NAME IN expr ')' NEWLINE opt_when block NEWLINE",
-                        args = (1, 3, 4, 6, 9, 10))]]
+        [[cookcc::rule (locked, "type NAME IN expr", args = (1, 2, 4))]]
         Node*
-        changeLocked (Lexeme word, Node* type, Lexeme name, Node* shared, Node* when, Node* body)
+        changeLocked (Node* type, Lexeme name, Node* shared)
         {
-            Node* statement =
-                node (NodeKind::Lock, at (word), {type, node (NodeKind::Name, name), shared, body});
+            return node (NodeKind::Locked, name, {type, node (NodeKind::Name, name), shared});
+        }
+
+        [[cookcc::rule (all_locked, "locked")]]
+        Node*
+        firstLocked (Node* locked)
+        {
+            return node (NodeKind::Lock, {}, {locked});
+        }
+
+        [[cookcc::rule (statement, "LOCK '(' all_locked ')' NEWLINE opt_when block NEWLINE",
+                        args = (1, 3, 6, 7))]]
+        Node*
+        lock (Lexeme word, Node* locks, Node* when, Node* body)
+        {
+            Node* statement = node (NodeKind::Lock, at (word), {locks, body});
             if (when != nullptr)
             {
                 add (statement, when);

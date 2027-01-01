@@ -1,0 +1,62 @@
+import system:SharedContext
+
+/// Each object is locked once, and has a name of its own.
+class Box
+{
+    String owner
+    int64 count
+
+    void fill ()
+    {
+        this.owner = String.concat ("a", "b")
+        this.count = 1
+    }
+}
+
+class Pair
+{
+    const SharedContext<Box> first
+    const SharedContext<Box> second
+}
+
+class Main
+{
+    static SharedContext<Box> make ()
+    {
+        return SharedContext<Box> (Box (owner: "", count: 0))
+    }
+
+    static void main ()
+    {
+        const SharedContext<Box> first = Main.make ()
+        const SharedContext<Box> second = Main.make ()
+        const int64 limit = 3
+        lock (Box one in first, Box two in first)
+        {
+            one.fill ()
+            two.fill ()
+        }
+        const Pair pair = Pair (first: Main.make (), second: Main.make ())
+        lock (const Box one in pair.first, const Box two in pair.first)
+        {
+            print (one.count, two.count)
+        }
+        lock (Box one in first, Box one in second)
+        {
+            one.fill ()
+        }
+        lock (Box one in first, const Box two in one)
+        {
+            one.fill ()
+        }
+        lock (const Box one in first, const Box two in second)
+        {
+            one.fill ()
+        }
+        lock (const Box one in first, const Box two in second)
+            when limit > 2
+        {
+            print (one.count, two.count)
+        }
+    }
+}

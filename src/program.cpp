@@ -1464,15 +1464,30 @@ namespace levain
                type->symbol->name.compare (0, START.size (), START) == 0;
     }
 
-    const Node*
-    getLocked (const Node* block)
+    std::vector<const Node*>
+    getLocks (const Node* block)
     {
-        const Node* first = block->kind == NodeKind::Block ? block->firstChild : nullptr;
-        const Node* second = first == nullptr ? nullptr : first->next;
-        return second != nullptr && second->kind == NodeKind::Let &&
-                       second->lastChild->kind == NodeKind::Locked
-                   ? second
-                   : nullptr;
+        std::vector<const Node*> locks;
+        if (block->kind != NodeKind::Block || block->firstChild == nullptr)
+        {
+            return locks;
+        }
+        for (const Node* let = block->firstChild->next;
+             let != nullptr && let->kind == NodeKind::Let &&
+             let->lastChild->kind == NodeKind::Locked;
+             let = let->next)
+        {
+            locks.push_back (let);
+        }
+        return locks;
+    }
+
+    bool
+    changesLocked (const Node* block)
+    {
+        const std::vector<const Node*> locks = getLocks (block);
+        return std::any_of (locks.begin (), locks.end (),
+                            [] (const Node* locked) { return !locked->isConst; });
     }
 
     bool

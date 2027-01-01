@@ -4811,6 +4811,16 @@ namespace levain
                            "change";
                 }
                 const bool hasContracts = (kinds & CONTRACT_ERROR) != 0;
+                const std::vector<const Node*> locks = getLocks (node);
+                std::set<const Type*> types; // only objects of the same type can be the same one
+                for (const Node* locked : locks)
+                {
+                    types.insert (locked->symbol->type);
+                }
+                if (hasContracts && types.size () < locks.size ())
+                {
+                    return m_program.getPlace (node) + ", two of these can be the same object";
+                }
                 auto unproved = m_unprovedInvariants.lower_bound (Required (node, nullptr));
                 if (hasContracts && unproved != m_unprovedInvariants.end () &&
                     unproved->first == node)
