@@ -1,0 +1,50 @@
+import system:Context
+import system:Link
+import system:SharedContext
+
+class Customer
+{
+    const String name
+    const int64 points
+}
+
+/// Nobody may still have a name for a part of what is handed over.
+class Shop
+{
+    const String title
+    Link<Customer>[] customers
+}
+
+class Main
+{
+    static Context<Shop> read (const String title, const int64 count)
+    {
+        Context<Shop> shop = Context<Shop> (Shop (title: copy (String.concat (title, "!")), customers: []))
+        @context (shop)
+        {
+            for (int64 i = 0; i < count; ++i)
+            {
+                const Link<Customer> customer = shop.add (Customer (name: String.concat ("ada", title), points: i))
+                shop.getMutableContent ().customers.append (customer)
+            }
+        }
+        return shop
+    }
+
+    static void show (const SharedContext<Shop> shared)
+    {
+        lock (const Shop shop in shared)
+        {
+            print (shop.title)
+        }
+    }
+
+    static void main ()
+    {
+        const Context<Shop> shop = Main.read (title: "a", count: 1)
+        const Shop content = shop.getContent ()
+        const SharedContext<Shop> shared = SharedContext.from (shop)
+        Main.show (shared)
+        print (content.customers.length)
+    }
+}

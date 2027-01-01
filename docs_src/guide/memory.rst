@@ -212,6 +212,7 @@ the place of another one:
 
 - After ``shop = next``, the old content is gone with all its memory, and so is the name ``next``. If ``readShop`` throws, ``shop`` is still what it was.
 - It is handed over in the block where its name is, and not in its own ``@context (shop)``.
+- ``SharedContext.from (shop)`` hands it over to an object that several :doc:`tasks <tasks>` can use.
 - Nothing may still refer to what was in it: no other name, no loop, no task. A function that can replace ``shop`` cannot get a text of it as another
   argument either, only a ``copy``.
 

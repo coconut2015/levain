@@ -1,0 +1,7 @@
+Books!
+nmx 5 adaBooks 400
+nmx 3 adaTea 100
+nmx 1 adaNew 100
+true
+Next! 2 adaNext 0
+exit code 0

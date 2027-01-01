@@ -1,0 +1,7 @@
+shared_contexts_from.lev:44:64: error: 'shop' belongs to the caller, so it cannot be handed over
+shared_contexts_from.lev:52:64: error: this is a 'Context' already; use 'SharedContext.from (shop)' to hand it over
+shared_contexts_from.lev:53:64: error: 'SharedContext.from' takes a 'Context', and this is Shop
+shared_contexts_from.lev:54:57: error: 'SharedContext.from' takes one argument, without a name
+shared_contexts_from.lev:55:40: error: an object is only handed over to a new object that gets a name or is returned
+shared_contexts_from.lev:57:16: error: 'shop' is handed over above, so it is gone
+shared_contexts_from.lev:58:63: error: 'shop' is handed over above, so it is gone

@@ -11318,6 +11318,15 @@ namespace levain
                 {
                     // its one field is a new context for what is written here
                     const Type* inner = found->fields.front ()->type;
+                    const Node* written = node->firstChild->next;
+                    const Symbol* given = written != nullptr && written->kind == NodeKind::Name
+                                              ? find (written->lexeme.text)
+                                              : nullptr;
+                    if (given != nullptr && isContextType (given->type))
+                    {
+                        fail (written, "this is a 'Context' already; use 'SharedContext.from (" +
+                                           given->name + ")' to hand it over");
+                    }
                     Node* made = makeNode (node, NodeKind::Call, "(", {makeType (node, inner)});
                     Node* callee = node->firstChild;
                     made->firstChild->next = callee->next;
@@ -11394,10 +11403,43 @@ namespace levain
                 reset ();
             }
 
+            /** 'SharedContext.from (shop)', a new object that takes the context over as its field.
+             */
+            const Type*
+            inferShared (Node* node, const Symbol* shared)
+            {
+                Node* context = node->firstChild->next;
+                if (context == nullptr || context->next != nullptr ||
+                    context->kind == NodeKind::Argument)
+                {
+                    fail (node, "'SharedContext.from' takes one argument, without a name");
+                }
+                const Type* type = infer (context, nullptr);
+                if (!isContextType (type))
+                {
+                    fail (context,
+                          "'SharedContext.from' takes a 'Context', and this is " + type->name);
+                }
+                m_known.insert (context);
+                Symbol* made = instantiate (shared, {type->symbol->fields.front ()->type}, node);
+                setCallee (node, made);
+                checkArguments (node, made->fields, false);
+                return made->type;
+            }
+
             // Account.open (...), int64.wrappingAdd (...), String.concat (...) and Memory.used ()
             const Type*
             inferStaticCall (Node* node, Node* callee, const std::string& name)
             {
+                const Symbol* shared =
+                    name == "from" && callee->firstChild->firstChild == nullptr
+                        ? findClass (callee->firstChild, callee->firstChild->lexeme.text)
+                        : nullptr;
+                if (shared != nullptr &&
+                    shared->name == std::string (SYSTEM_MODULE) + ":" + SHARED_CONTEXT_NAME)
+                {
+                    return inferShared (node, shared);
+                }
                 const Type* named = findType (callee->firstChild);
                 std::string owner = describeType (callee->firstChild, named);
                 Symbol* found = getClass (named);
