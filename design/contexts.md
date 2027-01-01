@@ -1,6 +1,6 @@
 # `Context` and `Link`: memory that moves, and objects that link to each other
 
-**Status: a proposal.** Nothing here is built. The names `Context` and `SharedContext` are decided, and so is that `@context` without one stays as it is. The other decisions are at the end. The examples use
+**Status: decided, and nothing here is built.** What the user has decided is at the end. The details can still change in the steps. The examples use
 the syntax of [syntax.md](syntax.md), and names of the library that is still to come.
 
 ## The idea
@@ -303,18 +303,18 @@ The class `SharedContext` of the runtime, which is the global context, gets anot
 
 Before step 2, it has to be measured how much memory a small context takes, and checked that a context of CookMem can be freed by a thread that did not make it.
 
-## To decide
+## Decided
 
-1. **A context has one content**, and everything in it belongs to the context (section 1). The other way is to give a context to each container.
-2. **Decided: nothing crosses the border of a `Context` without a `copy`** (section 2), until a real program shows that it gets in the way. So some texts are copied that would stay long enough.
-3. **Decided: links count** (section 4). An object is freed with the last link to it, and a link only leads to an object of its own context. Using one with another context is an error.
-4. **Decided: there is no `remove`, and no `WeakLink`.** Circles stay until somebody cuts them or the context goes.
+1. **A context has one content**, and everything in it belongs to the context (section 1). Containers get no context as an argument.
+2. **Nothing crosses the border of a `Context` without a `copy`** (section 2), until a real program shows that it gets in the way. So some texts are copied that would stay long enough.
+3. **Links count** (section 4). An object is freed with the last link to it, and a link only leads to an object of its own context. Using one with another context is an error.
+4. **There is no `remove`, and no `WeakLink`.** Circles stay until somebody cuts them or the context goes.
 5. **`SharedContext` and messages are built from `Context`**, and `lock (Context<Shop> shop in shared)` gives the links too (section 6). The block of a writer makes its memory there.
 6. **No type for memory that several tasks use without a lock for the data** (section 6). The global context stays the only one, and programs do not see it.
 7. **No copy of a whole context at first** (section 5). A `PublishedContext` copies what it has, so it cannot have links until then.
 8. **`Context` is built before `SharedContext`** (Steps).
 
-**Decided already:** there is only `copy`, and no `promote`. The names are `Context`, and `SharedContext` for the kind for several tasks, with `ReadWriteContext` and `PublishedContext` for many readers. `@context` without a name ends with its block, as today.
+Before that: there is only `copy`, and no `promote`. The names are `Context`, and `SharedContext` for the kind for several tasks, with `ReadWriteContext` and `PublishedContext` for many readers. `@context` without a name ends with its block, as today.
 
 ## Open
 
