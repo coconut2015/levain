@@ -133,6 +133,8 @@ is now. This file has what they do not: the rules for changes, and where the lan
 - What is not `const` can change, and a call marks it with `&`. A missing `const` is an error.
 - The compiler infers facts, and people write limits. So exceptions are never declared, but `throws only`
   enforces them.
+- **What other modules read or set goes through getters and setters**, such as `getMessage ()`, and not through public fields, above all where
+  that costs nothing. A public field needs a reason. Within a module AI decides, and a field is fine.
 - Tedious to write is fine, since AI writes it. Tedious to read is not.
 - No implicit conversions, not even safe ones. No hidden copies. `null` only for a `T?`. No preprocessor.
 - A call that can throw looks like any other one. It is a statement of its own, or a whole value.

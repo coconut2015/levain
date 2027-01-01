@@ -1,0 +1,16 @@
+// the fields of a 'Transaction' are not public, as those of an exception
+class Main
+{
+    static void main ()
+    {
+        transaction (t)
+        {
+            print ("nothing")
+        }
+        complete
+        {
+        }
+        print (t.exception == null)
+        print (t.error == null)
+    }
+}

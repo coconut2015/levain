@@ -3,7 +3,12 @@
 ///
 ///     public class NoMoneyException : Exception
 ///     {
-///         public const int64 missing
+///         const int64 missing
+///
+///         public const int64 getMissing () const
+///         {
+///             return this.missing
+///         }
 ///     }
 ///
 /// Nobody can make an 'Exception' itself, since it would not say what happened.

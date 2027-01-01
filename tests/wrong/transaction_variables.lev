@@ -96,11 +96,11 @@ class Main
         complete
         {
         }
-        print (t.error.getMessage ())
+        print (t.getError ().getMessage ())
         const Transaction other = t
-        if (t.exception != null)
+        if (t.getException () != null)
         {
-            throw t.exception
+            throw t.getException ()
         }
     }
 

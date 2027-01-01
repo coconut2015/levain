@@ -28,13 +28,13 @@ class Main
         {
             check (total < start)
             check (made == total)
-            check (t.error == null)
+            check (t.getError () == null)
         }
         else
         {
             check (total == start)
-            check (t.error != null or t.exception != null)
-            check (t.error == null or t.exception == null)
+            check (t.getError () != null or t.getException () != null)
+            check (t.getError () == null or t.getException () == null)
         }
         check (total <= start)
         // not known: whether it worked

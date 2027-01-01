@@ -5,7 +5,7 @@ class Main
 {
     static const bool isSuccessful (const Transaction t)
     {
-        return t.error == null or true
+        return t.getError () == null or true
     }
 
     static void main ()

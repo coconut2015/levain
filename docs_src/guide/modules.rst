@@ -104,6 +104,8 @@ and constant. Everything else can be used in the whole module, and nowhere else.
 
 - An object can only be made by others if all fields of its class are public. Here they need
   ``Vault.open``.
+- Fields can be public, as ``id`` and ``label`` here. Better are functions such as ``getId ()``, and ``setLabel (...)`` for what others can
+  change, since the field itself can still change then. Within the module, a field is enough.
 - The values of a public enum are public.
 - **What is public only speaks of what is public**: its types, the exceptions it can throw, and
   its contracts. So a contract says ``this.total ()`` and not ``this.coins``. This also holds in a

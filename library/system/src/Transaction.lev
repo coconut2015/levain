@@ -13,17 +13,28 @@ import system:Exception
 ///     }
 public class Transaction
 {
-    /// The exception that was the reason for a failure, if it was one.
-    public const Exception? exception
-
-    /// The error that was the reason for a failure, if it was one: a mistake in the program, or no memory.
-    public const Error? error
+    const Exception? exception
+    const Error? error
 
     /// Whether all has worked. Only then the variables in 'complete' are set.
     public const bool isSuccessful () const
         never throws
-        ensures result == (this.exception == null and this.error == null)
+        ensures result == (this.getException () == null and this.getError () == null)
     {
         return this.exception == null and this.error == null
+    }
+
+    /// The exception that was the reason for a failure, if it was one.
+    public const Exception?& getException () const
+        never throws
+    {
+        return this.exception
+    }
+
+    /// The error that was the reason for a failure, if it was one: a mistake in the program, or no memory.
+    public const Error?& getError () const
+        never throws
+    {
+        return this.error
     }
 }

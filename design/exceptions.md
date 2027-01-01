@@ -37,7 +37,12 @@ import bank:BankException
 
 public class NoMoneyException : BankException
 {
-    public const int64 missing
+    const int64 missing
+
+    public const int64 getMissing () const
+    {
+        return this.missing
+    }
 }
 ```
 
@@ -50,7 +55,7 @@ try
 }
 catch (const NoMoneyException exception)
 {
-    print ("missing", exception.missing)
+    print ("missing", exception.getMissing ())
 }
 catch (const Exception exception)
 {
@@ -66,7 +71,7 @@ them, although a function that others can replace can throw any, and a caller of
 ```
 public class Exception
 {
-    public const String message
+    const String message // read with getMessage ()
 }
 ```
 
@@ -83,7 +88,7 @@ public class Exception
   have other functions, and interfaces with `@implements`, as today.
 - **A program never copies or keeps an exception.** It is made, thrown and caught, and a function can get it as a `const`
   argument. `copy` of one is an error, also of `this`, and no field, array, `?` or result has such a type. So no object can
-  lose the part that a wider name does not show. Only the fields `exception` and `error` of a `Transaction` have one, with its real class
+  lose the part that a wider name does not show. Only a `Transaction` has one, behind `getException ()` and `getError ()`, with its real class
   ([transaction.md](transaction.md)). The one variable that can have an exception is described at
   [`throw`](#catch). What the runtime does to get one out of a task or a library keeps the whole object.
 
@@ -140,15 +145,15 @@ A parameter cannot be thrown, since only the caller knows what it is.
 ```
 public class Error
 {
-    public const String message
-    public const String file
-    public const int64 line
+    const String message // read with getMessage (), and so on
+    const String file
+    const int64 line
 }
 ```
 
 - **Only a failed check makes one.** `IndexError (...)` in a program is a mistake, and so is `Error (...)`, which works
   today.
-- It is never copied or kept, as an exception, but for the field `error` of a `Transaction`. Its texts can be. It can be passed on as a `const` argument.
+- It is never copied or kept, as an exception, but for the one in a `Transaction`. Its texts can be. It can be passed on as a `const` argument.
 - **An error that somebody catches prints nothing.** One that nobody catches prints its message, and ends the program.
 - The message can need memory, and that may be what is missing. Then it is only the part that is the same for all errors
   of its kind, such as `the context reached its limit`. That part, the file and the line are always there.

@@ -50,17 +50,17 @@ written so that little is left that could fail: here the config is in the right 
 | | |
 |---|---|
 | `isSuccessful ()` | All has worked, also each `promote` and each `close ()` |
-| `exception` | The exception that was the reason, or `null`. Its type is `Exception?` |
-| `error` | The error that was the reason, or `null`: a mistake in the program, or no memory. Its type is `Error?` |
+| `getException ()` | The exception that was the reason, or `null`. Its type is `Exception?` |
+| `getError ()` | The error that was the reason, or `null`: a mistake in the program, or no memory. Its type is `Error?` |
 
 ```
-if (loading.exception != null)
+if (loading.getException () != null)
 {
-    print ("not loaded:", loading.exception.getName (), loading.exception.getMessage ())
+    print ("not loaded:", loading.getException ().getName (), loading.getException ().getMessage ())
 }
-else if (loading.error != null)
+else if (loading.getError () != null)
 {
-    loading.error.printTrace ()
+    loading.getError ().printTrace ()
 }
 ```
 
@@ -225,7 +225,7 @@ or a `close ()` on the way there can have changed, as before. The prover now rel
 
 - **Prover:** after a success, each variable has the value of its name in the first part. After a failure, all is as before, but for the capacity of what was
   reserved. Both ways go on after
-  the block, and `isSuccessful ()` tells them apart, as do `exception` and `error`. A `catch` and a `finally` as said above. After a `reserve`, the
+  the block, and `isSuccessful ()` tells them apart, as do `getException ()` and `getError ()`. A `catch` and a `finally` as said above. After a `reserve`, the
   length is known as before, and the capacity is not: after a success, after a failure, in a `catch` and in a `finally`. The elements are only known
   after a success for now, since a `reserve` counts as a change of them.
 - **Type checker:** the forms above, and for each variable without a value whether it has one, has none, or both can be.
@@ -247,7 +247,7 @@ or a `close ()` on the way there can have changed, as before. The prover now rel
 - `run/`: a `Transaction` that nobody asks, a failure in the first part, in each `promote`, and in a `close ()`. Files that are closed, and one that is handed over. One transaction in another one.
 - `wrong/`: each rule above, also with a change in a called function, by a `close ()`, and past an outer transaction. A name for an
   element that is used after a `reserve`, and handing over a file that another object still closes.
-  Using a variable without asking, using `exception` or `error` without a test, and storing one.
+  Using a variable without asking, using `getException ()` or `getError ()` without a test, and storing one.
 - `prove/`: what is known after the block and in a `catch`. What must not be proved: the old value in a `catch`
   around the transaction, the old value in a `finally`, the old capacity after `reserve`, also after a
   failure, and that two equal calls with a `transaction` give the same.
