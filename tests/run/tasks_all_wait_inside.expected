@@ -1,0 +1,8 @@
+time
+time
+time
+cleaning
+tasks_all_wait_inside.lev:59: error: all tasks wait for each other, so none of them can go on
+    tasks_all_wait_inside.lev:59: 'main' waits for the end of its tasks
+    tasks_all_wait_inside.lev:10: the task that was started at tasks_all_wait_inside.lev:61 waits for a message
+exit code 1

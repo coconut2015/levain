@@ -1,0 +1,42 @@
+import system:IndexError
+import system:MessageQueue
+
+/// Tasks that all wait for each other are never what a test expects.
+class Main
+{
+    static void receive ()
+    {
+        const MessageQueue<int64> numbers = MessageQueue<int64> (max: 2)
+        for (const int64 number in numbers)
+        {
+            print (number)
+        }
+    }
+
+    @test
+    static void testReceive ()
+    {
+        tasks
+        {
+            start Main.receive ()
+        }
+    }
+
+    @test (errors: true)
+    static void testAnyError ()
+    {
+        tasks
+        {
+            start Main.receive ()
+        }
+    }
+
+    @test (errors: IndexError)
+    static void testIndexError ()
+    {
+        tasks
+        {
+            start Main.receive ()
+        }
+    }
+}

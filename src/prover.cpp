@@ -3442,6 +3442,12 @@ namespace levain
                 }
                 if (isQueueCall (node))
                 {
+                    // what is found for them is not needed, but their checks and changes are
+                    for (const Node* part = first; part != nullptr && name == "memoryWaitFirst";
+                         part = part->next)
+                    {
+                        evaluate (part);
+                    }
                     // others can do something there at any time
                     return node->type->is (TypeKind::Nothing) ? "true"
                                                               : makeUnknown ("queue", node->type);

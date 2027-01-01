@@ -1744,6 +1744,34 @@ namespace levain
                 close ();
             }
 
+            /**
+             * Whether the program remembers the line of a statement, for when all tasks wait. The
+             * lines of what the standard library does for it would say less.
+             */
+            static bool
+            isWaitingStatement (const Node* node)
+            {
+                if (node->tree->getModule () == SYSTEM_MODULE)
+                {
+                    return false;
+                }
+                switch (node->kind)
+                {
+                    case NodeKind::Let:
+                    case NodeKind::Assign:
+                    case NodeKind::CallStatement:
+                    case NodeKind::Return:
+                    case NodeKind::Throw:
+                    case NodeKind::Join:
+                        return canWait (node);
+                    case NodeKind::If:
+                    case NodeKind::Switch:
+                        return canWait (node->firstChild);
+                    default:
+                        return false;
+                }
+            }
+
             void
             emitStatement (const Node* node)
             {
@@ -1751,6 +1779,10 @@ namespace levain
                 if (!node->isAdded)
                 {
                     emitReach (node, CoveragePoint::Statement);
+                }
+                if (isWaitingStatement (node))
+                {
+                    line ("lv::waitsAt (" + lineOf (node) + ");");
                 }
                 switch (node->kind)
                 {
