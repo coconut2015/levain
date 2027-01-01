@@ -168,6 +168,9 @@ namespace levain
     /** Whether a type is the class that says what became of a 'transaction'. */
     bool isTransactionType (const Type* type);
 
+    /** Whether it is a Context<T>, which has memory of its own. */
+    bool isContextType (const Type* type);
+
     /** Whether a variable is declared without a value, which a 'transaction' gives it. */
     bool isLater (const Symbol* symbol);
 
@@ -272,6 +275,11 @@ namespace levain
         bool getsNewMemory = false;
         /** The other parameters of which the function can leave something in this one. */
         std::set<const Symbol*> kept;
+        /**
+         * The parameters and the variables with a Context<T> that some of what a variable or a
+         * result has can come from, also if that is in something new.
+         */
+        std::set<const Symbol*> comesFrom;
         int depth = 0;  // how many context blocks enclose the declaration
         int region = 0; // the innermost context that its value can point into
         bool isBorrowed = false;   // a text that somebody else keeps as long as it is needed

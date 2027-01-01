@@ -1,0 +1,29 @@
+/// Each statement in a block is one of its own, so a part can be handed out in several.
+class Shop
+{
+    String title
+}
+
+class Holder
+{
+    Shop shop
+
+    Shop& getShop ()
+    {
+        return &this.shop
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        Holder holder = Holder (Shop ("first"))
+        @context
+        {
+            holder.getShop ().title = "second"
+            holder.getShop ().title = "third"
+            print (holder.shop.title)
+        }
+    }
+}

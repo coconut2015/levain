@@ -1,0 +1,48 @@
+import system:Context
+
+/// What a context with a name cannot do yet, or at all.
+class Point
+{
+    int64 x
+}
+
+class Main
+{
+    static void copies ()
+    {
+        const Context<Point> point = Context<Point> (Point (1))
+        const Context<Point> second = copy (point)
+    }
+
+    static void names ()
+    {
+        const Context<Point> point = Context<Point> (Point (1))
+        const Context<Point> second = point
+    }
+
+    static void replaces ()
+    {
+        Context<Point> point = Context<Point> (Point (1))
+        point = Context<Point> (Point (2))
+    }
+
+    static void holds ()
+    {
+        const Context<Point>[] points = []
+        const Context<Point>? point = null
+    }
+
+    static void hasNumber ()
+    {
+        const Context<int64> number = Context<int64> (1)
+    }
+
+    static void hasNoName ()
+    {
+        const int64 x = Context<Point> (Point (1)).getContent ().x
+    }
+
+    static void main ()
+    {
+    }
+}

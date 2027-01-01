@@ -1,0 +1,20 @@
+import system:Context
+
+/// The content of a new context belongs to nobody else, since the context can go away sooner.
+class Shop
+{
+    const String title
+}
+
+class Main
+{
+    static void main ()
+    {
+        const String made = String.concat ("a", "b")
+        const Shop shop = Shop (made)
+        const Context<Shop> first = Context<Shop> (shop)
+        const Context<Shop> second = Context<Shop> (Shop (made))
+        const Context<Shop> third = Context<Shop> (copy (shop))
+        print (first.getContent ().title, second.getContent ().title, third.getContent ().title)
+    }
+}

@@ -1691,6 +1691,10 @@ namespace levain
             void
             checkStatement (const Node* node)
             {
+                if (node->kind == NodeKind::Block)
+                {
+                    return; // visitBlock () checks each statement in it
+                }
                 std::vector<const Node*> names;
                 std::set<const Node*> handedOut;
                 findRoots (node, names, handedOut);

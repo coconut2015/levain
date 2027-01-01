@@ -3716,6 +3716,11 @@ namespace levain
                     fail (node, "a 'Transaction' belongs to its block, so it is only read and "
                                 "given to functions as a 'const' argument");
                 }
+                if (isContextType (type))
+                {
+                    unsupported (node, "a 'Context' that leaves the block where it was made, or "
+                                       "has a second name");
+                }
                 if (node->tree->getName () == std::string (SYSTEM_MODULE) + ":" + TRANSACTION_NAME)
                 {
                     return; // the one class that keeps them
@@ -4096,7 +4101,7 @@ namespace levain
                     symbol->isMutable = !node->isConst;
                     m_allowsInterface = name == "this";
                     symbol->type = resolveType (node->firstChild->next);
-                    if (symbol->isMutable && name != "this")
+                    if (symbol->isMutable && name != "this" && !isContextType (symbol->type))
                     {
                         requireNoException (node->firstChild->next, symbol->type);
                     }
@@ -5410,7 +5415,8 @@ namespace levain
                     {
                         requireNewException (node, type, child);
                     }
-                    else
+                    else if (!isContextType (type) || child->kind != NodeKind::Call ||
+                             child->symbol->kind != SymbolKind::Class)
                     {
                         requireNoException (child, type); // an error
                     }
@@ -5444,6 +5450,15 @@ namespace levain
                 if (!isMutable)
                 {
                     m_values[m_locals.back ()] = child;
+                }
+                m_first[m_locals.back ()] = child;
+                const bool isOnlyName = !isMutable && !isPlain (type) && child->type == type &&
+                                        getRoot (child) != nullptr;
+                // an iterator refers to a part of the context, and keeps none
+                if (holdsPointers (type) && !isContextType (type) && !isOnlyName &&
+                    !holdsReferences (type) && m_loopNames.count (node) == 0)
+                {
+                    m_named.push_back (child);
                 }
                 if (isExceptionType (type))
                 {
@@ -5562,8 +5577,15 @@ namespace levain
                 }
                 m_target = getOwner (target);
                 m_hasTarget = true;
-                m_targetArray =
-                    target->kind == NodeKind::Index ? findOther (target->firstChild) : nullptr;
+                if (isContextType (type))
+                {
+                    unsupported (target, "replacing a whole 'Context'");
+                }
+                m_targetArray = findHome (target);
+                if (m_targetArray == nullptr && target->kind == NodeKind::Index)
+                {
+                    m_targetArray = findOther (target->firstChild);
+                }
                 try
                 {
                     expect (value, type);
@@ -5808,6 +5830,14 @@ namespace levain
                 const int region = regionOf (value);
                 const Symbol* owner = getOwner (place);
                 const std::string name = getRoot (place)->symbol->name;
+                if (const Node* home = findHome (place))
+                {
+                    if (region != STATIC_REGION)
+                    {
+                        m_stored.push_back (Stored{value, home->symbol, name, home});
+                    }
+                    return;
+                }
                 const std::string message = describeLost (region, owner, name);
                 if (!message.empty () && !canLiveLonger (value))
                 {
@@ -5834,6 +5864,10 @@ namespace levain
                 {
                     return "";
                 }
+                if (region == INSIDE_REGION)
+                {
+                    return INSIDE;
+                }
                 if (owner == nullptr)
                 {
                     return "this value can be released before '" + name +
@@ -5852,9 +5886,36 @@ namespace levain
                 return "";
             }
 
+            static constexpr const char* INSIDE =
+                "this belongs to a 'Context', which can go away sooner; use 'copy' to keep it";
+
+            struct Origin;
+
+            /** What is wrong with a value that goes into a context, or nothing. */
             static std::string
+            describeForeign (const Origin& origin, const Node* home)
+            {
+                for (const Symbol* other : origin.sources)
+                {
+                    if (other != home->symbol && isContextType (other->type))
+                    {
+                        return "this belongs to '" + other->name + "', and not to '" +
+                               home->symbol->name + "'; use 'copy' to put it there";
+                    }
+                }
+                return origin.region == STATIC_REGION
+                           ? ""
+                           : "this does not belong to '" + home->symbol->name +
+                                 "'; use 'copy' to put it there";
+            }
+
+            std::string
             describeLostResult (const Node* value)
             {
+                if (getEffectiveRegion (value) == INSIDE_REGION)
+                {
+                    return INSIDE;
+                }
                 return std::string ("this value is released at the end of its context, "
                                     "before the caller gets it; ") +
                        (isReleasable (value->type) ? "make it outside of the '@context' block"
@@ -5895,7 +5956,8 @@ namespace levain
                 const Symbol* target; // what is assigned to, or nothing for the caller
                 const Node* call;     // the call that gets it as an argument, or nothing
                 const Symbol* parameter;
-                const Node* array = nullptr; // what gets it as an element, and only knows where
+                /** What gets it as an element and only knows where, or the context with a name. */
+                const Node* array = nullptr;
             };
 
             /** A 'copy' that is an argument, or a part of a new one. */
@@ -5912,6 +5974,7 @@ namespace levain
                 const Node* value;
                 const Symbol* owner; // whose memory the place is in, or nothing if nobody knows
                 std::string name;    // what to call the place
+                const Node* home = nullptr; // the context that it is in, if that has a name
             };
 
             struct Result
@@ -5922,12 +5985,19 @@ namespace levain
 
             /** The value of each variable that cannot change, or the array that it is part of. */
             std::map<const Symbol*, const Node*> m_values;
+
+            /** What variables have at first, also those that can change. */
+            std::map<const Symbol*, const Node*> m_first;
+
+            /** The names for what an iterator hands out, which go before the next one. */
+            std::set<const Node*> m_loopNames;
             /** The calls whose result goes somewhere. All others stay in the current context. */
             std::map<const Node*, Destination> m_destinations;
             std::vector<CopiedArgument> m_copied;
             std::vector<const Node*> m_calls; // what can keep or return its arguments
             std::vector<Stored> m_stored;
             std::vector<Result> m_results;
+            std::vector<const Node*> m_named; // the values that variables keep
 
             /** Remembers where a value goes, for the calls and the arguments in it. */
             void
@@ -6086,6 +6156,35 @@ namespace levain
                 return context;
             }
 
+            static bool
+            isSameHome (const Node* home, const Node* other)
+            {
+                return other != nullptr && isContextType (other->type) &&
+                       other->symbol == home->symbol;
+            }
+
+            /** The context with a name in which a call keeps an argument, if there is only one. */
+            const Node*
+            findHomeOfKept (const Node* call, const Symbol* kept, bool& isKept) const
+            {
+                const Node* home = nullptr;
+                bool isOne = true;
+                forEachArgument (
+                    call,
+                    [&] (const Node* value, const Symbol* parameter)
+                    {
+                        if (parameter->kept.count (kept) == 0)
+                        {
+                            return;
+                        }
+                        const Node* other = getRoot (value) == nullptr ? nullptr : findHome (value);
+                        isOne = isOne && other != nullptr && (!isKept || isSameHome (home, other));
+                        home = other;
+                        isKept = true;
+                    });
+                return isOne ? home : nullptr;
+            }
+
             /**
              * The array in whose context a value goes, if only the array knows that. The value must
              * not stay anywhere else.
@@ -6097,17 +6196,26 @@ namespace levain
                 {
                     const Node* call = destination.call;
                     auto found = m_destinations.find (call);
-                    if (found == m_destinations.end () || !knowsResult (call) ||
-                        call->symbol->returned.count (destination.parameter) == 0)
+                    if (!knowsResult (call))
                     {
                         return nullptr;
                     }
-                    for (const Symbol* parameter : call->symbol->parameters)
+                    const bool isReturned =
+                        call->symbol->returned.count (destination.parameter) != 0;
+                    bool isKept = false;
+                    const Node* home = findHomeOfKept (call, destination.parameter, isKept);
+                    if (isKept)
                     {
-                        if (parameter->kept.count (destination.parameter) != 0)
+                        if (home != nullptr && isReturned && found != m_destinations.end ())
                         {
-                            return nullptr;
+                            const Node* other = findArray (found->second);
+                            return isSameHome (home, other) ? home : nullptr;
                         }
+                        return home;
+                    }
+                    if (found == m_destinations.end () || !isReturned)
+                    {
+                        return nullptr;
                     }
                     destination = found->second;
                 }
@@ -6121,10 +6229,33 @@ namespace levain
                 /** Whether some of it is no argument, so that it is new, or can be. */
                 bool isNew = false;
                 std::set<const Symbol*> parameters;
+                std::set<const Symbol*> sources; // like Symbol::comesFrom
+
+                /** Whether some of it is in a context with a name. */
+                bool
+                isInside () const
+                {
+                    return std::any_of (sources.begin (), sources.end (), [] (const Symbol* source)
+                                        { return isContextType (source->type); });
+                }
+
+                /** The same as regionOf: what is in a context with a name can go at any time. */
+                int
+                getRegion () const
+                {
+                    return isInside () ? INSIDE_REGION : region;
+                }
+
+                void
+                addSources (const Origin& other)
+                {
+                    sources.insert (other.sources.begin (), other.sources.end ());
+                }
 
                 void
                 add (const Origin& other)
                 {
+                    addSources (other);
                     region = std::max (region, other.region);
                     isNew = isNew || other.isNew;
                     parameters.insert (other.parameters.begin (), other.parameters.end ());
@@ -6142,6 +6273,11 @@ namespace levain
                 Origin origin;
                 if (!holdsPointers (node->type) && !node->type->is (TypeKind::Range))
                 {
+                    return origin;
+                }
+                if (const Node* home = findHomeOfValue (node))
+                {
+                    origin.sources.insert (home->symbol);
                     return origin;
                 }
                 if (node->kind == NodeKind::Name && node->symbol->kind != SymbolKind::Constant)
@@ -6167,10 +6303,14 @@ namespace levain
                                          {
                                              origin.add (originOf (value));
                                          }
+                                         else if (node->symbol->comesFrom.count (parameter) != 0)
+                                         {
+                                             origin.addSources (originOf (value));
+                                         }
                                      });
                     if (node->symbol->returnsNewMemory)
                     {
-                        origin.add (Origin{node->context, true, {}});
+                        origin.add (Origin{node->context, true, {}, {}});
                     }
                     return origin;
                 }
@@ -6188,8 +6328,9 @@ namespace levain
                     const int region = regionOf (node);
                     if (region != STATIC_REGION)
                     {
-                        origin = Origin{region, true, {}};
+                        origin = Origin{region, true, {}, {}};
                     }
+                    addSourcesOfParts (node, origin);
                 }
                 for (; child != nullptr; child = child->next)
                 {
@@ -6198,25 +6339,70 @@ namespace levain
                 return origin;
             }
 
+            /** What is in a new array, or in the result of a call of which nothing is known. */
+            void
+            addSourcesOfParts (const Node* node, Origin& origin)
+            {
+                const bool isCall = node->kind == NodeKind::Call;
+                const bool isCopy =
+                    isCall && node->symbol->kind == SymbolKind::Builtin &&
+                    (node->symbol->name == "copy" || node->symbol->name == "concat");
+                if (isCopy)
+                {
+                    if (node->array != nullptr && isContextType (node->array->type))
+                    {
+                        origin.sources.insert (node->array->symbol);
+                    }
+                    return;
+                }
+                if (!isCall && node->kind != NodeKind::Array)
+                {
+                    return;
+                }
+                const Node* child = isCall ? node->firstChild->next : node->firstChild;
+                for (; child != nullptr; child = child->next)
+                {
+                    origin.addSources (originOf (child));
+                }
+            }
+
             Origin
             originOfVariable (const Symbol* variable)
             {
                 if (variable->isParameter && variable->maker == nullptr)
                 {
-                    return Origin{variable->region, false, {variable}};
-                }
-                auto value = m_values.find (variable);
-                if (value == m_values.end ())
-                {
-                    return variable->region == STATIC_REGION ? Origin ()
-                                                             : Origin{variable->region, true, {}};
+                    Origin origin{variable->region, false, {variable}, variable->comesFrom};
+                    origin.sources.insert (variable);
+                    return origin;
                 }
                 auto known = m_variableOrigins.find (variable);
-                if (known == m_variableOrigins.end ())
+                if (known != m_variableOrigins.end ())
                 {
-                    known = m_variableOrigins.emplace (variable, originOf (value->second)).first;
+                    return known->second;
                 }
-                return known->second;
+                Origin origin;
+                auto value = m_values.find (variable);
+                if (value != m_values.end ())
+                {
+                    origin = originOf (value->second);
+                }
+                else
+                {
+                    if (variable->region != STATIC_REGION)
+                    {
+                        origin = Origin{variable->region, true, {}, variable->comesFrom};
+                    }
+                    auto first = m_first.find (variable);
+                    if (first != m_first.end ())
+                    {
+                        origin.addSources (originOf (first->second));
+                    }
+                    if (variable->source != nullptr)
+                    {
+                        origin.addSources (originOf (variable->source)); // an element
+                    }
+                }
+                return m_variableOrigins.emplace (variable, origin).first->second;
             }
 
             /**
@@ -6335,6 +6521,38 @@ namespace levain
                 return owner->kept.size () != count || owner->getsNewMemory != gotMemory;
             }
 
+            /** Returns whether there is something new. */
+            static bool
+            addSources (const Symbol* owner, const Origin& origin)
+            {
+                if (owner == nullptr)
+                {
+                    return false; // such a value was rejected, or is a literal
+                }
+                std::set<const Symbol*>& sources = const_cast<Symbol*> (owner)->comesFrom;
+                const std::size_t count = sources.size ();
+                sources.insert (origin.sources.begin (), origin.sources.end ());
+                return sources.size () != count;
+            }
+
+            /** Where all comes from that a call can leave in one of its arguments. */
+            Origin
+            sourcesOfKept (const Node* call, const Symbol* keeper)
+            {
+                Origin origin;
+                forEachArgument (
+                    call,
+                    [&] (const Node* value, const Symbol* parameter)
+                    {
+                        if (parameter != keeper &&
+                            (call->symbol->isVirtual || keeper->comesFrom.count (parameter) != 0))
+                        {
+                            origin.addSources (originOf (value));
+                        }
+                    });
+                return origin;
+            }
+
             static bool
             isOfCaller (const Symbol* owner)
             {
@@ -6383,8 +6601,11 @@ namespace levain
                 }
                 for (const Stored& stored : m_stored)
                 {
+                    const Origin origin = originOf (stored.value);
                     const std::string message =
-                        describeLost (originOf (stored.value).region, stored.owner, stored.name);
+                        stored.home != nullptr
+                            ? describeForeign (origin, stored.home)
+                            : describeLost (origin.getRegion (), stored.owner, stored.name);
                     if (!message.empty ())
                     {
                         report (stored.value, message);
@@ -6392,9 +6613,16 @@ namespace levain
                 }
                 for (const Result& result : m_results)
                 {
-                    if (originOf (result.value).region > 0)
+                    if (originOf (result.value).getRegion () > 0)
                     {
                         report (result.value, describeLostResult (result.value));
+                    }
+                }
+                for (const Node* value : m_named)
+                {
+                    if (originOf (value).isInside ())
+                    {
+                        report (value, INSIDE);
                     }
                 }
                 for (const Node* call : m_calls)
@@ -6427,17 +6655,22 @@ namespace levain
                 bool isNew = false;
                 for (const Stored& stored : m_stored)
                 {
-                    if (isOfCaller (stored.owner))
+                    if (isOfCaller (stored.owner) && stored.home == nullptr)
                     {
                         isNew =
                             addKept (const_cast<Symbol*> (stored.owner), originOf (stored.value)) ||
                             isNew;
                     }
                 }
+                for (const Stored& stored : m_stored)
+                {
+                    isNew = addSources (stored.owner, originOf (stored.value)) || isNew;
+                }
                 for (const Result& result : m_results)
                 {
                     const Origin origin = originOf (result.value);
                     Symbol* function = result.function;
+                    isNew = addSources (function, origin) || isNew;
                     const std::size_t count = function->returned.size ();
                     const bool returnedNew = function->returnsNewMemory;
                     function->returned.insert (origin.parameters.begin (),
@@ -6455,7 +6688,10 @@ namespace levain
                                              canGetMemory (parameter) && getRoot (value) != nullptr
                                                  ? getOwner (value)
                                                  : nullptr;
-                                         if (isOfCaller (owner))
+                                         isNew =
+                                             addSources (owner, sourcesOfKept (call, parameter)) ||
+                                             isNew;
+                                         if (isOfCaller (owner) && findHome (value) == nullptr)
                                          {
                                              isNew = addKept (const_cast<Symbol*> (owner),
                                                               originOfKept (call, parameter)) ||
@@ -6477,7 +6713,7 @@ namespace levain
                 const bool isChanged = parameter->getsNewMemory || !parameter->kept.empty ();
                 if (isChanged && getRoot (value) == nullptr)
                 {
-                    origin.add (Origin{call->context, true, {}});
+                    origin.add (Origin{call->context, true, {}, {}});
                 }
                 return origin;
             }
@@ -6489,7 +6725,7 @@ namespace levain
                 Origin origin;
                 if (needsCurrentContext (call, keeper))
                 {
-                    origin.add (Origin{call->context, true, {}});
+                    origin.add (Origin{call->context, true, {}, {}});
                 }
                 forEachArgument (call,
                                  [&] (const Node* value, const Symbol* parameter)
@@ -6531,7 +6767,20 @@ namespace levain
                                         "outlives the memory of its function");
                     return;
                 }
+                if (const Node* home = findHome (object))
+                {
+                    requireHome (call, object, parameter, home);
+                    return;
+                }
                 const Symbol* owner = getOwner (object);
+                if (makesMemory && sourcesOfKept (call, parameter).isInside ())
+                {
+                    report (object,
+                            "'" + function +
+                                "' can keep a part of a 'Context' in this, which can go away "
+                                "sooner; give it a 'copy'");
+                    return;
+                }
                 if (makesMemory)
                 {
                     if (owner == nullptr || owner->maker != nullptr ||
@@ -6546,7 +6795,8 @@ namespace levain
                     [&] (const Node* value, const Symbol* other)
                     {
                         if (parameter->kept.count (other) == 0 ||
-                            describeLost (originOfArgument (call, value, other).region, owner, "")
+                            describeLost (originOfArgument (call, value, other).getRegion (), owner,
+                                          "")
                                 .empty ())
                         {
                             return;
@@ -6568,6 +6818,40 @@ namespace levain
                                                "'" + owner->name +
                                                "', which is there for longer; use 'copy'");
                         }
+                    });
+            }
+
+            /** The same for a part of a context with a name, where nothing else belongs. */
+            void
+            requireHome (const Node* call, const Node* object, const Symbol* parameter,
+                         const Node* home)
+            {
+                const std::string function = "'" + call->symbol->name + "'";
+                const std::string& name = home->symbol->name;
+                if (needsCurrentContext (call, parameter))
+                {
+                    if (!isContextType (parameter->type))
+                    {
+                        report (object, function +
+                                            " can make memory of this context for a part of '" +
+                                            name +
+                                            "', which has its own; let it keep an argument, "
+                                            "and give that a 'copy'");
+                    }
+                    return;
+                }
+                forEachArgument (
+                    call,
+                    [&] (const Node* value, const Symbol* other)
+                    {
+                        if (parameter->kept.count (other) == 0 ||
+                            describeForeign (originOfArgument (call, value, other), home).empty ())
+                        {
+                            return;
+                        }
+                        report (other->isCaptured ? object : value,
+                                function + " keeps this in '" + name +
+                                    "', to which it does not belong; use 'copy' to put it there");
                     });
             }
 
@@ -7024,6 +7308,7 @@ namespace levain
                 Node* element = makeNode (node, NodeKind::Let, node->lexeme.text,
                                           {makeType (node, next->type), makeCall ("next")});
                 element->isConst = !isMutable;
+                m_loopNames.insert (element);
                 if (isMutable)
                 {
                     // the elements are in the memory of the container, if it has all of them itself
@@ -8269,6 +8554,43 @@ namespace levain
             bool m_hasTarget = false;
             const Node* m_targetArray = nullptr; // what gets the value as an element
 
+            /** The region of what is in a context with a name. It can go sooner than all others. */
+            static constexpr int INSIDE_REGION = 1000000;
+
+            /** The Context<T> that a place is in, as its name, or nothing. */
+            const Node*
+            findHome (const Node* place) const
+            {
+                while (place != nullptr)
+                {
+                    const Node* node = getRoot (place);
+                    if (node == nullptr)
+                    {
+                        return nullptr;
+                    }
+                    if (isContextType (node->type))
+                    {
+                        return node;
+                    }
+                    place = node->symbol->source;
+                }
+                return nullptr;
+            }
+
+            /** The same for a value, which can be new. */
+            const Node*
+            findHomeOfValue (const Node* value) const
+            {
+                value = valueOf (value);
+                return getRoot (value) == nullptr ? nullptr : findHome (value);
+            }
+
+            int
+            getEffectiveRegion (const Node* value)
+            {
+                return std::max (regionOf (value), originOf (value).getRegion ());
+            }
+
             /** What a new object gets for a field, if only that field of it is used. */
             const Node*
             findGiven (const Node* member) const
@@ -8298,6 +8620,10 @@ namespace levain
                 if (!holdsPointers (node->type) && !node->type->is (TypeKind::Range))
                 {
                     return STATIC_REGION;
+                }
+                if (findHomeOfValue (node) != nullptr)
+                {
+                    return INSIDE_REGION;
                 }
                 if (isFixed (node->type) && node->kind == NodeKind::Array)
                 {
@@ -9723,8 +10049,40 @@ namespace levain
                                       found->name + ".getInstance ()'");
                 }
                 setCallee (node, found);
+                if (isContextType (found->type))
+                {
+                    checkContent (node, found);
+                    return found->type;
+                }
                 checkArguments (node, found->fields, false);
                 return found->type;
+            }
+
+            /**
+             * The content of a new Context<T> is made in its memory, as in an '@context' block. That
+             * nothing in it belongs to others is checked later, by src/task_checker.cpp.
+             */
+            void
+            checkContent (Node* node, Symbol* context)
+            {
+                const Type* type = context->fields.front ()->type;
+                if (!type->is (TypeKind::Class) || canBeOpen (type) || holdsOpen (type) ||
+                    isReleasable (type) || isContextType (type) || holdsReferences (type) ||
+                    type->symbol->isException || type->symbol->isError || isSingletonType (type))
+                {
+                    unsupported (node->firstChild, "a 'Context' for " + type->name);
+                }
+                ++m_context;
+                try
+                {
+                    checkArguments (node, context->fields, false);
+                }
+                catch (const Mistake&)
+                {
+                    --m_context;
+                    throw;
+                }
+                --m_context;
             }
 
             // Account.open (...), int64.wrappingAdd (...), String.concat (...) and Memory.used ()
@@ -10627,7 +10985,8 @@ namespace levain
                 const Type* element = slice->type->element;
                 m_target = getOwner (slice);
                 m_hasTarget = true;
-                m_targetArray = findOther (slice);
+                m_targetArray = findHome (slice);
+                m_targetArray = m_targetArray != nullptr ? m_targetArray : findOther (slice);
                 try
                 {
                     if (type == element)

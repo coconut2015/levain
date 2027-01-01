@@ -1,0 +1,7 @@
+context_moved.lev:14:39: error: a 'Context' that leaves the block where it was made, or has a second name is not supported yet
+context_moved.lev:20:39: error: a 'Context' that leaves the block where it was made, or has a second name is not supported yet
+context_moved.lev:26:9: error: replacing a whole 'Context' is not supported yet
+context_moved.lev:31:15: error: a 'Context' that leaves the block where it was made, or has a second name is not supported yet
+context_moved.lev:32:15: error: a 'Context' that leaves the block where it was made, or has a second name is not supported yet
+context_moved.lev:37:39: error: a 'Context' for int64 is not supported yet
+context_moved.lev:42:25: error: the result of 'system:Context<Point>.getContent' refers to this object, which is gone after this line; give it a name first

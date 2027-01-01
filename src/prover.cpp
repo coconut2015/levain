@@ -3214,12 +3214,21 @@ namespace levain
                              arguments);
             }
 
+            /** Whether it belongs to Context<T>, of which everybody knows what 'getContent'
+             * returns. */
+            static bool
+            isPartOfContext (const Symbol* function)
+            {
+                return function->owner != nullptr && isContextType (function->owner->type);
+            }
+
             /** What a function returns, if that is one of its facts and this is its module. */
             std::string
             getKnownValue (const Symbol* function, const std::vector<std::string>& arguments)
             {
                 if (function->facts.value == nullptr || m_function == nullptr ||
                     (function->enclosing == nullptr && // who gets a lambda gets all of it
+                     !isPartOfContext (function) &&
                      function->node->tree->getModule () != m_function->node->tree->getModule ()))
                 {
                     return "";

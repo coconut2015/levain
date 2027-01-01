@@ -149,6 +149,42 @@ kept but with ``copy``, since they could still change it.
 arrays``. That is every function that keeps or returns a text or an array that it was given, without ``copy``. Nothing depends
 on these two yet. They are for functions that run at the same time.
 
+Memory with a name
+------------------
+
+A ``Context<Shop>`` from ``system`` is memory of its own for one object, its content, and all that this has:
+
+.. literalinclude:: ../../tests/docs/context.lev
+   :start-after: // [use]
+   :end-before: // [use end]
+   :dedent: 4
+
+It goes away as a whole with the block of its variable. Until then, objects can come and go in it, and nothing else gets mixed in. A
+small one takes about 2 KB.
+
+- ``getContent ()`` gives the content for reading, and ``getMutableContent ()`` for changing it. Neither copies anything.
+- **Nothing goes in or out without** ``copy``, since the context can go away sooner than what is outside. The copy is made where the value goes, so in the
+  context for ``shop.getMutableContent ().customers.append (copy (name))``, and outside of it for ``title = copy (shop.getContent ().title)``. That also holds
+  between two contexts.
+- **A text in it can be used within one statement** without ``copy``, and a loop can go through its arrays. A name for an object in it,
+  such as ``const Shop content = shop.getContent ()``, is fine too, as long as nothing of it is kept.
+- **Functions need to know nothing about it.** ``Main.print (shop.getContent ())`` works with any function for a ``Shop``. If one keeps
+  an argument, as ``setTitle`` does above, the call needs a ``copy``.
+- What is written as the content is made in the context, also in functions that are called there.
+
+Without ``copy``, the compiler finds the mistake, also through other functions:
+
+.. code-block:: text
+
+   example.lev:31:43: error: this does not belong to 'shop'; use 'copy' to put it there
+   example.lev:32:30: error: this belongs to a 'Context', which can go away sooner; use 'copy' to keep it
+
+A function that makes memory itself, such as ``setDoctor`` above, would put it into the current context, and not into ``shop``. So such a call is an
+error for now.
+
+The content is an object of a class that is not ``Releasable`` and has no ``virtual`` functions. A ``Context`` stays in the block where
+it was made: it cannot be copied, replaced, returned, or kept in an object, an array or a ``?`` yet.
+
 When to use one
 ---------------
 

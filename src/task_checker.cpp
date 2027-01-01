@@ -39,6 +39,11 @@ namespace levain
                 {
                     check (node->firstChild);
                 }
+                if (node->kind == NodeKind::Call && node->symbol->kind == SymbolKind::Class &&
+                    isContextType (node->type))
+                {
+                    checkContent (valueOf (node->firstChild->next));
+                }
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
                     if (child->kind == NodeKind::Start && node->kind != NodeKind::Let &&
@@ -109,9 +114,23 @@ namespace levain
                                                 "task a 'copy', or let it keep one");
             }
 
-            /** Whether nobody else has a new value, or any text or array in it. */
+            /** A context can go away, or to another task, so nothing in it can belong to others. */
+            void
+            checkContent (const Node* value)
+            {
+                if (!belongsToTask (value, true))
+                {
+                    report (value, "something in this belongs to somebody outside of the new "
+                                   "context; use 'copy' to put it there");
+                }
+            }
+
+            /**
+             * Whether nobody else has a new value, or any text or array in it. The result of a task
+             * can go to another one, but not into a new context, since its memory is elsewhere.
+             */
             static bool
-            belongsToTask (const Node* value)
+            belongsToTask (const Node* value, bool isContent = false)
             {
                 value = valueOf (value);
                 if (!holdsPointers (value->type) && !holdsReferences (value->type))
@@ -122,12 +141,13 @@ namespace levain
                 {
                     case NodeKind::String:
                     case NodeKind::None:
-                    case NodeKind::Get:
                         return true;
+                    case NodeKind::Get:
+                        return !isContent;
                     case NodeKind::Array:
-                        return belongToTask (value->firstChild);
+                        return belongToTask (value->firstChild, isContent);
                     case NodeKind::Conditional:
-                        return belongToTask (value->firstChild->next);
+                        return belongToTask (value->firstChild->next, isContent);
                     case NodeKind::Call:
                         break;
                     default:
@@ -146,7 +166,7 @@ namespace levain
                 }
                 if (function->kind != SymbolKind::Function)
                 {
-                    return belongToTask (value->firstChild->next);
+                    return belongToTask (value->firstChild->next, isContent);
                 }
                 for (const Symbol* singleton : function->singletons)
                 {
@@ -158,7 +178,7 @@ namespace levain
                 const Node* child = value->firstChild->next;
                 for (const Symbol* parameter : function->parameters)
                 {
-                    if (function->facts.counted.count (parameter) != 0 && !belongsToTask (child))
+                    if (function->facts.counted.count (parameter) != 0 && !belongsToTask (child, isContent))
                     {
                         return false;
                     }
@@ -168,11 +188,11 @@ namespace levain
             }
 
             static bool
-            belongToTask (const Node* first)
+            belongToTask (const Node* first, bool isContent)
             {
                 for (const Node* value = first; value != nullptr; value = value->next)
                 {
-                    if (!belongsToTask (value))
+                    if (!belongsToTask (value, isContent))
                     {
                         return false;
                     }

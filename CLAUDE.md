@@ -131,6 +131,10 @@ is now. This file has what they do not: the rules for changes, and where the lan
   `Symbol::kept` which other arguments stay in them. `returned` and `returnsNewMemory` say the same for the result. All four are only known when all functions are checked
   (`findPlaces`). Then a `copy` in an argument gets its place (`findContext`), and each call is checked. Before that, `regionOf` takes each
   result for new, and only reports what stays wrong in any case (`canLiveLonger`). When in doubt, it is new memory.
+- **What is in a `Context<T>` belongs to it alone**, since it can go away at any time. It is a class of `system`, but its memory and its border are the compiler's:
+  `findHome` finds the context that a place is in, whose values have `INSIDE_REGION`. `Symbol::comesFrom` says which arguments and contexts something can have a part of, also
+  if it is new otherwise, which `kept` and `returned` do not. So a new way to put one value into another has to go through `requireOutlives` or `addSources`. In C++ it is an
+  `lv::NamedMemory` next to the content, and the `freed/` tests stop if something of it is left at its end.
 - The parser uses `ecs` tables: the compressed ones of CookCC 1.0 make parsers from cookcc-cpp loop
   forever.
 
