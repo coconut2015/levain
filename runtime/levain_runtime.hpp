@@ -4833,6 +4833,163 @@ namespace lv
         }
     };
 
+    /**
+     * What is in a PublishedContext<T>: the lock for those who change it, and the version that
+     * readers get. Each version is a context of its own, and stays until nobody has it any more.
+     */
+    template <class Content> class PublishedMonitor : public Monitor
+    {
+    public:
+        PublishedMonitor (Place line, Content&& content)
+            : Monitor (line)
+            , m_current (new (std::nothrow) Current ())
+        {
+            if (m_current != nullptr)
+            {
+                m_current->version = new (std::nothrow) Kept (std::move (content));
+            }
+            if (m_current == nullptr || m_current->version == nullptr)
+            {
+                error<OutOfMemoryError> (line, "out of memory");
+            }
+        }
+
+    private:
+        template <class> friend class Version;
+        template <class> friend class PublishingLock;
+
+        struct Kept
+        {
+            explicit Kept (Content&& content)
+                : content (std::move (content))
+            {
+            }
+
+            Content content;
+            std::atomic<std::int64_t> count{1}; // its readers, and one while it is the current one
+        };
+
+        struct Current
+        {
+            std::mutex mutex; // only for a few steps, so nobody waits for a change
+            Kept* version = nullptr;
+
+            ~Current ()
+            {
+                leave (version);
+            }
+
+            /** Gives the current one to a reader. */
+            Kept*
+            enter ()
+            {
+                const std::lock_guard<std::mutex> lock (mutex);
+                ++version->count;
+                return version;
+            }
+
+            static void
+            leave (Kept* version)
+            {
+                if (version != nullptr && --version->count == 0)
+                {
+                    delete version;
+                }
+            }
+        };
+
+        std::unique_ptr<Current> m_current;
+    };
+
+    /** A reader of a PublishedContext<T>. It has the version until its block ends. */
+    template <class Content> class Version
+    {
+    public:
+        explicit Version (const PublishedMonitor<Content>& monitor)
+            : m_version (monitor.m_current->enter ())
+        {
+        }
+
+        Version (const Version&) = delete;
+        Version& operator= (const Version&) = delete;
+
+        ~Version ()
+        {
+            PublishedMonitor<Content>::Current::leave (m_version);
+        }
+
+        Content&
+        get () const
+        {
+            return m_version->content;
+        }
+
+    private:
+        typename PublishedMonitor<Content>::Kept* m_version;
+    };
+
+    /**
+     * Who changes a PublishedContext<T>. The block changes a copy, and its end publishes that one,
+     * unless an exception, an error or a stop leaves the block.
+     */
+    template <class Content> class PublishingLock : public ChangingLock
+    {
+    public:
+        explicit PublishingLock (const PublishedMonitor<Content>& monitor)
+            : ChangingLock (monitor)
+            , m_current (*monitor.m_current)
+            , m_exceptions (std::uncaught_exceptions ())
+        {
+        }
+
+        ~PublishingLock ()
+        {
+            if (m_change == nullptr || std::uncaught_exceptions () > m_exceptions)
+            {
+                return;
+            }
+            Kept* old = nullptr;
+            {
+                const std::lock_guard<std::mutex> lock (m_current.mutex);
+                old = std::exchange (m_current.version, m_change.release ());
+            }
+            PublishedMonitor<Content>::Current::leave (old);
+        }
+
+        /** What a 'when' looks at. Nobody else can replace it while this has the lock. */
+        Content&
+        getNow () const
+        {
+            return m_current.version->content;
+        }
+
+        /** Makes the copy that the block changes, with the limit that the other one has. */
+        Content&
+        startChange (Place line)
+        {
+            const Content& old = getNow ();
+            NamedMemory memory (line, old.context ().getFootprintLimit ());
+            Context& context = *memory;
+            {
+                const NamedScope scope (context);
+                m_change.reset (new (std::nothrow) Kept (Content{
+                    std::move (memory), copy (context, old.f_content), NamedEnding (context)}));
+            }
+            if (m_change == nullptr)
+            {
+                error<OutOfMemoryError> (line, "out of memory");
+            }
+            return m_change->content;
+        }
+
+    private:
+        using Kept = typename PublishedMonitor<Content>::Kept;
+
+        typename PublishedMonitor<Content>::Current& m_current;
+        const int m_exceptions;
+        std::unique_ptr<Kept> m_change;
+    };
+
     /** What is in a MessageQueue<T>. It stays at its address when that moves. */
     class Mailbox
     {

@@ -1,0 +1,47 @@
+import system:PublishedContext
+
+class Counter
+{
+    int64 value
+}
+
+class Main
+{
+    /// The next block can have another version, so nothing is known about it.
+    static void look (const PublishedContext<Counter> shared)
+    {
+        int64 before = 0
+        synchronized (Counter counter in shared)
+            when counter.value < 50
+        {
+            check (counter.value < 50)
+            counter.value = 7
+            before = counter.value
+        }
+        synchronized (const Counter counter in shared)
+        {
+            check (counter.value == before)
+        }
+    }
+
+    /// Nobody ever sees a broken version, so neither reading nor changing it is an error.
+    static void reset (const PublishedContext<Counter> shared)
+        never errors
+    {
+        synchronized (Counter counter in shared)
+        {
+            counter.value = 0
+        }
+        synchronized (const Counter counter in shared)
+        {
+            print (counter.value)
+        }
+    }
+
+    static void main ()
+    {
+        const PublishedContext<Counter> shared = PublishedContext<Counter> (Counter (1))
+        Main.look (shared)
+        Main.reset (shared)
+    }
+}

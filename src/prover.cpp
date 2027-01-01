@@ -4829,7 +4829,8 @@ namespace levain
                 {
                     return own;
                 }
-                if (node->kind == NodeKind::Locked && (kinds & BROKEN_OBJECT_ERROR) != 0)
+                if (node->kind == NodeKind::Locked && (kinds & BROKEN_OBJECT_ERROR) != 0 &&
+                    !isPublishedType (node->firstChild->type)) // it throws the broken one away
                 {
                     return m_program.getPlace (node) +
                            ", an earlier error can have left what this locks in the middle of a "

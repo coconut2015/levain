@@ -182,6 +182,47 @@ In a ``SharedContext``, only one task at a time reads the object. That is right 
   needs a ``copy``, and the compiler says where.
 - Everything else is as for a ``SharedContext``, also ``when``, several objects at once, and ``ReadWriteContext.from (shop)``.
 
+Readers that never wait
+~~~~~~~~~~~~~~~~~~~~~~~
+
+For what nearly everybody only reads, such as settings, there is the ``PublishedContext``. Who changes it changes a copy, and the end of the block publishes that one:
+
+.. literalinclude:: ../../tests/docs/published_contexts.lev
+   :start-after: // [publish]
+   :end-before: // [publish end]
+   :dedent: 4
+
+- **A reader gets the last version that is finished**, also while another task is in the middle of a change. It keeps that one until its block ends, and the next block can get a newer one.
+  So a function that only reads one can promise ``never waits``, and can be called in another ``synchronized`` block.
+- **After an exception or an error in the block, the copy is gone**, and the version from before stays. In the other two kinds, what an exception leaves halfway stays as it is.
+- Those who change it wait for each other, and can have a ``when``. A reader has none, since it never waits.
+- With several objects in one block, each is published by itself. So a reader of two can get a new version of one and an old version of the other.
+- **Each change copies the whole object.** It cannot have links, since those of a copy would still lead to the old version.
+- As in a ``ReadWriteContext``, a block that only reads counts nothing in the object.
+
+Which one to take:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 25 25 25 25
+
+   * - Type
+     - Who reads waits for
+     - Who changes it waits for
+     - Good for
+   * - ``SharedContext``
+     - everybody
+     - everybody
+     - Short blocks. The normal choice.
+   * - ``ReadWriteContext``
+     - who changes it
+     - everybody
+     - Long reading, and few changes
+   * - ``PublishedContext``
+     - nobody
+     - others who change it
+     - Settings and tables that everybody reads
+
 Single numbers
 ~~~~~~~~~~~~~~
 

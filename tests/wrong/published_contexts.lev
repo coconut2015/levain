@@ -1,0 +1,61 @@
+import system:Link
+import system:PublishedContext
+
+class Item
+{
+    const String name
+    const Link<Item>? next
+}
+
+class Settings
+{
+    String name
+}
+
+class Main
+{
+    static void wait (const PublishedContext<Settings> shared)
+    {
+        synchronized (const Settings settings in shared)
+            when settings.name == "ready"
+        {
+            print (settings.name)
+        }
+    }
+
+    /// The other one can change, and this one cannot.
+    static void waitForTwo (const PublishedContext<Settings> first, const PublishedContext<Settings> second)
+    {
+        synchronized (const Settings left in first, Settings right in second)
+            when left.name == right.name
+        {
+            right.name = "c"
+        }
+    }
+
+    static void link ()
+    {
+        const PublishedContext<Item> items = PublishedContext<Item> (Item (name: "a", next: null))
+        synchronized (const Item item in items)
+        {
+            print (item.name)
+        }
+    }
+
+    static void change (const PublishedContext<Settings> shared)
+    {
+        synchronized (const Settings settings in shared)
+        {
+            settings.name = "b"
+        }
+    }
+
+    static void main ()
+    {
+        const PublishedContext<Settings> shared = PublishedContext<Settings> (Settings ("a"))
+        Main.wait (shared)
+        Main.waitForTwo (first: shared, second: shared)
+        Main.link ()
+        Main.change (shared)
+    }
+}

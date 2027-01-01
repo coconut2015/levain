@@ -224,6 +224,12 @@ namespace levain
     /** Whether this is a ReadWriteContext<T>, which several tasks can read at the same time. */
     bool isReadWriteType (const Type* type);
 
+    /** Whether this is a PublishedContext<T>, whose readers have a version and no lock. */
+    bool isPublishedType (const Type* type);
+
+    /** Whether a 'synchronized' block takes this only to read a version of it, without a lock. */
+    bool isVersion (const Node* locked);
+
     /** What a 'synchronized' block declares for each context that it has locked. Others have none.
      */
     std::vector<const Node*> getLocks (const Node* block);

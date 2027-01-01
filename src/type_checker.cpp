@@ -9949,6 +9949,16 @@ namespace levain
                 if (when != nullptr)
                 {
                     requireLook (when->firstChild, locks);
+                    for (const Lock& lock : locks)
+                    {
+                        if (isVersion (lock.taken->lastChild) &&
+                            hasName (when->firstChild, lock.name))
+                        {
+                            fail (lock.place, "who only reads a 'PublishedContext' never waits, so "
+                                              "there is no 'when'; leave out 'const' to wait for a "
+                                              "change");
+                        }
+                    }
                     waiting = makeNode (when, NodeKind::Block, "{",
                                         {makeNode (when, NodeKind::Annotations, "")});
                     waiting->isAdded = true;
@@ -10038,7 +10048,8 @@ namespace levain
                 m_known.insert (shared);
                 if (!isSharedType (type))
                 {
-                    fail (shared, "only a 'SharedContext' or a 'ReadWriteContext' can be locked, "
+                    fail (shared, "only a 'SharedContext' or a context such as 'ReadWriteContext' "
+                                  "can be locked, "
                                   "and this is " +
                                       type->name);
                 }
@@ -10077,6 +10088,7 @@ namespace levain
                     isWhole ? name : node, NodeKind::Let, kept,
                     {makeType (node, context), makeNode (shared, NodeKind::Locked, "", {shared})});
                 taken->isConst = part->isConst;
+                taken->lastChild->isConst = part->isConst;
                 taken->isAdded = true;
                 return Lock{text, name, written, content, isWhole, taken};
             }
@@ -12095,6 +12107,7 @@ namespace levain
                 setCallee (node, found);
                 if (isSharedType (found->type))
                 {
+                    requirePublished (node, found->type);
                     // its one field is a new context for what is written here
                     const Type* inner = found->fields.front ()->type;
                     const Node* written = node->firstChild->next;
@@ -12197,7 +12210,8 @@ namespace levain
                 const Symbol* found = findClass (name, name->lexeme.text);
                 const std::string start = std::string (SYSTEM_MODULE) + ":";
                 return found != nullptr && (found->name == start + SHARED_CONTEXT_NAME ||
-                                            found->name == start + READ_WRITE_CONTEXT_NAME)
+                                            found->name == start + READ_WRITE_CONTEXT_NAME ||
+                                            found->name == start + PUBLISHED_CONTEXT_NAME)
                            ? found
                            : nullptr;
             }
@@ -12205,7 +12219,22 @@ namespace levain
             static std::string
             getSharedName (const Type* type)
             {
-                return isReadWriteType (type) ? READ_WRITE_CONTEXT_NAME : SHARED_CONTEXT_NAME;
+                return isReadWriteType (type)   ? READ_WRITE_CONTEXT_NAME
+                       : isPublishedType (type) ? PUBLISHED_CONTEXT_NAME
+                                                : SHARED_CONTEXT_NAME;
+            }
+
+            /** The links of a copy would still lead to the version from before. */
+            void
+            requirePublished (const Node* node, const Type* type)
+            {
+                const Type* content = type->symbol->instance->types.front ();
+                if (isPublishedType (type) && holdsLinks (content))
+                {
+                    fail (node, "a 'PublishedContext' copies what is in it, and cannot have links, "
+                                "as " +
+                                    content->name + " has");
+                }
             }
 
             /** 'SharedContext.from (shop)', a new object that takes the context over as its field.
@@ -12228,6 +12257,7 @@ namespace levain
                 m_known.insert (context);
                 Symbol* made = instantiate (shared, {type->symbol->fields.front ()->type}, node);
                 setCallee (node, made);
+                requirePublished (node, made->type);
                 checkArguments (node, made->fields, false);
                 return made->type;
             }

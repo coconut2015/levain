@@ -3,7 +3,7 @@ shared_contexts.lev:43:20: error: 'context' belongs to the caller, so it cannot 
 shared_contexts.lev:54:29: error: this belongs to a 'Context', which can go away sooner; use 'copy' to keep it
 shared_contexts.lev:58:21: error: 'account' cannot change, since it is 'const'
 shared_contexts.lev:62:13: error: this block uses 'context', so nobody can replace it or hand it over in it
-shared_contexts.lev:64:48: error: only a 'SharedContext' or a 'ReadWriteContext' can be locked, and this is system:Context<Account>
+shared_contexts.lev:64:48: error: only a 'SharedContext' or a context such as 'ReadWriteContext' can be locked, and this is system:Context<Account>
 shared_contexts.lev:68:29: error: expected Account or system:Context<Account>, but this is Node
 shared_contexts.lev:72:37: error: there is already something named 'owner'; choose another name
 shared_contexts.lev:76:42: error: nobody else has this object, so there is nothing to lock; give it a name first

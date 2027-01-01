@@ -1130,7 +1130,7 @@ namespace levain
     canWaitItself (const Node* code)
     {
         if (code->kind == NodeKind::Get || code->kind == NodeKind::Join ||
-            code->kind == NodeKind::Locked || isParallel (code) ||
+            (code->kind == NodeKind::Locked && !isVersion (code)) || isParallel (code) ||
             (isSharedCall (code) &&
              (code->symbol->name == "memorySend" || code->symbol->name == "memoryWait" ||
               code->symbol->name == "memoryWaitFirst")))
@@ -1622,7 +1622,10 @@ namespace levain
         {
             if (node->kind == NodeKind::Locked)
             {
-                reasons.insert ("for a lock");
+                if (canWaitItself (node))
+                {
+                    reasons.insert ("for a lock");
+                }
             }
             else if (node->kind == NodeKind::Get || node->kind == NodeKind::Join)
             {

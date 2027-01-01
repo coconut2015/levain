@@ -176,9 +176,13 @@ namespace levain
             requireNoWait (const Node* node)
             {
                 bool isReported = false;
-                if (const std::vector<const Node*> locks = getLocks (node); !locks.empty ())
+                const std::vector<const Node*> locks = getLocks (node);
+                const auto waiting =
+                    std::find_if (locks.begin (), locks.end (),
+                                  [] (const Node* lock) { return canWait (lock->lastChild); });
+                if (waiting != locks.end ())
                 {
-                    report (locks.front (),
+                    report (*waiting,
                             (m_limited == nullptr && !m_isInRound ? "this waits for another lock"
                                                                   : "this waits for a lock") +
                                 m_noWait);
@@ -596,8 +600,8 @@ namespace levain
             }
 
             /**
-             * Several tasks can read a ReadWriteContext<T> at the same time, also in a 'when'. So
-             * none of them counts anything in it.
+             * Several tasks can read a ReadWriteContext<T>, also in a 'when', or the same version
+             * of a PublishedContext<T> at the same time. So none of them counts anything in it.
              */
             void
             checkReading (const Node* block, const std::vector<const Node*>& locks)
@@ -613,8 +617,7 @@ namespace levain
                     {
                         report (lock->lastChild->firstChild,
                                 "this block can count one more name for a part of what it reads, "
-                                "and others can read a 'ReadWriteContext' at the same time; use a "
-                                "'copy'");
+                                "and others can read it at the same time; use a 'copy'");
                     }
                 }
             }
@@ -622,7 +625,8 @@ namespace levain
             static bool
             isReading (const Node* lock)
             {
-                return lock->isConst && isReadWriteType (lock->lastChild->firstChild->type);
+                const Type* type = lock->lastChild->firstChild->type;
+                return lock->isConst && (isReadWriteType (type) || isPublishedType (type));
             }
 
             static std::string
