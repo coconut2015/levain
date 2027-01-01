@@ -30,6 +30,8 @@ class LevainLexer(RegexLexer):
 
     tokens = {
         'root': [
+            # only in front of a condition on a line of its own, and a name everywhere else
+            (r'(\n\s*)(when)(?=[ ]+(?!(and|or|in)\b)[\w("\'-])', bygroups(Text, Keyword)),
             (r'\s+', Text),
             (r'///.*', String.Doc),
             (r'//.*', Comment.Single),
@@ -43,7 +45,6 @@ class LevainLexer(RegexLexer):
             # these are names everywhere else
             (r'\btasks\b(?=[ \t]*(//[^\n]*)?\n\s*\{)', Keyword),
             (r'\block\b(?=[ ]*\(([^()"\'/]|/[^()"\'/]|//[^\n]*\n)*(?<=\s)in[\s/])', Keyword),
-            (r'(?<=\n)([ ]*)(when)(?=[ ]+(?!(and|or|in)\b)[\w("\'-])', bygroups(Text, Keyword)),
             (r'\bstart\b(?=[ ]+[a-zA-Z])(?![ ]+(and|or)\b)', Keyword),
             (words(WORDS, prefix=r'\b', suffix=r'\b'), Keyword),
             (words(VALUES, prefix=r'\b', suffix=r'\b'), Keyword.Constant),
