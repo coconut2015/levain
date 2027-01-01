@@ -11,4 +11,9 @@ made
 made made
 whole
 19
+19 38 57
+two of these are the same object, and each object is locked once
+two of these are the same object, and each object is locked once
+changed
+true
 exit code 0

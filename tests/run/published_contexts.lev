@@ -195,6 +195,47 @@ class Main
         }
     }
 
+    /// Reading never waits, so the rounds of a loop can do it.
+    static void scale (const PublishedContext<Settings> shared, int64[] numbers)
+    {
+        @parallel
+        for (int64& number in numbers)
+        {
+            synchronized (const Settings settings in shared)
+            {
+                number *= settings.levels[0]
+            }
+        }
+    }
+
+    /// Each object is there once, also if a block only reads it.
+    static void readAndChange (const PublishedContext<Settings> first, const PublishedContext<Settings> second)
+    {
+        try
+        {
+            synchronized (const Settings from in first, Settings to in second)
+            {
+                to.name = copy (from.name)
+            }
+            print ("changed")
+        }
+        catch (const Error error)
+        {
+            print (error.getMessage ())
+        }
+        try
+        {
+            synchronized (const Settings left in first, const Settings right in second)
+            {
+                print (left.name == right.name)
+            }
+        }
+        catch (const Error error)
+        {
+            print (error.getMessage ())
+        }
+    }
+
     static void show (const PublishedContext<Settings> shared)
         never waits
     {
@@ -260,5 +301,10 @@ class Main
         const SharedContext<Counter> counter = SharedContext<Counter> (Counter (0))
         Main.addTo (first: other, second: defaults.settings, counter: counter)
         Main.show (defaults.settings)
+        int64[] numbers = [1, 2, 3]
+        Main.scale (defaults.settings, &numbers)
+        print (numbers[0], numbers[1], numbers[2])
+        Main.readAndChange (first: other, second: other)
+        Main.readAndChange (first: other, second: defaults.settings)
     }
 }

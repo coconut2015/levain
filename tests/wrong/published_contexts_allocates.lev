@@ -1,0 +1,28 @@
+import system:PublishedContext
+
+class Settings
+{
+    String name
+}
+
+class Main
+{
+    /// A change needs memory for the copy, and reading needs none.
+    @noAlloc
+    static void reset (const PublishedContext<Settings> shared)
+    {
+        synchronized (const Settings settings in shared)
+        {
+            print (settings.name.byteLength)
+        }
+        synchronized (Settings settings in shared)
+        {
+            settings.name = ""
+        }
+    }
+
+    static void main ()
+    {
+        Main.reset (PublishedContext<Settings> (Settings ("a")))
+    }
+}

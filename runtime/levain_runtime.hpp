@@ -4733,6 +4733,26 @@ namespace lv
         }
     };
 
+    [[noreturn]] inline void
+    failSame (Place line)
+    {
+        error<ContractError> (line,
+                              "two of these are the same object, and each object is locked once");
+    }
+
+    /** The same check as in 'take', for a block that only reads a version of some of them. */
+    inline void
+    requireDifferent (Place line, std::initializer_list<const Monitor*> monitors)
+    {
+        for (const Monitor* const* one = monitors.begin (); one != monitors.end (); ++one)
+        {
+            if (std::find (monitors.begin (), one, *one) != one)
+            {
+                failSame (line);
+            }
+        }
+    }
+
     template <class... Locks>
     void
     take (Place line, Locks&... locks)
@@ -4743,8 +4763,7 @@ namespace lv
         {
             if (&sorted[i - 1]->m_state == &sorted[i]->m_state)
             {
-                error<ContractError> (line, "two of these are the same object, and each object is "
-                                            "locked once");
+                failSame (line);
             }
         }
         for (Locked* lock : sorted)

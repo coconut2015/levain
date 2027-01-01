@@ -1724,18 +1724,20 @@ namespace levain
             {
                 std::vector<std::string> names;
                 std::vector<std::string> changing;
+                std::vector<std::string> monitors;
                 std::vector<const Node*> published; // which the block changes
                 std::vector<const Node*> versions;  // which it reads, as late as possible
                 const Node* node = first;
                 for (; node->kind == NodeKind::Let && node->lastChild->kind == NodeKind::Locked;
                      node = node->next)
                 {
+                    emitStatement (node);
+                    monitors.push_back ("&shared_" + m_locks.at (node->symbol) + ".monitor");
                     if (isVersion (node->lastChild))
                     {
                         versions.push_back (node);
                         continue;
                     }
-                    emitStatement (node);
                     names.push_back (m_locks.at (node->symbol));
                     if (isPublishedType (node->lastChild->firstChild->type))
                     {
@@ -1750,6 +1752,11 @@ namespace levain
                 {
                     emitWaitLine (first); // and not the line of the last object
                 }
+                if (!versions.empty () && monitors.size () > 1)
+                {
+                    line ("lv::requireDifferent (" + lineOf (first) + ", {" + join (monitors) +
+                          "});");
+                }
                 if (!names.empty ())
                 {
                     line ("lv::take (" + lineOf (first) + ", " + join (names) + ");");
@@ -1761,7 +1768,10 @@ namespace levain
                 }
                 for (const Node* version : versions)
                 {
-                    emitStatement (version);
+                    const std::string& lock = m_locks.at (version->symbol);
+                    line ("const lv::Version<" + typeOf (version->symbol->type) + "> " + lock +
+                          " (shared_" + lock + ".monitor);");
+                    emitVersion (version, ".get ()");
                 }
                 for (const Node* change : published)
                 {
@@ -1955,15 +1965,14 @@ namespace levain
                     const std::string lock = m_locks[symbol] = unique ("lock");
                     const std::string type = typeOf (shared->type);
                     line ("const " + type + "& shared_" + lock + " = " + value (shared) + ";");
+                    if (isVersion (node->lastChild))
+                    {
+                        return; // it gets one when the block has all locks
+                    }
                     if (isPublishedType (shared->type))
                     {
-                        line ((node->isConst ? "lv::Version<" : "lv::PublishingLock<") +
-                              typeOf (symbol->type) + "> " + lock + " (shared_" + lock +
-                              ".monitor);");
-                        if (node->isConst)
-                        {
-                            emitVersion (node, ".get ()");
-                        }
+                        line ("lv::PublishingLock<" + typeOf (symbol->type) + "> " + lock +
+                              " (shared_" + lock + ".monitor);");
                         return; // who changes it gets a copy after the 'when'
                     }
                     line ((node->isConst ? "lv::Locked " : "lv::ChangingLock ") + lock +
