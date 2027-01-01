@@ -132,7 +132,7 @@ counters stay as they are, and a task writes `copy`. It was not measured on x86.
   waits for them, closes what is open, and stops after that.
 - Stopping runs each `finally` and `close ()`, as an error does. It cannot be caught, and nothing is printed.
 - **A task only stops where it waits outside of each `finally` and `close ()`**, also outside of those of its callers. In them, a wait ends as it would without stopping,
-  whether the task is asked to stop then or is stopping already. It goes on after them, up to the next such place. So nothing is closed halfway, or twice, and being
+  whether the task is asked to stop then or is stopping already. It goes on after them, up to the next such place. What a `close ()` ensures belongs to it, and `isClosed ()` is protected too. So nothing is closed halfway, or twice, and being
   asked alone stops nothing. A `close ()` that can wait for long has to have a time limit itself.
 - **An error in a `finally` or `close ()` takes the place of the stop, and ends the task.** Nothing that the stop would have passed can catch it: no `catch`, and no
   `transaction`. The runtime remembers that the task is being stopped, also if another error follows. The one who started the task gets

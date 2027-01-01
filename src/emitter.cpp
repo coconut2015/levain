@@ -1097,8 +1097,22 @@ namespace levain
                     emitEntry (function);
                     emitWholeCheck (function);
                 }
+                emitProtection (function);
                 emitChecked (function, contracts);
                 close ();
+            }
+
+            /**
+             * Nothing stops in the middle of a 'close ()', also not in what it ensures. 'isClosed'
+             * decides whether something has to be closed, so that has to have an answer too.
+             */
+            void
+            emitProtection (const Symbol* function)
+            {
+                if (worksIfBroken (function) && function->facts.waits)
+                {
+                    line ("const lv::Protected " + unique ("whole") + ";");
+                }
             }
 
             /**
@@ -1338,10 +1352,6 @@ namespace levain
             emitBody (const Symbol* function, const Node* first)
             {
                 m_covered = isCovered (function) ? function : nullptr;
-                if (m_isInClose && canWait (function->node))
-                {
-                    line ("const lv::Protected " + unique ("whole") + ";");
-                }
                 emitStatements (first);
                 m_covered = nullptr;
             }

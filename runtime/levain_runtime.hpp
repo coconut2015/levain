@@ -2582,7 +2582,16 @@ namespace lv
         void
         wake ()
         {
+            wake ([] {});
+        }
+
+        /** Makes a change that who waits here sees as a whole, or not at all. */
+        template <class Change>
+        void
+        wake (Change change)
+        {
             std::lock_guard<std::mutex> lock (m_mutex); // who waits has looked already, or will
+            change ();
             m_changed.notify_one ();
         }
 
@@ -3280,14 +3289,17 @@ namespace lv
     {
         Tasks& block = m_block;
         const bool hasFailed = hasError ();
-        m_hasEnded.store (true, std::memory_order_release);
-        if (hasFailed)
-        {
-            // whoever sees this also sees that the task has ended
-            block.m_failed.fetch_add (1, std::memory_order_release);
-        }
-        block.m_running.fetch_sub (1, std::memory_order_release);
-        block.m_waiter.wake (); // it waits for the end of the thread before all of this goes away
+        // the block waits for the end of the thread before all of this goes away
+        block.m_waiter.wake (
+            [&]
+            {
+                m_hasEnded.store (true, std::memory_order_release);
+                if (hasFailed)
+                {
+                    block.m_failed.fetch_add (1, std::memory_order_release);
+                }
+                block.m_running.fetch_sub (1, std::memory_order_release);
+            });
     }
 
     /**
@@ -3307,14 +3319,11 @@ namespace lv
         Target target;
         for (Tasks* next = block; next != nullptr; next = next->m_outer)
         {
-            if (next->m_protection != protection ||
-                next->m_failed.load (std::memory_order_acquire) == 0)
-            {
-                continue;
-            }
             const bool isOwn = awaited != nullptr && &awaited->getBlock () == next &&
                                awaited->hasEnded () && awaited->hasError ();
-            if (!isOwn)
+            const std::size_t own = isOwn ? 1 : 0; // others can have failed too
+            if (next->m_protection == protection &&
+                next->m_failed.load (std::memory_order_acquire) > own)
             {
                 target = {true, next};
             }

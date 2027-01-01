@@ -100,7 +100,8 @@ If several tasks end with an error and nobody has called ``get ()``, the first o
 the messages of the others are written too, also those of tasks in tasks.
 
 **An error in a task ends the whole block**, unless a ``catch`` gets it at the ``get ()`` of that task and goes on. So as soon as the block waits for
-anything else, it stops the other tasks, and the error comes out at its end. No ``catch`` in the block gets it on the way there.
+anything else, it stops the other tasks, and the error comes out at its end. No ``catch`` in the block gets it on the way there. The
+``get ()`` of another task is something else too, even if that one has failed as well.
 
 Stopping
 --------
@@ -125,6 +126,7 @@ On its way out, a task that stops runs each ``finally``, and closes what is open
 <transactions>` counts it as a failure, since it is neither an exception nor an error.
 
 - **In a** ``finally`` **or a** ``close ()`` **nothing is stopped.** What waits there waits for the end, so nothing is closed halfway.
+  The same holds for what a ``close ()`` ensures, and for ``isClosed ()``.
 - **If one of them ends with an error, that takes the place of the stop.** No ``catch`` of the task gets it, and it comes out where
   somebody waits for the task. The same holds for an error of another task that the stopped one has started.
 - So a function with :ref:`never errors <never-errors>` can have no such error, even with a ``catch`` around it.

@@ -123,7 +123,7 @@ is now. This file has what they do not: the rules for changes, and where the lan
 - **A stop is an `lv::Stop` that only the runtime catches**, at the end of the task, or of the `tasks` block in which another task has
   failed. It can come from each place that waits (`canWait`, `Facts::waits`), so a new way to wait has to be known there, and has to
   use `lv::Waiter`. It is an error for all that the program leaves halfway: `lv::keep`, and `BrokenObjects`. What
-  a user wrote in a `finally`, and each `close ()`, is `lv::Protected` if it can wait.
+  a user wrote in a `finally`, and each `close ()` with what it ensures, and each `isClosed ()`, is `lv::Protected` if it can wait.
 - **An error while a task stops gets past each `catch`** that the stop would have passed (`lv::isPassedByStop`), so `never errors`
   counts it (`findErrorInStop`, `Facts::errorsInStop`).
 - **New memory only goes into an object of the current context.** `Symbol::keepsMemory` says which parameters can get
