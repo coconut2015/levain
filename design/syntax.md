@@ -1799,9 +1799,9 @@ has its own tables, so its parser has to show it again before any program is cha
   `values.slice (from: 0, to: values.length)` does it, without a copy.
 - Arrays of objects that have to be closed, and `T?` for them
 - What a GUI needs beyond inheritance: how an override calls the function that it replaces, whether there is
-  `protected`, and how a widget refers to its parent, which is a case for handles
+  `protected`, and how a widget refers to its parent, which is a case for the links in [contexts.md](contexts.md)
 - How a template asks for an interface, such as a `T` that is `Comparable`
-- Handles, for graphs and objects that others also refer to
+- Graphs, and objects that others also refer to. [contexts.md](contexts.md) proposes links for them
 - Maps, sets, files and the rest of a standard library
 - `int128` and `uint128`. **Decided:** they come later, as code of the standard library and not as types of the
   compiler. Since operators cannot be defined for classes, they are used as functions there, such as

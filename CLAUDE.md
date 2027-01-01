@@ -169,5 +169,5 @@ After them:
 3. Configurations of a module (`design/modules.md`) in place of `@config` and `@when`, and `@asm`. All three are parsed
    but not supported
 
-Not designed yet: changing cyclic data safely. `design/rust.md` compares Levain with the main features of Rust, which are the goal, and lists
+`design/contexts.md` proposes `Context` and `Link`, for cyclic data and for memory that moves. Nothing of it is decided but the name. `design/rust.md` compares Levain with the main features of Rust, which are the goal, and lists
 what else is missing.
