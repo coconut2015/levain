@@ -294,10 +294,13 @@ program notices it at once. It ends, and says where each one waits:
        work.lev:15: the task that was started at work.lev:46 waits for a message
        work.lev:34: the task that was started at work.lev:48 waits for room in a queue
 
+- **Errors of tasks that have failed come first**, since they can be the reason: who waits for a message may wait for the one that such a task did not
+  send any more.
 - **No** ``catch`` **gets this, and no** ``finally`` **runs**, since these could wait too. ``never errors`` says nothing about it, so such a function can still wait
   forever.
 - **A wait with a time limit ends by itself**, so there is nothing to notice before that.
-- As long as one task can go on, nothing is reported, even if all others wait for each other.
+- As long as one task can go on, nothing is reported, even if all others wait for each other. A task that
+  waits since another one makes the same singleton counts as one that can go on. So if making a singleton waits forever, this is only noticed while no second task needs it.
 - A test that ends so has always failed, also with ``errors: true``.
 
 Stopping

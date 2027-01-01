@@ -1,14 +1,14 @@
 tasks_all_wait.lev: proved 1 of 2 checks; the program makes the other 1 when it runs
 tasks_all_wait.lev:19: error: all tasks wait for each other, so none of them can go on
-    tasks_all_wait.lev:19: 'main' waits for the end of its tasks
+    tasks_all_wait.lev:19: the test waits for the end of its tasks
     tasks_all_wait.lev:10: the task that was started at tasks_all_wait.lev:21 waits for a message
 FAILED Main.testReceive: all of its tasks waited for each other
 tasks_all_wait.lev:28: error: all tasks wait for each other, so none of them can go on
-    tasks_all_wait.lev:28: 'main' waits for the end of its tasks
+    tasks_all_wait.lev:28: the test waits for the end of its tasks
     tasks_all_wait.lev:10: the task that was started at tasks_all_wait.lev:30 waits for a message
 FAILED Main.testAnyError: all of its tasks waited for each other
 tasks_all_wait.lev:37: error: all tasks wait for each other, so none of them can go on
-    tasks_all_wait.lev:37: 'main' waits for the end of its tasks
+    tasks_all_wait.lev:37: the test waits for the end of its tasks
     tasks_all_wait.lev:10: the task that was started at tasks_all_wait.lev:39 waits for a message
 FAILED Main.testIndexError: all of its tasks waited for each other
 tasks_all_wait.lev: 0 of 3 tests passed

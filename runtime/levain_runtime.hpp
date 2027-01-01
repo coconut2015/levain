@@ -3125,7 +3125,7 @@ namespace lv
         static void
         add ()
         {
-            s_count.fetch_add (1, std::memory_order_relaxed);
+            s_count.fetch_add (1, std::memory_order_acq_rel); // 'fail' reads what all have done
         }
 
         /** The last one ends the program. What it waits for is known by then. */
@@ -3147,6 +3147,7 @@ namespace lv
         static inline Waiter* s_first = nullptr;            // the tasks, and not 'main'
         static inline Waiter* s_last = nullptr;
 
+        static void writeErrors (const Waiter& waiter);
         [[noreturn]] static void fail ();
     };
 
@@ -3341,39 +3342,6 @@ namespace lv
     }
 
     /** All others sleep and nobody wakes them, so this can look at them. */
-    inline void
-    Awake::fail ()
-    {
-        std::lock_guard<std::mutex> lock (s_mutex);
-        const Waiter& main = Waiter::ofMain ();
-        printError (main.line.getFile (), main.line.line,
-                    "all tasks wait for each other, so none of them can go on", "");
-        std::fprintf (stderr, "    %s:%d: 'main' waits for %s\n", main.line.getFile (),
-                      main.line.line, main.m_what);
-        // tasks of several threads come in any order, and the same mistake should look the same
-        std::vector<const Waiter*> waiters;
-        for (const Waiter* waiter = s_first; waiter != nullptr; waiter = waiter->m_next)
-        {
-            waiters.push_back (waiter);
-        }
-        const auto getOrder = [] (const Waiter* waiter)
-        {
-            return std::make_tuple (std::string (waiter->start.getFile ()), waiter->start.line,
-                                    std::string (waiter->line.getFile ()), waiter->line.line,
-                                    std::string (waiter->m_what));
-        };
-        std::sort (waiters.begin (), waiters.end (), [&] (const Waiter* left, const Waiter* right)
-                   { return getOrder (left) < getOrder (right); });
-        for (const Waiter* waiter : waiters)
-        {
-            std::fprintf (stderr, "    %s:%d: the task that was started at %s:%d waits for %s\n",
-                          waiter->line.getFile (), waiter->line.line, waiter->start.getFile (),
-                          waiter->start.line, waiter->m_what);
-        }
-        std::fflush (stderr);
-        std::_Exit (isTest () ? 5 : 1); // what is left cannot be released without waiting
-    }
-
     /** Remembers the line of the program, before something in it that can wait. */
     inline void
     waitsAt (Place line)
@@ -3597,19 +3565,25 @@ namespace lv
             }
             else if (report == Report::Print)
             {
-                for (const std::exception_ptr& error : m_errors)
-                {
-                    try
-                    {
-                        std::rethrow_exception (error);
-                    }
-                    catch (const Unwind& unwind)
-                    {
-                        printError (unwind);
-                    }
-                }
+                writeErrors ();
             }
             m_errors.clear ();
+        }
+
+        void
+        writeErrors () const
+        {
+            for (const std::exception_ptr& error : m_errors)
+            {
+                try
+                {
+                    std::rethrow_exception (error);
+                }
+                catch (const Unwind& unwind)
+                {
+                    printError (unwind);
+                }
+            }
         }
 
         /** Lets an error or an exception of the task go on here. Only one gets it. */
@@ -3982,6 +3956,7 @@ namespace lv
         }
 
     private:
+        friend class Awake;
         friend class Waiter;
         friend class AnyTask;
 
@@ -4223,6 +4198,61 @@ namespace lv
             outside = target.block->m_reports;
         }
         stopping () = {count.fetch_add (1, std::memory_order_relaxed) + 1, outside};
+    }
+
+    /** The errors of all tasks in the blocks of a thread that waits. */
+    inline void
+    Awake::writeErrors (const Waiter& waiter)
+    {
+        for (const Tasks* block = waiter.block; block != nullptr; block = block->m_outer)
+        {
+            for (const auto* tasks : {&block->m_done, &block->m_tasks})
+            {
+                for (const std::unique_ptr<AnyTask>& task : *tasks)
+                {
+                    task->writeErrors ();
+                }
+            }
+        }
+    }
+
+    inline void
+    Awake::fail ()
+    {
+        std::lock_guard<std::mutex> lock (s_mutex);
+        const Waiter& main = Waiter::ofMain ();
+        // tasks of several threads come in any order, and the same mistake should look the same
+        std::vector<const Waiter*> waiters;
+        for (const Waiter* waiter = s_first; waiter != nullptr; waiter = waiter->m_next)
+        {
+            waiters.push_back (waiter);
+        }
+        const auto getOrder = [] (const Waiter* waiter)
+        {
+            return std::make_tuple (std::string (waiter->start.getFile ()), waiter->start.line,
+                                    std::string (waiter->line.getFile ()), waiter->line.line,
+                                    std::string (waiter->m_what));
+        };
+        std::sort (waiters.begin (), waiters.end (), [&] (const Waiter* left, const Waiter* right)
+                   { return getOrder (left) < getOrder (right); });
+        // what has gone wrong before is the reason more often than not
+        writeErrors (main);
+        for (const Waiter* waiter : waiters)
+        {
+            writeErrors (*waiter);
+        }
+        printError (main.line.getFile (), main.line.line,
+                    "all tasks wait for each other, so none of them can go on", "");
+        std::fprintf (stderr, "    %s:%d: %s waits for %s\n", main.line.getFile (), main.line.line,
+                      isTest () ? "the test" : "'main'", main.m_what);
+        for (const Waiter* waiter : waiters)
+        {
+            std::fprintf (stderr, "    %s:%d: the task that was started at %s:%d waits for %s\n",
+                          waiter->line.getFile (), waiter->line.line, waiter->start.getFile (),
+                          waiter->start.line, waiter->m_what);
+        }
+        std::fflush (stderr);
+        std::_Exit (isTest () ? 5 : 1); // what is left cannot be released without waiting
     }
 
     /** Waits before what was declared in front of it goes away. */

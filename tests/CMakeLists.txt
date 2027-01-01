@@ -174,7 +174,7 @@ set_tests_properties (emit/copy_arguments PROPERTIES
 add_golden_test (run_proved_debug/order_in run order_in run --proof --debug)
 
 # whoever uses memory after it is freed is reported by AddressSanitizer, which needs malloc for that
-foreach (name borrowed_texts message_queues message_queues_contexts message_queues_stopped tasks_all_wait tasks_all_wait_conditions tasks_all_wait_inside time_limits wait wait_priority shared_contexts shared_contexts_from shared_contexts_two shared_contexts_when tasks_lent_contexts contexts context_block context_completed context_handed_over context_lengths context_in_objects context_links context_links_fields context_links_outside context_links_two context_links_types copy_arguments copy_into_arrays conditional_arguments conditional_texts finally_result order_in references releases releases_contracts releases_loops
+foreach (name borrowed_texts message_queues message_queues_contexts message_queues_stopped tasks_all_wait tasks_all_wait_conditions tasks_all_wait_failed tasks_all_wait_inside time_limits wait wait_priority shared_contexts shared_contexts_from shared_contexts_two shared_contexts_when tasks_lent_contexts contexts context_block context_completed context_handed_over context_lengths context_in_objects context_links context_links_fields context_links_outside context_links_two context_links_types copy_arguments copy_into_arrays conditional_arguments conditional_texts finally_result order_in references releases releases_contracts releases_loops
          releases_objects releases_results releases_second_names releases_shared releases_texts switches array_functions array_owners array_parts array_self
          singletons singleton_exception small_floats tasks tasks_kinds tasks_locals tasks_many tasks_order)
     add_golden_test (freed/${name} run ${name} run --no-proof --debug)
@@ -183,13 +183,13 @@ foreach (name borrowed_texts message_queues message_queues_contexts message_queu
 endforeach ()
 
 # whatever two tasks use at once without waiting for each other is reported by ThreadSanitizer
-foreach (name context_in_objects context_links message_queues message_queues_contexts message_queues_stopped tasks_all_wait tasks_all_wait_conditions tasks_all_wait_inside time_limits wait wait_priority shared_contexts shared_classes shared_contexts_from shared_contexts_two shared_contexts_when singletons tasks tasks_contexts tasks_copy_rows tasks_kinds tasks_lent_contexts tasks_locals tasks_many tasks_order tasks_singletons tasks_stop
+foreach (name context_in_objects context_links message_queues message_queues_contexts message_queues_stopped tasks_all_wait tasks_all_wait_conditions tasks_all_wait_failed tasks_all_wait_inside time_limits wait wait_priority shared_contexts shared_classes shared_contexts_from shared_contexts_two shared_contexts_when singletons tasks tasks_contexts tasks_copy_rows tasks_kinds tasks_lent_contexts tasks_locals tasks_many tasks_order tasks_singletons tasks_stop
          tasks_stop_checks)
     add_golden_test (threads/${name} run ${name} run --no-proof --debug)
     set_tests_properties (threads/${name} PROPERTIES ENVIRONMENT "CXX=${CMAKE_CXX_COMPILER} -fsanitize=thread")
 endforeach ()
 # a program whose tasks all wait ends without them, and that is no leak
-set_tests_properties (threads/tasks_all_wait threads/tasks_all_wait_conditions threads/tasks_all_wait_inside PROPERTIES ENVIRONMENT
+set_tests_properties (threads/tasks_all_wait threads/tasks_all_wait_conditions threads/tasks_all_wait_failed threads/tasks_all_wait_inside PROPERTIES ENVIRONMENT
                       "CXX=${CMAKE_CXX_COMPILER} -fsanitize=thread;TSAN_OPTIONS=report_thread_leaks=0")
 
 # threads that use a singleton for the first time at once, which is C++ to get them there together
