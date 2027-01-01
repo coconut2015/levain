@@ -1,6 +1,6 @@
 # `Context` and `Link`: memory that moves, and objects that link to each other
 
-**Status: a proposal.** Nothing here is built. The name `Context` is decided, and so is that `@context` without one stays as it is. The other decisions are at the end. The examples use
+**Status: a proposal.** Nothing here is built. The names `Context` and `SharedContext` are decided, and so is that `@context` without one stays as it is. The other decisions are at the end. The examples use
 the syntax of [syntax.md](syntax.md), and names of the library that is still to come.
 
 ## The idea
@@ -37,7 +37,7 @@ Context<Shop> shop = Context<Shop> (Shop ())
 **The content is one object, and all that it has is in the memory of the context**: its maps and arrays, with their texts. So nobody has to tell a map to which context it
 belongs, and no map has a pointer to one. For a single map, the map is the content: `Context<HashMap<String, int64>>`.
 
-- The first content is made in the memory of the context, as for a `Locked` in [threads.md](threads.md).
+- The first content is made in the memory of the context, as for a `SharedContext` in [threads.md](threads.md).
 - `shop.getContent ()` reads it, and `shop.getMutableContent ()` changes it. Both give a part of `shop`, and not a copy.
 - `Context<Shop> (Shop (), limit: 64MB)` sets a limit, as for `@context`. Its memory does not count for the context in which the variable is.
 - `shop.getUsed ()` tells how many bytes it has.
@@ -150,7 +150,7 @@ A `Context` cannot be copied at first. The links in the copy would still belong 
 
 **There is one kind for one task, and one for several, and the type says which one it is:**
 
-| | `Context<Shop>` | `Locked<Shop>` and the others of its kind |
+| | `Context<Shop>` | `SharedContext<Shop>` and the others of its kind |
 |---|---|---|
 | Who can use it | one task at a time. It can move to another one | several tasks |
 | Getting memory, and counting | without locks, so it is fast | the same, while a task has the lock |
@@ -163,7 +163,7 @@ getting memory would be safe, but two tasks could still change the same customer
 
 A class that has such types as its fields can promise with `@shared` that several tasks can use it, see [threads.md](threads.md).
 
-If one lock is too slow for many tasks, the data is divided: several `Locked`, each with a part of the customers. Each has its own memory, so the tasks do not meet there either.
+If one lock is too slow for many tasks, the data is divided: several `SharedContext`, each with a part of the customers. Each has its own memory, so the tasks do not meet there either.
 
 **How a context gets to others:**
 
@@ -171,12 +171,12 @@ If one lock is too slow for many tasks, the data is divided: several `Locked`, e
 |---|---|
 | One task after the other | The context is handed over, to the task or through a `MessageQueue<Context<Shop>>` |
 | Several that only read | It is lent to them as `const`, as any object is. Reading changes no counter |
-| Several that also change it | It goes into a `Locked` |
+| Several that also change it | It goes into a `SharedContext` |
 
-**What [threads.md](threads.md) says about memory becomes one thing.** There, what is in a `Locked` has a context of its own, and so has each message. Both are a `Context` then. So a `Locked` can take one over, without a copy:
+**What [threads.md](threads.md) says about memory becomes one thing.** There, what is in a `SharedContext` has a context of its own, and so has each message. Both are a `Context` then. So a `SharedContext` can take one over, without a copy:
 
 ```
-const Locked<Shop> shared = Locked<Shop> (shop)
+const SharedContext<Shop> shared = SharedContext<Shop> (shop)
 ```
 
 ```
@@ -190,7 +190,7 @@ lock (Context<Shop> shop in shared)
 - `lock (Shop content in shared)` is for the usual case, a content without links.
 - A reader gets a `const` one and puts nothing into it, as decided there.
 
-**That is also how memory gets to all tasks.** A context that is handed to a `Locked` in a singleton stays as long as the program, and every task can reach it. So nobody has to copy large data into the global
+**That is also how memory gets to all tasks.** A context that is handed to a `SharedContext` in a singleton stays as long as the program, and every task can reach it. So nobody has to copy large data into the global
 context, and `promote` needs no second form for that.
 
 ## 6. What the prover knows
@@ -216,12 +216,14 @@ context, and `promote` needs no second form for that.
 
 ## Steps
 
-1. **`Context` with a content**, `@context (shop)`, handing over, and the checks for what is copied in and out. It comes before `Locked`, which is made from it.
+1. **`Context` with a content**, `@context (shop)`, handing over, and the checks for what is copied in and out. It comes before `SharedContext`, which is made from it.
 2. **`Link`**, with `add`, `get`, `getMutable`, `remove` and `contains`.
-3. **`Locked` and messages** with a `Context` in them, in steps 2 and 3 of [threads.md](threads.md).
+3. **`SharedContext` and messages** with a `Context` in them, in steps 2 and 3 of [threads.md](threads.md).
 4. **What the prover knows** about links.
 
 A content with maps of lists also needs arrays in arrays that change in place. Step 1 works without that.
+
+The class `SharedContext` of the runtime, which is the global context, gets another name.
 
 Before step 1, it has to be measured how much memory a small context takes, and checked that a context of CookMem can be freed by another thread than the one that made it.
 
@@ -230,12 +232,12 @@ Before step 1, it has to be measured how much memory a small context takes, and 
 1. **A context has one content**, and everything in it belongs to the context (section 1). The other way is to give a context to each container.
 2. **A wrong link is an error when it is used** (section 3), found by a number in each link, so a link has 16 bytes. With 8 bytes, a link for another context could be taken for a right one.
 3. **Removing one object is possible** (section 3). Without that, a link could only be wrong by its context. But a server that runs for months needs it.
-4. **`Locked` and messages are built from `Context`** (section 5), and `lock (Context<Shop> shop in shared)` gives the links too.
-5. **No type for memory that several tasks use without a lock for the data** (section 5). The global context stays the only one, and programs do not see it. The other way is a `SharedContext`, where getting memory needs no `lock` block.
+4. **`SharedContext` and messages are built from `Context`** (section 5), and `lock (Context<Shop> shop in shared)` gives the links too.
+5. **No type for memory that several tasks use without a lock for the data** (section 5). The global context stays the only one, and programs do not see it. The other way is a third type, where getting memory needs no `lock` block.
 6. **No copy of a whole context at first** (section 4). A `Published` copies what it has, so it cannot have links until then.
-7. **`Context` is built before `Locked`** (Steps).
+7. **`Context` is built before `SharedContext`** (Steps).
 
-**Decided already:** the name is `Context`. `@context` without a name ends with its block, as today.
+**Decided already:** the names are `Context`, and `SharedContext` for the kind for several tasks, which was `Locked` before. `@context` without a name ends with its block, as today.
 
 ## Open
 

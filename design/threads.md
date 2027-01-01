@@ -16,7 +16,7 @@ must not break it, so each way to share something is one of these:
 | Read together | many tasks | nobody, as long as they run |
 | Lent to one | one task | that task |
 | Handed over | first one task, then another one | the one that has it |
-| Locked | whoever has the lock | whoever has the lock |
+| SharedContext | whoever has the lock | whoever has the lock |
 
 There is no fifth way. So a data race is an error when compiling, and not something to find in production.
 
@@ -136,7 +136,7 @@ counters stay as they are, and a task writes `copy`. It was not measured on x86.
   It comes from a `finally` or `close ()` around a place where the task can stop, also through calls, interfaces and libraries. No `catch` and no `transaction` takes it away.
 - It is not an exception. Otherwise each function that waits could throw one, and a `catch` could stop it from stopping.
 - **It leaves objects as an error does.** One that was lent and is in the middle of a change cannot be used any more if its
-  invariant does not hold. Nothing waits with a lock, so what is in a `Locked` is never left like that by stopping.
+  invariant does not hold. Nothing waits with a lock, so what is in a `SharedContext` is never left like that by stopping.
 
 ### Parallel loops
 
@@ -161,7 +161,7 @@ The model is the **monitor**: a lock and the data that it protects are one objec
 lock, so nobody can forget it.
 
 ```
-const Locked<Account> shared = Locked<Account> (Account (balance: 0))
+const SharedContext<Account> shared = SharedContext<Account> (Account (balance: 0))
 ```
 
 ```
@@ -178,7 +178,7 @@ lock (Account account in shared)
   such as `amount` here. Otherwise it could become true and nobody would look.
 - **`const` makes it a reader**: `lock (const Account account in shared)`.
 - **Nothing gets out of the block** but by `copy`. The object cannot have other names outside.
-- What is in a `Locked` has a context of its own, which the lock protects too. In the block, `promote` puts something there.
+- What is in a `SharedContext` has a context of its own, which the lock protects too. In the block, `promote` puts something there. It is only made when something needs memory, so a single number in one stays small.
 - **A reader puts nothing there**, since several of them can be in the block at once. For it, the object is read together:
   what it makes is in its own context, `promote` is an error, and what it keeps needs `copy`.
 - **The object owns all that it refers to.** A class with a field such as `const Item& item` cannot be in one, since `copy`
@@ -196,7 +196,7 @@ says which one it is, so a program can change it later in one place, if the clas
 
 | Type | A reader (`const`) | A writer | Good for |
 |---|---|---|---|
-| `Locked<T>` | waits for everybody | waits for everybody | Short changes. The normal choice. |
+| `SharedContext<T>` | waits for everybody | waits for everybody | Short changes. The normal choice. |
 | `ReadWriteLocked<T>` | waits only for a writer | waits for everybody | Long reading, few changes |
 | `Published<T>` | never waits, and sees the last finished version | waits for other writers, and changes a copy | Settings and tables that everybody reads |
 
@@ -231,7 +231,7 @@ The runtime always takes them in the same order, whatever the order here. If bot
 
 ### `const`, and what the prover may not know
 
-A `Locked` is `const` and is read together like all else, although what is in it changes. The same holds for
+A `SharedContext` is `const` and is read together like all else, although what is in it changes. The same holds for
 `ReadWriteLocked`, `Published`, `MessageQueue` and `Atomic`, and for nothing else. So:
 
 - No contract can look into one, and no invariant of the object around it.
@@ -246,11 +246,11 @@ change, or one of the types above:**
 @singleton
 public class Shared
 {
-    public const Locked<Statistics> statistics
+    public const SharedContext<Statistics> statistics
 
     public static const Shared& getInstance ()
     {
-        return Shared (statistics: Locked<Statistics> (Statistics (requests: 0)))
+        return Shared (statistics: SharedContext<Statistics> (Statistics (requests: 0)))
     }
 }
 ```
@@ -268,7 +268,7 @@ public class Statistics
 {
     const String name
     const Atomic<int64> requests
-    const Locked<HashMap<String, int64>> errors
+    const SharedContext<HashMap<String, int64>> errors
 }
 ```
 
@@ -277,7 +277,7 @@ public class Statistics
   change that breaks it is found in the class, and not where somebody starts a task.
 - A class that inherits from such a class has to be `@shared` too, and so does one that implements a `@shared` interface. Otherwise an object could break what its type promises.
 - In a template, it is checked for each instance, since it depends on the types.
-- **It makes nothing shareable, and adds no lock.** `Locked` and the others do that, and their name says how. So it only stands at a class or an interface, and never at a variable.
+- **It makes nothing shareable, and adds no lock.** `SharedContext` and the others do that, and their name says how. So it only stands at a class or an interface, and never at a variable.
 
 ### Single numbers
 
@@ -305,7 +305,7 @@ for (const Job job in jobs)
 
 - **A message has memory of its own**, which goes from one task to the other. An object is sent with `send (copy (job))`. A
   new one is made in the memory of the message, so `send (Job (id: 3))` copies nothing. What it keeps from outside is copied,
-  as in `send (Job (copy (line)))`. The same holds for the first object of a `Locked`.
+  as in `send (Job (copy (line)))`. The same holds for the first object of a `SharedContext`.
 
 - **An object that is `Closeable` is handed over by its name**, as to a field: `send (file)`. The name is gone then. What is
   still in a queue at its end is closed there.
@@ -318,7 +318,7 @@ for (const Job job in jobs)
   done, for example since their `tasks` block has ended.
 - A second `finish ()` does nothing.
 
-**Which one to take:** a queue if data moves from one task to another one, a `Locked` if several need the same data.
+**Which one to take:** a queue if data moves from one task to another one, a `SharedContext` if several need the same data.
 
 ## 4. Waiting
 
@@ -364,11 +364,11 @@ wait, and none of them for I/O or a time, the runtime notices it and ends with a
 | Producer and consumer, pipeline | `MessageQueue`, one between two steps |
 | Pool of workers | Some tasks with a loop over the same `MessageQueue` |
 | Actor | A task with an object of its own and a `MessageQueue` |
-| Mutual exclusion, monitor | `Locked` |
+| Mutual exclusion, monitor | `SharedContext` |
 | Condition variable | `when` |
 | One writer or many readers | `ReadWriteLocked` |
 | One writer, readers never wait (copy on write, RCU) | `Published` |
-| Semaphore | A `Locked` number with `when free.count > 0` |
+| Semaphore | A number in a `SharedContext`, with `when free.count > 0` |
 | Barrier, latch | The end of a `tasks` block |
 | Made once | `@singleton` |
 | Counter, flag | `Atomic` |
@@ -379,7 +379,7 @@ A pool of workers with a shared result:
 
 ```
 const MessageQueue<Job> jobs = MessageQueue<Job> (max: 100)
-const Locked<Statistics> statistics = Locked<Statistics> (Statistics (done: 0))
+const SharedContext<Statistics> statistics = SharedContext<Statistics> (Statistics (done: 0))
 tasks
 {
     for (int64 i = 0; i < 4; i++)
@@ -395,7 +395,7 @@ tasks
 ```
 
 ```
-static void run (const MessageQueue<Job> jobs, const Locked<Statistics> statistics)
+static void run (const MessageQueue<Job> jobs, const SharedContext<Statistics> statistics)
 {
     for (const Job job in jobs)
     {
@@ -439,7 +439,7 @@ each such call. That is open.
 
 - **Threads without a block, and killing one.** Nobody would know when they end and what they still use.
 - **`async` and `await`,** as said above.
-- **A bare mutex, and `wait` and `notify`.** `Locked` and `when` do the same, and cannot be used wrongly.
+- **A bare mutex, and `wait` and `notify`.** `SharedContext` and `when` do the same, and cannot be used wrongly.
 - **Locks that the same task can take twice.** The second one would see the object in the middle of a change.
 - **Variables for each thread.** They are parameters that nobody sees.
 - **Weaker orders for `Atomic`.**
@@ -460,7 +460,7 @@ Each step that brings a new way to wait also makes it a place where a task can s
    - A task that can throw needs a `get ()` on each way through the block that ends normally. In a `switch`, one in each `case` is not enough yet, and one in a `finally` does not count for a `return` in its `try`. The
      compiler finds the ways as it finds those on which a lent object is free again.
    - A `catch` in a `tasks` block cannot be around the `get ()` of a task that changes something from outside.
-2. `Locked` with `lock` and `when`, `never waits`, singletons, and `@shared`
+2. `SharedContext` with `lock` and `when`, `never waits`, singletons, and `@shared`
 3. `MessageQueue`, `wait` and time limits
 4. `@parallel`
 5. `ReadWriteLocked`, `Published` and `Atomic`
@@ -477,7 +477,7 @@ Each step that brings a new way to wait also makes it a place where a task can s
 4. **One statement for three types.** With `Published`, a writer changes a copy that the block makes. Elsewhere a copy is
    always written, so this is an exception from the rule.
 5. **Stopping cannot be caught.** A task that has to clean up uses `finally` or `close ()`.
-6. **The names:** `tasks`, `start`, `lock`, `when`, `wait`, `within`, `Locked`, `ReadWriteLocked`, `Published`, `MessageQueue`.
+6. **The names:** `tasks`, `start`, `lock`, `when`, `wait`, `within`, `SharedContext`, `ReadWriteLocked`, `Published`, `MessageQueue`.
 
 Still open:
 
