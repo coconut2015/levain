@@ -582,6 +582,37 @@ namespace levain
                 return symbol->isElement ? ownersOf (symbol->node->lastChild) : Symbols ();
             }
 
+            /** Whether a copy can share something, which are only texts. Arrays are made anew. */
+            static bool
+            holdsTexts (const Type* type)
+            {
+                std::set<const Type*> seen; // an object can have an array of its own class
+                std::vector<const Type*> open = {type};
+                while (!open.empty ())
+                {
+                    const Type* next = open.back ();
+                    open.pop_back ();
+                    if (next == nullptr || !seen.insert (next).second)
+                    {
+                        continue;
+                    }
+                    if (next->is (TypeKind::Str) ||
+                        (next->is (TypeKind::Class) && next->symbol->isOpen))
+                    {
+                        return true; // what inherits from an open class can add a text
+                    }
+                    if (next->is (TypeKind::Class))
+                    {
+                        for (const Symbol* field : next->symbol->fields)
+                        {
+                            open.push_back (field->type);
+                        }
+                    }
+                    open.push_back (next->element);
+                }
+                return false;
+            }
+
             /** Whoever has a place gets the memory for it. */
             void
             refill (const Node* place)
@@ -679,7 +710,8 @@ namespace levain
                 {
                     countAll (first);
                 }
-                else if (isBuiltinCall (node, "copy") && node->array != nullptr)
+                else if (isBuiltinCall (node, "copy") && node->array != nullptr &&
+                         holdsTexts (node->type))
                 {
                     countInside (valueOf (first)); // a text can be in the context of the array
                 }
