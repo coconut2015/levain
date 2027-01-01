@@ -268,16 +268,22 @@ namespace lv
                     Kind::fullName, Kind::kind}};
         if (report == Report::Defer)
         {
-            const std::exception_ptr pointer = std::make_exception_ptr (std::move (error));
             try
             {
-                deferredErrors ()->push_back (pointer);
+                throw std::move (error); // a copy would need memory
             }
-            catch (const std::bad_alloc&)
+            catch (...)
             {
-                // the one that ends the task is added there, without new memory
+                try
+                {
+                    deferredErrors ()->push_back (std::current_exception ());
+                }
+                catch (const std::bad_alloc&)
+                {
+                    // the one that ends the task is added there, without new memory
+                }
+                throw;
             }
-            std::rethrow_exception (pointer);
         }
         throw error;
     }

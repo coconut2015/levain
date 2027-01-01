@@ -18,8 +18,38 @@
 #include <atomic>
 #include <cstring>
 #include <levain_runtime.hpp>
+#include <new>
 
 const char* const lv::fileName = "tasks_memory";
+
+namespace
+{
+    thread_local int leftCount = -1; // how often this thread still gets memory, or always
+}
+
+void*
+operator new (std::size_t size)
+{
+    void* memory = leftCount == 0 ? nullptr : std::malloc (size == 0 ? 1 : size);
+    leftCount -= leftCount > 0;
+    if (memory == nullptr)
+    {
+        throw std::bad_alloc ();
+    }
+    return memory;
+}
+
+void
+operator delete (void* memory) noexcept
+{
+    std::free (memory);
+}
+
+void
+operator delete (void* memory, std::size_t) noexcept
+{
+    std::free (memory);
+}
 
 namespace
 {
@@ -153,6 +183,41 @@ namespace
         tasks.finish ();
         return true;
     }
+
+    /** Wherever the memory ends while a task makes its error, the error still arrives. */
+    bool
+    withoutMemory ()
+    {
+        for (int count = 0; count < 8; ++count)
+        {
+            lv::Tasks tasks;
+            tasks.start<void> (
+                1,
+                [count] (lv::Context&)
+                {
+                    return [count]
+                    {
+                        leftCount = count;
+                        lv::error<lv::CheckError> (1, "small",
+                                                   "a text that is too long to be in the object");
+                    };
+                },
+                false);
+            try
+            {
+                tasks.finish ();
+                return false;
+            }
+            catch (const lv::CheckError& error)
+            {
+                if (std::strcmp (error.message, "small") != 0)
+                {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
 }
 
 int
@@ -161,7 +226,7 @@ main ()
     lv::Context context;
     lv::currentPointer () = &context;
     lv::QuietScope quiet (lv::Report::Nobody);
-    if (!ignored () || !ordered () || !caught () || liveCount != 0)
+    if (!ignored () || !ordered () || !caught () || !withoutMemory () || liveCount != 0)
     {
         std::printf ("not right\n");
         return 1;

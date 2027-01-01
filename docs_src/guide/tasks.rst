@@ -63,8 +63,8 @@ Also:
 Each task has at most one ``get ()``, since the result is handed over there. So it cannot be in a loop if
 the task was started before that loop.
 
-The memory of a result stays until the end of the block, so nothing is copied. A long loop that gets texts, arrays or objects
-from its tasks has a ``tasks`` block in each round. For numbers, and for tasks without a result, that is not needed.
+The memory of a result stays until the end of the block, so nothing is copied. So do the arguments of that task, since the result
+can have parts of them. A long loop that gets texts, arrays or objects from its tasks has a ``tasks`` block in each round. For numbers, and for tasks without a result, that is not needed.
 
 What a task ``ensures`` is known after its ``get ()``, as after a call. Without a ``get ()``, nobody knows it, also not after the block.
 
