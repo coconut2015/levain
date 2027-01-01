@@ -81,6 +81,30 @@ class Main
         }
     }
 
+    /// It waits for the task before it closes the gate, also if nothing else waits.
+    static void closedLater (const int64 value)
+        never errors
+    {
+        try
+        {
+            tasks
+            {
+                const Gate gate = Gate (state: value)
+                start Main.ignore (value)
+                print (gate.state)
+            }
+        }
+        catch (const Error)
+        {
+            print ("caught")
+        }
+    }
+
+    static void ignore (const int64 value)
+        never errors
+    {
+    }
+
     static void started (const int64 value)
         never errors
     {
@@ -188,6 +212,7 @@ class Main
     {
         Main.cleaned (1)
         Main.closed (1)
+        Main.closedLater (1)
         Main.started (1)
         Main.called (1)
         Main.undone (1)

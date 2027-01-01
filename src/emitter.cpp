@@ -2167,7 +2167,7 @@ namespace levain
                 // error
                 line ("catch (...)");
                 open ();
-                if (node->lastChild->firstChild->firstChild->kind == NodeKind::Join)
+                if (startsWithJoin (node->lastChild))
                 {
                     line (m_tasks.back () + ".leave ();");
                 }

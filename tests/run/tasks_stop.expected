@@ -10,6 +10,11 @@ inside this does not hold: check (value == 0)
 the error comes out this does not hold: check (value == 0)
     left:  6
     right: 0
+the error of a task in the task
+open false
+close closing 42
+finally 8 true
+the error of a close
 close exception 42
 finally 8 true
 exception small

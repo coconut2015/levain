@@ -2609,7 +2609,15 @@ namespace lv
 
         Target findTarget (const AnyTask* awaited = nullptr) const;
 
-        [[noreturn]] void stop (const Target& target);
+        /** From here on a stop is on its way. Whoever calls this throws it, or an error instead. */
+        void startStop (const Target& target);
+
+        [[noreturn]] void
+        stop (const Target& target)
+        {
+            startStop (target);
+            throw Stop ();
+        }
 
         /** Whether the thread stops at the next place where it can. */
         bool mustStop () const;
@@ -3113,6 +3121,7 @@ namespace lv
                 {
                     ask ();
                 }
+                startOuterStop (); // what is closed after this is a part of it
             }
             for (const auto& task : m_tasks)
             {
@@ -3130,6 +3139,7 @@ namespace lv
         finish ()
         {
             wait ();
+            startOuterStop (); // an error of a task takes its place
             if (m_isTarget)
             {
                 stopping () = m_before; // it came as far as it had to
@@ -3159,10 +3169,9 @@ namespace lv
             {
                 first->passError ();
             }
-            const Waiter::Target target = m_isLeft ? Waiter::Target () : m_waiter.findTarget ();
-            if (target.isFound)
+            if (m_isStopping && !m_isLeft)
             {
-                m_waiter.stop (target);
+                throw Stop ();
             }
         }
 
@@ -3180,12 +3189,26 @@ namespace lv
         bool m_isAsked = false;               // whether its tasks have to stop
         bool m_isLeft = false;                // whether something else is on its way out of it
         bool m_isTarget = false;              // whether a stop goes up to its end
+        bool m_isStopping = false; // whether its end is where a stop has started that goes further
 
         std::list<std::unique_ptr<AnyTask>> m_tasks;
         std::list<std::unique_ptr<AnyTask>> m_done; // over, but their errors or results are needed
         bool m_isWaitedFor = true;                  // whether all have ended
         std::size_t m_count = 0;                      // how many have started
         std::size_t m_limit = 16; // how many there can be before it looks for those that ended
+
+        /** If the thread has to stop here, and not only because one of these tasks has failed. */
+        void
+        startOuterStop ()
+        {
+            const Waiter::Target target =
+                m_isLeft || m_isStopping ? Waiter::Target () : m_waiter.findTarget ();
+            if (target.isFound && target.block != this)
+            {
+                m_isStopping = true;
+                m_waiter.startStop (target);
+            }
+        }
 
         void
         ask ()
@@ -3311,7 +3334,7 @@ namespace lv
     }
 
     inline void
-    Waiter::stop (const Target& target)
+    Waiter::startStop (const Target& target)
     {
         static std::atomic<std::size_t> count{0};
         Reports outside;
@@ -3322,7 +3345,6 @@ namespace lv
             outside = target.block->m_reports;
         }
         stopping () = {count.fetch_add (1, std::memory_order_relaxed) + 1, outside};
-        throw Stop ();
     }
 
     /** Waits before what was declared in front of it goes away. */

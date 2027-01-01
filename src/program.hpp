@@ -159,6 +159,9 @@ namespace levain
     /** The tasks that a piece of code starts, but for those of other 'tasks' blocks in it. */
     std::vector<const Node*> findStarts (const Node* code);
 
+    /** Whether a 'finally' waits for the tasks of the block around it before all else. */
+    bool startsWithJoin (const Node* last);
+
     /** Whether some code can wait for a task, also in what it calls. 'findFacts' comes first. */
     bool canWait (const Node* code);
 

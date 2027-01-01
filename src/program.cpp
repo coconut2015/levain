@@ -1198,6 +1198,13 @@ namespace levain
         return first != nullptr && first->kind == NodeKind::Join && first->next == nullptr;
     }
 
+    bool
+    startsWithJoin (const Node* last)
+    {
+        const Node* first = last->firstChild->firstChild;
+        return first != nullptr && first->kind == NodeKind::Join;
+    }
+
     std::vector<const Node*>
     findStarts (const Node* code)
     {

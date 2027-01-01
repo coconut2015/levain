@@ -9,6 +9,23 @@ class SmallException : Exception
 {
 }
 
+/// Closing it ends with an error.
+class Window : Closeable
+{
+    bool isShut
+
+    const bool isClosed () const
+    {
+        return this.isShut
+    }
+
+    void close ()
+    {
+        this.isShut = true
+        check (not this.isShut)
+    }
+}
+
 /// Closing it waits for a task, which is not interrupted.
 class Door : Closeable
 {
@@ -201,6 +218,84 @@ class Main
         }
     }
 
+    /// Its tasks fail only when they are stopped, so the error comes out at the end of the block.
+    static void failLater (const int64 value)
+    {
+        const int64 result = Main.spin (value)
+        check (result < 0)
+    }
+
+    static void failingTask ()
+    {
+        try
+        {
+            tasks
+            {
+                start Main.failLater (1)
+            }
+        }
+        catch (const Error)
+        {
+            print ("not here")
+        }
+        finally
+        {
+            // nothing
+        }
+        print ("not reached")
+    }
+
+    /// It stops where the block waits before it closes the window, so that error takes its place.
+    static void closing ()
+    {
+        try
+        {
+            tasks
+            {
+                const Window window = Window (isShut: false)
+                start Main.wait ("closing")
+                print ("open", window.isShut)
+            }
+        }
+        catch (const Error)
+        {
+            print ("not here")
+        }
+        print ("not reached")
+    }
+
+    static void failingClose ()
+    {
+        try
+        {
+            tasks
+            {
+                const Task<void> one = start Main.closing ()
+                one.stop ()
+            }
+        }
+        catch (const CheckError)
+        {
+            print ("the error of a close")
+        }
+    }
+
+    static void failingTasks ()
+    {
+        try
+        {
+            tasks
+            {
+                const Task<void> one = start Main.failingTask ()
+                one.stop ()
+            }
+        }
+        catch (const CheckError)
+        {
+            print ("the error of a task in the task")
+        }
+    }
+
     /// An exception that leaves the block stops the others. One that nobody wants is dropped.
     static void exceptions ()
     {
@@ -383,6 +478,8 @@ class Main
         Main.stopped ()
         Main.inTransactions ()
         Main.failingFinally ()
+        Main.failingTasks ()
+        Main.failingClose ()
         Main.exceptions ()
         Main.errors ()
         Main.caught ()

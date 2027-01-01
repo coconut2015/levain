@@ -4668,7 +4668,7 @@ namespace levain
                 }
                 else if (node->kind == NodeKind::Try && node->lastChild->kind == NodeKind::Finally)
                 {
-                    bool waits = false;
+                    bool waits = startsWithJoin (node->lastChild);
                     for (const Node* part = node->firstChild; part != node->lastChild;
                          part = part->next)
                     {
