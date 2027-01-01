@@ -1,0 +1,129 @@
+/// What a function keeps or returns of its arguments has to stay as long as the place where it goes.
+class Box
+{
+    String text
+
+    void setText (const String text)
+    {
+        this.text = text
+    }
+
+    void setLonger (const String text)
+    {
+        this.text = String.concat (text, "!")
+    }
+
+    void setCopy (const String text)
+    {
+        this.text = copy (text)
+    }
+
+    const String exchange (const String text)
+    {
+        const String before = this.text
+        this.text = text
+        return before
+    }
+
+    const String keepAndRead (const String text)
+    {
+        this.text = text
+        return this.text
+    }
+}
+
+@singleton
+class Settings
+{
+    String title
+
+    static Settings& getInstance ()
+    {
+        return Settings (title: "")
+    }
+
+    void setTitle (const String title)
+    {
+        this.title = title
+    }
+}
+
+class Writer
+{
+    Box& box
+
+    void write (const String text)
+    {
+        this.box.setText (text)
+        this.box.setText (copy (text))
+        this.box.setText ("literal")
+    }
+}
+
+class Main
+{
+    static const String pick (const String left, const String right)
+    {
+        return left.byteLength > right.byteLength ? left : right
+    }
+
+    static void fill (Box first, Box second, const String text)
+    {
+        first.setText (text)
+        second.setText (text)
+    }
+
+    static const String deep (const String text)
+    {
+        @context
+        {
+            const String inner = String.concat (text, "!")
+            return Main.pick (left: text, right: inner)
+        }
+    }
+
+    static void addName (String[] names, const String name)
+    {
+        names.append (name)
+    }
+
+    static void inBlock (Box box, const String text)
+    {
+        @context
+        {
+            const String inner = String.concat (text, "!")
+            box.setText (inner)
+            box.setText (text)
+            box.setLonger (text)
+        }
+    }
+
+    static void main ()
+    {
+        Box outer = Box ("")
+        Box[] boxes = [Box ("")]
+        String title = ""
+        String[] names = []
+        @context
+        {
+            Box inner = Box ("")
+            const String text = String.concat ("a", "b")
+            outer.setText (text)
+            Main.addName (names: &names, name: text)
+            boxes[0].setText (text)
+            outer.setLonger (text)
+            outer.setCopy (text)
+            title = Main.pick (left: title, right: text)
+            title = outer.exchange (copy (text))
+            title = inner.exchange (copy (text))
+            Main.fill (first: &inner, second: &outer, text: text)
+            const String chosen = Main.pick (left: text, right: title)
+            title = chosen
+            Settings.getInstance ().setTitle (text)
+            Settings.getInstance ().setTitle (copy (text))
+            outer.setText (Main.pick (left: text, right: "c"))
+            outer.setText (Main.pick (left: copy (text), right: "c"))
+        }
+        print (outer.text, title, boxes[0].text, names.length)
+    }
+}

@@ -135,7 +135,7 @@ namespace levain
                 }
                 if (m_program.diagnostics.empty ())
                 {
-                    requireSameContext ();
+                    findPlaces ();
                 }
                 // whether something changes is only clear if everything else is right
                 if (m_program.diagnostics.empty ())
@@ -5441,6 +5441,10 @@ namespace levain
                     throw;
                 }
                 m_locals.push_back (addVariable (node, type, isMutable, regionOf (child)));
+                if (!isMutable)
+                {
+                    m_values[m_locals.back ()] = child;
+                }
                 if (isExceptionType (type))
                 {
                     m_newExceptions.insert (m_locals.back ());
@@ -5570,6 +5574,10 @@ namespace levain
                     throw;
                 }
                 m_hasTarget = false;
+                if (m_targetArray == nullptr)
+                {
+                    addDestination (value, Destination{m_target, nullptr, nullptr});
+                }
                 requireUnused (target, value);
                 requireCopy (value, true);
                 if (!holdsPointers (type))
@@ -5800,35 +5808,60 @@ namespace levain
             void
             requireOutlives (const Node* value, const Node* place, const Type* kept)
             {
-                int region = regionOf (value);
+                const int region = regionOf (value);
                 const Symbol* owner = getOwner (place);
-                if (owner != nullptr && owner->maker != nullptr && region != STATIC_REGION)
+                const std::string name = getRoot (place)->symbol->name;
+                const std::string message = describeLost (region, owner, name);
+                if (!message.empty () && !canLiveLonger (value))
                 {
-                    fail (value, "this value can be released before the singleton '" + owner->name +
-                                     "'; use 'copy' to keep it");
+                    fail (value, message);
                 }
-                if (owner == nullptr && region != STATIC_REGION)
+                if (owner != nullptr && owner->isParameter && owner->maker == nullptr &&
+                    region != STATIC_REGION && holdsSlices (kept) && !isFresh (value))
                 {
-                    fail (value, "this value can be released before '" +
-                                     getRoot (place)->symbol->name +
-                                     "', which belongs to somebody else");
+                    fail (value, "'" + owner->name +
+                                     "' belongs to the caller, and others can "
+                                     "still change this array; use 'copy'");
                 }
-                if (owner != nullptr && owner->isParameter && region == 0)
+                if (region != STATIC_REGION)
                 {
-                    // the caller knows whether the object lives in the same context
-                    if (holdsSlices (kept) && !isFresh (value))
-                    {
-                        fail (value, "'" + owner->name +
-                                         "' belongs to the caller, and others can "
-                                         "still change this array; use 'copy'");
-                    }
-                    const_cast<Symbol*> (owner)->keepsMemory = true;
+                    m_stored.push_back (Stored{value, owner, name});
                 }
-                if (owner != nullptr && region > owner->depth)
+            }
+
+            /** What is wrong if a value of a region goes to a place, or nothing. */
+            static std::string
+            describeLost (int region, const Symbol* owner, const std::string& name)
+            {
+                if (region == STATIC_REGION)
                 {
-                    fail (value, "this value is released at the end of its context, before '" +
-                                     owner->name + "'; use 'copy' to keep it");
+                    return "";
                 }
+                if (owner == nullptr)
+                {
+                    return "this value can be released before '" + name +
+                           "', which belongs to somebody else";
+                }
+                if (owner->maker != nullptr)
+                {
+                    return "this value can be released before the singleton '" + owner->name +
+                           "'; use 'copy' to keep it";
+                }
+                if (region > owner->depth)
+                {
+                    return "this value is released at the end of its context, before '" +
+                           owner->name + "'; use 'copy' to keep it";
+                }
+                return "";
+            }
+
+            static std::string
+            describeLostResult (const Node* value)
+            {
+                return std::string ("this value is released at the end of its context, "
+                                    "before the caller gets it; ") +
+                       (isReleasable (value->type) ? "make it outside of the '@context' block"
+                                                   : "use 'copy' to keep it");
             }
 
             /**
@@ -5855,90 +5888,612 @@ namespace levain
                            : nullptr;
             }
 
-            /** An object that a function can change, in the call of it. */
-            struct Handed
+            ////////////////////////////////////////////////////////////////////
+            // Where the arguments of calls go, which is only clear when all functions are known
+            ////////////////////////////////////////////////////////////////////
+
+            /** Where a value goes: to a variable, to the caller, or to the parameter of a call. */
+            struct Destination
             {
-                const Node* value;
-                const Symbol* function;
+                const Symbol* target; // what is assigned to, or nothing for the caller
+                const Node* call;     // the call that gets it as an argument, or nothing
                 const Symbol* parameter;
-                Symbol* owner; // whose object it is, or nothing if nobody knows
-                int context;
             };
 
-            std::vector<Handed> m_handed;
-
-            /** Remembers an argument that can get new memory, until all functions are known. */
-            void
-            addHanded (const Node* value, const Symbol* function, Symbol* parameter)
+            /** A 'copy' that is an argument, or a part of a new one. */
+            struct CopiedArgument
             {
-                if (!holdsPointers (parameter->type) || getRoot (value) == nullptr)
+                Node* copy;
+                Destination destination;
+                int context; // the current one
+            };
+
+            /** A value that stays in a place that was there before. */
+            struct Stored
+            {
+                const Node* value;
+                const Symbol* owner; // whose memory the place is in, or nothing if nobody knows
+                std::string name;    // what to call the place
+            };
+
+            struct Result
+            {
+                const Node* value;
+                Symbol* function;
+            };
+
+            /** The value of each variable that cannot change, or the array that it is part of. */
+            std::map<const Symbol*, const Node*> m_values;
+            /** The calls whose result goes somewhere. All others stay in the current context. */
+            std::map<const Node*, Destination> m_destinations;
+            std::vector<CopiedArgument> m_copied;
+            std::vector<const Node*> m_calls; // what can keep or return its arguments
+            std::vector<Stored> m_stored;
+            std::vector<Result> m_results;
+
+            /** Remembers where a value goes, for the calls and the arguments in it. */
+            void
+            addDestination (Node* value, const Destination& destination)
+            {
+                value = valueOf (value);
+                Node* child = nullptr;
+                if (value->kind == NodeKind::Conditional)
+                {
+                    child = value->firstChild->next;
+                }
+                else if (value->kind == NodeKind::Array)
+                {
+                    child = value->firstChild;
+                }
+                else if (value->kind != NodeKind::Call)
                 {
                     return;
                 }
-                if (function->isVirtual)
+                else if (value->symbol->kind == SymbolKind::Function)
                 {
-                    parameter->keepsMemory = true; // nobody knows what the others do
+                    m_destinations[value] = destination;
                 }
-                Symbol* owner = const_cast<Symbol*> (getOwner (value));
-                m_handed.push_back (Handed{value, function, parameter, owner, m_context});
+                else if (value->symbol->kind == SymbolKind::Class)
+                {
+                    child = value->firstChild->next;
+                }
+                else if (value->symbol->name == "array")
+                {
+                    child = value->lastChild; // what each element is a copy of
+                }
+                else if (value->symbol->name == "copy" && destination.call != nullptr)
+                {
+                    // the others know already where they go
+                    m_copied.push_back (CopiedArgument{value, destination, value->context});
+                }
+                for (; child != nullptr; child = child->next)
+                {
+                    addDestination (child, destination);
+                }
+            }
+
+            /** Remembers a call until all functions are known. */
+            void
+            addHandedOver (Node* call)
+            {
+                const Symbol* function = call->symbol;
+                if (function->isSingleton)
+                {
+                    return;
+                }
+                bool isNeeded = holdsPointers (function->type);
+                Node* child = call->firstChild->next;
+                for (Symbol* parameter : function->parameters)
+                {
+                    if (canGetMemory (parameter) && getRoot (valueOf (child)) != nullptr)
+                    {
+                        isNeeded = true;
+                        // nobody knows what the others do
+                        parameter->getsNewMemory = parameter->getsNewMemory || function->isVirtual;
+                    }
+                    child = child->next;
+                }
+                if (!isNeeded)
+                {
+                    return;
+                }
+                m_calls.push_back (call);
+                child = call->firstChild->next;
+                for (const Symbol* parameter : function->parameters)
+                {
+                    addDestination (child, Destination{nullptr, call, parameter});
+                    child = child->next;
+                }
+            }
+
+            static bool
+            canGetMemory (const Symbol* parameter)
+            {
+                return parameter->isMutable && holdsPointers (parameter->type);
+            }
+
+            /** What a function does with the memory of its arguments, for each argument. */
+            template <class Action>
+            static void
+            forEachArgument (const Node* call, Action action)
+            {
+                const Node* child = call->firstChild->next;
+                for (Symbol* parameter : call->symbol->parameters)
+                {
+                    action (valueOf (child), parameter);
+                    child = child->next;
+                }
+            }
+
+            /** Whether a parameter needs an object that lives in the current context. */
+            static bool
+            needsCurrentContext (const Node* call, const Symbol* parameter)
+            {
+                // a task has a context of its own, so nothing of it can stay in an argument
+                return parameter->getsNewMemory || (call->isStarted && !parameter->kept.empty ());
             }
 
             /**
-             * Checks that an object lives in the current context where a function leaves memory in
-             * it, since that is released with this context.
+             * The context for a value that goes to a place. If it goes to several, it is the one
+             * that stays for longest.
+             */
+            int
+            findContext (const Destination& destination) const
+            {
+                if (destination.call == nullptr)
+                {
+                    const Symbol* target = destination.target;
+                    return target == nullptr          ? 0
+                           : target->maker != nullptr ? STATIC_REGION
+                                                      : target->depth;
+                }
+                const Node* call = destination.call;
+                int context = call->context;
+                if (call->isStarted || call->symbol->isVirtual)
+                {
+                    return context;
+                }
+                forEachArgument (call,
+                                 [&] (const Node* value, const Symbol* parameter)
+                                 {
+                                     if (parameter->kept.count (destination.parameter) == 0 ||
+                                         getRoot (value) == nullptr)
+                                     {
+                                         return;
+                                     }
+                                     if (const Symbol* owner = getOwner (value))
+                                     {
+                                         context = std::min (
+                                             context,
+                                             findContext (Destination{owner, nullptr, nullptr}));
+                                     }
+                                 });
+                auto found = m_destinations.find (call);
+                if (found != m_destinations.end () &&
+                    call->symbol->returned.count (destination.parameter) != 0)
+                {
+                    context = std::min (context, findContext (found->second));
+                }
+                return context;
+            }
+
+            /** What the memory of a value belongs to. */
+            struct Origin
+            {
+                int region = STATIC_REGION; // the innermost context
+                /** Whether some of it is no argument, so that it is new, or can be. */
+                bool isNew = false;
+                std::set<const Symbol*> parameters;
+
+                void
+                add (const Origin& other)
+                {
+                    region = std::max (region, other.region);
+                    isNew = isNew || other.isNew;
+                    parameters.insert (other.parameters.begin (), other.parameters.end ());
+                }
+            };
+
+            std::map<const Symbol*, Origin>
+                m_variableOrigins; // of variables, as far as it is known now
+
+            /** What regionOf finds, but with what is known about the functions that are called. */
+            Origin
+            originOf (const Node* node)
+            {
+                node = valueOf (node);
+                Origin origin;
+                if (!holdsPointers (node->type) && !node->type->is (TypeKind::Range))
+                {
+                    return origin;
+                }
+                if (node->kind == NodeKind::Name && node->symbol->kind != SymbolKind::Constant)
+                {
+                    return originOfVariable (node->symbol);
+                }
+                const bool isCall = node->kind == NodeKind::Call;
+                if (node->kind == NodeKind::Member || node->kind == NodeKind::Index)
+                {
+                    return originOf (node->firstChild);
+                }
+                if (isCall && (isReferenceCall (node) || takesOut (node)))
+                {
+                    return originOf (node->firstChild->next);
+                }
+                if (isCall && knowsResult (node))
+                {
+                    forEachArgument (node,
+                                     [&] (const Node* value, const Symbol* parameter)
+                                     {
+                                         if (node->symbol->returned.count (parameter) != 0)
+                                         {
+                                             origin.add (originOf (value));
+                                         }
+                                     });
+                    if (node->symbol->returnsNewMemory)
+                    {
+                        origin.add (Origin{node->context, true, {}});
+                    }
+                    return origin;
+                }
+                const bool isObject = isCall && node->symbol->kind == SymbolKind::Class;
+                const bool isArray = isCall && node->symbol->kind == SymbolKind::Builtin &&
+                                     node->symbol->name == "array";
+                const bool isValue = isFixed (node->type);
+                const Node* child = node->kind == NodeKind::Conditional || isObject
+                                        ? node->firstChild->next
+                                    : node->kind == NodeKind::Array && isValue ? node->firstChild
+                                    : isArray && isValue                       ? node->lastChild
+                                                                               : nullptr;
+                if (child == nullptr || (isObject && isOpen (node->type)))
+                {
+                    const int region = regionOf (node);
+                    if (region != STATIC_REGION)
+                    {
+                        origin = Origin{region, true, {}};
+                    }
+                }
+                for (; child != nullptr; child = child->next)
+                {
+                    origin.add (originOf (child));
+                }
+                return origin;
+            }
+
+            Origin
+            originOfVariable (const Symbol* variable)
+            {
+                if (variable->isParameter && variable->maker == nullptr)
+                {
+                    return Origin{variable->region, false, {variable}};
+                }
+                auto value = m_values.find (variable);
+                if (value == m_values.end ())
+                {
+                    return variable->region == STATIC_REGION ? Origin ()
+                                                             : Origin{variable->region, true, {}};
+                }
+                auto known = m_variableOrigins.find (variable);
+                if (known == m_variableOrigins.end ())
+                {
+                    known = m_variableOrigins.emplace (variable, originOf (value->second)).first;
+                }
+                return known->second;
+            }
+
+            /**
+             * Whether it is known what the result of a call has of its arguments. If an argument is
+             * a new object that the function changes, nothing else says what it has afterwards.
+             */
+            static bool
+            knowsResult (const Node* call)
+            {
+                const Symbol* function = call->symbol;
+                if (function->kind != SymbolKind::Function || function->isVirtual ||
+                    function->isSingleton || function->isReference || call->isStarted ||
+                    isMessage (function))
+                {
+                    return false;
+                }
+                bool isKnown = true;
+                forEachArgument (call,
+                                 [&] (const Node* value, const Symbol* parameter)
+                                 {
+                                     isKnown = isKnown && (!canGetMemory (parameter) ||
+                                                           getRoot (value) != nullptr);
+                                 });
+                return isKnown;
+            }
+
+            /**
+             * Whether a value can turn out to live longer than regionOf says, since it is what a
+             * function returns of its arguments.
+             */
+            bool
+            canLiveLonger (const Node* node) const
+            {
+                node = valueOf (node);
+                if (!holdsPointers (node->type))
+                {
+                    return false;
+                }
+                switch (node->kind)
+                {
+                    case NodeKind::Name:
+                    {
+                        auto value = m_values.find (node->symbol);
+                        return value != m_values.end () && canLiveLonger (value->second);
+                    }
+                    case NodeKind::Member:
+                    case NodeKind::Index:
+                        return canLiveLonger (node->firstChild);
+                    case NodeKind::Conditional:
+                        return canLiveLonger (node->firstChild->next) ||
+                               canLiveLonger (node->lastChild);
+                    case NodeKind::Array:
+                        return isFixed (node->type) && canOneLiveLonger (node->firstChild);
+                    case NodeKind::Call:
+                        if (node->symbol->kind == SymbolKind::Class)
+                        {
+                            return canOneLiveLonger (node->firstChild->next);
+                        }
+                        if (isReferenceCall (node) || takesOut (node))
+                        {
+                            return canLiveLonger (node->firstChild->next);
+                        }
+                        return knowsResult (node);
+                    default:
+                        return false;
+                }
+            }
+
+            bool
+            canOneLiveLonger (const Node* first) const
+            {
+                for (const Node* child = first; child != nullptr; child = child->next)
+                {
+                    if (canLiveLonger (child))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            /** Adds what goes into a parameter. Returns whether that is new. */
+            static bool
+            addKept (Symbol* owner, const Origin& origin)
+            {
+                const std::size_t count = owner->kept.size ();
+                const bool gotMemory = owner->getsNewMemory;
+                owner->getsNewMemory = gotMemory || origin.isNew;
+                for (const Symbol* parameter : origin.parameters)
+                {
+                    if (parameter != owner)
+                    {
+                        owner->kept.insert (parameter);
+                    }
+                }
+                return owner->kept.size () != count || owner->getsNewMemory != gotMemory;
+            }
+
+            static bool
+            isOfCaller (const Symbol* owner)
+            {
+                return owner != nullptr && owner->isParameter && owner->maker == nullptr;
+            }
+
+            /**
+             * Finds out what each function keeps and returns of its arguments, and where the copies
+             * in arguments go because of that. Then it checks all that depends on it.
              */
             void
-            requireSameContext ()
+            findPlaces ()
             {
-                bool isNew = true;
-                while (isNew)
+                std::set<const Symbol*> known; // the functions of which a result is known
+                for (const Result& result : m_results)
                 {
-                    isNew = false;
-                    for (const Handed& handed : m_handed)
+                    known.insert (result.function);
+                }
+                for (Symbol* function : m_program.functions)
+                {
+                    function->returnsNewMemory = known.count (function) == 0;
+                }
+                // What is found only becomes more, so this ends. The places belong to the last
+                // round.
+                while (findKept ())
+                {
+                }
+                for (const CopiedArgument& argument : m_copied)
+                {
+                    if (argument.copy->isOutward && holdsReferences (argument.copy->type))
                     {
-                        Symbol* owner = handed.owner;
-                        if (handed.parameter->keepsMemory && owner != nullptr &&
-                            owner->isParameter && !owner->keepsMemory)
+                        report (argument.copy, describeReferring (argument.copy->type));
+                    }
+                }
+                for (const Stored& stored : m_stored)
+                {
+                    const std::string message =
+                        describeLost (originOf (stored.value).region, stored.owner, stored.name);
+                    if (!message.empty ())
+                    {
+                        report (stored.value, message);
+                    }
+                }
+                for (const Result& result : m_results)
+                {
+                    if (originOf (result.value).region > 0)
+                    {
+                        report (result.value, describeLostResult (result.value));
+                    }
+                }
+                for (const Node* call : m_calls)
+                {
+                    requireContexts (call);
+                }
+            }
+
+            static std::string
+            describeReferring (const Type* type)
+            {
+                return "'" + type->name +
+                       "' refers to other objects, which can be gone where the copy goes";
+            }
+
+            /** Returns whether there is something new. */
+            bool
+            findKept ()
+            {
+                for (const CopiedArgument& argument : m_copied)
+                {
+                    argument.copy->context = findContext (argument.destination);
+                    argument.copy->isOutward = argument.copy->context != argument.context;
+                }
+                m_variableOrigins.clear ();
+                bool isNew = false;
+                for (const Stored& stored : m_stored)
+                {
+                    if (isOfCaller (stored.owner))
+                    {
+                        isNew =
+                            addKept (const_cast<Symbol*> (stored.owner), originOf (stored.value)) ||
+                            isNew;
+                    }
+                }
+                for (const Result& result : m_results)
+                {
+                    const Origin origin = originOf (result.value);
+                    Symbol* function = result.function;
+                    const std::size_t count = function->returned.size ();
+                    const bool returnedNew = function->returnsNewMemory;
+                    function->returned.insert (origin.parameters.begin (),
+                                               origin.parameters.end ());
+                    function->returnsNewMemory = returnedNew || origin.isNew;
+                    isNew = isNew || function->returned.size () != count ||
+                            function->returnsNewMemory != returnedNew;
+                }
+                for (const Node* call : m_calls)
+                {
+                    forEachArgument (call,
+                                     [&] (const Node* value, const Symbol* parameter)
+                                     {
+                                         const Symbol* owner =
+                                             canGetMemory (parameter) && getRoot (value) != nullptr
+                                                 ? getOwner (value)
+                                                 : nullptr;
+                                         if (isOfCaller (owner))
+                                         {
+                                             isNew = addKept (const_cast<Symbol*> (owner),
+                                                              originOfKept (call, parameter)) ||
+                                                     isNew;
+                                         }
+                                     });
+                }
+                return isNew;
+            }
+
+            /** What a call leaves in one of its arguments. */
+            Origin
+            originOfKept (const Node* call, const Symbol* keeper)
+            {
+                Origin origin;
+                if (needsCurrentContext (call, keeper))
+                {
+                    origin.add (Origin{call->context, true, {}});
+                }
+                forEachArgument (call,
+                                 [&] (const Node* value, const Symbol* parameter)
+                                 {
+                                     if (keeper->kept.count (parameter) != 0)
+                                     {
+                                         origin.add (originOf (value));
+                                     }
+                                 });
+                return origin;
+            }
+
+            /**
+             * Checks that an object lives in the current context where a function makes memory for
+             * it, and that what it keeps of the other arguments stays as long as the object.
+             */
+            void
+            requireContexts (const Node* call)
+            {
+                forEachArgument (call,
+                                 [&] (const Node* value, const Symbol* parameter)
+                                 {
+                                     if (canGetMemory (parameter) && getRoot (value) != nullptr)
+                                     {
+                                         requireContext (call, value, parameter);
+                                     }
+                                 });
+            }
+
+            void
+            requireContext (const Node* call, const Node* object, const Symbol* parameter)
+            {
+                const std::string& function = call->symbol->name;
+                const bool makesMemory = needsCurrentContext (call, parameter);
+                if ((makesMemory || !parameter->kept.empty ()) && isInException (object))
+                {
+                    report (object, "'" + function +
+                                        "' can put a new text here, and an exception "
+                                        "outlives the memory of its function");
+                    return;
+                }
+                const Symbol* owner = getOwner (object);
+                if (makesMemory)
+                {
+                    if (owner == nullptr || owner->maker != nullptr ||
+                        owner->depth != call->context)
+                    {
+                        report (object, describeKeeping (function, owner));
+                    }
+                    return;
+                }
+                forEachArgument (
+                    call,
+                    [&] (const Node* value, const Symbol* other)
+                    {
+                        if (parameter->kept.count (other) == 0 ||
+                            describeLost (originOf (value).region, owner, "").empty ())
                         {
-                            owner->keepsMemory = true;
-                            isNew = true;
+                            return;
                         }
-                    }
-                }
-                for (const Handed& handed : m_handed)
+                        if (other->isCaptured)
+                        {
+                            report (object, describeKeeping (function, owner)); // nobody wrote it
+                        }
+                        else if (owner == nullptr)
+                        {
+                            report (value, "'" + function +
+                                               "' keeps this in an object that belongs to somebody "
+                                               "else, which can be there for longer");
+                        }
+                        else
+                        {
+                            report (value, "'" + function + "' keeps this in " +
+                                               (owner->maker != nullptr ? "the singleton " : "") +
+                                               "'" + owner->name +
+                                               "', which is there for longer; use 'copy'");
+                        }
+                    });
+            }
+
+            static std::string
+            describeKeeping (const std::string& function, const Symbol* owner)
+            {
+                const std::string what = "'" + function + "' can keep memory of this context in ";
+                if (owner == nullptr)
                 {
-                    const Symbol* owner = handed.owner;
-                    if (handed.parameter->keepsMemory && isInException (handed.value))
-                    {
-                        report (handed.value, "'" + handed.function->name +
-                                                  "' can put a new text here, and an exception "
-                                                  "outlives the memory of its function");
-                        continue;
-                    }
-                    if (!handed.parameter->keepsMemory ||
-                        (owner != nullptr && owner->maker == nullptr &&
-                         owner->depth == handed.context))
-                    {
-                        continue;
-                    }
-                    std::string what =
-                        "'" + handed.function->name + "' can keep memory of this context in ";
-                    if (owner == nullptr)
-                    {
-                        report (handed.value, what + "this object, which belongs to somebody else");
-                    }
-                    else if (owner->maker != nullptr)
-                    {
-                        report (handed.value, what + "the singleton '" + owner->name +
-                                                  "', which is there for longer");
-                    }
-                    else
-                    {
-                        report (handed.value, what + "'" + owner->name +
-                                                  "', which is there for longer; call it after the "
-                                                  "'@context' block");
-                    }
+                    return what + "this object, which belongs to somebody else";
                 }
+                if (owner->maker != nullptr)
+                {
+                    return what + "the singleton '" + owner->name + "', which is there for longer";
+                }
+                return what + "'" + owner->name +
+                       "', which is there for longer; call it after the '@context' block";
             }
 
             /** Checks that a result is no part of an array made with 'slice', which has no owner.
@@ -6044,14 +6599,15 @@ namespace levain
                     throw;
                 }
                 m_hasTarget = false;
+                addDestination (value, Destination{nullptr, nullptr, nullptr});
                 requireNoSlice (value);
-                if (holdsPointers (m_function->type) && regionOf (value) > 0)
+                if (holdsPointers (m_function->type))
                 {
-                    fail (value, std::string ("this value is released at the end of its context, "
-                                              "before the caller gets it; ") +
-                                     (isReleasable (value->type)
-                                          ? "make it outside of the '@context' block"
-                                          : "use 'copy' to keep it"));
+                    if (regionOf (value) > 0 && !canLiveLonger (value))
+                    {
+                        fail (value, describeLostResult (value));
+                    }
+                    m_results.push_back (Result{value, m_function});
                 }
                 // a variable of this function is handed over, and anything else stays where it is
                 const Node* place = valueOf (value);
@@ -6257,6 +6813,10 @@ namespace levain
                     {
                         Symbol* element =
                             addVariable (node, type->element, isMutable, regionOf (values));
+                        if (!isMutable)
+                        {
+                            m_values[element] = values;
+                        }
                         element->source = getRoot (values) != nullptr ? values : nullptr;
                         if (isMutable)
                         {
@@ -9489,7 +10049,6 @@ namespace levain
                                          "to be " + parameter->type->name + " exactly");
                         }
                         requireMark (value, name);
-                        addHanded (value, node->symbol, parameter);
                     }
                     else
                     {
@@ -9523,6 +10082,7 @@ namespace levain
                 if (isFunction)
                 {
                     checkSeparate (node, parameters);
+                    addHandedOver (node);
                 }
             }
 
@@ -9794,9 +10354,7 @@ namespace levain
                     }
                     if (node->isOutward && holdsReferences (type))
                     {
-                        fail (node, "'" + type->name +
-                                        "' refers to other objects, which can be gone where the "
-                                        "copy goes");
+                        fail (node, describeReferring (type));
                     }
                     return type;
                 }
@@ -9978,6 +10536,10 @@ namespace levain
                     throw;
                 }
                 m_hasTarget = false;
+                if (m_targetArray == nullptr)
+                {
+                    addDestination (value, Destination{m_target, nullptr, nullptr});
+                }
                 requireNoAlias (value, element);
                 if (type == element)
                 {

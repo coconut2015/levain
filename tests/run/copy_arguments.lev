@@ -1,0 +1,139 @@
+// What a function keeps or returns of its arguments decides where a copy in them goes.
+@singleton
+class Settings
+{
+    String title
+
+    static Settings& getInstance ()
+    {
+        return Settings (title: "")
+    }
+
+    void setTitle (const String title)
+    {
+        this.title = title
+    }
+}
+
+class Entry
+{
+    const String name
+    const String[] parts
+}
+
+class Box
+{
+    String text
+    Entry? entry
+
+    void setText (const String text)
+    {
+        this.text = text
+    }
+
+    void setTwice (const String text)
+    {
+        this.setText (text)
+    }
+
+    void setEntry (const Entry entry)
+    {
+        this.entry = copy (entry)
+    }
+
+    const String swap (const String text)
+    {
+        const String before = this.text
+        this.text = text
+        return before
+    }
+}
+
+class Main
+{
+    static const String pick (const String left, const String right)
+    {
+        const String chosen = left.byteLength > right.byteLength ? left : right
+        return chosen
+    }
+
+    static const String pickLater (const String left)
+    {
+        @context
+        {
+            const String inner = String.concat (left, "!")
+            return Main.pick (left: left, right: copy (inner))
+        }
+    }
+
+    static void fill (Box first, Box second, const String text)
+    {
+        first.setText (text)
+        second.text = text
+    }
+
+    /// The copy goes where the last of the three functions keeps it.
+    static void nested (Box box, const String text)
+    {
+        @context
+        {
+            const String inner = String.concat (text, "?")
+            box.setText (Main.pick (left: copy (text), right: "x"))
+            print (box.text, inner)
+        }
+    }
+
+    static Entry make (const String name, const String part)
+    {
+        return Entry (name: name, parts: [copy (part)])
+    }
+
+    static void keepPair (Box box, const String name, const bool isLong)
+    {
+        box.setText (isLong ? String.concat (name, name) : name)
+    }
+
+    /// In a loop, so that memory which is gone is used again.
+    static void loop (Box box)
+    {
+        for (int64 i = 0; i < 3; ++i)
+        {
+            @context
+            {
+                const String text = String.concat ("round ", i == 1 ? "one" : "other")
+                box.setText (i == 2 ? copy (text) : Main.pick (left: copy (text), right: ""))
+                const String noise = String.concat (text, text)
+                print (box.text, noise.byteLength)
+            }
+            const String other = String.concat ("noise ", "noise")
+            print (box.text, other)
+        }
+    }
+
+    static void main ()
+    {
+        Box outer = Box (text: "", entry: null)
+        String title = "t"
+        String last = ""
+        @context
+        {
+            Box inner = Box (text: "", entry: null)
+            const String text = String.concat ("some ", "text")
+            outer.setTwice (copy (text))
+            Settings.getInstance ().setTitle (copy (text))
+            title = Main.pick (left: title, right: copy (text))
+            Main.fill (first: &outer, second: &inner, text: copy (text))
+            inner.setText (text)
+            last = outer.swap (Main.pick (left: copy (text), right: "x"))
+        }
+        print (outer.text, title, Settings.getInstance ().title, last)
+        print (Main.pickLater ("abc"))
+        Main.nested (box: &outer, text: String.concat ("ne", "sted"))
+        Main.loop (&outer)
+        Main.keepPair (box: &outer, name: String.concat ("a", "b"), isLong: true)
+        print (outer.text)
+        const Entry made = Main.make (name: outer.text, part: title)
+        outer.setEntry (made)
+        print (made.name, made.parts[0], outer.entry == null)
+    }
+}

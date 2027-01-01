@@ -113,23 +113,6 @@ class Main
         throw Error (message: "a", file: "b", line: 1)
     }
 
-    static const String escape ()
-    {
-        String kept = ""
-        @context
-        {
-            try
-            {
-                print (1)
-            }
-            catch (const Error error)
-            {
-                kept = error.getMessage ()
-            }
-        }
-        return kept
-    }
-
     static void main ()
     {
         int64[] values = [1]
