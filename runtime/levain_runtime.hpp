@@ -4459,6 +4459,82 @@ namespace lv
     };
 
     /**
+     * The number of an Atomic<T>. All changes have one order for all threads, which is what C++
+     * does if nobody asks for less.
+     */
+    template <class T> class Atomic
+    {
+    public:
+        Atomic (T value)
+            : m_value (value)
+        {
+        }
+
+        /** Only its owner moves it, when no other task can know it yet. */
+        Atomic (Atomic&& other) noexcept
+            : m_value (other.m_value.load ())
+        {
+        }
+
+        T
+        get () const
+        {
+            return m_value.load ();
+        }
+
+        void
+        set (T value) const
+        {
+            m_value.store (value);
+        }
+
+        bool
+        compareAndSet (T expected, T value) const
+        {
+            return m_value.compare_exchange_strong (expected, value);
+        }
+
+        static bool
+        canAdd (T value, T number)
+        {
+            T sum;
+            return !addTo (value, number, sum);
+        }
+
+        /** Adds it if the sum fits, and returns what was there before. */
+        T
+        getAndAdd (T number) const
+        {
+            T before = m_value.load ();
+            T sum;
+            while (!addTo (before, number, sum) && !m_value.compare_exchange_weak (before, sum))
+            {
+            }
+            return before;
+        }
+
+    private:
+        mutable std::atomic<T> m_value; // it is 'const' for all that Levain knows
+
+        static_assert (std::atomic<T>::is_always_lock_free, "the number needs no lock");
+
+        /** Returns whether the sum does not fit. A 'bool' has none, and nobody calls it then. */
+        static bool
+        addTo (T value, T number, T& sum)
+        {
+            if constexpr (std::is_same<T, bool>::value)
+            {
+                sum = value;
+                return number;
+            }
+            else
+            {
+                return __builtin_add_overflow (value, number, &sum);
+            }
+        }
+    };
+
+    /**
      * Has a lock from 'take' until its block ends. Nothing waits in such a block, so this is only a
      * short time, and a task that has to stop does not do so here, but for a 'when'.
      */

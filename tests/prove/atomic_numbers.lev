@@ -1,0 +1,30 @@
+import system:Atomic
+
+class Main
+{
+    /// Another task can change the number between two lines, so nothing is known about it.
+    static void look (const Atomic<int64> number)
+    {
+        number.set (1)
+        check (number.get () == 1)
+        const int64 first = number.get ()
+        const int64 second = number.get ()
+        check (first == second)
+    }
+
+    /// This always works.
+    static const bool take (const Atomic<bool> isTaken)
+        never errors
+        never waits
+    {
+        return isTaken.compareAndSet (expected: false, value: true)
+    }
+
+    static void main ()
+    {
+        const Atomic<int64> number = Atomic<int64> (0)
+        Main.look (number)
+        const bool isFirst = Main.take (Atomic<bool> (false))
+        print (isFirst)
+    }
+}

@@ -1,0 +1,34 @@
+import system:Atomic
+
+class Main
+{
+    // [count]
+    static void handle (const String[] lines, const Atomic<int64> lineCount)
+    {
+        for (const String line in lines)
+        {
+            if (line.byteLength > 0)
+            {
+                lineCount.add (1)
+            }
+        }
+    }
+
+    static const int64 countAll (const String[] first, const String[] second)
+    {
+        const Atomic<int64> lineCount = Atomic<int64> (0)
+        tasks
+        {
+            start Main.handle (first, lineCount)
+            start Main.handle (second, lineCount)
+        }
+        return lineCount.get ()
+    }
+    // [count end]
+
+    static void main ()
+    {
+        const int64 count = Main.countAll (first: ["a", "b"], second: ["", "c"])
+        print (count)
+    }
+}

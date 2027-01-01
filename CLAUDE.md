@@ -160,8 +160,10 @@ is now. This file has what they do not: the rules for changes, and where the lan
 - **`SharedContext.from (shop)` is a new object that takes a `Context` as its field** (`inferShared`), as each object with one in a field. So all rules for handing one over hold, and nothing else knows it.
 - **A message is a `Context<Message<T>>`**, which `send` gets as a new one (`wrapMessage`) and moves into the queue. If `T` is a `Context` itself, it is that one (`getMessageOfContext`), and `send (shop)` hands it over (`getSent`).
   A loop over a queue is a `while` with a `waitForMessage ()` that nobody wrote (`checkQueueLoop`). That one takes the message out, and the thread keeps it until the next line gets it with `memoryTake`, so nothing may come between these two.
-  What comes out can be a copy of a broken object, so `BrokenObjects` has it as a source (`isQueueCall`). `send` and `waitForMessage` wait in `lv::Mailbox`, and who is stopped there after it was woken wakes the next one.
+  What comes out can be a copy of a broken object, so `BrokenObjects` has it as a source (`isSharedCall`). `send` and `waitForMessage` wait in `lv::Mailbox`, and who is stopped there after it was woken wakes the next one.
   For transactions, contracts and conditions, a queue counts as something that is locked and changed (`Symbol::changesLocked`).
+- **An `Atomic<T>` counts as a queue that nobody waits for** (`isSharedCall`), so transactions, contracts and conditions treat it as one. Only `atomicGet` changes nothing. Its number is an `lv::Atomic` next to the field, which has
+  the value from the start, and the prover knows nothing about it.
 - **A `wait` is an `if` for each `case`** (`checkWait`), behind a call that waits and says which one it is (`memoryWaitFirst`), so nothing after the type checker knows it. `lv::Mailbox::waitForFirst` stands in the line of
   each queue at once, and wakes the next one there if it was woken for a message that it does not take.
 - **`@shared` only limits a class** (`requireShared`, and `getUnshared` in `src/program.cpp` for the reason). Nothing else relies on it yet. A new type with a lock of its own has to be known there.

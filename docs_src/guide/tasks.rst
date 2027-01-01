@@ -166,6 +166,36 @@ A :doc:`singleton <memory>` with a ``SharedContext`` is the way to something tha
        all.countRequest ()
    }
 
+Single numbers
+~~~~~~~~~~~~~~
+
+For a counter or a flag, an ``Atomic`` is enough, which needs no lock. It is for whole numbers and ``bool``:
+
+.. literalinclude:: ../../tests/docs/atomic_numbers.lev
+   :start-after: // [count]
+   :end-before: // [count end]
+   :dedent: 4
+
+.. list-table::
+   :header-rows: 1
+   :widths: 40 60
+
+   * - Function
+     - What it does
+   * - ``get ()``, ``set (value)``
+     - Reads it, or sets it
+   * - ``add (number)``
+     - Adds a number. If the sum does not fit into the type, it is an error, and nothing changes.
+   * - ``getAndAdd (number)``
+     - The same, and gives the number from before, so that each task gets another one
+   * - ``compareAndSet (expected: 1, value: 2)``
+     - Sets it only if it still has the expected value, and says whether it did
+
+Each of these is one step, and all tasks see all changes in the same order. **Two steps after each other are not one**, since another task can come in
+between. So take a ``SharedContext`` if two numbers have to fit together.
+
+As for a ``SharedContext``, no contract can look into it, and a :doc:`transaction <transactions>` can read it but not change it.
+
 A class that several tasks can use
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

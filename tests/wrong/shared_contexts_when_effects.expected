@@ -1,2 +1,2 @@
 shared_contexts_when_effects.lev:31:22: error: a contract cannot print
-shared_contexts_when_effects.lev:36:35: error: 'Main.getCount' looks into a 'SharedContext' or a 'MessageQueue', and others can change that at any time, so no contract can use it
+shared_contexts_when_effects.lev:36:35: error: 'Main.getCount' looks into a 'SharedContext', a 'MessageQueue' or an 'Atomic', and others can change that at any time, so no contract can use it

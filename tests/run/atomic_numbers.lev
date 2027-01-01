@@ -1,0 +1,118 @@
+import system:Atomic
+import system:Error
+import system:Task
+
+// Several tasks change the same number at once, and no change is lost.
+class Statistics
+{
+    const String name
+    const Atomic<int64> requests
+    const Atomic<bool> isClosed
+}
+
+@singleton
+class Ids
+{
+    const Atomic<int32> next
+
+    static const Ids& getInstance ()
+    {
+        return Ids (Atomic<int32> (1))
+    }
+}
+
+class Main
+{
+    static void count (const Statistics statistics)
+    {
+        for (int64 i = 0; i < 1000; ++i)
+        {
+            statistics.requests.add (2)
+        }
+    }
+
+    /// Doubles it, whatever others do meanwhile.
+    static void double (const Atomic<int64> number)
+    {
+        while (true)
+        {
+            const int64 before = number.get ()
+            const bool isDone = number.compareAndSet (expected: before, value: before * 2)
+            if (isDone)
+            {
+                return
+            }
+        }
+    }
+
+    static const int32 takeIds (const int64 count)
+    {
+        const Ids ids = Ids.getInstance ()
+        int32 largest = 0
+        for (int64 i = 0; i < count; ++i)
+        {
+            const int32 id = ids.next.getAndAdd (1)
+            if (id > largest)
+            {
+                largest = id
+            }
+        }
+        return largest
+    }
+
+    static void overflow (const Atomic<uint8> small)
+    {
+        try
+        {
+            small.add (1)
+        }
+        catch (const Error error)
+        {
+            print (error.getMessage ())
+        }
+        print (small.get ())
+    }
+
+    static void main ()
+    {
+        const Statistics statistics = Statistics ("all", requests: Atomic<int64> (0), isClosed: Atomic<bool> (false))
+        tasks
+        {
+            for (int64 i = 0; i < 4; ++i)
+            {
+                start Main.count (statistics)
+            }
+        }
+        print (statistics.requests.get ())
+        tasks
+        {
+            for (int64 i = 0; i < 5; ++i)
+            {
+                start Main.double (statistics.requests)
+            }
+        }
+        print (statistics.requests.get ())
+        statistics.isClosed.set (true)
+        print (statistics.isClosed.get ())
+        const bool isSet = statistics.isClosed.compareAndSet (expected: false, value: true)
+        print (isSet)
+        int64[] numbers = [1, 2, 3, 4, 5]
+        const Atomic<int64> sum = Atomic<int64> (0)
+        @parallel
+        for (int64& number in numbers)
+        {
+            sum.add (number)
+            number = 0
+        }
+        print (sum.get ())
+        tasks
+        {
+            const Task<int32> first = start Main.takeIds (500)
+            const Task<int32> second = start Main.takeIds (500)
+            const int32 left = first.get ()
+            const int32 right = second.get ()
+            print (left == 1000 or right == 1000)
+        }
+        Main.overflow (Atomic<uint8> (255))
+    }
+}

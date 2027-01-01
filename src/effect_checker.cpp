@@ -434,11 +434,12 @@ namespace levain
                     function->locks = true;
                     function->changesLocked = function->changesLocked || changes;
                 }
-                if (usesQueue (node))
+                if (usesShared (node))
                 {
-                    isNew = isNew || !function->changesLocked;
+                    const bool changes = node->symbol->name != "atomicGet";
+                    isNew = isNew || !function->locks || (changes && !function->changesLocked);
                     function->locks = true;
-                    function->changesLocked = true;
+                    function->changesLocked = function->changesLocked || changes;
                 }
                 if (const Symbol* called = getCalled (node))
                 {
@@ -459,9 +460,8 @@ namespace levain
                 if (called != nullptr && called->locks)
                 {
                     report (node, "'" + called->name +
-                                      "' looks into a 'SharedContext' or a "
-                                      "'MessageQueue', and others "
-                                      "can change that at any time, so no "
+                                      "' looks into a 'SharedContext', a 'MessageQueue' or an "
+                                      "'Atomic', and others can change that at any time, so no "
                                       "contract can use it");
                     return;
                 }

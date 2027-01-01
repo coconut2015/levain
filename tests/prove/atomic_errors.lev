@@ -1,0 +1,16 @@
+import system:Atomic
+
+class Main
+{
+    /// Others change the number too, so nobody can promise that the sum fits.
+    static void count (const Atomic<int64> number)
+        never errors
+    {
+        number.add (1)
+    }
+
+    static void main ()
+    {
+        Main.count (Atomic<int64> (0))
+    }
+}

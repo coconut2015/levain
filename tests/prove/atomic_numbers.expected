@@ -1,0 +1,11 @@
+atomic_numbers.lev:9:9: note: not proved: this 'check' holds
+atomic_numbers.lev:12:9: note: not proved: this 'check' holds
+system/Atomic.lev:36:9: note: not proved: this 'check' holds
+    (in 'system:Atomic<int64>')
+system/Atomic.lev:36:9: note: not proved: this 'check' holds
+    (in 'system:Atomic<bool>')
+system/Atomic.lev:45:9: note: not proved: this 'check' holds
+    (in 'system:Atomic<int64>')
+system/Atomic.lev:45:9: note: not proved: this 'check' holds
+    (in 'system:Atomic<bool>')
+atomic_numbers.lev: proved 0 of 6 checks; the program makes the other 6 when it runs

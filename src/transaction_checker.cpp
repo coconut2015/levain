@@ -105,7 +105,8 @@ namespace levain
                 }
                 const Symbol* called = getCalled (node);
                 // what a 'wait' takes out after it is a part of it
-                const bool takes = usesQueue (node) && node->symbol->name != "memoryTake";
+                const bool takes = usesShared (node) && node->symbol->name != "memoryTake" &&
+                                   node->symbol->name != "atomicGet";
                 if (((called != nullptr && called->changesLocked) || changesLocked (node) ||
                      takes) &&
                     m_reported.insert (node).second)
@@ -113,9 +114,9 @@ namespace levain
                     m_program.diagnostics.push_back (diagnose (
                         node,
                         (called == nullptr ? "this" : "'" + called->name + "'") +
-                            " can change what is in a 'SharedContext' or a 'MessageQueue', and a "
-                            "'transaction' "
-                            "only reads what is outside, since nobody would undo it after a "
+                            " can change what is in a 'SharedContext', a 'MessageQueue' or an "
+                            "'Atomic', and a 'transaction' only reads what is outside, since "
+                            "nobody would undo it after a "
                             "failure"));
                 }
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)

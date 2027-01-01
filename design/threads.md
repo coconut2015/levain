@@ -170,7 +170,7 @@ for (Account& account in accounts)
 
 ## 2. Data that several tasks share
 
-**Built:** `SharedContext` with a `lock` for one or several objects, for changing or only reading, `when`, and singletons with one. `never waits` limits a function, and `SharedContext.from` takes over a `Context`. `@shared` is checked at classes and interfaces. Still to build: `ReadWriteContext`, `PublishedContext` and `Atomic`.
+**Built:** `SharedContext` with a `lock` for one or several objects, for changing or only reading, `when`, and singletons with one. `never waits` limits a function, and `SharedContext.from` takes over a `Context`. `@shared` is checked at classes and interfaces. `Atomic` is for single numbers. Still to build: `ReadWriteContext` and `PublishedContext`.
 
 The model is the **monitor**: a lock and the data that it protects are one object. The data can only be reached with the
 lock, so nobody can forget it.
@@ -303,8 +303,8 @@ public class Statistics
 
 ### Single numbers
 
-`Atomic<int64>`, and the same for the other integers and `bool`, is for counters and flags: `add`, `get`, `set` and
-`compareAndSet`. All tasks see all changes in the same order. The weaker orders of C++ are left out, since hardly anybody
+**Built.** `Atomic<int64>`, and the same for the other integers and `bool`, is for counters and flags: `add`, `getAndAdd`, `get`, `set` and
+`compareAndSet`. `getAndAdd` gives each task another number, and a sum that does not fit is an error, as everywhere. All tasks see all changes in the same order. The weaker orders of C++ are left out, since hardly anybody
 gets them right.
 
 ## 3. Handing data over
@@ -489,7 +489,7 @@ Each step that brings a new way to wait also makes it a place where a task can s
 3. `MessageQueue`, `wait`, time limits, and noticing when all tasks wait. **Built:** all of it, for what a
    `Context` can have without links, and for a `Context` itself. When all tasks wait, the program ends without a `catch` or a `finally`, since both could wait again. A `Releasable` as a message comes with files: it can have texts in the memory of the sender, which can be gone before somebody receives it, so it is open how it gets memory of its own.
 4. `@parallel`. **Built**, with at most 16 parts, each of which is a task. Cheaper tasks (step 7) make it worth it for shorter loops too.
-5. `ReadWriteContext`, `PublishedContext` and `Atomic`
+5. `Atomic` (**built**), `ReadWriteContext` and `PublishedContext`
 6. Tests with chosen orders
 7. Cheap tasks with `epoll` and `kqueue`, together with files and the network
 

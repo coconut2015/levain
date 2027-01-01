@@ -1,0 +1,3 @@
+atomic_contracts.lev:7:27: error: 'system:Atomic<int64>.get' looks into a 'SharedContext', a 'MessageQueue' or an 'Atomic', and others can change that at any time, so no contract can use it
+atomic_contracts.lev:13:25: error: 'system:Atomic<int64>.get' looks into a 'SharedContext', a 'MessageQueue' or an 'Atomic', and others can change that at any time, so no contract can use it
+atomic_contracts.lev:14:24: error: 'system:Atomic<int64>.get' looks into a 'SharedContext', a 'MessageQueue' or an 'Atomic', and others can change that at any time, so no contract can use it

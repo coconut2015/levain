@@ -1,0 +1,41 @@
+import system:Atomic
+
+class Counter
+{
+    const Atomic<int64> number
+}
+
+class Main
+{
+    static void addTo (const Atomic<bool> flag)
+    {
+        flag.add (true)
+    }
+
+    static void swap (const Atomic<int64> number)
+    {
+        const bool isSet = number.compareAndSet (1, 2)
+        print (isSet)
+        number.getAndAdd (1)
+        print (number.initial)
+    }
+
+    static void keep (const Atomic<int64> number)
+    {
+        const Atomic<int64> other = number
+        other.add (1)
+        const Atomic<int64> third = copy (number)
+        third.add (1)
+        const Atomic<int64>[] many = [Atomic<int64> (1)]
+        print (many.length)
+    }
+
+    static void main ()
+    {
+        const Counter counter = Counter (Atomic<int64> (1))
+        counter.number.add (1)
+        Main.addTo (Atomic<bool> (true))
+        Main.swap (counter.number)
+        Main.keep (counter.number)
+    }
+}
