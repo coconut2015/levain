@@ -395,6 +395,61 @@ class Main
         }
     }
 
+    /// Each way to the 'catch' comes from one of the two 'get ()'.
+    static void inBothBranches (const int64 value)
+    {
+        Item item = Item (value: 1)
+        tasks
+        {
+            const Task<void> task = start Main.set (&item, value)
+            try
+            {
+                if (value > 7)
+                {
+                    print ("more than seven")
+                    task.get ()
+                }
+                else
+                {
+                    task.get ()
+                }
+                print ("set")
+            }
+            catch (const LargeException exception)
+            {
+                item.value++
+                print (exception.getMessage (), item.value)
+            }
+        }
+    }
+
+    /// The outer 'catch' gets something else, so what the inner one throws leaves the block.
+    static void throughOther (const int64 value)
+    {
+        tasks
+        {
+            try
+            {
+                try
+                {
+                    const Task<int64> task = start Main.negative (1)
+                    const int64 own = Main.small (value)
+                    const int64 result = task.get ()
+                    print (own, result)
+                }
+                catch (const LargeException exception)
+                {
+                    print ("through")
+                    throw exception
+                }
+            }
+            catch (const NegativeException exception)
+            {
+                print (exception.value)
+            }
+        }
+    }
+
     static const int64 divide (const int64 value)
     {
         const int64 root = Main.root (value)
@@ -425,6 +480,18 @@ class Main
             print (exception.value)
         }
         Main.inCatch (-1)
+        Main.inBothBranches (1)
+        Main.inBothBranches (6)
+        Main.inBothBranches (8)
+        try
+        {
+            Main.throughOther (2)
+            Main.throughOther (20)
+        }
+        catch (const LargeException exception)
+        {
+            print (exception.getMessage ())
+        }
         Main.throwsFirst (6)
         try
         {
