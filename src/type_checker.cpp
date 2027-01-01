@@ -4845,8 +4845,8 @@ namespace levain
                 else
                 {
                     std::string_view limit = node->lexeme.text;
-                    if (node->firstChild != nullptr ||
-                        (limit != "throws" && limit != "allocates" && limit != "errors"))
+                    if (node->firstChild != nullptr || (limit != "throws" && limit != "allocates" &&
+                                                        limit != "errors" && limit != "waits"))
                     {
                         unsupported (node, "'never " + std::string (limit) + "'");
                     }

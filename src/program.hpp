@@ -166,6 +166,9 @@ namespace levain
     /** Whether some code can wait for a task, also in what it calls. 'findFacts' comes first. */
     bool canWait (const Node* code);
 
+    /** Whether a function can wait, also in an invariant that it checks at its end. */
+    bool canWait (const Symbol* function);
+
     /** The same for what it does itself, and not for the parts in it. */
     bool canWaitItself (const Node* code);
 
@@ -711,6 +714,9 @@ namespace levain
      * another one, this starts with what the other one says.
      */
     std::vector<Node*> getContracts (const Symbol* function);
+
+    /** Whether a function, or one that it replaces, says 'never throws' or the like. */
+    bool isLimited (const Symbol* function, std::string_view what);
 
     /**
      * Whether a function that others can replace only looks at something: it returns a value and

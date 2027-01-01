@@ -1,0 +1,64 @@
+import system:SharedContext
+
+/// A promise that a function never waits makes it possible to call it in a lock, also if others can replace it.
+interface Step
+{
+    const int64 getAmount (const int64 balance) const
+        never waits
+        never throws
+}
+
+class Bonus : Step
+{
+    const int64 rate
+
+    const int64 getAmount (const int64 balance) const
+    {
+        return int64.saturatingAdd (balance, this.rate)
+    }
+}
+
+class Rule
+{
+    virtual const int64 getLimit () const
+        never waits
+        never throws
+    {
+        return 10
+    }
+}
+
+class Strict : Rule
+{
+    override const int64 getLimit () const
+    {
+        return 1
+    }
+}
+
+class Account
+{
+    int64 balance
+
+    void apply (const Step step, const Rule rule)
+        never waits
+        never throws
+    {
+        this.balance = step.getAmount (rule.getLimit ())
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        const SharedContext<Account> shared = SharedContext<Account> (Account (0))
+        const Strict rule = Strict ()
+        const Bonus bonus = Bonus (5)
+        lock (Account account in shared)
+        {
+            account.apply (step: bonus, rule: rule)
+            print (account.balance, rule.getLimit ())
+        }
+    }
+}

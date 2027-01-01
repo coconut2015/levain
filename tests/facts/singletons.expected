@@ -7,15 +7,18 @@ Singletons.change
     gets or frees memory of Counter.getInstance ()
     allocates memory
     depends on more than its arguments
+    can wait until another task has made Counter
     can stop with an error: line 18, not proved: the result of '+' fits into int64
 Singletons.read
     changes nothing
     uses the singleton Counter.getInstance ()
     depends on more than its arguments
+    can wait until another task has made Counter
 Singletons.throughOthers
     changes Counter.getInstance ().count, Counter.getInstance ().values
     uses the singleton Counter.getInstance ()
     gets or frees memory of Counter.getInstance ()
     allocates memory
     depends on more than its arguments
+    can wait until another task has made Counter
     can stop with an error: line 18, not proved: the result of '+' fits into int64

@@ -157,20 +157,6 @@ namespace levain
             // Functions that others can replace
             ////////////////////////////////////////////////////////////////////
 
-            /** Whether a function, or one that it replaces, says 'never throws' or the like. */
-            static bool
-            isLimited (const Symbol* function, std::string_view what)
-            {
-                for (const Node* node : getContracts (function))
-                {
-                    if (node->kind == NodeKind::Never && node->lexeme.text == what)
-                    {
-                        return true;
-                    }
-                }
-                return false;
-            }
-
             static bool
             hasMark (const Symbol* function, std::string_view name)
             {
@@ -826,9 +812,10 @@ namespace levain
                                               describe (exception) + end);
                         }
                     }
-                    else if (contract->kind == NodeKind::Never && contract->lexeme.text == "errors")
+                    else if (contract->kind == NodeKind::Never &&
+                             contract->lexeme.text != "allocates")
                     {
-                        // the prover checks it
+                        // the prover checks 'never errors', and the task checker 'never waits'
                     }
                     else if (contract->kind == NodeKind::Never)
                     {

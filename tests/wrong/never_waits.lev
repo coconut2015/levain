@@ -1,0 +1,110 @@
+import system:SharedContext
+import system:Task
+
+/// Each of these says 'never waits' and can.
+class Account
+{
+    const int64 balance
+}
+
+@singleton
+class Settings
+{
+    const int64 amount
+
+    static const Settings& getInstance ()
+    {
+        return Settings (3)
+    }
+}
+
+interface Step
+{
+    const int64 getAmount (const SharedContext<Account> shared) const
+        never waits
+        never throws
+}
+
+class Locking : Step
+{
+    const int64 getAmount (const SharedContext<Account> shared) const
+    {
+        lock (const Account account in shared)
+        {
+            return account.balance
+        }
+    }
+}
+
+class Rule
+{
+    virtual const int64 getLimit (const SharedContext<Account> shared) const
+        never waits
+        never throws
+    {
+        return Main.getBalance (shared)
+    }
+
+    virtual const int64 getOther () const
+        never throws
+    {
+        return 1
+    }
+}
+
+class Strict : Rule
+{
+    override const int64 getLimit (const SharedContext<Account> shared) const
+    {
+        return Settings.getInstance ().amount
+    }
+}
+
+class Main
+{
+    static const int64 getBalance (const SharedContext<Account> shared)
+    {
+        lock (const Account account in shared)
+        {
+            return account.balance
+        }
+    }
+
+    static const int64 askRule (const Rule rule)
+        never waits
+        never throws
+    {
+        return rule.getOther ()
+    }
+
+    static const int64 run ()
+        never waits
+        never throws
+    {
+        int64 sum = 0
+        tasks
+        {
+            const Task<int64> task = start Main.getSettings ()
+            sum = task.get ()
+        }
+        return sum
+    }
+
+    static const int64 getSettings ()
+        never waits
+        never throws
+    {
+        return Main.getAmount ()
+    }
+
+    static const int64 getAmount ()
+    {
+        return Settings.getInstance ().amount
+    }
+
+    static void main ()
+    {
+        print (Main.run ())
+        print (Main.askRule (Strict ()))
+    }
+}

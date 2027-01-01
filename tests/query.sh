@@ -647,6 +647,7 @@ src/Shape.lev:7: function shapes:Shape.getArea
       - allocates memory
       - depends on more than its arguments
       - may run forever
+      - can wait, since it does not say 'never waits'
 E2
 expect exceptions Main.show --no-proof <<'E2'
 shapes:BrokenException comes from 'shapes:Shape.draw'
@@ -910,6 +911,7 @@ src/Heir.lev:6: function parents:Heir.getSize
       - allocates memory
       - depends on more than its arguments
       - may run forever
+      - can wait, since it does not say 'never waits'
 src/Open.lev:1: interface parents:Open
     public interface Open
 src/Open.lev:3: function parents:Open.getSize
@@ -920,6 +922,7 @@ src/Open.lev:3: function parents:Open.getSize
       - allocates memory
       - depends on more than its arguments
       - may run forever
+      - can wait, since it does not say 'never waits'
 E2
 cd "$work/paint"
 

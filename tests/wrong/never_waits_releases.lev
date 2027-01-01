@@ -1,0 +1,51 @@
+import system:Releasable
+
+/// What runs without anybody calling it can wait too.
+class Rule
+{
+    virtual const int64 getLimit () const
+        never throws
+    {
+        return 10
+    }
+}
+
+class Door : Releasable
+{
+    const Rule rule
+    bool isClosed
+
+    void release ()
+    {
+        print (this.rule.getLimit ())
+        this.isClosed = true
+    }
+
+    const bool isReleased () const
+    {
+        return this.isClosed
+    }
+}
+
+class Main
+{
+    static void open ()
+        never waits
+    {
+        const Door door = Door (rule: Rule (), isClosed: false)
+        print (door.isReleased ())
+    }
+
+    static const int64 check (const Rule rule)
+        never waits
+        requires rule.getLimit () > 3
+    {
+        return 3
+    }
+
+    static void main ()
+    {
+        Main.open ()
+        print (Main.check (Rule ()))
+    }
+}

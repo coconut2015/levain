@@ -29,7 +29,7 @@ A class says with ``@implements`` that it has an interface:
   can be ``QueueIterator<T> getReadIterator () const`` in a class.
 - An inherited function counts too, but only if the interface says nothing about it besides its parameters and its result.
   Otherwise the class has to replace it, or the base class has to have the interface.
-- An interface has no annotations. In place of ``@noAlloc``, it says ``never allocates``.
+- An interface has no annotations. In place of ``@noAlloc``, it says ``never allocates``, and also ``never waits`` if it is called in a ``lock`` block.
 
 A template can use any class that has the functions it needs:
 
