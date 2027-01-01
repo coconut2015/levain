@@ -1,0 +1,46 @@
+// what ran before does not decide whether a block keeps to its limit
+class Main
+{
+    static const int64 fill (const int64 count)
+    {
+        int64[] values = []
+        values.reserve (count)
+        values.append (count)
+        return values[0]
+    }
+
+    static const int64 grow (const int64 count)
+    {
+        int64[] values = []
+        for (int64 i = 0; i < count; i++)
+        {
+            values.append (i)
+        }
+        return values.length
+    }
+
+    static void main ()
+    {
+        // this releases 3 MB, which are kept for others
+        @context
+        {
+            print ("large", Main.fill (400000))
+        }
+        for (int64 round = 0; round < 3; round++)
+        {
+            @context (limit: 1MB)
+            {
+                print ("limited", Main.fill (10000), Main.grow (20000))
+                @context (limit: 200KB)
+                {
+                    print ("inside", Main.fill (5000))
+                }
+                print ("limited", Main.fill (10000))
+            }
+            @context
+            {
+                print ("large", Main.fill (400000))
+            }
+        }
+    }
+}
