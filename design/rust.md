@@ -40,7 +40,7 @@ and of the standard library only what most programs need.
 | `unsafe`, calling C, assembly | `@unsafe`, `@asm` | [unsafe.md](unsafe.md) |
 | `const fn`, and constants known for certain when compiling | Each `static const` is computed by the compiler, also with functions, and `if const` | [syntax.md](syntax.md), section 10 |
 | `cfg`, features | Configurations of a module | [modules.md](modules.md) |
-| `i128` | `int128` in the standard library | [syntax.md](syntax.md) |
+| `i128` | `int128`, with operators | [syntax.md](syntax.md) |
 | Libraries that are compiled already | The format, the contracts in it, and what is believed. A wrong promise of such a library can remove a check, which is an exception to two rules of `CLAUDE.md` | [modules.md](modules.md) |
 
 ## Missing, and not designed
@@ -57,7 +57,7 @@ In the order in which programs need them most:
 5. **A `T[]` in an array that changes in place**, such as `rows[i][k] = x` for an `int64[][]`. With a `T[SIZE]` inside it works, as in `int64[][2]`.
 6. **Results that are a part of an argument**, or a slice of `this`, and slices that can change. Today only a part of `this` can be handed out, or a
    new object with a field that refers to the argument.
-7. **Maps, sets, files and the network**, as libraries. That they come is clear, but not what they look like.
+7. **Maps, sets, files and the network**, as libraries. [library.md](library.md) has a proposal.
 8. **Sharing any object**, as `Rc` and `Arc` do. Only texts and `T[]` are counted, and not across tasks.
 9. **Lambdas that are kept**, as `Box<dyn Fn>`, and lambdas that change what is around them. For the first, an interface with one function does it today.
 10. **More for interfaces**: functions with a body, as the default methods of traits, and types that belong to an interface, as `Iterator::Item`.
@@ -74,7 +74,7 @@ These were decided against, each for a reason. Whether the goal changes that is 
 | Rust | Why not in Levain | What does it today |
 |---|---|---|
 | **Enums that carry data, and `match`** | Looked too much like Rust | An `enum` field next to the values with contracts, or a base class |
-| **Operators for own types** | A short line could hide much work | Functions, such as `int128.add (a, b)` |
+| **Operators for own types** | A short line could hide much work | Functions, such as `Decimal.add (a, b)` |
 | **Macros and `derive`** | What a line does is not in the source. Annotations that make code wait for later | AI writes the code out |
 | **Several values as one without a name (tuples)** | The names say what the values are | A small class |
 | **Types that are left out (`let x = ...`)** | AI writes the type, and people read it | The type |
