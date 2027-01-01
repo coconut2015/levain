@@ -205,6 +205,10 @@ namespace levain
                 {
                     return nullptr; // somebody wrote a call of its getter, which is public
                 }
+                if (node->kind == NodeKind::Call && node->isAdded)
+                {
+                    return nullptr; // what 'send' and a loop do with a MessageQueue<T>
+                }
                 if (node->kind == NodeKind::Member)
                 {
                     const Type* type = node->firstChild->type;
@@ -268,7 +272,7 @@ namespace levain
                 {
                     return nullptr; // only a 'transaction' makes one, which is checked before
                 }
-                if (isContextType (symbol->type) || isSharedType (symbol->type))
+                if (isContextType (symbol->type) || isForTasks (symbol->type))
                 {
                     return nullptr; // everybody gives it its content
                 }

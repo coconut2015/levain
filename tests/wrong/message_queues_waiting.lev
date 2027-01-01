@@ -1,0 +1,33 @@
+import system:MessageQueue
+import system:SharedContext
+
+class Job
+{
+    const int64 number
+    const String name
+}
+
+class Main
+{
+    static void testLock (const MessageQueue<String> texts, const SharedContext<Job> shared)
+    {
+        lock (const Job job in shared)
+        {
+            texts.send (copy (job.name))
+        }
+    }
+
+    static void testPromise (const MessageQueue<String> texts)
+        never waits
+    {
+        texts.finish ()
+        for (const String text in texts)
+        {
+            print (text)
+        }
+    }
+
+    static void main ()
+    {
+    }
+}

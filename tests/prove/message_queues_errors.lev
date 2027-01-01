@@ -1,0 +1,72 @@
+import system:Error
+import system:MessageQueue
+
+class Range
+{
+    int64 low
+    int64 high
+
+    invariant this.low <= this.high
+
+    void move (const int64 by)
+    {
+        this.low += by
+        check (by < 10)
+        this.high += by
+    }
+
+    const int64 getSize () const
+    {
+        return this.low
+    }
+}
+
+@singleton
+class Holder
+{
+    Range range
+
+    static Holder& getInstance ()
+    {
+        return Holder (Range (low: 1, high: 2))
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        const MessageQueue<Range> ranges = MessageQueue<Range> (max: 3)
+        try
+        {
+            Holder.getInstance ().range.move (20)
+        }
+        catch (const Error error)
+        {
+            print (error.getMessage ())
+        }
+        ranges.send (copy (Holder.getInstance ().range))
+        ranges.finish ()
+        Main.look (ranges)
+    }
+
+    // a number is never broken
+    static void printAll (const MessageQueue<int64> numbers)
+        never errors
+    {
+        for (const int64 number in numbers)
+        {
+            print (number)
+        }
+    }
+
+    static void look (const MessageQueue<Range> ranges)
+        never errors
+    {
+        for (const Range found in ranges)
+        {
+            const int64 size = found.getSize ()
+            print (size)
+        }
+    }
+}

@@ -349,7 +349,10 @@ namespace levain
         return sources;
     }
 
-    /** What a task can leave broken, for which the program goes on, since it was only stopped. */
+    /**
+     * What a task can leave broken, for which the program goes on, since it was only stopped. And
+     * what comes out of a queue, which can be a copy of a broken object.
+     */
     void
     BrokenObjects::addLent (const Node* code, Classes& sources)
     {
@@ -362,6 +365,10 @@ namespace levain
                     addContained (parameter->type, sources);
                 }
             }
+        }
+        if (isQueueCall (code))
+        {
+            addContained (code->type, sources);
         }
         for (const Node* child = code->firstChild; child != nullptr; child = child->next)
         {

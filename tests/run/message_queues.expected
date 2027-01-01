@@ -1,0 +1,13 @@
+job in order
+2
+3 job in order
+the last one
+the queue is finished and empty
+this does not hold: check (isUnfinished)
+this does not hold: invariant this.max > 0
+3 2 3
+9 3 4
+3
+473
+from a singleton
+exit code 0

@@ -1,0 +1,22 @@
+import system:MessageQueue
+
+class Main
+{
+    static const String change (const MessageQueue<String> texts, const String before)
+    {
+        String after = copy (before)
+        transaction (t)
+        {
+            const String next = texts.receive ()
+        }
+        complete
+        {
+            after = copy (next)
+        }
+        return after
+    }
+
+    static void main ()
+    {
+    }
+}

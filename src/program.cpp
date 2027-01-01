@@ -1465,6 +1465,33 @@ namespace levain
     }
 
     bool
+    isQueueType (const Type* type)
+    {
+        static const std::string START =
+            std::string (SYSTEM_MODULE) + ":" + MESSAGE_QUEUE_NAME + "<";
+        return type != nullptr && type->is (TypeKind::Class) &&
+               type->symbol->name.compare (0, START.size (), START) == 0;
+    }
+
+    bool
+    isForTasks (const Type* type)
+    {
+        return isSharedType (type) || isQueueType (type);
+    }
+
+    bool
+    isQueueCall (const Node* node)
+    {
+        if (node->kind != NodeKind::Call || node->symbol == nullptr ||
+            node->symbol->kind != SymbolKind::Builtin)
+        {
+            return false;
+        }
+        const std::string& name = node->symbol->name;
+        return name == "memorySend" || name == "memoryReceive" || name == "memoryFinish";
+    }
+
+    bool
     isMarkedShared (const Symbol* symbol)
     {
         for (const Node* mark = symbol->node->firstChild->firstChild; mark != nullptr;
@@ -1521,7 +1548,7 @@ namespace levain
             {
                 return "a link only works with its own context";
             }
-            if (!type->is (TypeKind::Class) || isSharedType (type))
+            if (!type->is (TypeKind::Class) || isForTasks (type))
             {
                 return "";
             }
@@ -1656,9 +1683,9 @@ namespace levain
         {
             return false;
         }
-        if (isContextType (type) || isSharedType (type))
+        if (isContextType (type) || isForTasks (type))
         {
-            return countsShared || !isSharedType (type);
+            return countsShared || !isForTasks (type);
         }
         // an array of its own class is no part of it, and one with contexts is not allowed
         const std::vector<Symbol*>& fields = type->symbol->fields;

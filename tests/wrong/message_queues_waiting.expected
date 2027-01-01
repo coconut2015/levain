@@ -1,0 +1,2 @@
+message_queues_waiting.lev:16:19: error: 'system:MessageQueue<String>.send' can wait, and nothing can wait in a 'lock' block
+message_queues_waiting.lev:24:35: error: 'system:MessageQueue<String>.take' can wait, and 'Main.testPromise' says 'never waits'

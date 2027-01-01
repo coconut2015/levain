@@ -108,10 +108,12 @@ namespace levain
                     m_reported.insert (node).second)
                 {
                     m_program.diagnostics.push_back (diagnose (
-                        node, (called == nullptr ? "this" : "'" + called->name + "'") +
-                                  " can change what is in a 'SharedContext', and a 'transaction' "
-                                  "only reads what is outside, since nobody would undo it after a "
-                                  "failure"));
+                        node,
+                        (called == nullptr ? "this" : "'" + called->name + "'") +
+                            " can change what is in a 'SharedContext' or a 'MessageQueue', and a "
+                            "'transaction' "
+                            "only reads what is outside, since nobody would undo it after a "
+                            "failure"));
                 }
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {

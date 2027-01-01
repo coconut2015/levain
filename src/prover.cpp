@@ -3440,6 +3440,12 @@ namespace levain
                     // what links lead to is not in the content, which is all that is known here
                     return makeUnknown ("linked", node->type);
                 }
+                if (isQueueCall (node))
+                {
+                    // others can do something there at any time
+                    return node->type->is (TypeKind::Nothing) ? "true"
+                                                              : makeUnknown ("queue", node->type);
+                }
                 if (name == "memoryClean")
                 {
                     return "true";

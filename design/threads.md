@@ -479,7 +479,8 @@ Each step that brings a new way to wait also makes it a place where a task can s
      compiler finds the ways as it finds those on which a lent object is free again.
    - A `catch` in a `tasks` block cannot be around the `get ()` of a task that changes something from outside.
 2. `SharedContext` with `lock` and `when`, `never waits`, singletons, and `@shared`
-3. `MessageQueue`, `wait` and time limits
+3. `MessageQueue`, `wait` and time limits. **Built:** `MessageQueue` with `send`, `receive`, `finish` and the loop, for what a
+   `Context` can have without links. Next are a `Releasable` or a `Context` as a message, then `wait` and time limits.
 4. `@parallel`
 5. `ReadWriteContext`, `PublishedContext` and `Atomic`
 6. Tests with chosen orders

@@ -67,7 +67,8 @@ namespace levain
                                          "convert",        "fromNumber",    "check",
                                          "characterAt",    "writeTrace",    "readName",
                                          "isStopped",      "memoryAdd",     "memoryClean",
-                                         "memoryContains", "memoryGet",     "memoryGetMutable"})
+                                         "memoryContains", "memoryGet",     "memoryGetMutable",
+                                         "memorySend",     "memoryReceive", "memoryFinish"})
                 {
                     m_builtins[name] = m_program.addSymbol (SymbolKind::Builtin, name, nullptr);
                 }
@@ -2046,7 +2047,30 @@ namespace levain
                     }
                     return m_program.getLink (types.front ());
                 }
+                if (found->name == std::string (SYSTEM_MODULE) + ":" + MESSAGE_QUEUE_NAME)
+                {
+                    requireMessage (node, types.front ());
+                }
                 return instantiate (found, types, node)->type;
+            }
+
+            /** Checks that a queue can hand something over, which has to be all in its message. */
+            void
+            requireMessage (const Node* node, const Type* type)
+            {
+                if (type->is (TypeKind::Optional))
+                {
+                    fail (node, "a message cannot be null, so this takes " + type->element->name +
+                                    " and not " + type->name);
+                }
+                if (canBeOpen (type) || holdsOpen (type) || isReleasable (type) ||
+                    holdsContext (type) || holdsReferences (type) || holdsLinks (type) ||
+                    (type->is (TypeKind::Class) &&
+                     (type->symbol->isException || type->symbol->isError ||
+                      isSingletonType (type))))
+                {
+                    unsupported (node, "a 'MessageQueue' for " + type->name);
+                }
             }
 
             /** Whether a type has a length in its brackets, as in 'int64[4]'. */
@@ -5961,9 +5985,9 @@ namespace levain
             requireNewContext (const Node* value)
             {
                 value = valueOf (value);
-                if (value->kind == NodeKind::Get)
+                if (value->kind == NodeKind::Get || isQueueCall (value))
                 {
-                    return; // the task has made it
+                    return; // a task has made it
                 }
                 if (value->kind != NodeKind::Call || isReferenceCall (value) ||
                     value->symbol->kind == SymbolKind::Builtin)
@@ -7954,6 +7978,11 @@ namespace levain
                 const Type* type = infer (values, nullptr);
                 if (!type->is (TypeKind::Slice))
                 {
+                    if (isQueueType (values->type))
+                    {
+                        checkQueueLoop (node);
+                        return;
+                    }
                     checkIteratorLoop (node);
                     return;
                 }
@@ -8050,6 +8079,99 @@ namespace levain
                     }
                 }
                 return false;
+            }
+
+            /**
+             * A loop that receives from a queue takes one message in each round, whose memory goes
+             * away at the end of it. This is the 'while' that somebody could write too.
+             */
+            void
+            checkQueueLoop (Node* node)
+            {
+                Node* annotations = node->firstChild;
+                Node* queue = annotations->next;
+                Node* invariants = queue->next;
+                Node* body = invariants->next;
+                const std::string text (node->lexeme.text);
+                if (node->declaredType->kind == NodeKind::ReferenceType)
+                {
+                    fail (node->declaredType, "a message is not a part of the queue, so leave out "
+                                              "'&' and write 'const'");
+                }
+                if (getRoot (queue) == nullptr)
+                {
+                    fail (queue, "nobody else has this queue, so nothing can come; give it a name "
+                                 "first");
+                }
+                if (find (text) != nullptr)
+                {
+                    fail (node,
+                          "there is already something named '" + text + "'; choose another name");
+                }
+                const Type* context = findInherited (getClass (queue->type), "take")->type;
+                const Type* message = context->symbol->fields.front ()->type;
+                const Type* optional = message->symbol->fields.front ()->type;
+                requireElementType (node, optional->element);
+                queue->next = nullptr;
+                m_known.insert (queue);
+
+                // no name in a program has a '_'
+                const std::string_view taken = m_program.keepName ("message_" + text);
+                const std::string_view found = m_program.keepName ("value_" + text);
+                auto makeCall = [&] (Node* object, std::string_view function)
+                {
+                    return makeNode (queue, NodeKind::Call, "(",
+                                     {makeNode (queue, NodeKind::Member, function, {object})});
+                };
+                auto makeLet =
+                    [&] (const Node* place, std::string_view name, const Type* type, Node* value)
+                {
+                    Node* let =
+                        makeNode (place, NodeKind::Let, name, {makeType (place, type), value});
+                    let->isConst = true;
+                    let->isAdded = true;
+                    return let;
+                };
+                Node* call = makeCall (queue, "take");
+                call->isAdded = true; // nobody else calls it
+                Node* take = makeLet (queue, taken, context, call);
+                Node* look = makeLet (
+                    queue, found, optional,
+                    makeCall (makeCall (makeNode (queue, NodeKind::Name, taken), "getContent"),
+                              "getValue"));
+                Node* leave = makeNode (queue, NodeKind::Block, "{",
+                                        {makeNode (queue, NodeKind::Break, "break")});
+                Node* test = makeNode (queue, NodeKind::If, "if",
+                                       {makeNode (queue, NodeKind::Compare, "==",
+                                                  {makeNode (queue, NodeKind::Name, found),
+                                                   makeNode (queue, NodeKind::None, "null")}),
+                                        leave});
+                Node* element = makeLet (node, node->lexeme.text, optional->element,
+                                         makeNode (queue, NodeKind::Name, found));
+                m_loopNames.insert (look); // the context is declared before both, and stays
+                m_loopNames.insert (element);
+                test->isAdded = true;
+                leave->isAdded = true;
+                leave->lastChild->isAdded = true;
+                element->next = body->firstChild;
+                body->lastChild = body->lastChild == nullptr ? element : body->lastChild;
+                take->next = look;
+                look->next = test;
+                test->next = element;
+                body->firstChild = take;
+                annotations->next = nullptr;
+                invariants->next = nullptr;
+                body->next = nullptr;
+                node->kind = NodeKind::While;
+                node->declaredType = nullptr;
+                node->firstChild = nullptr;
+                node->lastChild = nullptr;
+                for (Node* child :
+                     {annotations, makeNode (node, NodeKind::True, "true"), invariants, body})
+                {
+                    addChild (node, child);
+                }
+                checkStatement (node);
             }
 
             /**
@@ -11598,6 +11720,11 @@ namespace levain
                     return m_i64;
                 }
                 if (owner == "Memory" && m_function->owner != nullptr &&
+                    isQueueType (m_function->owner->type))
+                {
+                    return inferQueueCall (node, name);
+                }
+                if (owner == "Memory" && m_function->owner != nullptr &&
                     isContextType (m_function->owner->type))
                 {
                     return inferMemoryCall (node, name);
@@ -11653,6 +11780,48 @@ namespace levain
                     node->lastChild = nullptr;
                 }
                 return function->type;
+            }
+
+            /** What the functions of MessageQueue<T> are made of. */
+            const Type*
+            inferQueueCall (Node* node, std::string name)
+            {
+                name[0] = char (std::toupper (name[0]));
+                setCallee (node, m_builtins.at ("memory" + name));
+                Node* queue = node->firstChild->next;
+                infer (queue, nullptr);
+                if (name == "Finish")
+                {
+                    return m_nothing;
+                }
+                const Type* message = infer (queue->next, nullptr);
+                return name == "Send" ? m_bool : message;
+            }
+
+            /** What is written in 'queue.send (...)' is made in memory of its own. */
+            Node*
+            wrapMessage (Node* node, const Symbol* send)
+            {
+                Node* queue = node->firstChild->next; // the name of the function is in front of it
+                Node* value = queue->next;
+                if (value == nullptr || value->next != nullptr || value->kind == NodeKind::Argument)
+                {
+                    fail (node, "'send' takes one message, without a name");
+                }
+                if (value->isMarked)
+                {
+                    fail (value, "'send' does not change this, so leave out '&'");
+                }
+                const Type* context = send->parameters.back ()->type;
+                const Type* message = context->symbol->fields.front ()->type;
+                Node* made =
+                    makeNode (value, NodeKind::Call, "(", {makeType (value, message), value});
+                made->isAdded = true; // nobody else makes one
+                Node* wrapped =
+                    makeNode (value, NodeKind::Call, "(", {makeType (value, context), made});
+                queue->next = wrapped;
+                node->lastChild = wrapped;
+                return value;
             }
 
             /** What the functions of Context<T> for links are made of. */
@@ -11791,7 +11960,14 @@ namespace levain
                 function = chooseInstance (node, function);
                 setCallee (node, function, object);
                 object->isMarked = function->parameters[0]->isMutable;
+                Node* message =
+                    isQueueType (type) && name == "send" ? wrapMessage (node, function) : nullptr;
                 checkArguments (node, function->parameters, true);
+                if (message != nullptr && message->type->is (TypeKind::Optional))
+                {
+                    // whoever receives takes that for the end of the queue
+                    fail (message, "a message cannot be null; check that it is not first");
+                }
                 if (isContextType (type) && name == "add")
                 {
                     checkAdded (valueOf (object->next));

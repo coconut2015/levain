@@ -1,0 +1,2 @@
+message_queues_public.lev:10:55: error: 'system:MessageQueue<int64>.take' is not public
+message_queues_public.lev:12:40: error: making 'system:Message<int64>' needs 'value', which is not public

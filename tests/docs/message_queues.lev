@@ -1,0 +1,66 @@
+import system:MessageQueue
+import system:SharedContext
+
+class Job
+{
+    const String line
+
+    const int64 getCost () const
+        never throws
+    {
+        return this.line.byteLength
+    }
+}
+
+class Statistics
+{
+    int64 done
+    int64 cost
+}
+
+class Main
+{
+    // [worker]
+    static void run (const MessageQueue<Job> jobs, const SharedContext<Statistics> statistics)
+    {
+        for (const Job job in jobs)
+        {
+            const int64 cost = job.getCost ()
+            lock (Statistics all in statistics)
+            {
+                all.done += 1
+                all.cost += cost
+            }
+        }
+    }
+    // [worker end]
+
+    // [pool]
+    static void runAll (const String[] lines, const SharedContext<Statistics> statistics)
+    {
+        const MessageQueue<Job> jobs = MessageQueue<Job> (max: 100)
+        tasks
+        {
+            for (int64 i = 0; i < 4; ++i)
+            {
+                start Main.run (jobs, statistics)
+            }
+            for (const String line in lines)
+            {
+                jobs.send (Job (copy (line)))
+            }
+            jobs.finish ()
+        }
+    }
+    // [pool end]
+
+    static void main ()
+    {
+        const SharedContext<Statistics> statistics = SharedContext<Statistics> (Statistics (done: 0, cost: 0))
+        Main.runAll (["one", "two", "three"], statistics)
+        lock (const Statistics all in statistics)
+        {
+            print (all.done, all.cost)
+        }
+    }
+}

@@ -1,0 +1,13 @@
+/// What a 'MessageQueue' hands from one task to another, with memory of its own. It has no value if the queue is finished
+/// and empty.
+template <T>
+public class Message
+{
+    const T? value
+
+    public const T?& getValue () const
+        never throws
+    {
+        return this.value
+    }
+}

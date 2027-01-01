@@ -194,6 +194,38 @@ can have parts of them. A long loop that gets texts, arrays or objects from its 
 
 What a task ``ensures`` is known after its ``get ()``, as after a call. Without a ``get ()``, nobody knows it, also not after the block.
 
+Handing data from task to task
+------------------------------
+
+A ``MessageQueue`` takes messages from some tasks and gives each to one other task, in the order in which they were sent. Here four workers share the
+lines of a text:
+
+.. literalinclude:: ../../tests/docs/message_queues.lev
+   :start-after: // [pool]
+   :end-before: // [pool end]
+   :dedent: 4
+
+Each worker has a loop over the queue. It waits while the queue is empty, and ends when the queue is finished and empty:
+
+.. literalinclude:: ../../tests/docs/message_queues.lev
+   :start-after: // [worker]
+   :end-before: // [worker end]
+   :dedent: 4
+
+- **There is always a maximum**, so a fast sender cannot fill the memory: ``send`` waits while the queue is full.
+- **Each message has memory of its own**, which goes from one task to the other and is freed after the round of the loop. What is there already needs a
+  ``copy``, as in ``send (copy (job))``. A new object such as ``Job (copy (line))`` is made there, and only the line is copied.
+- ``receive ()`` gives one message, as a copy. If the queue is finished and empty, it throws a ``QueueFinishedException``.
+- **After** ``finish ()``, **a** ``send`` **is an error**, also for a task that waits in one. So call it when all senders are done, for example after
+  their ``tasks`` block.
+- **A task can be stopped** while it waits in ``send``, ``receive`` or a loop. Its message is freed then, or stays in the queue for others.
+- A ``MessageQueue`` is always ``const``, as a ``SharedContext`` is, and has one name.
+- As with a ``SharedContext``, no contract can speak of what is in a queue, a :doc:`transaction <transactions>` cannot use one, and nothing in a ``lock``
+  block can wait for one.
+- If nobody sends any more and nobody calls ``finish ()``, the receivers wait forever, or until they are stopped.
+
+Take a queue if data moves from one task to another, and a ``SharedContext`` if several need the same data.
+
 Exceptions
 ----------
 

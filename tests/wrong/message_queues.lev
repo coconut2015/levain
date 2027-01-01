@@ -1,0 +1,96 @@
+import system:Context
+import system:Link
+import system:MessageQueue
+import system:Releasable
+
+class Job
+{
+    const int64 number
+    const String name
+}
+
+class Shape
+{
+    virtual const int64 getArea () const
+    {
+        return 0
+    }
+}
+
+class Request
+{
+    const MessageQueue<String> answers
+}
+
+class Main
+{
+    static void testTypes ()
+    {
+        const MessageQueue<String?> first = MessageQueue<String> (max: 1)
+        const MessageQueue<Shape> second = MessageQueue<Shape> (max: 1)
+        const MessageQueue<Link<Job>> third = MessageQueue<Link<Job>> (max: 1)
+        const MessageQueue<Context<Job>> fourth = MessageQueue<Context<Job>> (max: 1)
+        const MessageQueue<Releasable> fifth = MessageQueue<Releasable> (max: 1)
+        const MessageQueue<Request> sixth = MessageQueue<Request> (max: 1)
+    }
+
+    static void testSend (const MessageQueue<Job> jobs)
+    {
+        jobs.send ()
+        jobs.send (Job (1, "a"), Job (2, "b"))
+        jobs.send (message: Job (1, "a"))
+        jobs.send ("a")
+        const Job job = Job (1, "a")
+        jobs.send (&job)
+    }
+
+    static void testNull (const MessageQueue<Job> jobs, const Job? job)
+    {
+        jobs.send (null)
+        jobs.send (copy (job))
+        if (job != null)
+        {
+            jobs.send (copy (job))
+        }
+    }
+
+    static void testLoops (const MessageQueue<Job> jobs)
+    {
+        for (Job& job in jobs)
+        {
+            print (job.number)
+        }
+        for (const String job in jobs)
+        {
+            print (job)
+        }
+        for (const Job job in MessageQueue<Job> (max: 1))
+        {
+            print (job.number)
+        }
+        for (const Job jobs in jobs)
+        {
+            print (jobs.number)
+        }
+    }
+
+    static void testKept (const MessageQueue<String> texts)
+    {
+        String kept = "x"
+        for (const String text in texts)
+        {
+            kept = text
+        }
+        print (kept)
+    }
+
+    static void testCopy (const MessageQueue<Job> jobs)
+    {
+        const MessageQueue<Job> more = copy (jobs)
+        more.finish ()
+    }
+
+    static void main ()
+    {
+    }
+}

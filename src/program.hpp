@@ -190,6 +190,15 @@ namespace levain
     /** The same for one of its fields. */
     std::string getUnsharedField (const Symbol* field);
 
+    /** Whether this is a MessageQueue<T>. */
+    bool isQueueType (const Type* type);
+
+    /** Whether several tasks can change an object at once, although it is 'const'. */
+    bool isForTasks (const Type* type);
+
+    /** Whether this is what the functions of a MessageQueue<T> are made of. */
+    bool isQueueCall (const Node* node);
+
     /** Whether this is a SharedContext<T>, which only a 'lock' looks into. */
     bool isSharedType (const Type* type);
 

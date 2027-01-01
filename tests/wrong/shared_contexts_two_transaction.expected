@@ -1,1 +1,1 @@
-shared_contexts_two_transaction.lev:28:13: error: this can change what is in a 'SharedContext', and a 'transaction' only reads what is outside, since nobody would undo it after a failure
+shared_contexts_two_transaction.lev:28:13: error: this can change what is in a 'SharedContext' or a 'MessageQueue', and a 'transaction' only reads what is outside, since nobody would undo it after a failure
