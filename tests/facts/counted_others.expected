@@ -8,6 +8,7 @@ Shape.label
     allocates memory
     depends on more than its arguments
     may run forever
+    can wait, since it does not say 'never waits'
     can stop with an error: 'Shape.label' can be replaced, and does not say 'never errors'
 Door.isReleased
     is also called through system:Releasable.isReleased
@@ -39,10 +40,12 @@ Main.remember
     gets or frees memory of Registry.getInstance ()
     allocates memory
     depends on more than its arguments
+    can wait until another task has made Registry
 Main.look
     changes nothing
     uses the singleton Registry.getInstance ()
     depends on more than its arguments
+    can wait until another task has made Registry
 Main.describe
     changes nothing
     counts texts or arrays of shape
@@ -50,6 +53,7 @@ Main.describe
     allocates memory
     depends on more than its arguments
     may run forever
+    can wait in Shape.label
     can stop with an error: 'Shape.label' can be replaced, and does not say 'never errors'
 Main.part
     changes nothing
@@ -69,6 +73,7 @@ Main.main
     prints
     depends on more than its arguments
     may run forever
+    can wait in Main.describe, until another task has made Registry
     can stop with an error: line 64, not proved: there is such an element
 system:Releasable.isReleased
     has no body, so each class with this interface has to have it
@@ -76,6 +81,7 @@ system:Releasable.isReleased
     allocates memory
     depends on more than its arguments
     may run forever
+    can wait, since it does not say 'never waits'
     can stop with an error: 'system:Releasable.isReleased' can be replaced, and does not say 'never errors'
 system:Releasable.release
     has no body, so each class with this interface has to have it
@@ -84,6 +90,7 @@ system:Releasable.release
     prints
     depends on more than its arguments
     may run forever
+    can wait, since it does not say 'never waits'
     can stop with an error: 'system:Releasable.release' can be replaced, and does not say 'never errors'
 Main.search.lambda1
     changes nothing

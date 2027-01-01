@@ -98,7 +98,8 @@ A ``SharedContext`` has an object and a lock. Only a ``lock`` block reaches the 
 - A :doc:`transaction <transactions>` can read one and not change it, since nobody would undo that.
 
 **Nothing can wait in a** ``lock`` **block**: no ``get ()``, no ``tasks``, no other ``lock``, and no function that could do that. So locks are short, and no two tasks can
-wait for each other. The first call of a singleton can wait too, since another task may be making it. So it comes before the block:
+wait for each other. ``levain facts`` shows which functions can wait, and for what. A ``virtual`` function or one of an interface counts as one that can
+wait, unless it says ``never waits``. The first call of a singleton can wait too, since another task may be making it. So it comes before the block:
 ``const Settings settings = Settings.getInstance ()``.
 
 **An error in a block that can change the object leaves it broken.** Each later ``lock`` is an error then, since nobody knows how far the change came.

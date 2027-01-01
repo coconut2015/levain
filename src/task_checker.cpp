@@ -16,6 +16,7 @@
 #include "facts.hpp"
 
 #include <algorithm>
+#include <utility>
 
 namespace levain
 {
@@ -93,10 +94,65 @@ namespace levain
                 }
             }
 
+            /**
+             * Checks 'never waits'. It promises all that a 'lock' block needs, so each function
+             * with it can be called there.
+             */
+            void
+            checkLimit (const Symbol* function)
+            {
+                if (!isLimited (function, "waits") ||
+                    function->node->lastChild->kind != NodeKind::Block)
+                {
+                    return;
+                }
+                const Node* own = function->node->firstChild->next->next->next->firstChild;
+                while (own != nullptr &&
+                       !(own->kind == NodeKind::Never && own->lexeme.text == "waits"))
+                {
+                    own = own->next;
+                }
+                const std::string outer = std::exchange (
+                    m_noWait, own != nullptr ? ", and '" + function->name + "' says 'never waits'"
+                                             : ", and what '" + function->name +
+                                                   "' replaces says 'never waits'");
+                m_limited = function;
+                if (function->isSingleton)
+                {
+                    report (own != nullptr ? own : function->node,
+                            "another task can be making '" + function->type->name + "' now" +
+                                m_noWait);
+                }
+                else if (!requireNoWait (function->node))
+                {
+                    // what runs here besides what somebody wrote in it
+                    const std::vector<Node*> contracts = getContracts (function);
+                    if (canWait (function) ||
+                        std::any_of (contracts.begin (), contracts.end (),
+                                     [] (const Node* contract) { return canWait (contract); }))
+                    {
+                        report (own != nullptr ? own : function->node,
+                                "a contract or an invariant can wait" + m_noWait);
+                    }
+                    else if (!function->isVirtual && !function->singletons.empty ())
+                    {
+                        report (own != nullptr ? own : function->node,
+                                "another task can be making '" +
+                                    (*function->singletons.begin ())->type->name + "' now" +
+                                    m_noWait);
+                    }
+                }
+                m_limited = nullptr;
+                m_noWait = outer;
+            }
+
         private:
             Program& m_program;
             std::vector<const Node*> m_contexts; // of each '@context (shop)' around this
+            std::string m_noWait = ", and nothing can wait in a 'lock' block";
             std::vector<const Symbol*> m_variables; // which are there now and can have links
+
+            const Symbol* m_limited = nullptr; // the function whose 'never waits' is checked
 
             /**
              * Nothing waits in a 'lock' block, so locks are short, and no two tasks wait for what
@@ -108,15 +164,14 @@ namespace levain
                 bool isReported = false;
                 if (const std::vector<const Node*> locks = getLocks (node); !locks.empty ())
                 {
-                    report (locks.front (),
-                            "this waits for another lock, and nothing can wait in a 'lock' "
-                            "block");
+                    report (locks.front (), (m_limited == nullptr ? "this waits for another lock"
+                                                                  : "this waits for a lock") +
+                                                m_noWait);
                     return true;
                 }
                 if (isTasks (node))
                 {
-                    report (node, "a 'tasks' block waits for its tasks, and nothing can wait in a "
-                                  "'lock' block");
+                    report (node, "a 'tasks' block waits for its tasks" + m_noWait);
                     return true;
                 }
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
@@ -135,16 +190,17 @@ namespace levain
                                               : nullptr;
                 if (singleton != nullptr)
                 {
-                    report (node, "another task can be making '" + singleton->type->name +
-                                      "' now, and nothing can wait in a 'lock' block; give it a "
-                                      "name before the block");
+                    report (node, "another task can be making '" + singleton->type->name + "' now" +
+                                      m_noWait +
+                                      (m_limited == nullptr ? "; give it a name before the block"
+                                                            : "; take it as an argument"));
                     return true;
                 }
                 if (canWaitItself (node))
                 {
                     report (node, (called != nullptr ? "'" + called->name + "' can wait"
                                                      : std::string ("this can wait")) +
-                                      ", and nothing can wait in a 'lock' block");
+                                      m_noWait);
                     return true;
                 }
                 return false;
@@ -636,6 +692,7 @@ namespace levain
         for (const Symbol* function : program.functions)
         {
             checker.visit (function->node);
+            checker.checkLimit (function);
         }
     }
 }

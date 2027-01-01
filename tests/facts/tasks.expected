@@ -6,11 +6,14 @@ Main.one
 Main.changes
     changes item.value
     allocates memory
+    can wait for a task
 Main.prints
     changes nothing
     allocates memory
     prints
+    can wait for a task
 Main.main
     changes nothing
     allocates memory
     prints
+    can wait in Main.changes, in Main.prints

@@ -16,6 +16,8 @@
 #include "facts.hpp"
 
 #include <algorithm>
+#include <functional>
+#include <set>
 #include <sstream>
 
 namespace levain
@@ -1410,26 +1412,10 @@ namespace levain
             }
             bool isNew = !facts.looksAround;
             facts.looksAround = true;
-            facts.waits = true;
+            facts.waits = !isLimited (function, "waits");
             facts.needsWhole = true;
             facts.mayNotEnd = true;
             return isNew;
-        }
-
-        bool
-        canWait (const Symbol* function)
-        {
-            if (canBreakInvariant (function))
-            {
-                for (const Symbol* invariant : getInvariants (function->owner))
-                {
-                    if (invariant->facts.waits)
-                    {
-                        return true;
-                    }
-                }
-            }
-            return levain::canWait (function->node);
         }
 
         bool
@@ -1554,6 +1540,69 @@ namespace levain
         }
     }
 
+    bool
+    canWait (const Symbol* function)
+    {
+        if (canBreakInvariant (function))
+        {
+            for (const Symbol* invariant : getInvariants (function->owner))
+            {
+                if (invariant->facts.waits)
+                {
+                    return true;
+                }
+            }
+        }
+        return canWait (function->node);
+    }
+
+    /** Says what a function can wait for, if it can wait. */
+    static std::string
+    describeWaiting (const Symbol* function)
+    {
+        if (function->isVirtual)
+        {
+            return function->facts.waits ? "can wait, since it does not say 'never waits'\n" : "";
+        }
+        std::set<std::string> reasons;
+        std::function<void (const Node*)> add = [&] (const Node* node)
+        {
+            if (node->kind == NodeKind::Locked)
+            {
+                reasons.insert ("for a lock");
+            }
+            else if (node->kind == NodeKind::Get || node->kind == NodeKind::Join)
+            {
+                reasons.insert ("for a task");
+            }
+            else if (canWaitItself (node))
+            {
+                const Symbol* called = getCalled (node);
+                reasons.insert (called != nullptr && called->facts.waits ? "in " + called->name
+                                                                         : "in an invariant");
+            }
+            for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+            {
+                add (child);
+            }
+        };
+        add (function->node);
+        if (reasons.empty () && function->facts.waits)
+        {
+            reasons.insert ("in an invariant");
+        }
+        for (const Symbol* singleton : function->singletons)
+        {
+            reasons.insert ("until another task has made " + singleton->type->name);
+        }
+        std::string text;
+        for (const std::string& reason : reasons)
+        {
+            text += (text.empty () ? "can wait " : ", ") + reason;
+        }
+        return text.empty () ? text : text + '\n';
+    }
+
     std::string
     describeFacts (const Symbol* function, bool hasProofs, bool isForOthers)
     {
@@ -1664,7 +1713,7 @@ namespace levain
         out << (function->allocates ? "allocates memory\n" : "")
             << (function->prints ? "prints\n" : "")
             << (facts.looksAround ? "depends on more than its arguments\n" : "")
-            << (facts.mayNotEnd ? "may run forever\n" : "");
+            << (facts.mayNotEnd ? "may run forever\n" : "") << describeWaiting (function);
         if (facts.value != nullptr && !isForOthers)
         {
             out << (function->enclosing != nullptr

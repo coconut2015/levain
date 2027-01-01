@@ -166,7 +166,7 @@ for (Account& account in accounts)
 
 ## 2. Data that several tasks share
 
-**Built:** `SharedContext` with a `lock` for one or several objects, for changing or only reading, `when`, and singletons with one. Still to build: `never waits`, `SharedContext.from`, `ReadWriteContext`, `PublishedContext`, `@shared` and `Atomic`.
+**Built:** `SharedContext` with a `lock` for one or several objects, for changing or only reading, `when`, and singletons with one. `never waits` limits a function. Still to build: `SharedContext.from`, `ReadWriteContext`, `PublishedContext`, `@shared` and `Atomic`.
 
 The model is the **monitor**: a lock and the data that it protects are one object. The data can only be reached with the
 lock, so nobody can forget it.

@@ -1924,6 +1924,14 @@ namespace levain
     }
 
     bool
+    isLimited (const Symbol* function, std::string_view what)
+    {
+        const std::vector<Node*> contracts = getContracts (function);
+        return std::any_of (contracts.begin (), contracts.end (), [&] (const Node* node)
+                            { return node->kind == NodeKind::Never && node->lexeme.text == what; });
+    }
+
+    bool
     isQuestion (const Symbol* function)
     {
         return (function->isVirtual || !function->callers.empty ()) &&
