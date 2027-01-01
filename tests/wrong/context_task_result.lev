@@ -1,0 +1,42 @@
+import system:Context
+import system:Task
+
+/// The result of a task is in the memory of the 'tasks' block, and not in that of a new context.
+class Shop
+{
+    const String title
+}
+
+class Main
+{
+    static const String makeTitle (const String name)
+    {
+        return String.concat (name, "!")
+    }
+
+    static Shop makeShop (const String name)
+    {
+        return Shop (String.concat (name, "!"))
+    }
+
+    static Shop keepTitle (const String title)
+    {
+        return Shop (title)
+    }
+
+    static void main ()
+    {
+        tasks
+        {
+            const Task<Shop> first = start Main.makeShop ("a")
+            const Task<String> second = start Main.makeTitle ("b")
+            const Task<Shop> third = start Main.makeShop ("c")
+            const Task<String> fourth = start Main.makeTitle ("d")
+            const Context<Shop> whole = Context<Shop> (first.get ())
+            const Context<Shop> part = Context<Shop> (Shop (second.get ()))
+            const Context<Shop> passed = Context<Shop> (Main.keepTitle (fourth.get ()))
+            const Context<Shop> copied = Context<Shop> (copy (third.get ()))
+            print (whole.getContent ().title, part.getContent ().title, copied.getContent ().title, passed.getContent ().title)
+        }
+    }
+}
