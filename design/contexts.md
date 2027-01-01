@@ -156,7 +156,7 @@ A `Context` cannot be copied at first. The links in the copy would still belong 
 | Getting memory, and counting | without locks, so it is fast | the same, while a task has the lock |
 | Reaching what is in it | directly | only in a `lock` block |
 
-`ReadWriteLocked` and `Published` are of this kind too, for many readers. Nobody can take the wrong kind by mistake: a task that changes a `Context` keeps all others away from it, and the compiler checks that.
+`ReadWriteContext` and `PublishedContext` are of this kind too, for many readers. Nobody can take the wrong kind by mistake: a task that changes a `Context` keeps all others away from it, and the compiler checks that.
 
 **The lock is for the data, and not only for the memory.** CookMem also has a context from which several threads can get memory at the same time, the `GeneralMemContext`. Levain uses it for the global context. As a type for programs it would promise too much:
 getting memory would be safe, but two tasks could still change the same customer at once. So a lock for the data is needed anyway, and then the one for the memory is not.
@@ -234,10 +234,10 @@ Before step 1, it has to be measured how much memory a small context takes, and 
 3. **Removing one object is possible** (section 3). Without that, a link could only be wrong by its context. But a server that runs for months needs it.
 4. **`SharedContext` and messages are built from `Context`** (section 5), and `lock (Context<Shop> shop in shared)` gives the links too.
 5. **No type for memory that several tasks use without a lock for the data** (section 5). The global context stays the only one, and programs do not see it. The other way is a third type, where getting memory needs no `lock` block.
-6. **No copy of a whole context at first** (section 4). A `Published` copies what it has, so it cannot have links until then.
+6. **No copy of a whole context at first** (section 4). A `PublishedContext` copies what it has, so it cannot have links until then.
 7. **`Context` is built before `SharedContext`** (Steps).
 
-**Decided already:** the names are `Context`, and `SharedContext` for the kind for several tasks, which was `Locked` before. `@context` without a name ends with its block, as today.
+**Decided already:** the names are `Context`, and `SharedContext` for the kind for several tasks, with `ReadWriteContext` and `PublishedContext` for many readers. `@context` without a name ends with its block, as today.
 
 ## Open
 

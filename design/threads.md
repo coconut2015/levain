@@ -192,19 +192,19 @@ middle of a change, the next one who uses it gets an error, and no wrong data.
 ### One statement, three types
 
 The same `lock` works for one at a time, for one writer with many readers, and for readers that never wait. Only the type
-says which one it is, so a program can change it later in one place, if the class can be copied where `Published` needs it:
+says which one it is, so a program can change it later in one place, if the class can be copied where `PublishedContext` needs it:
 
 | Type | A reader (`const`) | A writer | Good for |
 |---|---|---|---|
 | `SharedContext<T>` | waits for everybody | waits for everybody | Short changes. The normal choice. |
-| `ReadWriteLocked<T>` | waits only for a writer | waits for everybody | Long reading, few changes |
-| `Published<T>` | never waits, and sees the last finished version | waits for other writers, and changes a copy | Settings and tables that everybody reads |
+| `ReadWriteContext<T>` | waits only for a writer | waits for everybody | Long reading, few changes |
+| `PublishedContext<T>` | never waits, and sees the last finished version | waits for other writers, and changes a copy | Settings and tables that everybody reads |
 
-- In a `ReadWriteLocked`, a writer that waits goes before new readers. So it always gets its turn.
-- In a `Published`, the end of a writing block publishes the copy at once. After an exception or an error the copy is
+- In a `ReadWriteContext`, a writer that waits goes before new readers. So it always gets its turn.
+- In a `PublishedContext`, the end of a writing block publishes the copy at once. After an exception or an error the copy is
   thrown away, and readers never notice. An old version is freed when its last reader is done.
-- `when` with a `Published` is only for writers.
-- **A `Published` needs a class that can be copied.** So it cannot have a `Closeable` or an object with one in it, and an old
+- `when` with a `PublishedContext` is only for writers.
+- **A `PublishedContext` needs a class that can be copied.** So it cannot have a `Closeable` or an object with one in it, and an old
   version never has anything to close.
 
 ### No waiting with a lock
@@ -232,7 +232,7 @@ The runtime always takes them in the same order, whatever the order here. If bot
 ### `const`, and what the prover may not know
 
 A `SharedContext` is `const` and is read together like all else, although what is in it changes. The same holds for
-`ReadWriteLocked`, `Published`, `MessageQueue` and `Atomic`, and for nothing else. So:
+`ReadWriteContext`, `PublishedContext`, `MessageQueue` and `Atomic`, and for nothing else. So:
 
 - No contract can look into one, and no invariant of the object around it.
 - Two `lock` blocks for the same object have nothing to do with each other. The prover forgets everything in between.
@@ -366,8 +366,8 @@ wait, and none of them for I/O or a time, the runtime notices it and ends with a
 | Actor | A task with an object of its own and a `MessageQueue` |
 | Mutual exclusion, monitor | `SharedContext` |
 | Condition variable | `when` |
-| One writer or many readers | `ReadWriteLocked` |
-| One writer, readers never wait (copy on write, RCU) | `Published` |
+| One writer or many readers | `ReadWriteContext` |
+| One writer, readers never wait (copy on write, RCU) | `PublishedContext` |
 | Semaphore | A number in a `SharedContext`, with `when free.count > 0` |
 | Barrier, latch | The end of a `tasks` block |
 | Made once | `@singleton` |
@@ -463,7 +463,7 @@ Each step that brings a new way to wait also makes it a place where a task can s
 2. `SharedContext` with `lock` and `when`, `never waits`, singletons, and `@shared`
 3. `MessageQueue`, `wait` and time limits
 4. `@parallel`
-5. `ReadWriteLocked`, `Published` and `Atomic`
+5. `ReadWriteContext`, `PublishedContext` and `Atomic`
 6. Tests with chosen orders
 7. Cheap tasks with `epoll` and `kqueue`, together with files and the network
 
@@ -474,10 +474,10 @@ Each step that brings a new way to wait also makes it a place where a task can s
    need one `lock` for both.
 3. **A task writes `copy` for a text that it keeps**, so that counters stay fast. Atomic counters and a check of the owner
    were measured, and both cost something that can be noticed (section 1, "Memory").
-4. **One statement for three types.** With `Published`, a writer changes a copy that the block makes. Elsewhere a copy is
+4. **One statement for three types.** With `PublishedContext`, a writer changes a copy that the block makes. Elsewhere a copy is
    always written, so this is an exception from the rule.
 5. **Stopping cannot be caught.** A task that has to clean up uses `finally` or `close ()`.
-6. **The names:** `tasks`, `start`, `lock`, `when`, `wait`, `within`, `SharedContext`, `ReadWriteLocked`, `Published`, `MessageQueue`.
+6. **The names:** `tasks`, `start`, `lock`, `when`, `wait`, `within`, `SharedContext`, `ReadWriteContext`, `PublishedContext`, `MessageQueue`.
 
 Still open:
 
