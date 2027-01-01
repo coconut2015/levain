@@ -132,7 +132,10 @@ class Main
 
     static const int64 getBalance (const SharedContext<Account> shared)
     {
-        lock (const Account account in shared)
+        lock (
+            const Account account // it is only read, in here
+            in
+            shared)
         {
             return account.balance
         }
@@ -232,5 +235,8 @@ class Main
         const Door door = Door ()
         const int64 lock = 1
         print (door.lock (key: "key in hand", letter: ' '), lock)
+        print (door.lock ( // a comment in here
+                   key: "c",
+                   letter: '.'))
     }
 }

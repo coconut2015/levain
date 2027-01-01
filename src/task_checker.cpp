@@ -136,7 +136,7 @@ namespace levain
                                       "name before the block");
                     return true;
                 }
-                if (canWait (node))
+                if (canWaitItself (node))
                 {
                     report (node, (called != nullptr ? "'" + called->name + "' can wait"
                                                      : std::string ("this can wait")) +

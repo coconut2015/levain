@@ -1075,7 +1075,7 @@ namespace levain
     }
 
     bool
-    canWait (const Node* code)
+    canWaitItself (const Node* code)
     {
         if (code->kind == NodeKind::Get || code->kind == NodeKind::Join ||
             code->kind == NodeKind::Locked)
@@ -1099,6 +1099,16 @@ namespace levain
                     return true;
                 }
             }
+        }
+        return false;
+    }
+
+    bool
+    canWait (const Node* code)
+    {
+        if (canWaitItself (code))
+        {
+            return true;
         }
         for (const Node* child = code->firstChild; child != nullptr; child = child->next)
         {

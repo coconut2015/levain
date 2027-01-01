@@ -166,6 +166,9 @@ namespace levain
     /** Whether some code can wait for a task, also in what it calls. 'findFacts' comes first. */
     bool canWait (const Node* code);
 
+    /** The same for what it does itself, and not for the parts in it. */
+    bool canWaitItself (const Node* code);
+
     /** Whether a type is the class that says what became of a 'transaction'. */
     bool isTransactionType (const Type* type);
 
