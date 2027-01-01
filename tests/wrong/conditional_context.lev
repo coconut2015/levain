@@ -9,7 +9,7 @@ class ConditionalContext
             const String text = String.concat ("a", "b")
             kept = count > 2 ? text : "none"
             kept = count > 2 ? "none" : String.concat (text, "c")
-            kept = promote (count > 2 ? text : "none")
+            kept = copy (count > 2 ? text : "none")
         }
         print (kept)
     }

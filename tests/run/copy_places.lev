@@ -1,0 +1,96 @@
+// 'copy' goes to where the value goes, however many blocks are in between
+class Entry
+{
+    const String name
+    const int64[] numbers
+}
+
+class Book
+{
+    String title
+    Entry[] entries
+}
+
+@singleton
+class Shelf
+{
+    String last
+
+    static Shelf& getInstance ()
+    {
+        return Shelf (last: "")
+    }
+}
+
+class Main
+{
+    static const String join (const String first, const String second)
+    {
+        return String.concat (first, second)
+    }
+
+    /// Out of two blocks to the caller.
+    static Entry make (const String name)
+    {
+        @context
+        {
+            @context
+            {
+                const String longer = String.concat (name, "!")
+                return Entry (name: copy (longer), numbers: copy ([1, 2]))
+            }
+        }
+    }
+
+    /// An argument of a function stays here, and only the result goes out.
+    static void fill (Book book)
+    {
+        book.title = copy (Main.join (first: copy (book.title), second: "."))
+        book.entries.append (copy (Main.make (book.title)))
+    }
+
+    static void main ()
+    {
+        const String[] names = ["zero", "one", "two"]
+        String outer = ""
+        Book book = Book (title: "book", entries: [])
+        @context
+        {
+            String middle = ""
+            for (int64 i = 0; i < 3; ++i)
+            {
+                @context
+                {
+                    const String text = String.concat ("text ", names[i])
+                    middle = copy (text)
+                    outer = copy (Main.join (first: copy (middle), second: copy (text)))
+                    book.title = copy (text)
+                    book.entries.append (Entry (name: copy (text), numbers: copy ([i])))
+                    Shelf.getInstance ().last = copy (i > 0 ? text : "none")
+                }
+            }
+            print (middle)
+        }
+        Main.fill (&book)
+        print (outer)
+        print (book.title, book.entries.length)
+        for (const Entry entry in book.entries)
+        {
+            print (entry.name, entry.numbers.length)
+        }
+        print (Shelf.getInstance ().last)
+        const String kept
+        transaction (t)
+        {
+            const String made = String.concat (outer, "?")
+        }
+        complete
+        {
+            kept = copy (made)
+        }
+        if (t.isSuccessful ())
+        {
+            print (kept)
+        }
+    }
+}

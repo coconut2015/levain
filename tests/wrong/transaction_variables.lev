@@ -19,7 +19,7 @@ class Main
         }
         complete
         {
-            config = promote (made)
+            config = copy (made)
         }
         print (config.name)
         if (not t.isSuccessful ())

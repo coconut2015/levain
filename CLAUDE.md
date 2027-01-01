@@ -45,7 +45,8 @@ is now. This file has what they do not: the rules for changes, and where the lan
 - **The prover treats arrays and objects as plain values.** That is right only because nothing changes while
   a second name for it is still used, which the type checker and the reference checker enforce. A new feature
   that allows it breaks the proofs.
-- **Nothing outlives its `@context` block** without `promote`.
+- **Nothing outlives its `@context` block** without `copy`, which makes the copy where the value goes (`m_target`). Only what hands the copy on passes that place along (`handsOn`);
+  a copy that only helps to calculate something stays in the current context. If it becomes an element of an array that somebody else has, only the array knows where (`Node::array`).
 - **A text or an array lives as long as something counts it.** Parameters, and the elements of a loop that do not
   change, are only C++ references to what somebody else counts, and so are the names that `src/borrow_finder.cpp`
   finds. So nothing may replace it while they are used. The `freed/` tests report whoever still uses freed memory.
@@ -120,6 +121,12 @@ is now. This file has what they do not: the rules for changes, and where the lan
   true after `get ()` (`m_ensured`), since it can end with an error.
 - **The exceptions of a task come out of its `get ()`**, and not of the call at its `start`. So whoever asks what a piece of code can throw
   uses `getThrowing`, and not `getCalled`. The reference checker makes sure that no way through the block loses one (`requireGets`).
+- **A stop is an `lv::Stop` that only the runtime catches**, at the end of the task, or of the `tasks` block in which another task has
+  failed. It can come from each place that waits (`canWait`, `Facts::waits`), so a new way to wait has to be known there, and has to
+  use `lv::Waiter`. It is an error for all that the program leaves halfway: `lv::keep`, and `BrokenObjects`. What
+  a user wrote in a `finally`, and each `close ()` with what it ensures, and each `isClosed ()`, is `lv::Protected` if it can wait.
+- **An error while a task stops gets past each `catch`** that the stop would have passed (`lv::isPassedByStop`), so `never errors`
+  counts it (`findErrorInStop`, `Facts::errorsInStop`).
 - **New memory only goes into an object of the current context.** `Symbol::keepsMemory` says which parameters can get
   some, and the type checker looks at each call.
 - The parser uses `ecs` tables: the compressed ones of CookCC 1.0 make parsers from cookcc-cpp loop
@@ -159,7 +166,7 @@ Singletons are done too, and so are `float16` and
 `levain test`, also with coverage, debug builds that compile only what changed, the database with `levain
 query`, kept proofs, dependencies from Git, inheritance, templates with types and constants, `T[SIZE]`, lambdas,
 what arrays can do with them, interfaces with `@implements` or after the `:` of a class, loops through
-iterators, `char` with `text.chars ()`, `Closeable`, and `transaction`. Of tasks, `tasks`, `start` and `get ()` are done, and
+iterators, `char` with `text.chars ()`, `Closeable`, and `transaction`. Of tasks, `tasks`, `start`, `get ()` and `stop ()` are done, and
 the rest is next (`design/threads.md`). After that comes step 9 of `design/syntax.md`: libraries.
 
 After them:

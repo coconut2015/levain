@@ -111,8 +111,10 @@ counters stay as they are, and a task writes `copy`. It was not measured on x86.
   anybody saying so.
 - **A task without a name cannot throw**, since nobody could get the exception. Such a worker catches its exceptions itself.
 - **An exception that leaves the block** stops the other tasks first and waits for them.
-- **An error in a task stops the other tasks of the block**, and also the one who started them, as soon as it waits. Then
-  the error goes on there. A service catches it in the task of each request, so one bad request does not end the others.
+- **An error in a task stops the one who started it**, as soon as that waits for anything but this task, and then the other
+  tasks of the block. At the end of the block the error goes on. No `catch` in the block gets it on the way, since it is not an error of what
+  the block waits for. At its own `get ()` the error comes out as any other, and if a `catch` in the block gets it there, the
+  other tasks go on. So they are only asked once the one who started them waits, and not by the task itself. A service catches it in the task of each request, so one bad request does not end the others.
   This needs errors that can be caught.
 - An object in the middle of a change is handled as after any error: nobody can use it if its invariant does not hold.
 
@@ -124,16 +126,23 @@ counters stay as they are, and a task writes `copy`. It was not measured on x86.
 - An exception, an error or the end of a time limit asks all tasks of the block to stop, and then waits for them.
 - `task.stop ()` asks one, and does not wait. It says that nobody wants the result any more, so there is no `get ()`
   afterwards, and an exception of this task is dropped. An error is not. A task that has ended already is not changed by it.
-- It stops at the next place where it waits. A long calculation asks `Task.isStopped ()` itself.
+- It stops at the next place where it waits, also if that would be over at once. A long calculation asks `Task.isStopped ()` itself. That
+  is also true if another task of a block around it has failed, and in a `finally`.
+- **The tasks of a block are asked at its end, and not when a `finally` in it starts.** A `get ()` in the `finally` ends as it would without stopping, so it needs a whole result. If the task knew earlier, it could end with
+  half of one, and nobody would notice. A task that only ends when it is asked needs a `stop ()` there, since a `get ()` of it waits forever in the normal case too.
+- **The end of a `tasks` block is such a place too.** A task that is asked there, or at a `close ()` of the block, asks its own tasks,
+  waits for them, closes what is open, and stops after that.
 - Stopping runs each `finally` and `close ()`, as an error does. It cannot be caught, and nothing is printed.
 - **A task only stops where it waits outside of each `finally` and `close ()`**, also outside of those of its callers. In them, a wait ends as it would without stopping,
-  whether the task is asked to stop then or is stopping already. It goes on after them, up to the next such place. So nothing is closed halfway, or twice, and being
+  whether the task is asked to stop then or is stopping already. It goes on after them, up to the next such place. What a `close ()` ensures belongs to it, and `isClosed ()` is protected too. So nothing is closed halfway, or twice, and being
   asked alone stops nothing. A `close ()` that can wait for long has to have a time limit itself.
 - **An error in a `finally` or `close ()` takes the place of the stop, and ends the task.** Nothing that the stop would have passed can catch it: no `catch`, and no
   `transaction`. The runtime remembers that the task is being stopped, also if another error follows. The one who started the task gets
   the error, as any error of a task.
 - **For `never errors`**, such an error leaves the function, whatever is around it. So the compiler has a fact for it: an error that a function can end with while it stops.
   It comes from a `finally` or `close ()` around a place where the task can stop, also through calls, interfaces and libraries. No `catch` and no `transaction` takes it away.
+  The end of a `tasks` block is such a `finally`, so an error of its tasks counts too. A function that starts a task which can have an
+  error can therefore not promise `never errors`, whoever catches the error.
 - It is not an exception. Otherwise each function that waits could throw one, and a `catch` could stop it from stopping.
 - **It leaves objects as an error does.** One that was lent and is in the middle of a change cannot be used any more if its
   invariant does not hold. Nothing waits with a lock, so what is in a `Locked` is never left like that by stopping.
@@ -431,7 +440,7 @@ They come after class invariants and errors that can be caught, since `lock` and
 Each step that brings a new way to wait also makes it a place where a task can stop.
 
 1. `tasks`, `start`, `get ()` and `stop ()` with threads of the operating system, contexts for tasks, and the checks for
-   counters and memory. **Built** but for stopping. What the first part decides:
+   counters and memory. **Built.** What the first part decides:
    - `tasks` and `start` are only words where nothing else can be meant, and names elsewhere. `Task` comes from `system`.
    - The memory of a task without a name is released at a later `start` or at the end of the block, since whoever has started
      it frees its arguments. A few that have ended can wait for that. Of one that failed, the error stays.

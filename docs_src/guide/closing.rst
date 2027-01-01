@@ -38,8 +38,7 @@ One owner
 
 Two names for one file would close it twice, or use it after it is closed. So **each object has one owner**:
 
-- It cannot be copied, neither with ``copy`` nor with ``promote``. Only a :doc:`transaction <transactions>` hands it over with
-  ``promote``.
+- It cannot be copied. At the end of a :doc:`transaction <transactions>`, its name hands it over, as in ``file = opened``.
 - Its variable cannot get another object, since nobody would close the first one.
 - The result of a call needs a name. ``File.open (path).read ()`` is an error.
 - A function can get it as an argument. It stays with its owner.

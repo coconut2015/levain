@@ -40,7 +40,7 @@ class ConditionalTexts
         @context
         {
             const String inner = String.concat ("in", "ner")
-            kept = promote (before.byteLength > 3 ? inner : before)
+            kept = copy (before.byteLength > 3 ? inner : before)
         }
         print (kept)
         print (ConditionalTexts.pick (a: String.concat ("x", "1"), b: String.concat ("y", "2"), isFirst: false))

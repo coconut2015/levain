@@ -2557,6 +2557,8 @@ namespace levain
                         return evaluateStart (node);
                     case NodeKind::Get:
                         return evaluateGet (node);
+                    case NodeKind::Stop:
+                        return "true";
                     case NodeKind::Argument:
                         return evaluate (node->firstChild);
                     case NodeKind::Call:
@@ -3388,9 +3390,13 @@ namespace levain
                     }
                     return "true";
                 }
-                if (name == "copy" || name == "promote")
+                if (name == "copy")
                 {
                     return evaluate (first);
+                }
+                if (name == "isStopped")
+                {
+                    return makeUnknown ("isStopped", node->type); // each time anew
                 }
                 if (name == "memoryUsed")
                 {
@@ -4608,118 +4614,6 @@ namespace levain
                 return "";
             }
 
-            /**
-             * The first check in a piece of code, or in what it calls, that is not proved. Only the
-             * ones that make an error of these kinds count.
-             */
-            /**
-             * Whether a 'get ()' certainly gets the result or the error of a task. Nothing can keep
-             * the program from it, not even too little memory.
-             */
-            bool
-            isTaken (const Node* statement, const Symbol* task)
-            {
-                while (statement != nullptr)
-                {
-                    if (statement->kind == NodeKind::Try && !isTasks (statement))
-                    {
-                        statement = statement->firstChild->firstChild;
-                        continue;
-                    }
-                    if (statement->kind == NodeKind::If)
-                    {
-                        const Node* condition = statement->firstChild;
-                        return takesFirst (condition, task) ||
-                               (!canStop (condition) && isTakenInBoth (statement, task));
-                    }
-                    if (statement->kind != NodeKind::Let && statement->kind != NodeKind::Assign &&
-                        statement->kind != NodeKind::Return &&
-                        statement->kind != NodeKind::CallStatement)
-                    {
-                        return false;
-                    }
-                    if (takesFirst (statement, task))
-                    {
-                        return true;
-                    }
-                    if (statement->kind == NodeKind::Return || canStop (statement))
-                    {
-                        return false;
-                    }
-                    statement = statement->next;
-                }
-                return false;
-            }
-
-            /** Whether an exception or an error can leave some code, also one for too little
-             * memory. */
-            bool
-            canStop (const Node* code)
-            {
-                return canThrowInside (code) || findAllocation (code) != nullptr ||
-                       !findError (code, ~0u).empty ();
-            }
-
-            bool
-            isTakenInBoth (const Node* node, const Symbol* task)
-            {
-                const Node* body = node->firstChild->next;
-                const Node* otherwise = body->next;
-                return otherwise != nullptr && isTaken (body->firstChild, task) &&
-                       isTaken (otherwise->kind == NodeKind::If ? otherwise : otherwise->firstChild,
-                                task);
-            }
-
-            /** Whether some code always waits for a task before it does anything else. */
-            bool
-            takesFirst (const Node* code, const Symbol* task)
-            {
-                if (code->kind == NodeKind::Get)
-                {
-                    return code->symbol == task;
-                }
-                if (code->kind == NodeKind::Conditional || code->lexeme.text == "and" ||
-                    code->lexeme.text == "or")
-                {
-                    return false;
-                }
-                if (code->kind == NodeKind::Start)
-                {
-                    return false; // it gets memory before its arguments
-                }
-                const Node* rest = nullptr;
-                for (const Node* child = code->firstChild; child != nullptr; child = child->next)
-                {
-                    if (child->firstChild == nullptr && child->kind != NodeKind::Get)
-                    {
-                        if (!findError (child, ~0u).empty ())
-                        {
-                            return false;
-                        }
-                    }
-                    else if (std::exchange (rest, child) != nullptr)
-                    {
-                        return false;
-                    }
-                }
-                return rest != nullptr && takesFirst (rest, task);
-            }
-
-            /** Adds the tasks whose errors never come out at the end of their block. */
-            void
-            addTaken (const Node* code, std::set<const Node*>& taken)
-            {
-                for (const Node* child = code->firstChild; child != nullptr; child = child->next)
-                {
-                    if (child->kind == NodeKind::Let && child->lastChild->kind == NodeKind::Start &&
-                        isTaken (child->next, child->symbol))
-                    {
-                        taken.insert (child->lastChild);
-                    }
-                    addTaken (child, taken);
-                }
-            }
-
             /** The errors of a called function, without those of its arguments. */
             std::string
             findErrorInCalled (const Node* node, unsigned kinds)
@@ -4753,6 +4647,66 @@ namespace levain
                 return "";
             }
 
+            /**
+             * The first error with which some code can end while it stops: of a 'finally' or a
+             * 'close ()' around a place where it waits, or of a task that it has started. Nothing
+             * that the stop passes by catches it. It also looks into each 'finally', where no stop
+             * from outside can start, since a 'tasks' block in there can have one of its own. That
+             * counts some errors that cannot happen.
+             */
+            std::string
+            findErrorInStop (const Node* node, unsigned kinds)
+            {
+                if (isTasks (node))
+                {
+                    for (const Node* start : findStarts (node))
+                    {
+                        std::string found = findErrorInCalled (start->firstChild, kinds);
+                        if (!found.empty ())
+                        {
+                            return found;
+                        }
+                    }
+                }
+                else if (node->kind == NodeKind::Try && node->lastChild->kind == NodeKind::Finally)
+                {
+                    bool waits = startsWithJoin (node->lastChild);
+                    for (const Node* part = node->firstChild; part != node->lastChild;
+                         part = part->next)
+                    {
+                        waits = waits || canWait (part);
+                    }
+                    std::string found =
+                        waits ? findErrorInFinally (node, node->lastChild, kinds) : "";
+                    if (!found.empty ())
+                    {
+                        return found;
+                    }
+                }
+                const Symbol* called = node->isStarted ? nullptr : getCalled (node);
+                if (called != nullptr)
+                {
+                    for (const auto& [kind, error] : called->facts.errorsInStop)
+                    {
+                        // those of 'never errors' come last, and are the same
+                        if (kind != PROVABLE_ERRORS && (kind & kinds) != 0 && !error.empty () &&
+                            !(m_skipsUnknown && error == UNKNOWN))
+                        {
+                            return error;
+                        }
+                    }
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    std::string found = findErrorInStop (child, kinds);
+                    if (!found.empty ())
+                    {
+                        return found;
+                    }
+                }
+                return "";
+            }
+
             /** The error of a check that is not proved. */
             std::string
             findOwnError (const Node* node, unsigned kinds)
@@ -4763,6 +4717,10 @@ namespace levain
                            : "";
             }
 
+            /**
+             * The first check in a piece of code, or in what it calls, that is not proved. Only the
+             * ones that make an error of these kinds count.
+             */
             std::string
             findError (const Node* node, unsigned kinds)
             {
@@ -4816,17 +4774,8 @@ namespace levain
                 {
                     starts = findStarts (node);
                 }
-                std::set<const Node*> taken;
-                if (!starts.empty () && node->kind != NodeKind::Get)
-                {
-                    addTaken (node, taken);
-                }
                 for (const Node* start : starts)
                 {
-                    if (taken.count (start) != 0)
-                    {
-                        continue; // its error is one of its 'get ()', which is in the block
-                    }
                     std::string found = findErrorInCalled (start->firstChild, kinds);
                     if (!found.empty ())
                     {
@@ -4844,6 +4793,15 @@ namespace levain
                             catchesErrors (part) ? ~getErrorKinds (part->firstChild->symbol) : ~0u;
                     }
                     std::string found = rest == 0 ? "" : findError (first, rest);
+                    if (found.empty ())
+                    {
+                        static const std::string REASON =
+                            "; no 'catch' gets this while the task is stopped";
+                        found = findErrorInStop (first, kinds);
+                        bool isKnown = found.empty () || found == UNKNOWN ||
+                                       found.find (REASON) != std::string::npos;
+                        found += isKnown ? "" : REASON;
+                    }
                     if (!found.empty ())
                     {
                         return found;
@@ -4895,7 +4853,7 @@ namespace levain
                 for (const Node* part = statement->firstChild; part != last && !hasError;
                      part = part->next)
                 {
-                    hasError = !findError (part, ALL_ERRORS).empty ();
+                    hasError = canWait (part) || !findError (part, ALL_ERRORS).empty ();
                 }
                 m_skipsUnknown = skipsUnknown;
                 m_errorsBefore[statement] = hasError;
@@ -4965,6 +4923,19 @@ namespace levain
                 return found;
             }
 
+            std::string
+            findError (const Symbol* function, unsigned kinds, bool isInStop)
+            {
+                if (!isInStop)
+                {
+                    return findError (function, kinds);
+                }
+                m_errorsBefore.clear ();
+                m_sources = (kinds & BROKEN_OBJECT_ERROR) != 0 ? m_broken.findSources (function)
+                                                               : BrokenObjects::Classes ();
+                return findErrorInStop (function->node, kinds);
+            }
+
             /** Whether others can replace a function with one that stops with an error. */
             static bool
             canHaveErrorLater (const Symbol* function)
@@ -5004,9 +4975,14 @@ namespace levain
                 m_errorsBefore.clear ();
             }
 
+            /** Where the first error of a function is kept, or the first while it stops. */
             static std::string&
-            errorOf (Symbol* function, unsigned kinds)
+            errorOf (Symbol* function, unsigned kinds, bool isInStop)
             {
+                if (isInStop)
+                {
+                    return function->facts.errorsInStop[kinds];
+                }
                 return kinds == PROVABLE_ERRORS ? function->facts.error
                                                 : function->facts.errorsByKind[kinds];
             }
@@ -5018,9 +4994,11 @@ namespace levain
                 {
                     if (canHaveErrorLater (function))
                     {
-                        errorOf (function, kinds) = "'" + function->name +
-                                                    "' can be replaced, and does not say "
-                                                    "'never errors'";
+                        const std::string error = "'" + function->name +
+                                                  "' can be replaced, and does not say "
+                                                  "'never errors'";
+                        errorOf (function, kinds, false) = error;
+                        errorOf (function, kinds, true) = error;
                     }
                 }
                 // functions can call each other in circles, so go on until nothing is new
@@ -5031,11 +5009,14 @@ namespace levain
                     isNew = kinds == BROKEN_OBJECT_ERROR && m_broken.update ();
                     for (Symbol* function : m_program.functions)
                     {
-                        if (errorOf (function, kinds).empty () &&
-                            !findError (function, kinds).empty ())
+                        for (bool isInStop : {false, true})
                         {
-                            errorOf (function, kinds) = UNKNOWN;
-                            isNew = true;
+                            if (errorOf (function, kinds, isInStop).empty () &&
+                                !findError (function, kinds, isInStop).empty ())
+                            {
+                                errorOf (function, kinds, isInStop) = UNKNOWN;
+                                isNew = true;
+                            }
                         }
                     }
                 }
@@ -5051,17 +5032,20 @@ namespace levain
             {
                 for (Symbol* function : m_program.functions)
                 {
-                    if (errorOf (function, kinds) != UNKNOWN)
+                    for (bool isInStop : {false, true})
                     {
-                        continue;
-                    }
-                    m_skipsUnknown = skipsUnknown;
-                    std::string error = findError (function, kinds);
-                    m_skipsUnknown = false;
-                    if (!error.empty () && error != UNKNOWN)
-                    {
-                        errorOf (function, kinds) = error;
-                        return true;
+                        if (errorOf (function, kinds, isInStop) != UNKNOWN)
+                        {
+                            continue;
+                        }
+                        m_skipsUnknown = skipsUnknown;
+                        std::string error = findError (function, kinds, isInStop);
+                        m_skipsUnknown = false;
+                        if (!error.empty () && error != UNKNOWN)
+                        {
+                            errorOf (function, kinds, isInStop) = error;
+                            return true;
+                        }
                     }
                 }
                 return false;

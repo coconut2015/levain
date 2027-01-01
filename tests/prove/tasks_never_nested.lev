@@ -33,7 +33,7 @@ class Main
         }
     }
 
-    /// Here the 'get ()' comes first, so the 'catch' gets each error of the task.
+    /// The 'catch' gets each error of the task here, but not while this is stopped.
     static void direct (const int64 value)
         never errors
     {

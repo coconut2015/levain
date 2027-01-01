@@ -1,0 +1,28 @@
+import system:Task
+
+// a copy in the context of an array can be one more name for a text that is there already, which
+// another task could count at the same time
+class Book
+{
+    const String[] names
+}
+
+class Main
+{
+    static void addFirst (String[] names, const Book book)
+    {
+        names.append (copy (book.names[0]))
+    }
+
+    static void main ()
+    {
+        const Book other = Book (names: ["b"])
+        String[] names = []
+        tasks
+        {
+            const Task<void> adding = start Main.addFirst (names: &names, book: other)
+            adding.get ()
+        }
+        print (names.length)
+    }
+}

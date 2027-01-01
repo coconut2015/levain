@@ -13,10 +13,7 @@ Memory
        freed and is kept for later.
      - no
    * - ``copy (x)``
-     - A copy of a value and everything that it points to, in the current context
-     - for arrays, and for texts of another context
-   * - ``promote (x)``
-     - The same in the context around the ``@context`` block
+     - A copy of a value and everything that it points to, in the context where it goes
      - for arrays, and for texts of another context
 
 .. literalinclude:: ../../tests/docs/memory_used.lev

@@ -52,16 +52,16 @@ namespace levain
             check ()
             {
                 for (const char* name :
-                     {"print",         "copy",        "promote",       "old",
-                      "visited",       "array",       "append",        "contains",
-                      "appendAll",     "insert",      "removeLast",    "removeAt",
-                      "removeSwap",    "removeRange", "truncate",      "clear",
-                      "resize",        "fill",        "swap",          "reverse",
-                      "reserve",       "shrinkToFit", "indexOf",       "setMaxLength",
-                      "slice",         "concat",      "memoryUsed",    "wrappingAdd",
-                      "wrappingSub",   "wrappingMul", "saturatingAdd", "saturatingSub",
-                      "saturatingMul", "multiplyAdd", "convert",       "fromNumber",
-                      "check",         "characterAt", "writeTrace",    "readName"})
+                     {"print",       "copy",          "old",           "visited",
+                      "array",       "append",        "contains",      "appendAll",
+                      "insert",      "removeLast",    "removeAt",      "removeSwap",
+                      "removeRange", "truncate",      "clear",         "resize",
+                      "fill",        "swap",          "reverse",       "reserve",
+                      "shrinkToFit", "indexOf",       "setMaxLength",  "slice",
+                      "concat",      "memoryUsed",    "wrappingAdd",   "wrappingSub",
+                      "wrappingMul", "saturatingAdd", "saturatingSub", "saturatingMul",
+                      "multiplyAdd", "convert",       "fromNumber",    "check",
+                      "characterAt", "writeTrace",    "readName",      "isStopped"})
                 {
                     m_builtins[name] = m_program.addSymbol (SymbolKind::Builtin, name, nullptr);
                 }
@@ -469,6 +469,7 @@ namespace levain
                 bool inFinally = std::exchange (m_inFinally, false);
                 const Symbol* target = std::exchange (m_target, nullptr);
                 bool hasTarget = std::exchange (m_hasTarget, false);
+                const Node* targetArray = std::exchange (m_targetArray, nullptr);
                 action (); // it reports mistakes, and throws none
                 m_scopes = std::move (scopes);
                 m_group = group;
@@ -487,6 +488,7 @@ namespace levain
                 m_inFinally = inFinally;
                 m_target = target;
                 m_hasTarget = hasTarget;
+                m_targetArray = targetArray;
             }
 
             void
@@ -613,6 +615,32 @@ namespace levain
                 return line == nullptr ? nullptr : line->firstChild;
             }
 
+            /** Whether these are the built-in functions that have no type in front of them. */
+            static bool
+            isPlainCall (const std::string& name)
+            {
+                static const std::set<std::string> PLAIN = {"print",   "copy",  "old",
+                                                            "visited", "array", "check"};
+                return PLAIN.count (name) != 0;
+            }
+
+            /** A call has only one meaning, so a parameter cannot take the place of 'copy'. */
+            void
+            requireOwnNames (const Node* declaration)
+            {
+                for (const Node* node = declaration->firstChild->next->firstChild; node != nullptr;
+                     node = node->next)
+                {
+                    std::string name (node->lexeme.text);
+                    if (node->lastChild->kind == NodeKind::FunctionType && isPlainCall (name))
+                    {
+                        fail (node, "'" + name +
+                                        " (...)' has a meaning in the language already, "
+                                        "so a function needs another name");
+                    }
+                }
+            }
+
             /** The first parameter that is a function, or nothing. */
             static const Node*
             getFunctionParameter (const Node* declaration)
@@ -640,6 +668,10 @@ namespace levain
             checkTemplate (const Node* declaration, std::set<std::string_view> names)
             {
                 const Node* first = getFirstType (declaration);
+                if (declaration->kind == NodeKind::Function)
+                {
+                    requireOwnNames (declaration);
+                }
                 for (const Node* node = first; node != nullptr; node = node->next)
                 {
                     std::string name (node->lexeme.text);
@@ -682,6 +714,7 @@ namespace levain
                 {
                     if (node->kind == NodeKind::Function)
                     {
+                        requireOwnNames (node);
                         requireNoStart (node);
                     }
                 }
@@ -5522,6 +5555,8 @@ namespace levain
                 }
                 m_target = getOwner (target);
                 m_hasTarget = true;
+                m_targetArray =
+                    target->kind == NodeKind::Index ? findOther (target->firstChild) : nullptr;
                 try
                 {
                     expect (value, type);
@@ -5767,7 +5802,7 @@ namespace levain
                 if (owner != nullptr && owner->maker != nullptr && region != STATIC_REGION)
                 {
                     fail (value, "this value can be released before the singleton '" + owner->name +
-                                     "'; use 'promote' to keep it");
+                                     "'; use 'copy' to keep it");
                 }
                 if (owner == nullptr && region != STATIC_REGION)
                 {
@@ -5789,8 +5824,32 @@ namespace levain
                 if (owner != nullptr && region > owner->depth)
                 {
                     fail (value, "this value is released at the end of its context, before '" +
-                                     owner->name + "'; use 'promote' to keep it");
+                                     owner->name + "'; use 'copy' to keep it");
                 }
+            }
+
+            /**
+             * An array of which this function does not know the context, since somebody else has
+             * it. The array itself knows it. An array with a fixed length has none. The C++ looks
+             * for the array once more to ask it, so there must be nothing that is called or
+             * checked on the way to it.
+             */
+            const Node*
+            findOther (const Node* array) const
+            {
+                for (const Node* node = array; node->kind != NodeKind::Name;
+                     node = node->firstChild)
+                {
+                    if (node->kind != NodeKind::Member)
+                    {
+                        return nullptr;
+                    }
+                }
+                const Symbol* owner = getOwner (array);
+                bool isOther = owner == nullptr || (owner->isParameter && owner->maker == nullptr);
+                return isOther && array->type->is (TypeKind::Slice) && !isFixed (array->type)
+                           ? array
+                           : nullptr;
             }
 
             /** An object that a function can change, in the call of it. */
@@ -5969,6 +6028,7 @@ namespace levain
                 m_instance = m_function->isSingleton ? value : nullptr;
                 m_target = nullptr;
                 m_hasTarget = true;
+                m_targetArray = nullptr;
                 std::set<const Symbol*> gone = m_gone; // other ways through the function go on
                 try
                 {
@@ -5988,7 +6048,7 @@ namespace levain
                           std::string ("this value is released at the end of its context, "
                                        "before the caller gets it; ") +
                               (isCloseable (value->type) ? "make it outside of the '@context' block"
-                                                         : "use 'promote' to keep it"));
+                                                         : "use 'copy' to keep it"));
                 }
                 // a variable of this function is handed over, and anything else stays where it is
                 const Node* place = valueOf (value);
@@ -6689,18 +6749,18 @@ namespace levain
             {
                 Node* target = statement->firstChild;
                 Node* value = statement->lastChild;
-                bool isPromoted = value != nullptr && value->kind == NodeKind::Call &&
-                                  value->firstChild->kind == NodeKind::Name &&
-                                  value->firstChild->lexeme.text == "promote" &&
-                                  value->firstChild->next != nullptr &&
-                                  value->firstChild->next == value->lastChild;
+                bool isCopied = value != nullptr && value->kind == NodeKind::Call &&
+                                value->firstChild->kind == NodeKind::Name &&
+                                value->firstChild->lexeme.text == "copy" &&
+                                value->firstChild->next != nullptr &&
+                                value->firstChild->next == value->lastChild;
                 if (statement->kind != NodeKind::Assign || statement->lexeme.text != "=" ||
                     target->kind != NodeKind::Name ||
                     (value->kind != NodeKind::Name &&
-                     !(isPromoted && value->lastChild->kind == NodeKind::Name)))
+                     !(isCopied && value->lastChild->kind == NodeKind::Name)))
                 {
                     fail (statement, "'complete' only sets variables to what the first part has "
-                                     "made, as in 'config = promote (loaded)'; do the rest after "
+                                     "made, as in 'config = copy (loaded)'; do the rest after "
                                      "the block");
                 }
                 std::string name (target->lexeme.text);
@@ -6763,7 +6823,7 @@ namespace levain
                 node->type = symbol->type;
             }
 
-            bool m_isHandingOver = false; // 'promote' gives the copy the duty to close it
+            bool m_isHandingOver = false; // the copy gets the duty to close it
 
             /** Only what the first part has to close can be handed over, and only once. */
             void
@@ -6846,14 +6906,27 @@ namespace levain
                 Node* target = node->firstChild;
                 Node* value = node->lastChild;
                 becomeVariable (target, find (std::string (target->lexeme.text)));
-                bool isPromoted = value->kind == NodeKind::Call;
-                if (isCloseable (target->type) && isPromoted)
+                if (isCloseable (target->type) && value->kind == NodeKind::Call)
                 {
-                    requireOwnOwner (value->lastChild, target->symbol);
+                    std::string name (value->lastChild->lexeme.text);
+                    fail (value,
+                          "this is handed over and not copied, so write only '" + name + "'");
+                }
+                if (isCloseable (target->type) && value->kind == NodeKind::Name)
+                {
+                    requireOwnOwner (value, target->symbol);
+                    // what the object has is in the memory of the block, so that is copied
+                    Node* name = makeNode (value, NodeKind::Name, value->lexeme.text);
+                    Node* callee = makeNode (value, NodeKind::Name, "copy");
+                    value->kind = NodeKind::Call;
+                    value->firstChild = callee;
+                    value->lastChild = name;
+                    callee->next = name;
                     m_isHandingOver = true;
                 }
                 m_target = target->symbol;
                 m_hasTarget = true;
+                m_targetArray = nullptr;
                 try
                 {
                     expect (value, target->type);
@@ -6870,7 +6943,7 @@ namespace levain
                 const Type* inner = type->is (TypeKind::Optional) ? type->element : type;
                 if (value->kind == NodeKind::Name && (holdsPointers (type) || isInPlace (inner)))
                 {
-                    fail (value, "the memory of the block goes away, so write 'promote (" +
+                    fail (value, "the memory of the block goes away, so write 'copy (" +
                                      std::string (value->lexeme.text) + ")'");
                 }
             }
@@ -7299,19 +7372,21 @@ namespace levain
                 }
             }
 
-            /** 'left.get ()', which waits for a task and takes its result. */
+            /** 'left.get ()', which waits for a task and takes its result, or 'left.stop ()'. */
             const Type*
             inferGet (Node* node, Node* callee, Symbol* task)
             {
                 std::string_view name = callee->lexeme.text;
-                if (name != "get")
+                const bool isStop = name == "stop";
+                if (name != "get" && !isStop)
                 {
                     fail (callee, "a task has no '" + std::string (name) +
-                                      "'; 'get ()' waits for its result");
+                                      "'; 'get ()' waits for its result, and 'stop ()' asks it to "
+                                      "stop");
                 }
                 if (callee->next != nullptr)
                 {
-                    fail (callee->next, "'get' takes no arguments");
+                    fail (callee->next, "'" + std::string (name) + "' takes no arguments");
                 }
                 if (m_quantifiers > 0 || m_inInvariant)
                 {
@@ -7319,6 +7394,14 @@ namespace levain
                           "a condition of 'forall', 'exists' or 'invariant' can run many times "
                           "or never, and each task has one 'get ()'; give the result a name "
                           "first");
+                }
+                if (isStop)
+                {
+                    node->kind = NodeKind::Stop;
+                    node->symbol = task;
+                    node->firstChild = nullptr;
+                    node->lastChild = nullptr;
+                    return m_nothing;
                 }
                 const Started& started = m_started.at (task);
                 if (started.canChange && m_catching > started.group.scopes)
@@ -7529,6 +7612,7 @@ namespace levain
 
             const Symbol* m_target = nullptr; // what is assigned to, or nothing for a return
             bool m_hasTarget = false;
+            const Node* m_targetArray = nullptr; // what gets the value as an element
 
             /** The innermost context whose memory a value can point into. */
             int
@@ -8111,8 +8195,34 @@ namespace levain
                     return node->type;
                 }
                 node->context = m_context;
+                // what only works on a value does not take it to the place of the result
+                struct Reset
+                {
+                    bool& hasTarget;
+                    bool before;
+
+                    ~Reset ()
+                    {
+                        hasTarget = before;
+                    }
+                } reset{m_hasTarget, m_hasTarget};
+                m_hasTarget = m_hasTarget && handsOn (node);
                 node->type = inferKind (node, hint);
                 return node->type;
+            }
+
+            /** Whether a 'copy' in an expression goes where the value of the expression goes. */
+            static bool
+            handsOn (const Node* node)
+            {
+                if (node->kind != NodeKind::Call)
+                {
+                    return node->kind == NodeKind::Conditional || node->kind == NodeKind::Array;
+                }
+                const Node* callee = node->firstChild;
+                return callee->kind == NodeKind::TypeName ||
+                       (callee->kind == NodeKind::Name &&
+                        (callee->lexeme.text == "copy" || callee->lexeme.text == "array"));
             }
 
             const Type*
@@ -8162,6 +8272,7 @@ namespace levain
                     case NodeKind::Call:
                         return inferCall (node, hint);
                     case NodeKind::Get:
+                    case NodeKind::Stop:
                         return node->type;
                     case NodeKind::TypeName:
                         fail (node, "'" + describeType (node, findType (node)) +
@@ -8826,9 +8937,7 @@ namespace levain
                 {
                     return inferLambdaCall (node, function);
                 }
-                static const std::set<std::string> PLAIN = {"print",   "copy",  "promote", "old",
-                                                            "visited", "array", "check"};
-                if (PLAIN.count (name) == 0)
+                if (!isPlainCall (name))
                 {
                     auto member = m_class->members.find (name);
                     std::string hint;
@@ -9006,6 +9115,15 @@ namespace levain
                     }
                     setCallee (node, m_builtins["memoryUsed"]);
                     return m_i64;
+                }
+                if (name == "isStopped" && isTaskName (callee->firstChild))
+                {
+                    if (callee->next != nullptr)
+                    {
+                        fail (node, "'Task.isStopped' takes no arguments");
+                    }
+                    setCallee (node, m_builtins[name]);
+                    return m_bool;
                 }
                 if (found != nullptr && found->kind == SymbolKind::Enum && name == "fromNumber")
                 {
@@ -9613,9 +9731,10 @@ namespace levain
                     }
                     return m_nothing;
                 }
-                if (name == "copy" || name == "promote")
+                if (name == "copy")
                 {
                     Node* argument = requireOneArgument (node);
+                    const bool hasTarget = std::exchange (m_hasTarget, false);
                     const Type* type = infer (argument, hint);
                     requireNoException (node, type);
                     bool isObject =
@@ -9653,29 +9772,25 @@ namespace levain
                                         "' is closed by its owner, and each copy would close the "
                                         "same thing");
                     }
-                    if (name == "promote" && holdsReferences (type))
+                    if (hasTarget && m_targetArray != nullptr && !holdsReferences (type))
+                    {
+                        node->array = m_targetArray;
+                        node->context = STATIC_REGION; // it is there as long as the array
+                        node->isOutward = true;
+                    }
+                    else if (hasTarget)
+                    {
+                        // to where the value goes, and not into the current context
+                        node->context = m_target == nullptr          ? 0
+                                        : m_target->maker != nullptr ? STATIC_REGION
+                                                                     : m_target->depth;
+                        node->isOutward = node->context != m_context;
+                    }
+                    if (node->isOutward && holdsReferences (type))
                     {
                         fail (node, "'" + type->name +
-                                        "' refers to other objects, which 'promote' "
-                                        "does not keep");
-                    }
-                    if (name == "promote")
-                    {
-                        bool isForSingleton =
-                            m_hasTarget && m_target != nullptr && m_target->maker != nullptr;
-                        if (m_context == 0 && !isForSingleton)
-                        {
-                            fail (node, "'promote' only works inside an '@context' block, or for "
-                                        "what a singleton keeps");
-                        }
-                        // to where the value goes, or else to the enclosing context
-                        node->context = m_context - 1;
-                        if (m_hasTarget)
-                        {
-                            node->context = isForSingleton        ? STATIC_REGION
-                                            : m_target == nullptr ? 0
-                                                                  : m_target->depth;
-                        }
+                                        "' refers to other objects, which can be gone where the "
+                                        "copy goes");
                     }
                     return type;
                 }
@@ -9832,6 +9947,7 @@ namespace levain
                 const Type* element = slice->type->element;
                 m_target = getOwner (slice);
                 m_hasTarget = true;
+                m_targetArray = findOther (slice);
                 try
                 {
                     if (type == element)

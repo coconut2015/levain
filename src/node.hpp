@@ -42,7 +42,7 @@ namespace levain
     X (If) X (For) X (Count) X (While) X (Transaction) X (Tasks) X (Join) X (HandOver) X (Try) X (Catch) X (Finally)                               \
     X (Lambda) X (ForAll) X (Exists) X (Binary) X (Unary) X (Compare) X (Conditional)              \
     X (Range) X (Assembly) X (Operands) X (Instruction)                                \
-    X (Start) X (Get) X (Call) X (Argument) X (Operator) X (Index) X (Member) X (Array)                              \
+    X (Start) X (Get) X (Stop) X (Call) X (Argument) X (Operator) X (Index) X (Member) X (Array)                              \
     X (Name) X (Number) X (Character) X (Size) X (Duration) X (String) X (True) X (False) X (None) X (Unset) X (MustClose)
     // clang-format on
 
@@ -96,6 +96,11 @@ namespace levain
         const SyntaxTree* tree = nullptr;
         /** Whether '&' is in front of this argument, since the function can change it. */
         bool isMarked = false;
+        /** Whether this 'copy' goes out of the '@context' block that it is in. */
+        bool isOutward = false;
+
+        /** The array that gets this 'copy', if only the array knows in which context it is. */
+        const Node* array = nullptr;
         /**
          * Whether nobody wrote it: a statement that is a part of another one, or a function. Of a
          * 'Join': whether it is before something in a 'tasks' block is closed, and not at its end.

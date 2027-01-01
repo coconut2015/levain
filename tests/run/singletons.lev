@@ -60,14 +60,14 @@ class Singletons
 {
     static void keep (const String text)
     {
-        Log.getInstance ().last = promote (String.concat (text, "!"))
-        Log.getInstance ().lines.append (promote (String.concat (text, "?")))
+        Log.getInstance ().last = copy (String.concat (text, "!"))
+        Log.getInstance ().lines.append (copy (String.concat (text, "?")))
     }
 
     /// The text comes from the singleton, which gets another one before it is printed.
     static void replace (const String text)
     {
-        Log.getInstance ().last = promote (String.concat ("new ", "text"))
+        Log.getInstance ().last = copy (String.concat ("new ", "text"))
         print (text, Log.getInstance ().last)
     }
 

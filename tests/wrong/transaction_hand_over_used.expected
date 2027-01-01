@@ -1,2 +1,2 @@
-transaction_hand_over_used.lev:51:29: error: 'opened' cannot be used here, since 'closer' can change it and is still needed
+transaction_hand_over_used.lev:51:20: error: 'opened' cannot be used here, since 'closer' can change it and is still needed
 transaction_hand_over_used.lev:51:18: error: 'opened' cannot be used here, since 'closer' can change it and is still needed

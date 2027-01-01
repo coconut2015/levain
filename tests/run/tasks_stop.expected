@@ -1,0 +1,50 @@
+close first 42
+finally 8 true
+stopped
+close transaction 42
+finally 8 true
+stopped in a transaction
+inside this does not hold: check (value == 0)
+    left:  5
+    right: 0
+the error comes out this does not hold: check (value == 0)
+    left:  6
+    right: 0
+the error of a task in the task
+open false
+close closing 42
+finally 8 true
+the error of a close
+started more
+all have ended
+started more
+all have ended
+close exception 42
+finally 8 true
+exception small
+dropped
+owner
+close error 42
+finally 8 true
+error this does not hold: check (value == 0)
+    left:  7
+    right: 0
+calculated true true
+error this does not hold: check (value == 0)
+    left:  8
+    right: 0
+false
+caught this does not hold: check (value == 0)
+    left:  9
+    right: 0
+10 false
+first this does not hold: check (value == 0)
+    left:  10
+    right: 0
+second this does not hold: check (value == 0)
+    left:  10
+    right: 0
+goes on
+broken an error has left this object in the middle of a change: Pair
+2
+exit code 0

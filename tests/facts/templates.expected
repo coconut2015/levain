@@ -1,6 +1,5 @@
 Main.fill
     changes queue.items
-    keeps memory in queue
     counts texts or arrays of name
     gets or frees memory of queue
     allocates memory
@@ -11,7 +10,7 @@ Main.main
     can stop with an error: line 23, not proved: there is such an element
 Queue<String>.add
     changes this.items
-    keeps memory in this
+    counts texts or arrays of item
     gets or frees memory of this
     allocates memory
 Queue<int64>.add

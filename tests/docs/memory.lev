@@ -29,7 +29,7 @@ class MemoryExample
         @context (limit: 8MB)
         {
             const String place = String.concat (", ", city)
-            result = promote (String.concat (name, place))
+            result = copy (String.concat (name, place))
         }
         return result
     }

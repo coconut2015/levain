@@ -18,7 +18,7 @@ class Main
         }
         complete
         {
-            text = promote (made)
+            text = copy (made)
         }
         if (Main.isSuccessful (t))
         {

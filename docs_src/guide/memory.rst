@@ -39,7 +39,7 @@ Contexts
 --------
 
 A program starts with one context. ``@context`` gives a block one of its own, and
-``promote`` copies a value out of it, with everything that it points to:
+``copy`` copies a value out of it, with everything that it points to:
 
 .. literalinclude:: ../../tests/docs/memory.lev
    :start-after: // [context]
@@ -52,11 +52,28 @@ A program starts with one context. ``@context`` gives a block one of its own, an
   over it is an error. It also limits how long a text in the block can get, so
   leave it out if you do not know how much is needed.
 
-Without ``promote``, the compiler finds the mistake:
+Without ``copy``, the compiler finds the mistake:
 
 .. code-block:: text
 
-   example.lev:14:21: error: this value is released at the end of its context, before 'outer'; use 'promote' to keep it
+   example.lev:14:21: error: this value is released at the end of its context, before 'outer'; use 'copy' to keep it
+
+**A copy is always made where the value goes**, however many blocks are in between:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 50 50
+
+   * - Code
+     - Where the copy is
+   * - ``outer = copy (text)``, ``names.append (copy (text))``
+     - in the context of ``outer`` or ``names``
+   * - ``return copy (text)``
+     - in the context of the caller
+   * - ``Settings.getInstance ().title = copy (text)``
+     - in the global context, as all that a singleton keeps
+   * - ``Main.find (copy (text))``, and a new variable
+     - in the current context
 
 Keeping something for the caller
 --------------------------------
@@ -78,6 +95,20 @@ functions do this, also through others, and checks each call. ``levain facts`` s
 
    example.lev:65:13: error: 'Names.add' can keep memory of this context in 'names', which is there for longer; call it after the '@context' block
 
+**An array knows its own context.** So a copy that becomes an element of it goes there, and such a function can be called in any
+block, for any object:
+
+.. code-block:: levain
+
+   void add (const String name)
+   {
+       this.names.append (copy (name))
+   }
+
+That holds for ``append``, ``insert`` and the like, and for ``this.names[i] = copy (name)``, if no function is called to find the
+array. For a field without an array, as in
+``this.title = copy (title)``, the function does not know where the object is, so the copy is in the current context.
+
 A virtual function counts as one that does it, since nobody knows who replaces it. An array of somebody else is not
 kept but with ``copy``, since they could still change it.
 
@@ -91,7 +122,7 @@ When to use one
 A context pays off when much is temporary and little is kept: one request or one
 file. What its variables still have at its end is released at once and not piece by piece.
 It also sets a limit. For a few texts in a loop it is not needed, since they are freed
-anyway, and each ``promote`` is a copy.
+anyway, and each ``copy`` costs something.
 
 Arrays that grow
 ----------------
@@ -107,9 +138,9 @@ Moving it is safe, since an array that can change has no other name.
 What allocates
 --------------
 
-Array literals, ``array``, ``append``, ``copy``, ``promote`` and
-``String.concat``. ``copy`` and ``promote`` allocate nothing for an object without text
-and arrays, and share a text that is in the right context already. ``never allocates`` on a function, or ``@noAlloc`` on a function, a block or a
+Array literals, ``array``, ``append``, ``copy`` and
+``String.concat``. ``copy`` allocates nothing for an object without text
+and arrays, and shares a text that is in the right context already. ``never allocates`` on a function, or ``@noAlloc`` on a function, a block or a
 loop, makes any of these an error. ``Memory.used ()`` is the size of the current
 context in bytes.
 
@@ -131,7 +162,7 @@ The first call runs ``getInstance``. All others give the same object, without ru
 
 The object is in a global context, also if the first call is inside of an ``@context``
 block, and stays until the program ends. A text or an array that is stored in it later has to be
-copied there with ``promote``.
+copied there with ``copy``.
 
 - ``getInstance`` is ``static``, has no parameters, and has a ``&`` after the type of its result,
   which is the class itself. With ``const`` in front, nobody can change the object.

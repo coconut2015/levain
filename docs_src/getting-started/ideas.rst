@@ -47,11 +47,32 @@ They stand on classes and functions, and also on **blocks and loops**:
 - *Planned:* ``@asm`` for a block of assembly inside a function.
 - *Planned:* an annotation that marks a block as a critical section. It comes with
   data that several :doc:`tasks <../guide/tasks>` change.
-- *Planned:* ``@implements (Clickable)`` checks that a class has all functions of an
-  interface, without inheriting anything from it. The check is made when compiling,
-  and costs nothing when the program runs.
+- ``@implements (Clickable)`` says that a class has all functions of an interface; see below.
 - Inheritance is possible too, for the cases that need it, such as the widgets of a user interface.
   ``levain query inherits`` lists each class that does it, so that a reviewer can ask whether it has to.
+
+Interfaces are written down
+---------------------------
+
+A template in C++ works with every type that happens to fit. What such a type needs is often said nowhere: it follows from what
+the template does inside. Whoever writes a class for it has to read that code, or to guess, and learns of a mistake from a
+message about the inside of the template.
+
+In Levain, this is an interface with a name, in a file of its own. It lists each function with its contract and its documentation. A
+class says that it keeps to it:
+
+.. code-block:: levain
+
+   @implements (Iterator<int64>)
+   class Countdown
+
+- **The compiler checks the class itself**, where it is written, and not where a template uses it. It says which function is missing.
+- **The contracts count too.** What the interface promises is proved or checked for each class.
+- **It costs nothing when the program runs**, but for contracts that are not proved. Nothing is inherited, and a template calls the
+  functions of the class directly.
+- *Planned:* a template says which interface its ``T`` needs. Until then, only its documentation can.
+
+See :doc:`../guide/interfaces`.
 
 No private or protected
 -----------------------
@@ -95,6 +116,36 @@ least for now, since each reason below is one that Levain is built on:
 
 What this gives up is loading classes that nobody knew when the program was compiled, and asking for
 their functions. Whoever needs plugins like that would have to agree on an interface first.
+
+All or nothing
+--------------
+
+A function can end with an exception, when something expected goes wrong, or with an error, when somebody made a mistake. So each call
+can be the last one that runs, and whatever was half done stays behind. In other languages, somebody has to think of that at each line, and
+to undo what was done so far. That is easy to get wrong, and hard to see in a review.
+
+A ``transaction`` is the answer to that. Either all of the block works and its results are set, or no variable outside of it has
+a new value:
+
+.. code-block:: levain
+
+   transaction (counting)
+   {
+       const int64 newFirst = Main.count (left)
+       const int64 newSecond = Main.count (right)
+   }
+   complete
+   {
+       first = newFirst
+       second = newSecond
+   }
+   print (counting.isSuccessful (), first, second)
+
+The first part only reads what is outside, which the compiler checks. So if the second ``count`` throws, nothing has to be undone: ``first``
+and ``second`` are as before. ``complete`` sets both of them or none. A reviewer only has to look at ``complete`` to see which values can change.
+
+What has left the program cannot be taken back, such as a line that ``print`` wrote, and an array keeps the room that ``reserve`` gave
+it. See :doc:`../guide/transactions`.
 
 Closing without destructors
 ---------------------------

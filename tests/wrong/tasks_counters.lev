@@ -116,7 +116,7 @@ class Main
         }
         tasks
         {
-            const Task<String> first = start Main.nameOf (Main.make (promote (name)))
+            const Task<String> first = start Main.nameOf (Main.make (copy (name)))
             print (first.get ())
         }
         tasks

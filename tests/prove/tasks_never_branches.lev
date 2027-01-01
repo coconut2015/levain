@@ -1,7 +1,8 @@
 import system:Error
 import system:Task
 
-// a 'catch' gets the error of a task only if each branch of an 'if' waits for it
+// a 'catch' gets the error of a task only if each branch of an 'if' waits for it, and not while this is
+// stopped
 class Main
 {
     /// If 'value' is not positive, this ends with an error.

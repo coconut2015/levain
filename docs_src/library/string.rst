@@ -30,8 +30,8 @@ freed with the last name that has the text. See :doc:`../guide/memory`.
    * - ``String.concat (a, b)``
      - A new text with both
      - yes, unless both are empty
-   * - ``copy (text)``, ``promote (text)``
-     - The same text in the current or the outer context
+   * - ``copy (text)``
+     - The same text in the context where it goes
      - only if it is in another one
 
 There is no ``a + b`` for text, since an operator never allocates memory. There is no ``a < b`` either, since

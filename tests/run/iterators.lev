@@ -177,7 +177,7 @@ class Main
         {
             @context
             {
-                last = promote (String.concat (last, item))
+                last = copy (String.concat (last, item))
             }
         }
         print (last)

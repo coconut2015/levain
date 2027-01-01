@@ -1,0 +1,8 @@
+asked true
+checked
+failed true
+calculated true
+this does not hold: check (value == 0)
+    left:  1
+    right: 0
+exit code 0
