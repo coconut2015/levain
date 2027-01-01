@@ -1,0 +1,192 @@
+import system:Context
+import system:Link
+
+/// Variables outside of the block for a context can have links of it, and arrays of links too.
+class State
+{
+    const String name
+    Link<State>[] next
+
+    void addNext (const Link<State> next)
+    {
+        this.next.append (next)
+    }
+}
+
+class Graph
+{
+    Link<State>[] all
+    Link<State>? first
+}
+
+/// Its context is in a field.
+class Machine
+{
+    Context<Graph> graph
+    Context<Graph> spare
+    int64 steps
+
+    void build ()
+    {
+        Link<State> last = Main.add (&this.graph, name: "one")
+        this.graph.getMutableContent ().first = last
+        for (const String name in ["two", "three"])
+        {
+            const Link<State> state = Main.add (&this.graph, name)
+            this.graph.getMutable (last).addNext (state)
+            last = state
+            ++this.steps
+        }
+        this.spare = Main.build ()
+        print (this.graph.get (last).name, this.spare.contains (last))
+    }
+}
+
+class Main
+{
+    static const Link<State> add (Context<Graph> graph, const String name)
+    {
+        @context (graph)
+        {
+            const String longer = String.concat (name, "!")
+            const Link<State> link = graph.add (State (name: longer, next: []))
+            graph.getMutableContent ().all.append (link)
+            return link
+        }
+    }
+
+    /// Goes through all that it can reach.
+    static const int64 count (const Context<Graph> graph, const Link<State> start)
+    {
+        Link<State>[] open = [start]
+        Link<State>[] seen = [start]
+        while (open.length > 0)
+        {
+            const Link<State> here = open.removeLast ()
+            for (const Link<State> next in graph.get (here).next)
+            {
+                if (not seen.contains (next))
+                {
+                    seen.append (next)
+                    open.append (next)
+                }
+            }
+        }
+        return seen.length
+    }
+
+    /// The links are gone before the context is handed over.
+    static Context<Graph> build ()
+    {
+        Context<Graph> graph = Context<Graph> (Graph (all: [], first: null))
+        const Link<State> a = Main.add (&graph, name: "a")
+        Link<State> b = Main.add (&graph, name: "b")
+        Link<State>[] both = [a, b]
+        graph.getMutable (a).addNext (b)
+        graph.getMutable (b).addNext (a)
+        b = Main.add (&graph, name: "c")
+        graph.getMutable (a).addNext (b)
+        graph.getMutableContent ().first = a
+        both.append (b)
+        print (both.length, Main.count (graph, a))
+        return graph
+    }
+
+    static const Link<State>? findLast (const Context<Graph> graph)
+    {
+        Link<State>? last = null
+        for (const Link<State> link in graph.getContent ().all)
+        {
+            last = link
+        }
+        return last
+    }
+
+    /// An array outside has its own memory, and only counts the links.
+    static void keepOutside (Context<Graph> graph)
+    {
+        Link<State>[] rest = copy (graph.getContent ().all)
+        graph.getMutableContent ().all.clear ()
+        graph.getMutableContent ().first = null
+        Link<State>[][] rows = []
+        @context
+        {
+            Link<State> mine = rest[0]
+            mine = rest[1]
+            rest.append (mine)
+            const Link<State>[] row = [mine, rest[2]]
+            rows.append (copy (row))
+        }
+        @context (graph)
+        {
+            const Link<State> one = graph.add (State (name: "made", next: []))
+            const Link<State>[] made = [one]
+            rest.appendAll (copy (made))
+            rows.append (copy (made))
+        }
+        const Link<State> more = Main.add (&graph, name: "more")
+        for (const Link<State> link in rest)
+        {
+            print (graph.get (link).name, link == more)
+        }
+        print (rows.length, graph.get (rows[0][1]).name, graph.get (rows[1][0]).name)
+        rest = [more, copy (more)]
+        const Link<State>[] same = array (3, copy (more))
+        print (same.length, graph.get (same[2]).name)
+        rows.clear ()
+        print (rest.length)
+    }
+
+    static void inTransaction (Context<Graph> graph)
+    {
+        Link<State>? found = null
+        Link<State>[] all = []
+        const Link<State> state = Main.add (&graph, name: "state")
+        transaction (t)
+        {
+            const Link<State>? here = state
+            const Link<State>[] two = [state, state]
+        }
+        complete
+        {
+            found = copy (here)
+            all = copy (two)
+        }
+        print (t.isSuccessful (), found == null, all.length)
+        print (graph.get (all[1]).name)
+    }
+
+    /// In a block of its own, the link is gone when the context is replaced.
+    static void replace (Context<Graph> graph)
+    {
+        if (graph.getContent ().all.length == 0)
+        {
+            const Link<State> link = Main.add (&graph, name: "x")
+            print (graph.contains (link))
+        }
+        graph = Main.build ()
+    }
+
+    static void main ()
+    {
+        Context<Graph> graph = Main.build ()
+        const Link<State>? last = Main.findLast (graph)
+        if (last != null)
+        {
+            print (graph.get (last).name)
+        }
+        Main.keepOutside (&graph)
+        Main.inTransaction (&graph)
+        Context<Graph> other = Context<Graph> (Graph (all: [], first: null))
+        Main.replace (&other)
+        print (other.getContent ().all.length)
+        Machine machine = Machine (graph: Context<Graph> (Graph (all: [], first: null)),
+                                   spare: Main.build (), steps: 0)
+        machine.build ()
+        const Link<State>? first = machine.graph.getContent ().first
+        if (first != null)
+        {
+            print (Main.count (machine.graph, first), machine.steps)
+        }
+    }
+}

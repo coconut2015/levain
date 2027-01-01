@@ -1,13 +1,10 @@
-context_links_kept.lev:67:25: error: a link stays in its context, and this place can be there for longer; only variables in a block with '@context (...)' for it can have one
-context_links_kept.lev:70:27: error: a link stays in its context, and this place can be there for longer; only variables in a block with '@context (...)' for it can have one
+context_links_kept.lev:70:27: error: a link stays in its context, and this place can be there for longer; outside of '@context (...)', only variables for links or arrays of them can have one, if they are declared after the context
 context_links_kept.lev:83:47: error: this is a link of 'left' and only leads to objects there, so it cannot be in 'right'
 context_links_kept.lev:86:55: error: this is a link of 'left' and only leads to objects there, so it cannot be in 'right'
 context_links_kept.lev:94:47: error: this does not belong to 'nodes'; use 'copy' to put it there
-context_links_kept.lev:68:25: error: this is a link of 'nodes' and only leads to objects there, so it cannot be in another context
 context_links_kept.lev:84:47: error: this is a link of 'left' and only leads to objects there, so it cannot be in 'right'
-context_links_kept.lev:33:41: error: a link stays in its context, and this place can be there for longer; only variables in a block with '@context (...)' for it can have one
-context_links_kept.lev:55:21: error: a link stays in its context, and this place can be there for longer; only variables in a block with '@context (...)' for it can have one
-context_links_kept.lev:63:39: error: a link stays in its context, and this place can be there for longer; only variables in a block with '@context (...)' for it can have one
-context_links_kept.lev:69:26: error: a link stays in its context, and this place can be there for longer; only variables in a block with '@context (...)' for it can have one
+context_links_kept.lev:33:41: error: a link stays in its context, and this place can be there for longer; outside of '@context (...)', only variables for links or arrays of them can have one, if they are declared after the context
+context_links_kept.lev:55:21: error: a link stays in its context, and this place can be there for longer; outside of '@context (...)', only variables for links or arrays of them can have one, if they are declared after the context
+context_links_kept.lev:69:26: error: a link stays in its context, and this place can be there for longer; outside of '@context (...)', only variables for links or arrays of them can have one, if they are declared after the context
 context_links_kept.lev:85:49: error: this is a link of 'left' and only leads to objects there, so it cannot be in 'right'
 context_links_kept.lev:93:42: error: 'Node.setNext' keeps this in 'nodes', to which it does not belong; use 'copy' to put it there

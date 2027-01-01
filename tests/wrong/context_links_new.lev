@@ -1,0 +1,54 @@
+import system:Context
+import system:Link
+
+/// A context without a name is gone after its line, and a link of it could still be there.
+class Node
+{
+    const int64 points
+}
+
+class Shop
+{
+    Link<Node>[] all
+}
+
+class Main
+{
+    static Context<Shop> make ()
+    {
+        Context<Shop> shop = Context<Shop> (Shop ([]))
+        @context (shop)
+        {
+            const Link<Node> link = shop.add (Node (1))
+            shop.getMutableContent ().all.append (link)
+        }
+        return shop
+    }
+
+    static const Link<Node> getFirst (const Context<Shop> shop)
+    {
+        return shop.getContent ().all[0]
+    }
+
+    /// Only the first one has the link.
+    static const Link<Node> getLonger (const Context<Shop> shop, const Context<Shop> other)
+    {
+        print (Main.count (other))
+        return Main.getFirst (shop)
+    }
+
+    static const int64 count (const Context<Shop> shop)
+    {
+        return shop.getContent ().all.length
+    }
+
+    static void main ()
+    {
+        const Context<Shop> shop = Main.make ()
+        print (Main.getFirst (Main.make ()) == Main.getFirst (shop))
+        print (shop.contains (Main.getFirst (Main.make ())))
+        print (Main.count (Main.make ()))
+        print (shop.contains (Main.getLonger (shop: shop, other: Main.make ())))
+        print (shop.contains (Main.getLonger (shop: Main.make (), other: shop)))
+    }
+}

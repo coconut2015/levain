@@ -100,6 +100,8 @@ namespace levain
         bool isMarked = false;
         /** Whether this 'copy' goes out of the '@context' block that it is in. */
         bool isOutward = false;
+        /** Whether this 'copy' of links is for a variable outside of '@context', so only counts. */
+        bool isCounting = false;
 
         /** The array that gets this 'copy', if only the array knows in which context it is. */
         const Node* array = nullptr;

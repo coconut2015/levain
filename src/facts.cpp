@@ -744,8 +744,8 @@ namespace levain
                 {
                     countAll (first);
                 }
-                else if (isBuiltinCall (node, "copy") && node->array != nullptr &&
-                         holdsTexts (node->type))
+                else if (isBuiltinCall (node, "copy") &&
+                         (node->isCounting || (node->array != nullptr && holdsTexts (node->type))))
                 {
                     countInside (valueOf (first)); // a text can be in the context of the array
                 }

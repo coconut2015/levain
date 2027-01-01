@@ -1,0 +1,35 @@
+import system:Context
+import system:Link
+
+/// A variable outside of the block for a context can have its links, but not an array that is made there.
+class Node
+{
+    const int64 points
+}
+
+class Shop
+{
+    const String name
+}
+
+class Main
+{
+    static void memoryInside (Context<Shop> shop)
+    {
+        Link<Node>[] all = []
+        Link<Node>[][] rows = []
+        @context (shop)
+        {
+            const Link<Node> link = shop.add (Node (2))
+            all = [link]
+            rows.append ([link])
+        }
+        print (all.length, rows.length)
+    }
+
+    static void main ()
+    {
+        Context<Shop> shop = Context<Shop> (Shop ("x"))
+        Main.memoryInside (&shop)
+    }
+}

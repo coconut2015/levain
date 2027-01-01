@@ -41,6 +41,7 @@ class Main
             shop.getMutableContent ().best = ada
             shop.getMutable (ada).addPoints (10)
             shop.getMutable (ada).setPartner (bob)
+            print (Main.countPartners (shop, ada))
         }
         for (const Link<Customer> customer in shop.getContent ().sorted)
         {
@@ -48,6 +49,29 @@ class Main
         }
     }
     // [use end]
+
+    // [walk]
+    static const int64 countPartners (const Context<Shop> shop, const Link<Customer> start)
+    {
+        Link<Customer>[] seen = [start]
+        Link<Customer>? next = shop.get (start).partner
+        while (true)
+        {
+            const Link<Customer>? here = next
+            if (here == null)
+            {
+                break
+            }
+            if (seen.contains (here))
+            {
+                break
+            }
+            seen.append (here)
+            next = shop.get (here).partner
+        }
+        return seen.length - 1
+    }
+    // [walk end]
 
     // [function]
     static void connect (Context<Shop> shop, const Link<Customer> from, const Link<Customer> to)

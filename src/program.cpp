@@ -1792,6 +1792,45 @@ namespace levain
     }
 
     bool
+    isOnlyLinks (const Type* type)
+    {
+        while (type->is (TypeKind::Optional) || type->is (TypeKind::Slice))
+        {
+            type = type->element;
+        }
+        return type->is (TypeKind::Link);
+    }
+
+    namespace
+    {
+        /** The place of a context in a field, for which it has a symbol of its own, or nothing. */
+        const Node*
+        getPlaceOf (const Symbol* context)
+        {
+            const Node* node = context->node;
+            const bool isPlace =
+                node != nullptr && (node->kind == NodeKind::Member || node->kind == NodeKind::Call);
+            return isPlace && getRoot (node) != nullptr ? node : nullptr;
+        }
+    }
+
+    const Symbol*
+    getHolder (const Symbol* context)
+    {
+        const Node* place = getPlaceOf (context);
+        return place != nullptr ? getRoot (place)->symbol : context;
+    }
+
+    bool
+    isContextAt (const Symbol* context, const Node* place)
+    {
+        const Node* own = getPlaceOf (context);
+        return own != nullptr ? getRoot (own)->symbol == getRoot (place)->symbol &&
+                                    arePartsOfEachOther (own, place)
+                              : getRoot (place)->symbol == context;
+    }
+
+    bool
     isFixed (const Type* type)
     {
         return type->is (TypeKind::Slice) && type->length >= 0;

@@ -5603,6 +5603,10 @@ namespace levain
                     throw;
                 }
                 m_locals.push_back (addVariable (node, type, isMutable, regionOf (child)));
+                if (canHaveLinks (m_locals.back ()))
+                {
+                    countLinks (child);
+                }
                 if (!isMutable)
                 {
                     m_values[m_locals.back ()] = child;
@@ -5760,6 +5764,10 @@ namespace levain
                 {
                     return;
                 }
+                if (canHaveLinks (m_target))
+                {
+                    countLinks (value);
+                }
                 addDestination (value, Destination{m_target, nullptr, nullptr, m_targetArray});
                 requireUnused (target, value);
                 requireCopy (value, true);
@@ -5775,6 +5783,35 @@ namespace levain
                           "a variable that can change needs elements of its own; use 'copy'");
                 }
                 requireOutlives (value, target, type);
+            }
+
+            /** A copy of links for a place outside has an array of its own, and the same links. */
+            void
+            countLinks (Node* value)
+            {
+                value = valueOf (value);
+                if (value->kind == NodeKind::Conditional || value->kind == NodeKind::Array)
+                {
+                    Node* part = value->firstChild;
+                    part = value->kind == NodeKind::Array ? part : part->next; // the condition
+                    for (; part != nullptr; part = part->next)
+                    {
+                        countLinks (part);
+                    }
+                }
+                else if (value->kind == NodeKind::Call &&
+                         value->symbol->kind == SymbolKind::Builtin &&
+                         value->symbol->name == "array")
+                {
+                    countLinks (value->lastChild); // what each element is a copy of
+                }
+                else if (value->kind == NodeKind::Call &&
+                         value->symbol->kind == SymbolKind::Builtin &&
+                         value->symbol->name == "copy" && value->array == nullptr &&
+                         getHomeAt (value, value->context) == nullptr)
+                {
+                    value->isCounting = true;
+                }
             }
 
             /** Nothing is copied, and the old memory goes away as a whole. */
@@ -6102,7 +6139,8 @@ namespace levain
                     return;
                 }
                 const std::string message = describeLost (region, owner, name);
-                const bool isOpen = region == INSIDE_REGION && m_namedBlock != nullptr;
+                const bool isOpen =
+                    region == INSIDE_REGION && (m_namedBlock != nullptr || canHaveLinks (owner));
                 if (!message.empty () && !isOpen && !canLiveLonger (value))
                 {
                     fail (value, message == INSIDE ? describeInside (value) : message);
@@ -6165,7 +6203,8 @@ namespace levain
             {
                 return holdsLinks (value->type)
                            ? "a link stays in its context, and this place can be there for longer; "
-                             "only variables in a block with '@context (...)' for it can have one"
+                             "outside of '@context (...)', only variables for links or arrays of "
+                             "them can have one, if they are declared after the context"
                            : INSIDE;
             }
 
@@ -6531,6 +6570,8 @@ namespace levain
                 bool isNew = false;
                 std::set<const Symbol*> parameters;
                 std::set<const Symbol*> sources; // like Symbol::comesFrom
+                /** Whether some of its memory is in a context with a name, and not only links. */
+                bool isInNamed = false;
 
                 /** Whether some of it is in a context with a name. */
                 bool
@@ -6553,6 +6594,7 @@ namespace levain
                 {
                     sources.insert (other.sources.begin (), other.sources.end ());
                     region = std::max (region, other.region);
+                    isInNamed = isInNamed || other.isInNamed;
                 }
 
                 void
@@ -6572,6 +6614,18 @@ namespace levain
             originOf (const Node* node)
             {
                 Origin origin = findOrigin (node);
+                const Node* value = valueOf (node);
+                if (isLink (value->type))
+                {
+                    origin.isInNamed = false;
+                }
+                else if (value->kind == NodeKind::Name)
+                {
+                    // what a variable in '@context (shop)' gets later can be in 'shop'
+                    auto found = m_blocksOfVariables.find (value->symbol);
+                    origin.isInNamed = origin.isInNamed || (found != m_blocksOfVariables.end () &&
+                                                            found->second != nullptr);
+                }
                 // a link has no memory in the context of a variable or an array that it is in
                 if (isLink (valueOf (node)->type) && origin.region != INSIDE_REGION &&
                     !origin.sources.empty () &&
@@ -6601,6 +6655,7 @@ namespace levain
                 if (const Node* home = findHomeOfValue (node))
                 {
                     origin.sources.insert (symbolOf (home));
+                    origin.isInNamed = true;
                     return origin;
                 }
                 if (node->kind == NodeKind::Name && node->symbol->kind != SymbolKind::Constant)
@@ -6707,13 +6762,13 @@ namespace levain
             newAt (const Node* node, int depth) const
             {
                 const Symbol* home = getHomeAt (node, depth);
-                return home != nullptr ? Origin{STATIC_REGION, true, {}, {home}}
+                return home != nullptr ? Origin{STATIC_REGION, true, {}, {home}, true}
                                        : Origin{depth, true, {}, {}};
             }
 
             /**
              * The region of a value for a variable. In an '@context (shop)', the variables are gone
-             * before 'shop', so they can have parts of it.
+             * before 'shop', so they can have parts of it. Others can only have links.
              */
             int
             getRegion (const Origin& origin, const Symbol* owner) const
@@ -6728,12 +6783,33 @@ namespace levain
                     {
                         block = block->outer;
                     }
-                    if (isContextType (source->type) && block == nullptr)
+                    if (isContextType (source->type) && block == nullptr &&
+                        (origin.isInNamed || !canHaveLinks (owner, source)))
                     {
                         return INSIDE_REGION;
                     }
                 }
                 return origin.region;
+            }
+
+            /** Whether a variable of this function has links, and no memory of their context. */
+            static bool
+            canHaveLinks (const Symbol* owner)
+            {
+                return owner != nullptr && !owner->isParameter && !owner->isElement &&
+                       owner->maker == nullptr && owner->type != nullptr &&
+                       isOnlyLinks (owner->type);
+            }
+
+            /**
+             * Whether a variable outside of the block for a context can have links of it. Then it
+             * has to be declared after the context, so that it is gone first. Until then, the task
+             * checker lets nobody replace the context.
+             */
+            static bool
+            canHaveLinks (const Symbol* owner, const Symbol* context)
+            {
+                return canHaveLinks (owner) && getHolder (context)->order < owner->order;
             }
 
             /** What is in a new array, or in the result of a call of which nothing is known. */
@@ -6749,6 +6825,15 @@ namespace levain
                     if (node->array != nullptr && isContextType (node->array->type))
                     {
                         origin.sources.insert (symbolOf (node->array));
+                    }
+                    if (node->isCounting)
+                    {
+                        const Origin links = originOf (node->lastChild);
+                        origin.sources.insert (links.sources.begin (), links.sources.end ());
+                        if (links.region == INSIDE_REGION)
+                        {
+                            origin.region = INSIDE_REGION; // nobody knows for how long they stay
+                        }
                     }
                     return;
                 }
@@ -6861,6 +6946,10 @@ namespace levain
                 if (!holdsPointers (node->type))
                 {
                     return false;
+                }
+                if (isLink (node->type))
+                {
+                    return true; // only its context counts, which is known later
                 }
                 switch (node->kind)
                 {
@@ -7055,6 +7144,29 @@ namespace levain
                 {
                     requireContexts (call);
                 }
+                for (const auto& [variable, value] : m_first)
+                {
+                    if (variable->node->kind == NodeKind::For &&
+                        originOf (value).region == INSIDE_REGION)
+                    {
+                        report (value, describeInside (value)); // the loop keeps the array
+                    }
+                    addSourcesOfLinks (variable, value);
+                }
+            }
+
+            /** Says of which contexts a variable has links, for the task checker. */
+            void
+            addSourcesOfLinks (const Symbol* variable, const Node* value)
+            {
+                // the reference checker knows a 'const' name for an array, which only refers to it
+                const bool isName = m_values.count (variable) != 0 && !isPlain (variable->type) &&
+                                    getRoot (value) != nullptr && value->type == variable->type;
+                const bool isOfLoop = variable->node->kind == NodeKind::For;
+                if (isOfLoop || (canHaveLinks (variable) && !isName))
+                {
+                    addSources (variable, originOfVariable (variable));
+                }
             }
 
             /**
@@ -7064,6 +7176,10 @@ namespace levain
             void
             requireSameContext (const Node* copy)
             {
+                if (copy->isCounting)
+                {
+                    return;
+                }
                 const Node* target = copy->array;
                 const bool isHome = target != nullptr && isContextType (target->type);
                 const Symbol* home = isHome              ? symbolOf (target)
@@ -7704,6 +7820,10 @@ namespace levain
                             m_values[element] = values;
                         }
                         element->source = getRoot (values) != nullptr ? values : nullptr;
+                        if (getRoot (values) == nullptr && holdsLinks (type))
+                        {
+                            m_first[element] = values; // the loop keeps a new array with them
+                        }
                         if (isMutable)
                         {
                             m_locals.push_back (element);
@@ -7944,6 +8064,7 @@ namespace levain
             /** What a 'transaction' has set, by the 'Transaction' that says whether it did. */
             std::map<const Symbol*, std::set<Symbol*>> m_completed;
             std::map<const Symbol*, Symbol*> m_originals; // of copies that have to be released
+            std::map<const Symbol*, const Symbol*> m_completing; // what gets each kept value
             std::set<const Symbol*> m_handedOver;         // objects that somebody else releases now
             std::set<const Symbol*> m_setLater;         // of those without a value, which get one
             std::map<const Symbol*, int> m_laterRounds; // the loops around where one is declared
@@ -8416,6 +8537,13 @@ namespace levain
                 }
                 m_hasTarget = false;
                 m_isHandingOver = false;
+                if (isOnlyLinks (target->type))
+                {
+                    // they go on to a variable that can be there for longer than this place
+                    const Symbol* variable = m_completing.at (target->symbol);
+                    countLinks (value);
+                    m_stored.push_back (Stored{value, variable, variable->name});
+                }
                 if (isContext)
                 {
                     if (hasMemoryOutside (target->type))
@@ -8589,6 +8717,7 @@ namespace levain
                     checkLater (place);
                     place->symbol->depth = symbol->depth; // the value goes to its memory
                     place->symbol->region = symbol->depth;
+                    m_completing[place->symbol] = symbol;
                     addChild (node, place);
                     Node* value = makeNode (statement, NodeKind::Name, kept);
                     becomeVariable (value, place->symbol);
@@ -11684,7 +11813,7 @@ namespace levain
                                         "' can change what it refers to, and only "
                                         "one object may do that, so it cannot be copied");
                     }
-                    if (isLink (type))
+                    if (isOnlyLinks (type))
                     {
                         m_linkCopies.push_back (node);
                     }
@@ -11895,6 +12024,10 @@ namespace levain
                     throw;
                 }
                 m_hasTarget = false;
+                if (canHaveLinks (m_target))
+                {
+                    countLinks (value);
+                }
                 addDestination (value, Destination{m_target, nullptr, nullptr, m_targetArray});
                 requireNoAlias (value, element);
                 if (type == element)

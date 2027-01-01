@@ -1,6 +1,6 @@
 # `Context` and `Link`: memory that moves, and objects that link to each other
 
-**Status: decided. Steps 1 and 2 are built, and of step 3 the link itself.** What the user has decided is at the end. The details can still change in the steps. The examples use
+**Status: decided. Steps 1 and 2 are built, and of step 3 the link itself and links in variables.** What the user has decided is at the end. The details can still change in the steps. The examples use
 the syntax of [syntax.md](syntax.md), and names of the library that is still to come.
 
 ## The idea
@@ -298,9 +298,10 @@ context.
 
 1. **Done: `copy` in arguments and for arrays**, and the two facts of section 3. That helps without a `Context` too.
 2. **Done: `Context` with a content**, `@context (shop)`, handing over, and the checks for what is copied in and out. All rules in `CLAUDE.md` about contexts and broken objects are changed with it. It comes before `SharedContext`, which is made from it. It was built in this order: the content with the checks, the block with `getUsed ()` and the limit, returning and replacing, fields of objects, which have one owner then, and `complete`. An object with a context and a text next to it cannot go through `complete`, since the text is in the memory of the block.
-3. **`Link`**, with `add`, `get`, `getMutable` and `contains`, and `Link<T>?`, in three parts:
+3. **`Link`**, with `add`, `get`, `getMutable` and `contains`, and `Link<T>?`, in four parts:
    - **Done: the link itself.** A variable with a link is in an `@context (shop)` block for its context. A name for an object keeps others away from all objects of the context, but not from its content.
-   - Links in variables and arrays outside of such a block (section 4), and as a result for what is in a field, as in `this.shop`.
+   - **Done: links in variables and arrays** outside of such a block (section 4). A function cannot return an array of them.
+   - A link as a result for what is in a field, as in `this.shop`.
    - Two objects at a time, and loops over links that change what they lead to (section 4).
 4. **`SharedContext` and messages** with a `Context` in them, in steps 2 and 3 of [threads.md](threads.md).
 5. **What the prover knows** about links.

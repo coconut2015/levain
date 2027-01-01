@@ -3257,6 +3257,10 @@ namespace levain
                                                join (texts) + ", " + lineOf (node) + ")";
                                     });
                 }
+                if (name == "copy" && node->isCounting)
+                {
+                    return "lv::copyLinks (" + context (node->context) + ", " + value (first) + ")";
+                }
                 if (name == "copy")
                 {
                     // another function has made the array, and only the array knows where

@@ -1,0 +1,13 @@
+context_links_held.lev:27:9: error: 'Office.renew' can replace 'this', and 'link' can have links of it until its block ends; put what needs them into a block of its own
+context_links_held.lev:28:14: error: this replaces 'this.shop', and 'link' can have links of it until its block ends; put what needs them into a block of its own
+context_links_held.lev:44:14: error: this replaces 'this.first', and 'link' can have links of it until its block ends; put what needs them into a block of its own
+context_links_held.lev:45:29: error: 'Main.replace' can replace 'this.first', and 'link' can have links of it until its block ends; put what needs them into a block of its own
+context_links_held.lev:91:9: error: this replaces 'shop', and 'link' can have links of it until its block ends; put what needs them into a block of its own
+context_links_held.lev:92:23: error: 'Main.deeper' can replace 'shop', and 'link' can have links of it until its block ends; put what needs them into a block of its own
+context_links_held.lev:102:28: error: 'Main.replace' can replace 'shop', and 'all' can have links of it until its block ends; put what needs them into a block of its own
+context_links_held.lev:113:28: error: 'Main.replace' can replace 'shop', and 'link' can have links of it until its block ends; put what needs them into a block of its own
+context_links_held.lev:126:9: error: this replaces 'shop', and 'all' can have links of it until its block ends; put what needs them into a block of its own
+context_links_held.lev:134:39: error: this hands over 'shop', and 'link' can have links of it until its block ends; put what needs them into a block of its own
+context_links_held.lev:141:26: error: 'Changer.change' can replace 'shop', and 'link' can have links of it until its block ends; put what needs them into a block of its own
+context_links_held.lev:156:9: error: this replaces 'shop', and 'all' can have links of it until its block ends; put what needs them into a block of its own
+context_links_held.lev:164:9: error: this replaces 'office', and 'link' can have links of it until its block ends; put what needs them into a block of its own
