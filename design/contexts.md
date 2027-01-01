@@ -99,7 +99,7 @@ Where a value goes nowhere, as in an argument that is only read, the copy is in 
 - An `@context` without a name can be in it, for what is only needed for a short time. In a block for another context, nothing in `shop` can get new memory by such functions.
 - **While the block runs, `shop` can change, but nobody can replace, hand over or free it**, also no function that is called in it. **It cannot be lent to a task for changes either**, since both would take memory and count texts
   there without a lock. That holds for the callers of a function too, if the block is there. To lend it as `const` is fine, but the task cannot call a function that reads how much
-  memory it uses, such as `getUsed ()`, since the block changes that.
+  memory it uses, such as `getUsed ()`, since the block changes that. It does not matter whether the loan or the block was there first.
 
 If an exception leaves the block, `shop` stays as it is at that moment, as with any other object. Who wants all or nothing makes a new context and then replaces the old one:
 

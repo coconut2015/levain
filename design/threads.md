@@ -286,6 +286,8 @@ public class Statistics
   Without `const`, one task could replace a `SharedContext` while another one has its lock.
 - A field that refers to somebody else's object, such as `const Item& item`, is an error, since its owner can change it later. Only a singleton that is shareable itself can be referred to.
 - A `Closeable` cannot be `@shared`, since `close ()` changes it.
+- **A class or an interface from which others inherit can only be shared if it has `@shared`**, which then holds for all of them. Without it, nobody knows what a class that inherits from it adds. So the compiler only
+  finds out by itself about classes that nothing can inherit from.
 - **What a task keeps of it needs `copy`**, as for all that is read together. The counters of texts have no locks.
 - **It is a limit, as `never throws` is, and not needed.** The compiler knows for each class whether tasks can share it, and `levain facts` shows it. The annotation keeps it that way, so a
   change that breaks it is found in the class, and not where somebody starts a task.
