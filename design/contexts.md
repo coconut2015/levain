@@ -147,8 +147,8 @@ static void connect (Context<Nfa> nfa, const Link<State> from, const Link<State>
 
 `shop.remove (ada)` frees the object and all that it has. Links to it can still exist, and **using one is an error, and never somebody else's data**:
 
-- **Each object that is added gets a number that no other one in the program ever gets**, with 64 bits. It is in the table, and in the link, next to the place in the table. So one comparison finds both mistakes: an object that was
-  removed, and a link for another context. The address of the context would not be enough, since a new one can get the address of an old one. Each thread takes such numbers in blocks, so it needs no lock for them.
+- **Each object that is added gets a number that no other one in the program ever gets**, with 64 bits. It is in the table, and in the link, next to the place in the table. So two comparisons find both mistakes, an object that was
+  removed and a link for another context: first that the table has such a place, and then the number in it. The address of the context would not be enough, since a new one can get the address of an old one. Each thread takes such numbers in blocks, so it needs no lock for them.
 - No program can see the number. Two links are equal if place and number are. As the key in a map, a link is hashed by its place alone, which only depends on what was added to and removed from this context. A link has no order, so it cannot be sorted or be in a `TreeMap`.
 - **It is one contract**: `get`, `getMutable` and `remove` have `requires this.contains (link)`, and `add` ensures it for its result. So the prover can leave out the check where it can follow the links. All others
   stay, also in release builds.

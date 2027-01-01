@@ -205,7 +205,8 @@ says which one it is, so a program can change it later in one place, if the clas
   thrown away, and readers never notice. An old version is freed when its last reader is done.
 - `when` with a `PublishedContext` is only for writers.
 - **A `PublishedContext` needs a class that can be copied.** So it cannot have a `Closeable` or an object with one in it, and an old
-  version never has anything to close.
+  version never has anything to close. For now it cannot have a `Link` either, also not in an array or an object in it, since the links of a copy would still be for the old version
+  (decision 7 in `design/contexts.md`).
 
 ### No waiting with a lock
 
