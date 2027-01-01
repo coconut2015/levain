@@ -1,0 +1,1 @@
+context_links_renamed.lev:29:31: error: 'Office.getItem' does not tell in which context this is, so nothing with a text or an array can be put into it; do that in a function of the object

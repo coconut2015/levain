@@ -1857,8 +1857,7 @@ namespace levain
                     // one that can be null does not fit, but then it is clear what is wrong
                     type = type->is (TypeKind::Optional) ? type->element : type;
                     const Symbol* source = findClass (pattern, pattern->lexeme.text);
-                    if (source != nullptr &&
-                        source->name == std::string (SYSTEM_MODULE) + ":" + LINK_NAME)
+                    if (isLinkClass (source) && pattern->firstChild != nullptr)
                     {
                         bind (pattern->firstChild, type->element, declaration, bindings);
                     }
@@ -1975,7 +1974,7 @@ namespace levain
                                          : resolveTypeArgument (child, parameter, found));
                     parameter = parameter->next;
                 }
-                if (found->name == std::string (SYSTEM_MODULE) + ":" + LINK_NAME)
+                if (isLinkClass (found))
                 {
                     if (!types.front ()->is (TypeKind::Class))
                     {
@@ -9172,7 +9171,6 @@ namespace levain
                 }
             }
 
-            /** A context of an object in which the part that its function hands out can be. */
             /**
              * Whether an object that a link leads to can have a part of a type. Each link gets its
              * type where somebody writes it, such as at the variable for the result of 'add'.
@@ -9197,24 +9195,58 @@ namespace levain
                                     [&] (const Type* type) { return canHave (type, part, seen); });
             }
 
+            static bool
+            isLinkClass (const Symbol* symbol)
+            {
+                return symbol != nullptr &&
+                       symbol->name == std::string (SYSTEM_MODULE) + ":" + LINK_NAME;
+            }
+
+            /** Whether all in a written type is a class or a basic type, and no parameter. */
+            bool
+            namesAll (const Node* node) const
+            {
+                if (node->kind != NodeKind::TypeName)
+                {
+                    return false;
+                }
+                const Symbol* symbol =
+                    const_cast<TypeChecker*> (this)->findClass (node, node->lexeme.text);
+                if (symbol == nullptr)
+                {
+                    return m_program.getBasicType (node->lexeme.text) != nullptr;
+                }
+                const Node* parameter =
+                    symbol->isTemplate ? getTemplate (symbol->node)->firstChild : nullptr;
+                const Node* child = node->firstChild;
+                for (; child != nullptr && parameter != nullptr; child = child->next)
+                {
+                    if (!namesAll (child))
+                    {
+                        return false;
+                    }
+                    parameter = parameter->next;
+                }
+                return child == nullptr && parameter == nullptr;
+            }
+
             void
             findLinked (const Node* node) const
             {
-                if (node->kind == NodeKind::TypeName && node->lexeme.text == LINK_NAME &&
-                    node->firstChild != nullptr)
+                TypeChecker& checker = *const_cast<TypeChecker*> (this);
+                // an import can give it another name
+                if (node->kind == NodeKind::TypeName && node->firstChild != nullptr &&
+                    isLinkClass (checker.findClass (node, node->lexeme.text)))
                 {
-                    const Node* object = node->firstChild;
-                    const Symbol* found = object->kind == NodeKind::TypeName
-                                              ? const_cast<TypeChecker*> (this)->findClass (
-                                                    object, object->lexeme.text)
-                                              : nullptr;
-                    if (found != nullptr && !found->isTemplate && found->type != nullptr)
+                    const Type* object =
+                        namesAll (node->firstChild) ? checker.findType (node->firstChild) : nullptr;
+                    if (object != nullptr)
                     {
-                        m_linked.insert (found->type);
+                        m_linked.insert (object);
                     }
                     else
                     {
-                        m_isAnyLinked = true; // in a template, for example
+                        m_isAnyLinked = true; // in a template, whose types nobody knows here
                     }
                 }
                 if (node->declaredType != nullptr)
@@ -9231,6 +9263,7 @@ namespace levain
             mutable bool m_isAnyLinked = false;
             mutable bool m_isLinkedKnown = false;
 
+            /** A context of an object in which the part that its function hands out can be. */
             const Type*
             findInside (const Node* call) const
             {

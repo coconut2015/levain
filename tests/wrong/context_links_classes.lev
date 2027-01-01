@@ -31,6 +31,12 @@ class Registry
 
 class Main
 {
+    template <T>
+    static void bare (const Link link, const T value)
+    {
+        print (link == link)
+    }
+
     static void main ()
     {
         print ("x")
