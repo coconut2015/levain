@@ -27,6 +27,7 @@ So there are three ways to keep an object, and a program takes the first one tha
 ```
 class Shop
 {
+    String title
     HashMap<String, Link<Customer>> byName
     Link<Customer>[] sorted
 }
@@ -34,33 +35,64 @@ class Shop
 Context<Shop> shop = Context<Shop> (Shop ())
 ```
 
+(`Shop ()` needs constructors, which are decided and not built.)
+
 **The content is one object, and all that it has is in the memory of the context**: its maps and arrays, with their texts. So nobody has to tell a map to which context it
-belongs, and no map has a pointer to one. For a single map, the map is the content: `Context<HashMap<String, int64>>`.
+belongs. An array knows its context already today, and grows there. For a single map, the map is the content: `Context<HashMap<String, int64>>`.
 
 - The first content is made in the memory of the context, as for a `SharedContext` in [threads.md](threads.md).
 - `shop.getContent ()` reads it, and `shop.getMutableContent ()` changes it. Both give a part of `shop`, and not a copy.
-- `Context<Shop> (Shop (), limit: 64MB)` sets a limit, as for `@context`. Its memory does not count for the context in which the variable is.
+- `Context<Shop> (Shop (), limit: 64MB)` sets a limit, as for `@context`. As for the context of a task, its memory does not count for the limit of an `@context` around it.
 - `shop.getUsed ()` tells how many bytes it has.
 
-## 2. Changing it: `@context (shop)`
+## 2. What goes in and out: `promote`
+
+**`promote` copies to where the value goes.** That is so today, and stays the one rule. A part of a `Context` is one more place:
+
+| | Copies into |
+|---|---|
+| `outer = promote (text)` | the context of `outer`, however many blocks are in between |
+| `names.all.append (promote (text))` | the context of `names` |
+| `settings.title = promote (text)`, for a singleton | the global context |
+| `shop.getMutableContent ().title = promote (text)` | `shop`. New |
+| `outer = promote (shop.getContent ().title)` | the context of `outer`, also from a `Context`. New |
+
+`copy` always copies into the current context. Where both would do the same, `copy` is the one to write, as today.
+
+**Nothing crosses the border of a `Context` without one of them, in both directions.** Between blocks, only the way out needs it, since the outer one stays longer. A `Context` can go at any time, or to another task. So:
+
+- **Outside of its block, a text or an array of `shop` can be read in one statement**, such as `print (shop.getContent ().title)`. A variable, a field or a result that keeps it needs `promote` or `copy`. Otherwise the variable
+  would count a text that is gone, or that another task counts at the same moment. It is not enough that the variable is not used any more, since it stops counting only at the end of its block.
+- If a function returns a text or an array of its argument, the result belongs to the same context as the argument. The facts of today say which functions do that.
+- A text from outside is copied in, also if it will stay for long.
+- Two contexts are two places, also `shops[i]` and `shops[k]`, and `shop` before and after it has been replaced.
+
+**What has to be built for `promote`:**
+
+- **Arguments of calls**, as in `shop.getMutableContent ().setTitle (promote (text))`. Today only an assignment, a declaration, a `return` and `append` know where a value goes. In an argument, `promote` goes one block out. The place becomes
+  the context of the object in which the function keeps its argument. The compiler knows that object.
+- If a function can keep an argument in two objects of different contexts, there is no single place, and the call is an error.
+- **A parameter is not such a place.** In `static void rename (Shop content, const String title)`, nobody knows in which context `content` is. So the function uses `copy`, and its callers need the block of the next section.
+
+## 3. Making memory inside: `@context (shop)`
 
 ```
 @context (shop)
 {
-    shop.getMutableContent ().sorted.append (ada)
+    shop.getMutableContent ().byName.put (key: copy (name), value: ada)
 }
 ```
 
-**The block makes `shop` the current context**, so all new memory comes from there. This is the rule of today: an object can only get new memory in the context where it lives.
+**The block makes `shop` the current context.** It is for functions that make new memory themselves, such as `put`. They take it from the current context, and the object has to live there. That is the rule of today.
 
-- Without the block, it is an error of the compiler if something in `shop` could get new memory. The message says to write the block.
-- What needs no memory needs no block, such as changing a number.
-- A function can have the block itself. One without it says `keeps memory in shop`, and its callers need the block. The compiler finds that out, as today.
-- **What comes from outside is copied in**, with `copy (name)`. Otherwise, a text in `shop` would be freed with somebody else's context. A literal needs no copy.
-- **What goes out is copied too.** In the block `promote` does that, for the context around it. Outside of the block it is `copy`. Reading a text or passing it on copies nothing.
+- Without the block, such a call is an error of the compiler, whose message says to write the block.
+- **Changing a number, `append` for an array of numbers or links, and an assignment with `promote` need no block.**
+- Two facts take the place of `keeps memory in shop`: that a function keeps an argument there, for which a promoted argument is enough, and that it makes new memory for it, which needs the block. A virtual function counts as one that makes some.
+- A function that makes memory for parts of two contexts cannot be called, since only one is the current one.
+- It is also the cheap way: the result of a function is made inside at once. Without the block it is made outside and then copied.
 - At the end of the block, its variables are freed one by one, and `shop` stays.
-- An `@context` without a name can be in it, for what is only needed for a short time. There, `promote` copies into `shop`.
-- While the block runs, `shop` cannot be handed over or replaced.
+- An `@context` without a name can be in it, for what is only needed for a short time. In a block for another context, nothing in `shop` can get new memory by such functions.
+- **While the block runs, `shop` can change, but nobody can replace, hand over or free it**, also no function that is called in it.
 
 If an exception leaves the block, `shop` stays as it is at that moment, as with any other object. Who wants all or nothing makes a new context and then replaces the old one:
 
@@ -69,21 +101,24 @@ Context<Shop> next = Main.readShop (path)
 shop = next
 ```
 
-The second line copies nothing and cannot fail. In a `transaction`, `complete` does the same.
+The second line copies nothing and cannot fail. After an error in the middle of a change, the content or an object in it can be broken, as everywhere. So `getContent ()` and `get (link)` can hand out a broken object, which counts for `never errors`.
 
-## 3. Links
+## 4. Links
 
 ```
-const Link<Customer> ada = shop.add (Customer (name: "Ada"))
-shop.getMutable (ada).setCity ("Oslo")
-print (shop.get (ada).getName ())
+@context (shop)
+{
+    const Link<Customer> ada = shop.add (Customer (name: "Ada", points: 0))
+    shop.getMutableContent ().sorted.append (ada)
+    shop.getMutable (ada).addPoints (10)
+}
 ```
 
-- **`add` puts an object into the context**, and gives a link to it. A new object is made there, so nothing is copied. An existing one needs `copy`. `add` needs new memory, and therefore the block.
-- **`get (link)` and `getMutable (link)`** give the object itself.
+- **`add` puts an object into the context**, and gives a link to it. A new object is made there, so nothing is copied. An existing one needs `copy`. `add` makes new memory, and therefore needs the block.
+- **`get (link)` and `getMutable (link)`** give the object itself, and need no block.
 - **A link is a small value**, as `int64` is. It can be copied, compared with `==`, be the key in a map, and be in as many places as needed. It has 16 bytes, where a pointer has 8.
 - **Objects stay where they are**, also when others are added or removed. So finding one is a look into a table, and then a pointer.
-- An object in the context can have links to others, also in a circle. There is nothing to free one by one, so circles are no problem.
+- An object in the context can have links to others, also in a circle. Nothing counts links, so circles are no problem.
 - Objects of different classes can be in one context, and link to each other.
 
 A graph, such as an NFA for a regular expression:
@@ -98,10 +133,7 @@ class State
 static void connect (Context<Nfa> nfa, const Link<State> from, const Link<State> to)
     requires nfa.contains (from) and nfa.contains (to)
 {
-    @context (nfa)
-    {
-        nfa.getMutable (from).next.append (to)
-    }
+    nfa.getMutable (from).next.append (to)
 }
 ```
 
@@ -109,9 +141,10 @@ static void connect (Context<Nfa> nfa, const Link<State> from, const Link<State>
 
 `shop.remove (ada)` frees the object and all that it has. Links to it can still exist, and **using one is an error, and never somebody else's data**:
 
-- Each place in the table has a number, which changes when its object is removed. A link has the number from when it was made.
-- A link also knows its context. So one for another context is found in the same way.
-- **Both are one contract**: `get`, `getMutable` and `remove` have `requires this.contains (link)`, and `add` ensures it for its result. So the prover can leave out the check where it can follow the links. All others
+- **Each object that is added gets a number that no other one in the program ever gets**, with 64 bits. It is in the table, and in the link, next to the place in the table. So one comparison finds both mistakes: an object that was
+  removed, and a link for another context. The address of the context would not be enough, since a new one can get the address of an old one. Each thread takes such numbers in blocks, so it needs no lock for them.
+- No program can see the number, so what it does never depends on it.
+- **It is one contract**: `get`, `getMutable` and `remove` have `requires this.contains (link)`, and `add` ensures it for its result. So the prover can leave out the check where it can follow the links. All others
   stay, also in release builds.
 - `contains (link)` is how a program asks.
 
@@ -120,33 +153,37 @@ There is no link that keeps its object alive. That would be a second owner, and 
 ### Two at a time
 
 ```
-shop.getMutable (ada).transferTo (other: &shop.getMutable (bob), amount: 30)
+shop.getMutable (ada).giveTo (other: &shop.getMutable (bob), points: 30)
 ```
 
-Both are parts of `shop`. As for two elements of one array today, the program checks that they are not the same, if the prover does not know it.
-
-**The content and the objects with links are two separate parts.** So this works, although `shop` changes while its list is read:
+Two parts of one object cannot be used like that today, if one of them changes. Only two elements of an array can, where the program checks that they are not the same one. **Links get the same exception**, since the objects are as separate as elements:
 
 ```
 for (const Link<Customer> customer in shop.getContent ().sorted)
 {
-    shop.getMutable (customer).addInterest ()
+    shop.getMutable (customer).addPoints (1)
 }
 ```
 
-Going through the links of one object while another one changes does not, since it could be the same object. There, the links are copied first. They are only numbers, so that costs little.
+It holds only within these limits:
 
-## 4. Moving it
+- In a statement with `getMutable (link)`, `shop` can only be used for its content, and for objects with other links. That the links differ is proved, or checked when the program runs, also for a `get` next to a `getMutable`.
+- **The whole `shop` cannot be used there**: not as an argument, not in a lambda that is passed along, and not by a called function that reaches it through a singleton.
+- `add`, `remove`, `@context (shop)` and handing over are changes of all of it. So they cannot be in a loop over one of its arrays, or while a part of it is used.
+- Going through the links of one object while another one changes is an error, since it could be the same object. There, the links are copied first. They are only numbers, so that costs little.
 
-**A `Context` has one owner, and its name hands it over**, as for a `Closeable` in [syntax.md](syntax.md): with `return shop`, to a field, to an array, or to a task. The name is gone then. Nothing is copied, however large it is, and all
-links stay right.
+## 5. Moving it
 
-This needs one rule: **nobody outside can have a text or an array of `shop` when it goes.** Their counters have no locks, so two tasks would change the same counter. Section 2 takes care of that, since everything is
-copied in and out. What only reads, without keeping anything, is over before.
+**A `Context` has one owner, and its name hands it over**, as for a `Closeable` in [syntax.md](syntax.md): with `return shop`, or to a field. The name is gone then. Nothing is copied, however large it is, and all
+links stay right. So this is a second way out of an `@context` block, next to `promote`.
 
-A `Context` cannot be copied at first. The links in the copy would still belong to the first one, so `copy` would have to change each of them.
+- It is safe because of section 2: nobody outside has a text or an array of `shop` when it goes.
+- For the checks, handing it over or replacing it is a change of all of it.
+- Arrays have a pointer to their context. So that one stays at its address, and only the pointer to it goes to the new owner.
+- Arrays of contexts come with arrays of what is `Closeable`, which are not designed yet, see [rust.md](rust.md).
+- **It cannot be copied at first.** The links in the copy would have the numbers of the first one, so `copy` would have to change each of them.
 
-## 5. Several tasks
+## 6. Several tasks
 
 **There is one kind for one task, and one for several, and the type says which one it is:**
 
@@ -169,43 +206,45 @@ If one lock is too slow for many tasks, the data is divided: several `SharedCont
 
 | | How |
 |---|---|
-| One task after the other | The context is handed over, to the task or through a `MessageQueue<Context<Shop>>` |
-| Several that only read | It is lent to them as `const`, as any object is. Reading changes no counter |
-| Several that also change it | It goes into a `SharedContext` |
+| A task changes it, and others do not use it | It is lent with `&`, as any object is. The whole context can be lent for changes, and the task can make memory in it. A part of it cannot |
+| Several tasks only read it | It is lent as `const`. What a task keeps of it needs `copy`, as today |
+| It goes from one task to the next | Through a `MessageQueue<Context<Shop>>` |
+| Several tasks change it | It goes into a `SharedContext` |
 
 **What [threads.md](threads.md) says about memory becomes one thing.** There, what is in a `SharedContext` has a context of its own, and so has each message. Both are a `Context` then. So a `SharedContext` can take one over, without a copy:
 
 ```
-const SharedContext<Shop> shared = SharedContext<Shop> (shop)
+const SharedContext<Shop> shared = SharedContext.from (shop)
 ```
 
 ```
 lock (Context<Shop> shop in shared)
 {
-    shop.getMutable (ada).addInterest ()
+    shop.getMutable (ada).addPoints (10)
 }
 ```
 
-- A `lock` block is an `@context (shop)` too. So memory for the object is taken and freed only by the one who has the lock.
 - `lock (Shop content in shared)` is for the usual case, a content without links.
-- A reader gets a `const` one and puts nothing into it, as decided there.
+- **The block of a writer is an `@context` for what it has locked.** So `put` works in it, and memory is taken and freed only by the one who has the lock. What goes in or out follows section 2.
+- A reader has its own current context, gets a `const` object, and puts nothing into it. So a `promote` to there is an error.
 
 **That is also how memory gets to all tasks.** A context that is handed to a `SharedContext` in a singleton stays as long as the program, and every task can reach it. So nobody has to copy large data into the global
-context, and `promote` needs no second form for that.
+context.
 
-## 6. What the prover knows
+## 7. What the prover knows
 
+- `add` ensures that what was there before is still there, with the new one. Nothing says that a link was not there before.
 - A `Context` is a plain value for it, as an array is: the content, and a table of objects by their links.
 - After `getMutable (ada)` has changed one, the others are the same as before. That holds only for links that are not equal to `ada`.
 - **An invariant of a class cannot look through a link**, since the other object can change alone. What holds for several objects is in the contracts of functions that get the context.
 - At first it only follows links in simple cases. Everything else is checked when the program runs.
 
-## 7. What it costs
+## 8. What it costs
 
-- **A context is for many objects, or for large ones.** It takes at least some kilobytes, so nobody makes one for each customer.
-- Each use of a link is a look into the table and two comparisons, where the prover cannot leave them out.
+- **A context is for many objects, or for large ones.** As CookMem is set today, each takes at least 64 KB, so nobody makes one for each customer. Smaller pieces at the start are possible, and have to be measured.
+- Each use of a link is a look into the table and a comparison, where the prover cannot leave them out.
 - **Functions of `Shop` cannot follow its links**, since they only see the content. Such functions are `static` and get the `Context<Shop>`, as `connect` does.
-- A link to an object that was removed is found when it is used, and not when it is compiled. Lifetimes as in Rust would not find it either: programs use indexes for graphs there, which find even less, as an old index can give another object.
+- A link to an object that was removed is found when it is used, and not when it is compiled. Rust programs that use indexes for graphs have the same, or less: a plain index can give another object without an error. The crate `slotmap` checks as a `Link` does.
 
 ## What was left out
 
@@ -216,31 +255,34 @@ context, and `promote` needs no second form for that.
 
 ## Steps
 
-1. **`Context` with a content**, `@context (shop)`, handing over, and the checks for what is copied in and out. It comes before `SharedContext`, which is made from it.
-2. **`Link`**, with `add`, `get`, `getMutable`, `remove` and `contains`.
-3. **`SharedContext` and messages** with a `Context` in them, in steps 2 and 3 of [threads.md](threads.md).
-4. **What the prover knows** about links.
+1. **`promote` in arguments**, and the two facts of section 3. That helps without a `Context` too.
+2. **`Context` with a content**, `@context (shop)`, handing over, and the checks for what is copied in and out. All rules in `CLAUDE.md` about contexts and broken objects are changed with it. It comes before `SharedContext`, which is made from it.
+3. **`Link`**, with `add`, `get`, `getMutable`, `remove` and `contains`.
+4. **`SharedContext` and messages** with a `Context` in them, in steps 2 and 3 of [threads.md](threads.md).
+5. **What the prover knows** about links.
 
-A content with maps of lists also needs arrays in arrays that change in place. Step 1 works without that.
+A content with maps of lists also needs arrays in arrays that change in place. The steps work without that.
 
 The class `SharedContext` of the runtime, which is the global context, gets another name.
 
-Before step 1, it has to be measured how much memory a small context takes, and checked that a context of CookMem can be freed by another thread than the one that made it.
+Before step 2, it has to be measured how much memory a small context takes, and checked that a context of CookMem can be freed by a thread that did not make it.
 
 ## To decide
 
 1. **A context has one content**, and everything in it belongs to the context (section 1). The other way is to give a context to each container.
-2. **A wrong link is an error when it is used** (section 3), found by a number in each link, so a link has 16 bytes. With 8 bytes, a link for another context could be taken for a right one.
-3. **Removing one object is possible** (section 3). Without that, a link could only be wrong by its context. But a server that runs for months needs it.
-4. **`SharedContext` and messages are built from `Context`** (section 5), and `lock (Context<Shop> shop in shared)` gives the links too.
-5. **No type for memory that several tasks use without a lock for the data** (section 5). The global context stays the only one, and programs do not see it. The other way is a third type, where getting memory needs no `lock` block.
-6. **No copy of a whole context at first** (section 4). A `PublishedContext` copies what it has, so it cannot have links until then.
-7. **`Context` is built before `SharedContext`** (Steps).
+2. **`promote` copies to where the value goes, everywhere**, also in arguments of calls, and into and out of a `Context` (section 2). Nothing crosses its border without `promote` or `copy`. So some texts are copied that would stay long enough.
+3. **A wrong link is an error when it is used** (section 4), found by a number in each link, so a link has 16 bytes.
+4. **Removing one object is possible** (section 4). Without that, a link could only be wrong by its context. But a server that runs for months needs it.
+5. **`SharedContext` and messages are built from `Context`**, and `lock (Context<Shop> shop in shared)` gives the links too (section 6). The block of a writer makes its memory there.
+6. **No type for memory that several tasks use without a lock for the data** (section 6). The global context stays the only one, and programs do not see it.
+7. **No copy of a whole context at first** (section 5). A `PublishedContext` copies what it has, so it cannot have links until then.
+8. **`Context` is built before `SharedContext`** (Steps).
 
 **Decided already:** the names are `Context`, and `SharedContext` for the kind for several tasks, with `ReadWriteContext` and `PublishedContext` for many readers. `@context` without a name ends with its block, as today.
 
 ## Open
 
+- A field for a link that has no object yet: `Link<State>?`, or a link that is never right.
 - Whether a `Link<Square>` can be used as a `Link<Shape>`, if `Square` inherits from `Shape`.
 - Whether a `Closeable` can be in a context. All of them would have to be closed when it goes away, and the order is not clear.
 - Going through all objects of one class without a list of them.

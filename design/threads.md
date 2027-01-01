@@ -177,8 +177,8 @@ lock (Account account in shared)
   condition follows the rules of an invariant. Besides the object, it can only use what nobody changes while it waits,
   such as `amount` here. Otherwise it could become true and nobody would look.
 - **`const` makes it a reader**: `lock (const Account account in shared)`.
-- **Nothing gets out of the block** but by `copy`. The object cannot have other names outside.
-- What is in a `SharedContext` has a context of its own, which the lock protects too. In the block, `promote` puts something there. It is only made when something needs memory, so a single number in one stays small.
+- **Nothing gets out of the block** but by `promote` in the block of a writer, and by `copy` in that of a reader. The object cannot have other names outside.
+- What is in a `SharedContext` has a context of its own, which the lock protects too. The block of a writer makes its memory there, and `promote` copies in and out, as [contexts.md](contexts.md) says. It is only made when something needs memory, so a single number in one stays small.
 - **A reader puts nothing there**, since several of them can be in the block at once. For it, the object is read together:
   what it makes is in its own context, `promote` is an error, and what it keeps needs `copy`.
 - **The object owns all that it refers to.** A class with a field such as `const Item& item` cannot be in one, since `copy`
@@ -272,7 +272,11 @@ public class Statistics
 }
 ```
 
-- **Each field has to be one of these:** something that nobody can ever change, one of the types above, or an object of a class for which the same is true. Anything else is an error at that field.
+- **Each field has to be `const`**, also those that it inherits, and one of these: a value that nobody can ever change, one of the types above, or an object of a class for which the same is true. Anything else is an error at that field.
+  Without `const`, one task could replace a `SharedContext` while another one has its lock.
+- A field that refers to somebody else's object, such as `const Item& item`, is an error, since its owner can change it later. Only a singleton that is shareable itself can be referred to.
+- A `Closeable` cannot be `@shared`, since `close ()` changes it.
+- **What a task keeps of it needs `copy`**, as for all that is read together. The counters of texts have no locks.
 - **It is a limit, as `never throws` is, and not needed.** The compiler knows for each class whether tasks can share it, and `levain facts` shows it. The annotation keeps it that way, so a
   change that breaks it is found in the class, and not where somebody starts a task.
 - A class that inherits from such a class has to be `@shared` too, and so does one that implements a `@shared` interface. Otherwise an object could break what its type promises.
