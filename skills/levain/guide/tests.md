@@ -58,6 +58,7 @@ passed SafeTest.takesNothing
 example.lev: 3 of 3 tests passed
 ```
 
+- `levain test file.lev` runs those of a single file, which needs no `main` for that.
 - `check (a == b)` is an error if it is not true, and shows both values. It works in all code, not only in tests.
 - A test that ends with an exception or an error fails, unless it says so.
 - `proved` in place of `passed` means that it could only fail for want of memory.

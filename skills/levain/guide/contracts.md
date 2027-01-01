@@ -72,5 +72,7 @@ class Search
 
 - A condition cannot change anything, print, or throw.
 - `forall (int64 i = 1; i < n; ++i) c` and `exists (const T x in values) c` have the header of a `for`.
-- Only the functions of a class change the fields that its `invariant` reads.
+- Only the functions of a class change the fields that its `invariant` reads. It is checked for each new object, when such a function
+  ends, and when an exception leaves one.
+- For a loop that counts up from 0, `i >= 0` needs no `invariant`.
 - What locks, queues and an `Atomic` have cannot be in a contract, since others can change it.

@@ -82,6 +82,9 @@ enough
 - **`when c`** waits until `c` is true. Whoever changes the object wakes it, so there is nothing to signal.
 - **Look and change in the same block.** What one block has read can be old in the next one.
 - What leaves the block needs `copy`.
+- A queue can have any type, also `MessageQueue<int64>`. `send` waits while `max` messages are in it. `send`, `finish` and the `for` throw
+  nothing, but `receive ()` throws `QueueFinishedException`.
+- `add` and `set` of an `Atomic` return nothing. `getAndAdd` returns the number from before.
 - A `for` over a queue ends when it is finished and empty. `finish ()` belongs to who sends.
 - `wait` takes the first message of several queues, with a `case` for each, and `case within Duration.seconds (5)` for a time limit.
 - **`number.add (1)`** is one step. A `get ()` and then a `set (...)` are two, and loses changes.

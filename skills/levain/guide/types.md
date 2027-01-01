@@ -82,9 +82,121 @@ false 1
 
 - Of integers, `wrappingAdd`, `wrappingSub` and `wrappingMul` wrap around. `saturatingAdd` and the like stop at the limit.
 - Bit operations need parentheses next to others: `(a & b) == 0`.
-- Arrays have `append`, `appendAll`, `insert`, `removeLast`, `removeAt`, `removeSwap`, `removeRange`, `removeIf`, `truncate`, `clear`, `resize`, `fill`,
-  `swap`, `reverse`, `sort`, `indexOf`, `binarySearch`, `contains`, `slice`, `reserve`. What takes something out is a statement or a
-  whole value.
-- `values.slice (from: i, to: j)` reads a part without a copy.
 - Before a field or a variable that can change is compared with `null`, give it a `const` name.
 - `print` writes numbers, characters, texts and bools, but no arrays and objects.
+
+## Arrays and the bytes of a text
+
+```levain
+class Item
+{
+    const String name
+    int64 count
+
+    void take (const int64 number)
+    {
+        this.count -= number
+    }
+}
+
+class Stock
+{
+    Item[] items
+
+    void take (const int64 index, const int64 number)
+    {
+        this.items[index].take (number)
+    }
+}
+
+class Main
+{
+    /// 'text[i]' is a byte, a 'uint8', and 'i' counts bytes. ' ' is one too, where a byte is expected.
+    static const int64 countSpaces (const String text)
+    {
+        int64 count = 0
+        for (int64 i = 0; i < text.byteLength; ++i)
+        {
+            if (text[i] == ' ')
+            {
+                ++count
+            }
+        }
+        return count
+    }
+
+    /// For all characters, and not only those of ASCII.
+    static const int64 countAccents (const String text)
+    {
+        int64 count = 0
+        for (const char c in text.chars ())
+        {
+            if (c == 'é')
+            {
+                ++count
+            }
+        }
+        return count
+    }
+
+    static int64[] makeNumbers (const int64 length)
+        requires length >= 0
+    {
+        int64[] numbers = array (length, 0)
+        for (int64 i = 0; i < length; ++i)
+            invariant numbers.length == length
+        {
+            numbers[i] = i * i
+        }
+        return numbers
+    }
+
+    static void clearAll (int64[] numbers)
+    {
+        numbers.fill (0)
+    }
+
+    static void main ()
+    {
+        Stock stock = Stock ([Item (name: "pear", count: 5)])
+        stock.take (index: 0, number: 2)
+        print (stock.items[0].count)
+        print (Main.countSpaces ("a b c"), Main.countAccents ("été"))
+        int64[] numbers = copy (Main.makeNumbers (4))
+        print (numbers[3])
+        Main.clearAll (&numbers)
+        print (numbers[3], numbers.length)
+    }
+}
+```
+
+```output
+3
+2 2
+9
+0 4
+```
+
+- **An array has one name that can change it.** So `copy` is needed for a second one, also if it becomes a field: `Row (cells: copy (cells))`.
+- **What a function returns needs it too, if it has an array and will change**: `copy (Main.makeNumbers (4))`. It costs nothing if nobody else
+  has the array. A `const` name needs none.
+- A new object goes into an array without it: `items.append (Item (...))`. One with a name needs it: `items.append (copy (item))`.
+- `==` compares numbers, texts, characters, bools, enums and links, but no arrays and objects.
+
+| Function | |
+|---|---|
+| `array (count, value)` | A new array with `count` times the same |
+| `append (x)`, `appendAll (others)` | Adds at the end |
+| `insert (index: i, value: x)` | Adds in front of `i` |
+| `removeLast ()`, `removeAt (i)` | Takes one out, and returns it |
+| `removeSwap (i)` | The same, and the last one takes its place. It is fast. |
+| `removeRange (from: i, to: j)`, `truncate (length)`, `clear ()` | Takes out several. `j` is not included. |
+| `removeIf (test)` | Takes out all for which the lambda is true |
+| `resize (length: n, value: x)`, `fill (x)` | Makes it longer or shorter, or sets all |
+| `swap (i, j)`, `reverse ()`, `sort (less)` | Another order |
+| `contains (x)`, `indexOf (x)` | Whether, and where it is, or `null` |
+| `binarySearch (x, less: less)` | The same in a sorted array, and fast |
+| `slice (from: i, to: j)` | A part to read, without a copy |
+| `reserve (count)`, `capacity` | Room for so many, for speed |
+
+What removes and returns something is a statement or a whole value.

@@ -19,17 +19,28 @@ the compiler infers which exceptions there are, and proves contracts.
    same**, such as `missing-const`, also if the text gets better. What is not proved is there too, with what the prover
    knew. `levain guide` explains each name.
 
+4. **Examples and demonstration projects.** An agent learns a language from code more than from rules, and there is no Levain in what it was
+   trained with. It takes a while, so it goes on next to all other steps:
+   - **Small programs**, in `skills/levain/examples/`. Each shows how to do one thing well, such as a cache, a parser or a pool of workers, and is
+     short enough to read as a whole. An index says which one to read for what. They need no library, so they begin now.
+   - **Whole projects**, each a module with tests, and with the decisions that were made and why. They show how to divide a program, and what goes
+     into contracts. They come with the parts of the library that they need: a tool for the command line with files, a service with the
+     network, the search tool of step 8.
+   - **The tests run all of them**, so they are right, and the language cannot leave them behind.
+   - What an agent without a compiler still gets wrong says what the next example is for. That is measured: it gets only the directory of the skill, writes some
+     programs, and the compiler counts the mistakes.
+
 ## Together with the library
 
-4. **`levain test` skips what a change cannot reach.** The compiler has hashes of its modules, and `levain query impact` knows who
+5. **`levain test` skips what a change cannot reach.** The compiler has hashes of its modules, and `levain query impact` knows who
    calls what. A skipped test is reported as such, and `--all` runs each one. When in doubt, a test runs. A test that looks at a
    file or the clock is never skipped.
-5. **Tests with values that the compiler chooses.** A test function with parameters gets many of them, and its `requires` says which ones
+6. **Tests with values that the compiler chooses.** A test function with parameters gets many of them, and its `requires` says which ones
    are allowed. If it fails, the smallest values that still fail are shown, with a seed that repeats them. It is for what the
    prover could not prove.
-6. **A clock and files for tests.** A test gives the program a clock that it moves itself, and files that are only in
+7. **A clock and files for tests.** A test gives the program a clock that it moves itself, and files that are only in
    memory. That needs interfaces in `std` from the start, so it is decided with [library.md](library.md), steps 3 and 4.
-7. **A search tool like ripgrep**, as the demonstration in step 6 of [library.md](library.md). It is measured against ripgrep with the
+8. **A search tool like ripgrep**, as the demonstration in step 6 of [library.md](library.md). It is measured against ripgrep with the
    computer, the versions, the files and the commands next to each number.
 
 ## What stays as it is

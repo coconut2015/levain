@@ -92,6 +92,12 @@ class Main
 - Callers of a function that can be replaced only know what is written at it. Without
   `never throws` it can throw anything, and its calls are statements. So write that and its `ensures`.
 - `template <T>` is on a line of its own. The types come from the arguments, or are written as in `Box<int64> (1)`.
+- **An array of an interface or a base class has different objects**: `const Shape[] shapes = [Square (...), Strip (...)]`. `T` can be such
+  a type too. Only what is after the `:` of a class counts for that, and not `@implements`.
+- A function that returns an element of a `const T[]` returns `copy (values[i])`, or its index.
+- The contracts of the interface hold for the class, and are not repeated there.
+- A parameter for a lambda has the type `const bool (const T, const T)`: the result, and the parameters without names. The lambda writes
+  the types of its parameters.
 - A lambda is one expression. It can use the variables around it, but not change them.
 - A class that implements `Iterable<T>` of `system` can be in `for (const T value in object)`. It has
   `getReadIterator ()`, whose `Iterator<T>` has `hasNext ()` and `next ()`.

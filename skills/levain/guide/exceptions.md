@@ -93,6 +93,8 @@ a line is too short 1
 
 - A call that can throw is a statement, or the whole value after `=` or `return`.
 - Nobody declares exceptions. `levain query exceptions Reader.readAll` lists them, with the way of each.
+- The first field of each exception is its `message`. With fields of its own, all are named: `WrongLineException (message: "...", number: 3)`.
+- A `try` that only catches exceptions can change what is outside of it.
 - `throw` takes a new object, or the one of the `catch` around it.
 - **A `Releasable` is released at the end of its block** on every way out. Nobody calls `release ()` for that.
 - A block that catches errors changes nothing from outside of it, since an error can stop it halfway.

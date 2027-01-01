@@ -45,11 +45,18 @@ class Main
         Counter counter = Counter.start ("visits")
         for (int64 i = 0; i < 4; ++i)
         {
-            if (i % 2 == 0)
+            if (i == 0)
             {
                 continue
             }
-            counter.add (i)
+            else if (i == 2)
+            {
+                print ("two")
+            }
+            else
+            {
+                counter.add (i)
+            }
         }
         int64 total = counter.value
         Main.addFee (&total)
@@ -75,6 +82,7 @@ class Main
 ```
 
 ```output
+two
 visits 9 false
 3
 4
@@ -85,5 +93,12 @@ nine
 - A result that is a number, a `bool` or a text is `const` too. An object that the caller can change is not.
 - An assignment and `++i` are statements without a value. They cannot be in a condition.
 - `switch` goes on with the next `case` without `break`. It works for integers, characters and enums.
+- `return` without a value ends a `void` function.
+- Names are needed for the arguments whose type another parameter has too. Naming all of them is fine.
+- A constant of the same class is written without the class, and one of another class with it: `Counter.MAX`.
+- These words cannot be names: `and`, `as`, `break`, `case`, `catch`, `class`, `complete`, `const`, `continue`, `default`, `else`, `ensures`, `enum`,
+  `exists`, `finally`, `for`, `forall`, `if`, `import`, `in`, `interface`, `invariant`, `never`, `not`, `only`, `or`, `override`, `public`, `requires`,
+  `return`, `static`, `switch`, `synchronized`, `template`, `this`, `throw`, `throws`, `transaction`, `try`, `virtual`, `while`, and the types.
+- There is no longest line. A blank line can be anywhere between statements and functions.
 - `a ? b : c` exists for single values, but not one in another.
 - A program starts with one `static void main ()`. `levain run file.lev` runs a single file.
