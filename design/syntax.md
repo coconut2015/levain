@@ -1750,34 +1750,32 @@ public class Calculator
 `int64.wrappingAdd`. `memory_used ()` becomes `Memory.used ()`.
 
 Annotations of the language are lower case: `@context (limit: 64MB)`, `@test`, `@singleton`, `@shared`, `@noAlloc`,
-`@unsafe ("reason")`. `@unproven`, which exists now, goes away with it.
+`@unsafe ("reason")`, `@native`. `@unproven`, which exists now, goes away with it.
 
 ### The module `system`
 
 **Decided: there is a module `system`**, and `print` and `String` are in it. So they have one clear home, and
-`levain query` shows them like all other code. Files, the clock and whatever else a program gets from its
-computer follow with the standard library.
+`levain query` shows them like all other code. It has only what the language itself needs, such as arrays, `Iterator`, `Context` and `Math`.
 
 **Decided: `String` and `print` need no `import`**, as with `java.lang`. Each text in quotes is a `String`, so the
 compiler has to know it anyway. Everything else in `system` is imported like the classes of any other module.
 
-**Decided: `system` is the only name for what comes with Levain**, and no other module can have it. So an import shows who
-made something:
+**Decided: what most programs use is in a second module, `std`**: `HashMap` and the like, files, the network and more. It comes with the compiler for now, and will change without it one day ([library.md](library.md)).
+No other module can have one of these two names. So an import shows who made something:
 
 ```
 import system:Iterator
-import system:collections/HashMap
-import system:files/File
+import std:collections/HashMap
+import std:files/Files
 import bank:transfer/Limits
 ```
 
-- What comes later gets a directory in `system`, such as `collections` and `files`, and not a module of its own.
 - A program does not name `system` in its module file. It is built into the compiler, so both always have the same
-  version. Only the files that a program needs are compiled.
+  version. It does not name `std` either, until that has versions of its own. Only the files that a program needs are compiled.
 - Its source is in `library/system/src/`, as in any module, but without a module file, since it is built into the compiler.
   It follows the same rules as all other modules. The one exception is `characterAt`, a function of `String` that only
   `system:Characters` can call. `text.chars ()` is built on it.
-- Only what nearly every program could need belongs there. A driver for a database or a GUI is a module like all others,
+- Encryption, SSH and the like are modules of their own. A driver for a database or a GUI is a module like all others,
   also if it is made by the same people.
 
 Proposed, and not decided:
@@ -1804,10 +1802,9 @@ has its own tables, so its parser has to show it again before any program is cha
   `protected`, and how a widget refers to its parent, which is a case for the links in [contexts.md](contexts.md)
 - How a template asks for an interface, such as a `T` that is `Comparable`
 - Graphs, and objects that others also refer to. [contexts.md](contexts.md) has links for them
-- Maps, sets, files and the rest of a standard library
-- `int128` and `uint128`. **Decided:** they come later, as code of the standard library and not as types of the
-  compiler. Since operators cannot be defined for classes, they are used as functions there, such as
-  `int128.add (a, b)`, unless the compiler makes an exception for them.
+- Maps, sets, files and the rest of a standard library. [library.md](library.md) has the design.
+- `int128` and `uint128`. **Decided:** they come later, as types of the compiler, with the same operators and rules as `int64`. They are
+  numbers, of a fixed size and without memory of their own.
 - `Decimal`, `BigInteger` and `BigDecimal`. **Decided:** they also come later, as code of the standard library, in
   this order.
   - `Decimal` has a fixed size: an `int128` and the number of decimal places, so about 38 digits. It allocates nothing
@@ -1815,8 +1812,7 @@ has its own tables, so its parser has to show it again before any program is cha
   - `BigInteger` is a whole number of any size, with its digits in an array.
   - `BigDecimal` has any number of digits: a `BigInteger` and the number of decimal places.
   - Rounding is always written, as in `Decimal.divide (a, b, places: 2, rounding: HalfEven)`.
-  - Formulas with money are the best reason to allow operators for number types of the standard library. That is
-    still open, as for `int128`.
+  - **Decided: they have no operators**, and neither has any other class, such as a matrix. They are classes, and each step is a function with a name.
 - Threads, and with them singletons that change and are used by several threads. They are decided, in
   [threads.md](threads.md), and not built.
 - **Decided: all threads can use the global context at once**, for a singleton and for an array that grows in one. It is the
