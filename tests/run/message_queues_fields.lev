@@ -1,0 +1,28 @@
+import system:Context
+import system:MessageQueue
+
+// a field is the first place with this type, and what it hands over is declared after it
+class Main
+{
+    static void main ()
+    {
+        const Hub hub = Hub (MessageQueue<Context<Shop>> (max: 2))
+        const Context<Shop> shop = Context<Shop> (Shop ("corner"))
+        hub.shops.send (shop)
+        for (const Context<Shop> found in hub.shops)
+        {
+            print (found.getContent ().name)
+            hub.shops.finish ()
+        }
+    }
+}
+
+class Hub
+{
+    const MessageQueue<Context<Shop>> shops
+}
+
+class Shop
+{
+    const String name
+}

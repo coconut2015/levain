@@ -1,0 +1,25 @@
+import system:Context
+import system:MessageQueue
+
+class Hub
+{
+    const MessageQueue<Holder> holders
+    const MessageQueue<Context<int64>> numbers
+}
+
+class Box
+{
+    const int64 count
+}
+
+class Holder
+{
+    const Context<Box> box
+}
+
+class Main
+{
+    static void main ()
+    {
+    }
+}

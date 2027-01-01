@@ -1,0 +1,17 @@
+import system:Context
+import system:MessageQueue
+
+template <T>
+class Hub
+{
+    const MessageQueue<Context<T>> holders
+}
+
+class Main
+{
+    static void main ()
+    {
+        const Hub<int64> hub = Hub<int64> (MessageQueue<Context<int64>> (max: 2))
+        hub.holders.finish ()
+    }
+}

@@ -134,6 +134,14 @@ namespace levain
                         return;
                     }
                     m_stage = stage;
+                    if (stage == MEMBERS)
+                    {
+                        m_fieldsAreKnown = true;
+                        for (const auto& message : m_messages)
+                        {
+                            attempt ([&] { requireMessage (message.first, message.second); });
+                        }
+                    }
                 }
                 m_classesAreKnown = true;
                 for (std::size_t i = 0; i < m_program.functions.size (); ++i)
@@ -2058,7 +2066,14 @@ namespace levain
                 }
                 if (found->name == std::string (SYSTEM_MODULE) + ":" + MESSAGE_QUEUE_NAME)
                 {
-                    requireMessage (node, types.front ());
+                    if (m_fieldsAreKnown)
+                    {
+                        requireMessage (node, types.front ());
+                    }
+                    else
+                    {
+                        m_messages.emplace_back (node, types.front ());
+                    }
                 }
                 return instantiate (found, types, node)->type;
             }
@@ -2075,6 +2090,10 @@ namespace levain
                            : nullptr;
             }
 
+            bool m_fieldsAreKnown = false; // of all classes that are no instances of templates
+            // what the queues in fields hand over, which is only checked when that is so
+            std::vector<std::pair<const Node*, const Type*>> m_messages;
+
             /** Checks that a queue can hand something over, which has to be all in its message. */
             void
             requireMessage (const Node* node, const Type* type)
@@ -2082,7 +2101,7 @@ namespace levain
                 if (isContextType (type))
                 {
                     // it is handed over as it is, and nobody may have made one before this
-                    requireInContext (node, type->symbol->fields.front ()->type);
+                    requireInContext (node, type->symbol->instance->types.front ());
                     return;
                 }
                 if (canBeOpen (type) || holdsOpen (type) || isReleasable (type) ||
@@ -9527,14 +9546,14 @@ namespace levain
             static bool
             isSameObject (const Node* left, const Node* right)
             {
-                if (left->kind != right->kind || left->symbol == nullptr ||
-                    left->symbol != right->symbol)
+                if (left->kind == NodeKind::Member && right->kind == NodeKind::Member)
                 {
-                    return false;
+                    const Symbol* field = getField (left);
+                    return field != nullptr && field == getField (right) &&
+                           isSameObject (left->firstChild, right->firstChild);
                 }
-                return left->kind == NodeKind::Name ||
-                       (left->kind == NodeKind::Member &&
-                        isSameObject (left->firstChild, right->firstChild));
+                return left->kind == NodeKind::Name && right->kind == NodeKind::Name &&
+                       left->symbol != nullptr && left->symbol == right->symbol;
             }
 
             /** One of the objects that a 'lock' takes. */
