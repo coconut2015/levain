@@ -3147,6 +3147,9 @@ namespace lv
         static inline Waiter* s_first = nullptr;            // the tasks, and not 'main'
         static inline Waiter* s_last = nullptr;
 
+        typedef std::vector<std::pair<std::size_t, std::size_t>> Path;
+
+        static Path findPath (const Waiter& waiter);
         static void writeErrors (const Waiter& waiter);
         [[noreturn]] static void fail ();
     };
@@ -3164,6 +3167,7 @@ namespace lv
         std::unique_ptr<AnyMessage> message; // from a queue, until the next line takes it
         Place line = 0;                      // the last one of the program that could wait
         Place start = 0;                     // where the task was started
+        const AnyTask* task = nullptr;       // whose thread it is, and none for 'main'
 
         static Waiter*&
         current ()
@@ -3452,6 +3456,7 @@ namespace lv
             if (isStarted)
             {
                 pthread_attr_setstacksize (&options, STACK);
+                m_waiter.task = this;
                 m_waiter.start = line;
                 m_waiter.line = line;
                 Awake::addWaiter (m_waiter);
@@ -4209,6 +4214,27 @@ namespace lv
         stopping () = {count.fetch_add (1, std::memory_order_relaxed) + 1, outside};
     }
 
+    /** Which task it is, from 'main' on: for each one the depth of its block, and its number there.
+     */
+    inline Awake::Path
+    Awake::findPath (const Waiter& waiter)
+    {
+        Path path;
+        for (const AnyTask* task = waiter.task; task != nullptr;)
+        {
+            const Tasks& block = task->getBlock ();
+            std::size_t depth = 0;
+            for (const Tasks* outer = block.m_outer; outer != nullptr; outer = outer->m_outer)
+            {
+                ++depth;
+            }
+            path.emplace_back (depth, task->number);
+            task = block.m_waiter.task;
+        }
+        std::reverse (path.begin (), path.end ());
+        return path;
+    }
+
     /** The errors of all tasks in the blocks of a thread that waits. */
     inline void
     Awake::writeErrors (const Waiter& waiter)
@@ -4247,7 +4273,7 @@ namespace lv
         {
             return std::make_tuple (std::string (waiter->start.getFile ()), waiter->start.line,
                                     std::string (waiter->line.getFile ()), waiter->line.line,
-                                    std::string (waiter->m_what));
+                                    std::string (waiter->m_what), findPath (*waiter));
         };
         std::sort (waiters.begin (), waiters.end (), [&] (const Waiter* left, const Waiter* right)
                    { return getOrder (left) < getOrder (right); });
