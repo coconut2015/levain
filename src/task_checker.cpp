@@ -114,11 +114,7 @@ namespace levain
                      child = child->next)
                 {
                     const Node* value = valueOf (child);
-                    const bool isCopy =
-                        value->kind == NodeKind::Call &&
-                        value->symbol->kind == SymbolKind::Builtin &&
-                        (value->symbol->name == "copy" || value->symbol->name == "concat");
-                    if (value != replaced && !isCopy && holdsPointers (value->type) &&
+                    if (value != replaced && holdsPointers (value->type) &&
                         uses (value, replaced->symbol))
                     {
                         report (value, what + "and this could be a part of it; use 'copy'");
@@ -126,11 +122,18 @@ namespace levain
                 }
             }
 
-            /** Whether an expression uses a variable, also through another name for a part of it.
+            /**
+             * Whether a value can have a part of a variable, also through another name for a part of
+             * it. A copy has none.
              */
             static bool
             uses (const Node* node, const Symbol* variable)
             {
+                if (node->kind == NodeKind::Call && node->symbol->kind == SymbolKind::Builtin &&
+                    (node->symbol->name == "copy" || node->symbol->name == "concat"))
+                {
+                    return false;
+                }
                 if (node->kind == NodeKind::Name && node->symbol != nullptr &&
                     (node->symbol == variable ||
                      (node->symbol->source != nullptr && uses (node->symbol->source, variable))))

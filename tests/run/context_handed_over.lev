@@ -47,6 +47,17 @@ class Main
         shop = next
     }
 
+    static const String pick (const String text)
+    {
+        return text
+    }
+
+    static void renewAndPrint (Context<Shop> shop, const String title)
+    {
+        shop = Main.make (name: "the last one", isLong: false)
+        print (title, shop.getContent ().title)
+    }
+
     static void main ()
     {
         const String outside = String.concat ("out", "side")
@@ -64,5 +75,8 @@ class Main
         }
         shop.getMutableContent ().names.append (copy (outside))
         print (shop.getContent ().title, shop.getContent ().names.length)
+        // the function replaces it, and still has a copy of the old title
+        Main.renewAndPrint (shop: &shop, title: copy (shop.getContent ().title))
+        Main.renewAndPrint (shop: &shop, title: Main.pick (copy (shop.getContent ().title)))
     }
 }
