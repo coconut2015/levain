@@ -1,5 +1,5 @@
-import system:Closeable
 import system:Error
+import system:Releasable
 
 public class Shape
 {
@@ -46,16 +46,16 @@ class Stack
     }
 }
 
-class Pool : Closeable
+class Pool : Releasable
 {
     int64 open
 
-    const bool isClosed () const
+    const bool isReleased () const
     {
         return this.open == 0
     }
 
-    void close ()
+    void release ()
     {
         try
         {
@@ -125,7 +125,7 @@ class Main
         try
         {
             const Pool pool = Pool (open: n)
-            print (pool.isClosed (), 10 / (n - 1))
+            print (pool.isReleased (), 10 / (n - 1))
         }
         catch (const Error error)
         {

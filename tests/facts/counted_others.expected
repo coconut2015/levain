@@ -9,12 +9,12 @@ Shape.label
     depends on more than its arguments
     may run forever
     can stop with an error: 'Shape.label' can be replaced, and does not say 'never errors'
-Door.isClosed
-    is also called through system:Closeable.isClosed
+Door.isReleased
+    is also called through system:Releasable.isReleased
     changes nothing
     is known in its module to be: return this.closed
-Door.close
-    is also called through system:Closeable.close
+Door.release
+    is also called through system:Releasable.release
     changes this.closed
 Main.made
     changes nothing
@@ -70,21 +70,21 @@ Main.main
     depends on more than its arguments
     may run forever
     can stop with an error: line 64, not proved: there is such an element
-system:Closeable.isClosed
+system:Releasable.isReleased
     has no body, so each class with this interface has to have it
     changes nothing
     allocates memory
     depends on more than its arguments
     may run forever
-    can stop with an error: 'system:Closeable.isClosed' can be replaced, and does not say 'never errors'
-system:Closeable.close
+    can stop with an error: 'system:Releasable.isReleased' can be replaced, and does not say 'never errors'
+system:Releasable.release
     has no body, so each class with this interface has to have it
     changes this
     allocates memory
     prints
     depends on more than its arguments
     may run forever
-    can stop with an error: 'system:Closeable.close' can be replaced, and does not say 'never errors'
+    can stop with an error: 'system:Releasable.release' can be replaced, and does not say 'never errors'
 Main.search.lambda1
     changes nothing
     is known to be: (const Name a, const Name b) => a.text != text and b.text == text

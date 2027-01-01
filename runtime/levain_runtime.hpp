@@ -733,32 +733,32 @@ namespace lv
         Context* m_outer;
     };
 
-    /** A singleton that is closed when the program ends. */
-    struct Closer
+    /** A singleton that is released when the program ends. */
+    struct Releaser
     {
-        void (*close) (void*) = nullptr;
+        void (*release) (void*) = nullptr;
         void* singleton = nullptr;
-        Closer* next = nullptr; // the one that was finished before it
+        Releaser* next = nullptr; // the one that was finished before it
     };
 
-    /** The singletons to close, with the last one first. */
-    class Closers
+    /** The singletons to release, with the last one first. */
+    class Releasers
     {
     public:
         static void
-        add (Closer& closer)
+        add (Releaser& releaser)
         {
             std::lock_guard<std::mutex> lock (s_mutex);
-            closer.next = s_first;
-            s_first = &closer;
+            releaser.next = s_first;
+            s_first = &releaser;
         }
 
-        /** Closes all of them. Gives the exit code for the last one that fails, or 0. */
-        template <class Expected> static int closeAll ();
+        /** Releases all of them. Gives the exit code for the last one that fails, or 0. */
+        template <class Expected> static int releaseAll ();
 
     private:
         static inline std::mutex s_mutex;
-        static inline Closer* s_first = nullptr;
+        static inline Releaser* s_first = nullptr;
     };
 
     /**
@@ -785,25 +785,25 @@ namespace lv
             return object != nullptr ? *object : makeOnce (make);
         }
 
-        /** The same for one that is closed when the program ends. */
+        /** The same for one that is released when the program ends. */
         template <class Make>
         T&
-        get (Make make, void (*close) (T&))
+        get (Make make, void (*release) (T&))
         {
             T* object = m_object.load (std::memory_order_acquire);
-            return object != nullptr ? *object : makeOnce (make, close);
+            return object != nullptr ? *object : makeOnce (make, release);
         }
 
     private:
         std::atomic<T*> m_object{nullptr};
         void (*m_close) (T&) = nullptr;
-        Closer m_closer;
+        Releaser m_releaser;
         std::mutex m_mutex; // one thread makes it, and the others wait
         alignas (T) unsigned char m_memory[sizeof (T)] = {};
 
         template <class Make>
         T&
-        makeOnce (Make make, void (*close) (T&) = nullptr)
+        makeOnce (Make make, void (*release) (T&) = nullptr)
         {
             std::lock_guard<std::mutex> lock (m_mutex);
             T* object = m_object.load (std::memory_order_relaxed);
@@ -811,16 +811,16 @@ namespace lv
             {
                 GlobalScope scope;
                 object = new (m_memory) T (make ());
-                if (close != nullptr)
+                if (release != nullptr)
                 {
-                    m_close = close;
-                    m_closer.singleton = this;
-                    m_closer.close = [] (void* singleton)
+                    m_close = release;
+                    m_releaser.singleton = this;
+                    m_releaser.release = [] (void* singleton)
                     {
                         Singleton* self = static_cast<Singleton*> (singleton);
                         self->m_close (*self->m_object.load (std::memory_order_acquire));
                     };
-                    Closers::add (m_closer);
+                    Releasers::add (m_releaser);
                 }
                 m_object.store (object, std::memory_order_release);
             }
@@ -913,17 +913,17 @@ namespace lv
             m_isSet = true;
         }
 
-        /** From now on, whoever has this place closes the object. */
+        /** From now on, whoever has this place releases the object. */
         void
         own ()
         {
-            m_mustClose = true;
+            m_mustRelease = true;
         }
 
         bool
-        mustClose () const
+        mustRelease () const
         {
-            return m_mustClose;
+            return m_mustRelease;
         }
 
         union
@@ -933,7 +933,7 @@ namespace lv
 
     private:
         bool m_isSet = false;
-        bool m_mustClose = false;
+        bool m_mustRelease = false;
     };
 
     /** What stands in front of each text and array in memory. */
@@ -2675,7 +2675,7 @@ namespace lv
             }
         }
 
-        /** The object that it closes has another owner now. */
+        /** The object that it releases has another owner now. */
         void
         dismiss ()
         {
@@ -2710,7 +2710,7 @@ namespace lv
         Waiter& operator= (const Waiter&) = delete;
 
         Tasks* block = nullptr; // the innermost one of this thread
-        int protection = 0;     // how many 'finally' and 'close ()' are around this
+        int protection = 0;     // how many 'finally' and 'release ()' are around this
 
         static Waiter*&
         current ()
@@ -2786,7 +2786,7 @@ namespace lv
         std::atomic<bool> m_isAsked{false};
     };
 
-    /** In a 'finally' or a 'close ()', a wait ends as if nobody had asked for a stop. */
+    /** In a 'finally' or a 'release ()', a wait ends as if nobody had asked for a stop. */
     class Protected
     {
     public:
@@ -3279,7 +3279,7 @@ namespace lv
                 {
                     ask ();
                 }
-                startOuterStop (); // what is closed after this is a part of it
+                startOuterStop (); // what is released after this is a part of it
             }
             for (const auto& task : m_tasks)
             {
@@ -3339,7 +3339,7 @@ namespace lv
 
         Waiter& m_waiter; // of the thread that runs the block
         Tasks* m_outer;   // the next one around this in the same thread
-        int m_protection; // how many 'finally' and 'close ()' are around it
+        int m_protection; // how many 'finally' and 'release ()' are around it
         const Stopping m_before;
         const Reports m_reports; // who gets to know of an error that leaves it
         std::atomic<std::size_t> m_running{0};
@@ -3581,7 +3581,7 @@ namespace lv
         return true;
     }
 
-    /** While an object is closed: whatever an error has left there, it can be whole again. */
+    /** While an object is released: whatever an error has left there, it can be whole again. */
     template <class Object, class Check>
     void
     mend (Object& object, Check check)
@@ -3592,7 +3592,7 @@ namespace lv
         }
     }
 
-    /** For results that nobody has to close when the caller does not get them. */
+    /** For results that nobody has to release when the caller does not get them. */
     struct LoseNothing
     {
         template <class T>
@@ -3626,7 +3626,7 @@ namespace lv
                 }
                 catch (...)
                 {
-                    if (!object.isBroken) // closing one that was broken before
+                    if (!object.isBroken) // releasing one that was broken before
                     {
                         ifThrown ();
                     }
@@ -3889,19 +3889,19 @@ namespace lv
 
     template <class Expected>
     int
-    Closers::closeAll ()
+    Releasers::releaseAll ()
     {
         GlobalScope scope;
         int code = 0;
         while (s_first != nullptr) // no other thread is left
         {
-            Closer* closer = s_first;
-            s_first = closer->next;
+            Releaser* releaser = s_first;
+            s_first = releaser->next;
             try
             {
                 try
                 {
-                    closer->close (closer->singleton);
+                    releaser->release (releaser->singleton);
                 }
                 catch (const Expected&)
                 {
@@ -3910,7 +3910,7 @@ namespace lv
             }
             catch (const Unwind&)
             {
-                code = 1; // the others are closed all the same
+                code = 1; // the others are released all the same
             }
         }
         return code;
@@ -3965,7 +3965,7 @@ namespace lv
         std::fputc ('\n', stdout);
     }
 
-    /** A test can expect an error of one kind, also when the singletons are closed. */
+    /** A test can expect an error of one kind, also when the singletons are released. */
     template <class Expected = ExpectedException, class Main>
     int
     run (Main main, bool isTest = false)
@@ -3981,7 +3981,7 @@ namespace lv
         Context context;
         currentPointer () = &context;
         int code = runMain (main, isTest);
-        int closing = Closers::closeAll<Expected> ();
-        return code == 0 ? closing : code;
+        int releasing = Releasers::releaseAll<Expected> ();
+        return code == 0 ? releasing : code;
     }
 }

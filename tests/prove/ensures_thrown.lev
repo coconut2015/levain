@@ -46,7 +46,7 @@ class Account
         this.balance += amount
     }
 
-    void close ()
+    void release ()
     {
         this.isOpen = false
     }
@@ -81,7 +81,7 @@ class Main
         {
             print (exception.getMessage ())
         }
-        yours.close ()
+        yours.release ()
         try
         {
             Account other = Account (balance: 5, isOpen: true)

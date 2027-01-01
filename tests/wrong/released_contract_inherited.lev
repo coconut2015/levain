@@ -1,0 +1,65 @@
+// also if only the class below has an invariant, since the contract counts for that one too
+import system:Releasable
+
+class Base : Releasable
+{
+    bool isOpen
+
+    virtual const int64 getCount () const
+        never throws
+        ensures result >= 0
+    {
+        return 0
+    }
+
+    virtual const bool isReleased () const
+        ensures result == (this.getCount () == 0)
+    {
+        return true
+    }
+
+    virtual void release ()
+    {
+        this.isOpen = false
+    }
+}
+
+class Pair : Base
+{
+    int64 count
+
+    invariant this.count >= 0
+
+    override const int64 getCount () const
+    {
+        return this.count
+    }
+
+    override const bool isReleased () const
+    {
+        return this.count == 0
+    }
+
+    override void release ()
+    {
+        this.count = 0
+    }
+
+    void spoil ()
+    {
+        this.count = -5
+        const bool closed = this.isReleased ()
+        print (closed)
+        this.count = 1
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        Pair pair = Pair (isOpen: true, count: 2)
+        pair.spoil ()
+        print ("end")
+    }
+}

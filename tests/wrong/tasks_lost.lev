@@ -1,6 +1,6 @@
-import system:Closeable
 import system:Error
 import system:Exception
+import system:Releasable
 import system:Task
 
 // nobody would hear of an exception if a way through the block has no 'get ()'
@@ -8,16 +8,16 @@ class SmallException : Exception
 {
 }
 
-class File : Closeable
+class File : Releasable
 {
     bool isOpen
 
-    void close ()
+    void release ()
     {
         this.isOpen = false
     }
 
-    const bool isClosed () const
+    const bool isReleased () const
     {
         return not this.isOpen
     }
@@ -174,7 +174,7 @@ class Main
         }
     }
 
-    /// Before 'close ()' the block waits for the task, which drops its exception.
+    /// Before 'release ()' the block waits for the task, which drops its exception.
     static void beforeClosing (const int64 value)
     {
         tasks

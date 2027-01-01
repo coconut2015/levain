@@ -1,4 +1,4 @@
-import system:Closeable
+import system:Releasable
 import system:Task
 
 // nobody changes what a task uses, or uses what it changes, until its end
@@ -7,16 +7,16 @@ class Item
     int64 value
 }
 
-class File : Closeable
+class File : Releasable
 {
     bool isDone
 
-    const bool isClosed () const
+    const bool isReleased () const
     {
         return this.isDone
     }
 
-    void close ()
+    void release ()
     {
         this.isDone = true
     }
@@ -46,7 +46,7 @@ class Main
 
     static const bool ask (const File file)
     {
-        return file.isClosed ()
+        return file.isReleased ()
     }
 
     static void changed ()
@@ -166,7 +166,7 @@ class Main
         {
             File file = File (isDone: false)
             const Task<bool> isClosed = start Main.ask (file)
-            file.close ()
+            file.release ()
             print (isClosed.get ())
         }
     }

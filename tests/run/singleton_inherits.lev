@@ -1,4 +1,4 @@
-import system:Closeable
+import system:Releasable
 
 /// A singleton can have interfaces, and refer to another one. What others inherit from is a field of it.
 interface Named
@@ -34,7 +34,7 @@ class Times : Base
 
 @implements (Named)
 @singleton
-class Log : Closeable
+class Log : Releasable
 {
     Base base
     bool isOpen
@@ -53,12 +53,12 @@ class Log : Closeable
         return "log"
     }
 
-    const bool isClosed () const
+    const bool isReleased () const
     {
         return not this.isOpen
     }
 
-    void close ()
+    void release ()
     {
         this.isOpen = false
         print ("closed", this.base.count ())

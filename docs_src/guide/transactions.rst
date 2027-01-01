@@ -10,7 +10,7 @@ should be gone. If everything works, a few results stay. That is a ``transaction
 
 - **The first part does the work, in memory of its own**, as in an ``@context`` block. What is outside is read-only.
 - ``complete`` **says what stays.** It runs if the first part has worked, and only sets variables.
-- **If anything fails, none of these variables is set**, also if it is the last ``copy``. All that was made is closed and
+- **If anything fails, none of these variables is set**, also if it is the last ``copy``. All that was made is released and
   freed.
 - ``transaction (adding)`` **declares** ``adding``, which says what became of it. The program goes on after the block in both cases.
 
@@ -27,7 +27,7 @@ use it, up to the end of the block around it. To give it to a function, import `
    :widths: 30 70
 
    * - ``isSuccessful ()``
-     - All has worked, also each ``copy`` and each ``close ()``
+     - All has worked, also each ``copy`` and each ``release ()``
    * - ``getException ()``
      - The exception that was the reason for a failure, or ``null``
    * - ``getError ()``
@@ -43,7 +43,7 @@ The first part
 --------------
 
 - **It cannot change anything from outside**: no variable, no parameter, not ``this`` and no singleton, also not in the functions
-  that it calls or when something is closed. To change an object, make a ``copy`` in the block.
+  that it calls or when something is released. To change an object, make a ``copy`` in the block.
 - ``reserve`` **is the exception**, right in the block and not in a function that it calls. The elements and the length of the
   array stay the same. The room stays too, also after a failure.
 - ``print`` is allowed, and what it wrote stays.
@@ -60,17 +60,17 @@ Each line sets one variable that the function has declared before the block:
 Calculations belong to the first part. First all values are made, which can fail, and then all variables are set, which
 cannot.
 
-**What has to be closed is handed over**, such as a file that stays open after the block:
+**What has to be released is handed over**, such as a file that stays open after the block:
 
 .. literalinclude:: ../../tests/docs/transactions.lev
-   :start-after: // [closing]
-   :end-before: // [closing end]
+   :start-after: // [releasing]
+   :end-before: // [releasing end]
    :dedent: 4
 
-It is handed over by its name, without ``copy``. After a success, ``file`` closes it at the end of its own block.
-After a failure it is closed with the rest. So it is closed once, whatever happens. It has to be a variable of the first part that
-closes it itself, it can only be handed over once, and nothing else in the block may still refer to it. ``file`` is declared without
-a value, so that there is nothing else to close.
+It is handed over by its name, without ``copy``. After a success, ``file`` releases it at the end of its own block.
+After a failure it is released with the rest. So it is released once, whatever happens. It has to be a variable of the first part that
+releases it itself, it can only be handed over once, and nothing else in the block may still refer to it. ``file`` is declared without
+a value, so that there is nothing else to release.
 
 **In another transaction**, the variable has to be declared in the first part of the outer one. Otherwise it would be set although
 the outer one can still fail.

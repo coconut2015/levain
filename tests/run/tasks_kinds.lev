@@ -1,10 +1,10 @@
 import system:Arrays
 import system:CheckError
-import system:Closeable
 import system:Error
+import system:Releasable
 import system:Task
 
-// arguments and results of all kinds, errors of tasks, and the order in which things are closed
+// arguments and results of all kinds, errors of tasks, and the order in which things are released
 class Shape
 {
     const int64 size
@@ -24,17 +24,17 @@ class Square : Shape
     }
 }
 
-class File : Closeable
+class File : Releasable
 {
     const String name
     bool isDone
 
-    const bool isClosed () const
+    const bool isReleased () const
     {
         return this.isDone
     }
 
-    void close ()
+    void release ()
     {
         this.isDone = true
         print ("close", this.name)
@@ -97,7 +97,7 @@ class Main
 
     static const String nameOf (const File file)
     {
-        check (not file.isClosed ())
+        check (not file.isReleased ())
         return copy (file.name)
     }
 

@@ -1,5 +1,5 @@
 template <T>
-public interface Iterator : Sized, Closeable<T>
+public interface Iterator : Sized, Releasable<T>
 {
     const T& next ()
         requires this.hasNext ()

@@ -1,19 +1,19 @@
 import system:CheckError
-import system:Closeable
 import system:Error
+import system:Releasable
 import system:Task
 
-// while a task stops, no 'catch' gets an error of a 'finally', a 'close ()' or another task
-class Gate : Closeable
+// while a task stops, no 'catch' gets an error of a 'finally', a 'release ()' or another task
+class Gate : Releasable
 {
     int64 state
 
-    const bool isClosed () const
+    const bool isReleased () const
     {
         return this.state == 0
     }
 
-    void close ()
+    void release ()
     {
         check (this.state > 0)
         this.state = 0
@@ -81,7 +81,7 @@ class Main
         }
     }
 
-    /// It waits for the task before it closes the gate, also if nothing else waits.
+    /// It waits for the task before it releases the gate, also if nothing else waits.
     static void closedLater (const int64 value)
         never errors
     {

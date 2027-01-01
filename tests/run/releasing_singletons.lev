@@ -1,0 +1,143 @@
+import system:Exception
+import system:Releasable
+
+// Singletons are released when the program ends, the last one first, and also after an exception.
+
+class FailureException : Exception
+{
+    const int64 code
+}
+
+/// Its objects have memory of their own.
+@singleton
+class Database : Releasable
+{
+    int64 queries
+    bool isOpen
+
+    static Database& getInstance ()
+    {
+        return Database (queries: 0, isOpen: true)
+    }
+
+    void run ()
+    {
+        this.queries += 1
+    }
+
+    const bool isReleased () const
+    {
+        return not this.isOpen
+    }
+
+    /// It writes to the log, so that is made before the database, and released after it.
+    void release ()
+    {
+        this.isOpen = false
+        Log.getInstance ().add ("close the database")
+        print ("queries", this.queries)
+    }
+}
+
+@implements (Releasable)
+@singleton
+class Log
+{
+    int64 lines
+    bool isOpen
+
+    static Log& getInstance ()
+    {
+        return Log (lines: 0, isOpen: true)
+    }
+
+    void add (const String line)
+    {
+        this.lines += 1
+        print ("log:", line)
+    }
+
+    const bool isReleased () const
+    {
+        return not this.isOpen
+    }
+
+    void release ()
+    {
+        this.isOpen = false
+        print ("lines in the log", this.lines)
+    }
+}
+
+/// Nobody uses it, so it is never made and never released.
+@implements (Releasable)
+@singleton
+class Unused
+{
+    bool isOpen
+
+    static const Unused& getInstance ()
+    {
+        return Unused (true)
+    }
+
+    const bool isReleased () const
+    {
+        return not this.isOpen
+    }
+
+    void release ()
+    {
+        print ("never closed")
+        this.isOpen = false
+    }
+}
+
+/// It can throw, so it needs a name, which does not release it.
+@implements (Releasable)
+@singleton
+class Settings
+{
+    const int64 size
+
+    static const Settings& getInstance ()
+    {
+        if (Log.getInstance ().lines > 100)
+        {
+            throw FailureException (message: "failure", 1)
+        }
+        return Settings (5)
+    }
+
+    const bool isReleased () const
+    {
+        return true
+    }
+
+    void release ()
+    {
+        print ("close the settings")
+    }
+}
+
+class Main
+{
+    static void useUnused ()
+    {
+        print (Unused.getInstance ().isReleased ())
+    }
+
+    static void main ()
+    {
+        if (Database.getInstance ().queries > 0)
+        {
+            Main.useUnused ()
+        }
+        Database.getInstance ().run ()
+        Log.getInstance ().add ("in main")
+        const Settings settings = Settings.getInstance ()
+        print (settings.size)
+        print ("main ends with an exception")
+        throw FailureException (message: "failure", 3)
+    }
+}

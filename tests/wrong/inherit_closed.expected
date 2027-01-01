@@ -1,1 +1,0 @@
-inherit_closed.lev:28:15: error: 'Plain' has no 'virtual' function, so nothing inherits from it; use a field of this type

@@ -1,0 +1,5 @@
+releasable_classes.lev:14:7: error: 'FileWidget' is 'Releasable' and 'Widget' is not, so nobody would release it under that name; 'Widget' needs the interface too
+releasable_classes.lev:35:7: error: 'File' is 'Releasable' and 'Named' is not, so nobody would release it under that name; 'Named' needs the interface too
+releasable_classes.lev:74:16: error: this has to be released, so 'House' needs the interface 'Releasable', and nothing more
+releasable_classes.lev:94:16: error: this has to be released, so 'LargeRoom' needs a 'release' of its own
+releasable_classes.lev:104:7: error: nobody owns an exception, so it cannot be 'Releasable'

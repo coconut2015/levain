@@ -1,0 +1,10 @@
+releasing_default.lev:20:14: error: 'Port' has no function 'const bool isReleased () const', as in 'system:Releasable'; none of its fields has to be released, so only you know what does
+releasing_default.lev:20:14: error: 'Port' has no function 'void release ()', as in 'system:Releasable'; none of its fields has to be released, so only you know what does
+releasing_default.lev:26:14: error: 'Visitor' has no function 'const bool isReleased () const', as in 'system:Releasable'; none of its fields has to be released, so only you know what does
+releasing_default.lev:26:14: error: 'Visitor' has no function 'void release ()', as in 'system:Releasable'; none of its fields has to be released, so only you know what does
+releasing_default.lev:33:15: error: 'Mixed' has no function 'void release ()', as in 'system:Releasable'; it has an 'isReleased' of its own, so only you know what else has to be released
+releasing_default.lev:60:25: error: only you know what else has to be released here, so 'Kiosk' needs a 'release' of its own too
+releasing_default.lev:77:16: error: this has to be released, so 'Vault' needs a 'release' of its own
+releasing_default.lev:90:16: error: this has to be released, so 'Circle' needs a 'release' of its own
+releasing_default.lev:96:16: error: this has to be released, so 'House' needs the interface 'Releasable', and nothing more
+releasing_default.lev:100:14: error: 'Gate' has no function 'const bool isReleased () const', as in 'system:Releasable'; it has a field with this name

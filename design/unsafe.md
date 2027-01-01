@@ -125,21 +125,21 @@ C libraries give out pointers and numbers that stand for something, such as a `s
 is a `NativeHandle`. Nobody can look into one, calculate with it or make one, except unsafe functions.
 
 ```
-public class Database : Closeable
+public class Database : Releasable
 {
     NativeHandle handle
     ...
 }
 ```
 
-- A class with such a field has to be `Closeable`, so the end of the block closes it.
-- It cannot be copied, since then two objects would close the same thing.
+- A class with such a field has to be `Releasable`, so the end of the block releases it.
+- It cannot be copied, since then two objects would release the same thing.
 - **The handle itself has one owner too.** An unsafe function that makes one gives it to a field of a new object, or to a
   `return`, and nothing else can be done with it. The other fields of that object are names or literals, so nothing can fail
   before the handle has its owner. It never leaves the field again. Other functions only get it as a `const` parameter.
 - **A handle that needs another one**, as a statement needs its database, is in a class with a field `const Database&
-  database`. The rules for such fields then forbid closing the database while the statement is still used, and the end
-  of the block closes the statement first.
+  database`. The rules for such fields then forbid releasing the database while the statement is still used, and the end
+  of the block releases the statement first.
 
 ### Calls from C into Levain
 

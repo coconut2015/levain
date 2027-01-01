@@ -1,0 +1,111 @@
+import system:Releasable
+
+// where the compiler does not write 'release' or 'isReleased', since it could hide something
+class Door : Releasable
+{
+    bool closed
+
+    const bool isReleased () const
+    {
+        return this.closed
+    }
+
+    void release ()
+    {
+        this.closed = true
+    }
+}
+
+// nothing to release
+class Port : Releasable
+{
+    const int64 number
+}
+
+// it belongs to somebody else
+@implements (Releasable)
+class Visitor
+{
+    const Door& door
+}
+
+// something else has to be released
+class Mixed : Releasable
+{
+    const Door door
+    const int64 number
+
+    const bool isReleased () const
+    {
+        return this.number == 0
+    }
+}
+
+class Shop : Releasable
+{
+    const Door door
+
+    virtual void open () const
+        never throws
+    {
+        print ("open")
+    }
+}
+
+// the same, and it inherits 'release'
+class Kiosk : Shop
+{
+    const int64 number
+
+    override const bool isReleased () const
+    {
+        return this.number == 0
+    }
+}
+
+class Bank : Shop
+{
+    override void release ()
+    {
+        print ("bank")
+    }
+}
+
+// a person wrote the 'release' that this inherits
+class Vault : Bank
+{
+    const Door gate
+}
+
+// each class below has to say how it is released
+class Shape : Releasable
+{
+    const Door door
+
+    virtual void release () = 0
+}
+
+class Circle : Shape
+{
+    const Door other
+}
+
+// it has to say that it is released
+class House
+{
+    const Door door
+}
+
+// the name is taken
+class Gate : Releasable
+{
+    const Door door
+    const bool isReleased
+}
+
+class Main
+{
+    static void main ()
+    {
+    }
+}

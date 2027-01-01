@@ -1,5 +1,5 @@
-import system:Closeable
 import system:Exception
+import system:Releasable
 
 class NotFoundException : Exception
 {
@@ -22,19 +22,19 @@ class Config
     }
 }
 
-/// Says when it is closed.
-class File : Closeable
+/// Says when it is released.
+class File : Releasable
 {
     const String name
     bool isDone
     const bool failsAtClose
 
-    const bool isClosed () const
+    const bool isReleased () const
     {
         return this.isDone
     }
 
-    void close ()
+    void release ()
     {
         this.isDone = true
         print ("closed", this.name)

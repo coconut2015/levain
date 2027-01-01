@@ -33,7 +33,7 @@ class Members
         print (ada.getLimit ())
         print (Account.getBalance ())
         print (ada.owner, ada.getBalance)
-        ada.close ()
+        ada.release ()
         Account.open ()
         print (Bank.LIMIT, Account.LOWEST)
         Account bob = Account (id: 2, balance: 0)

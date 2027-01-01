@@ -1,1 +1,0 @@
-closed_contract.lev:18:28: error: 'Files.isClosed' also has to work after an error in the middle of a change, so its contract can only use the fields of the object
