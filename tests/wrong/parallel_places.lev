@@ -64,6 +64,25 @@ class Main
         }
     }
 
+    static void work (const int64 number)
+    {
+        print (number)
+    }
+
+    /// Each round would change the same block at once.
+    static void startAll (int64[] numbers)
+    {
+        tasks
+        {
+            @parallel
+            for (int64& number in numbers)
+            {
+                start Main.work (number)
+                number = 0
+            }
+        }
+    }
+
     static void clearShared (const SharedContext<Numbers> shared)
     {
         lock (Numbers numbers in shared)
@@ -88,6 +107,7 @@ class Main
         Main.number (&numbers)
         Main.clearNow (&numbers)
         Main.fillAll (&numbers)
+        Main.startAll (&numbers)
         const SharedContext<Numbers> shared = SharedContext<Numbers> (Numbers ([1]))
         Main.clearShared (shared)
     }

@@ -183,6 +183,12 @@ namespace levain
                                 m_noWait);
                     return true;
                 }
+                if (m_isInRound && node->kind == NodeKind::Start)
+                {
+                    report (node, "the rounds of a '@parallel' loop run at the same time, so none "
+                                  "can start a task in the block around the loop");
+                    return true;
+                }
                 if (isTasks (node))
                 {
                     report (node, "a 'tasks' block waits for its tasks" + m_noWait);

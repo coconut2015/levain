@@ -5814,6 +5814,12 @@ namespace levain
                 if (value->kind == NodeKind::Name && !m_caught.empty () &&
                     m_caught.back () == value->symbol)
                 {
+                    if (m_parallel.scope != 0 && !isDeclaredSince (m_parallel.scope, value->symbol))
+                    {
+                        // another thread has caught it
+                        fail (value, "a round of a '@parallel' loop cannot throw what a 'catch' "
+                                     "around the loop has caught; throw a new exception");
+                    }
                     node->isRethrown = true;
                     return;
                 }

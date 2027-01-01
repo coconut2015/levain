@@ -298,7 +298,8 @@ The line after the loop runs when all rounds are done. Nothing that one round do
 - **A round changes its own element and nothing else from outside.** It can read what is around the loop, but not the other elements. So a sum is not a loop of this kind.
 - It can change numbers in its element, but not its texts and arrays, since their memory belongs to all. What a round makes for itself is gone at its end.
 - It cannot ``break`` or ``return``, and the loop has no ``invariant``, since the rounds have no order. ``continue`` works.
-- It cannot wait for something, so there is no ``lock``, no ``tasks`` block and no other ``@parallel`` loop in it, also not in what it calls.
+- It cannot wait for something, so there is no ``lock``, no ``tasks`` block and no other ``@parallel`` loop in it, also not in what it calls. It cannot ``start`` a task
+  in a block around the loop either.
 
 The loop itself waits for its rounds. So it cannot be in a ``lock`` block, or in a function that ``never waits``.
 

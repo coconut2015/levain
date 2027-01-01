@@ -1,0 +1,81 @@
+import system:Context
+import system:Exception
+
+class EmptyException : Exception
+{
+}
+
+class Shop
+{
+    const int64 number
+}
+
+class Main
+{
+    static void again (int64[] numbers)
+    {
+        try
+        {
+            throw EmptyException ("no number")
+        }
+        catch (const EmptyException exception)
+        {
+            @parallel
+            for (int64& number in numbers)
+            {
+                number = 0
+                throw exception
+            }
+        }
+    }
+
+    /// The round has caught this one itself.
+    static void ownAgain (int64[] numbers)
+    {
+        @parallel
+        for (int64& number in numbers)
+        {
+            try
+            {
+                if (number == 0)
+                {
+                    throw EmptyException ("0")
+                }
+                number = 0
+            }
+            catch (const EmptyException exception)
+            {
+                throw exception
+            }
+        }
+    }
+
+    static void fill (int64[] numbers, Context<Shop> shop)
+    {
+        @parallel
+        for (int64& number in numbers)
+        {
+            @context (shop)
+            {
+                const String text = String.concat ("a", "b")
+                number = text.byteLength
+            }
+        }
+    }
+
+    static void main ()
+    {
+        int64[] numbers = [1, 2]
+        try
+        {
+            Main.again (&numbers)
+            Main.ownAgain (&numbers)
+        }
+        catch (const EmptyException exception)
+        {
+            print (exception.getMessage ())
+        }
+        Context<Shop> shop = Context<Shop> (Shop (1))
+        Main.fill (&numbers, shop: &shop)
+    }
+}
