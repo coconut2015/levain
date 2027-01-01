@@ -4010,6 +4010,13 @@ namespace lv
     protected:
         Monitor::State& m_state;
 
+        /** Not if 'take' has ended with an error before that. */
+        bool
+        isTaken () const
+        {
+            return m_lock.owns_lock ();
+        }
+
     private:
         std::unique_lock<std::mutex> m_lock;
 
@@ -4129,6 +4136,10 @@ namespace lv
 
         ~ChangingLock ()
         {
+            if (!isTaken ())
+            {
+                return;
+            }
             Monitor::Waiting* next = std::exchange (m_state.waiting, nullptr);
             while (next != nullptr)
             {

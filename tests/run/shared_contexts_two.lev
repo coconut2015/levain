@@ -114,6 +114,58 @@ class Main
         }
     }
 
+    /// The same object twice is an error before anything is locked, also while others wait for it.
+    static void twice (const SharedContext<Account> first, const SharedContext<Account> second)
+    {
+        int64 errors = 0
+        for (int64 i = 0; i < 200; ++i)
+        {
+            const bool isSame = Main.tryBoth (first: first, second: second)
+            errors += isSame ? 1 : 0
+        }
+        print (errors)
+    }
+
+    static const bool tryBoth (const SharedContext<Account> first, const SharedContext<Account> second)
+    {
+        try
+        {
+            lock (Account from in first, Account to in second)
+            {
+                from.deposit (1)
+                to.deposit (1)
+            }
+        }
+        catch (const Error error)
+        {
+            return error.getName () == "system:ContractError"
+        }
+        return false
+    }
+
+    static void waitFor (const SharedContext<Account> shared, const int64 balance)
+    {
+        for (int64 i = 1; i <= balance; ++i)
+        {
+            lock (const Account account in shared)
+                when account.balance >= i
+            {
+                check (account.balance >= i)
+            }
+        }
+    }
+
+    static void addSlowly (const SharedContext<Account> shared, const int64 count)
+    {
+        for (int64 i = 0; i < count; ++i)
+        {
+            lock (Account account in shared)
+            {
+                account.deposit (1)
+            }
+        }
+    }
+
     static void turn (const SharedContext<Account> first, const SharedContext<Account> second, const SharedContext<Account> third)
     {
         for (int64 i = 0; i < 100; ++i)
@@ -162,6 +214,14 @@ class Main
         lock (const Account one in ada, const Account two in alan, const Account three in grace)
         {
             print (one.balance, two.balance, three.balance)
+        }
+        const SharedContext<Account> edsger = Main.open (owner: "edsger", balance: 0)
+        tasks
+        {
+            start Main.waitFor (edsger, 300)
+            start Main.waitFor (edsger, 300)
+            start Main.twice (first: edsger, second: edsger)
+            start Main.addSlowly (edsger, 300)
         }
         Main.fail (first: ada, second: alan)
     }
