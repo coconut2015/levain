@@ -1,0 +1,140 @@
+import system:Context
+import system:Link
+import system:MessageQueue
+import system:SharedContext
+import system:Task
+
+class Customer
+{
+    const String name
+    Link<Customer>? friend
+}
+
+class Shop
+{
+    String name
+    int64[] values
+    Link<Customer>? first
+}
+
+class Main
+{
+    static Context<Shop> make (const int64 number)
+    {
+        Context<Shop> shop = Context<Shop> (Shop (name: String.concat ("shop ", "x"), values: [number], first: null))
+        @context (shop)
+        {
+            const Link<Customer> ada = shop.add (Customer (String.concat ("a", "da"), null))
+            const Link<Customer> alan = shop.add (Customer (String.concat ("al", "an"), ada))
+            shop.getMutable (ada).friend = alan
+            shop.getMutableContent ().first = alan
+            shop.getMutableContent ().name = String.concat ("shop ", "y")
+            shop.getMutableContent ().values.append (7)
+        }
+        return shop
+    }
+
+    static const int64 work (const MessageQueue<Context<Shop>> shops)
+    {
+        int64 sum = 0
+        for (const Context<Shop> shop in shops)
+        {
+            const Link<Customer>? first = shop.getContent ().first
+            if (first != null)
+            {
+                sum += shop.get (first).name.byteLength
+            }
+            sum += shop.getContent ().values[0]
+        }
+        return sum
+    }
+
+    static void produce (const MessageQueue<Context<Shop>> shops)
+    {
+        for (int64 i = 0; i < 200; ++i)
+        {
+            const Context<Shop> shop = Main.make (i)
+            shops.send (shop)
+        }
+    }
+
+    static void fill (const MessageQueue<Context<Shop>> shops)
+    {
+        while (true)
+        {
+            const Context<Shop> shop = Main.make (1)
+            shops.send (shop)
+        }
+    }
+
+    // whoever receives one can change it, send it again, or share it
+    static void testReceived ()
+    {
+        const MessageQueue<Context<Shop>> shops = MessageQueue<Context<Shop>> (max: 2)
+        shops.send (Main.make (4))
+        shops.send (Main.make (5))
+        Context<Shop> shop = shops.receive ()
+        @context (shop)
+        {
+            shop.getMutableContent ().name = String.concat ("new ", "name")
+        }
+        print (shop.getContent ().name, shop.getContent ().values[0])
+        shops.send (shop)
+        shops.finish ()
+        const MessageQueue<Context<Shop>> others = MessageQueue<Context<Shop>> (max: 2)
+        for (const Context<Shop> next in shops)
+        {
+            others.send (next)
+        }
+        const Context<Shop> second = others.receive ()
+        const SharedContext<Shop> shared = SharedContext.from (second)
+        lock (const Shop all in shared)
+        {
+            print (all.name, all.values.length)
+        }
+        const Context<Shop> last = others.receive ()
+        print (last.getContent ().name)
+        others.send (last)
+        // what is left is freed with the queue
+    }
+
+    static void testOptional ()
+    {
+        const MessageQueue<String?> texts = MessageQueue<String?> (max: 2)
+        texts.send (null)
+        texts.send (String.concat ("a ", "text"))
+        texts.finish ()
+        for (const String? text in texts)
+        {
+            print (text == null)
+        }
+    }
+
+    static void main ()
+    {
+        const MessageQueue<Context<Shop>> shops = MessageQueue<Context<Shop>> (max: 2)
+        int64 sum = 0
+        tasks
+        {
+            const Task<int64> first = start Main.work (shops)
+            const Task<int64> second = start Main.work (shops)
+            tasks
+            {
+                start Main.produce (shops)
+                start Main.produce (shops)
+            }
+            shops.finish ()
+            sum = first.get () + second.get ()
+        }
+        print (sum)
+        Main.testReceived ()
+        Main.testOptional ()
+        const MessageQueue<Context<Shop>> others = MessageQueue<Context<Shop>> (max: 2)
+        tasks
+        {
+            const Task<void> task = start Main.fill (others)
+            task.stop ()
+        }
+        print ("stopped")
+    }
+}

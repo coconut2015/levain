@@ -877,6 +877,18 @@ namespace levain
         return false;
     }
 
+    const Node*
+    getSent (const Node* call)
+    {
+        const bool isSend =
+            call->kind == NodeKind::Call && call->symbol != nullptr &&
+            call->symbol->kind == SymbolKind::Function && call->symbol->owner != nullptr &&
+            isQueueType (call->symbol->owner->type) && call->symbol->node->lexeme.text == "send";
+        // what is no name is a new message
+        const Node* message = isSend ? valueOf (call->lastChild) : nullptr;
+        return message != nullptr && message->kind == NodeKind::Name ? message : nullptr;
+    }
+
     std::vector<const Node*>
     getHandedOver (const Node* statement)
     {
@@ -884,6 +896,14 @@ namespace levain
         bool isReturn = statement->kind == NodeKind::Return;
         bool isKept = statement->kind == NodeKind::Assign && statement->isAdded &&
                       statement->lastChild->kind == NodeKind::Call;
+        if (statement->kind == NodeKind::CallStatement)
+        {
+            if (const Node* sent = getSent (statement->firstChild))
+            {
+                names.push_back (sent);
+            }
+            return names;
+        }
         const bool isReplacing =
             statement->kind == NodeKind::Assign && holdsContext (statement->firstChild->type);
         if ((!isReturn && !isKept && !isReplacing && statement->kind != NodeKind::Let) ||
@@ -1488,7 +1508,8 @@ namespace levain
             return false;
         }
         const std::string& name = node->symbol->name;
-        return name == "memorySend" || name == "memoryReceive" || name == "memoryFinish";
+        return name == "memorySend" || name == "memoryWait" || name == "memoryTake" ||
+               name == "memoryFinish";
     }
 
     bool

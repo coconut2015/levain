@@ -15,6 +15,8 @@ import system:QueueFinishedException
 ///
 /// Each message has memory of its own, which goes from one task to the other. An object that is there already needs a
 /// 'copy', as in 'jobs.send (copy (job))'.
+///
+/// A 'Context' goes as it is, without a copy: 'shops.send (shop)' hands it over, and the name is gone.
 template <T>
 public class MessageQueue
 {
@@ -37,7 +39,7 @@ public class MessageQueue
     {
         for (const T message in this)
         {
-            return copy (message)
+            return Memory.handOn (message) // a copy, or the 'Context' itself
         }
         throw QueueFinishedException ("the queue is finished and empty")
     }
@@ -49,10 +51,10 @@ public class MessageQueue
         Memory.finish (this)
     }
 
-    /// Waits as 'receive' does, and gives the message with its memory, or one without a value at the end.
-    Context<Message<T>> take () const
+    /// Waits as 'receive' does, and takes the message out for the loop. It is false if the queue is finished and empty.
+    const bool waitForMessage () const
         never throws
     {
-        return Memory.receive (this, Context<Message<T>> (Message<T> (null)))
+        return Memory.wait (this)
     }
 }

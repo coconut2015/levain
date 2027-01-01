@@ -1081,7 +1081,8 @@ namespace levain
     {
         if (code->kind == NodeKind::Get || code->kind == NodeKind::Join ||
             code->kind == NodeKind::Locked ||
-            (isQueueCall (code) && code->symbol->name != "memoryFinish"))
+            (isQueueCall (code) &&
+             (code->symbol->name == "memorySend" || code->symbol->name == "memoryWait")))
         {
             return true;
         }
@@ -1578,7 +1579,7 @@ namespace levain
             }
             else if (isQueueCall (node))
             {
-                if (node->symbol->name != "memoryFinish")
+                if (canWaitItself (node))
                 {
                     reasons.insert ("for another task that uses the queue");
                 }

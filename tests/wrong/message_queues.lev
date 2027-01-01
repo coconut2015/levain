@@ -1,7 +1,7 @@
-import system:Context
 import system:Link
 import system:MessageQueue
 import system:Releasable
+import system:SharedContext
 
 class Job
 {
@@ -26,10 +26,9 @@ class Main
 {
     static void testTypes ()
     {
-        const MessageQueue<String?> first = MessageQueue<String> (max: 1)
         const MessageQueue<Shape> second = MessageQueue<Shape> (max: 1)
         const MessageQueue<Link<Job>> third = MessageQueue<Link<Job>> (max: 1)
-        const MessageQueue<Context<Job>> fourth = MessageQueue<Context<Job>> (max: 1)
+        const MessageQueue<SharedContext<Job>> fourth = MessageQueue<SharedContext<Job>> (max: 1)
         const MessageQueue<Releasable> fifth = MessageQueue<Releasable> (max: 1)
         const MessageQueue<Request> sixth = MessageQueue<Request> (max: 1)
     }

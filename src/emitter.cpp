@@ -3339,10 +3339,13 @@ namespace levain
                            "std::move (const_cast<" + typeOf (message->type) + "&> (" +
                            value (message) + ")))";
                 }
-                if (name == "memoryReceive")
+                if (name == "memoryWait")
                 {
-                    return value (first) + ".mailbox.receive<" + typeOf (node->type) +
-                           "> ([&] { return " + value (first->next) + "; })";
+                    return value (first) + ".mailbox.waitForMessage ()";
+                }
+                if (name == "memoryTake")
+                {
+                    return "lv::Mailbox::take<" + typeOf (node->type) + "> ()";
                 }
                 if (name == "memoryFinish")
                 {

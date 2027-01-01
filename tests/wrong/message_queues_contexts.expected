@@ -1,0 +1,8 @@
+message_queues_contexts.lev:39:21: error: 'shop' is handed over above, so it is gone
+message_queues_contexts.lev:40:16: error: 'shop' is handed over above, so it is gone
+message_queues_contexts.lev:45:21: error: 'shop' belongs to the caller, so it cannot be handed over
+message_queues_contexts.lev:53:25: error: 'shop' can only be handed over in the block that it is declared in
+message_queues_contexts.lev:60:21: error: a 'Context' has one name and is not copied; a function can get it as an argument, and 'return' and '=' can hand it over
+message_queues_contexts.lev:69:25: error: this block uses 'shop', so nobody can replace it or hand it over in it
+message_queues_contexts.lev:78:31: error: a task cannot hand over what others have, so send 'shop' without 'start'
+message_queues_contexts.lev:87:39: error: this belongs to a 'Context', which can go away sooner; use 'copy' to keep it

@@ -1,4 +1,3 @@
-import system:Context
 import system:Message
 import system:MessageQueue
 
@@ -7,9 +6,9 @@ class Main
     static void main ()
     {
         const MessageQueue<int64> numbers = MessageQueue<int64> (max: 1)
-        const Context<Message<int64>> taken = numbers.take ()
-        print (taken.getContent ().getValue () == null)
+        const bool isThere = numbers.waitForMessage ()
+        print (isThere)
         const Message<int64> message = Message<int64> (3)
-        print (message.getValue () == null)
+        print (message.value)
     }
 }

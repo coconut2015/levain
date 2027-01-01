@@ -480,7 +480,7 @@ Each step that brings a new way to wait also makes it a place where a task can s
    - A `catch` in a `tasks` block cannot be around the `get ()` of a task that changes something from outside.
 2. `SharedContext` with `lock` and `when`, `never waits`, singletons, and `@shared`
 3. `MessageQueue`, `wait` and time limits. **Built:** `MessageQueue` with `send`, `receive`, `finish` and the loop, for what a
-   `Context` can have without links. Next are a `Releasable` or a `Context` as a message, then `wait` and time limits.
+   `Context` can have without links, and for a `Context` itself. Next are `wait` and time limits. A `Releasable` as a message comes with files: it can have texts in the memory of the sender, which can be gone before somebody receives it, so it is open how it gets memory of its own.
 4. `@parallel`
 5. `ReadWriteContext`, `PublishedContext` and `Atomic`
 6. Tests with chosen orders
