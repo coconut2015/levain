@@ -27,10 +27,12 @@
 #include "trace.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <charconv>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <deque>
 #include <filesystem>
 #include <fstream>
@@ -613,6 +615,24 @@ namespace
                                 options.isRelease);
     }
 
+    /** A path as somebody would write it in a command, so mostly as it is. */
+    std::string
+    quoteForShell (const std::string& path)
+    {
+        const bool isPlain = std::all_of (path.begin (), path.end (), [] (unsigned char c)
+                                          { return std::isalnum (c) || std::strchr ("/._-", c); });
+        if (isPlain)
+        {
+            return path;
+        }
+        std::string result = "'";
+        for (const char c : path)
+        {
+            result += c == '\'' ? "'\\''" : std::string (1, c);
+        }
+        return result + "'";
+    }
+
     /** Compiles and runs the tests. Returns 0 if none failed. */
     int
     test (levain::Program& program, const Sources& sources, const Options& options)
@@ -664,8 +684,10 @@ namespace
         {
             return status;
         }
-        status =
-            levain::runTests (tests, executable, directory.path, sources.name, options.schedules);
+        const std::string command =
+            options.path.empty () ? "levain test" : "levain test " + quoteForShell (options.path);
+        status = levain::runTests (tests, executable, directory.path, sources.name, command,
+                                   options.schedules);
         if (!options.report.empty () && status < 128)
         {
             levain::writeReport (tests, options.report, sources.name);

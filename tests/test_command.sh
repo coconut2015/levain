@@ -72,8 +72,16 @@ do
 done
 orders=$tests/schedules/orders.lev
 "$levain" test --no-proof "$orders" --schedules 50 --only losesMoney > "$work/output" 2>&1 && fail "it loses some"
-number=$(sed -n "s/^'levain test --schedule \([0-9]*\) .*/\1/p" "$work/output")
+number=$(sed -n "s/^to repeat that order: levain test .* --schedule \([0-9]*\) .*/\1/p" "$work/output")
 [ -n "$number" ] || fail "the number of the order is missing"
+# the line is a command that works, also with a path that needs quotes
+mkdir "$work/it's here"
+cp "$orders" "$work/it's here/"
+"$levain" test --no-proof "$work/it's here/orders.lev" --schedules 50 --only losesMoney > "$work/output" 2>&1 &&
+    fail "it loses some"
+repeat=$(sed -n "s/^to repeat that order: levain //p" "$work/output")
+eval "\"$levain\" $repeat --no-proof" > "$work/output" 2>&1 && fail "the command repeats the order"
+grep -q "^FAILED .* in order $number\$" "$work/output" || fail "the command is complete"
 for run in 1 2 3
 do
     "$levain" test --no-proof "$orders" --schedule "$number" --only losesMoney \
@@ -83,6 +91,65 @@ done
 "$levain" test --no-proof "$orders" --schedules 50 --only AlwaysTest > "$work/output" 2>&1 || fail "it passes"
 grep -q "^passed AlwaysTest.keepsMoney in 50 orders" "$work/output" || fail "it says how many"
 grep -q "^passed AlwaysTest.addsNumbers\$" "$work/output" || fail "it runs once"
+
+# what later orders than the one that failed reach does not count, since it depends on timing whether they have run
+cat > "$work/first.lev" << 'END'
+import system:Atomic
+
+class FirstTest
+{
+    static void add (const Atomic<int64> order, const int64 digit)
+    {
+        for (int64 i = 0; i < 3; ++i)
+        {
+            const int64 before = order.get ()
+            order.set (before * 2 + digit)
+        }
+    }
+
+    /// Slow only for the value that the first order has. So many later orders overtake it.
+    static void look (const int64 number)
+    {
+        if (number != NUMBER)
+        {
+            print ("a later order")
+            return
+        }
+        int64 sum = 0
+        for (int64 i = 0; i < 100_000_000; ++i)
+        {
+            sum = (sum + i) % 1_000
+        }
+        print (sum)
+    }
+
+    @test
+    static void isSlowInOneOrder ()
+    {
+        const Atomic<int64> order = Atomic<int64> (0)
+        tasks
+        {
+            start FirstTest.add (order, 1)
+            start FirstTest.add (order, 0)
+        }
+        const int64 number = order.get ()
+        print ("number", number)
+        FirstTest.look (number)
+        check (number != NUMBER)
+    }
+}
+END
+# the value is only known when it ran
+sed "s/!= NUMBER/== -1/" "$work/first.lev" > "$work/value.lev"
+value=$("$levain" test --no-proof "$work/value.lev" --schedule 1 2>&1 | sed -n "s/^number //p")
+[ -n "$value" ] || fail "the first order has a value"
+sed "s/NUMBER/$value/" "$work/first.lev" > "$work/slow.lev"
+"$levain" test --no-proof "$work/slow.lev" --schedules 100 --coverage-file "$work/many.info" > "$work/output" 2>&1 &&
+    fail "the first order fails"
+grep -q "^FAILED .* in order 1\$" "$work/output" || fail "the first one counts"
+"$levain" test --no-proof "$work/slow.lev" --schedule 1 --coverage-file "$work/few.info" > /dev/null 2>&1 &&
+    fail "it is the same order"
+cmp "$work/many.info" "$work/few.info" || fail "later orders count"
 
 # a line can be named from any directory
 (cd src && "$levain" test --no-proof --only putAdds --covers Safe.lev:22) > "$work/output" 2>&1 ||
