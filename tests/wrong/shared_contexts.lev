@@ -1,0 +1,95 @@
+import system:Context
+import system:Link
+import system:SharedContext
+
+/// Nothing gets out of a 'lock' block without a 'copy', and only a 'lock' looks into a SharedContext.
+class Node
+{
+    const int64 points
+}
+
+class Account
+{
+    String owner
+    Link<Node>[] nodes
+}
+
+@singleton
+class Hub
+{
+    const SharedContext<Account> shared
+
+    static const Hub& getInstance ()
+    {
+        return Hub (SharedContext<Account> (Account (owner: "ada", nodes: [])))
+    }
+}
+
+class Main
+{
+    static const String getOwner (const SharedContext<Account> shared)
+    {
+        lock (const Account account in shared)
+        {
+            return account.owner
+        }
+    }
+
+    static Context<Account> take (const SharedContext<Account> shared)
+    {
+        lock (Context<Account> context in shared)
+        {
+            context.getMutableContent ().owner = copy ("taken")
+            return context
+        }
+    }
+
+    static void main ()
+    {
+        const SharedContext<Account> shared = SharedContext<Account> (Account (owner: "ada", nodes: []))
+        Context<Account> plain = Context<Account> (Account (owner: "alan", nodes: []))
+        String owner = ""
+        lock (const Account account in shared)
+        {
+            owner = account.owner
+        }
+        lock (const Account account in shared)
+        {
+            account.owner = "alan"
+        }
+        lock (Context<Account> context in shared)
+        {
+            context = plain
+        }
+        lock (const Account account in plain)
+        {
+            print (account.owner)
+        }
+        lock (const Node account in shared)
+        {
+            print (account.points)
+        }
+        lock (const Account owner in shared)
+        {
+            print (owner.owner)
+        }
+        lock (Account account in SharedContext<Account> (Account (owner: "ada", nodes: [])))
+        {
+            account.owner = ""
+        }
+        lock (const Context<Account> context in shared)
+        {
+            @context (context)
+            {
+                print (owner)
+            }
+        }
+        print (shared.getContent ().owner)
+        const SharedContext<Account> second = copy (shared)
+        const Hub hub = Hub.getInstance ()
+        const Hub again = hub
+        const SharedContext<Account> part = hub.shared
+        const SharedContext<int64> number = SharedContext<int64> (3)
+        plain.getMutableContent ().owner = ""
+    }
+}

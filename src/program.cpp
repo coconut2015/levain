@@ -101,6 +101,13 @@ namespace levain
     Diagnostic
     diagnose (const Node* node, std::string message)
     {
+        // a 'lock' has a variable that nobody wrote, for the context of what somebody named
+        static const std::string HIDDEN = "'locked_";
+        for (std::size_t at = message.find (HIDDEN); at != std::string::npos;
+             at = message.find (HIDDEN))
+        {
+            message.erase (at + 1, HIDDEN.size () - 1);
+        }
         if (node->instance != nullptr)
         {
             const Symbol* source = node->instance->source;
@@ -1449,6 +1456,26 @@ namespace levain
     }
 
     bool
+    isSharedType (const Type* type)
+    {
+        static const std::string START =
+            std::string (SYSTEM_MODULE) + ":" + SHARED_CONTEXT_NAME + "<";
+        return type != nullptr && type->is (TypeKind::Class) &&
+               type->symbol->name.compare (0, START.size (), START) == 0;
+    }
+
+    const Node*
+    getLocked (const Node* block)
+    {
+        const Node* first = block->kind == NodeKind::Block ? block->firstChild : nullptr;
+        const Node* second = first == nullptr ? nullptr : first->next;
+        return second != nullptr && second->kind == NodeKind::Let &&
+                       second->lastChild->kind == NodeKind::Locked
+                   ? second
+                   : nullptr;
+    }
+
+    bool
     isLinkCall (const Node* node)
     {
         if (node->kind != NodeKind::Call || node->symbol == nullptr ||
@@ -1462,7 +1489,7 @@ namespace levain
     }
 
     bool
-    holdsContext (const Type* type)
+    holdsContext (const Type* type, bool countsShared)
     {
         while (type != nullptr && (type->is (TypeKind::Optional) || type->is (TypeKind::Slice)))
         {
@@ -1472,19 +1499,19 @@ namespace levain
         {
             return false;
         }
-        if (isContextType (type))
+        if (isContextType (type) || isSharedType (type))
         {
-            return true;
+            return countsShared || !isSharedType (type);
         }
         // an array of its own class is no part of it, and one with contexts is not allowed
         const std::vector<Symbol*>& fields = type->symbol->fields;
         return std::any_of (fields.begin (), fields.end (),
-                            [] (const Symbol* field)
+                            [&] (const Symbol* field)
                             {
                                 return !field->isReference && field->type != nullptr &&
                                        !field->type->is (TypeKind::Slice) &&
                                        !field->type->is (TypeKind::Optional) &&
-                                       holdsContext (field->type);
+                                       holdsContext (field->type, countsShared);
                             });
     }
 
@@ -1928,7 +1955,8 @@ namespace levain
             {
                 return true;
             }
-            if (next->is (TypeKind::Class))
+            // only a 'lock' reaches those in a SharedContext, and has the context itself
+            if (next->is (TypeKind::Class) && !isSharedType (next))
             {
                 for (const Symbol* field : next->symbol->fields)
                 {

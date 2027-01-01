@@ -1075,9 +1075,10 @@ namespace levain
     }
 
     bool
-    canWait (const Node* code)
+    canWaitItself (const Node* code)
     {
-        if (code->kind == NodeKind::Get || code->kind == NodeKind::Join)
+        if (code->kind == NodeKind::Get || code->kind == NodeKind::Join ||
+            code->kind == NodeKind::Locked)
         {
             return true;
         }
@@ -1099,6 +1100,16 @@ namespace levain
                 }
             }
         }
+        return false;
+    }
+
+    bool
+    canWait (const Node* code)
+    {
+        if (canWaitItself (code))
+        {
+            return true;
+        }
         for (const Node* child = code->firstChild; child != nullptr; child = child->next)
         {
             if (canWait (child))
@@ -1118,9 +1129,10 @@ namespace levain
         bool isSingleton = code->kind == NodeKind::Name && getCalled (code) != nullptr;
         // how much memory is left decides about some errors, and only the real class of an
         // exception has its name
-        if (isCapacity || isSingleton || catchesErrors (code) || isBuiltinCall (code, "readName") ||
-            isBuiltinCall (code, "memoryUsed") || isBuiltinCall (code, "isStopped") ||
-            isLinkCall (code) || (isFunctionCall (code) && code->symbol->facts.looksAround))
+        if (isCapacity || isSingleton || code->kind == NodeKind::Locked || catchesErrors (code) ||
+            isBuiltinCall (code, "readName") || isBuiltinCall (code, "memoryUsed") ||
+            isBuiltinCall (code, "isStopped") || isLinkCall (code) ||
+            (isFunctionCall (code) && code->symbol->facts.looksAround))
         {
             return true;
         }

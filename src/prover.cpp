@@ -2562,6 +2562,9 @@ namespace levain
                         return evaluateGet (node);
                     case NodeKind::Stop:
                         return "true";
+                    case NodeKind::Locked:
+                        evaluate (node->firstChild);
+                        return makeUnknown ("locked", node->type); // others can have changed it
                     case NodeKind::Argument:
                         return evaluate (node->firstChild);
                     case NodeKind::Call:
@@ -4789,6 +4792,12 @@ namespace levain
                 if (!own.empty ())
                 {
                     return own;
+                }
+                if (node->kind == NodeKind::Locked && (kinds & BROKEN_OBJECT_ERROR) != 0)
+                {
+                    return m_program.getPlace (node) +
+                           ", an earlier error can have left what this locks in the middle of a "
+                           "change";
                 }
                 const bool hasContracts = (kinds & CONTRACT_ERROR) != 0;
                 auto unproved = m_unprovedInvariants.lower_bound (Required (node, nullptr));

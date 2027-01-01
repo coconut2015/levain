@@ -538,6 +538,11 @@ namespace levain
                     checkStatement (child);
                     visit (child);
                 }
+                if (const Node* locked = getLocked (node))
+                {
+                    // the lock is given back here, so until then it has to be there
+                    m_uses[locked->symbol].push_back (Use{++m_position, m_branches});
+                }
                 if (!isLeft (node))
                 {
                     requireGets (node, m_depth);
@@ -1603,6 +1608,10 @@ namespace levain
                 {
                     add (references, findReferences (node->lastChild));
                 }
+                if (node->lastChild->kind == NodeKind::Locked)
+                {
+                    add (references, referTo (node->lastChild->firstChild, false));
+                }
                 if (!references.empty ())
                 {
                     m_names.push_back (Name{symbol, references, ++m_position, 0});
@@ -1956,6 +1965,13 @@ namespace levain
                             continue;
                         }
                         std::string what = describe (event.path);
+                        if (name.symbol != nullptr && name.symbol->node->kind == NodeKind::Let &&
+                            name.symbol->node->lastChild->kind == NodeKind::Locked)
+                        {
+                            report (event.node, what + " cannot change here, since this block has "
+                                                       "the lock of something in it");
+                            continue;
+                        }
                         // the iterator of a loop, which has a name that nobody can write
                         std::size_t end = name.symbol == nullptr ? std::string::npos
                                                                  : name.symbol->name.find ('_');

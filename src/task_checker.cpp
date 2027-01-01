@@ -52,6 +52,10 @@ namespace levain
                 {
                     m_variables.push_back (node->symbol); // a new array stays until the loop ends
                 }
+                if (const Node* locked = getLocked (node))
+                {
+                    requireNoWait (locked->next);
+                }
                 checkReplaced (node);
                 checkLent (node);
                 checkHandedOver (node);
@@ -90,6 +94,57 @@ namespace levain
             Program& m_program;
             std::vector<const Node*> m_contexts; // of each '@context (shop)' around this
             std::vector<const Symbol*> m_variables; // which are there now and can have links
+
+            /**
+             * Nothing waits in a 'lock' block, so locks are short, and no two tasks wait for what
+             * the other one has. Reports the innermost places that could.
+             */
+            bool
+            requireNoWait (const Node* node)
+            {
+                bool isReported = false;
+                if (const Node* locked = getLocked (node))
+                {
+                    report (locked, "this waits for another lock, and nothing can wait in a 'lock' "
+                                    "block");
+                    return true;
+                }
+                if (isTasks (node))
+                {
+                    report (node, "a 'tasks' block waits for its tasks, and nothing can wait in a "
+                                  "'lock' block");
+                    return true;
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    isReported = requireNoWait (child) || isReported;
+                }
+                if (isReported)
+                {
+                    return true;
+                }
+                const Symbol* called = getCalled (node);
+                const Symbol* singleton = node->kind == NodeKind::Name && called != nullptr
+                                              ? node->symbol
+                                          : called != nullptr && !called->singletons.empty ()
+                                              ? *called->singletons.begin ()
+                                              : nullptr;
+                if (singleton != nullptr)
+                {
+                    report (node, "another task can be making '" + singleton->type->name +
+                                      "' now, and nothing can wait in a 'lock' block; give it a "
+                                      "name before the block");
+                    return true;
+                }
+                if (canWaitItself (node))
+                {
+                    report (node, (called != nullptr ? "'" + called->name + "' can wait"
+                                                     : std::string ("this can wait")) +
+                                      ", and nothing can wait in a 'lock' block");
+                    return true;
+                }
+                return false;
+            }
 
             /**
              * A variable with links changes their counters when it goes away. So until then, the

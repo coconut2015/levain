@@ -1,0 +1,260 @@
+import system:Context
+import system:Error
+import system:Exception
+import system:Link
+import system:SharedContext
+import system:Task
+
+/// Several tasks change one object behind a lock, also with links and in a singleton.
+class NoMoneyException : Exception
+{
+}
+
+class Entry
+{
+    const String text
+    int64 count
+}
+
+class Account
+{
+    String owner
+    int64 balance
+    String[] log
+    Link<Entry>[] entries
+
+    invariant this.balance >= 0
+
+    void deposit (const int64 amount)
+    {
+        check (amount >= 0)
+        this.balance += amount
+        this.log.append (String.concat (this.owner, "+"))
+    }
+
+    void withdraw (const int64 amount)
+        requires amount >= 0
+    {
+        if (this.balance < amount)
+        {
+            throw NoMoneyException ("not enough")
+        }
+        this.balance -= amount
+    }
+
+    void rename (const String name)
+    {
+        this.owner = String.concat (name, "!")
+    }
+}
+
+@singleton
+class Shared
+{
+    const SharedContext<Account> account
+
+    static const Shared& getInstance ()
+    {
+        return Shared (Main.open ("everybody"))
+    }
+}
+
+/// 'lock' stays a name everywhere else.
+class Door
+{
+    const String lock (const String key, const char letter) const
+    {
+        return String.concat (key, letter == ' ' ? " ..." : ".")
+    }
+}
+
+class Gate
+{
+    void lock (const int64 key, const int64 count) const
+    {
+        print (key, count)
+    }
+}
+
+class Bank
+{
+    const SharedContext<Account> first
+    const SharedContext<Account> second
+
+    /// It changes what it locks, and is 'const' all the same.
+    const int64 withdraw (const int64 amount) const
+    {
+        lock (Account account in this.first)
+        {
+            account.withdraw (amount > 0 ? amount : 0)
+            return account.balance
+        }
+    }
+}
+
+class Main
+{
+    static SharedContext<Account> open (const String owner)
+    {
+        return SharedContext<Account> (Account (owner: String.concat (owner, "."), balance: 0, log: [], entries: []))
+    }
+
+    static void deposit (const SharedContext<Account> shared, const String name, const int64 count)
+    {
+        for (int64 i = 0; i < count; ++i)
+        {
+            lock (Account account in shared)
+            {
+                account.deposit (1)
+                account.rename (name)
+                account.log.append (copy (name))
+            }
+        }
+    }
+
+    static void addEntries (const SharedContext<Account> shared, const int64 count)
+    {
+        for (int64 i = 0; i < count; ++i)
+        {
+            lock (Context<Account> context in shared)
+            {
+                const Link<Entry> entry = context.add (Entry (text: String.concat ("entry", "s"), count: 0))
+                context.getMutable (entry).count += i
+                context.getMutableContent ().entries.append (entry)
+            }
+        }
+    }
+
+    static const int64 countEntries (const SharedContext<Account> shared)
+    {
+        lock (const Context<Account> context in shared)
+        {
+            int64 total = 0
+            for (const Link<Entry> entry in context.getContent ().entries)
+            {
+                total += context.get (entry).count + context.get (entry).text.byteLength
+            }
+            return total
+        }
+    }
+
+    static const int64 getBalance (const SharedContext<Account> shared)
+    {
+        lock (
+            const Account account // it is only read, in here
+            in// what several tasks have
+            shared)
+        {
+            return account.balance
+        }
+    }
+
+    static const String getOwner (const SharedContext<Account> shared)
+    {
+        lock (const Account account in shared)
+        {
+            return copy (account.owner)
+        }
+    }
+
+    /// A 'break', a 'continue' and a 'return' give the lock back too.
+    static const int64 leave (const SharedContext<Account> shared)
+    {
+        for (int64 i = 0; i < 10; ++i)
+        {
+            lock (Account account in shared)
+            {
+                if (i == 1)
+                {
+                    continue
+                }
+                account.deposit (i)
+                if (i == 3)
+                {
+                    break
+                }
+            }
+        }
+        lock (Account account in shared)
+        {
+            account.deposit (100)
+            return account.balance
+        }
+    }
+
+    static void breakIt (const SharedContext<Account> shared)
+    {
+        try
+        {
+            lock (Account account in shared)
+            {
+                account.rename ("half")
+                account.deposit (-1)
+            }
+        }
+        catch (const Error error)
+        {
+            print (error.getName ())
+        }
+        try
+        {
+            print (Main.getOwner (shared))
+        }
+        catch (const Error error)
+        {
+            print (error.getName (), error.getMessage ())
+        }
+    }
+
+    static void main ()
+    {
+        const SharedContext<Account> shared = Main.open ("nobody")
+        tasks
+        {
+            start Main.deposit (shared, name: "ada", count: 200)
+            start Main.deposit (shared, name: "alan", count: 200)
+            start Main.addEntries (shared, 100)
+            start Main.addEntries (shared, 100)
+            start Main.deposit (Shared.getInstance ().account, name: "ada", count: 50)
+            const Shared everybody = Shared.getInstance ()
+            start Main.deposit (everybody.account, name: "alan", count: 25)
+            Main.deposit (everybody.account, name: "alan", count: 25)
+            lock (Account account in everybody.account)
+            {
+                account.deposit (0)
+            }
+            const Task<int64> balance = start Main.getBalance (shared)
+            print (balance.get () >= 0)
+        }
+        print (Main.getBalance (shared), Main.countEntries (shared))
+        print (Main.getBalance (Shared.getInstance ().account))
+
+        const Bank bank = Bank (first: Main.open ("first"), second: Main.open ("second"))
+        Main.deposit (bank.first, name: "first", count: 10)
+        try
+        {
+            const int64 left = bank.withdraw (7)
+            print (left)
+            const int64 more = bank.withdraw (7)
+            print (more)
+        }
+        catch (const NoMoneyException exception)
+        {
+            print (exception.getMessage ())
+        }
+        print (Main.getBalance (bank.first), Main.getOwner (bank.first))
+        const int64 after = Main.leave (bank.second)
+        print (after)
+        Main.breakIt (shared)
+        const Door door = Door ()
+        const int64 lock = 1
+        print (door.lock (key: "key in hand", letter: ' '), lock)
+        print (door.lock ( // a comment in here
+                   key: "c",
+                   letter: '.'))
+        const Gate gate = Gate ()
+        gate.lock ( // a comment in here
+            key: 1,
+            count: 2)
+    }
+}

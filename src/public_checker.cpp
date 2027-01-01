@@ -268,7 +268,7 @@ namespace levain
                 {
                     return nullptr; // only a 'transaction' makes one, which is checked before
                 }
-                if (isContextType (symbol->type))
+                if (isContextType (symbol->type) || isSharedType (symbol->type))
                 {
                     return nullptr; // everybody gives it its content
                 }

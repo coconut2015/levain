@@ -1,0 +1,37 @@
+import system:Context
+import system:Link
+import system:SharedContext
+
+/// What a block does not change is 'const', and so is each SharedContext.
+class Node
+{
+    const int64 points
+}
+
+class Account
+{
+    String owner
+    Link<Node>[] nodes
+}
+
+class Main
+{
+    static void main ()
+    {
+        const SharedContext<Account> shared = SharedContext<Account> (Account (owner: "ada", nodes: []))
+        SharedContext<Account> changing = SharedContext<Account> (Account (owner: "ada", nodes: []))
+        lock (Account account in shared)
+        {
+            print (account.owner)
+        }
+        lock (Context<Account> context in shared)
+        {
+            print (context.getContent ().owner)
+        }
+        lock (Account account in changing)
+        {
+            account.owner = ""
+            account.nodes.clear ()
+        }
+    }
+}

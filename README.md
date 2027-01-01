@@ -38,7 +38,7 @@ function that is proved completely, so it runs without a single check.
 - **Memory** that is freed as soon as nothing refers to it, in contexts, with
   [CookMem](https://github.com/coconut2015/cookmem) built in
 
-A standard library does not exist yet, and tasks cannot share data that changes. The documentation has the
+A standard library does not exist yet. The documentation has the
 [full list](https://coconut2015.github.io/levain/reference/status.html).
 
 ## Using it

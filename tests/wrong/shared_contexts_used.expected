@@ -1,0 +1,4 @@
+shared_contexts_used.lev:33:34: error: 'shared' cannot change here, since this block has the lock of something in it
+shared_contexts_used.lev:44:13: error: 'bank' cannot change here, since this block has the lock of something in it
+shared_contexts_used.lev:48:18: error: 'bank.shared' cannot change here, since this block has the lock of something in it
+shared_contexts_used.lev:54:44: error: 'bank.shared' cannot be used here, since a task without a name can change it until its end

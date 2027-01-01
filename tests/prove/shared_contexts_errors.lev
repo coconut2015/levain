@@ -1,0 +1,27 @@
+import system:SharedContext
+
+// An earlier error can have left what is in a SharedContext broken, so a 'lock'
+// can end with an error.
+
+class Account
+{
+    const int64 balance
+}
+
+class Main
+{
+    static const int64 getSafely (const SharedContext<Account> shared)
+        never errors
+    {
+        lock (const Account account in shared)
+        {
+            return account.balance
+        }
+    }
+
+    static void main ()
+    {
+        const SharedContext<Account> shared = SharedContext<Account> (Account (4))
+        print (Main.getSafely (shared))
+    }
+}

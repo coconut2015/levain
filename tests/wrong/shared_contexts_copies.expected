@@ -1,0 +1,3 @@
+shared_contexts_copies.lev:23:29: error: this does not belong to 'account'; use 'copy' to put it there
+shared_contexts_copies.lev:37:21: error: a link stays in its context, and this place can be there for longer; outside of '@context (...)', only variables for links or arrays of them can have one, if they are declared after the context
+shared_contexts_copies.lev:41:35: error: a link stays in its context, and this place can be there for longer; outside of '@context (...)', only variables for links or arrays of them can have one, if they are declared after the context

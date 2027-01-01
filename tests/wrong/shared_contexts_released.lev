@@ -1,0 +1,74 @@
+import system:Releasable
+import system:SharedContext
+
+/// Making 'Printer' makes 'Journal' first, since its 'release' needs it, and that changes what others see.
+class Counter
+{
+    int64 value
+}
+
+@singleton
+class Hub
+{
+    const SharedContext<Counter> counter
+
+    static const Hub& getInstance ()
+    {
+        return Hub (SharedContext<Counter> (Counter (0)))
+    }
+}
+
+@singleton
+class Journal
+{
+    const String name
+
+    static const Journal& getInstance ()
+    {
+        lock (Counter counter in Hub.getInstance ().counter)
+        {
+            counter.value = 1
+        }
+        return Journal ("journal")
+    }
+}
+
+@singleton
+class Printer : Releasable
+{
+    const String name
+
+    static const Printer& getInstance ()
+    {
+        return Printer ("printer")
+    }
+
+    void release ()
+    {
+        const Journal journal = Journal.getInstance ()
+        print (journal.name)
+    }
+
+    const bool isReleased () const
+    {
+        return true
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        String name = ""
+        transaction (reading)
+        {
+            const Printer printer = Printer.getInstance ()
+            const String found = printer.name
+        }
+        complete
+        {
+            name = copy (found)
+        }
+        print (name, reading.isSuccessful ())
+    }
+}

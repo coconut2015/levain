@@ -117,7 +117,7 @@ is now. This file has what they do not: the rules for changes, and where the lan
   tells of no errors.
 - **Nothing locks for a task.** So the reference checker keeps others away from what a task changes until its `get ()`, and
   `src/task_checker.cpp` needs `Facts::counted` and `Facts::refilled` to be complete. Whoever starts a task makes and frees its
-  arguments. Only the global context can be used by several threads at once (`SharedContext`, with the
+  arguments. Only the global context can be used by several threads at once (`GlobalContext`, with the
   `GeneralMemContext` of CookMem), and it is made at its first use.
 - **A task can use the memory and counters of a `Context` that it was lent for changes** (`checkContext` in `src/task_checker.cpp`), since all of these are in the context.
   `Facts::outside` says what a function also counts or gets elsewhere. Meanwhile, nobody makes memory there and nobody has a part of it that counts there, which only callers can see (`Facts::lent`, `requireNoPart`).
@@ -131,6 +131,10 @@ is now. This file has what they do not: the rules for changes, and where the lan
   a user wrote in a `finally`, and each `release ()` with what it ensures, and each `isReleased ()`, is `lv::Protected` if it can wait.
 - **An error while a task stops gets past each `catch`** that the stop would have passed (`lv::isPassedByStop`), so `never errors`
   counts it (`findErrorInStop`, `Facts::errorsInStop`).
+- **A `lock` is a block with a `Context` that nobody wrote** (`checkLock`), and an `@context` block for it. So all rules for a `Context` hold for what is in a `SharedContext`, and nothing else has to know it.
+  The variable has an unknown value (`NodeKind::Locked`), since others can have changed it. In C++ it is a reference into the `SharedContext`, which is always `const` in Levain and never in C++. `Locked` counts as a place that can wait,
+  although a stop does not come from there, and `requireNoWait` in `src/task_checker.cpp` keeps all such places out of the block. So each new way to wait has to be in `canWait`. What others see of a lock is in `Symbol::locks` and `Symbol::changesLocked`,
+  which go through calls and replaced functions.
 - **New memory only goes into an object of the current context.** `Symbol::getsNewMemory` says which parameters can get some, and
   `Symbol::kept` which other arguments stay in them. `returned` and `returnsNewMemory` say the same for the result. All four are only known when all functions are checked
   (`findPlaces`). Then a `copy` in an argument gets its place (`findContext`), and each call is checked. Before that, `regionOf` takes each

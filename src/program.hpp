@@ -166,11 +166,20 @@ namespace levain
     /** Whether some code can wait for a task, also in what it calls. 'findFacts' comes first. */
     bool canWait (const Node* code);
 
+    /** The same for what it does itself, and not for the parts in it. */
+    bool canWaitItself (const Node* code);
+
     /** Whether a type is the class that says what became of a 'transaction'. */
     bool isTransactionType (const Type* type);
 
     /** Whether it is a Context<T>, which has memory of its own. */
     bool isContextType (const Type* type);
+
+    /** Whether this is a SharedContext<T>, which only a 'lock' looks into. */
+    bool isSharedType (const Type* type);
+
+    /** What a 'lock' block declares for the context that it has locked, or nothing. */
+    const Node* getLocked (const Node* block);
 
     /**
      * Whether this is what the functions of Context<T> for links are made of, such as
@@ -179,8 +188,11 @@ namespace levain
      */
     bool isLinkCall (const Node* node);
 
-    /** Whether a value has a Context<T> of its own, or is one. So it has one owner. */
-    bool holdsContext (const Type* type);
+    /**
+     * Whether a value has a Context<T> of its own, or is one. So it has one owner. Can leave out
+     * those that only a 'lock' reaches.
+     */
+    bool holdsContext (const Type* type, bool countsShared = true);
 
     /** Whether one place is the other one, or has it in one of its fields. */
     bool arePartsOfEachOther (const Node* first, const Node* second);
@@ -367,6 +379,8 @@ namespace levain
         /** The singletons that it uses, also through other functions. */
         std::set<const Symbol*, ByName> singletons;
         bool changesSingletons = false;
+        bool locks = false;         // whether it looks into a SharedContext, also through others
+        bool changesLocked = false; // and can change what is in there
         Facts facts;
 
         // classes

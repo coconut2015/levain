@@ -98,7 +98,7 @@ namespace
 int
 main ()
 {
-    lv::SharedContext global;
+    lv::GlobalContext global;
     lv::globalPointer () = &global;
     if (lv::memoryUsed (global) != 0)
     {
