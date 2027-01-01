@@ -4319,7 +4319,9 @@ namespace lv
             {
                 while (first != nullptr)
                 {
-                    first = std::move (first->next); // one by one, however many there are
+                    // one by one, however many there are
+                    const std::unique_ptr<Item> item = std::move (first);
+                    first = std::move (item->next);
                 }
             }
 

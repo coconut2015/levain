@@ -1,2 +1,3 @@
 message_queues_effects.lev:21:23: error: 'Main.getNext' looks into a 'SharedContext' or a 'MessageQueue', and others can change that at any time, so no contract can use it
 message_queues_effects.lev:23:21: error: 'Main.getNext' can change what other tasks share, so give its result a name on its own line first
+message_queues_effects.lev:29:45: error: this allocates memory, which is not allowed here

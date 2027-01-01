@@ -23,6 +23,13 @@ class Main
         print (Main.getNext (numbers))
     }
 
+    static void testMemory ()
+        never allocates
+    {
+        const MessageQueue<int64> numbers = MessageQueue<int64> (max: 1)
+        numbers.finish ()
+    }
+
     static void main ()
     {
     }
