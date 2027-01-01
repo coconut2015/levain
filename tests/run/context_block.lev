@@ -88,6 +88,15 @@ class Main
                 other.getMutableContent ().setBoth (name: name, title: "x")
             }
         }
+        @context (shop)
+        {
+            String changing = ""
+            for (int64 i = 0; i < 3; ++i)
+            {
+                changing = String.concat (changing, "and more ")
+            }
+            shop.getMutableContent ().title = copy (changing)
+        }
         print (other.getContent ().title, other.getContent ().names.length)
         for (const String name in shop.getContent ().names)
         {

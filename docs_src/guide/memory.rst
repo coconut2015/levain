@@ -188,6 +188,8 @@ current one for a block:
    :dedent: 4
 
 - All that is made in the block belongs to ``shop``, so it goes in without ``copy``. What is from outside still needs one, and so does what goes out.
+- A variable that can change could also have something from outside. So a text or an array in one needs a ``copy`` too. If it is already in ``shop``, that
+  only counts one more name for a text.
 - Its variables end before ``shop``, so they can have parts of it, such as ``const String title = shop.getContent ().title``. They are freed one by one,
   and ``shop`` stays.
 - It needs a ``Context`` that can change. An ``@context`` without a name can be in it, for what is only needed for a short time.

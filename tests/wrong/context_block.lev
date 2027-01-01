@@ -46,6 +46,9 @@ class Main
             shop.getMutableContent ().growWith (outside)
             const String[] wrapped = Main.wrap (outside)
             shop.getMutableContent ().title = wrapped[0]
+            String changing = Main.make ("b")
+            changing = String.concat (changing, outside)
+            shop.getMutableContent ().title = changing
             other.getMutableContent ().title = Main.make ("b")
             other.getMutableContent ().grow ()
             @context
