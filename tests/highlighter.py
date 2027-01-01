@@ -79,6 +79,9 @@ EXAMPLES = {
     'i++// not': [],
     'start = tasks (start)': [],
     'print  (x)': [],
+    'lock (Account account in shared)\n    when account.balance > 0\n{': [Keyword, Name.Class, Keyword, Keyword],
+    'lock (Account account in shared) // for a while\n    when (when > 0)\n{': [Keyword, Name.Class, Keyword, Keyword],
+    'lock = 1\n    when = 2': [],
 }
 for source, expected in EXAMPLES.items():
     kinds = [kind for kind, _ in lexer.get_tokens(source)]

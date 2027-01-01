@@ -1,0 +1,57 @@
+// What a function hands out to be changed is known at that moment, and never after a change.
+
+class Box
+{
+    int64 count
+    const int64 other
+
+    invariant this.other >= 0
+
+    void add ()
+    {
+        this.count = int64.saturatingAdd (this.count, 1)
+    }
+}
+
+class Shelf
+{
+    Box first
+    Box second
+
+    Box& getFirst ()
+    {
+        return &this.first
+    }
+
+    const Box& seeFirst () const
+    {
+        return this.first
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        Shelf shelf = Shelf (first: Box (count: 1, other: 2), second: Box (count: 3, other: 4))
+        Main.use (&shelf)
+        Main.use (&shelf)
+    }
+
+    static void use (Shelf shelf)
+    {
+        const int64 before = shelf.seeFirst ().count
+        check (shelf.getFirst ().count == before)
+        shelf.getFirst ().add ()
+        check (shelf.seeFirst ().count == before)
+        const int64 after = shelf.seeFirst ().count
+        shelf.getFirst ().count = 7
+        check (shelf.seeFirst ().count == after)
+        check (shelf.getFirst ().count == 7)
+        shelf.getFirst ().count += 1
+        check (shelf.getFirst ().count == 7)
+        const int64 now = shelf.seeFirst ().count
+        shelf.second = Box (count: now, other: 1)
+        check (shelf.second.count == 8)
+    }
+}

@@ -1843,24 +1843,49 @@ namespace levain
             return node (NodeKind::Tasks, at (word), {body});
         }
 
-        [[cookcc::rule (statement, "LOCK '(' CONST type NAME IN expr ')' NEWLINE block NEWLINE",
-                        args = (1, 4, 5, 7, 10))]]
+        // only here, 'when' is not a name
+        [[cookcc::rule (opt_when, "NAME expr NEWLINE")]]
         Node*
-        readLocked (Lexeme word, Node* type, Lexeme name, Node* shared, Node* body)
+        when (Lexeme word, Node* condition)
         {
-            Node* statement = node (NodeKind::Lock, at (word),
-                                    {type, node (NodeKind::Name, name), shared, body});
+            if (word.text != "when")
+            {
+                fail (word, "this is '" + std::string (word.text) +
+                                "', and only 'when' or '{' can come after a 'lock (...)'");
+            }
+            return node (NodeKind::When, at (word), {condition});
+        }
+
+        [[cookcc::rule (opt_when, "")]]
+        Node*
+        noWhen ()
+        {
+            return nullptr;
+        }
+
+        [[cookcc::rule (statement,
+                        "LOCK '(' CONST type NAME IN expr ')' NEWLINE opt_when block NEWLINE",
+                        args = (1, 4, 5, 7, 10, 11))]]
+        Node*
+        readLocked (Lexeme word, Node* type, Lexeme name, Node* shared, Node* when, Node* body)
+        {
+            Node* statement = changeLocked (word, type, name, shared, when, body);
             statement->isConst = true;
             return statement;
         }
 
-        [[cookcc::rule (statement, "LOCK '(' type NAME IN expr ')' NEWLINE block NEWLINE",
-                        args = (1, 3, 4, 6, 9))]]
+        [[cookcc::rule (statement, "LOCK '(' type NAME IN expr ')' NEWLINE opt_when block NEWLINE",
+                        args = (1, 3, 4, 6, 9, 10))]]
         Node*
-        changeLocked (Lexeme word, Node* type, Lexeme name, Node* shared, Node* body)
+        changeLocked (Lexeme word, Node* type, Lexeme name, Node* shared, Node* when, Node* body)
         {
-            return node (NodeKind::Lock, at (word),
-                         {type, node (NodeKind::Name, name), shared, body});
+            Node* statement =
+                node (NodeKind::Lock, at (word), {type, node (NodeKind::Name, name), shared, body});
+            if (when != nullptr)
+            {
+                add (statement, when);
+            }
+            return statement;
         }
 
         [[cookcc::rule (statement, "TRY NEWLINE block NEWLINE catches opt_finally",

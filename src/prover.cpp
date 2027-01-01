@@ -1467,6 +1467,7 @@ namespace levain
                     case NodeKind::For:
                     case NodeKind::Count:
                     case NodeKind::While:
+                    case NodeKind::When:
                         giveUpIfThrown (node);
                         break;
                     default:
@@ -1551,6 +1552,16 @@ namespace levain
                     case NodeKind::Try:
                         executeTry (node);
                         break;
+                    case NodeKind::When:
+                    {
+                        // the block only starts when this holds
+                        const std::string condition = evaluateOrGiveUp (node->firstChild);
+                        if (!condition.empty ())
+                        {
+                            addFact (condition);
+                        }
+                        break;
+                    }
                     case NodeKind::Block:
                         execute (node->firstChild->next);
                         break;

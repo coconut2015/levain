@@ -1,0 +1,41 @@
+import system:SharedContext
+
+/// A condition cannot print or look into something else that others change, and cannot wait.
+class Box
+{
+    const int64 count
+
+    const bool isFull () const
+    {
+        print (this.count)
+        return this.count > 3
+    }
+}
+
+class Main
+{
+    static const int64 getCount (const SharedContext<Box> shared)
+    {
+        lock (const Box box in shared)
+            when box.count >= 0
+        {
+            return box.count
+        }
+    }
+
+    static void main ()
+    {
+        const SharedContext<Box> shared = SharedContext<Box> (Box (0))
+        const SharedContext<Box> other = SharedContext<Box> (Box (0))
+        lock (const Box box in shared)
+            when box.isFull ()
+        {
+            print (box.count)
+        }
+        lock (const Box box in shared)
+            when box.count > Main.getCount (other)
+        {
+            print (box.count)
+        }
+    }
+}

@@ -1,0 +1,36 @@
+import system:SharedContext
+
+// What a 'when' waits for holds at the start of the block, and not after a change,
+// and not in the next block.
+
+class Box
+{
+    int64 count
+
+    void add ()
+        requires this.count < 10
+        ensures this.count == old (this.count) + 1
+    {
+        this.count += 1
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        const SharedContext<Box> shared = SharedContext<Box> (Box (0))
+        lock (Box box in shared)
+            when box.count < 5
+        {
+            check (box.count < 5)
+            box.add ()
+            check (box.count < 6)
+            check (box.count < 5)
+        }
+        lock (const Box box in shared)
+        {
+            check (box.count < 6)
+        }
+    }
+}

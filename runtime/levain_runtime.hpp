@@ -3964,11 +3964,22 @@ namespace lv
 
     private:
         friend class Locked;
+        friend class ChangingLock;
+
+        /** A thread whose 'when' does not hold yet. It is in the stack of that thread. */
+        struct Waiting
+        {
+            Waiter& waiter;
+            bool isWoken; // only its waiter knows who can look at it
+            Waiting* next;
+        };
 
         struct State
         {
             std::mutex mutex;
-            bool isBroken = false; // whoever has the lock can look at it
+            // whoever has the lock can look at these
+            bool isBroken = false;
+            Waiting* waiting = nullptr;
         };
 
         std::unique_ptr<State> m_state;
@@ -3976,7 +3987,7 @@ namespace lv
 
     /**
      * Has a lock until its block ends. Nothing waits in such a block, so this is only a short time,
-     * and a task that has to stop does not do so here.
+     * and a task that has to stop does not do so here, but for a 'when'.
      */
     class Locked
     {
@@ -3985,25 +3996,87 @@ namespace lv
             : m_state (*monitor.m_state)
             , m_lock (m_state.mutex)
         {
+            requireWhole (line);
+        }
+
+        Locked (const Locked&) = delete;
+        Locked& operator= (const Locked&) = delete;
+
+        /** Before each look at the condition of a 'when'. This is a place where a task can stop. */
+        void
+        look (Place line)
+        {
+            Waiter& waiter = *Waiter::current ();
+            const Waiter::Target target = waiter.findTarget ();
+            if (target.isFound)
+            {
+                waiter.stop (target);
+            }
+            requireWhole (line);
+        }
+
+        /** Gives the lock back until somebody has changed the object, or the task has to stop. */
+        void
+        wait ()
+        {
+            Waiter& waiter = *Waiter::current ();
+            Monitor::Waiting self{waiter, false, m_state.waiting};
+            m_state.waiting = &self;
+            m_lock.unlock ();
+            waiter.waitUntil ([&] { return self.isWoken || waiter.findTarget ().isFound; });
+            m_lock.lock ();
+            if (self.isWoken)
+            {
+                return; // it is not in the list any more
+            }
+            Monitor::Waiting** place = &m_state.waiting;
+            while (*place != &self)
+            {
+                place = &(*place)->next;
+            }
+            *place = self.next;
+        }
+
+    protected:
+        Monitor::State& m_state;
+
+    private:
+        std::unique_lock<std::mutex> m_lock;
+
+        void
+        requireWhole (Place line) const
+        {
             if (m_state.isBroken)
             {
                 error<BrokenObjectError> (
                     line, "an error has left what this locks in the middle of a change");
             }
         }
+    };
 
-        Locked (const Locked&) = delete;
-        Locked& operator= (const Locked&) = delete;
+    /** A lock whose block can change the object. So at its end, all who wait look again. */
+    class ChangingLock : public Locked
+    {
+    public:
+        using Locked::Locked;
+
+        ~ChangingLock ()
+        {
+            Monitor::Waiting* next = std::exchange (m_state.waiting, nullptr);
+            while (next != nullptr)
+            {
+                // it cannot go on before it has the lock again, so it is still there after this
+                Monitor::Waiting& waiting = *next;
+                next = waiting.next;
+                waiting.waiter.wake ([&] { waiting.isWoken = true; });
+            }
+        }
 
         void
         setBroken ()
         {
             m_state.isBroken = true;
         }
-
-    private:
-        Monitor::State& m_state;
-        std::lock_guard<std::mutex> m_lock;
     };
 
     /** Whether all of the checks hold. */

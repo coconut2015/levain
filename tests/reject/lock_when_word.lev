@@ -1,0 +1,19 @@
+import system:SharedContext
+
+class Box
+{
+    int64 count
+}
+
+class Main
+{
+    static void main ()
+    {
+        const SharedContext<Box> shared = SharedContext<Box> (Box (0))
+        lock (Box box in shared)
+            until box.count > 0
+        {
+            box.count = 1
+        }
+    }
+}

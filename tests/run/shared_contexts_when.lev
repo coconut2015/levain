@@ -1,0 +1,216 @@
+import system:Context
+import system:Error
+import system:SharedContext
+import system:Task
+
+/// A 'lock' can wait until something holds, and looks again when somebody has changed the object.
+class Queue
+{
+    int64[] values
+    bool isFinished
+    int64 taken
+
+    invariant this.taken >= 0
+
+    void take ()
+        requires this.values.length > 0
+    {
+        const int64 last = this.values.removeLast ()
+        this.taken = int64.saturatingAdd (this.taken, last > 0 ? 1 : 0)
+    }
+
+    void count ()
+    {
+        this.taken = int64.saturatingAdd (this.taken, 1)
+    }
+
+    void fail ()
+    {
+        this.taken = -1
+    }
+
+    void add (const int64 value)
+    {
+        this.values.append (value)
+    }
+}
+
+class Main
+{
+    static void produce (const SharedContext<Queue> shared, const int64 count)
+    {
+        for (int64 i = 0; i < count; ++i)
+        {
+            lock (Queue queue in shared)
+                when queue.values.length < 3
+            {
+                queue.add (i)
+            }
+        }
+    }
+
+    static const int64 consume (const SharedContext<Queue> shared)
+    {
+        int64 sum = 0
+        bool goesOn = true
+        while (goesOn)
+        {
+            lock (Queue queue in shared)
+                when queue.values.length > 0 or queue.isFinished
+            {
+                if (queue.values.length == 0)
+                {
+                    goesOn = false
+                }
+                else
+                {
+                    sum += queue.values[queue.values.length - 1]
+                    queue.take ()
+                }
+            }
+        }
+        return sum
+    }
+
+    static void finish (const SharedContext<Queue> shared)
+    {
+        lock (Queue queue in shared)
+        {
+            queue.isFinished = true
+        }
+    }
+
+    /// It can only end when it is stopped.
+    static void waitForever (const SharedContext<Queue> shared)
+    {
+        lock (const Queue queue in shared)
+            when queue.values.length > 5 // nobody adds that many
+        {
+            print ("never", queue.values.length)
+        }
+    }
+
+    /// Each task catches its own error, since nobody knows which one would be the first.
+    static void breakIt (const SharedContext<Queue> shared)
+    {
+        try
+        {
+            lock (Queue queue in shared)
+            {
+                queue.fail ()
+            }
+        }
+        catch (const Error error)
+        {
+            check (error.getName () == "system:ContractError")
+        }
+    }
+
+    static void waitUntilBroken (const SharedContext<Queue> shared)
+    {
+        try
+        {
+            Main.waitForever (shared)
+        }
+        catch (const Error error)
+        {
+            print (error.getName ())
+        }
+    }
+
+    static void failNextToIt (const SharedContext<Queue> shared, const int64 limit)
+    {
+        try
+        {
+            tasks
+            {
+                start Main.waitForever (shared)
+                start Main.waitForever (shared)
+                check (limit > 1)
+            }
+        }
+        catch (const Error error)
+        {
+            print (error.getName ())
+        }
+    }
+
+    /// Three tasks take turns.
+    static void takeTurns (const SharedContext<Queue> shared, const int64 turn)
+    {
+        for (int64 when = 0; when < 50; ++when)
+        {
+            lock (Context<Queue> context in shared)
+                when (context.getContent ().taken % 3 == turn
+                      and when >= 0)
+            {
+                context.getMutableContent ().count ()
+            }
+        }
+    }
+
+    /// 'lock' and 'when' are names everywhere else, also in a condition.
+    static void useNames (const SharedContext<Queue> shared)
+    {
+        int64 lock = 1
+        int64 when = 2
+        lock = 3
+        when = 4
+        lock += when
+        when -= 1
+        print (lock, when)
+        const int64[] limits = [0, 200]
+        const int64 total = when
+        lock (Queue queue in shared)
+            when queue.taken < limits[1] - when and when - 1 == total - 1
+        {
+            queue.count ()
+        }
+        when = limits[0]
+        print (when)
+    }
+
+    static void main ()
+    {
+        const SharedContext<Queue> shared = SharedContext<Queue> (Queue (values: [], isFinished: false, taken: 0))
+        tasks
+        {
+            const Task<int64> first = start Main.consume (shared)
+            const Task<int64> second = start Main.consume (shared)
+            const Task<void> one = start Main.produce (shared, 500)
+            const Task<void> two = start Main.produce (shared, 500)
+            one.get ()
+            two.get ()
+            Main.finish (shared)
+            print (first.get () + second.get ())
+        }
+        const SharedContext<Queue> turns = SharedContext<Queue> (Queue (values: [], isFinished: false, taken: 0))
+        tasks
+        {
+            start Main.takeTurns (turns, 1)
+            start Main.takeTurns (turns, 2)
+            start Main.takeTurns (turns, 0)
+        }
+        lock (const Queue queue in turns)
+            when queue.taken == 150
+        {
+            print (queue.taken)
+        }
+
+        Main.useNames (turns)
+
+        // a stop, an error of another task, and an object that gets broken all end the wait
+        tasks
+        {
+            const Task<void> task = start Main.waitForever (turns)
+            task.stop ()
+        }
+        Main.failNextToIt (turns, 1)
+        tasks
+        {
+            start Main.waitUntilBroken (turns)
+            start Main.waitUntilBroken (turns)
+            start Main.breakIt (turns)
+        }
+    }
+}
