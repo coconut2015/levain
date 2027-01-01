@@ -1,3 +1,10 @@
-context_links_used.lev:31:63: error: a part of 'list' is changed in this statement, so nothing else in it can use 'list'
-context_links_used.lev:32:55: error: a part of 'list' is changed in this statement, so nothing else in it can use 'list'
-context_links_used.lev:39:13: error: 'list' cannot change in a loop over it
+context_links_used.lev:53:47: error: what 'one' leads to is also in another argument, and 'Node.take' changes one of them
+context_links_used.lev:54:52: error: the program checks that two links here are not the same; give this one a name first
+context_links_used.lev:55:58: error: 'list' is also changed through 'this'
+context_links_used.lev:56:47: error: a part of 'list' is changed in this statement, so nothing else in it can use 'list'
+context_links_used.lev:57:46: error: a part of 'list' is changed in this statement, so nothing else in it can use 'list'
+context_links_used.lev:58:45: error: a part of 'list' is changed in this statement, so nothing else in it can use 'list'
+context_links_used.lev:65:13: error: 'list' cannot change in a loop over it
+context_links_used.lev:66:13: error: 'list' cannot change in a loop over it
+context_links_used.lev:71:13: error: 'list' cannot change in a loop over it
+context_links_used.lev:77:41: error: 'list' cannot change in a loop over it

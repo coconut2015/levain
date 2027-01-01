@@ -147,7 +147,8 @@ is now. This file has what they do not: the rules for changes, and where the lan
   `src/task_checker.cpp`). An array in it has memory outside, so a `copy` for it only counts the links, without a check (`Node::isCounting`). A function can return a link of a context in a field of a parameter, and
   each caller looks for that field in its argument (`addContextsOfFields`), so it knows the place. An object without links is freed at the
   next `memoryClean`, `memoryAdd` or `memoryGetMutable`, and nowhere else. All three count as a change of `Symbol::linked`, which stands for all objects that links lead to, next to the field `content`.
-  So whoever frees or changes one somewhere else has to say so in `changesLinked`. The values of these objects are unknown to the prover at each `get`. Which
+  So whoever frees or changes one somewhere else has to say so in `changesLinked`. In a statement and in a loop, these objects are
+  apart from the content (`findContextPart`, `isApart`), and from each other if their links differ: `findLinkPairs` has what the prover or the program compares. The values of these objects are unknown to the prover at each `get`. Which
   classes a holder of links can hand out is found by type (`findLinked`).
 - The parser uses `ecs` tables: the compressed ones of CookCC 1.0 make parsers from cookcc-cpp loop
   forever.

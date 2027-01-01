@@ -1170,6 +1170,142 @@ namespace levain
         }
     }
 
+    const Node*
+    findContextPart (const Node* place)
+    {
+        for (; place != nullptr; place = getOuter (place))
+        {
+            if (place->kind != NodeKind::Call || !isReferenceCall (place))
+            {
+                continue;
+            }
+            const Symbol* owner = place->symbol->owner;
+            if (owner == nullptr || !isContextType (owner->type))
+            {
+                continue;
+            }
+            const std::string name = place->symbol->name.substr (owner->name.size () + 1);
+            if (name == "getContent" || name == "getMutableContent" || isLinkedPart (place))
+            {
+                return place;
+            }
+        }
+        return nullptr;
+    }
+
+    bool
+    isLinkedPart (const Node* call)
+    {
+        const std::string name = call->symbol->name.substr (call->symbol->owner->name.size () + 1);
+        return name.compare (0, 4, "get<") == 0 || name.compare (0, 11, "getMutable<") == 0;
+    }
+
+    bool
+    isApart (const Node* handedOut, const Node* place)
+    {
+        const Node* changed = findContextPart (handedOut);
+        if (changed == nullptr)
+        {
+            return false;
+        }
+        const Node* other = findContextPart (place);
+        const Node* context = getOuter (changed);
+        if (other == nullptr)
+        {
+            return getOverlap (context, place) == Overlap::Never;
+        }
+        return isLinkedPart (changed) || isLinkedPart (other) ||
+               getOverlap (context, getOuter (other)) == Overlap::Never;
+    }
+
+    std::vector<const Node*>
+    findPlacesIn (const Node* node)
+    {
+        std::vector<const Node*> places;
+        auto addAll = [&] (const Node* child)
+        {
+            for (; child != nullptr; child = child->next)
+            {
+                // these are statements of their own, or say something about the loop
+                if (child->kind != NodeKind::Block && child->kind != NodeKind::If &&
+                    child->kind != NodeKind::Catch && child->kind != NodeKind::Finally &&
+                    child->kind != NodeKind::Case && child->kind != NodeKind::Invariants)
+                {
+                    std::vector<const Node*> more = findPlacesIn (child);
+                    places.insert (places.end (), more.begin (), more.end ());
+                }
+            }
+        };
+        const Node* root = getRoot (node);
+        if (root == nullptr)
+        {
+            addAll (node->firstChild);
+            return places;
+        }
+        if (root->symbol != nullptr)
+        {
+            places.push_back (node);
+        }
+        // the index, and the other arguments of a call, are no part of the place
+        for (; node != root; node = getOuter (node))
+        {
+            addAll (getOuter (node)->next);
+        }
+        return places;
+    }
+
+    bool
+    isUsedApart (const Node* handedOut, const Node* expression)
+    {
+        const Symbol* variable = getRoot (handedOut)->symbol;
+        for (const Node* place : findPlacesIn (expression))
+        {
+            if (getRoot (place)->symbol == variable && !isApart (handedOut, place))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    std::vector<std::pair<const Node*, const Node*>>
+    findLinkPairs (const Node* call)
+    {
+        struct Linked
+        {
+            const Node* part;
+            bool canChange;
+        };
+        std::vector<Linked> all;
+        std::vector<std::pair<const Node*, const Node*>> pairs;
+        const Node* argument = call->firstChild->next;
+        for (const Symbol* parameter : call->symbol->parameters)
+        {
+            const Node* part = findContextPart (valueOf (argument));
+            argument = argument->next;
+            if (part == nullptr || !isLinkedPart (part) ||
+                (!parameter->isMutable && isPlain (parameter->type)))
+            {
+                continue; // what is plain is a copy
+            }
+            for (const Linked& other : all)
+            {
+                // an object has one class, if no others inherit from it
+                const bool canBeSame = part->type == other.part->type || isOpen (part->type) ||
+                                       isOpen (other.part->type);
+                if ((parameter->isMutable || other.canChange) && canBeSame &&
+                    getRoot (part)->symbol == getRoot (other.part)->symbol &&
+                    getOverlap (getOuter (part), getOuter (other.part)) != Overlap::Never)
+                {
+                    pairs.emplace_back (valueOf (other.part->firstChild->next->next),
+                                        valueOf (part->firstChild->next->next));
+                }
+            }
+            all.push_back (Linked{part, parameter->isMutable});
+        }
+        return pairs;
+    }
+
     const Symbol*
     getFirstField (const Node* place)
     {

@@ -1,0 +1,85 @@
+import system:Context
+import system:Link
+
+/// That two links lead to different objects can be proved. What an object is like after another one
+/// has changed is not known.
+class Node
+{
+    int64 points
+
+    void take (const Node other)
+    {
+        this.points = other.points
+    }
+}
+
+class Shop
+{
+    const Link<Node>[] all
+    int64 count
+}
+
+class Main
+{
+    static void different (Context<Shop> shop, const Link<Node> one, const Link<Node> two)
+        requires one != two
+    {
+        shop.getMutable (one).take (shop.get (two))
+    }
+
+    static void compared (Context<Shop> shop, const Link<Node> one, const Link<Node> two)
+    {
+        if (one != two)
+        {
+            shop.getMutable (one).take (shop.get (two))
+        }
+    }
+
+    static void notProved (Context<Shop> shop, const Link<Node> one, const Link<Node> two)
+    {
+        shop.getMutable (one).take (shop.get (two))
+    }
+
+    static void notProvedForElements (Context<Shop> shop)
+        requires shop.getContent ().all.length == 2
+    {
+        shop.getMutable (shop.getContent ().all[0]).take (shop.get (shop.getContent ().all[1]))
+    }
+
+    static void contentStays (Context<Shop> shop)
+        requires shop.getContent ().count == 1
+    {
+        for (const Link<Node> link in shop.getContent ().all)
+        {
+            shop.getMutable (link).points = 3
+        }
+        check (shop.getContent ().count == 1)
+    }
+
+    static void notProvedForObjects (Context<Shop> shop, const Link<Node> one)
+    {
+        const int64 before = shop.get (one).points
+        for (const Link<Node> link in shop.getContent ().all)
+        {
+            shop.getMutable (link).points = 3
+        }
+        check (shop.get (one).points == before)
+    }
+
+    static void main ()
+    {
+        Context<Shop> shop = Context<Shop> (Shop (all: [], count: 1))
+        @context (shop)
+        {
+            const Link<Node> one = shop.add (Node (1))
+            const Link<Node> two = shop.add (Node (2))
+            Main.different (&shop, one: one, two: two)
+            Main.compared (&shop, one: one, two: two)
+            Main.notProved (&shop, one: one, two: two)
+            Main.notProvedForObjects (&shop, one)
+        }
+        Main.contentStays (&shop)
+        Main.notProvedForElements (&shop)
+        shop.getMutableContent ().count += 1
+    }
+}

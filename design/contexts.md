@@ -191,7 +191,7 @@ A variable outside of the context can have a link, as `ada` above, and so can an
 shop.getMutable (ada).giveTo (other: &shop.getMutable (bob), points: 30)
 ```
 
-Two parts of one object cannot be used like that today, if one of them changes. Only two elements of an array can, where the program checks that they are not the same one. **Links get the same exception**, since the objects are as separate as elements:
+Two parts of one object cannot be used like that, if one of them changes. Only two elements of an array can, where the program checks that they are not the same one. **Links have the same exception**, since the objects are as separate as elements:
 
 ```
 for (const Link<Customer> customer in shop.getContent ().sorted)
@@ -202,7 +202,7 @@ for (const Link<Customer> customer in shop.getContent ().sorted)
 
 It holds only within these limits:
 
-- In a statement with `getMutable (link)`, `shop` can only be used for its content, and for objects with other links. That the links differ is proved, or checked when the program runs, also for a `get` next to a `getMutable`.
+- In a statement with `getMutable (link)`, `shop` can only be used for its content, and for objects with other links. That the links differ is proved, or checked when the program runs, also for a `get` next to a `getMutable`. Only whole objects and arrays need that: a number, a text or a link of another object is a copy, so it can even come from the same one.
 - **The whole `shop` cannot be used there**: not as an argument, not in a lambda that is passed along, and not by a called function that reaches it through a singleton.
 - `add`, `@context (shop)` and handing over are changes of all of it. So they cannot be in a loop over one of its arrays, or while a part of it is used.
 - A name for a part, such as `const Customer first = shop.get (ada)`, keeps others away from all of `shop` up to its last use, as today. Only parts without a name have the exception.
@@ -298,11 +298,11 @@ context.
 
 1. **Done: `copy` in arguments and for arrays**, and the two facts of section 3. That helps without a `Context` too.
 2. **Done: `Context` with a content**, `@context (shop)`, handing over, and the checks for what is copied in and out. All rules in `CLAUDE.md` about contexts and broken objects are changed with it. It comes before `SharedContext`, which is made from it. It was built in this order: the content with the checks, the block with `getUsed ()` and the limit, returning and replacing, fields of objects, which have one owner then, and `complete`. An object with a context and a text next to it cannot go through `complete`, since the text is in the memory of the block.
-3. **`Link`**, with `add`, `get`, `getMutable` and `contains`, and `Link<T>?`, in four parts:
+3. **Done: `Link`**, with `add`, `get`, `getMutable` and `contains`, and `Link<T>?`, in four parts:
    - **Done: the link itself.** A variable with a link is in an `@context (shop)` block for its context. A name for an object keeps others away from all objects of the context, but not from its content.
    - **Done: links in variables and arrays** outside of such a block (section 4). A function cannot return an array of them.
    - **Done: a link as a result for what is in a field**, as in `this.shop`. The caller knows of which context it is.
-   - Two objects at a time, and loops over links that change what they lead to (section 4).
+   - **Done: two objects at a time**, and loops over links that change what they lead to (section 4).
 4. **`SharedContext` and messages** with a `Context` in them, in steps 2 and 3 of [threads.md](threads.md).
 5. **What the prover knows** about links.
 

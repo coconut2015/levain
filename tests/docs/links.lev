@@ -17,6 +17,12 @@ class Customer
     {
         this.partner = partner
     }
+
+    void giveTo (Customer other, const int64 points)
+    {
+        this.points -= points
+        other.points += points
+    }
 }
 
 class Shop
@@ -42,6 +48,7 @@ class Main
             shop.getMutable (ada).addPoints (10)
             shop.getMutable (ada).setPartner (bob)
             print (Main.countPartners (shop, ada))
+            Main.share (&shop, ada)
         }
         for (const Link<Customer> customer in shop.getContent ().sorted)
         {
@@ -49,6 +56,19 @@ class Main
         }
     }
     // [use end]
+
+    // [two]
+    static void share (Context<Shop> shop, const Link<Customer> from)
+    {
+        for (const Link<Customer> customer in shop.getContent ().sorted)
+        {
+            if (customer != from)
+            {
+                shop.getMutable (from).giveTo (other: &shop.getMutable (customer), points: 1)
+            }
+        }
+    }
+    // [two end]
 
     // [walk]
     static const int64 countPartners (const Context<Shop> shop, const Link<Customer> start)

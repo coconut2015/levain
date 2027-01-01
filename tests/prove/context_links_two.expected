@@ -1,0 +1,18 @@
+context_links_two.lev:27:14: note: not proved: 'system:Context<Shop>.getMutable<Node>' requires this.contains (link)
+context_links_two.lev:27:42: note: not proved: 'system:Context<Shop>.get<Node>' requires this.contains (link)
+context_links_two.lev:34:18: note: not proved: 'system:Context<Shop>.getMutable<Node>' requires this.contains (link)
+context_links_two.lev:34:46: note: not proved: 'system:Context<Shop>.get<Node>' requires this.contains (link)
+context_links_two.lev:40:14: note: not proved: 'system:Context<Shop>.getMutable<Node>' requires this.contains (link)
+context_links_two.lev:40:31: note: not proved: these links do not lead to the same object
+context_links_two.lev:40:42: note: not proved: 'system:Context<Shop>.get<Node>' requires this.contains (link)
+context_links_two.lev:46:14: note: not proved: 'system:Context<Shop>.getMutable<Node>' requires this.contains (link)
+context_links_two.lev:46:53: note: not proved: these links do not lead to the same object
+context_links_two.lev:46:64: note: not proved: 'system:Context<Shop>.get<Node>' requires this.contains (link)
+context_links_two.lev:54:18: note: not proved: 'system:Context<Shop>.getMutable<Node>' requires this.contains (link)
+context_links_two.lev:61:35: note: not proved: 'system:Context<Shop>.get<Node>' requires this.contains (link)
+context_links_two.lev:64:18: note: not proved: 'system:Context<Shop>.getMutable<Node>' requires this.contains (link)
+context_links_two.lev:66:9: note: not proved: this 'check' holds
+context_links_two.lev:66:21: note: not proved: 'system:Context<Shop>.get<Node>' requires this.contains (link)
+context_links_two.lev:76:18: note: not proved: 'Main.different' requires one != two
+context_links_two.lev:82:14: note: not proved: 'Main.notProvedForElements' requires shop.getContent ().all.length == 2
+context_links_two.lev: proved 7 of 24 checks; the program makes the other 17 when it runs

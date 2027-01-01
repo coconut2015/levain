@@ -26,14 +26,24 @@ namespace levain
         {
             const Symbol* variable;
             const Symbol* field;
+            const Node* part = nullptr; // what gives the part of a Context that it is in
 
             bool
             overlaps (const Path& other) const
             {
                 return variable == other.variable &&
-                       (field == nullptr || other.field == nullptr || field == other.field);
+                       (field == nullptr || other.field == nullptr || field == other.field) &&
+                       (part == nullptr || other.part == nullptr ||
+                        isLinkedPart (part) == isLinkedPart (other.part));
             }
         };
+
+        /** The path of a place that belongs to a variable. */
+        Path
+        makePath (const Node* place)
+        {
+            return {getRoot (place)->symbol, getFirstField (place), findContextPart (place)};
+        }
 
         /** What a name refers to. */
         struct Reference
@@ -300,7 +310,7 @@ namespace levain
                 {
                     return {};
                 }
-                References references{{{root->symbol, getFirstField (place)}, canChange}};
+                References references{{makePath (place), canChange}};
                 add (references, getReferences (root->symbol));
                 return references;
             }
@@ -1573,7 +1583,7 @@ namespace levain
                 const Node* root = getRoot (place);
                 if (root != nullptr)
                 {
-                    change (place, {root->symbol, getFirstField (place)});
+                    change (place, makePath (place));
                 }
             }
 
@@ -1651,6 +1661,14 @@ namespace levain
                 {
                     change (context); // a task can have it
                 }
+                if (node->kind == NodeKind::Call && findContextPart (node) == node)
+                {
+                    if (node->symbol->isMutable)
+                    {
+                        change (node); // and nothing else in the context
+                    }
+                    return;
+                }
                 Changes changes;
                 collectOwnChanges (node, changes);
                 for (const auto& [variable, change] : changes)
@@ -1671,32 +1689,6 @@ namespace levain
             // Checks
             ////////////////////////////////////////////////////////////////////
 
-            /** Finds the variables in a statement, and those of which it hands out a part. */
-            static void
-            findRoots (const Node* node, std::vector<const Node*>& names,
-                       std::set<const Node*>& handedOut)
-            {
-                if (node->kind == NodeKind::Name && node->symbol != nullptr)
-                {
-                    names.push_back (node);
-                }
-                const Node* root = isHandedOut (node) ? getRoot (node) : nullptr;
-                if (root != nullptr)
-                {
-                    handedOut.insert (root);
-                }
-                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
-                {
-                    // these are statements of their own, or say something about the loop
-                    if (child->kind != NodeKind::Block && child->kind != NodeKind::If &&
-                        child->kind != NodeKind::Catch && child->kind != NodeKind::Finally &&
-                        child->kind != NodeKind::Case && child->kind != NodeKind::Invariants)
-                    {
-                        findRoots (child, names, handedOut);
-                    }
-                }
-            }
-
             /** Checks that nothing else in a statement uses what it hands out a part of. */
             void
             checkStatement (const Node* node)
@@ -1705,20 +1697,21 @@ namespace levain
                 {
                     return; // visitBlock () checks each statement in it
                 }
-                std::vector<const Node*> names;
-                std::set<const Node*> handedOut;
-                findRoots (node, names, handedOut);
-                for (const Node* name : names)
+                const std::vector<const Node*> places = findPlacesIn (node);
+                for (const Node* place : places)
                 {
-                    for (const Node* root : handedOut)
+                    for (const Node* other : places)
                     {
-                        if (name != root && name->symbol == root->symbol)
+                        const Node* root = getRoot (other);
+                        if (isHandedOut (other) && place != other &&
+                            getRoot (place)->symbol == root->symbol && !isApart (other, place))
                         {
                             std::string variable = "'" + root->symbol->name + "'";
-                            report (name, "a part of " + variable +
-                                              " that can change is used in this statement, so "
-                                              "nothing else in it can use " +
-                                              variable);
+                            report (getRoot (place),
+                                    "a part of " + variable +
+                                        " that can change is used in this statement, so nothing "
+                                        "else in it can use " +
+                                        variable);
                             return;
                         }
                     }

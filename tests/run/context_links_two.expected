@@ -1,0 +1,8 @@
+Ada. 13 3 true
+Bob. 26 4 false
+Eve. 36 5 false
+3
+AB! 2 1 true
+AB! 4 1 false
+AB! 2
+exit code 0

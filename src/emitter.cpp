@@ -3052,7 +3052,16 @@ namespace levain
                     }
                     return whole (node, makeFlat (symbol, fields));
                 }
-                bool isChecked = elements.size () > 1 && !node->isProved;
+                std::vector<std::string> checks;
+                if (!node->isProved)
+                {
+                    for (const auto& [left, right] : findLinkPairs (node))
+                    {
+                        checks.push_back ("lv::requireOtherLink (" + value (left) + ", " +
+                                          value (right) + ", " + lineOf (node) + ")");
+                    }
+                }
+                bool isChecked = (elements.size () > 1 && !node->isProved) || !checks.empty ();
                 return inOrder (
                     operands,
                     [&] (const std::vector<std::string>& texts)
@@ -3064,13 +3073,19 @@ namespace levain
                         {
                             return result;
                         }
+                        std::vector<std::string> all = checks;
                         std::vector<std::string> addresses;
                         for (std::size_t element : elements)
                         {
                             addresses.push_back ("&" + texts[element]);
                         }
-                        return "(lv::checkSeparate ({" + join (addresses) + "}, " + lineOf (node) +
-                               "), " + result + ")";
+                        if (addresses.size () > 1)
+                        {
+                            all.push_back ("lv::checkSeparate ({" + join (addresses) + "}, " +
+                                           lineOf (node) + ")");
+                        }
+                        all.push_back (result);
+                        return "(" + join (all) + ")";
                     },
                     isChecked, symbol->isReference);
             }

@@ -1,61 +1,95 @@
 import system:Context
 import system:Link
 
-/// An object that a link leads to is a part of the whole context for the other rules.
+/// An object that a link leads to can only change next to others that are certainly not the same.
 class Node
 {
-    String name
+    const String name
     int64 points
+    int64[] values
 
-    void setName (const String name)
+    void take (const Node other)
     {
-        this.name = name
+        this.points += other.points
+        this.values.appendAll (other.values)
+    }
+
+    void add (const int64[] values)
+    {
+        this.values.appendAll (values)
+    }
+
+    void addPoints (const int64 points)
+    {
+        this.points += points
     }
 }
 
 class List
 {
     Link<Node>[] all
+    int64 count
+
+    void take (const List other)
+    {
+        this.count += other.count
+    }
 }
 
 class Main
 {
-    static void both (Node left, Node right)
+    static const int64 count (const Context<List> list)
     {
-        left.points += 1
-        right.points += 1
+        return list.getContent ().count
+    }
+
+    static const Link<Node> pick (const Link<Node> link)
+    {
+        return link
     }
 
     static void use (Context<List> list, const Link<Node> one, const Link<Node> two)
     {
-        Main.both (left: &list.getMutable (one), right: &list.getMutable (two))
-        list.getMutable (one).setName (list.get (two).name)
+        list.getMutable (one).take (list.get (one))
+        list.getMutable (one).take (list.get (Main.pick (two)))
+        list.getMutable (one).add (list.get (two).values.slice (from: 0, to: 1))
+        list.getMutable (one).addPoints (Main.count (list))
+        list.getMutableContent ().take (list.getContent ())
+        list.getMutable (one).points = list.getUsed ()
     }
 
     static void loop (Context<List> list)
     {
         for (const Link<Node> link in list.getContent ().all)
         {
-            list.getMutable (link).points += 1
+            list.getMutableContent ().all.append (link)
+            list = Context<List> (List (all: [], count: 0))
         }
-    }
-
-    static void clear (Context<List> list)
-    {
-        list.getMutableContent ().all.clear ()
+        const Link<Node> first = list.getContent ().all[0]
+        for (const int64 value in list.get (first).values)
+        {
+            list.getMutable (first).addPoints (value)
+        }
+        @context (list)
+        {
+            for (const Link<Node> link in list.getContent ().all)
+            {
+                const Link<Node> more = list.add (Node (name: "", points: 1, values: []))
+                print (more == link)
+            }
+        }
     }
 
     static void main ()
     {
-        Context<List> list = Context<List> (List ([]))
+        Context<List> list = Context<List> (List (all: [], count: 0))
         @context (list)
         {
-            const Link<Node> one = list.add (Node (name: "a", points: 1))
-            const Link<Node> two = list.add (Node (name: "b", points: 1))
+            const Link<Node> one = list.add (Node (name: "a", points: 1, values: []))
+            const Link<Node> two = list.add (Node (name: "b", points: 1, values: []))
             list.getMutableContent ().all.append (one)
             Main.use (&list, one: one, two: two)
         }
         Main.loop (&list)
-        Main.clear (&list)
     }
 }

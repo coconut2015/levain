@@ -1,0 +1,154 @@
+import system:Context
+import system:Link
+
+/// What a link leads to can change next to the content, and next to an object with another link.
+class Account
+{
+    String name
+    int64 points
+    Link<Account>? friend
+    int64[] history
+
+    void addPoints (const int64 points)
+    {
+        this.points += points
+        this.history.append (this.points)
+    }
+
+    void giveTo (Account other, const int64 points)
+    {
+        this.addPoints (-points)
+        other.addPoints (points)
+    }
+
+    void learnFrom (const Account other)
+    {
+        this.history.appendAll (other.history)
+    }
+
+    void rename (const String name)
+    {
+        this.name = ""
+        this.name = String.concat (name, "!")
+    }
+
+    void setFriend (const Link<Account>? friend)
+    {
+        this.friend = null
+        this.friend = friend
+    }
+}
+
+class Shop
+{
+    String title
+    int64 bonus
+    Link<Account>[] accounts
+
+    void nameAfter (const Account account)
+    {
+        this.title = copy (account.name)
+        this.bonus += account.points
+    }
+}
+
+class Office
+{
+    Context<Shop> shop
+    int64 rounds
+
+    void open (const String name, const int64 points)
+    {
+        @context (this.shop)
+        {
+            const String whole = String.concat (name, ".")
+            const Account account = Account (name: whole, points: points, friend: null, history: [])
+            const Link<Account> link = this.shop.add (copy (account))
+            this.shop.getMutableContent ().accounts.append (link)
+        }
+    }
+
+    /// The loop goes through the content, which stays as it is.
+    void reward ()
+    {
+        @context (this.shop)
+        {
+            for (const Link<Account> link in this.shop.getContent ().accounts)
+            {
+                this.shop.getMutable (link).addPoints (this.shop.getContent ().bonus)
+                this.rounds += 1
+            }
+        }
+    }
+
+    void connect ()
+    {
+        @context (this.shop)
+        {
+            const Link<Account> first = this.shop.getContent ().accounts[0]
+            for (const Link<Account> link in this.shop.getContent ().accounts)
+            {
+                if (link != first)
+                {
+                    this.shop.getMutable (link).setFriend (first)
+                    this.shop.getMutable (first).giveTo (other: &this.shop.getMutable (link), points: 1)
+                    this.shop.getMutable (link).learnFrom (this.shop.get (first))
+                }
+            }
+        }
+    }
+
+    void show () const
+    {
+        for (const Link<Account> link in this.shop.getContent ().accounts)
+        {
+            const Account account = this.shop.get (link)
+            print (account.name, account.points, account.history.length, account.friend == null)
+        }
+    }
+}
+
+class Main
+{
+    static void swap (int64 left, int64 right)
+    {
+        const int64 before = left
+        left = right
+        right = before
+    }
+
+    static void main ()
+    {
+        Office office = Office (shop: Context<Shop> (Shop (title: "", bonus: 5, accounts: [])), rounds: 0)
+        office.open (name: "Ada", points: 10)
+        office.open (name: "Bob", points: 20)
+        office.open (name: "Eve", points: 30)
+        office.reward ()
+        office.connect ()
+        office.show ()
+        print (office.rounds)
+
+        Context<Shop> shop = Context<Shop> (Shop (title: "Books", bonus: 1, accounts: []))
+        @context (shop)
+        {
+            const String name = String.concat ("A", "B")
+            const Link<Account> a = shop.add (Account (name: name, points: 1, friend: null, history: [7]))
+            const Link<Account> b = shop.add (Account (name: "C", points: 2, friend: a, history: [8]))
+            shop.getMutableContent ().accounts.append (a)
+            shop.getMutableContent ().accounts.append (b)
+            shop.getMutable (b).setFriend (shop.get (b).friend)
+            shop.getMutable (a).rename (shop.get (a).name)
+            shop.getMutable (b).name = shop.get (a).name
+            shop.getMutableContent ().nameAfter (shop.get (a))
+            shop.getMutable (a).points += shop.get (a).points + shop.getContent ().bonus
+        }
+        Main.swap (left: &shop.getMutable (shop.getContent ().accounts[0]).points,
+                   right: &shop.getMutable (shop.getContent ().accounts[1]).points)
+        for (const Link<Account> link in shop.getContent ().accounts)
+        {
+            const Account account = shop.get (link)
+            print (account.name, account.points, account.history.length, account.friend == null)
+        }
+        print (shop.getContent ().title, shop.getContent ().bonus)
+    }
+}

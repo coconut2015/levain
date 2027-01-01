@@ -1,0 +1,43 @@
+import system:Context
+import system:Link
+
+/// If two links lead to the same object, it cannot change next to itself. Only the running program knows.
+class Node
+{
+    String name
+
+    void join (const Node other)
+    {
+        this.name = ""
+        print (other.name)
+    }
+}
+
+class Shop
+{
+    Link<Node>[] all
+}
+
+class Main
+{
+    static void join (Context<Shop> shop, const int64 left, const int64 right)
+    {
+        const Link<Node> first = shop.getContent ().all[left]
+        shop.getMutable (first).join (shop.get (shop.getContent ().all[right]))
+        print (shop.get (first).name.byteLength)
+    }
+
+    static void main ()
+    {
+        Context<Shop> shop = Context<Shop> (Shop ([]))
+        @context (shop)
+        {
+            const Link<Node> one = shop.add (Node (String.concat ("o", "ne")))
+            const Link<Node> two = shop.add (Node (String.concat ("t", "wo")))
+            shop.getMutableContent ().all.append (one)
+            shop.getMutableContent ().all.append (two)
+        }
+        Main.join (shop: &shop, left: 0, right: 1)
+        Main.join (shop: &shop, left: 1, right: 1)
+    }
+}
