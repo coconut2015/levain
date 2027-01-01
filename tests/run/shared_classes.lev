@@ -23,11 +23,16 @@ class Statistics
     const Settings& settings
 }
 
-@shared
 @singleton
 class Settings
 {
     const int64 amount
+
+    virtual const int64 getTwice () const
+        never throws
+    {
+        return int64.saturatingAdd (this.amount, this.amount)
+    }
 
     static const Settings& getInstance ()
     {

@@ -1793,13 +1793,17 @@ namespace levain
     }
 
     std::string
-    describeClass (const Symbol* symbol)
+    describeClass (const Symbol* symbol, bool isForOthers)
     {
         if (symbol->isException || (symbol->fields.empty () && !symbol->isInterface))
         {
             return ""; // nobody needs an object of it
         }
         const std::string reason = getUnshared (symbol);
+        if (isForOthers && !reason.empty ())
+        {
+            return "cannot be '@shared'\n"; // the reason can be something private
+        }
         return reason.empty () ? "can be '@shared'\n"
                                : "cannot be '@shared', since " + reason + '\n';
     }

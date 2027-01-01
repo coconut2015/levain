@@ -568,7 +568,8 @@ namespace levain
                         ? describeFacts (symbol, m_hasProofs,
                                          symbol->node->tree->getModule () != m_program.getModule ())
                     : symbol->kind == SymbolKind::Class && !symbol->isTemplate
-                        ? describeClass (symbol)
+                        ? describeClass (symbol,
+                                         symbol->node->tree->getModule () != m_program.getModule ())
                         : "";
                 m_addSymbol
                     .with (number, name, std::string (getKind (symbol)),

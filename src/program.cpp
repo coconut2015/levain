@@ -1483,6 +1483,10 @@ namespace levain
         bool
         canHaveHeirs (const Symbol* symbol)
         {
+            if (symbol->isSingleton)
+            {
+                return false; // nobody can inherit from it
+            }
             return symbol->isInterface || symbol->base != nullptr ||
                    std::any_of (symbol->members.begin (), symbol->members.end (),
                                 [] (const auto& member) { return member.second->isVirtual; });

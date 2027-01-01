@@ -53,6 +53,23 @@ public class Names
     }
 }
 E2
+cat > ../base/src/Counter.lev <<'E2'
+public class Counter
+{
+    int64 secret
+
+    public void add ()
+        requires this.getSecret () < 100
+    {
+        this.secret += 1
+    }
+
+    public const int64 getSecret () const
+    {
+        return this.secret
+    }
+}
+E2
 cat > module.toml <<'E2'
 name = "paint"
 version = "1.0.0"
@@ -206,9 +223,19 @@ expect show Color.RED <<'E2'
 src/Color.lev:3: value paint:Color.RED
     RED
 E2
-# what is public in another module, and nothing else of it
+# what is public in another module, and nothing else of it, also not why Counter cannot be '@shared'
 expect module base <<'E2'
 ../base/module.toml: module base 0.2.0
+../base/src/Counter.lev:1: class base:Counter
+    public class Counter
+      - cannot be '@shared'
+../base/src/Counter.lev:5: function base:Counter.add
+    public void add ()
+        requires this.getSecret () < 100
+      - changes this.secret
+../base/src/Counter.lev:11: function base:Counter.getSecret
+    public const int64 getSecret () const
+      - changes nothing
 ../base/src/Names.lev:2: class base:Names
     /// Names for people.
     public class Names
