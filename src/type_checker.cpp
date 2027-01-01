@@ -2081,7 +2081,9 @@ namespace levain
             {
                 if (isContextType (type))
                 {
-                    return; // it is handed over as it is
+                    // it is handed over as it is, and nobody may have made one before this
+                    requireInContext (node, type->symbol->fields.front ()->type);
+                    return;
                 }
                 if (canBeOpen (type) || holdsOpen (type) || isReleasable (type) ||
                     holdsContext (type) || holdsReferences (type) || holdsLinks (type) ||
@@ -11869,7 +11871,9 @@ namespace levain
                 const Symbol* content = context->symbol->fields.front ()->type->symbol;
                 static const std::string START =
                     std::string (SYSTEM_MODULE) + ":" + MESSAGE_NAME + "<";
-                return content->name.compare (0, START.size (), START) == 0 ? content : nullptr;
+                const bool isMessage =
+                    content != nullptr && content->name.compare (0, START.size (), START) == 0;
+                return isMessage ? content : nullptr;
             }
 
             /** What is written in 'queue.send (...)' is made in memory of its own. */
