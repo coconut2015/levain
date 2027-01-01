@@ -3004,13 +3004,12 @@ namespace levain
                     bool isFunction = symbol->kind == SymbolKind::Function;
                     bool isNew = getRoot (argument) == nullptr;
                     bool isPlace = parameter->isMutable && (isFunction || parameter->isReference);
-                    std::string text = isPlace && !isNew ? place (argument)
+                    const bool isGiven =
+                        !isFunction && !parameter->isReference && holdsContext (argument->type);
+                    std::string text = isGiven             ? moved (argument)
+                                       : isPlace && !isNew ? place (argument)
                                        : isFunction ? this->argument (argument, parameter->type)
                                                     : value (argument, parameter->type);
-                    if (!isFunction && !parameter->isReference && holdsContext (argument->type))
-                    {
-                        text = moved (argument);
-                    }
                     if (isFunction && canChange && !parameter->isMutable && !isNew &&
                         isPlain (parameter->type) && holdsPointers (parameter->type) &&
                         argument->type == parameter->type)
