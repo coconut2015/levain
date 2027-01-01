@@ -60,7 +60,7 @@ Rules for all of it:
 |---|---|---|
 | **`system`** | What the compiler knows or what belongs to the basic types: arrays, `String`, `Iterator`, `Exception` and `Error`, `Closeable`, `Transaction`, `Task`, `Context`, `SharedContext`, `MessageQueue`, `Duration`, `Math` | the language |
 | **`std`** | `HashMap` and the like, files, the network, and other useful classes | its own pace, as the goal |
-| **Modules of their own** | `crypto`, `ssh`, `http` and others | their own pace |
+| **Modules of their own** | `crypto`, `ssh` and others | their own pace |
 
 **What is in `std`:**
 
@@ -71,7 +71,7 @@ Rules for all of it:
 | `std:numbers/...` | `Decimal`, `BigInteger`, `BigDecimal` |
 | `std:io/...` | `InputStream`, `OutputStream`, `BufferedReader`, `BufferedWriter` |
 | `std:files/...` | `File`, `Files`, `Path`, `Directory` |
-| `std:network/...` | `Socket`, `ServerSocket` |
+| `std:network/...` | `Socket`, `ServerSocket`, `HttpClient`, `HttpServer` |
 | `std:time/...` | `Instant`, `ZonedDateTime`, `Clock`, `Stopwatch` |
 | `std:utils/...` | `Random`, `SecureRandom`, `Program`, `Process` |
 | `std:log/...` | `Log` |
@@ -98,7 +98,6 @@ import system:Math
 |---|---|---|
 | `crypto` | Encryption and TLS, which is the new name of SSL. Both are in OpenSSL, so they are one module | OpenSSL |
 | `ssh` | Commands and files on another computer | libssh2, `crypto` |
-| `http` | The client and the server | `crypto` for HTTPS |
 | `compression` | | zlib, zstd |
 | `sqlite` | | SQLite |
 | `unicode` | Upper case, sorting and encodings for all languages | ICU |
@@ -327,7 +326,7 @@ static const String ask (const String host, const String question)
 tasks within Duration.seconds (5)
 {
     const Task<String> task = start Main.ask (host: host, question: request)
-    answer = promote (task.get ())
+    answer = task.get ()
 }
 ```
 
@@ -338,7 +337,23 @@ tasks within Duration.seconds (5)
 - How a connection that a loop has accepted goes to a new task is open there. Until that is decided, a `MessageQueue` takes it to a worker.
 - **`SocketException` is an `IOException`**, with `ConnectException` and `UnknownHostException` below it.
 
-**HTTP** is a module of its own:
+**HTTP is in `std:network`, and HTTPS is the same code with another connection.** HTTPS is HTTP through TLS, and TLS needs OpenSSL, which `std` must not need. So the client only knows an interface:
+
+| | Where | What it makes |
+|---|---|---|
+| `Connector` | an interface in `std:network` | A `Connection`, which is an `InputStream` and an `OutputStream` |
+| `PlainConnector` | `std:network` | A `Socket`, for `http://` |
+| `TlsConnector` | the module `crypto` | A `TlsConnection`, for `https://` |
+
+```
+HttpClient client = HttpClient (connector: TlsConnector ())
+```
+
+- **The caller always says which one.** There is no default, so nobody sends a password without encryption by accident, and a reviewer sees `PlainConnector` at once. It is right behind a proxy, on the same computer, and in tests.
+- **The address has to fit.** A client with a `PlainConnector` refuses `https://`, and one with a `TlsConnector` refuses `http://`, both with an exception before anything is sent.
+- A server gets its connections in the same way, from a `ServerSocket` or from a `TlsServerSocket` of `crypto`.
+
+**More about HTTP:**
 
 - The client and the server are written in Levain, for HTTP/1.1 at first. Parsing what strangers send is where C has most of its holes, and where contracts and
   checked indexes help most.
@@ -574,12 +589,12 @@ Each step is one pull request or a few. Steps 1 to 6 of [threads.md](threads.md)
 4. **Files**, input and output, `Program`, time and random numbers.
 5. **`Log`**, and JSON.
 6. **A small demonstration**, such as an engine for regular expressions. It shows what is missing before more is built.
-7. **The network**, with the end of a program by a signal, and `crypto` with TLS, then HTTP.
+7. **The network**, with the end of a program by a signal, then HTTP, and `crypto` with TLS, which makes it HTTPS.
 8. **SQLite and compression.**
 9. **`Decimal`**, `BigInteger` and `BigDecimal`.
 10. **Science**, after its own design.
 
-Steps 7 to 10 do not depend on each other, but for HTTPS. So their order can change with what is needed most.
+Steps 7 to 10 do not depend on each other. So their order can change with what is needed most.
 
 ## To decide
 
@@ -611,6 +626,6 @@ Each has a recommendation, which is what the text above describes.
 13. **`Matrix.multiply` gives the same everywhere, and `Blas.multiply` is fast** (section 9). The other way is only the fast one.
 14. **A small demonstration comes after step 5**, and the real one after the library.
 
-**Decided already:** `system` has only what the language needs, with `Math`. `HashMap` and the like, files, the network and what is useful are in `std`, which will change without the compiler one day. Encryption, TLS and SSH are
+**Decided already:** `system` has only what the language needs, with `Math`. `HashMap` and the like, files, the network with HTTP and what is useful are in `std`, which will change without the compiler one day. Encryption, TLS and SSH are
 modules of their own. The library is as large as those of C and C++ and has the names of Java, with a hash map and a sorted map. The library comes before a demonstration, input and output, the network and encryption are part of it, wrappers are fine, science is
 considered, `int128` and `uint128` have operators, and no class has any.
