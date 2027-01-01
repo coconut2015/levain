@@ -1,0 +1,2 @@
+tasks_lent_copies_inside.lev:43:31: error: a task of 'Main.lend' changes 'shop' and its counters, and this could be a part of it
+tasks_lent_copies_inside.lev:43:25: error: 'Main.lend' can let a task use 'shop', in which this block makes its memory; call it outside of the block

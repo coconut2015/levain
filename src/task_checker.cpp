@@ -456,6 +456,10 @@ namespace levain
             static bool
             uses (const Node* node, const Node* context)
             {
+                if (node->type != nullptr && isPlain (node->type) && !holdsPointers (node->type))
+                {
+                    return false; // such as the length of an array in it
+                }
                 if (node->kind == NodeKind::Call && node->symbol->kind == SymbolKind::Builtin &&
                     (node->symbol->name == "copy" || node->symbol->name == "concat") &&
                     !holdsLinks (node->type))

@@ -1,0 +1,1 @@
+message_queues_cycle_templates.lev:21:15: error: 'Hub<int64>' does not work: 'Item<int64>' does not work: 'Item<int64>' contains itself; use an array for the inner ones (message_queues_cycle_templates.lev:11:7) (message_queues_cycle_templates.lev:7:24)
