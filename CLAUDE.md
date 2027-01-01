@@ -209,7 +209,8 @@ Singletons are done too, and so are `float16` and
 query`, kept proofs, dependencies from Git, inheritance, templates with types and constants, `T[SIZE]`, lambdas,
 what arrays can do with them, interfaces with `@implements` or after the `:` of a class, loops through
 iterators, `char` with `text.chars ()`, `Releasable`, and `transaction`. Of tasks, `tasks`, `start`, `get ()` and `stop ()` are done, and
-the rest is next (`design/threads.md`). After that comes step 9 of `design/syntax.md`: libraries.
+the rest is next (`design/threads.md`). After that come the first three steps of `design/agents.md`, which are tools for agents, and then step 9 of
+`design/syntax.md`: libraries.
 
 After them:
 
