@@ -1,16 +1,19 @@
-copy_arguments.lev:116:26: error: this value is released at the end of its context, before 'title'; use 'copy' to keep it
-copy_arguments.lev:118:27: error: this value is released at the end of its context, before 'title'; use 'copy' to keep it
-copy_arguments.lev:121:21: error: this value is released at the end of its context, before 'title'; use 'copy' to keep it
-copy_arguments.lev:81:25: error: this value is released at the end of its context, before the caller gets it; use 'copy' to keep it
-copy_arguments.lev:57:27: error: 'Box.setText' keeps this in an object that belongs to somebody else, which can be there for longer
-copy_arguments.lev:58:27: error: 'Box.setText' keeps this in an object that belongs to somebody else, which can be there for longer
-copy_arguments.lev:95:26: error: 'Box.setText' keeps this in 'box', which is there for longer; use 'copy'
-copy_arguments.lev:97:13: error: 'Box.setLonger' can keep memory of this context in 'box', which is there for longer; call it after the '@context' block
-copy_arguments.lev:111:28: error: 'Box.setText' keeps this in 'outer', which is there for longer; use 'copy'
-copy_arguments.lev:112:48: error: 'Main.addName' keeps this in 'names', which is there for longer; use 'copy'
-copy_arguments.lev:113:31: error: 'Box.setText' keeps this in 'boxes', which is there for longer; use 'copy'
-copy_arguments.lev:114:13: error: 'Box.setLonger' can keep memory of this context in 'outer', which is there for longer; call it after the '@context' block
-copy_arguments.lev:115:13: error: 'Box.setCopy' can keep memory of this context in 'outer', which is there for longer; call it after the '@context' block
-copy_arguments.lev:119:61: error: 'Main.fill' keeps this in 'outer', which is there for longer; use 'copy'
-copy_arguments.lev:122:47: error: 'Settings.setTitle' keeps this in the singleton 'Settings.getInstance ()', which is there for longer; use 'copy'
-copy_arguments.lev:124:33: error: 'Box.setText' keeps this in 'outer', which is there for longer; use 'copy'
+copy_arguments.lev:114:32: error: this value is released at the end of its context, before 'names'; use 'copy' to keep it
+copy_arguments.lev:143:26: error: this value is released at the end of its context, before 'title'; use 'copy' to keep it
+copy_arguments.lev:145:27: error: this value is released at the end of its context, before 'title'; use 'copy' to keep it
+copy_arguments.lev:148:21: error: this value is released at the end of its context, before 'title'; use 'copy' to keep it
+copy_arguments.lev:87:25: error: this value is released at the end of its context, before the caller gets it; use 'copy' to keep it
+copy_arguments.lev:63:27: error: 'Box.setText' keeps this in an object that belongs to somebody else, which can be there for longer
+copy_arguments.lev:64:27: error: 'Box.setText' keeps this in an object that belongs to somebody else, which can be there for longer
+copy_arguments.lev:101:26: error: 'Box.setText' keeps this in 'box', which is there for longer; use 'copy'
+copy_arguments.lev:103:13: error: 'Box.setLonger' can keep memory of this context in 'box', which is there for longer; call it after the '@context' block
+copy_arguments.lev:123:34: error: 'Main.keepBoth' can keep memory of this context in 'box', which is there for longer; call it after the '@context' block
+copy_arguments.lev:123:47: error: 'Main.keepBoth' can keep memory of this context in 'names', which is there for longer; call it after the '@context' block
+copy_arguments.lev:138:28: error: 'Box.setText' keeps this in 'outer', which is there for longer; use 'copy'
+copy_arguments.lev:139:48: error: 'Main.addName' keeps this in 'names', which is there for longer; use 'copy'
+copy_arguments.lev:140:31: error: 'Box.setText' keeps this in 'boxes', which is there for longer; use 'copy'
+copy_arguments.lev:141:13: error: 'Box.setLonger' can keep memory of this context in 'outer', which is there for longer; call it after the '@context' block
+copy_arguments.lev:142:13: error: 'Box.setCopy' can keep memory of this context in 'outer', which is there for longer; call it after the '@context' block
+copy_arguments.lev:146:61: error: 'Main.fill' keeps this in 'outer', which is there for longer; use 'copy'
+copy_arguments.lev:149:47: error: 'Settings.setTitle' keeps this in the singleton 'Settings.getInstance ()', which is there for longer; use 'copy'
+copy_arguments.lev:151:33: error: 'Box.setText' keeps this in 'outer', which is there for longer; use 'copy'

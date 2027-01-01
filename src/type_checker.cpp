@@ -5574,10 +5574,7 @@ namespace levain
                     throw;
                 }
                 m_hasTarget = false;
-                if (m_targetArray == nullptr)
-                {
-                    addDestination (value, Destination{m_target, nullptr, nullptr});
-                }
+                addDestination (value, Destination{m_target, nullptr, nullptr, m_targetArray});
                 requireUnused (target, value);
                 requireCopy (value, true);
                 if (!holdsPointers (type))
@@ -5898,6 +5895,7 @@ namespace levain
                 const Symbol* target; // what is assigned to, or nothing for the caller
                 const Node* call;     // the call that gets it as an argument, or nothing
                 const Symbol* parameter;
+                const Node* array = nullptr; // what gets it as an element, and only knows where
             };
 
             /** A 'copy' that is an argument, or a part of a new one. */
@@ -6079,6 +6077,34 @@ namespace levain
                     context = std::min (context, findContext (found->second));
                 }
                 return context;
+            }
+
+            /**
+             * The array in whose context a value goes, if only the array knows that. The value must
+             * not stay anywhere else.
+             */
+            const Node*
+            findArray (Destination destination) const
+            {
+                while (destination.call != nullptr)
+                {
+                    const Node* call = destination.call;
+                    auto found = m_destinations.find (call);
+                    if (found == m_destinations.end () || !knowsResult (call) ||
+                        call->symbol->returned.count (destination.parameter) == 0)
+                    {
+                        return nullptr;
+                    }
+                    for (const Symbol* parameter : call->symbol->parameters)
+                    {
+                        if (parameter->kept.count (destination.parameter) != 0)
+                        {
+                            return nullptr;
+                        }
+                    }
+                    destination = found->second;
+                }
+                return destination.array;
             }
 
             /** What the memory of a value belongs to. */
@@ -6379,8 +6405,12 @@ namespace levain
             {
                 for (const CopiedArgument& argument : m_copied)
                 {
-                    argument.copy->context = findContext (argument.destination);
-                    argument.copy->isOutward = argument.copy->context != argument.context;
+                    Node* copy = argument.copy;
+                    copy->array = findArray (argument.destination);
+                    // with an array, it is there as long as that
+                    copy->context = copy->array != nullptr ? STATIC_REGION
+                                                           : findContext (argument.destination);
+                    copy->isOutward = copy->context != argument.context;
                 }
                 m_variableOrigins.clear ();
                 bool isNew = false;
@@ -10585,10 +10615,7 @@ namespace levain
                     throw;
                 }
                 m_hasTarget = false;
-                if (m_targetArray == nullptr)
-                {
-                    addDestination (value, Destination{m_target, nullptr, nullptr});
-                }
+                addDestination (value, Destination{m_target, nullptr, nullptr, m_targetArray});
                 requireNoAlias (value, element);
                 if (type == element)
                 {

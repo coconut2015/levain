@@ -18,6 +18,12 @@ class Box
         this.text = copy (text)
     }
 
+    const String keepAndReturn (const String text)
+    {
+        this.text = text
+        return text
+    }
+
     const String exchange (const String text)
     {
         const String before = this.text
@@ -96,6 +102,27 @@ class Main
             box.setText (text)
             box.setLonger (text)
         }
+    }
+
+    /// The text stays in the box too, and nobody knows whether that is where the array is.
+    static void keepBoth (Box box, String[] names, const String text)
+    {
+        @context
+        {
+            const String inner = String.concat (text, "!")
+            names.append (box.keepAndReturn (copy (inner)))
+            names.append (Main.pick (left: inner, right: ""))
+        }
+    }
+
+    static void callKeepBoth (Box box, const String text)
+    {
+        String[] names = []
+        @context
+        {
+            Main.keepBoth (box: &box, names: &names, text: text)
+        }
+        print (names.length)
     }
 
     static void main ()

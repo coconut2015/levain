@@ -130,6 +130,33 @@ class Main
         Settings.getInstance ().title = box.keepAndRead (copy (text))
     }
 
+    /// Only the array knows where it is, so a caller can be in any block.
+    static void addLonger (String[] names, const String text)
+    {
+        @context
+        {
+            const String inner = String.concat (text, "+")
+            names.append (Main.pick (left: copy (inner), right: ""))
+            names[0] = Main.pick (left: Main.pick (left: "", right: copy (inner)), right: "")
+        }
+        names.append (Main.pick (left: copy (text), right: ""))
+    }
+
+    static void arrays ()
+    {
+        String[] names = ["first"]
+        @context
+        {
+            const String text = String.concat ("na", "me")
+            Main.addLonger (names: &names, text: text)
+        }
+        const String noise = String.concat ("noi", "se")
+        for (const String name in names)
+        {
+            print (name, noise)
+        }
+    }
+
     /// In a loop, so that memory which is gone is used again.
     static void loop (Box box)
     {
@@ -168,6 +195,7 @@ class Main
         print (Main.pickLater ("abc"))
         Main.nested (box: &outer, text: String.concat ("ne", "sted"))
         Main.parts (String.concat ("part", ""))
+        Main.arrays ()
         Main.loop (&outer)
         Main.keepPair (box: &outer, name: String.concat ("a", "b"), isLong: true)
         print (outer.text)
