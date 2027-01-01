@@ -95,6 +95,8 @@ nine
 - `switch` goes on with the next `case` without `break`. It works for integers, characters and enums.
 - `return` without a value ends a `void` function.
 - Names are needed for the arguments whose type another parameter has too. Naming all of them is fine.
+- A function that returns something needs a `return` at its end, also after a `while (true)`.
+- A constant is a number, a `bool`, a `char`, a text or the value of an enum, and no array.
 - A constant of the same class is written without the class, and one of another class with it: `Counter.MAX`.
 - These words cannot be names: `and`, `as`, `break`, `case`, `catch`, `class`, `complete`, `const`, `continue`, `default`, `else`, `ensures`, `enum`,
   `exists`, `finally`, `for`, `forall`, `if`, `import`, `in`, `interface`, `invariant`, `never`, `not`, `only`, `or`, `override`, `public`, `requires`,

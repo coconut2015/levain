@@ -1,0 +1,5 @@
+passed NumbersTest.writesNumbers
+passed NumbersTest.readsNumbers
+passed NumbersTest.refusesLetters
+passed NumbersTest.refusesNothing
+example.lev: 4 of 4 tests passed

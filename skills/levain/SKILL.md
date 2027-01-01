@@ -10,7 +10,8 @@ You have not seen much Levain, and it is not C++, Java or Rust. The pages in `gu
 1. **Read [mistakes](guide/mistakes.md) before your first line.** It has what you would write, and what Levain has in its place.
 2. [syntax](guide/syntax.md) and [types](guide/types.md) have whole programs to look at.
 3. [overview](guide/overview.md) lists the other topics. Read the one that you need, such as [tasks](guide/tasks.md).
-4. [system](guide/system.md) has all classes that exist. There are no others yet, so do not invent one.
+4. [examples](examples/README.md) lists whole programs, and what each one shows. Read the one that is closest to your task.
+5. [system](guide/system.md) has all classes that exist. There are no others yet, so do not invent one.
 
 Is there a compiler? Try `levain --help`. If not, [install](guide/install.md) says how to build it. Until then, write what you can, and say
 that it is not checked. With a compiler, `levain guide <topic>` shows the page for its version.

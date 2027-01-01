@@ -1,0 +1,4 @@
+passed WordsTest.emptyText
+passed WordsTest.severalSpaces
+passed WordsTest.normalText
+example.lev: 3 of 3 tests passed

@@ -1,0 +1,67 @@
+import system:Context
+import system:Link
+
+/// A place, and where one gets from there. Places can lead to each other in a circle, so they are found with links.
+class Place
+{
+    const String name
+    Link<Place>[] next
+
+    void addWay (const Link<Place> place)
+    {
+        this.next.append (place)
+    }
+}
+
+class Map
+{
+    Link<Place>[] places
+}
+
+class Main
+{
+    /// All links belong to the context, and so does what is made in this block.
+    static Context<Map> make ()
+    {
+        Context<Map> map = Context<Map> (Map (places: []))
+        @context (map)
+        {
+            const Link<Place> home = map.add (Place (name: "home", next: []))
+            const Link<Place> shop = map.add (Place (name: "shop", next: []))
+            const Link<Place> lake = map.add (Place (name: "lake", next: []))
+            const Link<Place> moon = map.add (Place (name: "moon", next: []))
+            map.getMutable (home).addWay (shop)
+            map.getMutable (shop).addWay (lake)
+            map.getMutable (lake).addWay (home)
+            map.getMutableContent ().places.append (home)
+            map.getMutableContent ().places.append (moon)
+        }
+        return map
+    }
+
+    /// Goes to each place once, the near ones first.
+    static void walk (const Context<Map> map, const Link<Place> start)
+    {
+        Link<Place>[] seen = [start]
+        for (int64 i = 0; i < seen.length; ++i)
+        {
+            print (i, map.get (seen[i]).name)
+            for (const Link<Place> next in map.get (seen[i]).next)
+            {
+                if (not seen.contains (next))
+                {
+                    seen.append (next)
+                }
+            }
+        }
+    }
+
+    static void main ()
+    {
+        const Context<Map> map = Main.make ()
+        for (const Link<Place> start in map.getContent ().places)
+        {
+            Main.walk (map, start)
+        }
+    }
+}

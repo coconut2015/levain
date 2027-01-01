@@ -1,0 +1,105 @@
+interface Shape
+{
+    const String getName () const
+        never throws
+
+    const float64 getArea () const
+        ensures result >= 0.0
+        never throws
+}
+
+class Square : Shape
+{
+    const float64 side
+
+    invariant this.side >= 0.0
+
+    @overrides
+    const String getName () const
+    {
+        return "square"
+    }
+
+    @overrides
+    const float64 getArea () const
+    {
+        return this.side * this.side
+    }
+}
+
+class Rectangle : Shape
+{
+    const float64 width
+    const float64 height
+
+    invariant this.width >= 0.0 and this.height >= 0.0
+
+    @overrides
+    const String getName () const
+    {
+        return "rectangle"
+    }
+
+    @overrides
+    const float64 getArea () const
+    {
+        return this.width * this.height
+    }
+}
+
+class Circle : Shape
+{
+    static const float64 PI = 3.14159265358979
+
+    const float64 radius
+
+    invariant this.radius >= 0.0
+
+    @overrides
+    const String getName () const
+    {
+        return "circle"
+    }
+
+    @overrides
+    const float64 getArea () const
+    {
+        return PI * this.radius * this.radius
+    }
+}
+
+class Lists
+{
+    /// The index of the first element with the largest measure.
+    template <T>
+    static const int64 findLargest (const T[] values, const float64 (const T) measure)
+        requires values.length > 0
+        ensures result >= 0 and result < values.length
+    {
+        int64 best = 0
+        for (int64 i = 1; i < values.length; ++i)
+            invariant i >= 1
+            invariant best >= 0 and best < values.length
+        {
+            if (measure (values[i]) > measure (values[best]))
+            {
+                best = i
+            }
+        }
+        return best
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        const Shape[] shapes = [Square (side: 3.0), Circle (radius: 2.0), Rectangle (width: 2.0, height: 5.0)]
+        for (const Shape shape in shapes)
+        {
+            print (shape.getName (), shape.getArea ())
+        }
+        const int64 index = Lists.findLargest (shapes, (const Shape shape) => shape.getArea ())
+        print ("largest:", shapes[index].getName ())
+    }
+}

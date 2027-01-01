@@ -1,0 +1,111 @@
+import system:SharedContext
+import system:Task
+
+class Entry
+{
+    const int64 key
+    const int64 value
+}
+
+/// The results that are known already. If it is full, the oldest one goes.
+class Cache
+{
+    const int64 max
+    Entry[] entries
+
+    invariant this.max > 0
+    invariant this.entries.length <= this.max
+
+    static Cache open (const int64 max)
+        requires max > 0
+    {
+        return Cache (max: max, entries: [])
+    }
+
+    const int64? find (const int64 key) const
+        never throws
+        never waits
+    {
+        for (const Entry entry in this.entries)
+        {
+            if (entry.key == key)
+            {
+                return entry.value
+            }
+        }
+        return null
+    }
+
+    void put (const int64 key, const int64 value)
+        never throws
+        never waits
+    {
+        // another task can have been faster
+        if (this.find (key) != null)
+        {
+            return
+        }
+        if (this.entries.length == this.max)
+        {
+            const Entry oldest = this.entries.removeAt (0)
+            print ("without", oldest.key)
+        }
+        this.entries.append (Entry (key: key, value: value))
+    }
+}
+
+/// Calculates outside of the 'synchronized' blocks, so nobody waits for a calculation. Two tasks can do the same work then, which
+/// is no mistake.
+class Squares
+{
+    const SharedContext<Cache> cache
+
+    const int64 get (const int64 key) const
+        requires key >= 0 and key <= 1_000
+    {
+        int64? known = null
+        synchronized (const Cache cache in this.cache)
+        {
+            known = cache.find (key)
+        }
+        const int64? found = known
+        if (found != null)
+        {
+            return found
+        }
+        const int64 value = key * key
+        synchronized (Cache cache in this.cache)
+        {
+            cache.put (key: key, value: value)
+        }
+        return value
+    }
+}
+
+class Main
+{
+    static const int64 add (const Squares squares, const int64 count)
+        requires count >= 0 and count <= 1_000
+    {
+        int64 sum = 0
+        for (int64 i = 0; i < count; ++i)
+        {
+            const int64 square = squares.get (i)
+            sum += square
+        }
+        return sum
+    }
+
+    static void main ()
+    {
+        const Squares squares = Squares (SharedContext<Cache> (Cache.open (max: 10)))
+        tasks
+        {
+            const Task<int64> first = start Main.add (squares, 5)
+            const Task<int64> second = start Main.add (squares, 8)
+            const int64 sum = first.get ()
+            const int64 other = second.get ()
+            print (sum, other)
+        }
+    }
+}
