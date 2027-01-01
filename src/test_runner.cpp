@@ -430,6 +430,37 @@ namespace levain
             }
         };
 
+        /**
+         * Whether a singleton that a test can make waits when it is released, after the test. That
+         * is not in the facts of the test. Releasing one can make others.
+         */
+        bool
+        canEndWaiting (const Symbol* test)
+        {
+            std::vector<const Symbol*> found (test->singletons.begin (), test->singletons.end ());
+            std::set<const Symbol*> seen (found.begin (), found.end ());
+            for (std::size_t i = 0; i < found.size (); ++i)
+            {
+                const Symbol* release = found[i]->type->symbol->release;
+                if (release == nullptr)
+                {
+                    continue;
+                }
+                if (release->facts.waits)
+                {
+                    return true;
+                }
+                for (const Symbol* singleton : release->singletons)
+                {
+                    if (seen.insert (singleton).second)
+                    {
+                        found.push_back (singleton);
+                    }
+                }
+            }
+            return false;
+        }
+
         /** The same for each way to write a path that begins at a directory. */
         fs::path
         resolve (const fs::path& directory, const fs::path& path)
@@ -541,14 +572,6 @@ namespace levain
     findTests (const Program& program, const std::vector<std::string>& only, const fs::path& module,
                bool hasProofs, std::vector<std::string>& unknown)
     {
-        // what a singleton does at its end is not in the facts of a test
-        const bool canEndWaiting = std::any_of (program.classes.begin (), program.classes.end (),
-                                                [] (const Symbol* symbol)
-                                                {
-                                                    return symbol->isSingleton &&
-                                                           symbol->release != nullptr &&
-                                                           symbol->release->facts.waits;
-                                                });
         std::vector<Test> tests;
         std::vector<bool> isKnown (only.size ());
         std::size_t position = 0;
@@ -576,7 +599,7 @@ namespace levain
                 test.function = function;
                 test.position = position;
                 test.isProved = isProved;
-                test.canWait = canEndWaiting || function->facts.waits;
+                test.canWait = function->facts.waits || canEndWaiting (function);
                 tests.push_back (test);
             }
             ++position;

@@ -2,6 +2,7 @@ import system:Atomic
 import system:Duration
 import system:MessageQueue
 import system:PublishedContext
+import system:Releasable
 import system:SharedContext
 import system:Task
 import system:TimeoutException
@@ -202,5 +203,48 @@ class AlwaysTest
     static void addsNumbers ()
     {
         check (1 + 1 == 2)
+    }
+}
+
+/// Its end has a task, so each test that makes it has several orders, and no other one.
+@singleton
+class Worker : Releasable
+{
+    bool isOver
+
+    static const Worker& getInstance ()
+    {
+        return Worker (isOver: false)
+    }
+
+    void work () const
+    {
+        print ("works")
+    }
+
+    @overrides
+    const bool isReleased () const
+    {
+        return this.isOver
+    }
+
+    @overrides
+    void release ()
+    {
+        tasks
+        {
+            start AlwaysTest.addOne ()
+        }
+        this.isOver = true
+    }
+}
+
+class WorkerTest
+{
+    @test
+    static void waitsAtTheEnd ()
+    {
+        const Worker worker = Worker.getInstance ()
+        worker.work ()
     }
 }
