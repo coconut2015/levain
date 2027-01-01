@@ -184,6 +184,47 @@ namespace
         return true;
     }
 
+    /** Results that stay do not keep others from being released. */
+    bool
+    kept ()
+    {
+        lv::Tasks tasks;
+        for (int i = 0; i < TASKS; ++i)
+        {
+            auto& task = tasks.start<std::string> (
+                1,
+                [] (lv::Context&)
+                {
+                    return [argument = Argument ()]
+                    {
+                        return std::string ("result");
+                    };
+                },
+                true);
+            lv::NamedTask<std::string> name (task);
+            name.get ();
+        }
+        const int keptCount = liveCount;
+        for (int i = 0; i < TASKS; ++i)
+        {
+            tasks.start<void> (
+                1,
+                [] (lv::Context&)
+                {
+                    return [argument = Argument ()] {};
+                },
+                false);
+            tasks.wait ();
+            if (liveCount > keptCount + 16)
+            {
+                std::printf ("%d arguments are left\n", liveCount - keptCount);
+                return false;
+            }
+        }
+        tasks.finish ();
+        return keptCount == TASKS;
+    }
+
     /** Wherever the memory ends while a task makes its error, the error still arrives. */
     bool
     withoutMemory ()
@@ -226,7 +267,7 @@ main ()
     lv::Context context;
     lv::currentPointer () = &context;
     lv::QuietScope quiet (lv::Report::Nobody);
-    if (!ignored () || !ordered () || !caught () || !withoutMemory () || liveCount != 0)
+    if (!ignored () || !ordered () || !caught () || !kept () || !withoutMemory () || liveCount != 0)
     {
         std::printf ("not right\n");
         return 1;

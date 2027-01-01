@@ -2496,6 +2496,13 @@ namespace lv
             }
         }
 
+        /** Whether only the memory of its result is still needed, which others have now. */
+        bool
+        isKept () const
+        {
+            return m_isTaken && hasMemory;
+        }
+
         bool
         hasEnded () const
         {
@@ -2706,7 +2713,7 @@ namespace lv
         ~Tasks ()
         {
             wait ();
-            m_tasks.splice (m_tasks.end (), m_failed);
+            m_tasks.splice (m_tasks.end (), m_done);
             for (const auto& task : m_tasks)
             {
                 task->clear ();
@@ -2743,6 +2750,7 @@ namespace lv
                 }
                 Started& result = *task;
                 m_tasks.push_back (std::move (task));
+                m_isWaitedFor = false;
                 try
                 {
                     result.start (line);
@@ -2763,10 +2771,15 @@ namespace lv
         void
         wait ()
         {
+            if (m_isWaitedFor)
+            {
+                return; // each name that a task was lent waits too
+            }
             for (const auto& task : m_tasks)
             {
                 task->wait ();
             }
+            m_isWaitedFor = true;
         }
 
         /**
@@ -2777,7 +2790,7 @@ namespace lv
         finish ()
         {
             wait ();
-            m_tasks.splice (m_tasks.end (), m_failed);
+            m_tasks.splice (m_tasks.end (), m_done);
             m_tasks.sort ([] (const auto& left, const auto& right)
                           { return left->number < right->number; });
             AnyTask* first = nullptr;
@@ -2806,7 +2819,8 @@ namespace lv
 
     private:
         std::list<std::unique_ptr<AnyTask>> m_tasks;
-        std::list<std::unique_ptr<AnyTask>> m_failed; // those of which only the error is left
+        std::list<std::unique_ptr<AnyTask>> m_done; // over, but their errors or results are needed
+        bool m_isWaitedFor = true;                  // whether all have ended
         std::size_t m_count = 0;                      // how many have started
         std::size_t m_limit = 16; // how many there can be before it looks for those that ended
 
@@ -2826,6 +2840,11 @@ namespace lv
             {
                 const auto place = i++;
                 AnyTask& task = **place;
+                if (task.isKept ())
+                {
+                    m_done.splice (m_done.end (), m_tasks, place);
+                    continue;
+                }
                 if (!task.isOver ())
                 {
                     continue;
@@ -2834,7 +2853,7 @@ namespace lv
                 if (task.hasError ())
                 {
                     task.keepError ();
-                    m_failed.splice (m_failed.end (), m_tasks, place);
+                    m_done.splice (m_done.end (), m_tasks, place);
                 }
                 else
                 {
