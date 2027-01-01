@@ -1,0 +1,191 @@
+import system:Error
+import system:Releasable
+
+// a class that only contains objects to release gets 'release' and 'isReleased' from the compiler
+class Door : Releasable
+{
+    const int64 id
+    bool closed
+
+    const bool isReleased () const
+    {
+        return this.closed
+    }
+
+    void release ()
+    {
+        if (not this.closed)
+        {
+            print ("close", this.id)
+            this.closed = true
+            check (this.id != 13)
+        }
+    }
+}
+
+class House : Releasable
+{
+    const Door front
+    const String name
+    const Door back
+}
+
+// one in another
+class Street : Releasable
+{
+    const House left
+    const House right
+}
+
+@implements (Releasable)
+class Marked
+{
+    const Door door
+}
+
+// what belongs to somebody else does not count
+@implements (Releasable)
+class Visit
+{
+    const Door own
+    const Door& other
+}
+
+// only 'isReleased' comes from the compiler
+class Loud : Releasable
+{
+    const Door door
+
+    void release ()
+    {
+        if (not this.isReleased ())
+        {
+            print ("closing")
+        }
+    }
+}
+
+template <T>
+class Box : Releasable
+{
+    const T value
+}
+
+// others can inherit, so what the compiler writes can be replaced
+class Shop : Releasable
+{
+    const Door door
+
+    virtual void open () const
+        never throws
+    {
+        print ("shop", this.door.id)
+    }
+}
+
+class Mall : Shop
+{
+    const Door gate
+}
+
+class Kiosk : Shop
+{
+    const int64 size
+}
+
+class Bank : Shop
+{
+    const Door vault
+
+    override void release ()
+    {
+        print ("bank", this.isReleased ())
+    }
+}
+
+class Main
+{
+    static Door make (const int64 id)
+    {
+        return Door (id: id, closed: false)
+    }
+
+    static void visit (Shop shop)
+    {
+        shop.open ()
+        print ("closed", shop.isReleased ())
+        shop.release ()
+        print ("closed", shop.isReleased ())
+    }
+
+    static void house (const int64 id, const bool isEarly)
+    {
+        const Door front = Main.make (id)
+        const Door back = Main.make (id + 1)
+        const House house = House (front: front, name: "home", back: back)
+        if (isEarly)
+        {
+            return
+        }
+        print (house.name, house.isReleased ())
+    }
+
+    static void street ()
+    {
+        const Door a = Main.make (1)
+        const Door b = Main.make (2)
+        const Door c = Main.make (3)
+        const Door d = Main.make (4)
+        const House left = House (front: a, name: "left", back: b)
+        const House right = House (front: c, name: "right", back: d)
+        const Street street = Street (left: left, right: right)
+        print ("street", street.isReleased ())
+    }
+
+    static void others ()
+    {
+        const Door a = Main.make (20)
+        const Marked marked = Marked (door: a)
+        const Door b = Main.make (21)
+        const Door c = Main.make (22)
+        const Visit visit = Visit (own: b, other: c)
+        const Door d = Main.make (23)
+        const Loud loud = Loud (door: d)
+        const Door e = Main.make (24)
+        const Box<Door> box = Box<Door> (value: e)
+        print (marked.isReleased (), visit.isReleased (), loud.isReleased (), box.isReleased ())
+    }
+
+    static void shops ()
+    {
+        const Door a = Main.make (30)
+        const Door b = Main.make (31)
+        Mall mall = Mall (door: a, gate: b)
+        Main.visit (&mall)
+        const Door c = Main.make (32)
+        Kiosk kiosk = Kiosk (door: c, size: 1)
+        Main.visit (&kiosk)
+        const Door d = Main.make (33)
+        const Door e = Main.make (34)
+        Bank bank = Bank (door: d, vault: e)
+        Main.visit (&bank)
+    }
+
+    static void main ()
+    {
+        Main.house (10, false)
+        Main.house (10, true)
+        Main.street ()
+        Main.others ()
+        Main.shops ()
+        // an error while one is released, and the other one is released all the same
+        try
+        {
+            Main.house (12, false)
+        }
+        catch (const Error error)
+        {
+            print ("caught", error.getMessage ())
+        }
+    }
+}

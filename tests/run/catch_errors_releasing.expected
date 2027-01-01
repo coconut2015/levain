@@ -1,0 +1,5 @@
+an error has left this object in the middle of a change: A
+catch_errors_releasing.lev:97: error: an error has left this object in the middle of a change: B
+catch_errors_releasing.lev:20: error: an error has left this object in the middle of a change: A
+catch_errors_releasing.lev:20: error: an error has left this object in the middle of a change: A
+exit code 1

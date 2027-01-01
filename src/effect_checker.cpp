@@ -99,7 +99,7 @@ namespace levain
                                 allocates != function->allocates || prints != function->prints;
                         function->allocates = allocates;
                         function->prints = prints;
-                        isNew = addUsedByClose (function) || isNew;
+                        isNew = addUsedByRelease (function) || isNew;
                     }
                 }
                 findExceptionsNow ();
@@ -257,10 +257,10 @@ namespace levain
                         {
                             isNew = addFrom (function, other) || isNew;
                         }
-                        if (const Symbol* close = getClose (function))
+                        if (const Symbol* release = getRelease (function))
                         {
-                            // making it makes those first, as in addUsedByClose
-                            for (const Symbol* singleton : close->singletons)
+                            // making it makes those first, as in addUsedByRelease
+                            for (const Symbol* singleton : release->singletons)
                             {
                                 isNew = addFrom (singleton->maker, function) || isNew;
                             }
@@ -365,21 +365,22 @@ namespace levain
             }
 
             /**
-             * What the 'close' of a singleton uses is made before it, so none is made while the
+             * What the 'release' of a singleton uses is made before it, so none is made while the
              * program ends. Then making this one does all that making those does.
              */
             static bool
-            addUsedByClose (Symbol* function)
+            addUsedByRelease (Symbol* function)
             {
-                const Symbol* close = getClose (function);
-                if (close == nullptr)
+                const Symbol* release = getRelease (function);
+                if (release == nullptr)
                 {
                     return false;
                 }
                 std::size_t count = function->singletons.size ();
-                function->singletons.insert (close->singletons.begin (), close->singletons.end ());
+                function->singletons.insert (release->singletons.begin (),
+                                             release->singletons.end ());
                 bool isNew = count != function->singletons.size ();
-                for (const Symbol* singleton : close->singletons)
+                for (const Symbol* singleton : release->singletons)
                 {
                     const Symbol* maker = singleton->maker;
                     for (const auto& [exception, way] : maker->exceptions)
@@ -400,12 +401,12 @@ namespace levain
                 return isNew;
             }
 
-            /** What closes a singleton when the program ends, or nothing. */
+            /** What releases a singleton when the program ends, or nothing. */
             static const Symbol*
-            getClose (const Symbol* maker)
+            getRelease (const Symbol* maker)
             {
                 return maker->isSingleton && maker->type->is (TypeKind::Class)
-                           ? maker->type->symbol->close
+                           ? maker->type->symbol->release
                            : nullptr;
             }
 
@@ -689,11 +690,11 @@ namespace levain
             void
             checkSingleton (const Symbol* function)
             {
-                const Symbol* close = getClose (function);
-                if (close != nullptr && close->singletons.count (function->singleton) != 0)
+                const Symbol* release = getRelease (function);
+                if (release != nullptr && release->singletons.count (function->singleton) != 0)
                 {
-                    report (function->node, "'" + close->name + "' uses '" + function->name +
-                                                "' again, which it closes when the program ends");
+                    report (function->node, "'" + release->name + "' uses '" + function->name +
+                                                "' again, which it releases when the program ends");
                 }
                 else if (function->singletons.count (function->singleton) != 0)
                 {

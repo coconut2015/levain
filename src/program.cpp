@@ -784,7 +784,7 @@ namespace levain
         }
         if (last->kind == NodeKind::Try && last->isAdded)
         {
-            return leavesCase (last->firstChild); // it only closes something after the rest
+            return leavesCase (last->firstChild); // it only releases something after the rest
         }
         return last->kind == NodeKind::Break || last->kind == NodeKind::Return ||
                last->kind == NodeKind::Continue || last->kind == NodeKind::Throw;
@@ -793,7 +793,7 @@ namespace levain
     bool
     checksWhole (const Symbol* function)
     {
-        // closing an object has to work even then
+        // releasing an object has to work even then
         return function->owner != nullptr && function->enclosing == nullptr &&
                !function->node->isStatic && !isInvariant (function) &&
                !function->owner->isInterface && !worksIfBroken (function) &&
@@ -1422,18 +1422,18 @@ namespace levain
     }
 
     bool
-    isClosing (const Symbol* function)
+    isReleasing (const Symbol* function)
     {
-        return function->owner != nullptr && function->owner->close == function;
+        return function->owner != nullptr && function->owner->release == function;
     }
 
     bool
     worksIfBroken (const Symbol* function)
     {
-        return isClosing (function) ||
-               (function->owner != nullptr && function->owner->close != nullptr &&
+        return isReleasing (function) ||
+               (function->owner != nullptr && function->owner->release != nullptr &&
                 function->enclosing == nullptr && !function->node->isStatic &&
-                function->node->lexeme.text == "isClosed");
+                function->node->lexeme.text == "isReleased");
     }
 
     bool

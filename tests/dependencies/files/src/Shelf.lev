@@ -1,8 +1,8 @@
 import files:File
-import system:Closeable
+import system:Releasable
 
 // not public, and what others inherit from it can be used all the same
-class Shelf : Closeable
+class Shelf : Releasable
 {
     const File first
 

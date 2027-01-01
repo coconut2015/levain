@@ -1,6 +1,6 @@
-import system:Closeable
 import system:Error
 import system:Exception
+import system:Releasable
 import system:Task
 
 // an exception of a task comes out of its 'get ()', with all that it has
@@ -18,17 +18,17 @@ class Item
     int64 value
 }
 
-class File : Closeable
+class File : Releasable
 {
     bool isOpen
 
-    void close ()
+    void release ()
     {
         this.isOpen = false
         print ("closed")
     }
 
-    const bool isClosed () const
+    const bool isReleased () const
     {
         return not this.isOpen
     }
@@ -284,7 +284,7 @@ class Main
         }
     }
 
-    /// The 'get ()' comes before the 'close ()' that nobody wrote.
+    /// The 'get ()' comes before the 'release ()' that nobody wrote.
     static void closing (const int64 value)
     {
         tasks

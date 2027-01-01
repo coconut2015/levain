@@ -20,7 +20,7 @@ one.
   as in ``values[i].name = x`` and ``this.values[i] = x``, and not when it holds arrays itself, unless its class
   has ``virtual`` functions.
 - A lambda cannot be in a contract.
-- An object with the interface ``Closeable`` cannot be in an array, and cannot be ``null``. See :doc:`../guide/closing`.
+- An object with the interface ``Releasable`` cannot be in an array, and cannot be ``null``. See :doc:`../guide/releasing`.
 - There is no function yet that says which of two texts comes first. ``<`` is only for numbers, since the order of texts
   depends on upper and lower case, the locale and more.
 - A ``T[SIZE]`` cannot have objects of classes with ``virtual`` functions.

@@ -1,38 +1,38 @@
-import system:Closeable
+import system:Releasable
 
-class File : Closeable
+class File : Releasable
 {
     const String name
     bool isDone
 
-    const bool isClosed () const
+    const bool isReleased () const
     {
         return this.isDone
     }
 
-    void close ()
+    void release ()
         ensures this.isDone
     {
         this.isDone = true
     }
 }
 
-/// It closes the file of somebody else.
-@implements (Closeable)
+/// It releases the file of somebody else.
+@implements (Releasable)
 class Closer
 {
     File& file
     bool isDone
 
-    const bool isClosed () const
+    const bool isReleased () const
     {
         return this.isDone
     }
 
-    void close ()
+    void release ()
     {
         this.isDone = true
-        this.file.close ()
+        this.file.release ()
     }
 }
 

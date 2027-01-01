@@ -1,0 +1,14 @@
+/// An object that has to be released, such as a file. The compiler calls 'release' at the end of the block that has the
+/// object, whatever happens in it.
+///
+/// Each object has one owner. It is never copied, and 'return' or a new object with it as a field hands it over.
+public interface Releasable
+{
+    const bool isReleased () const
+        never throws
+
+    /// Does nothing if the object is released already.
+    void release ()
+        never throws
+        ensures this.isReleased ()
+}

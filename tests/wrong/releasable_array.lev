@@ -1,0 +1,42 @@
+import system:Releasable
+
+// Arrays with objects that are released are still to come.
+
+@implements (Releasable)
+class Door
+{
+    bool isOpen
+
+    const bool isReleased () const
+    {
+        return not this.isOpen
+    }
+
+    void release ()
+    {
+        this.isOpen = false
+    }
+}
+
+@implements (Releasable)
+class Doors
+{
+    const Door[] doors
+
+    const bool isReleased () const
+    {
+        return true
+    }
+
+    void release ()
+    {
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        print (Doors ([]).doors.length)
+    }
+}

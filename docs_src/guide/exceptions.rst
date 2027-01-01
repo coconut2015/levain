@@ -108,7 +108,7 @@ An error can leave an object in the middle of a change. See :ref:`invariants of 
 ``never errors`` promises that a function has none, and the compiler proves it.
 Memory that is used up can still end it. An object that an earlier error has left in the
 middle of a change counts too; see :ref:`below <broken-objects>`. So does an error that no ``catch`` gets since its
-:doc:`task is being stopped <tasks>`: of a ``finally`` or a ``close ()`` around a place where the function waits, or of a task that it has
+:doc:`task is being stopped <tasks>`: of a ``finally`` or a ``release ()`` around a place where the function waits, or of a task that it has
 started. What others can replace may wait, so it has to say ``never errors`` itself.
 The mistakes that the compiler finds are errors too, but they show before the
 program runs, and also have a column.
@@ -130,7 +130,7 @@ is an error too. ``never errors`` counts that, and says where the object can be 
   change what an invariant is about.
 - **A function can expect that the objects that it gets are whole.** Whoever calls it is asked. So this is about singletons,
   what is in them, and what other functions take out of them.
-- **A** ``finally`` **and a** ``close ()`` can also meet what the block before was changing.
+- **A** ``finally`` **and a** ``release ()`` can also meet what the block before was changing.
 
 The best answer is a function that cannot have an error in the middle: a ``requires`` for what it divides by, for example. A
 ``catch (const Error)`` around the call works too.
@@ -234,7 +234,7 @@ An error can stop the block anywhere. So these rules hold for each kind:
 - **Singletons are the only thing that it can change**, since they are for what stays from one
   request to the next. One with an :ref:`invariant <class-invariants>` that does not hold after
   the error cannot be used any more. Without an invariant, it stays as the error has left it.
-- The ``finally`` blocks and each ``close ()`` run before the ``catch``. If one of them has an
+- The ``finally`` blocks and each ``release ()`` run before the ``catch``. If one of them has an
   error too, that one takes the place of the first one, and goes to the ``catch`` for its kind. The first
   one is lost. If no ``catch`` is for its kind, its message is written all the same.
 - It is only for errors. An exception goes on, unless it has a ``catch`` of its own.

@@ -1,0 +1,6 @@
+releasing_singletons.lev:17:17: error: 'Own.release' uses 'Own.getInstance' again, which it releases when the program ends
+releasing_singletons.lev:39:19: error: 'First.release' uses 'First.getInstance' again, which it releases when the program ends
+releasing_singletons.lev:61:20: error: 'Second.release' uses 'Second.getInstance' again, which it releases when the program ends
+releasing_singletons.lev:98:19: error: making this singleton can throw 'FailureException', through 'Settings.getInstance', so it has to be 'const'
+releasing_singletons.lev:99:15: error: 'Cache.getInstance' can throw 'FailureException', through 'Settings.getInstance'
+releasing_singletons.lev:127:15: error: 'Cache.getInstance' can throw, so give its result a name on its own line first

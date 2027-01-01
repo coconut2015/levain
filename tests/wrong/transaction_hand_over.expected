@@ -1,6 +1,6 @@
-transaction_hand_over.lev:58:22: error: 'opened' is handed over twice, and only one variable can close it
-transaction_hand_over.lev:71:21: error: only an object that the first part has made and closes itself can be handed over
-transaction_hand_over.lev:79:22: error: only an object that the first part has made and closes itself can be handed over
+transaction_hand_over.lev:58:22: error: 'opened' is handed over twice, and only one variable can release it
+transaction_hand_over.lev:71:21: error: only an object that the first part has made and releases itself can be handed over
+transaction_hand_over.lev:79:22: error: only an object that the first part has made and releases itself can be handed over
 transaction_hand_over.lev:92:13: error: 'File' is only made new and never replaced
 transaction_hand_over.lev:105:20: error: this is handed over and not copied, so write only 'opened'
 transaction_hand_over.lev:112:22: error: a 'transaction' cannot copy a 'Closer', so this variable needs a value from the start

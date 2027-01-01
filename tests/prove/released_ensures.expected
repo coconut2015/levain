@@ -1,0 +1,4 @@
+released_ensures.lev:16:25: note: not proved: '/' does not divide by zero or overflow
+released_ensures.lev:25:10: note: not proved: invariant this.count >= 0, at the end of 'Files.release'
+released_ensures.lev:26:9: note: not proved: this 'ensures' holds
+released_ensures.lev: proved 3 of 6 checks; the program makes the other 3 when it runs

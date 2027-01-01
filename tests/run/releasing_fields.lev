@@ -1,0 +1,66 @@
+import system:Error
+import system:Releasable
+
+class Door : Releasable
+{
+    const int64 id
+    bool closed
+
+    const bool isReleased () const
+    {
+        return this.closed
+    }
+
+    void release ()
+    {
+        if (not this.closed)
+        {
+            print ("close", this.id)
+            this.closed = true
+            check (this.id != 2)
+        }
+    }
+}
+
+class House : Releasable
+{
+    const Door first
+    const Door second
+
+    const bool isReleased () const
+    {
+        return this.second.isReleased ()
+    }
+
+    void release ()
+    {
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        try
+        {
+            const Door first = Door (id: 1, closed: false)
+            const Door second = Door (id: 2, closed: false)
+            const House house = House (first: first, second: second)
+            print ("open", house.isReleased ())
+        }
+        catch (const Error error)
+        {
+            print ("caught", error.getMessage ())
+        }
+        try
+        {
+            const Door first = Door (id: 1, closed: false)
+            const Door second = Door (id: 2, closed: false)
+            print ("open", first.isReleased (), second.isReleased ())
+        }
+        catch (const Error)
+        {
+            print ("caught")
+        }
+    }
+}

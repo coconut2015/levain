@@ -1,0 +1,46 @@
+import system:Releasable
+
+// what the compiler writes to hand over a file is no statement of the program
+class File : Releasable
+{
+    bool isDone
+    const bool isBad
+
+    const bool isReleased () const
+    {
+        return this.isDone
+    }
+
+    void release ()
+    {
+        this.isDone = true
+        check (not this.isBad)
+    }
+}
+
+class Main
+{
+    static const bool open (const bool isBad)
+    {
+        const File file
+        transaction (t)
+        {
+            const File other = File (isDone: false, isBad: isBad)
+            const File opened = File (isDone: false, isBad: false)
+        }
+        complete
+        {
+            file = opened
+        }
+        return t.isSuccessful ()
+    }
+}
+
+class MainTest
+{
+    @test
+    static void failsAtClose ()
+    {
+        check (Main.open (true))
+    }
+}

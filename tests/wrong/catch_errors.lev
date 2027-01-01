@@ -1,31 +1,31 @@
-import system:Closeable
 import system:Error
+import system:Releasable
 
-class Door : Closeable
+class Door : Releasable
 {
     bool closed
 
-    const bool isClosed () const
+    const bool isReleased () const
     {
         return this.closed
     }
 
-    void close ()
+    void release ()
     {
         this.closed = true
     }
 }
 
-class House : Closeable
+class House : Releasable
 {
     Door door
 
-    const bool isClosed () const
+    const bool isReleased () const
     {
-        return this.door.isClosed ()
+        return this.door.isReleased ()
     }
 
-    void close ()
+    void release ()
     {
     }
 }

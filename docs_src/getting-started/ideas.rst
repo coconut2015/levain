@@ -147,14 +147,14 @@ and ``second`` are as before. ``complete`` sets both of them or none. A reviewer
 What has left the program cannot be taken back, such as a line that ``print`` wrote, and an array keeps the room that ``reserve`` gave
 it. See :doc:`../guide/transactions`.
 
-Closing without destructors
+Releasing without destructors
 ---------------------------
 
 C++ releases files and locks in destructors (RAII). In Levain, a class
-that is ``Closeable`` has a function ``close ()``, which is called by itself at the end
+that is ``Releasable`` has a function ``release ()``, which is called by itself at the end
 of the block that the object belongs to, also after an exception. There are no
 destructors: memory goes away with its context, all at once, and only what really
-has to be closed costs anything. See :doc:`../guide/closing`.
+has to be released costs anything. See :doc:`../guide/releasing`.
 
 Proofs
 ------

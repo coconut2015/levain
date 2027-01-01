@@ -118,12 +118,12 @@ namespace levain
         static bool isQuestion (const Question& question);
 
     private:
-        struct Closer
+        struct Releaser
         {
             void operator() (sqlite3* database) const;
         };
 
-        std::unique_ptr<sqlite3, Closer> m_database;
+        std::unique_ptr<sqlite3, Releaser> m_database;
         bool m_isReadOnly;
         std::vector<std::string> m_usedProofs; // for the first time today
 

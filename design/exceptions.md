@@ -82,7 +82,7 @@ public class Exception
   also one that others inherit from. What a `catch (const Exception exception)` has caught can be thrown again: it is
   one of those.
 - A program that ends with an exception prints its class and its message.
-- It is imported where its name is used, like `Closeable` and `Error`. Who only throws or catches a `NoMoneyException`
+- It is imported where its name is used, like `Releasable` and `Error`. Who only throws or catches a `NoMoneyException`
   does not need it.
 - No `virtual` function is needed to inherit from an exception, and none is allowed in one. An exception is data. It can
   have other functions, and interfaces with `@implements`, as today.
@@ -281,7 +281,7 @@ For a container, what a function promises decides, and one class can have severa
 - One after a wider one is a mistake, as for exceptions. **But it is no mistake if the block cannot have such an error.**
   Whether it can depends on what is proved, and a program has to be right with and without proofs.
 - `@test (errors: IndexError)` expects this kind, and `errors: true` any. What counts is the error that leaves the test
-  in the end. If a `finally` or a `close ()` has another one, it is that one, as for a `catch`.
+  in the end. If a `finally` or a `release ()` has another one, it is that one, as for a `catch`.
 
 ## Backtraces and logs
 
@@ -444,7 +444,7 @@ An entry is a set of exact classes, and that gives the rest:
 - The prover knows in a `catch` what holds for every exception that it can get, and the fields only of the class that is
   written.
 - **What a contract says about an exception is about the moment when it leaves that function**, and does not travel with the
-  object. What a `catch`, a `finally` or a `close ()` changes afterwards has changed, also if the same object is thrown
+  object. What a `catch`, a `finally` or a `release ()` changes afterwards has changed, also if the same object is thrown
   again.
 - In `ways-out.md`, `ensures (throws BankException)` covers all that inherit from it, and `ensures (throws)` is the
   same as `ensures (throws Exception)`.
@@ -459,7 +459,7 @@ An entry is a set of exact classes, and that gives the rest:
 - **A compiled library** hands over the object with a table, as for objects of a class with `virtual` functions in
   [modules.md](modules.md): its class, all that it inherits from, how to read it and how to free it. The other side
   finds its `catch` with the names. If it knows the class, it makes the object again. **If it does not, it keeps the
-  object closed**, can read the fields of the base class that it knows, and hands the same object on when it is thrown
+  object released**, can read the fields of the base class that it knows, and hands the same object on when it is thrown
   again. So an exception of the program can go through a library that is older than its class.
 - **C++ makes one with its message first**: `throw files::IOException (LEVAIN_TEXT ("cannot read the file"), errno)`.
   The macro puts `""` around its argument, so only a literal compiles. A plain `const char*` is not accepted, since it

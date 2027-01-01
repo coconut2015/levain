@@ -1,0 +1,4 @@
+invariant_release.lev:14: error: division by zero
+closing 2 and 1
+closed 0
+exit code 1

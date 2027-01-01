@@ -5,7 +5,7 @@ File
         TypeName T
       Annotation implements
         TypeName Sized
-        TypeName Closeable
+        TypeName Releasable
           TypeName T
     Function next public virtual = 0
       Annotations

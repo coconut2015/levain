@@ -17,11 +17,11 @@ https://github.com/coconut2015/levain/pull/52.
 | Stopping | a task is asked to stop, as in [threads.md](threads.md) | nothing. It is only possible where a function waits |
 
 - The invariants of a class hold after a return and after an exception. After an error, or when a task is stopped, an
-  object whose invariant does not hold is **broken**, and each later call of its functions is an error. Only `close ()`
-  and `isClosed ()` can still be called, see [below](#closing-a-broken-object). `close ()` then neither expects the
+  object whose invariant does not hold is **broken**, and each later call of its functions is an error. Only `release ()`
+  and `isReleased ()` can still be called, see [below](#releasing-a-broken-object). `release ()` then neither expects the
   invariant nor promises it, and nobody learns anything from its return. If the invariants hold at its end, the object
   is whole again.
-- A `finally` or `close ()` runs on all four, and can itself end with an error. That error takes the place of whatever
+- A `finally` or `release ()` runs on all four, and can itself end with an error. That error takes the place of whatever
   was on its way, also when a task is stopped: the task then ends with an error, as in [threads.md](threads.md).
 - Whoever changes the prover, or leaves out a check because of a proof, has to look at all four.
 
@@ -29,7 +29,7 @@ This is written down since it went wrong three times while errors became somethi
 
 - A function was proved to have no errors, so the compiler left out what marks its object as broken. But an object that an
   *earlier* error had broken could still stop it.
-- The same happened again through `close ()`, which also runs on a broken object.
+- The same happened again through `release ()`, which also runs on a broken object.
 - `never errors` was accepted for a function that catches errors, although an exception went past that `catch` and left the
   object with an invariant that did not hold.
 
@@ -95,8 +95,8 @@ infers: its own object, and the classes whose functions it calls, also through o
 errors. If it gets a broken object, that is the mistake of whoever calls it, as with a `requires`. At run time it is
 checked where it is today, when a function of the object is called.
 
-- **Each function of an object needs it whole**, also one that only returns a field. Only `close ()` and `isClosed ()`
-  of a `Closeable` do not.
+- **Each function of an object needs it whole**, also one that only returns a field. Only `release ()` and `isReleased ()`
+  of a `Releasable` do not.
 - Reading a field from outside, such as `part.a`, needs nothing whole. So a broken object can still be looked at, for a
   message.
 - The fact goes into what other modules know about a function, like the others.
@@ -106,7 +106,7 @@ Two facts decide about the caller:
 1. **Whether a class can be broken at all.** It can if it has an invariant, and one of its functions that change what
    the invariant reads can have an error, allocates memory or waits. It also can if such a function needs another object
    whole that can be broken: with a broken argument it stops in the middle of its change, although it has no error by
-   itself. That includes `close ()`: it can be called on a broken object, but it can also break one. A class for which
+   itself. That includes `release ()`: it can be called on a broken object, but it can also break one. A class for which
    this is never so stays whole whatever happens, and many small classes are like that.
 2. **Whether the function can meet such an object.** An error that nobody has caught ends the function anyway. A block
    that catches errors can change nothing outside of it but singletons. So a broken object can only come from a
@@ -134,14 +134,14 @@ More details:
   its exceptions. That goes for interfaces, and for what a compiled library calls back.
 - Both facts depend on `never errors`, and `never errors` on them. The compiler starts with no errors and goes on until
   nothing is new, as it does for errors today.
-- **A `finally` and a `close ()` can meet each object that the block before can have changed**, if that block can have
+- **A `finally` and a `release ()` can meet each object that the block before can have changed**, if that block can have
   an error or wait. No singleton is needed for that: a local `part.spoil (0)` breaks it, and `part.touch ()` in the
   `finally` is then an error too. So it counts as one there.
 - **A contract that is proved still runs if it calls a function of an object that can be broken.** The prover knows what the
   function answers, and not that it stops. It is built already, since a program would do something else with proofs.
-- In `close ()` and `isClosed ()` the object itself can be broken. So neither ever says that it needs its own object
+- In `release ()` and `isReleased ()` the object itself can be broken. So neither ever says that it needs its own object
   whole, and a call there that needs `this` whole, also through other functions, is a possible error, if the class can
-  be broken. For a call of `isClosed ()`, the rules are [below](#closing-a-broken-object).
+  be broken. For a call of `isReleased ()`, the rules are [below](#releasing-a-broken-object).
 - With threads there are more sources: an object that was lent to a task which was stopped or had an error, what is in a
   `Locked`, and what comes out of a queue or a task. Also, a `finally` can then run since the task was stopped in the
   middle of a change, which is no error. So there each object counts that the block can have changed, if it can wait.
@@ -151,11 +151,11 @@ More details:
   That goes for readers and for writers. If it is broken, that is an error at the `lock`, and a possible one for `never
   errors`.
 
-### Closing a broken object
+### Releasing a broken object
 
-**Built:** `isClosed ()` of a `Closeable` can be called on a broken object, as `close ()` can. These are the rules:
+**Built:** `isReleased ()` of a `Releasable` can be called on a broken object, as `release ()` can. These are the rules:
 
-- That the object is broken is no error when `isClosed ()` starts, and nothing checks the invariants before the call,
+- That the object is broken is no error when `isReleased ()` starts, and nothing checks the invariants before the call,
   neither in the prover nor at run time.
 - Its body cannot rely on the invariants, in no class.
 - The object is as broken afterwards as before.
@@ -167,8 +167,8 @@ More details:
 - If it is inherited from a class that does not know all invariants of the object, and calls other functions of it, the
   invariants are checked before a call of it in the middle of a change. So that is as it was.
 
-Before, only `close ()` could. But the interface has `ensures this.isClosed ()`, which is checked at its end. So after an
-error in the middle of a change, the object was closed, and then this check was an error of its own. That one took the
+Before, only `release ()` could. But the interface has `ensures this.isReleased ()`, which is checked at its end. So after an
+error in the middle of a change, the object was released, and then this check was an error of its own. That one took the
 place of the first, and whoever caught it read `an error has left this object in the middle of a change` in place of
 what went wrong.
 
@@ -217,8 +217,8 @@ static const bool tryRefresh ()
   there in the middle of a change. All three are needed, next to the proof. Its caller can have made the mistake, and
   that is only found inside.
 - Counting broken objects changes nothing in what a program does. Only more programs are rejected, and only with `never
-  errors`. What is built for `isClosed ()` is a change: that call has no error of its own any more, so the first one
-  arrives, unless something else goes wrong while closing.
+  errors`. What is built for `isReleased ()` is a change: that call has no error of its own any more, so the first one
+  arrives, unless something else goes wrong while releasing.
 
 ## 2. What holds after an exception
 
@@ -284,7 +284,7 @@ people overlook easily, since each line is right by itself.
 
 ### Rules
 
-- **It is about the moment when the exception leaves**, after each `finally` and `close ()`. So a `finally` can restore what
+- **It is about the moment when the exception leaves**, after each `finally` and `release ()`. So a `finally` can restore what
   it promises.
 - **Every place counts where the exception can leave**: each `throw`, and each call that passes one on.
 - **What is not proved is checked at run time**, as for `ensures`. If it does not hold, that is an error, and the error
@@ -362,7 +362,7 @@ catch (const NoMoneyException exception)
 - `prove/`: programs where the promise is wrong on just one way out, which must not be proved: an exception from the second
   of two calls, one from inside a loop, and one after a `finally` that changes something.
 - `wrong/`: `never errors` with a singleton that can be broken, directly, in a field, through another function, through an
-  interface, for a copy, and with a `close ()` that breaks it.
+  interface, for a copy, and with a `release ()` that breaks it.
 - `run/`: the same checks with and without proofs, and an `ensures (throws)` that does not hold.
 - Random programs that throw, catch and break objects. Each `never errors` that the compiler accepts is watched while they
   run.
@@ -371,7 +371,7 @@ catch (const NoMoneyException exception)
 
 Each one is a pull request of its own:
 
-0. `isClosed ()` for a broken object. Done
+0. `isReleased ()` for a broken object. Done
 1. `never errors` counts broken objects. Done, but for threads
 2. `ensures (throws X)`, checked and proved where it is written. Done
 3. What a `catch` knows. Done

@@ -1,0 +1,79 @@
+// the same for a class with an invariant of its own, and through the interface
+import system:Error
+import system:Releasable
+
+class Base : Releasable
+{
+    bool isOpen
+
+    virtual const bool isReleased () const
+    {
+        return not this.isOpen
+    }
+
+    virtual void release ()
+    {
+        this.isOpen = false
+    }
+}
+
+class Pair : Base
+{
+    int64 a
+    int64 b
+
+    invariant this.a == this.b
+
+    void add (const int64 by)
+    {
+        this.a += 1
+        this.b += 10 / by - 9
+    }
+
+    override const bool isReleased () const
+    {
+        return not this.isOpen
+    }
+
+    override void release ()
+    {
+        print ("closing", this.a, this.b, this.isReleased ())
+        this.isOpen = false
+    }
+}
+
+class Main
+{
+    static const bool ask (const Releasable some)
+    {
+        return some.isReleased ()
+    }
+
+    static void use (const int64 by)
+    {
+        Pair pair = Pair (isOpen: true, a: 0, b: 0)
+        try
+        {
+            pair.add (by)
+        }
+        finally
+        {
+            print (Main.ask (pair), pair.isReleased ())
+        }
+    }
+
+    static void main ()
+    {
+        for (int64 i = 0; i < 3; ++i)
+        {
+            try
+            {
+                Main.use (1 - i)
+            }
+            catch (const Error error)
+            {
+                print (error.getMessage ())
+            }
+        }
+    }
+}
