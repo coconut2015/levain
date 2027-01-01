@@ -469,6 +469,7 @@ namespace levain
                 bool inFinally = std::exchange (m_inFinally, false);
                 const Symbol* target = std::exchange (m_target, nullptr);
                 bool hasTarget = std::exchange (m_hasTarget, false);
+                const Node* targetArray = std::exchange (m_targetArray, nullptr);
                 action (); // it reports mistakes, and throws none
                 m_scopes = std::move (scopes);
                 m_group = group;
@@ -487,6 +488,7 @@ namespace levain
                 m_inFinally = inFinally;
                 m_target = target;
                 m_hasTarget = hasTarget;
+                m_targetArray = targetArray;
             }
 
             void
@@ -5522,6 +5524,8 @@ namespace levain
                 }
                 m_target = getOwner (target);
                 m_hasTarget = true;
+                m_targetArray =
+                    target->kind == NodeKind::Index ? findOther (target->firstChild) : nullptr;
                 try
                 {
                     expect (value, type);
@@ -5793,6 +5797,21 @@ namespace levain
                 }
             }
 
+            /**
+             * An array of which this function does not know the context, since somebody else has
+             * it. The array itself knows it. An array with a fixed length has none.
+             */
+            const Node*
+            findOther (const Node* array) const
+            {
+                const Symbol* owner = getOwner (array);
+                bool isOther =
+                    owner == nullptr || (owner->isParameter && owner->maker == nullptr);
+                return isOther && array->type->is (TypeKind::Slice) && !isFixed (array->type)
+                           ? array
+                           : nullptr;
+            }
+
             /** An object that a function can change, in the call of it. */
             struct Handed
             {
@@ -5969,6 +5988,7 @@ namespace levain
                 m_instance = m_function->isSingleton ? value : nullptr;
                 m_target = nullptr;
                 m_hasTarget = true;
+                m_targetArray = nullptr;
                 std::set<const Symbol*> gone = m_gone; // other ways through the function go on
                 try
                 {
@@ -6866,6 +6886,7 @@ namespace levain
                 }
                 m_target = target->symbol;
                 m_hasTarget = true;
+                m_targetArray = nullptr;
                 try
                 {
                     expect (value, target->type);
@@ -7551,6 +7572,7 @@ namespace levain
 
             const Symbol* m_target = nullptr; // what is assigned to, or nothing for a return
             bool m_hasTarget = false;
+            const Node* m_targetArray = nullptr; // what gets the value as an element
 
             /** The innermost context whose memory a value can point into. */
             int
@@ -9714,7 +9736,13 @@ namespace levain
                                         "' is closed by its owner, and each copy would close the "
                                         "same thing");
                     }
-                    if (hasTarget)
+                    if (hasTarget && m_targetArray != nullptr && !holdsReferences (type))
+                    {
+                        node->array = m_targetArray;
+                        node->context = STATIC_REGION; // it is there as long as the array
+                        node->isOutward = true;
+                    }
+                    else if (hasTarget)
                     {
                         // to where the value goes, and not into the current context
                         node->context = m_target == nullptr          ? 0
@@ -9883,6 +9911,7 @@ namespace levain
                 const Type* element = slice->type->element;
                 m_target = getOwner (slice);
                 m_hasTarget = true;
+                m_targetArray = findOther (slice);
                 try
                 {
                     if (type == element)

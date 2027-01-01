@@ -679,6 +679,10 @@ namespace levain
                 {
                     countAll (first);
                 }
+                else if (isBuiltinCall (node, "copy") && node->array != nullptr)
+                {
+                    countInside (valueOf (first)); // a text can be in the context of the array
+                }
                 else if (called != nullptr)
                 {
                     findInArguments (called, first);
