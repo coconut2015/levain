@@ -135,7 +135,8 @@ is now. This file has what they do not: the rules for changes, and where the lan
   `findHome` finds the context that a place is in, whose values have `INSIDE_REGION`. `Symbol::comesFrom` says which arguments and contexts something can have a part of, also
   if it is new otherwise, which `kept` and `returned` do not. So a new way to put one value into another has to go through `requireOutlives` or `addSources`. What is made in an `@context (shop)`
   belongs to `shop` (`newAt`), and the block counts as memory that is taken there (`getNamedContext`), for tasks. In C++ it is an
-  `lv::NamedMemory` next to the content, and the `freed/` tests stop if something of it is left at its end.
+  `lv::NamedMemory` next to the content, and the `freed/` tests stop if something of it is left at its end. `return` and `=` hand it over
+  (`requireNewContext`, `getHandedOver`), and whatever can replace one is in `Facts::replaced`, since a text of the old one must not be used then.
 - The parser uses `ecs` tables: the compressed ones of CookCC 1.0 make parsers from cookcc-cpp loop
   forever.
 

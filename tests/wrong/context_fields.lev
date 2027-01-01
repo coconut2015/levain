@@ -1,6 +1,6 @@
 import system:Context
 
-/// No object has a context with a name yet, none refers to one, and no function returns one.
+/// No object has a context with a name yet and none refers to one.
 class Point
 {
     const int64 x
@@ -18,11 +18,6 @@ class Viewer
 
 class Main
 {
-    static Context<Point> make ()
-    {
-        return Context<Point> (Point (1))
-    }
-
     static void main ()
     {
     }

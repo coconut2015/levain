@@ -1,0 +1,48 @@
+import system:Context
+import system:Task
+
+/// Nobody replaces a context that something else still refers to.
+class Shop
+{
+    const String title
+    const String[] names
+}
+
+class Main
+{
+    static Context<Shop> make (const String name)
+    {
+        return Context<Shop> (Shop (title: String.concat (name, "!"), names: [copy (name)]))
+    }
+
+    static void renew (Context<Shop> shop)
+    {
+        shop = Main.make ("new")
+    }
+
+    static const int64 read (const Context<Shop> shop)
+    {
+        return shop.getContent ().names.length
+    }
+
+    static void useName (Context<Shop> shop)
+    {
+        const Shop old = shop.getContent ()
+        Main.renew (&shop)
+        print (old.title)
+    }
+
+    static void useTask (Context<Shop> shop)
+    {
+        tasks
+        {
+            const Task<int64> reading = start Main.read (shop)
+            shop = Main.make ("new")
+            print (reading.get ())
+        }
+    }
+
+    static void main ()
+    {
+    }
+}

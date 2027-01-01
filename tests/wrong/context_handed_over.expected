@@ -1,0 +1,8 @@
+context_handed_over.lev:22:42: error: 'next' is handed over above, so it is gone
+context_handed_over.lev:28:16: error: this is 'shop' already
+context_handed_over.lev:37:20: error: 'next' can only be handed over in the block that it is declared in
+context_handed_over.lev:47:13: error: this block uses 'shop', so nobody can replace it or hand it over in it
+context_handed_over.lev:56:20: error: this block uses 'shop', so nobody can replace it or hand it over in it
+context_handed_over.lev:62:16: error: 'shop' belongs to the caller, so it cannot be handed over
+context_handed_over.lev:70:20: error: the 'finally' block uses 'shop' after it is handed over
+context_handed_over.lev:82:13: error: 'shop' cannot change in a loop over it

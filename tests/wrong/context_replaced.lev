@@ -1,0 +1,77 @@
+import system:Context
+
+/// What was in a context is gone when another one takes its place, also in a function.
+class Shop
+{
+    String title
+    const String[] names
+}
+
+class Maker
+{
+    virtual void renew (Context<Shop> shop) const
+        never throws
+    {
+        shop.getMutableContent ().title = "new"
+    }
+}
+
+class Main
+{
+    static Context<Shop> make (const String name)
+    {
+        return Context<Shop> (Shop (title: String.concat (name, "!"), names: [copy (name)]))
+    }
+
+    static void renew (Context<Shop> shop)
+    {
+        shop = Main.make ("new")
+    }
+
+    static void renewAll (Context<Shop> shop)
+    {
+        Main.renew (&shop)
+    }
+
+    static void renewAndPrint (Context<Shop> shop, const String title)
+    {
+        shop = Main.make ("new")
+        print (title)
+    }
+
+    static const String pick (const String text)
+    {
+        return text
+    }
+
+    static void useBlock (Context<Shop> shop)
+    {
+        @context (shop)
+        {
+            Main.renewAll (&shop)
+            const Maker maker = Maker ()
+            maker.renew (&shop)
+        }
+    }
+
+    static void useText (Context<Shop> shop)
+    {
+        Main.renewAndPrint (shop: &shop, title: shop.getContent ().title)
+        Main.renewAndPrint (shop: &shop, title: Main.pick (shop.getContent ().title))
+        const Shop old = shop.getContent ()
+        Main.renewAndPrint (shop: &shop, title: old.title)
+        Main.renewAndPrint (shop: &shop, title: copy (shop.getContent ().title))
+    }
+
+    static void useTask (Context<Shop> shop)
+    {
+        tasks
+        {
+            start Main.renew (&shop)
+        }
+    }
+
+    static void main ()
+    {
+    }
+}

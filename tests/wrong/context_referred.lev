@@ -1,0 +1,19 @@
+import system:Context
+
+/// A function gets a context, or makes one, but does not hand one out.
+class Point
+{
+    const int64 x
+}
+
+class Main
+{
+    static const Context<Point>& pick (const Context<Point> point)
+    {
+        return point
+    }
+
+    static void main ()
+    {
+    }
+}

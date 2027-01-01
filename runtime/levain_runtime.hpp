@@ -945,17 +945,34 @@ namespace lv
         {
         }
 
-        NamedEnding (const NamedEnding&) = delete;
+        NamedEnding (NamedEnding&& other) noexcept
+            : m_context (std::exchange (other.m_context, nullptr))
+        {
+        }
+
         NamedEnding& operator= (const NamedEnding&) = delete;
 
         ~NamedEnding ()
         {
-            m_context->isEnding = true;
+            if (m_context != nullptr)
+            {
+                m_context->isEnding = true;
+            }
         }
 
     private:
         Context* m_context;
     };
+
+    /** Puts a Context<T> in the place of another one, whose content goes away before its memory. */
+    template <class T>
+    void
+    replace (T& place, T&& value)
+    {
+        static_assert (std::is_nothrow_move_constructible<T>::value, "nothing can fail in between");
+        place.~T ();
+        new (&place) T (std::move (value));
+    }
 
     /** Makes the memory of a Context<T> the current one. */
     class NamedScope

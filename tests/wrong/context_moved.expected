@@ -1,7 +1,8 @@
-context_moved.lev:14:39: error: a 'Context' that leaves the block where it was made, or has a second name is not supported yet
-context_moved.lev:20:39: error: a 'Context' that leaves the block where it was made, or has a second name is not supported yet
-context_moved.lev:26:9: error: replacing a whole 'Context' is not supported yet
-context_moved.lev:31:15: error: a 'Context' that leaves the block where it was made, or has a second name is not supported yet
-context_moved.lev:32:15: error: a 'Context' that leaves the block where it was made, or has a second name is not supported yet
-context_moved.lev:37:39: error: a 'Context' for int64 is not supported yet
-context_moved.lev:42:25: error: the result of 'system:Context<Point>.getContent' refers to this object, which is gone after this line; give it a name first
+context_moved.lev:15:39: error: a 'Context' in another object, an array, a '?' or a task, and a reference to one is not supported yet
+context_moved.lev:21:39: error: a 'Context' has one name and is not copied; a function can get it as an argument, and 'return' and '=' can hand it over
+context_moved.lev:33:21: error: handing over a 'Context' in 'complete' is not supported yet
+context_moved.lev:47:49: error: a 'Context' in another object, an array, a '?' or a task, and a reference to one is not supported yet
+context_moved.lev:53:15: error: a 'Context' in another object, an array, a '?' or a task, and a reference to one is not supported yet
+context_moved.lev:54:15: error: a 'Context' in another object, an array, a '?' or a task, and a reference to one is not supported yet
+context_moved.lev:59:39: error: a 'Context' for int64 is not supported yet
+context_moved.lev:64:25: error: the result of 'system:Context<Point>.getContent' refers to this object, which is gone after this line; give it a name first

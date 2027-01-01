@@ -1,0 +1,68 @@
+import system:Context
+
+/// A context with a name is returned, and takes the place of another one. Nothing is copied.
+class Shop
+{
+    String title
+    String[] names
+}
+
+class Main
+{
+    static Context<Shop> make (const String name, const bool isLong)
+    {
+        Context<Shop> shop = Context<Shop> (Shop (title: copy (name), names: []))
+        if (isLong)
+        {
+            return Context<Shop> (Shop (title: "a longer one", names: []))
+        }
+        shop.getMutableContent ().names.append (copy (name))
+        return shop
+    }
+
+    static Context<Shop> makeInside (const String name)
+    {
+        @context
+        {
+            const String title = String.concat (name, " inside")
+            try
+            {
+                Context<Shop> shop = Main.make (name: title, isLong: false)
+                @context (shop)
+                {
+                    shop.getMutableContent ().title = String.concat (title, "!")
+                }
+                return shop
+            }
+            finally
+            {
+                print ("finally", title)
+            }
+        }
+    }
+
+    static void renew (Context<Shop> shop, const String name)
+    {
+        const Context<Shop> next = Main.makeInside (name)
+        shop = next
+    }
+
+    static void main ()
+    {
+        const String outside = String.concat ("out", "side")
+        Context<Shop> shop = Main.make (name: outside, isLong: false)
+        print (shop.getContent ().title, shop.getContent ().names.length)
+        shop = Main.make (name: outside, isLong: true)
+        print (shop.getContent ().title, shop.getContent ().names.length)
+        Main.renew (shop: &shop, name: outside)
+        print (shop.getContent ().title, shop.getContent ().names[0])
+        for (int64 i = 0; i < 100; ++i)
+        {
+            Context<Shop> next = Context<Shop> (Shop (title: copy (shop.getContent ().title), names: []))
+            next.getMutableContent ().names.append ("one")
+            shop = next
+        }
+        shop.getMutableContent ().names.append (copy (outside))
+        print (shop.getContent ().title, shop.getContent ().names.length)
+    }
+}

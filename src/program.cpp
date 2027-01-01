@@ -853,7 +853,9 @@ namespace levain
         bool isReturn = statement->kind == NodeKind::Return;
         bool isKept = statement->kind == NodeKind::Assign && statement->isAdded &&
                       statement->lastChild->kind == NodeKind::Call;
-        if ((!isReturn && !isKept && statement->kind != NodeKind::Let) ||
+        const bool isReplacing = statement->kind == NodeKind::Assign && !statement->isAdded &&
+                                 isContextType (statement->firstChild->type);
+        if ((!isReturn && !isKept && !isReplacing && statement->kind != NodeKind::Let) ||
             statement->firstChild == nullptr)
         {
             return names;
@@ -861,7 +863,8 @@ namespace levain
         const Node* value = valueOf (isReturn ? statement->firstChild : statement->lastChild);
         auto isOwner = [] (const Node* node)
         {
-            return node->kind == NodeKind::Name && node->symbol != nullptr && node->symbol->isOwner;
+            return node->kind == NodeKind::Name && node->symbol != nullptr &&
+                   (node->symbol->isOwner || isContextType (node->symbol->type));
         };
         if (isKept)
         {
@@ -872,7 +875,7 @@ namespace levain
             }
             return names;
         }
-        if (isReturn && !value->isMarked && isOwner (value))
+        if ((isReturn || isReplacing) && !value->isMarked && isOwner (value))
         {
             names.push_back (value);
         }

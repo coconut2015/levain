@@ -215,6 +215,8 @@ namespace levain
         std::set<const Symbol*> counted;
         /** Those for which it can get or free memory, which belongs to somebody else. */
         std::set<const Symbol*> refilled;
+        /** The parameters with a Context<T> that it can replace as a whole. */
+        std::set<const Symbol*> replaced;
         bool looksAround = false; // its result depends on more than its arguments
         bool mayNotEnd = false;
         /** Whether it can wait for a task, so that the one it runs in can stop there. */

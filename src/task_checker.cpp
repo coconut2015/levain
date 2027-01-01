@@ -39,12 +39,13 @@ namespace levain
                 {
                     check (node->firstChild);
                 }
-                const Node* outer = m_context;
+                const std::size_t outer = m_contexts.size ();
                 if (const Node* context = getNamedContext (node))
                 {
-                    m_context = context;
+                    m_contexts.push_back (context);
                 }
-                if (m_context != nullptr)
+                checkReplaced (node);
+                if (!m_contexts.empty ())
                 {
                     checkSingletons (node);
                 }
@@ -65,12 +66,86 @@ namespace levain
                     }
                     visit (child);
                 }
-                m_context = outer;
+                m_contexts.resize (outer);
             }
 
         private:
             Program& m_program;
-            const Node* m_context = nullptr; // of the '@context (shop)' around this, or nothing
+            std::vector<const Node*> m_contexts; // of each '@context (shop)' around this
+
+            /**
+             * While a block takes memory in a context, that one has to stay. And a text of it that
+             * the function gets too would go away with it.
+             */
+            void
+            checkReplaced (const Node* node)
+            {
+                const Symbol* function = node->kind == NodeKind::Call ? getCalled (node) : nullptr;
+                if (function == nullptr || function->facts.replaced.empty ())
+                {
+                    return;
+                }
+                const Node* child = node->firstChild->next;
+                for (const Symbol* parameter : function->parameters)
+                {
+                    const Node* value = valueOf (child);
+                    if (function->facts.replaced.count (parameter) != 0)
+                    {
+                        checkReplaced (node, value);
+                    }
+                    child = child->next;
+                }
+            }
+
+            void
+            checkReplaced (const Node* call, const Node* replaced)
+            {
+                const std::string what =
+                    "'" + call->symbol->name + "' can replace '" + replaced->symbol->name + "', ";
+                for (const Node* context : m_contexts)
+                {
+                    if (replaced->symbol == context->symbol)
+                    {
+                        report (replaced, what + "which this block uses; call it after the block");
+                        return;
+                    }
+                }
+                for (const Node* child = call->firstChild->next; child != nullptr;
+                     child = child->next)
+                {
+                    const Node* value = valueOf (child);
+                    const bool isCopy =
+                        value->kind == NodeKind::Call &&
+                        value->symbol->kind == SymbolKind::Builtin &&
+                        (value->symbol->name == "copy" || value->symbol->name == "concat");
+                    if (value != replaced && !isCopy && holdsPointers (value->type) &&
+                        uses (value, replaced->symbol))
+                    {
+                        report (value, what + "and this could be a part of it; use 'copy'");
+                    }
+                }
+            }
+
+            /** Whether an expression uses a variable, also through another name for a part of it.
+             */
+            static bool
+            uses (const Node* node, const Symbol* variable)
+            {
+                if (node->kind == NodeKind::Name && node->symbol != nullptr &&
+                    (node->symbol == variable ||
+                     (node->symbol->source != nullptr && uses (node->symbol->source, variable))))
+                {
+                    return true;
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    if (uses (child, variable))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
 
             /** What a function counts of a singleton could stay in the context of the block. */
             void
@@ -89,7 +164,7 @@ namespace levain
                                 "'" + function->name +
                                     "' can count one more name for a part of the singleton '" +
                                     singleton->type->name + "', which could stay in '" +
-                                    m_context->symbol->name + "'; let it keep a 'copy'");
+                                    m_contexts.back ()->symbol->name + "'; let it keep a 'copy'");
                     }
                 }
             }
