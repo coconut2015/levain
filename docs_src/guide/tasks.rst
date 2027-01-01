@@ -141,6 +141,19 @@ Who needs two objects takes both with one ``lock``. More than two work too:
 - **Nothing goes from one to the other without a** ``copy``. What the block makes is in the memory of the task, since there can only be one current context. For a function that
   makes memory for one of them, lock the whole ``Context`` and say which one is meant, with ``@context (from)`` around the call.
 
+From a ``Context`` that is ready
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+One task can prepare a :doc:`Context <memory>`, without any lock, and then share it with others:
+
+.. literalinclude:: ../../tests/docs/shared_contexts_from.lev
+   :start-after: // [from]
+   :end-before: // [from end]
+   :dedent: 8
+
+Nothing is copied, however much is in it, and links in it still work. The name ``shop`` is gone after that, and nobody else may still have a part of
+it, so only a ``lock`` reaches it from then on. A limit of the ``Context`` stays. The other direction does not exist, since others can still have ``shared``.
+
 Something that all tasks can reach
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

@@ -9,6 +9,8 @@ import system:Context
 ///         account.deposit (10)
 ///     }
 ///
+/// 'SharedContext.from (context)' takes over a 'Context' that is ready, and copies nothing.
+///
 /// With 'const' in front of the type, the block only reads the object. What goes in or out of it needs a 'copy', as for
 /// a 'Context'. Nothing in the block can wait, so two tasks never wait for each other.
 ///

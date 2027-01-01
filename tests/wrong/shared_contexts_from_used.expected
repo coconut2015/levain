@@ -1,0 +1,1 @@
+shared_contexts_from_used.lev:46:64: error: this hands over 'shop', and 'first' can have links of it until its block ends; put what needs them into a block of its own

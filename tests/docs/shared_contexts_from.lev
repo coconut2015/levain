@@ -1,0 +1,52 @@
+import system:Context
+import system:SharedContext
+
+class Shop
+{
+    String title
+    String[] items
+}
+
+class Main
+{
+    static Context<Shop> readShop ()
+    {
+        Context<Shop> shop = Context<Shop> (Shop (title: "Books", items: []))
+        @context (shop)
+        {
+            shop.getMutableContent ().items.append (copy (String.concat ("a", "b")))
+        }
+        return shop
+    }
+
+    static void serve (const SharedContext<Shop> shared)
+    {
+        lock (const Shop shop in shared)
+        {
+            print (shop.title, shop.items.length)
+        }
+    }
+
+    static void rename (const SharedContext<Shop> shared)
+    {
+        lock (Shop shop in shared)
+        {
+            shop.title = "Tea"
+        }
+    }
+
+    static void main ()
+    {
+        // [from]
+        const Context<Shop> shop = Main.readShop ()
+        const SharedContext<Shop> shared = SharedContext.from (shop)
+        tasks
+        {
+            start Main.serve (shared)
+            start Main.serve (shared)
+        }
+        // [from end]
+        Main.rename (shared)
+        Main.serve (shared)
+    }
+}

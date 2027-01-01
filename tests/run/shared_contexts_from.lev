@@ -1,0 +1,135 @@
+import system:Context
+import system:Link
+import system:SharedContext
+
+class Customer
+{
+    const String name
+    int64 points
+}
+
+/// A context that is ready goes to several tasks as a whole. Nothing in it is copied.
+class Shop
+{
+    String title
+    Link<Customer>[] customers
+}
+
+/// A template does not know the type of the content, and needs none to hand it over.
+template <T>
+class Sharing
+{
+    const SharedContext<T> shared
+
+    static Sharing<T> open (const String title, const T other)
+    {
+        const Context<T> next = Context<T> (copy (other))
+        print (title)
+        const SharedContext<T> made = SharedContext.from (next)
+        return Sharing<T> (made)
+    }
+}
+
+class Label
+{
+    const String text
+}
+
+class Main
+{
+    static Context<Shop> read (const String title, const int64 count)
+    {
+        Context<Shop> shop = Context<Shop> (Shop (title: copy (String.concat (title, "!")), customers: []))
+        @context (shop)
+        {
+            for (int64 i = 0; i < count; ++i)
+            {
+                const Link<Customer> customer = shop.add (Customer (name: String.concat ("ada", title), points: i))
+                shop.getMutableContent ().customers.append (customer)
+            }
+        }
+        return shop
+    }
+
+    static SharedContext<Shop> open (const String title)
+    {
+        const Context<Shop> shop = Main.read (title: title, count: 3)
+        return SharedContext.from (shop)
+    }
+
+    static void serve (const SharedContext<Shop> shared, const int64 count)
+    {
+        for (int64 i = 0; i < count; ++i)
+        {
+            lock (Context<Shop> shop in shared)
+            {
+                const Link<Customer> first = shop.getContent ().customers[0]
+                const Link<Customer> added = shop.add (Customer (name: String.concat ("n", "m"), points: i))
+                const int64 more = shop.contains (added) ? 1 : 0
+                const int64 points = shop.get (first).points
+                shop.getMutable (first).points = int64.saturatingAdd (points, more)
+                shop.getMutableContent ().title = copy (String.concat (shop.get (added).name, "x"))
+            }
+        }
+    }
+
+    static void show (const SharedContext<Shop> shared)
+    {
+        lock (const Context<Shop> shop in shared)
+        {
+            const Link<Customer> first = shop.getContent ().customers[0]
+            print (shop.getContent ().title, shop.getContent ().customers.length, shop.get (first).name, shop.get (first).points)
+        }
+    }
+
+    static void main ()
+    {
+        const Context<Shop> shop = Main.read (title: "Books", count: 5)
+        print (shop.getContent ().title)
+        const SharedContext<Shop> shared = SharedContext.from (shop)
+        const SharedContext<Shop> other = Main.open ("Tea")
+        const SharedContext<Shop> third = SharedContext.from (Main.read (title: "New", count: 1))
+        tasks
+        {
+            start Main.serve (shared, 200)
+            start Main.serve (shared, 200)
+            start Main.serve (other, 100)
+            start Main.serve (third, 100)
+        }
+        Main.show (shared)
+        Main.show (other)
+        Main.show (third)
+
+        // a limit goes along, and a 'transaction' can hand it over too
+        SharedContext<Shop> latest = SharedContext.from (Context<Shop> (Shop (title: "none", customers: []), limit: 10MB))
+        transaction (loading)
+        {
+            const Context<Shop> next = Main.read (title: "Next", count: 2)
+            const SharedContext<Shop> made = SharedContext.from (next)
+        }
+        complete
+        {
+            latest = made
+        }
+        print (loading.isSuccessful ())
+        Main.show (latest)
+
+        const Label label = Label ("label")
+        const Sharing<Label> sharing = Sharing<Label>.open (title: "template", other: label)
+        lock (const Label found in sharing.shared)
+        {
+            print (found.text)
+        }
+        const SharedContext<Label> last = Main.share (Label ("of a function"))
+        lock (const Label found in last)
+        {
+            print (found.text)
+        }
+    }
+
+    template <T>
+    static SharedContext<T> share (const T content)
+    {
+        return SharedContext.from (Context<T> (copy (content)))
+    }
+}
