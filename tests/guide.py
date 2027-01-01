@@ -27,7 +27,7 @@ def run(levain, program):
 def check_example(levain, path):
     golden = Path(__file__).parent / "examples" / (path.stem + ".expected")
     code, output, errors = run(levain, path.read_text())
-    if code == 0 and not errors and os.environ.get("LEVAIN_UPDATE_GOLDEN"):
+    if code == 0 and not errors and os.environ.get("LEVAIN_UPDATE_GOLDEN") == "1":
         golden.write_text(output)
     if code == 0 and not errors and output == golden.read_text():
         return True

@@ -24,6 +24,7 @@ class Calculator
         throws only WrongFormulaException
     {
         Calculator calculator = Calculator (text: copy (text), position: 0)
+        calculator.skipSpaces ()
         const int64 result = calculator.readSum ()
         if (calculator.position < text.byteLength)
         {
@@ -164,7 +165,7 @@ class Main
     static void main ()
     {
         Main.show ("2 * (3 + 4)")
-        Main.show ("10 - 2 - 3")
+        Main.show (" 10 - 2 - 3 ")
         Main.show ("2 * (3 + 4")
         Main.show ("2 +")
         Main.show ("2 3")
