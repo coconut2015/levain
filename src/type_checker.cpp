@@ -5801,6 +5801,12 @@ namespace levain
                 }
                 else if (value->kind == NodeKind::Call &&
                          value->symbol->kind == SymbolKind::Builtin &&
+                         value->symbol->name == "array")
+                {
+                    countLinks (value->lastChild); // what each element is a copy of
+                }
+                else if (value->kind == NodeKind::Call &&
+                         value->symbol->kind == SymbolKind::Builtin &&
                          value->symbol->name == "copy" && value->array == nullptr &&
                          getHomeAt (value, value->context) == nullptr)
                 {

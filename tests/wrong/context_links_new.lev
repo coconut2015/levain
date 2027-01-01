@@ -30,6 +30,13 @@ class Main
         return shop.getContent ().all[0]
     }
 
+    /// Only the first one has the link.
+    static const Link<Node> getLonger (const Context<Shop> shop, const Context<Shop> other)
+    {
+        print (Main.count (other))
+        return Main.getFirst (shop)
+    }
+
     static const int64 count (const Context<Shop> shop)
     {
         return shop.getContent ().all.length
@@ -41,5 +48,7 @@ class Main
         print (Main.getFirst (Main.make ()) == Main.getFirst (shop))
         print (shop.contains (Main.getFirst (Main.make ())))
         print (Main.count (Main.make ()))
+        print (shop.contains (Main.getLonger (shop: shop, other: Main.make ())))
+        print (shop.contains (Main.getLonger (shop: Main.make (), other: shop)))
     }
 }

@@ -108,6 +108,15 @@ namespace levain
                 }
             }
 
+            static bool
+            canReturnLinkOf (const Symbol* function, const Symbol* parameter)
+            {
+                return function->isVirtual || // nobody knows what the others do
+                       std::any_of (function->comesFrom.begin (), function->comesFrom.end (),
+                                    [&] (const Symbol* source)
+                                    { return getHolder (source) == parameter; });
+            }
+
             /** A link that comes from a new context can be there a little longer than that one. */
             void
             requireNamedContext (const Node* call)
@@ -119,11 +128,13 @@ namespace levain
                 {
                     return;
                 }
-                for (const Node* child = call->firstChild->next; child != nullptr;
-                     child = child->next)
+                const Node* child = call->firstChild->next;
+                for (const Symbol* parameter : function->parameters)
                 {
                     const Node* value = valueOf (child);
-                    if (holdsContext (value->type) && getRoot (value) == nullptr)
+                    child = child->next;
+                    if (holdsContext (value->type) && getRoot (value) == nullptr &&
+                        canReturnLinkOf (function, parameter))
                     {
                         report (value, "this is gone after this line, and the result of '" +
                                            function->name +

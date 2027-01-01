@@ -131,6 +131,8 @@ class Main
         }
         print (rows.length, graph.get (rows[0][1]).name, graph.get (rows[1][0]).name)
         rest = [more, copy (more)]
+        const Link<State>[] same = array (3, copy (more))
+        print (same.length, graph.get (same[2]).name)
         rows.clear ()
         print (rest.length)
     }
