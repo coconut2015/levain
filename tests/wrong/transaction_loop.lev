@@ -11,7 +11,7 @@ class Main
             }
             complete
             {
-                names = promote (others)
+                names = copy (others)
             }
             print (name)
         }

@@ -12,7 +12,7 @@ class Escape
         {
             const String inner = String.concat (outer, "b")
             outer = inner
-            outer = promote (inner)
+            outer = copy (inner)
             box.text = inner
             return inner
         }
@@ -34,7 +34,7 @@ class Escape
                 return values
             }
         }
-        return promote ([1])
+        return copy ([1])
     }
 
     static void k ()

@@ -1,10 +1,10 @@
-transaction_complete.lev:46:25: error: 'complete' only sets variables to what the first part has made, as in 'config = promote (loaded)'; do the rest after the block
+transaction_complete.lev:46:25: error: 'complete' only sets variables to what the first part has made, as in 'config = copy (loaded)'; do the rest after the block
 transaction_complete.lev:54:13: error: 'complete' only sets variables that the function declares itself, and 'parameter' is none
 transaction_complete.lev:62:13: error: 'fixed' cannot change, since it is 'const'
-transaction_complete.lev:70:18: error: 'complete' only sets variables to what the first part has made, as in 'config = promote (loaded)'; do the rest after the block
-transaction_complete.lev:78:20: error: the memory of the block goes away, so write 'promote (other)'
+transaction_complete.lev:70:18: error: 'complete' only sets variables to what the first part has made, as in 'config = copy (loaded)'; do the rest after the block
+transaction_complete.lev:78:20: error: the memory of the block goes away, so write 'copy (other)'
 transaction_complete.lev:87:18: error: 'size' is set twice
 transaction_complete.lev:97:17: error: 'size' is from outside of the outer 'transaction', which can still fail after this one has set it
-transaction_complete.lev:108:13: error: 'complete' only sets variables to what the first part has made, as in 'config = promote (loaded)'; do the rest after the block
-transaction_complete.lev:122:21: error: the memory of the block goes away, so write 'promote (made)'
-transaction_complete.lev:123:20: error: the memory of the block goes away, so write 'promote (two)'
+transaction_complete.lev:108:13: error: 'complete' only sets variables to what the first part has made, as in 'config = copy (loaded)'; do the rest after the block
+transaction_complete.lev:122:21: error: the memory of the block goes away, so write 'copy (made)'
+transaction_complete.lev:123:20: error: the memory of the block goes away, so write 'copy (two)'

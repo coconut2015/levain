@@ -245,7 +245,7 @@ class Main
                     {
                         if (n == 0)
                         {
-                            return promote (String.concat ("r5-", name))
+                            return copy (String.concat ("r5-", name))
                         }
                         if (n == 1)
                         {
@@ -264,7 +264,7 @@ class Main
                     }
                     if (n == 3)
                     {
-                        return promote (String.concat ("r10-", name))
+                        return copy (String.concat ("r10-", name))
                     }
                 }
                 catch (const BadException b3)
@@ -302,7 +302,7 @@ class Main
                 }
                 if (n == 0)
                 {
-                    return promote (String.concat ("r20-", name))
+                    return copy (String.concat ("r20-", name))
                 }
                 print (21)
             }
@@ -932,7 +932,7 @@ class Main
                     {
                         if (n == 0)
                         {
-                            return promote (String.concat ("r62-", name))
+                            return copy (String.concat ("r62-", name))
                         }
                     }
                     catch (const Error e61)
@@ -942,7 +942,7 @@ class Main
                         print (Main.divide (a: 64, n: n - 0))
                         if (n == 0)
                         {
-                            return promote (String.concat ("r65-", name))
+                            return copy (String.concat ("r65-", name))
                         }
                     }
                 }
@@ -1210,7 +1210,7 @@ class Main
                     }
                     if (n == 0)
                     {
-                        return promote (String.concat ("r6-", name))
+                        return copy (String.concat ("r6-", name))
                     }
                     try
                     {
@@ -1234,7 +1234,7 @@ class Main
                         print (13)
                         if (n == 1)
                         {
-                            return promote (String.concat ("r14-", name))
+                            return copy (String.concat ("r14-", name))
                         }
                         print (15)
                     }
@@ -1259,7 +1259,7 @@ class Main
                         }
                         if (n == 0)
                         {
-                            return promote (String.concat ("r21-", name))
+                            return copy (String.concat ("r21-", name))
                         }
                         print (22)
                     }

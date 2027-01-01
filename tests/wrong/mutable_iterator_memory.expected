@@ -1,1 +1,1 @@
-mutable_iterator_memory.lev:89:39: error: this value is released at the end of its context, before 'accounts'; use 'promote' to keep it
+mutable_iterator_memory.lev:89:39: error: this value is released at the end of its context, before 'accounts'; use 'copy' to keep it

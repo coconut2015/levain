@@ -3139,7 +3139,7 @@ namespace levain
                                                join (texts) + ", " + lineOf (node) + ")";
                                     });
                 }
-                if (name == "copy" || name == "promote")
+                if (name == "copy")
                 {
                     return "lv::copyAt (" + lineOf (node) + ", " + context (node->context) + ", " +
                            value (first) + ")";

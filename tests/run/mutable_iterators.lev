@@ -141,7 +141,7 @@ class Main
             account.name = String.concat (account.name, "?")
             @context
             {
-                account.name = promote (String.concat (account.name, "."))
+                account.name = copy (String.concat (account.name, "."))
             }
         }
         print (before, accounts.items[1].name)

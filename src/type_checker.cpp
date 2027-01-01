@@ -52,7 +52,7 @@ namespace levain
             check ()
             {
                 for (const char* name :
-                     {"print",         "copy",        "promote",       "old",
+                     {"print",         "copy",        "old",
                       "visited",       "array",       "append",        "contains",
                       "appendAll",     "insert",      "removeLast",    "removeAt",
                       "removeSwap",    "removeRange", "truncate",      "clear",
@@ -5768,7 +5768,7 @@ namespace levain
                 if (owner != nullptr && owner->maker != nullptr && region != STATIC_REGION)
                 {
                     fail (value, "this value can be released before the singleton '" + owner->name +
-                                     "'; use 'promote' to keep it");
+                                     "'; use 'copy' to keep it");
                 }
                 if (owner == nullptr && region != STATIC_REGION)
                 {
@@ -5790,7 +5790,7 @@ namespace levain
                 if (owner != nullptr && region > owner->depth)
                 {
                     fail (value, "this value is released at the end of its context, before '" +
-                                     owner->name + "'; use 'promote' to keep it");
+                                     owner->name + "'; use 'copy' to keep it");
                 }
             }
 
@@ -5989,7 +5989,7 @@ namespace levain
                           std::string ("this value is released at the end of its context, "
                                        "before the caller gets it; ") +
                               (isCloseable (value->type) ? "make it outside of the '@context' block"
-                                                         : "use 'promote' to keep it"));
+                                                         : "use 'copy' to keep it"));
                 }
                 // a variable of this function is handed over, and anything else stays where it is
                 const Node* place = valueOf (value);
@@ -6690,18 +6690,18 @@ namespace levain
             {
                 Node* target = statement->firstChild;
                 Node* value = statement->lastChild;
-                bool isPromoted = value != nullptr && value->kind == NodeKind::Call &&
+                bool isCopied = value != nullptr && value->kind == NodeKind::Call &&
                                   value->firstChild->kind == NodeKind::Name &&
-                                  value->firstChild->lexeme.text == "promote" &&
+                                  value->firstChild->lexeme.text == "copy" &&
                                   value->firstChild->next != nullptr &&
                                   value->firstChild->next == value->lastChild;
                 if (statement->kind != NodeKind::Assign || statement->lexeme.text != "=" ||
                     target->kind != NodeKind::Name ||
                     (value->kind != NodeKind::Name &&
-                     !(isPromoted && value->lastChild->kind == NodeKind::Name)))
+                     !(isCopied && value->lastChild->kind == NodeKind::Name)))
                 {
                     fail (statement, "'complete' only sets variables to what the first part has "
-                                     "made, as in 'config = promote (loaded)'; do the rest after "
+                                     "made, as in 'config = copy (loaded)'; do the rest after "
                                      "the block");
                 }
                 std::string name (target->lexeme.text);
@@ -6764,7 +6764,7 @@ namespace levain
                 node->type = symbol->type;
             }
 
-            bool m_isHandingOver = false; // 'promote' gives the copy the duty to close it
+            bool m_isHandingOver = false; // the copy gets the duty to close it
 
             /** Only what the first part has to close can be handed over, and only once. */
             void
@@ -6847,10 +6847,21 @@ namespace levain
                 Node* target = node->firstChild;
                 Node* value = node->lastChild;
                 becomeVariable (target, find (std::string (target->lexeme.text)));
-                bool isPromoted = value->kind == NodeKind::Call;
-                if (isCloseable (target->type) && isPromoted)
+                if (isCloseable (target->type) && value->kind == NodeKind::Call)
                 {
-                    requireOwnOwner (value->lastChild, target->symbol);
+                    std::string name (value->lastChild->lexeme.text);
+                    fail (value, "this is handed over and not copied, so write only '" + name + "'");
+                }
+                if (isCloseable (target->type) && value->kind == NodeKind::Name)
+                {
+                    requireOwnOwner (value, target->symbol);
+                    // what the object has is in the memory of the block, so that is copied
+                    Node* name = makeNode (value, NodeKind::Name, value->lexeme.text);
+                    Node* callee = makeNode (value, NodeKind::Name, "copy");
+                    value->kind = NodeKind::Call;
+                    value->firstChild = callee;
+                    value->lastChild = name;
+                    callee->next = name;
                     m_isHandingOver = true;
                 }
                 m_target = target->symbol;
@@ -6871,7 +6882,7 @@ namespace levain
                 const Type* inner = type->is (TypeKind::Optional) ? type->element : type;
                 if (value->kind == NodeKind::Name && (holdsPointers (type) || isInPlace (inner)))
                 {
-                    fail (value, "the memory of the block goes away, so write 'promote (" +
+                    fail (value, "the memory of the block goes away, so write 'copy (" +
                                      std::string (value->lexeme.text) + ")'");
                 }
             }
@@ -8838,7 +8849,7 @@ namespace levain
                 {
                     return inferLambdaCall (node, function);
                 }
-                static const std::set<std::string> PLAIN = {"print",   "copy",  "promote", "old",
+                static const std::set<std::string> PLAIN = {"print",   "copy",  "old",
                                                             "visited", "array", "check"};
                 if (PLAIN.count (name) == 0)
                 {
@@ -9356,7 +9367,18 @@ namespace levain
                         checkArgumentName (child, name, parameter, parameters);
                     }
                     Node* value = valueOf (child);
-                    expect (value, parameter->type);
+                    // what a function gets does not go to the place of its result
+                    bool hasTarget = std::exchange (m_hasTarget, m_hasTarget && !isFunction);
+                    try
+                    {
+                        expect (value, parameter->type);
+                    }
+                    catch (const Mistake&)
+                    {
+                        m_hasTarget = hasTarget;
+                        throw;
+                    }
+                    m_hasTarget = hasTarget;
                     if (isCloseable (value->type) && !isFunction && !parameter->isReference)
                     {
                         requireNoMark (value, name);
@@ -9634,7 +9656,7 @@ namespace levain
                     }
                     return m_nothing;
                 }
-                if (name == "copy" || name == "promote")
+                if (name == "copy")
                 {
                     Node* argument = requireOneArgument (node);
                     const Type* type = infer (argument, hint);
@@ -9674,29 +9696,19 @@ namespace levain
                                         "' is closed by its owner, and each copy would close the "
                                         "same thing");
                     }
-                    if (name == "promote" && holdsReferences (type))
+                    if (m_hasTarget)
+                    {
+                        // to where the value goes, and not into the current context
+                        node->context = m_target == nullptr            ? 0
+                                        : m_target->maker != nullptr ? STATIC_REGION
+                                                                       : m_target->depth;
+                        node->isOutward = node->context != m_context;
+                    }
+                    if (node->isOutward && holdsReferences (type))
                     {
                         fail (node, "'" + type->name +
-                                        "' refers to other objects, which 'promote' "
-                                        "does not keep");
-                    }
-                    if (name == "promote")
-                    {
-                        bool isForSingleton =
-                            m_hasTarget && m_target != nullptr && m_target->maker != nullptr;
-                        if (m_context == 0 && !isForSingleton)
-                        {
-                            fail (node, "'promote' only works inside an '@context' block, or for "
-                                        "what a singleton keeps");
-                        }
-                        // to where the value goes, or else to the enclosing context
-                        node->context = m_context - 1;
-                        if (m_hasTarget)
-                        {
-                            node->context = isForSingleton        ? STATIC_REGION
-                                            : m_target == nullptr ? 0
-                                                                  : m_target->depth;
-                        }
+                                        "' refers to other objects, which can be gone where the "
+                                        "copy goes");
                     }
                     return type;
                 }

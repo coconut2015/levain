@@ -30,7 +30,7 @@ class Main
     {
         @context
         {
-            return promote (shape)
+            return copy (shape)
         }
     }
 
@@ -73,7 +73,7 @@ class Main
         Shape again = copy (other)
         @context
         {
-            again = promote (one)
+            again = copy (one)
         }
         again.marks[0] = 50
         print (one.marks[0])

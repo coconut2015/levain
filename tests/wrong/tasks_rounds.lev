@@ -46,7 +46,7 @@ class Main
                 if (i == 1)
                 {
                     print (task.get ())
-                    items = promote ([Item (value: 2)])
+                    items = copy ([Item (value: 2)])
                 }
             }
         }

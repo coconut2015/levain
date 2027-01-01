@@ -44,7 +44,7 @@ class Shop
         }
         complete
         {
-            newOrders = promote (orders)
+            newOrders = copy (orders)
             newTotal = sum
         }
 
@@ -100,7 +100,7 @@ class Main
         }
         complete
         {
-            file = promote (opened)
+            file = opened
         }
         if (opening.isSuccessful ())
         {
