@@ -20,7 +20,7 @@ class Main
         }
     }
 
-    // fails after some time, which is longer for the ones that start first
+    // The first one takes the longest, so others are over before it. Its error still comes first.
     static void failLate (const int64[] values, const int64 index, const int64 rounds)
     {
         int64 sum = 0
@@ -38,9 +38,10 @@ class Main
         tasks
         {
             start Main.hold (numbers, other: other)
-            for (int64 i = 0; i < 60; ++i)
+            start Main.failLate ([1, 2], index: 100, rounds: 30000000)
+            for (int64 i = 1; i < 60; ++i)
             {
-                start Main.failLate ([1, 2], index: 100 + i, rounds: (60 - i) % 7 * 300000)
+                start Main.failLate ([1, 2], index: 100 + i, rounds: 0)
             }
         }
     }
