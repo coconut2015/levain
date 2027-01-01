@@ -155,6 +155,8 @@ is now. This file has what they do not: the rules for changes, and where the lan
   A loop over a queue is a `while` with a `waitForMessage ()` that nobody wrote (`checkQueueLoop`). That one takes the message out, and the thread keeps it until the next line gets it with `memoryTake`, so nothing may come between these two.
   What comes out can be a copy of a broken object, so `BrokenObjects` has it as a source (`isQueueCall`). `send` and `waitForMessage` wait in `lv::Mailbox`, and who is stopped there after it was woken wakes the next one.
   For transactions, contracts and conditions, a queue counts as something that is locked and changed (`Symbol::changesLocked`).
+- **A `wait` is an `if` for each `case`** (`checkWait`), behind a call that waits and says which one it is (`memoryWaitFirst`), so nothing after the type checker knows it. `lv::Mailbox::waitForFirst` stands in the line of
+  each queue at once, and wakes the next one there if it was woken for a message that it does not take.
 - **`@shared` only limits a class** (`requireShared`, and `getUnshared` in `src/program.cpp` for the reason). Nothing else relies on it yet. A new type with a lock of its own has to be known there.
 - **A `Link<T>` is a counted pointer of one context** (`TypeKind::Link`), and behaves as a text nearly everywhere. But its counter is always in its context, so a `copy` of one only counts, and checks
   that it is for the same context (`copiesLinks` in the prover, `copyTo` in the runtime). Outside of the block of its context, only a variable

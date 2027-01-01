@@ -1,0 +1,21 @@
+import system:MessageQueue
+import system:SharedContext
+
+class Main
+{
+    static void testLock (const MessageQueue<int64> numbers, const SharedContext<int64> shared)
+    {
+        lock (const int64 value in shared)
+        {
+            wait
+            {
+                case const int64 number in numbers:
+                    print (number + value)
+            }
+        }
+    }
+
+    static void main ()
+    {
+    }
+}

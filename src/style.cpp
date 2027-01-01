@@ -113,6 +113,9 @@ namespace levain
                 {
                     std::string_view word = line.substr (first, findEnd (line, first) - first);
                     m_isCondition = m_isAfterLock && word == "when" && startsValue (line, first + 4);
+                    // its 'case' lines are those of a 'switch'
+                    m_beforeSwitch =
+                        m_beforeSwitch || (word == "wait" && isAlone (line, first + 4));
                     m_isAfterLock = word == "lock" && line.substr (first, 6) == "lock (";
                     checkIndentation (line, first);
                 }
@@ -144,6 +147,14 @@ namespace levain
                     isFirst = false;
                     end = next;
                 }
+            }
+
+            /** Whether nothing but a comment follows in the line. */
+            static bool
+            isAlone (std::string_view line, std::size_t end)
+            {
+                const std::size_t next = line.find_first_not_of (' ', end);
+                return next == std::string_view::npos || line.substr (next, 2) == "//";
             }
 
             /** Whether a condition can come next, and not the rest of a statement. */

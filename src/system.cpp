@@ -15,6 +15,7 @@
  */
 #include "system.hpp"
 
+#include "program.hpp"
 #include "system_sources.hpp"
 
 namespace levain
@@ -94,6 +95,11 @@ namespace levain
             names.push_back (DURATION_NAME);
             names.push_back (TIMEOUT_ERROR_NAME);
             names.push_back (TIMEOUT_EXCEPTION_NAME);
+        }
+        if (has (tree.getRoot (), [] (const Node* node)
+                 { return node->kind == NodeKind::Wait && isLimit (node->lastChild); }))
+        {
+            names.push_back (DURATION_NAME);
         }
         std::string start = std::string (SYSTEM_MODULE) + ":";
         for (const Node* node = tree.getRoot ()->firstChild;

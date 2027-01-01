@@ -1436,6 +1436,12 @@ namespace levain
     }
 
     bool
+    isLimit (const Node* part)
+    {
+        return part->declaredType == nullptr;
+    }
+
+    bool
     isLimited (const Node* statement)
     {
         const Node* last = statement->lastChild;
@@ -1517,8 +1523,8 @@ namespace levain
             return false;
         }
         const std::string& name = node->symbol->name;
-        return name == "memorySend" || name == "memoryWait" || name == "memoryTake" ||
-               name == "memoryFinish";
+        return name == "memorySend" || name == "memoryWait" || name == "memoryWaitFirst" ||
+               name == "memoryTake" || name == "memoryFinish";
     }
 
     bool

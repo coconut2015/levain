@@ -157,6 +157,9 @@ namespace levain
      */
     bool isTasks (const Node* statement);
 
+    /** Whether a 'case' of a 'wait' is for a time, and not for a queue. */
+    bool isLimit (const Node* part);
+
     /** Whether this is the 'try' that a 'tasks within ...' has around it. */
     bool isLimited (const Node* statement);
 

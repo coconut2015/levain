@@ -1,0 +1,69 @@
+import system:Duration
+import system:MessageQueue
+import system:SharedContext
+
+class Main
+{
+    static void testQueues (const MessageQueue<int64> numbers, const SharedContext<int64> shared)
+    {
+        wait
+        {
+            case const int64 number in 5:
+                print (number)
+            case const String number in numbers:
+                print (number)
+            case const int64 number in MessageQueue<int64> (max: 3):
+                print (number)
+            case const int64 number in shared:
+                print (number)
+        }
+    }
+
+    static void testNames (const MessageQueue<int64> numbers)
+    {
+        wait
+        {
+            case const int64 numbers in numbers:
+                print (numbers)
+        }
+    }
+
+    static void testLimits (const MessageQueue<int64> numbers)
+    {
+        wait
+        {
+            case within Duration.seconds (1):
+                print (1)
+            case const int64 number in numbers:
+                print (number)
+        }
+        wait
+        {
+            case within 5:
+                print (1)
+        }
+    }
+
+    static void testBreak (const MessageQueue<int64> numbers)
+    {
+        for (int64 i = 0; i < 3; ++i)
+        {
+            wait
+            {
+                case const int64 number in numbers:
+                    if (number == i)
+                    {
+                        break
+                    }
+                    for (int64 j = 0; j < number; ++j)
+                    {
+                        break
+                    }
+            }
+        }
+    }
+
+    static void main ()
+    {
+    }
+}

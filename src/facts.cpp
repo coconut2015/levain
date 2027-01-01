@@ -1082,7 +1082,8 @@ namespace levain
         if (code->kind == NodeKind::Get || code->kind == NodeKind::Join ||
             code->kind == NodeKind::Locked ||
             (isQueueCall (code) &&
-             (code->symbol->name == "memorySend" || code->symbol->name == "memoryWait")))
+             (code->symbol->name == "memorySend" || code->symbol->name == "memoryWait" ||
+              code->symbol->name == "memoryWaitFirst")))
         {
             return true;
         }

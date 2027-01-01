@@ -1,0 +1,70 @@
+import system:Duration
+import system:MessageQueue
+
+class Range
+{
+    const int64 low
+    int64 high
+
+    invariant this.low <= this.high
+
+    const int64 getLow () const
+        never throws
+    {
+        return this.low
+    }
+
+    // breaks the object if it is at its end
+    void move ()
+    {
+        const int64 high = this.high
+        this.high = this.low - 1
+        this.high = high + 1
+    }
+}
+
+class Main
+{
+    // the copy of a broken object can come out of a queue
+    static const int64 getLow (const MessageQueue<Range> ranges)
+        never errors
+    {
+        wait
+        {
+            case const Range range in ranges:
+                return range.getLow ()
+            case within Duration.seconds (1):
+                return 0
+        }
+    }
+
+    static const int64 getNumber (const MessageQueue<int64> numbers)
+        never errors
+        ensures result == 0
+    {
+        wait
+        {
+            case const int64 number in numbers:
+                return number
+            case within Duration.seconds (1):
+                return 0
+        }
+    }
+
+    static const int64 getOne (const MessageQueue<int64> numbers)
+        never errors
+        ensures 1 <= result and result <= 2
+    {
+        wait
+        {
+            case const int64 number in numbers:
+                return number == 1 ? 1 : 2
+            case within Duration.seconds (1):
+                return 1
+        }
+    }
+
+    static void main ()
+    {
+    }
+}

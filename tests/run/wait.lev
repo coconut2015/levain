@@ -1,0 +1,211 @@
+import system:Context
+import system:Duration
+import system:MessageQueue
+import system:QueueFinishedException
+import system:Task
+import system:TimeoutException
+
+class Shop
+{
+    const String name
+}
+
+class Main
+{
+    static const int64 add (const MessageQueue<int64> first, const MessageQueue<int64> second)
+    {
+        int64 sum = 0
+        int64 rounds = 0
+        try
+        {
+            while (rounds >= 0)
+            {
+                wait
+                {
+                    case const int64 number in first:
+                        sum += number
+                    case const int64 number in second:
+                        sum += number * 1000000
+                }
+                ++rounds
+            }
+        }
+        catch (const QueueFinishedException exception)
+        {
+            return sum
+        }
+        return 0
+    }
+
+    static void fill (const MessageQueue<int64> numbers, const int64 count)
+    {
+        for (int64 i = 0; i < count; ++i)
+        {
+            numbers.send (1)
+        }
+        numbers.finish ()
+    }
+
+    // several that wait for two queues, and some for only one of them
+    static void testMany ()
+    {
+        for (int64 round = 0; round < 20; ++round)
+        {
+            const MessageQueue<int64> first = MessageQueue<int64> (max: 3)
+            const MessageQueue<int64> second = MessageQueue<int64> (max: 3)
+            tasks
+            {
+                const Task<int64> one = start Main.add (first: first, second: second)
+                const Task<int64> two = start Main.add (first: second, second: first)
+                const Task<int64> three = start Main.sum (first)
+                const Task<int64> four = start Main.add (first: first, second: second)
+                start Main.fill (first, 1000)
+                start Main.fill (second, 1000)
+                const int64 a = one.get ()
+                const int64 b = two.get ()
+                const int64 c = three.get ()
+                const int64 d = four.get ()
+                const int64 all = Main.count (a) + Main.count (b) + c + Main.count (d)
+                check (all == 2000)
+            }
+        }
+        print ("all there")
+    }
+
+    static const int64 count (const int64 sum)
+    {
+        return sum / 1000000 + sum % 1000000
+    }
+
+    static const int64 sum (const MessageQueue<int64> numbers)
+    {
+        int64 sum = 0
+        for (const int64 number in numbers)
+        {
+            sum += number
+        }
+        return sum
+    }
+
+    static void testShops ()
+    {
+        const MessageQueue<Context<Shop>> shops = MessageQueue<Context<Shop>> (max: 3)
+        const MessageQueue<Context<Shop>> others = MessageQueue<Context<Shop>> (max: 3)
+        const MessageQueue<String?> names = MessageQueue<String?> (max: 3)
+        const Context<Shop> shop = Context<Shop> (Shop (String.concat ("corner", " shop")))
+        shops.send (shop)
+        names.send (null)
+        names.send (String.concat ("a", " name"))
+        for (int64 i = 0; i < 4; ++i)
+        {
+            wait
+            {
+                case const Context<Shop> found in shops:
+                    print (found.getContent ().name)
+                    others.send (found)
+                case const String? name in names:
+                    if (name == null)
+                    {
+                        print ("null")
+                        continue
+                    }
+                    print (name)
+                case const Context<Shop> found in others:
+                    print (String.concat ("again ", found.getContent ().name))
+            }
+        }
+    }
+
+    static const int64 take (const MessageQueue<int64> numbers, const MessageQueue<int64> others)
+    {
+        wait
+        {
+            case const int64 number in numbers:
+                return number
+            case const int64 number in others:
+                return number
+        }
+    }
+
+    static void testStopped ()
+    {
+        const MessageQueue<int64> numbers = MessageQueue<int64> (max: 3)
+        const MessageQueue<int64> others = MessageQueue<int64> (max: 3)
+        try
+        {
+            tasks within Duration.milliseconds (20)
+            {
+                start Main.useTaken (numbers: numbers, others: others)
+                const int64 taken = Main.take (numbers: numbers, others: others)
+                print (taken)
+            }
+        }
+        catch (const TimeoutException exception)
+        {
+            print ("time")
+        }
+        numbers.send (5)
+        others.send (6)
+        const int64 first = Main.take (numbers: numbers, others: others)
+        const int64 second = Main.take (numbers: numbers, others: others)
+        print (first, second)
+    }
+
+    static void useTaken (const MessageQueue<int64> numbers, const MessageQueue<int64> others)
+    {
+        try
+        {
+            const int64 taken = Main.take (numbers: numbers, others: others)
+            print (taken)
+        }
+        catch (const QueueFinishedException exception)
+        {
+            print (exception.getMessage ())
+        }
+    }
+
+    static void testTimes ()
+    {
+        const MessageQueue<int64> numbers = MessageQueue<int64> (max: 3)
+        numbers.send (1)
+        for (int64 i = 0; i < 2; ++i)
+        {
+            wait
+            {
+                case const int64 number in numbers:
+                    print (number)
+                case within Duration.seconds (0):
+                    print ("empty")
+            }
+        }
+        numbers.finish ()
+        wait
+        {
+            case const int64 number in numbers:
+                print (number)
+            case within Duration.milliseconds (5):
+                print ("finished, and the time is over")
+        }
+        wait
+        {
+            case within Duration.milliseconds (5):
+                print ("slept")
+        }
+    }
+
+    static const int64 getWait (const int64 wait)
+        ensures result == wait
+    {
+        return wait
+    }
+
+    static void main ()
+    {
+        const int64 wait = Main.getWait (3)
+        print (wait)
+        Main.testMany ()
+        Main.testShops ()
+        Main.testStopped ()
+        Main.testTimes ()
+    }
+}

@@ -68,8 +68,8 @@ namespace levain
                                          "characterAt",    "writeTrace",    "readName",
                                          "isStopped",      "memoryAdd",     "memoryClean",
                                          "memoryContains", "memoryGet",     "memoryGetMutable",
-                                         "memorySend",     "memoryWait",    "memoryTake",
-                                         "memoryFinish"})
+                                         "memorySend",     "memoryWait",    "memoryWaitFirst",
+                                         "memoryTake",     "memoryFinish"})
                 {
                     m_builtins[name] = m_program.addSymbol (SymbolKind::Builtin, name, nullptr);
                 }
@@ -2356,9 +2356,10 @@ namespace levain
                         (isCharacters && m_usesCharacters) ||
                         (m_usesTransaction &&
                          tree == getSystemClass (TRANSACTION_NAME)->node->tree) ||
+                        ((m_usesLimit || m_usesDuration) &&
+                         tree == getSystemClass (DURATION_NAME)->node->tree) ||
                         (m_usesLimit &&
-                         (tree == getSystemClass (DURATION_NAME)->node->tree ||
-                          tree == getSystemClass (TIMEOUT_ERROR_NAME)->node->tree ||
+                         (tree == getSystemClass (TIMEOUT_ERROR_NAME)->node->tree ||
                           tree == getSystemClass (TIMEOUT_EXCEPTION_NAME)->node->tree)))
                     {
                         open.push_back (tree);
@@ -5212,6 +5213,8 @@ namespace levain
                         return false;
                     case NodeKind::Tasks:
                         return checkTasks (node);
+                    case NodeKind::Wait:
+                        return checkWait (node);
                     case NodeKind::Lock:
                         return checkLock (node);
                     case NodeKind::When:
@@ -8137,6 +8140,219 @@ namespace levain
                 return false;
             }
 
+            /** A 'const' variable that nobody wrote. */
+            Node*
+            makeAddedLet (const Node* place, std::string_view name, const Type* type, Node* value)
+            {
+                Node* let = makeNode (place, NodeKind::Let, name, {makeType (place, type), value});
+                let->isConst = true;
+                let->isAdded = true;
+                return let;
+            }
+
+            /**
+             * The variables for the message that the last place to wait has taken out of a queue:
+             * the context with its memory, and what is in it, if the queue is not for contexts.
+             *
+             * @param   node
+             *          has the name and the type that the program gives the message
+             */
+            Node*
+            makeTaken (const Node* node, const Node* queue)
+            {
+                const Type* context =
+                    findInherited (getClass (queue->type), "send")->parameters.back ()->type;
+                const Symbol* message = getMessage (context);
+                const Type* type = message == nullptr ? context : message->fields.front ()->type;
+                requireElementType (node, type);
+                // the message is there already, so nothing can come between, and nobody waits
+                Node* value = makeNode (queue, NodeKind::Call, "(",
+                                        {makeNode (queue, NodeKind::Name, "take")});
+                value->symbol = m_builtins.at ("memoryTake");
+                value->firstChild->symbol = value->symbol;
+                value->type = context;
+                m_known.insert (value);
+                if (message == nullptr)
+                {
+                    return makeAddedLet (node, node->lexeme.text, context, value);
+                }
+                // no name in a program has a '_'
+                const std::string_view taken =
+                    m_program.keepName ("message_" + std::string (node->lexeme.text));
+                Node* take = makeAddedLet (node, taken, context, value);
+                Node* content = makeNode (queue, NodeKind::Call, "(",
+                                          {makeNode (queue, NodeKind::Member, "getContent",
+                                                     {makeNode (queue, NodeKind::Name, taken)})});
+                Node* part = makeNode (queue, NodeKind::Member, "value", {content});
+                part->isAdded = true; // nobody else looks into a message
+                Node* let = makeAddedLet (node, node->lexeme.text, type, part);
+                m_loopNames.insert (let); // the context is declared before it, and stays
+                take->next = let;
+                return take;
+            }
+
+            /** The queue of a 'case' or a loop, which somebody else has to know. */
+            void
+            requireKnownQueue (const Node* queue)
+            {
+                if (getRoot (queue) == nullptr)
+                {
+                    fail (queue, "nobody else has this queue, so nothing can come; give it a name "
+                                 "first");
+                }
+            }
+
+            /** A 'break' that would leave a 'case', or the loop around the 'wait'. */
+            static const Node*
+            findBreak (const Node* code)
+            {
+                if (code->kind == NodeKind::Break || !hasBreak (code))
+                {
+                    return code->kind == NodeKind::Break ? code : nullptr;
+                }
+                const Node* found = nullptr;
+                for (const Node* child = code->firstChild; child != nullptr && found == nullptr;
+                     child = child->next)
+                {
+                    found = findBreak (child);
+                }
+                return found;
+            }
+
+            /**
+             * 'wait' becomes an 'if' for each 'case', after a call that says which one it is. So
+             * nothing after this knows it.
+             */
+            bool
+            checkWait (Node* node)
+            {
+                const std::string number = std::to_string (++m_limitCount);
+                // no name in a program has a '_'
+                const std::string_view length = m_program.keepName ("limit_" + number);
+                const std::string_view ready = m_program.keepName ("ready_" + number);
+                Node* call = makeNode (node, NodeKind::Call, "(",
+                                       {makeNode (node, NodeKind::Name, "waitForFirst")});
+                call->symbol = m_builtins.at ("memoryWaitFirst");
+                call->firstChild->symbol = call->symbol;
+                const Type* count = m_program.getBasicType ("int64");
+                Node* limit = nullptr;
+                std::vector<Node*> bodies;
+                bool isWrong = false;
+                for (Node* part = node->firstChild; part != nullptr;)
+                {
+                    Node* next = part->next;
+                    bool isRight = false;
+                    attempt (
+                        [&]
+                        {
+                            Node* value = part->firstChild;
+                            Node* body = part->lastChild;
+                            value->next = nullptr;
+                            if (const Node* leave = findBreak (body))
+                            {
+                                fail (leave, "a 'case' of 'wait' ends by itself, so "
+                                             "'break' could also mean the loop around "
+                                             "it; leave it out, or set a variable for "
+                                             "the loop");
+                            }
+                            if (isLimit (part))
+                            {
+                                if (next != nullptr)
+                                {
+                                    fail (next, "'case within' comes last, and only once");
+                                }
+                                limit = value;
+                                m_usesDuration = true;
+                            }
+                            else
+                            {
+                                checkWaitCase (part, value, body);
+                                addChild (call, value);
+                            }
+                            bodies.push_back (body);
+                            isRight = true;
+                        });
+                    isWrong = isWrong || !isRight;
+                    part = next;
+                }
+                if (isWrong)
+                {
+                    throw Mistake ();
+                }
+                Node* otherwise = nullptr;
+                if (limit != nullptr)
+                {
+                    otherwise = bodies.back ();
+                    bodies.pop_back ();
+                }
+                else
+                {
+                    const Type* type =
+                        m_fullNames.at (std::string (SYSTEM_MODULE) + ":QueueFinishedException")
+                            ->type;
+                    Node* text =
+                        makeNode (node, NodeKind::String, "\"all queues are finished and empty\"");
+                    Node* made =
+                        makeNode (node, NodeKind::Call, "(", {makeType (node, type), text});
+                    Node* thrown = makeNode (node, NodeKind::Throw, "throw", {made});
+                    thrown->isAdded = true;
+                    otherwise = makeNode (node, NodeKind::Block, "{", {thrown});
+                }
+                if (bodies.empty ())
+                {
+                    // without an 'if', it is a statement of its own
+                    Node* annotations = makeNode (node, NodeKind::Annotations, "");
+                    annotations->next = otherwise->firstChild;
+                    otherwise->firstChild = annotations;
+                }
+                while (!bodies.empty ())
+                {
+                    Node* body = bodies.back ();
+                    bodies.pop_back ();
+                    Node* test = makeNode (
+                        node, NodeKind::If, "if",
+                        {makeNode (
+                             node, NodeKind::Compare, "==",
+                             {makeNode (node, NodeKind::Name, ready),
+                              makeNode (node, NodeKind::Number,
+                                        m_program.keepName (std::to_string (bodies.size ())))}),
+                         body, otherwise});
+                    test->isAdded = true;
+                    otherwise = test;
+                }
+                node->kind = NodeKind::Block;
+                node->firstChild = nullptr;
+                node->lastChild = nullptr;
+                addChild (node, makeNode (node, NodeKind::Annotations, ""));
+                if (limit != nullptr)
+                {
+                    addChild (node, makeAddedLet (limit, length,
+                                                  getSystemClass (DURATION_NAME)->type, limit));
+                    Node* name = makeNode (limit, NodeKind::Name, length);
+                    addChild (call, name);
+                }
+                addChild (node, makeAddedLet (node, ready, count, call));
+                addChild (node, otherwise);
+                return checkInnerBlock (node);
+            }
+
+            /** Puts the variables for the message in front of what a 'case' does with it. */
+            void
+            checkWaitCase (const Node* part, Node* queue, Node* body)
+            {
+                if (!isQueueType (infer (queue, nullptr)))
+                {
+                    fail (queue,
+                          "'wait' is for a 'MessageQueue', and this is " + queue->type->name);
+                }
+                requireKnownQueue (queue);
+                m_known.insert (queue);
+                Node* take = makeTaken (part, queue);
+                Node* last = take->next == nullptr ? take : take->next;
+                last->next = body->firstChild;
+                body->firstChild = take;
+            }
+
             /**
              * A loop that receives from a queue takes one message in each round, whose memory goes
              * away at the end of it. This is the 'while' that somebody could write too.
@@ -8154,41 +8370,23 @@ namespace levain
                     fail (node->declaredType, "a message is not a part of the queue, so leave out "
                                               "'&' and write 'const'");
                 }
-                if (getRoot (queue) == nullptr)
-                {
-                    fail (queue, "nobody else has this queue, so nothing can come; give it a name "
-                                 "first");
-                }
+                requireKnownQueue (queue);
                 if (find (text) != nullptr)
                 {
                     fail (node,
                           "there is already something named '" + text + "'; choose another name");
                 }
-                const Type* context =
-                    findInherited (getClass (queue->type), "send")->parameters.back ()->type;
-                const Symbol* message = getMessage (context);
-                const Type* type = message == nullptr ? context : message->fields.front ()->type;
-                requireElementType (node, type);
                 queue->next = nullptr;
                 m_known.insert (queue);
-
-                auto makeLet =
-                    [&] (const Node* place, std::string_view name, const Type* type, Node* value)
-                {
-                    Node* let =
-                        makeNode (place, NodeKind::Let, name, {makeType (place, type), value});
-                    let->isConst = true;
-                    let->isAdded = true;
-                    return let;
-                };
+                Node* take = makeTaken (node, queue);
+                Node* last = take->next == nullptr ? take : take->next;
                 // no name in a program has a '_'
                 const std::string_view there = m_program.keepName ("isThere_" + text);
-                const std::string_view taken = m_program.keepName ("message_" + text);
                 Node* call =
                     makeNode (queue, NodeKind::Call, "(",
                               {makeNode (queue, NodeKind::Member, "waitForMessage", {queue})});
                 call->isAdded = true; // nobody else calls it
-                Node* wait = makeLet (queue, there, m_bool, call);
+                Node* wait = makeAddedLet (queue, there, m_bool, call);
                 Node* leave = makeNode (queue, NodeKind::Block, "{",
                                         {makeNode (queue, NodeKind::Break, "break")});
                 Node* test = makeNode (queue, NodeKind::If, "if",
@@ -8198,28 +8396,6 @@ namespace levain
                 test->isAdded = true;
                 leave->isAdded = true;
                 leave->lastChild->isAdded = true;
-                // the message is there already, so nothing can come between, and nobody waits
-                Node* value = makeNode (queue, NodeKind::Call, "(",
-                                        {makeNode (queue, NodeKind::Name, "take")});
-                value->symbol = m_builtins.at ("memoryTake");
-                value->firstChild->symbol = value->symbol;
-                value->type = context;
-                m_known.insert (value);
-                Node* take =
-                    makeLet (node, message == nullptr ? node->lexeme.text : taken, context, value);
-                Node* last = take;
-                if (message != nullptr)
-                {
-                    Node* content =
-                        makeNode (queue, NodeKind::Call, "(",
-                                  {makeNode (queue, NodeKind::Member, "getContent",
-                                             {makeNode (queue, NodeKind::Name, taken)})});
-                    Node* part = makeNode (queue, NodeKind::Member, "value", {content});
-                    part->isAdded = true; // nobody else looks into a message
-                    last = makeLet (node, node->lexeme.text, type, part);
-                    m_loopNames.insert (last); // the context is declared before it, and stays
-                    take->next = last;
-                }
                 wait->next = test;
                 test->next = take;
                 last->next = body->firstChild;
@@ -10802,6 +10978,16 @@ namespace levain
                 {
                     m_blocksOfNodes[node] = m_namedBlock;
                 }
+                if (node->kind == NodeKind::Call && node->symbol == m_builtins["memoryWaitFirst"])
+                {
+                    // the queues have their types, and the limit is declared in front of it
+                    for (Node* part = node->firstChild->next; part != nullptr; part = part->next)
+                    {
+                        infer (part, nullptr);
+                    }
+                    node->type = m_program.getBasicType ("int64");
+                    return node->type;
+                }
                 // what only works on a value does not take it to the place of the result
                 struct Reset
                 {
@@ -12139,6 +12325,7 @@ namespace levain
             /** Calls a function of system:Arrays for an array, as in 'values.sort (less)'. */
             bool m_usesCharacters = false;
             bool m_usesLimit = false;       // in a 'tasks within ...'
+            bool m_usesDuration = false;    // in a 'case within ...'
             bool m_usesTransaction = false; // also in a file that does not import the class
 
             /** Calls a function of the module 'system' for a text, as in text.chars (). */

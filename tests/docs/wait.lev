@@ -1,0 +1,58 @@
+import system:Duration
+import system:MessageQueue
+
+class Job
+{
+    const int64 id
+}
+
+class Main
+{
+    // [wait]
+    static const int64 work (const MessageQueue<Job> jobs, const MessageQueue<String> orders)
+    {
+        int64 count = 0
+        bool isRunning = true
+        while (isRunning)
+        {
+            wait
+            {
+                case const String order in orders:
+                    print (order)
+                    isRunning = false
+                case const Job job in jobs:
+                    print (job.id)
+                    ++count
+                case within Duration.seconds (5):
+                    print ("nothing to do")
+            }
+        }
+        return count
+    }
+    // [wait end]
+
+    static void main ()
+    {
+        const MessageQueue<Job> jobs = MessageQueue<Job> (max: 10)
+        const MessageQueue<String> orders = MessageQueue<String> (max: 2)
+        tasks
+        {
+            start Main.order (jobs, orders)
+            const int64 count = Main.work (jobs, orders)
+            print (count > 0)
+        }
+    }
+
+    static void order (const MessageQueue<Job> jobs, const MessageQueue<String> orders)
+    {
+        jobs.send (Job (1))
+        tasks
+        {
+            wait
+            {
+                case within Duration.milliseconds (300):
+                    orders.send ("stop")
+            }
+        }
+    }
+}
