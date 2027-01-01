@@ -473,7 +473,7 @@ namespace levain
                 {
                     add (exceptions, Thrown{node->firstChild->type->symbol, false, {}}, "");
                 }
-                if (const Symbol* called = getCalled (node))
+                if (const Symbol* called = getThrowing (node))
                 {
                     for (const auto& [exception, way] :
                          m_isNow ? called->exceptionsNow : called->exceptions)
@@ -1080,6 +1080,10 @@ namespace levain
                     checkValue (node->firstChild);
                     return;
                 }
+                if (node->kind == NodeKind::Get)
+                {
+                    return; // it can throw here
+                }
                 const Symbol* called = getCalled (node);
                 int effects = called != nullptr && hasEffect (node, called);
                 effects += getChangedArray (node) != nullptr;
@@ -1131,6 +1135,12 @@ namespace levain
                     report (node, "'" + node->symbol->name +
                                       "' changes the array, so give its "
                                       "result a name on its own line first");
+                }
+                if (node->kind == NodeKind::Get && !getThrowing (node)->exceptions.empty ())
+                {
+                    report (node, "'" + node->symbol->name +
+                                      ".get ()' can throw, so give its result a name on its own "
+                                      "line first");
                 }
                 if (const Symbol* function = getCalled (node))
                 {

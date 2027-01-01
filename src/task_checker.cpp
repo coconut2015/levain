@@ -41,6 +41,14 @@ namespace levain
                 }
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
+                    if (child->kind == NodeKind::Start && node->kind != NodeKind::Let &&
+                        !child->firstChild->symbol->exceptions.empty ())
+                    {
+                        report (child->firstChild,
+                                "'" + child->firstChild->symbol->name +
+                                    "' can throw, and nobody would get that exception; give the "
+                                    "task a name and call its 'get ()', or catch it in the task");
+                    }
                     visit (child);
                 }
             }
@@ -59,11 +67,6 @@ namespace levain
             {
                 const Symbol* function = call->symbol;
                 const std::string name = "'" + function->name + "'";
-                if (!function->exceptions.empty ())
-                {
-                    report (call, name + " can throw, and an exception cannot leave a task yet; "
-                                         "catch it in the task");
-                }
                 for (const Symbol* singleton : function->singletons)
                 {
                     const std::string what = "the singleton '" + singleton->type->name + "'";

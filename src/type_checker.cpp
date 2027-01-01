@@ -7200,6 +7200,7 @@ namespace levain
                     child = child->next;
                 }
                 lend (call);
+                call->isStarted = true;
                 node->type = m_program.getTask (type);
                 node->context = m_context;
             }

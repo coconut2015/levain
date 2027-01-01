@@ -974,7 +974,7 @@ namespace levain
                     default:
                         break;
                 }
-                if (const Symbol* called = getCalled (node))
+                if (const Symbol* called = getThrowing (node))
                 {
                     if (std::any_of (called->exceptions.begin (), called->exceptions.end (),
                                      [&] (const auto& entry)

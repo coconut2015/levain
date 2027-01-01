@@ -1,0 +1,6 @@
+tasks_throw.lev:73:17: note: not proved: this 'check' holds
+tasks_throw.lev:77:17: note: not proved: this 'check' holds
+tasks_throw.lev:81:17: note: not proved: this 'check' holds
+tasks_throw.lev:103:17: note: not proved: this 'check' holds
+tasks_throw.lev:117:25: note: not proved: ensures (throws OtherException) value < 5, if this throws
+tasks_throw.lev: proved 9 of 14 checks; the program makes the other 5 when it runs

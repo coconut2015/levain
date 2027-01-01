@@ -1,0 +1,229 @@
+import system:Error
+import system:Exception
+import system:Task
+
+// an exception of a task comes out of its 'get ()', with all that it has
+class NegativeException : Exception
+{
+    const int64 value
+}
+
+class LargeException : Exception
+{
+}
+
+class Item
+{
+    int64 value
+}
+
+class Main
+{
+    static const int64 root (const int64 value)
+    {
+        if (value < 0)
+        {
+            throw NegativeException ("a negative number", value: value)
+        }
+        if (value > 1000)
+        {
+            throw LargeException ("too large")
+        }
+        return value * 2
+    }
+
+    static const String describe (const int64 value)
+    {
+        const int64 root = Main.root (value)
+        return root > 10 ? String.concat ("large", "") : String.concat ("small", "")
+    }
+
+    static void set (Item item, const int64 value)
+    {
+        item.value = value
+        if (value > 5)
+        {
+            throw LargeException ("more than five")
+        }
+    }
+
+    static const int64 both (const int64 left, const int64 right)
+    {
+        tasks
+        {
+            const Task<int64> first = start Main.root (left)
+            const Task<int64> second = start Main.root (right)
+            const int64 one = first.get ()
+            const int64 two = second.get ()
+            return one + two
+        }
+    }
+
+    static void show (const int64 left, const int64 right)
+    {
+        try
+        {
+            const int64 sum = Main.both (left, right)
+            print (sum)
+        }
+        catch (const NegativeException exception)
+        {
+            print (exception.getMessage (), exception.value)
+        }
+        catch (const LargeException exception)
+        {
+            print (exception.getMessage ())
+        }
+    }
+
+    /// After the exception the task has ended too, so what it was lent can be used again.
+    static void lent (const int64 value)
+    {
+        Item item = Item (value: 0)
+        tasks
+        {
+            const Task<void> task = start Main.set (&item, value)
+            try
+            {
+                task.get ()
+                print ("set", item.value)
+            }
+            catch (const LargeException exception)
+            {
+                print (exception.getMessage (), item.value)
+            }
+            item.value++
+            print (item.value)
+        }
+    }
+
+    static void inLoop ()
+    {
+        int64 caught = 0
+        tasks
+        {
+            for (int64 i = -50; i < 50; i++)
+            {
+                const Task<String> task = start Main.describe (i)
+                try
+                {
+                    const String text = task.get ()
+                    if (text == "small")
+                    {
+                        continue
+                    }
+                }
+                catch (const NegativeException exception)
+                {
+                    caught += exception.value
+                }
+            }
+        }
+        print ("caught", caught)
+    }
+
+    /// The exception of the function itself counts, and that of the task is dropped.
+    static void dropped ()
+    {
+        try
+        {
+            tasks
+            {
+                const Task<int64> task = start Main.root (-1)
+                const int64 own = Main.root (2000)
+                const int64 other = task.get ()
+                print (own, other)
+            }
+        }
+        catch (const Exception exception)
+        {
+            print ("dropped", exception.getMessage ())
+        }
+    }
+
+    static void nested (const int64 value)
+    {
+        tasks
+        {
+            const Task<int64> task = start Main.both (left: 1, right: value)
+            const int64 sum = task.get ()
+            print ("nested", sum)
+        }
+    }
+
+    static const int64 branches (const int64 value)
+    {
+        tasks
+        {
+            const Task<int64> task = start Main.root (value)
+            if (value > 100)
+            {
+                const int64 result = task.get ()
+                return result
+            }
+            else
+            {
+                const int64 result = task.get ()
+                print (result)
+            }
+        }
+        return 0
+    }
+
+    /// The 'get ()' comes first, so an error can only be that of the task.
+    static void errorToo (const int64 value)
+    {
+        tasks
+        {
+            const Task<int64> task = start Main.divide (value)
+            try
+            {
+                const int64 result = task.get ()
+                print (result)
+            }
+            catch (const LargeException)
+            {
+                print ("large")
+            }
+            catch (const Error error)
+            {
+                print ("error", error.getMessage ())
+            }
+        }
+    }
+
+    static const int64 divide (const int64 value)
+    {
+        const int64 root = Main.root (value)
+        check (root != 0)
+        return 100 / root
+    }
+
+    static void main ()
+        throws only NegativeException, LargeException
+    {
+        Main.show (left: 1, right: 2)
+        Main.show (left: -3, right: 2000)
+        Main.show (left: 1, right: 2000)
+        Main.lent (3)
+        Main.lent (7)
+        Main.inLoop ()
+        Main.dropped ()
+        Main.errorToo (5)
+        Main.errorToo (0)
+        Main.errorToo (2000)
+        Main.nested (4)
+        try
+        {
+            Main.nested (-4)
+        }
+        catch (const NegativeException exception)
+        {
+            print ("nested", exception.value)
+        }
+        const int64 large = Main.branches (200)
+        const int64 small = Main.branches (2)
+        print (large, small)
+        Main.nested (-5)
+    }
+}

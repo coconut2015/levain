@@ -1,4 +1,9 @@
+import system:Exception
 import system:Task
+
+class NoMoneyException : Exception
+{
+}
 
 // [records]
 class Account
@@ -44,6 +49,35 @@ class Main
     }
     // [copy end]
 
+    // [throw]
+    static const int64 withdraw (Account account, const int64 amount)
+    {
+        if (account.balance < amount)
+        {
+            throw NoMoneyException ("not enough money")
+        }
+        account.balance = int64.wrappingSub (account.balance, amount)
+        return account.balance
+    }
+
+    static void pay (Account account, const int64 amount)
+    {
+        tasks
+        {
+            const Task<int64> payment = start Main.withdraw (&account, amount)
+            try
+            {
+                const int64 left = payment.get ()
+                print ("paid", left)
+            }
+            catch (const NoMoneyException exception)
+            {
+                print (exception.getMessage (), account.balance)
+            }
+        }
+    }
+    // [throw end]
+
     static void main ()
     {
         print (Main.sumOfBoth (left: [1, 2, 3], right: [4, 5]))
@@ -66,5 +100,7 @@ class Main
             const Task<String> owner = start Main.ownerOf (ada)
             print (owner.get ())
         }
+        Main.pay (&ada, amount: 5)
+        Main.pay (&ada, amount: 50)
     }
 }

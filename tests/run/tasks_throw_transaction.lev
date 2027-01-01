@@ -1,0 +1,67 @@
+import system:Exception
+import system:Task
+
+// a task whose exception makes a transaction fail, inside of it and around it
+class SmallException : Exception
+{
+}
+
+class Main
+{
+    static const int64 fail (const int64 value)
+    {
+        if (value > 0)
+        {
+            throw SmallException ("small")
+        }
+        return value
+    }
+
+    static void inside (const int64 value)
+    {
+        int64 total = 0
+        transaction (adding)
+        {
+            int64 sum = 0
+            tasks
+            {
+                const Task<int64> first = start Main.fail (value)
+                const Task<int64> second = start Main.fail (0)
+                const int64 a = first.get ()
+                const int64 b = second.get ()
+                sum = a + b
+            }
+        }
+        complete
+        {
+            total = sum
+        }
+        print (adding.isSuccessful (), total)
+    }
+
+    static void around (const int64 value)
+    {
+        int64 total = 0
+        tasks
+        {
+            const Task<int64> first = start Main.fail (value)
+            transaction (adding)
+            {
+                const int64 a = first.get ()
+            }
+            complete
+            {
+                total = a
+            }
+            print (adding.isSuccessful (), total)
+        }
+    }
+
+    static void main ()
+    {
+        Main.inside (0)
+        Main.inside (1)
+        Main.around (0)
+        Main.around (1)
+    }
+}

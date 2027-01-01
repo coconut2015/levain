@@ -54,7 +54,7 @@ Also:
 
 - It cannot use a :doc:`singleton <memory>` that can change. ``const`` ones are fine.
 - It cannot return something that has to be :doc:`closed <closing>`.
-- **An exception cannot leave it yet**, so it catches them itself.
+- It cannot throw if it has no name, see below.
 - The limit of an ``@context`` block around it does not count what it needs.
 
 ``get ()``
@@ -67,6 +67,25 @@ The memory of a result stays until the end of the block, so nothing is copied. S
 can have parts of them. A long loop that gets texts, arrays or objects from its tasks has a ``tasks`` block in each round. For numbers, and for tasks without a result, that is not needed.
 
 What a task ``ensures`` is known after its ``get ()``, as after a call. Without a ``get ()``, nobody knows it, also not after the block.
+
+Exceptions
+----------
+
+**An exception of a task comes out of its** ``get ()``, as if the call was made there:
+
+.. literalinclude:: ../../tests/docs/tasks.lev
+   :start-after: // [throw]
+   :end-before: // [throw end]
+   :dedent: 4
+
+After that, the task has ended too, so ``account`` can be used again.
+
+- **No exception gets lost.** If a task can throw, each way through the block that ends normally has to call its ``get ()``, also one with
+  a ``return``, ``break`` or ``continue``. Otherwise the compiler says where it is missing. In a ``switch``, call it before or after, and
+  not in each ``case``.
+- **A task without a name cannot throw**, since nobody could call its ``get ()``. It catches its exceptions itself.
+- If another exception leaves the block first, the block waits for all tasks, and only that exception goes on.
+- As with each call that can throw, the ``get ()`` is a statement of its own, or a whole value.
 
 Errors
 ------

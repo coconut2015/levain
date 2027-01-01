@@ -1,0 +1,32 @@
+import system:Exception
+import system:Task
+
+// a 'get ()' that can throw is a whole value, as each call that can throw
+class SmallException : Exception
+{
+}
+
+class Main
+{
+    static const int64 fail (const int64 value)
+    {
+        if (value > 0)
+        {
+            throw SmallException ("small")
+        }
+        return value
+    }
+
+    static void main ()
+        throws only SmallException
+    {
+        tasks
+        {
+            const Task<int64> first = start Main.fail (1)
+            const Task<int64> second = start Main.fail (2)
+            print (first.get ())
+            const int64 more = second.get () + 1
+            print (more)
+        }
+    }
+}

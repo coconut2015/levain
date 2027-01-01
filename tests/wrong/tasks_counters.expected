@@ -6,4 +6,4 @@ tasks_counters.lev:112:57: error: 'Main.grow' gets or frees memory of 'item', wh
 tasks_counters.lev:119:64: error: 'Main.nameOf' can count one more name for a part of 'item', which others can use at the same time; give the task a 'copy', or let it keep one
 tasks_counters.lev:124:50: error: 'Main.count' uses the singleton 'Settings', which can change, so it cannot be a task
 tasks_counters.lev:125:52: error: 'Main.firstName' can count one more name for a part of the singleton 'Names', so it cannot be a task; let it keep a 'copy'
-tasks_counters.lev:128:24: error: 'Main.fail' can throw, and an exception cannot leave a task yet; catch it in the task
+tasks_counters.lev:128:24: error: 'Main.fail' can throw, and nobody would get that exception; give the task a name and call its 'get ()', or catch it in the task

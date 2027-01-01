@@ -1,0 +1,32 @@
+import system:Exception
+
+// a task without a name has no 'get ()', so nobody would get its exception
+class SmallException : Exception
+{
+}
+
+class Main
+{
+    static const int64 fail (const int64 value)
+    {
+        if (value > 0)
+        {
+            throw SmallException ("small")
+        }
+        return value
+    }
+
+    static void failAlone (const int64 value)
+    {
+        const int64 same = Main.fail (value)
+        print (same)
+    }
+
+    static void main ()
+    {
+        tasks
+        {
+            start Main.failAlone (1)
+        }
+    }
+}
