@@ -1,0 +1,4 @@
+tasks_all_wait_lent.lev:23: error: all tasks wait for each other, so none of them can go on
+    tasks_all_wait_lent.lev:23: 'main' waits for the end of its tasks
+    tasks_all_wait_lent.lev:13: the task that was started at tasks_all_wait_lent.lev:26 waits for a message
+exit code 1

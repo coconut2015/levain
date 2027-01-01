@@ -1,0 +1,29 @@
+import system:MessageQueue
+
+// The block waits before what it has lent goes away, and that is the line of the block.
+class Box
+{
+    int64 count
+}
+
+class Main
+{
+    static void fill (Box box, const MessageQueue<int64> numbers)
+    {
+        for (const int64 number in numbers)
+        {
+            box.count += number
+        }
+    }
+
+    static void main ()
+    {
+        const MessageQueue<int64> numbers = MessageQueue<int64> (max: 2)
+        numbers.send (1)
+        tasks
+        {
+            Box box = Box (1)
+            start Main.fill (&box, numbers)
+        }
+    }
+}

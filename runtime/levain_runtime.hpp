@@ -3783,8 +3783,9 @@ namespace lv
     class Tasks
     {
     public:
-        explicit Tasks (std::optional<std::chrono::nanoseconds> limit = std::nullopt)
-            : m_end (limit.has_value () ? std::optional (Waiter::getEnd (*limit)) : std::nullopt)
+        explicit Tasks (Place line, std::optional<std::chrono::nanoseconds> limit = std::nullopt)
+            : m_line (line)
+            , m_end (limit.has_value () ? std::optional (Waiter::getEnd (*limit)) : std::nullopt)
             , m_waiter (*Waiter::current ())
             , m_outer (std::exchange (m_waiter.block, this))
             , m_protection (m_waiter.protection)
@@ -3880,6 +3881,7 @@ namespace lv
             {
                 return; // each name that a task was lent waits too
             }
+            m_waiter.line = m_line; // nothing in the program says that it waits here
             auto haveEnded = [&]
             {
                 return m_running.load (std::memory_order_acquire) == 0;
@@ -3966,6 +3968,7 @@ namespace lv
         friend class Waiter;
         friend class AnyTask;
 
+        const Place m_line;
         const std::optional<Waiter::Clock::time_point> m_end; // when its time is over
         Waiter& m_waiter; // of the thread that runs the block
         Tasks* m_outer;   // the next one around this in the same thread

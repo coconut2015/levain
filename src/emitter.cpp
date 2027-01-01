@@ -1774,7 +1774,6 @@ namespace levain
                     case NodeKind::CallStatement:
                     case NodeKind::Return:
                     case NodeKind::Throw:
-                    case NodeKind::Join:
                         return true;
                     default:
                         return false;
@@ -2331,11 +2330,11 @@ namespace levain
                     {
                         emitWaitLine (limit);
                     }
-                    line ("lv::Tasks " + m_tasks.back () +
+                    line ("lv::Tasks " + m_tasks.back () + " (" + lineOf (node) +
                           (limit == nullptr
                                ? ""
-                               : " (std::chrono::nanoseconds (" + value (limit) + ".f_length))") +
-                          ";");
+                               : ", std::chrono::nanoseconds (" + value (limit) + ".f_length)") +
+                          ");");
                 }
                 std::string cleanup = unique ("cleanup");
                 if (node->symbol != nullptr)
