@@ -110,7 +110,7 @@ namespace levain
                                          "'" + describePlace (replaced) + "', ";
                 for (const Node* context : m_contexts)
                 {
-                    if (symbol == getRoot (context)->symbol)
+                    if (arePartsOfEachOther (replaced, context))
                     {
                         report (replaced, what + "which this block uses; call it after the block");
                         return;

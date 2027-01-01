@@ -1,2 +1,3 @@
 context_in_objects_arguments.lev:59:49: error: 'Office.renew' can replace a context in 'office', and this could be a part of it; use 'copy'
 context_in_objects_arguments.lev:66:13: error: 'Office.replace' can replace a context in 'office', which this block uses; call it after the block
+context_in_objects_arguments.lev:79:42: error: 'Main.replaceContext' can replace 'office.shop', which this block uses; call it after the block

@@ -18,6 +18,11 @@ class Viewer
     const Context<Point>& point
 }
 
+class HolderViewer
+{
+    const Holder& holder
+}
+
 class Several
 {
     const Holder[] holders

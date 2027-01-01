@@ -174,6 +174,9 @@ namespace levain
     /** Whether a value has a Context<T> of its own, or is one. So it has one owner. */
     bool holdsContext (const Type* type);
 
+    /** Whether one place is the other one, or has it in one of its fields. */
+    bool arePartsOfEachOther (const Node* first, const Node* second);
+
     /** How a program writes a place, as 'this.shop'. */
     std::string describePlace (const Node* place);
 

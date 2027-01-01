@@ -107,6 +107,11 @@ class Main
         }
     }
 
+    static void replace (Context<Shop> shop, const String name)
+    {
+        shop = Main.makeShop (name)
+    }
+
     static void visit (Context<Shop> shop)
     {
         shop.getMutableContent ().visits += 1
@@ -142,6 +147,7 @@ class Main
         @context (office.spare)
         {
             office.spare.getMutableContent ().grow ()
+            Main.replace (shop: &office.shop, name: "Ida")
             @context (office.shop)
             {
                 office.shop.getMutableContent ().grow ()

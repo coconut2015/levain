@@ -1269,6 +1269,40 @@ namespace levain
                             });
     }
 
+    namespace
+    {
+        /** The variable of a place and its fields, up to what a function hands out. */
+        std::vector<const Symbol*>
+        findPath (const Node* place)
+        {
+            std::vector<const Symbol*> path;
+            for (; place->kind != NodeKind::Name; place = getOuter (place))
+            {
+                if (place->kind == NodeKind::Member)
+                {
+                    const Type* type = place->firstChild->type;
+                    path.push_back (type->symbol->findField (place->lexeme.text));
+                }
+                else
+                {
+                    path.clear (); // it can be any part of that
+                }
+            }
+            path.push_back (place->symbol);
+            std::reverse (path.begin (), path.end ());
+            return path;
+        }
+    }
+
+    bool
+    arePartsOfEachOther (const Node* first, const Node* second)
+    {
+        const std::vector<const Symbol*> left = findPath (first);
+        const std::vector<const Symbol*> right = findPath (second);
+        const std::ptrdiff_t size = std::min (left.size (), right.size ());
+        return std::equal (left.begin (), left.begin () + size, right.begin ());
+    }
+
     std::string
     describePlace (const Node* place)
     {

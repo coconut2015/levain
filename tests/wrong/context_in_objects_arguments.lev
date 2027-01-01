@@ -67,6 +67,19 @@ class Main
         }
     }
 
+    static void replaceContext (Context<Shop> shop)
+    {
+        shop = Main.makeShop ()
+    }
+
+    static void replacesField (Office office)
+    {
+        @context (office.shop)
+        {
+            Main.replaceContext (&office.shop)
+        }
+    }
+
     static void main ()
     {
     }

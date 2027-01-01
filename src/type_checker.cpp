@@ -3886,8 +3886,16 @@ namespace levain
             {
                 for (const Symbol* field : symbol->fields)
                 {
-                    if (field->type == nullptr || field->isReference)
+                    if (field->type == nullptr)
                     {
+                        continue;
+                    }
+                    if (field->isReference)
+                    {
+                        if (!isContextType (field->type)) // that was an error already
+                        {
+                            requireNoContext (field->node, field->type);
+                        }
                         continue;
                     }
                     const bool isPart =
@@ -5822,37 +5830,6 @@ namespace levain
                                         "', so nobody can replace it or hand it over in it");
                     }
                 }
-            }
-
-            /** Whether one place is the other one, or has it in one of its fields. */
-            static bool
-            arePartsOfEachOther (const Node* first, const Node* second)
-            {
-                std::vector<const Symbol*> left = findPath (first);
-                std::vector<const Symbol*> right = findPath (second);
-                const std::size_t size = std::min (left.size (), right.size ());
-                return std::equal (left.begin (), left.begin () + size, right.begin ());
-            }
-
-            /** The variable of a place and its fields, up to what a function hands out. */
-            static std::vector<const Symbol*>
-            findPath (const Node* place)
-            {
-                std::vector<const Symbol*> path;
-                for (; place->kind != NodeKind::Name; place = getOuterPlace (place))
-                {
-                    if (place->kind == NodeKind::Member)
-                    {
-                        path.push_back (getField (place));
-                    }
-                    else
-                    {
-                        path.clear (); // it can be any part of that
-                    }
-                }
-                path.push_back (place->symbol);
-                std::reverse (path.begin (), path.end ());
-                return path;
             }
 
             static const Node*
