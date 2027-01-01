@@ -265,6 +265,10 @@ namespace levain
                 {
                     return nullptr; // only a 'transaction' makes one, which is checked before
                 }
+                if (isContextType (symbol->type))
+                {
+                    return nullptr; // everybody gives it its content
+                }
                 for (const Symbol* field : symbol->fields)
                 {
                     if (!field->node->isPublic && !isGivenMessage (field))

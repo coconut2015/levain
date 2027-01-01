@@ -1,0 +1,40 @@
+import system:Context
+
+/// What goes out of a context with a name without a 'copy'.
+class Shop
+{
+    String title
+    String[] names
+}
+
+class Main
+{
+    static const String getTitle (const Context<Shop> shop)
+    {
+        return shop.getContent ().title
+    }
+
+    static void takeTitle (Shop target, const Context<Shop> shop)
+    {
+        target.title = shop.getContent ().title
+    }
+
+    static void goOut ()
+    {
+        const Context<Shop> shop = Context<Shop> (Shop (title: "first", names: ["one"]))
+        String kept = ""
+        kept = shop.getContent ().title
+        String[] names = []
+        names.append (shop.getContent ().names[0])
+        for (const String name in shop.getContent ().names)
+        {
+            kept = name
+        }
+        print (kept, names.length)
+    }
+
+    static void main ()
+    {
+        Main.goOut ()
+    }
+}

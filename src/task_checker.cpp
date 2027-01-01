@@ -39,6 +39,11 @@ namespace levain
                 {
                     check (node->firstChild);
                 }
+                if (node->kind == NodeKind::Call && node->symbol->kind == SymbolKind::Class &&
+                    isContextType (node->type))
+                {
+                    checkContent (valueOf (node->firstChild->next));
+                }
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
                     if (child->kind == NodeKind::Start && node->kind != NodeKind::Let &&
@@ -107,6 +112,17 @@ namespace levain
                                    : "'" + function->name + "' can count one more name for a part of " +
                                          name + ", which others can use at the same time; give the "
                                                 "task a 'copy', or let it keep one");
+            }
+
+            /** A context can go away, or to another task, so nothing in it can belong to others. */
+            void
+            checkContent (const Node* value)
+            {
+                if (!belongsToTask (value))
+                {
+                    report (value, "something in this belongs to somebody outside of the new "
+                                   "context; use 'copy' to put it there");
+                }
             }
 
             /** Whether nobody else has a new value, or any text or array in it. */

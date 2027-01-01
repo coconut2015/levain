@@ -1,0 +1,49 @@
+import system:Context
+
+/// The content of a Context is a value as any other one. What a part that is handed out becomes is not known.
+class Point
+{
+    int64 x
+}
+
+class Main
+{
+    static const int64 getNew ()
+        ensures result == 3
+    {
+        const Context<Point> point = Context<Point> (Point (3))
+        return point.getContent ().x
+    }
+
+    /// Wrong, and only the program finds it: the content has changed.
+    static const int64 getChanged ()
+        ensures result == 3
+    {
+        Context<Point> point = Context<Point> (Point (3))
+        point.getMutableContent ().x = 4
+        return point.getContent ().x
+    }
+
+    /// The caller can have put anything into it.
+    static const int64 getGiven (const Context<Point> point)
+        ensures result == 3
+    {
+        return point.getContent ().x
+    }
+
+    /// Two contexts are two objects.
+    static const int64 getFirst ()
+        ensures result == 1
+    {
+        const Context<Point> first = Context<Point> (Point (1))
+        Context<Point> second = Context<Point> (Point (1))
+        second.getMutableContent ().x = 2
+        return first.getContent ().x
+    }
+
+    static void main ()
+    {
+        print (Main.getNew (), Main.getChanged (), Main.getFirst ())
+        print (Main.getGiven (Context<Point> (Point (3))))
+    }
+}

@@ -275,7 +275,7 @@ context.
 
 ## 8. What it costs
 
-- **A context is for many objects, or for large ones.** As CookMem is set today, each takes at least 64 KB, so nobody makes one for each customer. Smaller pieces at the start are possible, and have to be measured.
+- **A context is for many objects, or for large ones.** A small one takes about 2 KB, and making and freeing it about 0.05 µs in a program, with pieces of 1 KB from `malloc`. With the settings of `@context`, it was 33 KB and 4 µs.
 - Each use of a link is a comparison, where the prover cannot leave it out, and then a pointer. Each copy of a link changes a counter. Each object has a header of about 24 bytes.
 - **Functions of `Shop` cannot follow its links**, since they only see the content. Such functions are `static` and get the `Context<Shop>`, as `connect` does.
 - Circles stay until somebody cuts them or the context goes. In Rust, those of `Rc` stay for as long as the program runs.
@@ -292,7 +292,7 @@ context.
 ## Steps
 
 1. **Done: `copy` in arguments and for arrays**, and the two facts of section 3. That helps without a `Context` too.
-2. **`Context` with a content**, `@context (shop)`, handing over, and the checks for what is copied in and out. All rules in `CLAUDE.md` about contexts and broken objects are changed with it. It comes before `SharedContext`, which is made from it.
+2. **`Context` with a content**, `@context (shop)`, handing over, and the checks for what is copied in and out. All rules in `CLAUDE.md` about contexts and broken objects are changed with it. It comes before `SharedContext`, which is made from it. **Done:** the content, and the checks for what is copied in and out. Left are the block with `getUsed ()` and the limit, and handing over.
 3. **`Link`**, with `add`, `get`, `getMutable` and `contains`, and `Link<T>?`.
 4. **`SharedContext` and messages** with a `Context` in them, in steps 2 and 3 of [threads.md](threads.md).
 5. **What the prover knows** about links.
@@ -301,7 +301,7 @@ A content with maps of lists also needs arrays in arrays that change in place. T
 
 The class `SharedContext` of the runtime, which is the global context, gets another name.
 
-Before step 2, it has to be measured how much memory a small context takes, and checked that a context of CookMem can be freed by a thread that did not make it.
+Before step 2, it was measured how much memory a small context takes (section 8), and checked that a context of CookMem can be freed by a thread that did not make it.
 
 ## Decided
 

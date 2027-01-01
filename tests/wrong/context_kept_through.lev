@@ -1,0 +1,89 @@
+import system:Context
+
+/// What goes in or out of a context with a name without a 'copy', also through other functions.
+class Shop
+{
+    String title
+    String[] names
+
+    void setTitle (const String title)
+    {
+        this.title = title
+    }
+
+    void grow ()
+    {
+        this.title = String.concat (this.title, "!")
+    }
+}
+
+class Main
+{
+    static const String pass (const String text)
+    {
+        return text
+    }
+
+    /// What it returns is new, but has a part of the argument.
+    static String[] wrap (const String text)
+    {
+        String[] all = []
+        all.append (text)
+        return all
+    }
+
+    static const String find (const Shop shop)
+    {
+        String found = ""
+        for (const String name in shop.names)
+        {
+            found = name
+        }
+        return found
+    }
+
+    static void addTwice (String[] names, const String name)
+    {
+        names.append (String.concat (name, name))
+        names.append (name)
+    }
+
+    static void setTitle (Context<Shop> shop, const String title)
+    {
+        shop.getMutableContent ().title = title
+    }
+
+    static void comeIn ()
+    {
+        const String made = String.concat ("a", "b")
+        Context<Shop> shop = Context<Shop> (Shop (title: "first", names: ["one"]))
+        Context<Shop> other = Context<Shop> (Shop (title: "other", names: []))
+        shop.getMutableContent ().title = made
+        shop.getMutableContent ().names.append (made)
+        shop.getMutableContent ().names = [copy (made)]
+        shop.getMutableContent ().title = other.getContent ().title
+        shop.getMutableContent ().setTitle (made)
+        shop.getMutableContent ().setTitle (other.getContent ().title)
+        shop.getMutableContent ().grow ()
+        other.getMutableContent ().title = copy (made)
+    }
+
+    static void goOut ()
+    {
+        const Context<Shop> shop = Context<Shop> (Shop (title: "first", names: ["one"]))
+        const String title = shop.getContent ().title
+        String[] names = []
+        Main.addTwice (names: &names, name: shop.getContent ().title)
+        const String passed = Main.pass (shop.getContent ().title)
+        const String[] wrapped = Main.wrap (shop.getContent ().title)
+        const String found = Main.find (shop.getContent ())
+        const Shop second = Shop (title: shop.getContent ().title, names: [])
+        print (title, names.length, passed, wrapped.length, found, second.title)
+    }
+
+    static void main ()
+    {
+        Main.comeIn ()
+        Main.goOut ()
+    }
+}

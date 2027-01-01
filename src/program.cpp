@@ -1232,6 +1232,14 @@ namespace levain
     }
 
     bool
+    isContextType (const Type* type)
+    {
+        static const std::string START = std::string (SYSTEM_MODULE) + ":" + CONTEXT_NAME + "<";
+        return type != nullptr && type->is (TypeKind::Class) &&
+               type->symbol->name.compare (0, START.size (), START) == 0;
+    }
+
+    bool
     isLater (const Symbol* symbol)
     {
         return symbol->kind == SymbolKind::Variable && symbol->node != nullptr &&

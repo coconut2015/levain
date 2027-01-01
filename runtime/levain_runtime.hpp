@@ -42,6 +42,7 @@
 #include <levain_trace.hpp>
 #include <limits>
 #include <list>
+#include <memory>
 #include <mutex>
 #include <new>
 #include <optional>
@@ -506,6 +507,13 @@ namespace lv
             m_limit = limit;
         }
 
+        /** Takes small pieces from malloc, since there can be many contexts, or little in one. */
+        void
+        useSmall ()
+        {
+            m_isSmall = true;
+        }
+
         Kept&
         getKept () const
         {
@@ -516,7 +524,12 @@ namespace lv
         getSegment (std::size_t& size)
         {
             void* segment = nullptr;
-            if (m_limit == 0)
+            if (m_isSmall)
+            {
+                size = std::max (size, SMALL_SIZE);
+                segment = std::malloc (size);
+            }
+            else if (m_limit == 0)
             {
                 segment = m_kept.getSegment (size);
             }
@@ -536,13 +549,18 @@ namespace lv
         freeSegment (void* segment, std::size_t size)
         {
             m_used -= size;
+            if (m_isSmall)
+            {
+                std::free (segment);
+                return true;
+            }
             return m_kept.freeSegment (segment, size);
         }
 
         void*
         resizeSegment (void* segment, std::size_t oldSize, std::size_t newSize)
         {
-            void* resized = m_kept.resizeSegment (segment, oldSize, newSize);
+            void* resized = m_isSmall ? nullptr : m_kept.resizeSegment (segment, oldSize, newSize);
             m_used += resized != nullptr ? newSize - oldSize : 0;
             return resized;
         }
@@ -554,7 +572,10 @@ namespace lv
         }
 
     private:
+        static constexpr std::size_t SMALL_SIZE = 1024;
+
         Kept& m_kept; // often that of the context around it
+        bool m_isSmall = false;
         std::size_t m_limit = 0;
         std::size_t m_used = 0;
     };
@@ -592,6 +613,17 @@ namespace lv
         {
         }
 
+        /** One with a name, which has nothing in common with others. */
+        struct Named
+        {
+        };
+
+        explicit Context (Named)
+            : Context (nullptr)
+        {
+            segments.useSmall ();
+        }
+
         /** With 'isSharing', both keep the segments that they release for each other. */
         Context (Context& outer, bool isSharing)
             : Context (isSharing ? &outer.segments.getKept () : nullptr)
@@ -610,6 +642,10 @@ namespace lv
 
         /** Whether the next thing that happens to it is that all of its memory is released. */
         bool isEnding = false;
+
+#ifdef LEVAIN_CHECK_FREED
+        std::atomic<std::int64_t> inUse{0}; // texts and arrays that are not freed yet
+#endif
 
         /** Whether several threads use it, as the one of the singletons. */
         bool
@@ -862,6 +898,84 @@ namespace lv
                                            : "out of memory");
     }
 
+    /** The memory of a Context<T>. It stays at its address, since arrays know it. */
+    class NamedMemory
+    {
+    public:
+        explicit NamedMemory (Place line)
+            : m_context (new (std::nothrow) Context (Context::Named ()))
+        {
+            if (m_context == nullptr)
+            {
+                error<OutOfMemoryError> (line, "out of memory");
+            }
+        }
+
+        NamedMemory (NamedMemory&&) = default;
+
+        ~NamedMemory ()
+        {
+#ifdef LEVAIN_CHECK_FREED
+            if (m_context != nullptr && m_context->inUse != 0)
+            {
+                std::fputs ("something of a Context is kept after its end\n", stderr);
+                std::abort ();
+            }
+#endif
+        }
+
+        Context&
+        operator* () const
+        {
+            return *m_context;
+        }
+
+    private:
+        std::unique_ptr<Context> m_context;
+    };
+
+    /** Stands after the content of a Context<T>, so that it is not freed piece by piece. */
+    class NamedEnding
+    {
+    public:
+        explicit NamedEnding (Context& context)
+            : m_context (&context)
+        {
+        }
+
+        NamedEnding (const NamedEnding&) = delete;
+        NamedEnding& operator= (const NamedEnding&) = delete;
+
+        ~NamedEnding ()
+        {
+            m_context->isEnding = true;
+        }
+
+    private:
+        Context* m_context;
+    };
+
+    /** Makes the memory of a Context<T> the current one. */
+    class NamedScope
+    {
+    public:
+        explicit NamedScope (Context& context)
+            : m_outer (std::exchange (currentPointer (), &context))
+        {
+        }
+
+        NamedScope (const NamedScope&) = delete;
+        NamedScope& operator= (const NamedScope&) = delete;
+
+        ~NamedScope ()
+        {
+            currentPointer () = m_outer;
+        }
+
+    private:
+        Context* m_outer;
+    };
+
     /**
      * Stands after a variable of an '@context' block. It is destroyed first, so what the variable
      * has is not freed piece by piece just before the context releases everything.
@@ -960,6 +1074,7 @@ namespace lv
 #ifdef LEVAIN_CHECK_FREED
         // for AddressSanitizer, which cannot see who uses memory of CookMem after it is freed
         void* memory = std::malloc (size);
+        ++context.inUse;
 #else
         void* memory = context.allocate (size);
 #endif
@@ -980,6 +1095,7 @@ namespace lv
     deallocate (Header* header)
     {
 #ifdef LEVAIN_CHECK_FREED
+        --header->context->inUse;
         std::free (header);
 #else
         if (!header->context->isEnding)

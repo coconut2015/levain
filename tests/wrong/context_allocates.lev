@@ -1,0 +1,22 @@
+import system:Context
+
+/// A context has memory of its own, also if its content needs none.
+class Point
+{
+    const int64 x
+}
+
+class Main
+{
+    static const int64 getX ()
+        never allocates
+    {
+        const Context<Point> point = Context<Point> (Point (1))
+        return point.getContent ().x
+    }
+
+    static void main ()
+    {
+        print (Main.getX ())
+    }
+}

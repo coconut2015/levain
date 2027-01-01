@@ -1,0 +1,206 @@
+import system:Context
+import system:Error
+import system:Iterable
+import system:Iterator
+
+/// Memory with a name: what goes in and out of it, and that it goes away as a whole.
+class Item
+{
+    String name
+    int64 price
+
+    void setName (const String name)
+    {
+        this.name = name
+    }
+}
+
+@implements (Iterable<String>)
+class Tags
+{
+    String[] names
+
+    TagIterator getReadIterator () const
+    {
+        return TagIterator (tags: this, position: 0)
+    }
+
+    void add (const String name)
+    {
+        this.names.append (name)
+    }
+}
+
+@implements (Iterator<String>)
+class TagIterator
+{
+    const Tags& tags
+    int64 position
+
+    const bool hasNext () const
+    {
+        return this.position < this.tags.names.length
+    }
+
+    const String next ()
+    {
+        const int64 current = this.position
+        ++this.position
+        return this.tags.names[current]
+    }
+}
+
+class Shop
+{
+    String title
+    Item[] items
+    String? owner
+    Tags tags
+
+    void setTitle (const String title)
+    {
+        this.title = title
+    }
+
+    const String getTitle () const
+    {
+        return this.title
+    }
+
+    const int64 getTotal () const
+    {
+        int64 total = 0
+        for (const Item item in this.items)
+        {
+            total += item.price
+        }
+        return total
+    }
+}
+
+class Main
+{
+    static Shop makeShop (const String title)
+    {
+        return Shop (title: title, items: [], owner: null, tags: Tags ([]))
+    }
+
+    /// The copies go to the context of the one who calls this.
+    static void addItem (Context<Shop> shop, const String name, const int64 price)
+    {
+        shop.getMutableContent ().items.append (Item (name: copy (name), price: price))
+    }
+
+    /// Knows nothing of a context. What it keeps is made where the shop is.
+    static void rename (Shop shop, const String title)
+    {
+        shop.setTitle (title)
+        shop.owner = title
+    }
+
+    static void raise (Item[] items)
+    {
+        for (Item& item in items)
+        {
+            item.price += 1
+        }
+    }
+
+    static const String describe (const Shop shop)
+    {
+        return String.concat (shop.title, "!")
+    }
+
+    /// Hands out a copy, which lives where the caller is.
+    static const String copyTitle (const Context<Shop> shop)
+    {
+        return copy (shop.getContent ().title)
+    }
+
+    static void print (const Context<Shop> shop)
+    {
+        print (shop.getContent ().title, shop.getContent ().owner != null, shop.getContent ().getTotal ())
+        for (const Item item in shop.getContent ().items)
+        {
+            print (item.name, item.price)
+        }
+        for (const String tag in shop.getContent ().tags)
+        {
+            print ("tag", tag)
+        }
+    }
+
+    static const String getBad (const String[] names, const int64 index)
+    {
+        return copy (names[index])
+    }
+
+    /// Makes contexts, and fails while the content of one is made.
+    static void failInside (const String title)
+    {
+        const Context<Shop> first = Context<Shop> (Main.makeShop (copy (title)))
+        print ("made", first.getContent ().title)
+        const Context<Shop> second = Context<Shop> (Shop (title: copy (title), items: [], owner: Main.getBad ([copy (title)], index: title.byteLength), tags: Tags ([])))
+        print ("never", second.getContent ().title)
+    }
+
+    static void main ()
+    {
+        Context<Shop> shop = Context<Shop> (Shop (title: "first", items: [], owner: null, tags: Tags ([])))
+        String kept = ""
+        @context
+        {
+            // longer than all that is kept in place
+            const String inner = String.concat ("a text that is made in ", "the inner block")
+            shop.getMutableContent ().title = copy (inner)
+            shop.getMutableContent ().tags.add (copy (inner))
+            Main.addItem (shop: &shop, name: inner, price: 3)
+            shop.getMutableContent ().items[0].setName (copy (inner))
+            kept = copy (shop.getContent ().title)
+        }
+        const String noise = String.concat ("something else that could be ", "where the texts were")
+        Main.print (shop)
+        print (kept, noise.byteLength)
+
+        Main.rename (shop: &shop.getMutableContent (), title: copy (noise))
+        Main.raise (&shop.getMutableContent ().items)
+        Main.print (shop)
+        print (Main.describe (shop.getContent ()), Main.copyTitle (shop), shop.getContent ().getTitle ())
+
+        // a name for a part is fine, as long as nothing of it is kept
+        const Shop content = shop.getContent ()
+        print (content.title.byteLength, content.items.length)
+
+        // from one context to another
+        Context<Shop> other = Context<Shop> (copy (shop.getContent ()))
+        shop.getMutableContent ().title = "changed"
+        other.getMutableContent ().owner = copy (shop.getContent ().title)
+        Main.print (other)
+
+        // arrays that grow, in a context that goes away in each round
+        int64 total = 0
+        for (int64 i = 0; i < 3; ++i)
+        {
+            Context<Shop> many = Context<Shop> (copy (Main.makeShop (copy (noise))))
+            for (int64 j = 0; j < 20000; ++j)
+            {
+                Main.addItem (shop: &many, name: kept, price: 1)
+            }
+            if (i == 1)
+            {
+                continue
+            }
+            total += many.getContent ().getTotal ()
+        }
+        print (total)
+        try
+        {
+            Main.failInside (noise)
+        }
+        catch (const Error error)
+        {
+            print (error.getName ())
+        }
+        print (shop.getContent ().title)
+    }
+}

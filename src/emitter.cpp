@@ -909,6 +909,11 @@ namespace levain
                 line ("struct S_" + getId (symbol->name) +
                       (symbol->base == nullptr ? "" : " : S_" + getId (symbol->base->name)));
                 open ();
+                if (isContextType (symbol->type))
+                {
+                    emitNamedContext (symbol);
+                    return;
+                }
                 std::string copies;
                 for (const Symbol* field : getOwnFields (symbol))
                 {
@@ -938,6 +943,33 @@ namespace levain
                           : "return S_" + getId (symbol->name) + "{" + copies + "};");
                 close ();
                 close (";");
+            }
+
+            /** A Context<T>: its memory goes away last, and nobody copies it. */
+            void
+            emitNamedContext (const Symbol* symbol)
+            {
+                const Symbol* content = symbol->fields.front ();
+                line ("lv::NamedMemory memory;");
+                line (typeOf (content) + " f_" + content->name + ";");
+                line ("lv::NamedEnding ending;");
+                line ("");
+                line ("lv::Context& context () const");
+                open ();
+                line ("return *memory;");
+                close ();
+                close (";");
+            }
+
+            /** Makes a Context<T>. Its content is made in its memory. */
+            std::string
+            namedContext (const Node* node, const std::string& content)
+            {
+                const std::string inner = context (node->context + 1);
+                return "[&] { lv::NamedMemory memory (" + lineOf (node) + "); lv::Context& " +
+                       inner + " = *memory; (void)" + inner + "; lv::NamedScope scope (" + inner +
+                       "); return " + typeOf (node->type) + "{std::move (memory), " + content +
+                       ", lv::NamedEnding (" + inner + ")}; } ()";
             }
 
             void
@@ -2950,6 +2982,10 @@ namespace levain
                     for (const Operand& operand : operands)
                     {
                         fields.push_back (operand.text);
+                    }
+                    if (isContextType (symbol->type))
+                    {
+                        return whole (node, namedContext (node, fields.front ()));
                     }
                     if (symbol->isOpen)
                     {

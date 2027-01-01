@@ -1190,7 +1190,8 @@ namespace levain
         }
         if (isCallOf (node, SymbolKind::Class))
         {
-            allocates = node->symbol->isOpen; // it is in an lv::Box
+            // it is in an lv::Box, or has memory of its own
+            allocates = node->symbol->isOpen || isContextType (node->type);
         }
         if (getCalled (node) != nullptr)
         {

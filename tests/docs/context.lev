@@ -1,0 +1,33 @@
+import system:Context
+
+class Shop
+{
+    const String title
+    String[] customers
+}
+
+class Main
+{
+    static const String describe (const Shop shop)
+    {
+        return String.concat ("the shop ", shop.title)
+    }
+
+    // [use]
+    static const String openShop (const String title, const String[] names)
+    {
+        Context<Shop> shop = Context<Shop> (Shop (title: copy (title), customers: []))
+        for (const String name in names)
+        {
+            shop.getMutableContent ().customers.append (copy (name))
+        }
+        print (shop.getContent ().title, shop.getContent ().customers.length)
+        return Main.describe (shop.getContent ())
+    }
+    // [use end]
+
+    static void main ()
+    {
+        print (Main.openShop (title: "Books", names: ["Ada", "Grace"]))
+    }
+}

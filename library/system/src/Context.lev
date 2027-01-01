@@ -1,0 +1,24 @@
+/// Memory of its own, with one object and all that it has. It goes away as a whole with the variable that has it:
+///
+///     Context<Shop> shop = Context<Shop> (Shop (title: "Books", items: []))
+///
+/// What goes in or out of it needs a 'copy'.
+template <T>
+public class Context
+{
+    T content
+
+    /// The object, to read it. What is kept of it for longer than a statement needs a 'copy'.
+    public const T& getContent () const
+        never throws
+    {
+        return this.content
+    }
+
+    /// The object, to change it. New texts and arrays in it need a 'copy', which goes to this context.
+    public T& getMutableContent ()
+        never throws
+    {
+        return &this.content
+    }
+}

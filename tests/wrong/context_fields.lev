@@ -1,0 +1,29 @@
+import system:Context
+
+/// No object has a context with a name yet, none refers to one, and no function returns one.
+class Point
+{
+    const int64 x
+}
+
+class Holder
+{
+    Context<Point> point
+}
+
+class Viewer
+{
+    const Context<Point>& point
+}
+
+class Main
+{
+    static Context<Point> make ()
+    {
+        return Context<Point> (Point (1))
+    }
+
+    static void main ()
+    {
+    }
+}
