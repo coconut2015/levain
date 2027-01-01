@@ -54,7 +54,10 @@ namespace levain
                 }
                 if (const Node* locked = getLocked (node))
                 {
-                    requireNoWait (locked->next);
+                    for (const Node* part = locked->next; part != nullptr; part = part->next)
+                    {
+                        requireNoWait (part);
+                    }
                 }
                 checkReplaced (node);
                 checkLent (node);

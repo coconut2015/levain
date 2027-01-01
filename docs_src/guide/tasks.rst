@@ -104,6 +104,28 @@ wait for each other. The first call of a singleton can wait too, since another t
 **An error in a block that can change the object leaves it broken.** Each later ``lock`` is an error then, since nobody knows how far the change came.
 An exception leaves it as it is, with its invariants checked. So a function with a ``lock`` cannot promise :ref:`never errors <never-errors>` yet.
 
+Waiting for something
+~~~~~~~~~~~~~~~~~~~~~
+
+With ``when``, the block only starts when a condition holds:
+
+.. literalinclude:: ../../tests/docs/shared_contexts.lev
+   :start-after: // [when]
+   :end-before: // [when end]
+   :dedent: 4
+
+- **Nobody has to wake the task up.** While it waits, others have the lock. It looks again whenever somebody has changed the object.
+- **The condition is known in the block**, also for proofs.
+- It follows the rules of an ``invariant``: it changes nothing, prints nothing and cannot throw. It has to look at the object, since only that can change
+  while the task waits.
+- **A task can be stopped there**, as at a ``get ()``. It also ends with an error if somebody leaves the object broken.
+- If nobody ever makes the condition true, the task waits forever, or until it is stopped.
+
+``when`` is a name everywhere else.
+
+Something that all tasks can reach
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
 A :doc:`singleton <memory>` with a ``SharedContext`` is the way to something that all tasks can reach:
 
 .. code-block:: levain
@@ -169,7 +191,7 @@ Stopping
    :end-before: // [stop end]
    :dedent: 4
 
-**A task is asked, and never killed.** It stops at the next place where it waits: at a ``get ()``, or at the end of a ``tasks`` block. A
+**A task is asked, and never killed.** It stops at the next place where it waits: at a ``get ()``, at a ``when``, or at the end of a ``tasks`` block. A
 long calculation that waits for nothing asks ``Task.isStopped ()`` from time to time, and ends by itself.
 
 - ``stop ()`` **does not wait.** So what the task was lent can only be used after the block. It takes the place of ``get ()``: each task has one

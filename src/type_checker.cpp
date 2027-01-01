@@ -5092,6 +5092,11 @@ namespace levain
                         return checkTasks (node);
                     case NodeKind::Lock:
                         return checkLock (node);
+                    case NodeKind::When:
+                        m_inInvariant = true;
+                        attempt ([&] { expect (node->firstChild, m_bool); });
+                        m_inInvariant = false;
+                        return false;
                     case NodeKind::Try:
                         return checkTry (node);
                     case NodeKind::Block:
@@ -9174,7 +9179,8 @@ namespace levain
              * Turns a 'lock' into a block with a variable for the Context<T> that it takes, and an
              * '@context' block for it with a name for its content. So all rules for contexts hold
              * for it, and nothing gets out without a 'copy'. What is in there is new for each
-             * block, since others can have changed it.
+             * block, since others can have changed it. A 'when' is a small block of its own before
+             * that, and looks at the object without being able to change it.
              */
             bool
             checkLock (Node* node)
@@ -9183,6 +9189,7 @@ namespace levain
                 Node* name = written->next;
                 Node* shared = name->next;
                 Node* body = shared->next;
+                Node* when = body->next;
                 const bool isMutable = !node->isConst;
                 const std::string text (name->lexeme.text);
                 for (Node* part : {written, name, shared, body})
@@ -9222,6 +9229,24 @@ namespace levain
                     {makeType (node, context), makeNode (shared, NodeKind::Locked, "", {shared})});
                 taken->isConst = !isMutable;
                 taken->isAdded = true;
+                Node* waiting = nullptr;
+                if (when != nullptr)
+                {
+                    if (!hasName (when->firstChild, text))
+                    {
+                        fail (when->firstChild, "this does not look at '" + text +
+                                                    "', so nobody can change what it waits for");
+                    }
+                    waiting = makeNode (when, NodeKind::Block, "{",
+                                        {makeNode (when, NodeKind::Annotations, "")});
+                    waiting->isAdded = true;
+                    if (!isWhole)
+                    {
+                        addChild (waiting, makeContentLet (written, name, content, kept, false));
+                    }
+                    when->isAdded = true;
+                    addChild (waiting, when);
+                }
                 Node* marks = makeNode (node, NodeKind::Annotations, "");
                 if (isMutable)
                 {
@@ -9231,20 +9256,7 @@ namespace levain
                 Node* inner = makeNode (node, NodeKind::Block, "{", {marks});
                 if (!isWhole)
                 {
-                    Node* object = makeNode (shared, NodeKind::Name, kept);
-                    Node* get = makeNode (
-                        shared, NodeKind::Call, "(",
-                        {makeNode (shared, NodeKind::Member,
-                                   isMutable ? "getMutableContent" : "getContent", {object})});
-                    Node* let = makeNode (name, NodeKind::Let, name->lexeme.text,
-                                          {makeType (written, content), get});
-                    let->isConst = !isMutable;
-                    let->isAdded = true;
-                    if (isMutable)
-                    {
-                        m_steps[let] = get;
-                    }
-                    addChild (inner, let);
+                    addChild (inner, makeContentLet (written, name, content, kept, isMutable));
                 }
                 for (Node* statement = body->firstChild; statement != nullptr;)
                 {
@@ -9258,8 +9270,50 @@ namespace levain
                 node->lastChild = nullptr;
                 addChild (node, makeNode (node, NodeKind::Annotations, ""));
                 addChild (node, taken);
+                if (waiting != nullptr)
+                {
+                    addChild (node, waiting);
+                }
                 addChild (node, inner);
                 return checkInnerBlock (node);
+            }
+
+            /** The name of what is in a context that a 'lock' has taken. */
+            Node*
+            makeContentLet (Node* written, Node* name, const Type* content, std::string_view kept,
+                            bool isMutable)
+            {
+                Node* get = makeNode (name, NodeKind::Call, "(",
+                                      {makeNode (name, NodeKind::Member,
+                                                 isMutable ? "getMutableContent" : "getContent",
+                                                 {makeNode (name, NodeKind::Name, kept)})});
+                Node* let = makeNode (name, NodeKind::Let, name->lexeme.text,
+                                      {makeType (written, content), get});
+                let->isConst = !isMutable;
+                let->isAdded = true;
+                if (isMutable)
+                {
+                    m_steps[let] = get;
+                }
+                return let;
+            }
+
+            /** Whether some code has a name in it. Nothing else can have the same one. */
+            static bool
+            hasName (const Node* node, const std::string& name)
+            {
+                if (node->kind == NodeKind::Name && node->lexeme.text == name)
+                {
+                    return true;
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    if (hasName (child, name))
+                    {
+                        return true;
+                    }
+                }
+                return false;
             }
 
             /** The context that a 'lock' has taken. It belongs to nobody here. */

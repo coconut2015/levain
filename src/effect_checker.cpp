@@ -1079,6 +1079,10 @@ namespace levain
                         checkBlock (node->lastChild->firstChild);
                         break;
                     }
+                    case NodeKind::When: // it looks again and again
+                        checkContract (node);
+                        checkCondition (node->firstChild);
+                        break;
                     case NodeKind::Block:
                         checkMarks (node, node->firstChild);
                         checkBlock (node->firstChild->next);

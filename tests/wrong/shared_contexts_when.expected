@@ -1,0 +1,3 @@
+shared_contexts_when.lev:22:22: error: expected bool, but this is int64
+shared_contexts_when.lev:27:24: error: this does not look at 'box', so nobody can change what it waits for
+shared_contexts_when.lev:32:18: error: 'box' cannot change, since it is 'const'

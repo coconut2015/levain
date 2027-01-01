@@ -1,0 +1,37 @@
+import system:SharedContext
+
+/// A condition looks at the object again and again, so it changes nothing, and only the object can change it.
+class Box
+{
+    int64 count
+
+    const bool addOne ()
+    {
+        this.count = int64.saturatingAdd (this.count, 1)
+        return true
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        const SharedContext<Box> shared = SharedContext<Box> (Box (0))
+        const int64 limit = 3
+        lock (const Box box in shared)
+            when box.count
+        {
+            print (box.count)
+        }
+        lock (const Box box in shared)
+            when limit > 2
+        {
+            print (box.count)
+        }
+        lock (Box box in shared)
+            when box.addOne ()
+        {
+            box.count = 0
+        }
+    }
+}

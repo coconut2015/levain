@@ -1032,7 +1032,7 @@ namespace levain
     bool
     mayNotEnd (const Node* code)
     {
-        if (code->kind == NodeKind::While ||
+        if (code->kind == NodeKind::While || code->kind == NodeKind::When ||
             (code->kind == NodeKind::Count && findEnd (code) == nullptr) ||
             (getCalled (code) != nullptr && getCalled (code)->facts.mayNotEnd))
         {
@@ -1342,7 +1342,8 @@ namespace levain
 
         /**
          * The value that a function returns if it does nothing else, and that is simple. With a
-         * 'requires' it only returns something for some arguments, so nothing is said about it.
+         * 'requires' it only returns something for some arguments, so nothing is said about it. If
+         * it hands out a part that can change, this is what the caller finds there at first.
          */
         const Node*
         findValue (const Symbol* function)
@@ -1350,7 +1351,7 @@ namespace levain
             const Node* statement = getBody (function)->firstChild;
             if (statement == nullptr || statement->next != nullptr ||
                 statement->kind != NodeKind::Return || statement->firstChild == nullptr ||
-                function->handsOut () || function->isSingleton || hasRequires (function))
+                function->isSingleton || hasRequires (function))
             {
                 return nullptr;
             }

@@ -19,6 +19,7 @@ Parts.pairOf
     changes nothing
     lets the caller change this.pair
     result refers to this
+    is known in its module to be: return &this.pair
 Parts.listOf
     changes nothing
     result refers to this

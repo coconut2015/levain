@@ -1,0 +1,7 @@
+handed_out_values.lev:46:9: note: not proved: this 'check' holds
+handed_out_values.lev:49:9: note: not proved: this 'check' holds
+handed_out_values.lev:50:9: note: not proved: this 'check' holds
+handed_out_values.lev:51:33: note: not proved: the result of '+' fits into int64
+handed_out_values.lev:52:9: note: not proved: this 'check' holds
+handed_out_values.lev:55:9: note: not proved: this 'check' holds
+handed_out_values.lev: proved 5 of 11 checks; the program makes the other 6 when it runs

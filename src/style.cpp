@@ -60,6 +60,8 @@ namespace levain
             int m_angles = 0; // the '<' after templates that are still open
             bool m_lastEndsTypes = false; // whether it is the '>' of one
             bool m_isArrayType = false; // after the '[' of a type, as in 'int64[max]'
+            bool m_isAfterLock = false; // between a 'lock (...)' and its block
+            bool m_isCondition = false; // in the line of a 'when', which is a name everywhere else
             bool m_beforeAssembly = false;
             bool m_inAssembly = false;
             std::string_view m_last;   // the word or symbol before
@@ -109,6 +111,9 @@ namespace levain
                 bool isComment = line.substr (first, 2) == "//" && line.substr (first, 3) != "///";
                 if (m_brackets == 0 && !isComment)
                 {
+                    std::string_view word = line.substr (first, findEnd (line, first) - first);
+                    m_isCondition = m_isAfterLock && word == "when";
+                    m_isAfterLock = m_isAfterLock ? word != "{" : word == "lock";
                     checkIndentation (line, first);
                 }
                 if (m_blocks == 0 && line.substr (first, 7) == "import ")
@@ -175,7 +180,8 @@ namespace levain
                 {
                     --depth;
                 }
-                else if (CONTRACTS.count (word) != 0 && !(word == "invariant" && m_blocks == 1))
+                else if (m_isCondition ||
+                         (CONTRACTS.count (word) != 0 && !(word == "invariant" && m_blocks == 1)))
                 {
                     ++depth;
                 }
@@ -234,7 +240,7 @@ namespace levain
                     "return",  "requires", "ensures", "invariant", "in",  "and", "or",
                     "not",     "if",       "while",   "for",       "try", "throw", "transaction",
                     "case",    "switch"};
-                if (word.empty ())
+                if (word.empty () || (word == "when" && m_isCondition))
                 {
                     return false;
                 }
@@ -332,7 +338,8 @@ namespace levain
                 {
                     require (spaces == 1, position, "one space after '" + last + "'");
                 }
-                else if (last == "requires" || last == "ensures")
+                else if (last == "requires" || last == "ensures" ||
+                         (last == "when" && m_isCondition))
                 {
                     // conditions can stand below each other
                     require (spaces == 1 || (last == "ensures" && spaces == 2), position,

@@ -13,6 +13,13 @@ class Account
     {
         this.balance = int64.saturatingAdd (this.balance, amount)
     }
+
+    void withdraw (const int64 amount)
+        requires amount >= 0
+        requires this.balance >= amount
+    {
+        this.balance -= amount
+    }
 }
 // [account end]
 
@@ -50,9 +57,33 @@ class Main
     }
     // [lock end]
 
+    // [when]
+    static void withdraw (const SharedContext<Account> shared, const int64 amount)
+        requires amount >= 0
+    {
+        lock (Account account in shared)
+            when account.balance >= amount
+        {
+            account.withdraw (amount)
+        }
+    }
+
+    static void spend ()
+    {
+        const SharedContext<Account> shared = SharedContext<Account> (Account (owner: "ada", balance: 0))
+        tasks
+        {
+            start Main.withdraw (shared, 15)
+            start Main.depositTwice (shared)
+        }
+        print ("paid")
+    }
+    // [when end]
+
     static void main ()
     {
         Main.useBoth ()
+        Main.spend ()
         const SharedContext<Account> shared = SharedContext<Account> (Account (owner: "alan", balance: 1))
         lock (Account account in shared)
         {

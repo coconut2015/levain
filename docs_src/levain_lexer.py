@@ -43,6 +43,7 @@ class LevainLexer(RegexLexer):
             # these are names everywhere else
             (r'\btasks\b(?=[ \t]*(//[^\n]*)?\n\s*\{)', Keyword),
             (r'\block\b(?=[ ]*\(([^()"\'/]|/[^()"\'/]|//[^\n]*\n)*(?<=\s)in\s)', Keyword),
+            (r'(?<=\n)([ ]*)(when)(?=[ ]+(?!(and|or|in)\b)[\w("\'-])', bygroups(Text, Keyword)),
             (r'\bstart\b(?=[ ]+[a-zA-Z])(?![ ]+(and|or)\b)', Keyword),
             (words(WORDS, prefix=r'\b', suffix=r'\b'), Keyword),
             (words(VALUES, prefix=r'\b', suffix=r'\b'), Keyword.Constant),
