@@ -1,0 +1,106 @@
+import system:CheckError
+import system:Error
+import system:IndexError
+
+// the errors of tasks in tasks: all are written if nobody catches the first one, as in 'main'
+class Main
+{
+    static void bad (const int64 value)
+    {
+        check (value == 0)
+    }
+
+    static void outside (const int64[] values, const int64 i)
+    {
+        print (values[i])
+    }
+
+    static void two (const int64 value)
+    {
+        tasks
+        {
+            start Main.bad (value)
+            start Main.bad (value + 1)
+            Main.bad (value + 2)
+        }
+    }
+
+    /// The second error takes the place of the first one.
+    static void cleaned (const int64 value)
+    {
+        try
+        {
+            Main.bad (value)
+        }
+        finally
+        {
+            Main.bad (value + 1)
+        }
+    }
+
+    /// Only the second error is caught, so somebody has to hear of the first one.
+    static void halfCaught (const int64 value)
+    {
+        try
+        {
+            try
+            {
+                Main.bad (value)
+            }
+            finally
+            {
+                Main.outside ([1], i: value)
+            }
+        }
+        catch (const IndexError)
+        {
+            print ("caught in the task")
+        }
+    }
+
+    static void inner (const int64 value)
+    {
+        try
+        {
+            tasks
+            {
+                start Main.two (value)
+                start Main.cleaned (value + 5)
+            }
+        }
+        catch (const CheckError error)
+        {
+            print ("caught", error.getMessage ())
+        }
+    }
+
+    static void main ()
+    {
+        tasks
+        {
+            start Main.inner (100)
+        }
+        try
+        {
+            tasks
+            {
+                start Main.two (200)
+                start Main.cleaned (210)
+            }
+        }
+        catch (const Error error)
+        {
+            print ("caught outside", error.getMessage ())
+        }
+        tasks
+        {
+            start Main.halfCaught (300)
+        }
+        tasks
+        {
+            start Main.two (10)
+            start Main.two (20)
+            start Main.cleaned (30)
+        }
+    }
+}

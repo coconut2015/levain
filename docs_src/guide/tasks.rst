@@ -75,4 +75,4 @@ Errors
 get it, as :doc:`usual <exceptions>`. A ``catch`` around the ``start`` does not.
 
 If several tasks end with an error and nobody has called ``get ()``, the first one that was started counts. If no ``catch`` gets it,
-the messages of the others are written too. The other tasks are not stopped yet, so the block waits for their normal end.
+the messages of the others are written too, also those of tasks in tasks. The other tasks are not stopped yet, so the block waits for their normal end.

@@ -23,6 +23,7 @@
  * one in its place and releases it at the end, all at once.
  */
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <charconv>
@@ -140,6 +141,7 @@ namespace lv
     {
         Print,  // the one who runs the program
         Keep,   // the one who catches it
+        Defer,  // the one who waits for the task, if nobody catches it there
         Nobody, // that there was one is enough
     };
 
@@ -150,6 +152,16 @@ namespace lv
     {
         thread_local Reports current = {}; // print all
         return current;
+    }
+
+    typedef std::list<std::exception_ptr> Errors;
+
+    /** The errors of this task that 'Report::Print' would have written. */
+    inline Errors*&
+    deferredErrors ()
+    {
+        thread_local Errors* errors = nullptr;
+        return errors;
     }
 
     /** Lets the errors of a block write nothing, since somebody catches them. */
@@ -247,12 +259,27 @@ namespace lv
             }
         }
         std::shared_ptr<const Trace> trace;
-        if (report == Report::Keep && TraceSetting::get ().hasErrors ())
+        if ((report == Report::Keep || report == Report::Defer) &&
+            TraceSetting::get ().hasErrors ())
         {
             trace = keepTrace ();
         }
-        throw Kind{{message, std::move (detail), line.getFile (), line.line, std::move (trace),
+        Kind error{{message, std::move (detail), line.getFile (), line.line, std::move (trace),
                     Kind::fullName, Kind::kind}};
+        if (report == Report::Defer)
+        {
+            const std::exception_ptr pointer = std::make_exception_ptr (std::move (error));
+            try
+            {
+                deferredErrors ()->push_back (pointer);
+            }
+            catch (const std::bad_alloc&)
+            {
+                // the one that ends the task is added there, without new memory
+            }
+            std::rethrow_exception (pointer);
+        }
+        throw error;
     }
 
     template <class Kind>
@@ -2445,6 +2472,10 @@ namespace lv
             {
                 pthread_join (m_thread, nullptr);
                 m_isRunning = false;
+                if (m_error == nullptr)
+                {
+                    reportErrors (Report::Print); // others took their place, and were caught
+                }
             }
         }
 
@@ -2489,18 +2520,29 @@ namespace lv
             }
         }
 
-        /** Writes the error, which goes nowhere else. */
+        /** Writes the errors of the task, or lets the one do it who waits for this one. */
         void
-        writeError () const
+        reportErrors (Report report)
         {
-            try
+            if (report == Report::Defer)
             {
-                std::rethrow_exception (m_error);
+                deferredErrors ()->splice (deferredErrors ()->end (), m_errors);
             }
-            catch (const Unwind& unwind)
+            else if (report == Report::Print)
             {
-                printError (unwind);
+                for (const std::exception_ptr& error : m_errors)
+                {
+                    try
+                    {
+                        std::rethrow_exception (error);
+                    }
+                    catch (const Unwind& unwind)
+                    {
+                        printError (unwind);
+                    }
+                }
             }
+            m_errors.clear ();
         }
 
         /** Lets an error of the task go on here. Only one who waits for it gets it. */
@@ -2511,11 +2553,7 @@ namespace lv
             {
                 return;
             }
-            // the task did not know whether somebody catches it here
-            if (getReport () == Report::Print)
-            {
-                writeError ();
-            }
+            reportErrors (getReport ()); // the task did not know whether somebody catches it here
             hasMemory = false; // there is no result
             std::rethrow_exception (std::exchange (m_error, nullptr));
         }
@@ -2528,6 +2566,8 @@ namespace lv
         bool m_isRunning = false; // or nobody has waited for it yet
         std::atomic<bool> m_hasEnded{false};
         std::exception_ptr m_error;
+        Errors m_errors;             // all to write, if nobody catches 'm_error'
+        Errors m_place = Errors (1); // for 'm_error', when there is no memory left
         bool m_isTaken = false; // whether its 'get ()' has come by
 
         static void*
@@ -2535,7 +2575,8 @@ namespace lv
         {
             AnyTask& task = *static_cast<AnyTask*> (pointer);
             currentPointer () = &*task.context;
-            reports ().fill (Report::Keep);
+            reports ().fill (Report::Defer);
+            deferredErrors () = &task.m_errors;
             try
             {
                 task.run ();
@@ -2543,6 +2584,12 @@ namespace lv
             catch (...)
             {
                 task.m_error = std::current_exception ();
+                if (std::find (task.m_errors.rbegin (), task.m_errors.rend (), task.m_error) ==
+                    task.m_errors.rend ())
+                {
+                    task.m_place.front () = task.m_error;
+                    task.m_errors.splice (task.m_errors.end (), task.m_place);
+                }
             }
             task.m_hasEnded.store (true, std::memory_order_release);
             return nullptr;
@@ -2717,6 +2764,7 @@ namespace lv
             m_tasks.sort ([] (const auto& left, const auto& right)
                           { return left->number < right->number; });
             AnyTask* first = nullptr;
+            Report report = Report::Nobody;
             for (const auto& task : m_tasks)
             {
                 if (!task->hasError ())
@@ -2726,10 +2774,11 @@ namespace lv
                 if (first == nullptr)
                 {
                     first = task.get ();
+                    report = first->getReport ();
                 }
-                else if (first->getReport () == Report::Print)
+                else
                 {
-                    task->writeError (); // nobody catches the first one, so all are written
+                    task->reportErrors (report); // if nobody catches the first one, all are written
                 }
             }
             if (first != nullptr)
