@@ -302,7 +302,7 @@ static const int64 countLines (const Path path)
   |---|---|---|
   | `flush ()` | Hands on what is still kept. The writer stays open | yes |
   | `finish ()` | Writes the rest and closes the file. All is complete after it | yes |
-  | `close ()` | Only releases the file, and drops what was not written. The end of the block calls it, and after `finish ()` it does nothing | no |
+  | `close ()` | If the file is still open, closes it and releases what it has. What was not written yet is dropped. The end of the block calls it, and after `finish ()` it does nothing | no |
 
   `close ()` cannot throw, since it also runs when there is an exception already. But writing the rest can fail, for example if the disk is full, and other languages lose that. Not calling `finish ()` after an exception is right, since nobody
   wants the half file then. **If it is forgotten, the last bytes are missing.** So the compiler should report a writer that gets to the normal end of its block without it. How is open.
@@ -637,5 +637,5 @@ Each has a recommendation, which is what the text above describes.
 9. **A small demonstration comes after step 5**, and the real one after the library.
 
 **Decided already:** `system` has only what the language needs, with `Math`. `HashMap` and the like, files, the network with HTTP and what is useful are in `std`, which will change without the compiler one day. Encryption, TLS and SSH are
-modules of their own. C functions have two marks, `@native` and `@unsafe`. `std` throws only exceptions, and no errors. `finish ()` completes and closes, and `close ()` only releases. A `HashMap` promises no order. `Math` rounds exactly, and its speed is measured before it is built. If it is much slower, a fast version gets a name of its own. The library is as large as those of C and C++ and has the names of Java, with a hash map and a sorted map. The library comes before a demonstration, input and output, the network and encryption are part of it, wrappers are fine, science is
+modules of their own. C functions have two marks, `@native` and `@unsafe`. `std` throws only exceptions, and no errors. `finish ()` completes and closes, and `close ()` closes what is still open, without completing it. A `HashMap` promises no order. `Math` rounds exactly, and its speed is measured before it is built. If it is much slower, a fast version gets a name of its own. The library is as large as those of C and C++ and has the names of Java, with a hash map and a sorted map. The library comes before a demonstration, input and output, the network and encryption are part of it, wrappers are fine, science is
 considered, `int128` and `uint128` have operators, and no class has any.
