@@ -189,9 +189,8 @@ namespace levain
             struct Throw
             {
                 int position;
-                std::set<const Node*> handlers; // each 'catch' that can get it
-                std::set<std::size_t> ended;    // the tasks that have ended on each way to it
-                std::set<std::size_t> taken;    // those of which nobody can lose an exception
+                std::set<std::size_t> ended; // the tasks that have ended on each way to it
+                std::set<std::size_t> taken; // those of which nobody can lose an exception
             };
 
             Program& m_program;
@@ -204,10 +203,10 @@ namespace levain
             std::vector<Jump> m_jumps;
             std::vector<Target> m_openTargets;
             std::vector<Exit> m_exits;
-            int m_targets = 0;                     // how many there were so far
-            std::size_t m_depth = 0;               // how many blocks are around this
-            std::vector<const Node*> m_openBlocks; // of each 'try' around this
-            std::vector<Throw> m_throws;
+            int m_targets = 0;                                  // how many there were so far
+            std::size_t m_depth = 0;                            // how many blocks are around this
+            std::vector<const Node*> m_openBlocks;              // of each 'try' around this
+            std::map<const Node*, std::vector<Throw>> m_throws; // that lead to each 'catch'
             std::set<std::tuple<const SyntaxTree*, int, int>> m_reported;
             std::vector<Event> m_events;
             std::vector<Loop> m_loops;
@@ -1002,6 +1001,13 @@ namespace levain
                 }
             }
 
+            /** The first task whose block can still be open. All before it have ended. */
+            std::size_t
+            getFirstOpen () const
+            {
+                return m_groups.empty () ? m_tasks.size () : m_groups.front ().firstTask;
+            }
+
             /** Notes that an exception can come from a place, and where it can go from there. */
             void
             addThrow (const Node* node)
@@ -1051,9 +1057,9 @@ namespace levain
                 }
                 if (!handlers.empty ())
                 {
-                    Throw place{++m_position, handlers, {}, {}};
+                    Throw place{++m_position, {}, {}};
                     const Event event{node, {}, m_position, false, m_branches, {}};
-                    for (std::size_t i = 0; i < m_tasks.size (); ++i)
+                    for (std::size_t i = getFirstOpen (); i < m_tasks.size (); ++i)
                     {
                         const Task& task = m_tasks[i];
                         const bool isApart = areApart (event.branches, task.branches);
@@ -1072,7 +1078,10 @@ namespace levain
                             place.taken.insert (i);
                         }
                     }
-                    m_throws.push_back (place);
+                    for (const Node* handler : handlers)
+                    {
+                        m_throws[handler].push_back (place);
+                    }
                 }
             }
 
@@ -1112,11 +1121,12 @@ namespace levain
             bool
             hasEndedBefore (std::size_t task, const Node* handler, int from, bool isTaken) const
             {
-                return std::all_of (m_throws.begin (), m_throws.end (),
+                const auto places = m_throws.find (handler);
+                return places == m_throws.end () ||
+                       std::all_of (places->second.begin (), places->second.end (),
                                     [&] (const Throw& place)
                                     {
                                         return place.position <= from ||
-                                               place.handlers.count (handler) == 0 ||
                                                (isTaken ? place.taken : place.ended).count (task) !=
                                                    0;
                                     });
@@ -1140,7 +1150,7 @@ namespace levain
                 regions.push_back (region);
                 Branches branches = m_branches;
                 branches.pop_back (); // that of the 'catch'
-                for (std::size_t i = 0; i < m_tasks.size (); ++i)
+                for (std::size_t i = getFirstOpen (); i < m_tasks.size (); ++i)
                 {
                     Task& task = m_tasks[i];
                     const int first = std::max (begin, task.position);
