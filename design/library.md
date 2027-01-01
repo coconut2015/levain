@@ -24,9 +24,12 @@ Rules for all of it:
 3. **Nothing is hidden**: no copy, no conversion and no default that matters. A function that has to choose takes the choice as an argument with a name.
 4. **The same input gives the same result on every computer.** Where a library cannot promise that, its documentation says so in the first
    sentence. Section 9 has the one large exception.
-5. **What waits can be stopped**, as [threads.md](threads.md) says. Each function that waits for a file, the network or a process is such a place.
-6. **No function takes a time limit**, since `tasks within` is one for everything.
-7. **Memory comes from the current context**, and nothing in the library keeps some of its own behind that. Singletons are the exception, as everywhere.
+5. **What waits can be stopped**, as [threads.md](threads.md) says, if the operating system can interrupt it. The network, pipes and processes can. Reading a file on a disk
+   and looking up a name cannot: a task stops right after them.
+6. **No function takes a time limit**, since `tasks within` is one for everything. The exception is a `close ()`: nothing stops in it, so **no `close ()` of the library waits for
+   somebody else**. It gives up what is not finished, and a function before it, such as `finish ()`, does it properly.
+7. **Memory of Levain comes from the current context.** What a wrapped library keeps behind a handle comes from `malloc`. It does not count for the limit of a context, and the
+   documentation of the class says so.
 
 ## 1. What is in `system`, and what is not
 
@@ -38,7 +41,7 @@ Rules for all of it:
 | Texts and numbers | `system:text/...`, `system:numbers/...` | |
 | Input and output, files | `system:io/...`, `system:files/...` | the operating system |
 | Network | `system:network/...` | the operating system |
-| Time, random numbers, the program itself | `system:time/...`, `system:random/...`, `system:program/...` | the operating system |
+| Time, random numbers (also for secrets), the program itself | `system:time/...`, `system:random/...`, `system:program/...` | the operating system |
 | Logging | `system:log/...` | |
 | Encryption and TLS | a module `crypto` | OpenSSL |
 | JSON | a module `json` | |
@@ -61,8 +64,20 @@ crypto = { git = "https://example.com/levain-crypto", commit = "...", hash = "sh
 - A hole in OpenSSL can be closed without a new version of the compiler.
 - The `unsafe` line shows a reviewer at once which foreign code a program relies on. `system` needs none, as [unsafe.md](unsafe.md) says.
 
-**The wrapped libraries are not copied into our repositories.** `link` in the module file names them, and the system has them, with its
-updates. SQLite is the exception, since its authors recommend to build it in.
+**Where a wrapped library comes from:**
+
+| | Linux | macOS |
+|---|---|---|
+| OpenSSL | the system | Homebrew, since macOS has none to build with |
+| BLAS, LAPACK | OpenBLAS from the system | Accelerate, which is a part of macOS |
+| zlib | the system | the system |
+| zstd | the system | Homebrew |
+| SQLite | built in, as its authors recommend | the same |
+
+- **This is an exception to "exact versions only"** of [modules.md](modules.md), and on purpose: a hole in OpenSSL is closed by an update of the system. Each module says which version it needs at least,
+  and checks that when the program starts.
+- Correct rounding for `Math` (section 3) is the only foreign code in `system`. It is small, needs nothing, and comes with the compiler.
+- Windows follows when Levain runs there.
 
 **Licenses count.** What a program is linked with must not force its own source to be open. So FFTW, which is under the GPL, is out.
 
@@ -95,32 +110,36 @@ class Words
 }
 ```
 
-- **`find (key)` gives `null` if there is none**, and `get (key)` requires that there is one. So who knows that the key is there writes `get`, and a
-  mistake is an error at that line. Both hand out a part of the map and copy nothing.
+- **`get (key)` requires that there is one**, and hands out a part of the map without a copy. So a mistake is an error at that line. `contains (key)` asks before that, and `getOr` has
+  a value for when there is none.
+- **`find (key)`, which gives a part of the map or `null`, has to wait.** A result with `&` cannot be `null` today. It would save the second search after `contains`, so it is on the list in section 11.
 - **A `HashMap` gives its entries in the order in which they were added.** In other languages the order looks random, and a program gives
-  another result on the next computer. It costs an array of positions.
-- **Nobody can slow down a server with chosen keys.** The hash function gets a random start for each program. Since the order does not depend on
+  another result on the next computer. It costs an array of positions. `remove` leaves a gap, and the gaps are closed when there are too many.
+- **Nobody can slow down a server with chosen keys.** The hash function has a random start for each program, which even equal numbers from a class cannot get around, see below. Since the order does not depend on
   the hash, a program still does the same each time.
-- `TreeMap` is a B-tree in arrays, so it needs no class that contains itself. It gets the order from a lambda, as `sort` does.
+- `TreeMap` is a B-tree in arrays, so it needs no class that contains itself. **Its keys have the order**, with the interface `Comparable`. A lambda for it, as `sort` has one, would have to
+  be kept in the map, which is not possible. Who needs another order uses a small class as the key. `String` is in the order of its bytes. `PriorityQueue` does the same.
 - **A map cannot change while somebody goes through it.** The reference checker finds that when compiling, where Java throws an exception.
 
-**A key needs `equals` and `hash`.** Numbers, `bool`, `char`, enums and `String` have both. A class says so with an interface:
+**A key of a `HashMap` needs an interface.** Numbers, `bool`, `char`, enums and `String` have it built in. A class says so:
 
 ```
+import system:collections/Hasher
+
 template <T>
 public interface Hashable
 {
-    const bool equals (const T& other) const
+    const bool equals (const T other) const
         never throws
 
-    /// Equal ones have the same number.
-    const uint64 getHash () const
+    /// Gives the hasher all fields that 'equals' compares.
+    void addTo (Hasher hasher) const
         never throws
 }
 ```
 
-That equal keys have the same hash cannot be written as a contract of one object. It is in the documentation, and `levain test` gets a
-function that checks it for a list of values.
+A class does not calculate the number itself. The `Hasher` comes from the map and has its random start, so a class is protected as a text is. That equal keys add the same cannot be
+written as a contract of one object. It is in the documentation, and `levain test` gets a function that checks it for a list of values.
 
 **The contracts need a word for what is in a map.** The prover sees an object as a plain value, but does not know what a map means. At first, only the
 size and `contains` are in the contracts: after `put (key, value)`, `contains (key)` holds, and `getLength ()` is at most one larger. More comes
@@ -157,7 +176,7 @@ when programs need it.
 **All that reads or writes bytes has one of two interfaces:**
 
 ```
-public interface ByteReader
+public interface ByteReader : Closeable
 {
     /// Reads at least one byte, and waits for it. 0 only at the end.
     const int64 read (uint8[] buffer)
@@ -167,24 +186,30 @@ public interface ByteReader
         changes only this, buffer
 }
 
-public interface ByteWriter
+public interface ByteWriter : Closeable
 {
     /// Writes all of it.
     void write (const uint8[] bytes)
+        throws only IOException
+        changes only this
+
+    /// Writes what is still kept, and throws if that fails.
+    void finish ()
         throws only IOException
         changes only this
 }
 ```
 
 Files, connections, memory and compressed data have them, so a function that reads a format works with each of them, and a test gives it bytes from
-memory.
+memory. They are `Closeable`, since otherwise nobody could close a file under this name. For bytes in memory, `close ()` does nothing else than to note it. The exceptions of compression and
+TLS inherit from `IOException`, since nothing else can come out of these functions.
 
 | Class | |
 |---|---|
 | `File` | An open file. Reads and writes at a position, or from the front to the end |
 | `Files` | Whole files: `readText (path)`, `readBytes`, `writeText`, `exists`, `delete`, `move`, `copyFile` |
 | `Directory` | Lists, makes and deletes directories |
-| `Path` | Takes a path apart and puts it together. It is only text, and asks nobody |
+| `Path` | Takes a path apart and puts it together, and asks nobody. It keeps the bytes, since a file name does not have to be valid UTF-8 |
 | `TextReader`, `TextWriter` | Lines and texts in UTF-8 |
 | `Console` | Reads what somebody types. `print` stays as it is |
 
@@ -208,11 +233,13 @@ static const int64 countLines (const String path)
 - **A `close ()` cannot throw, but writing can fail as late as there**, for example if the disk is full. Other languages lose that. So a writer has `finish ()`,
   which writes the rest and throws if it cannot. Without it, the last bytes may be missing. Not calling it
   after an exception is right, since nobody wants the half file then. Whether the compiler can find a forgotten `finish ()` is open.
-- **`Files.replaceText (path, text)` gives the old file or the new one, and never half of it.** It writes a second file next to the first one and
-  renames it. This is the form that a program should use for its own data.
+- **Names are a `Path`, and a `String` is accepted everywhere.** A name from a `Directory` that is not valid UTF-8 can be opened as any other, and `getText ()` throws `EncodingException` for it.
+- **`Files.replaceText (path, text)` gives the old file or the new one, and never half of it**, also if the computer loses power. It writes a new file with a random name in the same directory, gives it
+  the rights of the old one, waits until it is on the disk (`fsync`, and `F_FULLFSYNC` on macOS), renames it, and waits for the directory. If anything fails or stops it, the new file is deleted. For a link, the file behind it is replaced. This is
+  the form that a program should use for its own data.
 - A loop `for (const String line in reader)` is not possible, since an `Iterator` never throws. Whether there is a second interface for that is open.
-- **The first part of a `transaction` can open and read files.** It cannot write one, since that could not be taken back. `complete` can only set variables,
-  so a file is written after the block.
+- **The first part of a `transaction` can open files for reading, and read them.** Writing, connecting and whatever else cannot be taken back should be an error there. Today's rules do not find that, since a file that was opened in the block
+  is not from outside. They need to know which functions do something outside of the program, see section 11. `complete` can only set variables, so a file is written after the block.
 
 **Exceptions:** `IOException` with `getPath ()` and `getCode ()`, and below it those that programs treat in a different way: `FileNotFoundException`,
 `FileExistsException`, `AccessDeniedException`, `DiskFullException`.
@@ -227,16 +254,26 @@ static const int64 countLines (const String path)
 | `NetworkAddress`, `Dns` | Addresses, and names that become some |
 
 ```
-tasks within Duration.seconds (5)
+static const String ask (const String host, const String question)
+    throws only NetworkException
 {
-    TcpConnection connection = TcpConnection.connect (host: "example.com", port: 80)
-    connection.write (request)
-    answer = Main.readAnswer (&connection)
+    TcpConnection connection = TcpConnection.connect (host: host, port: 80)
+    connection.writeText (question)
+    return connection.readText (max: 64KB)
 }
 ```
 
-- **Each wait can be stopped**, so a server that ends does not hang at a silent client.
-- It follows step 7 of [threads.md](threads.md): a task that waits for the network costs no thread later, and programs stay the same.
+```
+tasks within Duration.seconds (5)
+{
+    const Task<String> task = start Main.ask (host, question: request)
+    answer = task.get ()
+}
+```
+
+- **Each wait for the network can be stopped**, so a server that ends does not hang at a silent client. Looking up a name cannot, since the operating system has no way to do that.
+- `close ()` of a connection never waits. `finish ()` says that nothing more comes, and waits until all is sent.
+- At first, a task that waits needs a thread. Step 7 of [threads.md](threads.md) changes that, and programs stay the same.
 - How a connection that a loop has accepted goes to a new task is open there. Until that is decided, a `MessageQueue` takes it to a worker.
 - **`NetworkException` is an `IOException`**, with `ConnectionRefusedException` and `ConnectionLostException` below it.
 
@@ -245,37 +282,55 @@ tasks within Duration.seconds (5)
 - The client and the server are written in Levain, for HTTP/1.1 at first. Parsing what strangers send is where C has most of its holes, and where contracts and
   checked indexes help most.
 - HTTP/2 and 3 are large. If a program needs them soon, a wrapper around a known library comes first.
-- It has limits for the size of headers and bodies from the start, and a program has to give the one for bodies.
+- **Limits from the start**: for the size of headers, for the number of connections, and for how long a client can take to send a request. A program has to give the one for bodies.
+- **Two readers must never understand a request in two ways.** One with both `Content-Length` and `Transfer-Encoding`, or with either of them twice, is refused. So attackers cannot hide a second request in the first one.
+- A line end in the value of a header is an error, so nobody can add headers through a text.
+- The client follows no redirect by itself. If a program asks for it, passwords and cookies never go to another host, and `https` never becomes `http`.
 
 ## 6. Encryption
 
-The module `crypto` wraps OpenSSL 3, since that has both encryption and TLS.
+The module `crypto` wraps OpenSSL, since that has both encryption and TLS. **It needs version 3.0 or later.** Many Linux systems in use, such as Ubuntu 24.04 and Debian 12, have 3.0, which has no Argon2 and no AES-GCM-SIV.
+So the methods below are those that 3.0 has. Newer ones can follow, since all results say how they were made.
 
 **It offers what a program wants, and not what the library has.** Most holes come from a right algorithm that is used in a wrong way:
 
-| A program wants | Function | What it cannot do wrong |
+| A program wants | Function | What is taken care of |
 |---|---|---|
-| Keep data secret | `Cipher.encrypt (data, key)`, `decrypt` | The nonce is chosen inside. Changed data is found, and throws `DecryptionException` |
-| Store passwords | `Password.hash (text)`, `matches` | The slow function and the salt are chosen |
-| Compare files | `Sha256.hash (bytes)` | |
-| Show who wrote something | `Signature`, `Hmac` | They are compared in a time that gives nothing away |
-| Random keys | `SecureRandom` | It is a class of its own, and never the one for games and tests |
-| A secret connection | `TlsConnection.connect (host, port)` | The certificate and the name are always checked |
+| Keep data secret | `Cipher.encrypt (data, key, belongsTo: id)`, `decrypt` | AES-256-GCM, with a key of its own for each message: HKDF makes it from the key and a long random number, so no nonce can come twice with the same key. All of that is chosen inside. Changed data is found, and throws `DecryptionException`. `belongsTo` ties the data to its place, so nobody can move it to another record |
+| The same for large files | `CipherWriter`, `CipherReader` | In numbered pieces, so that none can be left out, moved or cut off at the end |
+| Store passwords | `Password.hash (text)`, `matches`, `needsNewHash` | scrypt with a salt. The result says how it was made, so old ones still work after a change |
+| A key from a password | `SecretKey.fromPassword (text, salt)` | scrypt, and not a plain hash |
+| Several keys from one | `key.derive (purpose: "cookies")` | HKDF |
+| Compare files | `Sha256.hash (bytes)` | Its documentation says that it is not for passwords |
+| Show that a message is from somebody with the same key | `Hmac.sign`, `Hmac.verify` | `verify` takes the same time for each wrong answer |
+| Show who wrote something | `Signature.sign`, `verify` | Ed25519 |
+| A secret connection | `TlsConnection.connect (host, port)` | TLS 1.2 or 1.3. The certificate and the name are always checked |
 
+- **The first byte of all that is encrypted says how**, so a later version can use another algorithm and still read the old data.
 - **Old methods are not there**: no MD5, no SHA-1, no ECB. Who has to read old data needs another module, with a name that says so.
-- **A key is a class `SecretKey`**, which is `Closeable`. `close ()` overwrites it. It cannot be copied, printed or logged.
-- **A check cannot be turned off.** A test with a certificate of its own gives it as an argument: `trusting: testCertificate`.
+- **A key is a class `SecretKey`**, which is `Closeable`. Its bytes are never in Levain memory, but behind a handle, and `close ()` overwrites them. It cannot be copied, printed or logged. A password that was
+  typed is a `String`, which nobody overwrites. `Console.readPassword ()` gives a `SecretText` for that, with the same rules.
+- **Whom TLS trusts:** on Linux the certificates of the system, and on macOS those of its keychain, which OpenSSL does not find by itself. A test gives its own with `trusting: testCertificate`, and then only that one
+  counts. There is no way to turn the check off.
+- **Whether a certificate was revoked is not checked**, as in most programs. The documentation says so.
 - **The contracts cannot say that something is secure.** They say sizes and states. The tests use the official test values of each algorithm.
+- **Somebody who knows encryption should review this module** before others rely on it. AI and people who only read contracts are not enough here.
 
 ## 7. Time, random numbers and the program itself
 
-- **`Duration`** is a length of time, **`Instant`** a point of a clock that never goes back, and **`DateTime`** what people write, with a `TimeZone`. They are classes of
+- **`Duration`** is a length of time. **`Stopwatch`** measures one, with a clock that never goes back. **`Instant`** is a point in time in UTC, to store and to log, and **`DateTime`** is what people write, with a `TimeZone`. They are classes of
   their own, so nobody adds seconds to milliseconds.
-- **`Clock`** is an interface, and a test gives its own. So nothing has to wait in a test.
+- The rules for time zones change, and come from the computer. So a `DateTime` can differ between two computers, and its documentation says so.
+- **`Clock`** is an interface, and a test gives its own. The limits of `tasks within` use the real one.
 - **`Random (seed)`** gives the same numbers on every computer. There is no version without a seed, since a test that fails once could not be
-  repeated. `Random.fromSystem ()` takes one from the operating system, and `getSeed ()` tells it.
-- **`Program`** has the arguments, variables of the environment, and the exit code. `Process` starts other programs, with the arguments as an array and never as a
-  line for a shell.
+  repeated. `Random.fromSystem ()` takes one from the operating system, and `getSeed ()` tells it. Its algorithm has a name and never changes: another one would be another class.
+- **`SecureRandom`** is for keys, tokens and whatever nobody must guess. It comes straight from the operating system. It is in `system`, so that nobody takes `Random` for that.
+- **`Program`** has the arguments, variables of the environment, and the exit code. `Process` starts other programs:
+  - The arguments are an array, and never a line for a shell. The program is a path, or a name that is looked up in `PATH` if the caller asks for it.
+  - It gets the variables of the environment only as far as the caller says, and none of our open files. So all files and connections of the library are opened in a way that no other program inherits.
+  - `close ()` ends it, and does not wait long. `waitForEnd ()` comes before that.
+- **A program that is asked to end** with SIGINT or SIGTERM stops the tasks of `main`, as `stop ()` does. So files are closed, and each `finally` runs. This belongs into [threads.md](threads.md).
+- Arguments, variables and file names can be any bytes. They throw `EncodingException` if somebody wants a text and they are none.
 
 ## 8. Logging and JSON
 
@@ -283,12 +338,14 @@ The module `crypto` wraps OpenSSL 3, since that has both encryption and TLS.
 
 - A message is a text that the caller builds. A lambda that is only run if the level is on saves that: `LOG.debug (() => describe (order))`.
 - Each line has the time, the level, the class and the task.
-- Writing goes through a `MessageQueue` to a task of its own, so a slow disk does not stop the program. If the queue is full, lines are dropped and counted, and the
-  log says how many.
+- **A line is written at once, by the one who logs, as `print` does.** So the last lines before a crash are there, and they are the ones that matter. It follows the rules of `print`: it is no place where a task stops, and it can
+  stand in a `lock` block. This answers what [exceptions.md](exceptions.md) has left open. A slow disk makes the program slower.
+- Writing in the background is faster, but loses the last lines of a crash. It can come later for those who want it. It needs a `trySend` for the `MessageQueue`, which drops a line when that is full, and a task that `main` starts.
+- Logs are for a file or the error output. Sending them over the network is the job of another program.
 
 **JSON** has two ways:
 
-- `JsonReader` and `JsonWriter` go through a file piece by piece, and need little memory.
+- `JsonReader` and `JsonWriter` go through a file piece by piece, and need little memory. How deep the data can go is limited, since it can come from strangers.
 - `JsonValue` has all of it as a tree. This is the first case where enums that carry data would help, see [rust.md](rust.md). Until that is decided, it is an enum
   for the kind, and getters with `requires`.
 
@@ -298,10 +355,11 @@ Filling objects by themselves waits for annotations that are processed when comp
 
 The module `science`, for which this is only the outline. It gets a design of its own, with people who calculate for a living.
 
-- **`Matrix<T>` and `Vector<T>`** for `float32`, `float64` and complex numbers, and later an `NdArray<T, 3>` with any number of dimensions. The elements are one
+- **`Matrix<T>` and `Vector<T>`** for `float32` and `float64`, and later an `NdArray<T, 3>` with any number of dimensions. The elements are one
   piece of memory, row after row, as in C and NumPy.
 - **No operators**: `Matrix.multiply (a, x)` and `Matrix.multiplyElements (a, x)`. Each step has a name and a line.
-- **The sizes are in the contracts**: `requires a.getColumns () == x.getRows ()`. So the compiler finds many mistakes before a calculation of some hours starts.
+- **The sizes are in the contracts**: `requires a.getColumns () == x.getRows ()`. Where the prover can follow them, a mistake is found before the program runs. Everywhere else it is an error at that call, and not a wrong result.
+- **Complex numbers need a matrix of their own**, `ComplexMatrix`. A template with `+` only works for numbers, and a `Complex` is a class.
 - **Views of rows, columns and blocks** copy nothing. For reading they are possible today, as an object with a field that refers to the matrix. Views that change something wait for
   point 6 of the list in [rust.md](rust.md).
 - BLAS and LAPACK for the calculations, PocketFFT for Fourier transforms, and files of NumPy and HDF5 to work together with Python.
@@ -318,14 +376,17 @@ GPUs are left out for now.
 
 [unsafe.md](unsafe.md) has the rules, and the library is their first large user. Two additions are proposed here:
 
-**Two marks in place of one.** Many C functions only take numbers and return one, such as those of `Math`. If they have the same mark as `memcpy`, people stop looking at it.
+**Two marks in place of one.** Many C functions only calculate, such as those of `Math`. If they have the same mark as `memcpy`, people stop looking at it.
 
-| | For | What the compiler checks |
+| | For | What is believed |
 |---|---|---|
-| `@native ("reason")` | Only numbers, `bool`, `char` and enums go in and out | That the types are only these. That nothing else is touched is believed |
-| `@unsafe ("reason")` | All others: arrays, texts, objects, handles | As described in [unsafe.md](unsafe.md) |
+| `@native ("reason")` | Functions that only calculate | The same arguments always give the same result. It touches nothing else, never waits, never throws, and always returns |
+| `@unsafe ("reason")` | All others | What its contract says, see [unsafe.md](unsafe.md) |
 
-The list in the module file, `unsafe = [...]`, is for both, since a program has to know which foreign code is in it. `levain query unsafe` shows them apart.
+- **The types alone do not decide it.** `close (number)` and `kill (process, signal)` only take numbers too, and are as `@unsafe` as it gets. So is the clock, since it gives another result each time.
+- The compiler checks that a `@native` function only has numbers, `bool`, `char` and enums. The rest is a promise, but a much simpler one.
+- A contract can use a `@native` function, and a task can call it. This answers two of the open limits in [unsafe.md](unsafe.md) for the simple case.
+- The list in the module file, `unsafe = [...]`, is for both, since a program has to know which foreign code is in it. `levain query unsafe` shows them apart.
 
 **Separate memory for what C gets.** An array or a text for an `@unsafe` function can be copied into memory of its own, with a page right behind it that nobody can touch. Writing past the end
 stops the program at that place, and not somewhere else later. What may change is copied back.
@@ -335,19 +396,27 @@ stops the program at that place, and not somewhere else later. What may change i
 - **Release builds do it for the modules that ask for it**, since it costs a copy and some microseconds for each call: `isolated = ["images"]` in the
   module file of the program.
 - **It is no wall.** A wrong pointer can still reach everything, and so can a library that keeps one. Only a process of its own stops that, and it could come later.
-- An array is at the end of its page, so writing in front of it is only found by the sanitizers.
+- An array is at the end of its page, but it has to be aligned. So some bytes can be between both, which get a pattern that is checked after the call. Writing in front of it is checked in the same way.
+- What is `const` is on a page that nobody can write, so breaking that promise stops the program too.
+- It is for arrays of numbers and for texts. Objects and arrays of texts are not copied.
+- What can change is copied back on each way out, also after an exception. So a right function does the same with and without it.
+- This memory is outside of the contexts, and does not count for their limits.
 
 ## 11. What the language needs first
 
 | Needed | For | State |
 |---|---|---|
-| `Locked`, `MessageQueue`, time limits | logging, servers | [threads.md](threads.md), steps 2 and 3 |
+| `Locked`, `MessageQueue`, time limits | servers | [threads.md](threads.md), steps 2 and 3 |
 | `@unsafe`, `NativeHandle` | files, the network, and all wrappers | [unsafe.md](unsafe.md), steps 1 and 2 |
+| The limits of `@unsafe` that have no name yet: several tasks can call it at once, the same arguments give the same result, it does nothing outside of the program | without the first one, no task can read a file. The last one keeps writing out of a `transaction` | open in [unsafe.md](unsafe.md) |
+| `changes only` | the interfaces for reading and writing | decided, not built |
 | Constructors | `HashMap<String, int64> ()` | decided, not built |
-| A template that asks for an interface | keys of a `HashMap` | not designed |
+| A template that asks for an interface | keys of a `HashMap` and a `TreeMap` | not designed |
+| A result that is a part of `this`, or `null` | `find` | not designed |
 | `Closeable` in arrays and as `T?` | a list of connections | not designed |
 | A `T[]` in an array that changes in place | tables | not designed |
 | Results that are a part of an argument, and slices that change | views of a matrix | not designed |
+| Functions of number types that are written in Levain | `int64.parse` | not designed, small |
 
 A class that contains itself is not needed for the library, since trees can be in arrays. Programs still want it.
 
@@ -361,14 +430,14 @@ A class that contains itself is not needed for the library, since trees can be i
 
 ## Steps
 
-Each step is one pull request or a few. The steps of [threads.md](threads.md) come before all of them.
+Each step is one pull request or a few. Steps 1 to 6 of [threads.md](threads.md) come before all of them. Its step 7, tasks that cost no thread, comes together with the network.
 
-1. **What the language needs**: constructors, templates that ask for an interface, `Closeable` in arrays, and arrays in arrays. Each has a design of its own first.
-2. **Collections and texts.** They need no C. `int128` comes here too.
-3. **`@unsafe`**, with the separate memory, and with `Math` and the clock as its first users.
+1. **What the language needs**: constructors, `changes only`, templates that ask for an interface, a part or `null` as a result, `Closeable` in arrays, and arrays in arrays. Each that is not designed gets a design of its own first.
+2. **Texts, `TreeMap` and `Queue`.** They need no C. `int128` comes here too.
+3. **`@unsafe` and `@native`**, with the limits that are open and the separate memory. `Math`, the clock and `SecureRandom` are the first users, and then `HashMap`, which needs a random start.
 4. **Files**, input and output, `Program`, time and random numbers.
 5. **`Log`**, and JSON.
-6. **A demonstration**, such as a small engine for regular expressions. It shows what is missing before more is built.
+6. **A small demonstration**, such as an engine for regular expressions. It shows what is missing before more is built.
 7. **The network**, and `crypto` with TLS, then HTTP.
 8. **SQLite and compression.**
 9. **`Decimal`**, `BigInteger` and `BigDecimal`.
@@ -378,17 +447,33 @@ Steps 7 to 10 do not depend on each other, but for HTTPS. So their order can cha
 
 ## To decide
 
-1. **What needs more than the operating system is a module of its own**, and not in `system` (section 1). *Recommended.* The other way is one large
+Each has a recommendation, which is what the text above describes.
+
+**What the library is like:**
+
+1. **What needs more than the operating system is a module of its own**, and not in `system` (section 1). The other way is one large
    `system`, where everything is there at once, and everybody needs OpenSSL.
-2. **OpenSSL for encryption and TLS** (section 6). *Recommended.* libsodium is harder to use wrongly, but has no TLS, so there would be two.
-3. **No old methods in `crypto`**, and no way to turn off a check (section 6). *Recommended.*
-4. **HTTP written in Levain**, and not as a wrapper (section 5). *Recommended.* It takes longer.
-5. **A `HashMap` keeps the order in which entries were added** (section 2). *Recommended.* It costs a little memory.
-6. **`finish ()` for writers**, since `close ()` cannot throw (section 4). *Recommended.*
-7. **Two marks, `@native` and `@unsafe`** (section 10). *Recommended.*
-8. **Separate memory for what C gets**, always in tests and debug builds, and in release builds for the modules that ask for it (section 10). *Recommended.*
-9. **`Matrix.multiply` gives the same everywhere, and `Blas.multiply` is fast** (section 9). *Recommended.* The other way is only the fast one.
-10. **The demonstration comes after step 5**, and not after the whole library. *Recommended*, since it shows early what is missing.
+2. **Wrapped libraries come from the system**, with its updates, and not in an exact version (section 1). The other way is to build each of them in, and to follow every security update ourselves.
+3. **A `HashMap` keeps the order in which entries were added** (section 2). It costs a little memory.
+4. **`finish ()` for writers**, since `close ()` cannot throw, and no `close ()` waits for somebody else (section 4).
+5. **`Math` rounds exactly**, and gives the same on every computer (section 3). It is slower than the functions of the system, and how much has to be measured.
+6. **A log line is written at once** (section 8). The other way is faster, and loses the last lines before a crash.
+
+**Encryption and the network:**
+
+7. **OpenSSL 3.0 or later** for encryption and TLS, with the methods that it has (section 6). With 3.2 there would be newer ones, but many systems do not have it. libsodium is harder to use wrongly, but has no TLS, so there would be two.
+8. **No old methods, and no way to turn off a check** (section 6).
+9. **HTTP written in Levain**, and not as a wrapper (section 5). It takes longer, and a mistake is ours.
+
+**C:**
+
+10. **Two marks, `@native` and `@unsafe`** (section 10).
+11. **Separate memory for what C gets**, always in tests and debug builds, and in release builds for the modules that ask for it (section 10).
+
+**Science and the order:**
+
+12. **`Matrix.multiply` gives the same everywhere, and `Blas.multiply` is fast** (section 9). The other way is only the fast one.
+13. **A small demonstration comes after step 5**, and the real one after the library.
 
 **Decided already:** the library comes before a demonstration, input and output, the network and encryption are part of it, wrappers are fine, science is
 considered, `int128` and `uint128` have operators, and no class has any.
