@@ -176,5 +176,5 @@ After them:
 3. Configurations of a module (`design/modules.md`) in place of `@config` and `@when`, and `@asm`. All three are parsed
    but not supported
 
-`design/contexts.md` proposes `Context` and `Link`, for cyclic data and for memory that moves. Only the names are decided, with `SharedContext` in place of `Locked`. `design/rust.md` compares Levain with the main features of Rust, which are the goal, and lists
+`design/contexts.md` has `Context` and `Link`, for cyclic data and for memory that moves. Its decisions are made and listed at its end, such as that links count, and that `Context` is built before `SharedContext`, which takes the place of `Locked`. What is still open is below them. `design/rust.md` compares Levain with the main features of Rust, which are the goal, and lists
 what else is missing.
