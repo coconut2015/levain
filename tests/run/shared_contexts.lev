@@ -216,7 +216,13 @@ class Main
             start Main.addEntries (shared, 100)
             start Main.addEntries (shared, 100)
             start Main.deposit (Shared.getInstance ().account, name: "ada", count: 50)
-            Main.deposit (Shared.getInstance ().account, name: "alan", count: 50)
+            const Shared everybody = Shared.getInstance ()
+            start Main.deposit (everybody.account, name: "alan", count: 25)
+            Main.deposit (everybody.account, name: "alan", count: 25)
+            lock (Account account in everybody.account)
+            {
+                account.deposit (0)
+            }
             const Task<int64> balance = start Main.getBalance (shared)
             print (balance.get () >= 0)
         }

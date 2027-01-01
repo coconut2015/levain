@@ -5588,7 +5588,10 @@ namespace levain
                     }
                     else if (holdsContext (type))
                     {
-                        requireNewContext (child);
+                        if (isMutable || !isConstSingleton (child))
+                        {
+                            requireNewContext (child);
+                        }
                     }
                     else
                     {
@@ -5906,6 +5909,11 @@ namespace levain
             void
             handContextOver (const Node* name)
             {
+                if (isSingletonType (name->symbol->type))
+                {
+                    fail (name, "'" + name->symbol->name +
+                                    "' is a singleton, so it cannot be handed over");
+                }
                 if (name->symbol->isParameter || name->symbol->isElement)
                 {
                     fail (name, "'" + name->symbol->name +

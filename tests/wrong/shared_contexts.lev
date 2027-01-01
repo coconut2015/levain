@@ -14,6 +14,17 @@ class Account
     Link<Node>[] nodes
 }
 
+@singleton
+class Hub
+{
+    const SharedContext<Account> shared
+
+    static const Hub& getInstance ()
+    {
+        return Hub (SharedContext<Account> (Account (owner: "ada", nodes: [])))
+    }
+}
+
 class Main
 {
     static const String getOwner (const SharedContext<Account> shared)
@@ -75,6 +86,9 @@ class Main
         }
         print (shared.getContent ().owner)
         const SharedContext<Account> second = copy (shared)
+        const Hub hub = Hub.getInstance ()
+        const Hub again = hub
+        const SharedContext<Account> part = hub.shared
         const SharedContext<int64> number = SharedContext<int64> (3)
         plain.getMutableContent ().owner = ""
     }

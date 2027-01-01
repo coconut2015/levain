@@ -1816,7 +1816,7 @@ namespace levain
                 }
                 bool isReference = isReferenceInCpp (node);
                 line ((symbol->isMutable || symbol->isHandedOver || symbol->isOwner ||
-                               holdsContext (symbol->type)
+                               (holdsContext (symbol->type) && !isReference)
                            ? ""
                            : "const ") +
                       (isReference ? placeTypeOf (symbol->type) : typeOf (symbol->type)) +
