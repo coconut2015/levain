@@ -1,0 +1,53 @@
+import system:Context
+
+/// What can stand in '@context (...)', and after the content of a new one.
+class Point
+{
+    int64 x
+}
+
+class Main
+{
+    static void read (const Context<Point> point)
+    {
+        @context (point)
+        {
+            print (point.getContent ().x)
+        }
+    }
+
+    static void useText (const String text)
+    {
+        @context (text)
+        {
+            print (text)
+        }
+    }
+
+    static void useNothing ()
+    {
+        @context (nobody)
+        {
+            print (1)
+        }
+    }
+
+    static void useBoth (Context<Point> point)
+    {
+        @context (point, limit: 1MB)
+        {
+            point.getMutableContent ().x = 1
+        }
+    }
+
+    static void limits ()
+    {
+        const Context<Point> first = Context<Point> (Point (1), limit: 5)
+        const Context<Point> second = Context<Point> (Point (1), size: 1MB)
+        const Context<Point> third = Context<Point> (Point (1), limit: 0MB)
+    }
+
+    static void main ()
+    {
+    }
+}

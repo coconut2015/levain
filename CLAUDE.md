@@ -133,7 +133,8 @@ is now. This file has what they do not: the rules for changes, and where the lan
   result for new, and only reports what stays wrong in any case (`canLiveLonger`). When in doubt, it is new memory.
 - **What is in a `Context<T>` belongs to it alone**, since it can go away at any time. It is a class of `system`, but its memory and its border are the compiler's:
   `findHome` finds the context that a place is in, whose values have `INSIDE_REGION`. `Symbol::comesFrom` says which arguments and contexts something can have a part of, also
-  if it is new otherwise, which `kept` and `returned` do not. So a new way to put one value into another has to go through `requireOutlives` or `addSources`. In C++ it is an
+  if it is new otherwise, which `kept` and `returned` do not. So a new way to put one value into another has to go through `requireOutlives` or `addSources`. What is made in an `@context (shop)`
+  belongs to `shop` (`newAt`), and the block counts as memory that is taken there (`getNamedContext`), for tasks. In C++ it is an
   `lv::NamedMemory` next to the content, and the `freed/` tests stop if something of it is left at its end.
 - The parser uses `ecs` tables: the compressed ones of CookCC 1.0 make parsers from cookcc-cpp loop
   forever.

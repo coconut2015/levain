@@ -966,10 +966,12 @@ namespace levain
             namedContext (const Node* node, const std::string& content)
             {
                 const std::string inner = context (node->context + 1);
-                return "[&] { lv::NamedMemory memory (" + lineOf (node) + "); lv::Context& " +
-                       inner + " = *memory; (void)" + inner + "; lv::NamedScope scope (" + inner +
-                       "); return " + typeOf (node->type) + "{std::move (memory), " + content +
-                       ", lv::NamedEnding (" + inner + ")}; } ()";
+                return "[&] { lv::NamedMemory memory (" + lineOf (node) +
+                       (node->limit != nullptr ? ", " + getBytes (node->limit->lexeme.text) : "") +
+                       "); lv::Context& " + inner + " = *memory; (void)" + inner +
+                       "; lv::NamedScope scope (" + inner + "); return " + typeOf (node->type) +
+                       "{std::move (memory), " + content + ", lv::NamedEnding (" + inner +
+                       ")}; } ()";
             }
 
             void
@@ -2381,6 +2383,18 @@ namespace levain
             {
                 const Node* annotations = node->firstChild;
                 open ();
+                const Node* named = context != nullptr ? getNamedContext (context) : nullptr;
+                if (named != nullptr)
+                {
+                    ++m_context;
+                    const std::string number = std::to_string (m_context);
+                    line ("lv::Context& context" + number + " = " + value (named) + ".context ();");
+                    line ("lv::NamedScope scope" + number + " (context" + number + ");");
+                    emitStatements (annotations->next); // it stays when its variables end
+                    --m_context;
+                    close ();
+                    return;
+                }
                 if (context != nullptr)
                 {
                     std::string limit = "0";
@@ -3150,7 +3164,10 @@ namespace levain
                 }
                 if (name == "memoryUsed")
                 {
-                    return "lv::memoryUsed (" + context (node->context) + ")";
+                    return "lv::memoryUsed (" +
+                           (first != nullptr ? value (first) + ".context ()"
+                                             : context (node->context)) +
+                           ")";
                 }
                 if (name == "isStopped")
                 {

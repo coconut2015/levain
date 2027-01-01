@@ -10,5 +10,5 @@ context_kept_through.lev:79:35: error: this belongs to a 'Context', which can go
 context_kept_through.lev:80:29: error: this belongs to a 'Context', which can go away sooner; use 'copy' to keep it
 context_kept_through.lev:65:45: error: 'Shop.setTitle' keeps this in 'shop', to which it does not belong; use 'copy' to put it there
 context_kept_through.lev:66:65: error: 'Shop.setTitle' keeps this in 'shop', to which it does not belong; use 'copy' to put it there
-context_kept_through.lev:67:14: error: 'Shop.grow' can make memory of this context for a part of 'shop', which has its own; let it keep an argument, and give that a 'copy'
+context_kept_through.lev:67:14: error: 'Shop.grow' can make memory of this context for a part of 'shop', which has its own; call it in a block with '@context (shop)'
 context_kept_through.lev:76:32: error: 'Main.addTwice' can keep a part of a 'Context' in this, which can go away sooner; give it a 'copy'

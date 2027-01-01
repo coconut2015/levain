@@ -22,6 +22,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <limits>
+#include <list>
 #include <utility>
 
 namespace levain
@@ -221,6 +222,19 @@ namespace levain
             std::vector<std::pair<const Node*, const Symbol*>> m_returned;
             Symbol* m_function = nullptr;
             int m_context = 0;
+
+            /** An '@context (shop)', with those around it. What is made in it belongs to 'shop'. */
+            struct NamedBlock
+            {
+                const NamedBlock* outer;
+                int depth; // that of m_context in it
+                const Symbol* home;
+            };
+
+            std::list<NamedBlock> m_namedBlocks;
+            const NamedBlock* m_namedBlock = nullptr;
+            std::map<const Node*, const NamedBlock*> m_blocksOfNodes;
+            std::map<const Symbol*, const NamedBlock*> m_blocksOfVariables;
             int m_loopDepth = 0;
             int m_rounds = 0; // all loops around, also those around a 'finally'
             int m_switchDepth = 0;
@@ -462,6 +476,7 @@ namespace levain
                 Symbol* own = m_class;
                 Symbol* function = std::exchange (m_function, nullptr);
                 int context = std::exchange (m_context, 0);
+                const NamedBlock* namedBlock = std::exchange (m_namedBlock, nullptr);
                 bool inEnsures = std::exchange (m_inEnsures, false);
                 bool inOld = std::exchange (m_inOld, false);
                 bool inInvariant = std::exchange (m_inInvariant, false);
@@ -481,6 +496,7 @@ namespace levain
                 m_class = own;
                 m_function = function;
                 m_context = context;
+                m_namedBlock = namedBlock;
                 m_inEnsures = inEnsures;
                 m_inOld = inOld;
                 m_inInvariant = inInvariant;
@@ -2612,12 +2628,31 @@ namespace levain
                 {
                     return;
                 }
+                if (argument->next == nullptr && argument->kind == NodeKind::Name)
+                {
+                    const Type* type = infer (argument, nullptr);
+                    if (!isContextType (type))
+                    {
+                        fail (argument, "'@context (" + std::string (argument->lexeme.text) +
+                                            ")' needs a variable with a 'Context', and this is " +
+                                            type->name);
+                    }
+                    requireMutable (argument); // it takes memory there
+                    return;
+                }
                 if (argument->next != nullptr || argument->kind != NodeKind::Argument ||
                     argument->lexeme.text != "limit" ||
                     argument->firstChild->kind != NodeKind::Size)
                 {
-                    fail (annotation, "write the limit of a context as @context (limit: 64MB)");
+                    fail (annotation, "write the limit of a context as @context (limit: 64MB), or "
+                                      "the name of one that is there as @context (shop)");
                 }
+                requireLimit (argument);
+            }
+
+            void
+            requireLimit (const Node* argument)
+            {
                 std::string_view size = argument->firstChild->lexeme.text;
                 std::uint32_t number = 0;
                 std::from_chars_result result =
@@ -4281,6 +4316,7 @@ namespace levain
                 m_ownerBlocks.clear ();
                 m_gone.clear ();
                 m_context = 0;
+                m_namedBlock = nullptr;
                 m_loopDepth = 0;
                 m_rounds = 0;
                 m_catching = 0;
@@ -4766,6 +4802,7 @@ namespace levain
                 symbol->isMutable = isMutable;
                 symbol->depth = m_context;
                 symbol->region = isMutable ? m_context : region;
+                m_blocksOfVariables[symbol] = m_namedBlock;
                 m_blockOf[symbol] = m_blocks.back ();
                 node->symbol = symbol;
                 addToScope (symbol);
@@ -5458,7 +5495,7 @@ namespace levain
                 if (holdsPointers (type) && !isContextType (type) && !isOnlyName &&
                     !holdsReferences (type) && m_loopNames.count (node) == 0)
                 {
-                    m_named.push_back (child);
+                    m_named.push_back (Named{child, m_locals.back ()});
                 }
                 if (isExceptionType (type))
                 {
@@ -5839,7 +5876,8 @@ namespace levain
                     return;
                 }
                 const std::string message = describeLost (region, owner, name);
-                if (!message.empty () && !canLiveLonger (value))
+                const bool isOpen = region == INSIDE_REGION && m_namedBlock != nullptr;
+                if (!message.empty () && !isOpen && !canLiveLonger (value))
                 {
                     fail (value, message);
                 }
@@ -5997,7 +6035,15 @@ namespace levain
             std::vector<const Node*> m_calls; // what can keep or return its arguments
             std::vector<Stored> m_stored;
             std::vector<Result> m_results;
-            std::vector<const Node*> m_named; // the values that variables keep
+
+            /** A value that a variable keeps. */
+            struct Named
+            {
+                const Node* value;
+                const Symbol* variable;
+            };
+
+            std::vector<Named> m_named;
 
             /** Remembers where a value goes, for the calls and the arguments in it. */
             void
@@ -6246,17 +6292,18 @@ namespace levain
                     return isInside () ? INSIDE_REGION : region;
                 }
 
+                /** Something new has a part of this, which can be from somewhere else. */
                 void
-                addSources (const Origin& other)
+                addPart (const Origin& other)
                 {
                     sources.insert (other.sources.begin (), other.sources.end ());
+                    region = std::max (region, other.region);
                 }
 
                 void
                 add (const Origin& other)
                 {
-                    addSources (other);
-                    region = std::max (region, other.region);
+                    addPart (other);
                     isNew = isNew || other.isNew;
                     parameters.insert (other.parameters.begin (), other.parameters.end ());
                 }
@@ -6305,12 +6352,12 @@ namespace levain
                                          }
                                          else if (node->symbol->comesFrom.count (parameter) != 0)
                                          {
-                                             origin.addSources (originOf (value));
+                                             origin.addPart (originOf (value));
                                          }
                                      });
                     if (node->symbol->returnsNewMemory)
                     {
-                        origin.add (Origin{node->context, true, {}, {}});
+                        origin.add (newAt (node, node->context));
                     }
                     return origin;
                 }
@@ -6328,7 +6375,9 @@ namespace levain
                     const int region = regionOf (node);
                     if (region != STATIC_REGION)
                     {
-                        origin = Origin{region, true, {}, {}};
+                        // whoever replaces a virtual function can also return a part of a singleton
+                        const bool isKnown = !isCall || !node->symbol->isVirtual;
+                        origin = isKnown ? newAt (node, region) : Origin{region, true, {}, {}};
                     }
                     addSourcesOfParts (node, origin);
                 }
@@ -6337,6 +6386,53 @@ namespace levain
                     origin.add (originOf (child));
                 }
                 return origin;
+            }
+
+            /** The context that an expression finds at a depth, if it is one with a name. */
+            const Symbol*
+            getHomeAt (const Node* node, int depth) const
+            {
+                auto found = m_blocksOfNodes.find (node);
+                const NamedBlock* block = found != m_blocksOfNodes.end () ? found->second : nullptr;
+                while (block != nullptr && block->depth != depth)
+                {
+                    block = block->outer;
+                }
+                return block != nullptr ? block->home : nullptr;
+            }
+
+            /** What an expression makes in the context at a depth. */
+            Origin
+            newAt (const Node* node, int depth) const
+            {
+                const Symbol* home = getHomeAt (node, depth);
+                return home != nullptr ? Origin{STATIC_REGION, true, {}, {home}}
+                                       : Origin{depth, true, {}, {}};
+            }
+
+            /**
+             * The region of a value for a variable. In an '@context (shop)', the variables are gone
+             * before 'shop', so they can have parts of it.
+             */
+            int
+            getRegion (const Origin& origin, const Symbol* owner) const
+            {
+                auto found = m_blocksOfVariables.find (owner);
+                const NamedBlock* inner =
+                    found != m_blocksOfVariables.end () ? found->second : nullptr;
+                for (const Symbol* source : origin.sources)
+                {
+                    const NamedBlock* block = inner;
+                    while (block != nullptr && block->home != source)
+                    {
+                        block = block->outer;
+                    }
+                    if (isContextType (source->type) && block == nullptr)
+                    {
+                        return INSIDE_REGION;
+                    }
+                }
+                return origin.region;
             }
 
             /** What is in a new array, or in the result of a call of which nothing is known. */
@@ -6362,7 +6458,7 @@ namespace levain
                 const Node* child = isCall ? node->firstChild->next : node->firstChild;
                 for (; child != nullptr; child = child->next)
                 {
-                    origin.addSources (originOf (child));
+                    origin.addPart (originOf (child));
                 }
             }
 
@@ -6395,11 +6491,11 @@ namespace levain
                     auto first = m_first.find (variable);
                     if (first != m_first.end ())
                     {
-                        origin.addSources (originOf (first->second));
+                        origin.addPart (originOf (first->second));
                     }
                     if (variable->source != nullptr)
                     {
-                        origin.addSources (originOf (variable->source)); // an element
+                        origin.addPart (originOf (variable->source)); // an element
                     }
                 }
                 return m_variableOrigins.emplace (variable, origin).first->second;
@@ -6547,7 +6643,7 @@ namespace levain
                         if (parameter != keeper &&
                             (call->symbol->isVirtual || keeper->comesFrom.count (parameter) != 0))
                         {
-                            origin.addSources (originOf (value));
+                            origin.addPart (originOf (value));
                         }
                     });
                 return origin;
@@ -6603,9 +6699,9 @@ namespace levain
                 {
                     const Origin origin = originOf (stored.value);
                     const std::string message =
-                        stored.home != nullptr
-                            ? describeForeign (origin, stored.home)
-                            : describeLost (origin.getRegion (), stored.owner, stored.name);
+                        stored.home != nullptr ? describeForeign (origin, stored.home)
+                                               : describeLost (getRegion (origin, stored.owner),
+                                                               stored.owner, stored.name);
                     if (!message.empty ())
                     {
                         report (stored.value, message);
@@ -6618,11 +6714,11 @@ namespace levain
                         report (result.value, describeLostResult (result.value));
                     }
                 }
-                for (const Node* value : m_named)
+                for (const Named& named : m_named)
                 {
-                    if (originOf (value).isInside ())
+                    if (getRegion (originOf (named.value), named.variable) == INSIDE_REGION)
                     {
-                        report (value, INSIDE);
+                        report (named.value, INSIDE);
                     }
                 }
                 for (const Node* call : m_calls)
@@ -6713,7 +6809,7 @@ namespace levain
                 const bool isChanged = parameter->getsNewMemory || !parameter->kept.empty ();
                 if (isChanged && getRoot (value) == nullptr)
                 {
-                    origin.add (Origin{call->context, true, {}, {}});
+                    origin.add (newAt (call, call->context));
                 }
                 return origin;
             }
@@ -6725,7 +6821,7 @@ namespace levain
                 Origin origin;
                 if (needsCurrentContext (call, keeper))
                 {
-                    origin.add (Origin{call->context, true, {}, {}});
+                    origin.add (newAt (call, call->context));
                 }
                 forEachArgument (call,
                                  [&] (const Node* value, const Symbol* parameter)
@@ -6773,7 +6869,8 @@ namespace levain
                     return;
                 }
                 const Symbol* owner = getOwner (object);
-                if (makesMemory && sourcesOfKept (call, parameter).isInside ())
+                if (makesMemory &&
+                    getRegion (sourcesOfKept (call, parameter), owner) == INSIDE_REGION)
                 {
                     report (object,
                             "'" + function +
@@ -6795,8 +6892,8 @@ namespace levain
                     [&] (const Node* value, const Symbol* other)
                     {
                         if (parameter->kept.count (other) == 0 ||
-                            describeLost (originOfArgument (call, value, other).getRegion (), owner,
-                                          "")
+                            describeLost (getRegion (originOfArgument (call, value, other), owner),
+                                          owner, "")
                                 .empty ())
                         {
                             return;
@@ -6828,23 +6925,30 @@ namespace levain
             {
                 const std::string function = "'" + call->symbol->name + "'";
                 const std::string& name = home->symbol->name;
-                if (needsCurrentContext (call, parameter))
+                const bool makesMemory = needsCurrentContext (call, parameter);
+                if (makesMemory && isContextType (parameter->type))
                 {
-                    if (!isContextType (parameter->type))
-                    {
-                        report (object, function +
-                                            " can make memory of this context for a part of '" +
-                                            name +
-                                            "', which has its own; let it keep an argument, "
-                                            "and give that a 'copy'");
-                    }
+                    return; // the function itself has the block
+                }
+                if (makesMemory && getHomeAt (call, call->context) != home->symbol)
+                {
+                    report (object, function + " can make memory of this context for a part of '" +
+                                        name +
+                                        "', which has its own; call it in a block with "
+                                        "'@context (" +
+                                        name + ")'");
                     return;
                 }
                 forEachArgument (
                     call,
                     [&] (const Node* value, const Symbol* other)
                     {
-                        if (parameter->kept.count (other) == 0 ||
+                        // something new can have a part of an argument too
+                        const bool isKept =
+                            parameter->kept.count (other) != 0 ||
+                            (makesMemory && other != parameter &&
+                             (call->symbol->isVirtual || parameter->comesFrom.count (other) != 0));
+                        if (!isKept ||
                             describeForeign (originOfArgument (call, value, other), home).empty ())
                         {
                             return;
@@ -8540,7 +8644,14 @@ namespace levain
                     hasContext = hasContext || mark->lexeme.text == "context";
                 }
                 m_context += hasContext;
+                const NamedBlock* outer = m_namedBlock;
+                if (const Node* name = getNamedContext (node))
+                {
+                    m_namedBlocks.push_back (NamedBlock{outer, m_context, name->symbol});
+                    m_namedBlock = &m_namedBlocks.back ();
+                }
                 bool ends = checkBlock (node, annotations->next);
+                m_namedBlock = outer;
                 m_context -= hasContext;
                 addCarried (m_carried);
                 return ends;
@@ -9202,6 +9313,10 @@ namespace levain
                     return node->type;
                 }
                 node->context = m_context;
+                if (m_namedBlock != nullptr)
+                {
+                    m_blocksOfNodes[node] = m_namedBlock;
+                }
                 // what only works on a value does not take it to the place of the result
                 struct Reset
                 {
@@ -10072,6 +10187,21 @@ namespace levain
                 {
                     unsupported (node->firstChild, "a 'Context' for " + type->name);
                 }
+                Node* content = node->firstChild->next;
+                if (content != nullptr && content->next != nullptr)
+                {
+                    const Node* limit = content->next;
+                    if (limit->next != nullptr || limit->kind != NodeKind::Argument ||
+                        limit->lexeme.text != "limit" || limit->firstChild->kind != NodeKind::Size)
+                    {
+                        fail (limit, "after its content, a context only has a limit, such as "
+                                     "'limit: 64MB'");
+                    }
+                    requireLimit (limit);
+                    node->limit = limit->firstChild;
+                    content->next = nullptr; // it is no field
+                    node->lastChild = content;
+                }
                 ++m_context;
                 try
                 {
@@ -10148,7 +10278,13 @@ namespace levain
                 }
                 if (owner == "Memory" && name == "used")
                 {
-                    if (callee->next != nullptr)
+                    // 'getUsed' of a Context<T> asks for its own memory
+                    if (callee->next != nullptr && callee->next->kind == NodeKind::Name &&
+                        isContextType (m_function->owner->type))
+                    {
+                        infer (callee->next, nullptr);
+                    }
+                    else if (callee->next != nullptr)
                     {
                         fail (node, "'Memory.used' takes no arguments");
                     }

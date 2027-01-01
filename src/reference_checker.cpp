@@ -1641,6 +1641,11 @@ namespace levain
                             node, {singleton, nullptr}, ++m_position, false, m_branches, m_left});
                     }
                 }
+                if (const Node* context =
+                        node->kind == NodeKind::Annotation ? getNamedContext (node) : nullptr)
+                {
+                    change (node, {context->symbol, nullptr}); // a task can have it
+                }
                 Changes changes;
                 collectOwnChanges (node, changes);
                 for (const auto& [variable, change] : changes)

@@ -39,6 +39,15 @@ namespace levain
                 {
                     check (node->firstChild);
                 }
+                const Node* outer = m_context;
+                if (const Node* context = getNamedContext (node))
+                {
+                    m_context = context;
+                }
+                if (m_context != nullptr)
+                {
+                    checkSingletons (node);
+                }
                 if (node->kind == NodeKind::Call && node->symbol->kind == SymbolKind::Class &&
                     isContextType (node->type))
                 {
@@ -56,10 +65,34 @@ namespace levain
                     }
                     visit (child);
                 }
+                m_context = outer;
             }
 
         private:
             Program& m_program;
+            const Node* m_context = nullptr; // of the '@context (shop)' around this, or nothing
+
+            /** What a function counts of a singleton could stay in the context of the block. */
+            void
+            checkSingletons (const Node* node)
+            {
+                const Symbol* function = getCalled (node);
+                if (function == nullptr || function->isSingleton)
+                {
+                    return;
+                }
+                for (const Symbol* singleton : function->singletons)
+                {
+                    if (function->facts.counted.count (singleton) != 0)
+                    {
+                        report (node,
+                                "'" + function->name +
+                                    "' can count one more name for a part of the singleton '" +
+                                    singleton->type->name + "', which could stay in '" +
+                                    m_context->symbol->name + "'; let it keep a 'copy'");
+                    }
+                }
+            }
 
             void
             report (const Node* node, const std::string& message)

@@ -179,8 +179,22 @@ Without ``copy``, the compiler finds the mistake, also through other functions:
    example.lev:31:43: error: this does not belong to 'shop'; use 'copy' to put it there
    example.lev:32:30: error: this belongs to a 'Context', which can go away sooner; use 'copy' to keep it
 
-A function that makes memory itself, such as ``setDoctor`` above, would put it into the current context, and not into ``shop``. So such a call is an
-error for now.
+A function that makes memory itself, such as ``setDoctor`` above, would put it into the current context. ``@context (shop)`` makes ``shop`` the
+current one for a block:
+
+.. literalinclude:: ../../tests/docs/context.lev
+   :start-after: // [block]
+   :end-before: // [block end]
+   :dedent: 4
+
+- All that is made in the block belongs to ``shop``, so it goes in without ``copy``. What is from outside still needs one, and so does what goes out.
+- Its variables end before ``shop``, so they can have parts of it, such as ``const String title = shop.getContent ().title``. They are freed one by one,
+  and ``shop`` stays.
+- It needs a ``Context`` that can change. An ``@context`` without a name can be in it, for what is only needed for a short time.
+- It is also the cheap way for larger results, which are made where they stay.
+
+``Context<Shop> (Shop (...), limit: 64MB)`` sets a limit. Going over it is an error, as for ``@context``, and does not count for the contexts around it.
+``shop.getUsed ()`` tells how many bytes it has taken. Another task cannot ask for that, since it would change at the same time.
 
 The content is an object of a class that is not ``Releasable`` and has no ``virtual`` functions. A ``Context`` stays in the block where
 it was made: it cannot be copied, replaced, returned, or kept in an object, an array or a ``?`` yet.

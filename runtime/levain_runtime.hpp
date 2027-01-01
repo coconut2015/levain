@@ -526,7 +526,8 @@ namespace lv
             void* segment = nullptr;
             if (m_isSmall)
             {
-                size = std::max (size, SMALL_SIZE);
+                const std::size_t most = m_limit == 0 ? SMALL_SIZE : m_limit - m_used;
+                size = std::max (size, std::min (most, SMALL_SIZE));
                 segment = std::malloc (size);
             }
             else if (m_limit == 0)
@@ -902,13 +903,14 @@ namespace lv
     class NamedMemory
     {
     public:
-        explicit NamedMemory (Place line)
+        explicit NamedMemory (Place line, std::size_t limit = 0)
             : m_context (new (std::nothrow) Context (Context::Named ()))
         {
             if (m_context == nullptr)
             {
                 error<OutOfMemoryError> (line, "out of memory");
             }
+            m_context->setFootprintLimit (limit);
         }
 
         NamedMemory (NamedMemory&&) = default;

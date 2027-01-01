@@ -1,0 +1,11 @@
+context_block.lev:42:25: error: this belongs to a 'Context', which can go away sooner; use 'copy' to keep it
+context_block.lev:43:39: error: this belongs to a 'Context', which can go away sooner; use 'copy' to keep it
+context_block.lev:44:47: error: this does not belong to 'shop'; use 'copy' to put it there
+context_block.lev:45:48: error: this does not belong to 'shop'; use 'copy' to put it there
+context_block.lev:48:47: error: this does not belong to 'shop'; use 'copy' to put it there
+context_block.lev:49:53: error: this belongs to 'shop', and not to 'other'; use 'copy' to put it there
+context_block.lev:54:56: error: this does not belong to 'shop'; use 'copy' to put it there
+context_block.lev:46:49: error: 'Shop.growWith' keeps this in 'shop', to which it does not belong; use 'copy' to put it there
+context_block.lev:50:19: error: 'Shop.grow' can make memory of this context for a part of 'other', which has its own; call it in a block with '@context (other)'
+context_block.lev:53:22: error: 'Shop.grow' can make memory of this context for a part of 'shop', which has its own; call it in a block with '@context (shop)'
+context_block.lev:57:14: error: 'Shop.grow' can make memory of this context for a part of 'shop', which has its own; call it in a block with '@context (shop)'

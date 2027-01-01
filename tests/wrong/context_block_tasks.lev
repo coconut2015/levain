@@ -1,0 +1,62 @@
+import system:Context
+
+/// A context belongs to one task, so no other one takes memory there or asks how much it has. A text of a singleton could stay in
+/// it, and is counted wherever it goes.
+class Shop
+{
+    String title
+
+    void grow ()
+    {
+        this.title = String.concat (this.title, "!")
+    }
+
+    void takeTitle ()
+    {
+        this.title = Settings.getInstance ().title
+    }
+}
+
+@singleton
+class Settings
+{
+    const String title
+
+    static const Settings& getInstance ()
+    {
+        return Settings (String.concat ("set", "tings"))
+    }
+}
+
+class Main
+{
+    static void grow (Context<Shop> shop)
+    {
+        @context (shop)
+        {
+            shop.getMutableContent ().grow ()
+        }
+    }
+
+    static void show (const Context<Shop> shop)
+    {
+        print (shop.getUsed () > 0)
+    }
+
+    static void main ()
+    {
+        Context<Shop> shop = Context<Shop> (Shop ("a"))
+        @context (shop)
+        {
+            shop.getMutableContent ().takeTitle ()
+        }
+        tasks
+        {
+            start Main.grow (&shop)
+        }
+        tasks
+        {
+            start Main.show (shop)
+        }
+    }
+}

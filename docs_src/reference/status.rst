@@ -14,8 +14,7 @@ one.
 - A module can use others by their path or from Git, but not as a compiled library.
 - Tasks cannot share anything that changes. See :doc:`../guide/tasks`.
 - ``levain query`` does not know which tests reach a place; ``levain test --covers`` does.
-- A ``Context<T>`` stays in the block where it was made, and only its content can be changed, with ``copy``. Functions that make memory in it,
-  ``getUsed ()``, a limit, and handing it over come next.
+- A ``Context<T>`` stays in the block where it was made. Returning it, keeping it in an object, and replacing it come next.
 - Going over the limit of a context is an error like all others. It is meant to be an exception,
   so that a program can tell it apart.
 - An element of an array can only change through a variable or a field,
