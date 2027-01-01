@@ -8,7 +8,7 @@ the syntax of [syntax.md](syntax.md), and names of the library that is still to 
 In C++, a `std::vector<Customer*>` has many uses: the same customer is in a list and in a map, or objects point to each other. In Levain, each object that can change has one owner,
 since proofs and tasks need that. So it can only be in one place.
 
-**A `Context` is the one owner of many objects, and links are values that find them.**
+**A `Context` is the one owner of many objects, and links within it say how long each of them stays.**
 
 | | `@context { ... }` | `Context<Shop> shop` |
 |---|---|---|
@@ -122,11 +122,12 @@ The second line copies nothing and cannot fail. After an error in the middle of 
 ```
 
 - **`add` puts an object into the context**, and gives a link to it. A new object is made there, so nothing is copied. An existing one needs `copy`. `add` makes new memory, and therefore needs the block.
-- **`get (link)` and `getMutable (link)`** give the object itself, and need no block.
-- **A link is a small value**, as `int64` is. It can be copied, compared with `==`, be the key in a map, and be in as many places as needed. It has 16 bytes, where a pointer has 8.
-- **Objects stay where they are**, also when others are added or removed. So finding one is a look into a table, and then a pointer.
-- An object in the context can have links to others, also in a circle. Nothing counts links, so circles are no problem.
-- Objects of different classes can be in one context, and link to each other.
+- **Links count.** An object stays as long as there is a link to it, and is freed with the last one, as a text is. So there is no `remove`, and no link whose object is gone.
+- **`get (link)` and `getMutable (link)`** give the object itself, and need no block. A link alone gives nothing, so the compiler always sees which context is read or changed.
+- **A link only leads to an object of the context that it is in.**
+- It can be copied, compared with `==`, be the key in a map, and be in as many places of its context as needed. It has 8 bytes, as a pointer, since it is one.
+- Objects of different classes and sizes can be in one context, and link to each other. In front of each is a header that always looks the same: how many links there are, which context it is in, and what frees an object of this class.
+- **Objects stay where they are**, also when others come and go.
 
 A graph, such as an NFA for a regular expression:
 
@@ -144,18 +145,40 @@ static void connect (Context<Nfa> nfa, const Link<State> from, const Link<State>
 }
 ```
 
-### Removing, and wrong links
+### When an object is freed
 
-`shop.remove (ada)` frees the object and all that it has. Links to it can still exist, and **using one is an error, and never somebody else's data**:
+- **At the end of the statement that took away the last link**, when nobody uses a part of the context any more. So a function of an object can cut the last link to this same object, and still go on to its end.
+- What the object had goes with it, also the links in it. Objects that lose their last link by that are freed one after the other, and not one within the other, so a long list does not use up the stack.
+- The counters need no lock, since only one task at a time changes a context.
 
-- **Each object that is added gets a number that no other one in the program ever gets**, with 64 bits. It is in the table, and in the link, next to the place in the table. So two comparisons find both mistakes, an object that was
-  removed and a link for another context: first that the table has such a place, and then the number in it. The address of the context would not be enough, since a new one can get the address of an old one. Each thread takes such numbers in blocks, so it needs no lock for them. If there were none left, which takes centuries, `add` would end with an error, and never use one again.
-- No program can see the number. Two links are equal if place and number are. As the key in a map, a link is hashed by its place alone, which only depends on what was added to and removed from this context. A link has no order, so it cannot be sorted or be in a `TreeMap`.
-- **It is one contract**: `get`, `getMutable` and `remove` have `requires this.contains (link)`, and `add` ensures it for its result. So the prover can leave out the check where it can follow the links. All others
-  stay, also in release builds.
-- `contains (link)` is how a program asks.
+**Objects in a circle keep each other.** If two customers link to each other, they stay until the context goes, and then all goes at once. So nothing leaks for longer than that. For a graph that is built, used and dropped this is all that is needed. In a
+context that lives for months, the program cuts the circle first:
 
-There is no link that keeps its object alive. That would be a second owner, and circles would never be freed.
+```
+shop.getMutable (ada).partner = null
+```
+
+So a field can be a `Link<Customer>?`, which has no object at first or any more.
+
+**If a link is forgotten**, such as one in a second list, its object stays too. That is the price: with a `remove`, it would have been an error at the next use.
+
+### Links in variables
+
+A variable outside of the context can have a link, as `ada` above, and so can an array in a variable, for example the states that are still to visit. Both count, so they have rules:
+
+- **The context has to outlive them.** So they are declared after it, and until their block ends, nobody can replace it, hand it over, or send it to another task. Otherwise a counter would change in memory that is gone, or that another
+  task is using. Only `return shop` is fine, since they end right then and in the same task.
+- **No field of an object outside can have one**, and neither can another context, a message or a singleton. Who wants to find a customer again later keeps the name or the number, and looks it up.
+- It is the same in a `lock` block: no link gets out of it.
+- While a task has the context for changes, all others also leave their links to it alone.
+- **Tasks that only read, several at a time, cannot keep a link**, also not in a variable, since that counts. They can use one where it is, as in `shop.get (shop.getContent ().sorted[i])`, and go through an array of them. So several tasks at once cannot
+  walk through a graph with a list of what is still to visit. A single one can, if the context is lent for changes.
+
+**A link of another context is an error**, and never somebody else's data. The object is there, since the link keeps it, and its header says where it belongs. So one comparison is enough:
+
+- `get` and `getMutable` have `requires this.contains (link)`, and `add` ensures it for its result. Once it holds for a link, it always does. So the prover can often leave out the check. All others stay, also in release builds.
+- A link that goes into a context is checked too, as `to` in the example, and also in the call of a function that keeps it, such as `shop.getMutable (ada).setPartner (bob)`.
+- No program can see the address. A link has no order, so it cannot be sorted or be in a `TreeMap`. As a key of a `HashMap` it is fine, since the order of that does not depend on the hash.
 
 ### Two at a time
 
@@ -176,20 +199,20 @@ It holds only within these limits:
 
 - In a statement with `getMutable (link)`, `shop` can only be used for its content, and for objects with other links. That the links differ is proved, or checked when the program runs, also for a `get` next to a `getMutable`.
 - **The whole `shop` cannot be used there**: not as an argument, not in a lambda that is passed along, and not by a called function that reaches it through a singleton.
-- `add`, `remove`, `@context (shop)` and handing over are changes of all of it. So they cannot be in a loop over one of its arrays, or while a part of it is used.
+- `add`, `@context (shop)` and handing over are changes of all of it. So they cannot be in a loop over one of its arrays, or while a part of it is used.
 - A name for a part, such as `const Customer first = shop.get (ada)`, keeps others away from all of `shop` up to its last use, as today. Only parts without a name have the exception.
-- Going through the links of one object while another one changes is an error, since it could be the same object. There, the links are copied first. They are only numbers, so that costs little.
+- Going through the links of one object while another one changes is an error, since it could be the same object. There, the links are copied into a variable first, which also keeps their objects.
 
 ## 5. Moving it
 
 **A `Context` has one owner, and its name hands it over**, as for a `Releasable` in [syntax.md](syntax.md): with `return shop`, or to a field. The name is gone then. Nothing is copied, however large it is, and all
 links stay right. So this is a second way out of an `@context` block, next to `copy`.
 
-- It is safe because of section 2: nobody outside has a text or an array of `shop` when it goes.
+- It is safe because of section 2: nobody outside has a text or an array of `shop` when it goes. The same holds for links, see section 4.
 - For the checks, handing it over or replacing it is a change of all of it.
 - Arrays have a pointer to their context. So that one stays at its address, and only the pointer to it goes to the new owner.
 - Arrays of contexts come with arrays of what is `Releasable`, which are not designed yet, see [rust.md](rust.md).
-- **It cannot be copied at first.** The links in the copy would have the numbers of the first one, so `copy` would have to change each of them.
+- **It cannot be copied at first.** The links in the copy would still lead to the objects of the first one, so `copy` would have to change each of them.
 
 ## 6. Several tasks
 
@@ -228,6 +251,7 @@ const SharedContext<Shop> shared = SharedContext.from (shop)
 ```
 lock (Context<Shop> shop in shared)
 {
+    const Link<Customer> ada = shop.getContent ().byName.get (name)
     shop.getMutable (ada).addPoints (10)
 }
 ```
@@ -244,7 +268,7 @@ context.
 ## 7. What the prover knows
 
 - `add` ensures that what was there before is still there, with the new one. Nothing says that a link was not there before.
-- A `Context` is a plain value for it, as an array is: the content, and a table of objects by their links.
+- A `Context` is a plain value for it, as an array is: the content, and the objects by their links. When an object is freed makes no difference to it, since nothing leads there any more.
 - After `getMutable (ada)` has changed one, the others are the same as before. That holds only for links that are not equal to `ada`.
 - **An invariant of a class cannot look through a link**, since the other object can change alone. What holds for several objects is in the contracts of functions that get the context.
 - At first it only follows links in simple cases. Everything else is checked when the program runs.
@@ -252,22 +276,24 @@ context.
 ## 8. What it costs
 
 - **A context is for many objects, or for large ones.** As CookMem is set today, each takes at least 64 KB, so nobody makes one for each customer. Smaller pieces at the start are possible, and have to be measured.
-- Each use of a link is a look into the table and a comparison, where the prover cannot leave them out.
+- Each use of a link is a comparison, where the prover cannot leave it out, and then a pointer. Each copy of a link changes a counter. Each object has a header of about 24 bytes.
 - **Functions of `Shop` cannot follow its links**, since they only see the content. Such functions are `static` and get the `Context<Shop>`, as `connect` does.
-- A link to an object that was removed is found when it is used, and not when it is compiled. Rust programs that use indexes for graphs have the same, or less: a plain index can give another object without an error. The crate `slotmap` checks as a `Link` does.
+- Circles stay until somebody cuts them or the context goes. In Rust, those of `Rc` stay for as long as the program runs.
 
 ## What was left out
 
 - **A context as an argument for each map and list**, as with the allocators of C++. Each would have to keep it, and one that is forgotten puts memory into the wrong place.
 - **A pool for one class.** Customers and orders that link to each other would be in two, and each function would need both.
 - **Pointers that can be shared and changed.** Nothing could be proved about an object any more while anybody else has a pointer to it, and tasks would need a lock for each.
-- **Objects with a counter and a check at run time who is changing them**, as `Rc<RefCell<T>>` in Rust. A mistake is only found when it happens, and circles are never freed.
+- **A check at run time who is changing an object**, as `Rc<RefCell<T>>` in Rust. Such a mistake is only found when it happens. Here the context says who can change what is in it, and the compiler checks that.
+- **`remove`, and links that do not count.** This was the first proposal: a link was a place in a table and a number, and using one whose object was removed was an error. It needed 16 bytes, a look into the table for each use, and care by the program.
+- **`WeakLink`**, a second kind that does not count, for circles. It would need the same table, for something that is rarely needed.
 
 ## Steps
 
 1. **`copy` in arguments and for arrays**, and the two facts of section 3. That helps without a `Context` too.
 2. **`Context` with a content**, `@context (shop)`, handing over, and the checks for what is copied in and out. All rules in `CLAUDE.md` about contexts and broken objects are changed with it. It comes before `SharedContext`, which is made from it.
-3. **`Link`**, with `add`, `get`, `getMutable`, `remove` and `contains`.
+3. **`Link`**, with `add`, `get`, `getMutable` and `contains`, and `Link<T>?`.
 4. **`SharedContext` and messages** with a `Context` in them, in steps 2 and 3 of [threads.md](threads.md).
 5. **What the prover knows** about links.
 
@@ -281,8 +307,8 @@ Before step 2, it has to be measured how much memory a small context takes, and 
 
 1. **A context has one content**, and everything in it belongs to the context (section 1). The other way is to give a context to each container.
 2. **Decided: nothing crosses the border of a `Context` without a `copy`** (section 2), until a real program shows that it gets in the way. So some texts are copied that would stay long enough.
-3. **A wrong link is an error when it is used** (section 4), found by a number in each link, so a link has 16 bytes.
-4. **Removing one object is possible** (section 4). Without that, a link could only be wrong by its context. But a server that runs for months needs it.
+3. **Decided: links count** (section 4). An object is freed with the last link to it, and a link only leads to an object of its own context. Using one with another context is an error.
+4. **Decided: there is no `remove`, and no `WeakLink`.** Circles stay until somebody cuts them or the context goes.
 5. **`SharedContext` and messages are built from `Context`**, and `lock (Context<Shop> shop in shared)` gives the links too (section 6). The block of a writer makes its memory there.
 6. **No type for memory that several tasks use without a lock for the data** (section 6). The global context stays the only one, and programs do not see it.
 7. **No copy of a whole context at first** (section 5). A `PublishedContext` copies what it has, so it cannot have links until then.
@@ -292,7 +318,7 @@ Before step 2, it has to be measured how much memory a small context takes, and 
 
 ## Open
 
-- A field for a link that has no object yet: `Link<State>?`, or a link that is never right.
+- A function that frees all to which no link leads from the content, circles too, and only when it is called. And a list of such objects in debug builds, to find links that were forgotten.
 - Whether a `Link<Square>` can be used as a `Link<Shape>`, if `Square` inherits from `Shape`.
-- Whether a `Releasable` can be in a context. All of them would have to be released when it goes away, and the order is not clear.
+- Whether a `Releasable` can be in a context. With its last link it could be released. But when the context goes away, all of them would have to be, and the order is not clear.
 - Going through all objects of one class without a list of them.
