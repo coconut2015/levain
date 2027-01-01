@@ -1,0 +1,123 @@
+import system:Error
+import system:Task
+
+// a 'catch' gets the error of a task only if each branch of an 'if' waits for it
+class Main
+{
+    /// If 'value' is not positive, this ends with an error.
+    static const int64 positive (const int64 value)
+    {
+        check (value > 0)
+        return value
+    }
+
+    static void each (const int64 value)
+        never errors
+    {
+        tasks
+        {
+            const Task<int64> task = start Main.positive (value)
+            try
+            {
+                if (value > 5)
+                {
+                    print ("large", task.get ())
+                }
+                else if (value > 3)
+                {
+                    print (task.get ())
+                }
+                else
+                {
+                    const int64 small = task.get ()
+                    print ("small", small)
+                }
+            }
+            catch (const Error)
+            {
+                print ("caught")
+            }
+        }
+    }
+
+    static void one (const int64 value)
+        never errors
+    {
+        tasks
+        {
+            const Task<int64> task = start Main.positive (value)
+            try
+            {
+                if (value > 5)
+                {
+                    print (task.get ())
+                }
+                else if (value > 3)
+                {
+                    print (task.get ())
+                }
+            }
+            catch (const Error)
+            {
+                print ("caught")
+            }
+        }
+    }
+
+    static void late (const int64 value, const int64[] values)
+        never errors
+    {
+        tasks
+        {
+            const Task<int64> task = start Main.positive (value)
+            try
+            {
+                if (value > 5)
+                {
+                    print (task.get ())
+                }
+                else
+                {
+                    print (values[value])
+                    print (task.get ())
+                }
+            }
+            catch (const Error)
+            {
+                print ("caught")
+            }
+        }
+    }
+
+    static void condition (const int64 value, const int64[] values)
+        never errors
+    {
+        tasks
+        {
+            const Task<int64> task = start Main.positive (value)
+            try
+            {
+                if (values[value] > 5)
+                {
+                    print (task.get ())
+                }
+                else
+                {
+                    print (task.get (), "small")
+                }
+            }
+            catch (const Error)
+            {
+                print ("caught")
+            }
+        }
+    }
+
+    static void main ()
+    {
+        Main.each (1)
+        Main.one (1)
+        Main.late (1, values: [1])
+        Main.condition (1, values: [1])
+    }
+}

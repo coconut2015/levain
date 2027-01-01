@@ -4570,6 +4570,12 @@ namespace levain
                         statement = statement->firstChild->firstChild;
                         continue;
                     }
+                    if (statement->kind == NodeKind::If)
+                    {
+                        const Node* condition = statement->firstChild;
+                        return takesFirst (condition, task) ||
+                               (!canStop (condition) && isTakenInBoth (statement, task));
+                    }
                     if (statement->kind != NodeKind::Let && statement->kind != NodeKind::Assign &&
                         statement->kind != NodeKind::Return &&
                         statement->kind != NodeKind::CallStatement)
@@ -4580,15 +4586,32 @@ namespace levain
                     {
                         return true;
                     }
-                    if (statement->kind == NodeKind::Return || canThrowInside (statement) ||
-                        findAllocation (statement) != nullptr ||
-                        !findError (statement, ~0u).empty ())
+                    if (statement->kind == NodeKind::Return || canStop (statement))
                     {
                         return false;
                     }
                     statement = statement->next;
                 }
                 return false;
+            }
+
+            /** Whether an exception or an error can leave some code, also one for too little
+             * memory. */
+            bool
+            canStop (const Node* code)
+            {
+                return canThrowInside (code) || findAllocation (code) != nullptr ||
+                       !findError (code, ~0u).empty ();
+            }
+
+            bool
+            isTakenInBoth (const Node* node, const Symbol* task)
+            {
+                const Node* body = node->firstChild->next;
+                const Node* otherwise = body->next;
+                return otherwise != nullptr && isTaken (body->firstChild, task) &&
+                       isTaken (otherwise->kind == NodeKind::If ? otherwise : otherwise->firstChild,
+                                task);
             }
 
             /** Whether some code always waits for a task before it does anything else. */
