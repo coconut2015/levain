@@ -20,8 +20,8 @@ transaction (loading)
 }
 complete
 {
-    newConfig = promote (config)
-    newNames = promote (names)
+    newConfig = copy (config)
+    newNames = copy (names)
 }
 
 if (loading.isSuccessful ())
@@ -49,7 +49,7 @@ written so that little is left that could fail: here the config is in the right 
 
 | | |
 |---|---|
-| `isSuccessful ()` | All has worked, also each `promote` and each `close ()` |
+| `isSuccessful ()` | All has worked, also each `copy` and each `close ()` |
 | `getException ()` | The exception that was the reason, or `null`. Its type is `Exception?` |
 | `getError ()` | The error that was the reason, or `null`: a mistake in the program, or no memory. Its type is `Error?` |
 
@@ -115,14 +115,14 @@ knows what a function changes, so it finds that too. Who wants to change an obje
 
 Each line sets one variable from outside of the block, and nothing else. On the right is only a name from the first part:
 
-- `variable = promote (name)` for what is in the memory of the block. It is copied to where the variable is.
+- `variable = copy (name)` for what is in the memory of the block. It is copied to where the variable is.
 - `variable = name` for a number, a `bool`, a `char` or an `enum`.
 
 Calculations belong to the first part. So nothing in `complete` can fail but getting memory. The
-values are made in the order of the lines, and an error has the line of its `promote`.
+values are made in the order of the lines, and an error has the line of its `copy`.
 
 **What can be set** is a local variable of the same function. A parameter, a field, the element of a loop or of an array, and a singleton cannot. So
-`this.config = promote (config)` is a mistake, and is written after the block. The usual rules for an assignment stay: a variable with a value
+`this.config = copy (config)` is a mistake, and is written after the block. The usual rules for an assignment stay: a variable with a value
 must not be `const`, and nobody may still refer to what it has.
 
 **In an outer transaction**, the variable has to be declared in the first part of that one, as the `Transaction` of the inner one is anyway. Otherwise it would be set although the outer one can still fail.
@@ -135,12 +135,12 @@ must not be `const`, and nobody may still refer to what it has.
 
 Each variable can be set once.
 
-**A `Closeable` is handed over**, since it cannot be copied. `file = promote (opened)` is the only place where `promote` takes one:
+**A `Closeable` is handed over**, since it cannot be copied. `file = opened` does that, as everywhere:
 
 - `opened` is a variable of the first part that has to close the object, and can be handed over once.
 - `file` has no value before, so nothing has to be closed for it.
 - What the object has in the memory of the block, such as its name, is copied, for its real class. It cannot have a field with `&`, as for each
-  `promote`, since what that refers to would be gone.
+  `copy` out of the block, since what that refers to would be gone.
 - **`opened` stays the owner until all values are made.** Up to then, the copies are only memory: if anything fails, they are freed and never
   closed, and `opened` is closed as always. Then each copy gets the duty to close, which cannot fail. If a `close ()` in the block
   fails after that, the copies are closed in place of the originals. Nobody can tell the difference, since nothing refers to those any more.
@@ -237,14 +237,14 @@ or a `close ()` on the way there can have changed, as before. The prover now rel
 
 - **Changing objects from outside in the block, and undoing it.** It needs a copy of everything that could change, or something for each kind of change that
   takes it back. The earlier design did the first. Its rules were long: what can be put back, who still refers to it, and what is closed.
-- **Reserving memory in a context.** Memory is only reserved for arrays, which know how many places they need. For the rest, `promote` tries it.
+- **Reserving memory in a context.** Memory is only reserved for arrays, which know how many places they need. For the rest, `copy` tries it.
 - **A `transaction` without a `Transaction`**, which would pass the failure on. One form is enough, and with it everybody sees that the block can fail.
 - **More than setting variables in `complete`.** It would need undoing again.
 - **Setting a variable that has a `Closeable`.** The old one would have to be closed, which can fail.
 
 ## Tests
 
-- `run/`: a `Transaction` that nobody asks, a failure in the first part, in each `promote`, and in a `close ()`. Files that are closed, and one that is handed over. One transaction in another one.
+- `run/`: a `Transaction` that nobody asks, a failure in the first part, in each `copy`, and in a `close ()`. Files that are closed, and one that is handed over. One transaction in another one.
 - `wrong/`: each rule above, also with a change in a called function, by a `close ()`, and past an outer transaction. A name for an
   element that is used after a `reserve`, and handing over a file that another object still closes.
   Using a variable without asking, using `getException ()` or `getError ()` without a test, and storing one.

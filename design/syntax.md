@@ -589,7 +589,7 @@ public class File : Closeable
 - **If a class is `Closeable`, its base class has to be too**, and each interface after the `:` as well. Otherwise a
   `FileWidget` could be used as a `Widget`, which can be copied and is never closed. So a GUI has a `Widget` that
   is `Closeable`. An interface can have others after a `:`, as in `interface Clickable : Closeable`.
-- `promote` of such an object is an error, like `copy`. The same holds for each class that has one as a field.
+- `copy` of such an object is an error. The same holds for each class that has one as a field.
 - **An object is handed over to a field by its name**: `return Holder (file: file)`, or `Holder holder = Holder (file:
   file)` in the block of `file`. The name is gone then. `Holder (file: File.open (path))` is an error, since nobody
   would close the file if a later argument fails.
@@ -732,7 +732,7 @@ The body runs once. Each later call gives the same object without running it.
 several threads make the first call at once, one of them makes the object and the others wait for it.
 
 **Decided: it always uses the global context**, which exists once and as long as the program, and never that of a
-`@context` block around the call. What is stored in it later from inside a `@context` block has to be promoted, as for
+`@context` block around the call. What is stored in it later from inside a `@context` block has to be copied, as for
 any variable outside of the block.
 
 **Decided: it can change, but its memory stays** until the program ends. So `global.requests += 1` works, and the object
@@ -781,7 +781,7 @@ step 9.
   at another moment.
 - **One that can change cannot throw while it is made.** Its uses are parts of other statements, where nobody could
   catch the exception. A `const` one can: `const Settings settings = Settings.getInstance ()`.
-- `promote` puts a text or an array into the global context when a singleton keeps it, also outside of `@context`.
+- `copy` puts a text or an array into the global context when a singleton keeps it, also outside of `@context`.
 - **Making one cannot change another one.** Any use can be the first, also in the middle of an expression, where nobody
   would expect a change of something else. It can look at others. A function of its own can fill a list of others.
 - The object itself has a fixed place, so making it only allocates if the function does. One that does cannot be used
@@ -1743,7 +1743,7 @@ public class Calculator
 
 ## 11. Built-in functions
 
-**Decided:** a short list belongs to no class: `print`, `copy`, `promote`, `array`, `check`, `old` and
+**Decided:** a short list belongs to no class: `print`, `copy`, `array`, `check`, `old` and
 `visited`. The others belong to a type, such as `String.concat`, `values.append`, `values.reserve` and
 `int64.wrappingAdd`. `memory_used ()` becomes `Memory.used ()`.
 
@@ -1780,7 +1780,7 @@ import bank:transfer/Limits
 
 Proposed, and not decided:
 
-- `copy`, `promote`, `array`, `check`, `old` and `visited` stay a part of the language. They are no functions that somebody
+- `copy`, `array`, `check`, `old` and `visited` stay a part of the language. They are no functions that somebody
   could write in Levain, since they work with any type or only have a meaning for the prover.
 
 ## Can it be parsed?

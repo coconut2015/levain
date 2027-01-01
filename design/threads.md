@@ -76,7 +76,7 @@ in the block is closed, and then the memory goes. So a task can use a file that 
 
 **Each task has a context of its own**, so allocating needs no lock. When the task has ended, the context goes to the
 one who started it, and lasts until the end of the `tasks` block. That of a task without a name is released at once, so a
-server can start one for each request. So `get ()` copies nothing, and what has to stay for longer needs `promote`, as with
+server can start one for each request. So `get ()` copies nothing, and what has to stay for longer needs `copy`, as with
 `@context`.
 
 Two things are not safe from another thread, and the compiler has to reject them:
@@ -177,10 +177,10 @@ lock (Account account in shared)
   condition follows the rules of an invariant. Besides the object, it can only use what nobody changes while it waits,
   such as `amount` here. Otherwise it could become true and nobody would look.
 - **`const` makes it a reader**: `lock (const Account account in shared)`.
-- **Nothing gets out of the block** but by `promote` in the block of a writer, and by `copy` in that of a reader. The object cannot have other names outside.
-- What is in a `SharedContext` has a context of its own, which the lock protects too. The block of a writer makes its memory there, and `promote` copies in and out, as [contexts.md](contexts.md) says. It is only made when something needs memory, so a single number in one stays small.
+- **Nothing gets out of the block** but by `copy`. The object cannot have other names outside.
+- What is in a `SharedContext` has a context of its own, which the lock protects too. The block of a writer makes its memory there, and `copy` goes in and out, as [contexts.md](contexts.md) says. It is only made when something needs memory, so a single number in one stays small.
 - **A reader puts nothing there**, since several of them can be in the block at once. For it, the object is read together:
-  what it makes is in its own context, `promote` is an error, and what it keeps needs `copy`.
+  what it makes is in its own context, a `copy` to there is an error, and what it keeps needs one.
 - **The object owns all that it refers to.** A class with a field such as `const Item& item` cannot be in one, since `copy`
   copies only the reference, and the item could be gone first. The same holds for the types of messages.
 
