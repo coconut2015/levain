@@ -522,12 +522,11 @@ Filling objects by themselves waits for annotations that are processed when comp
 
 The module `science`, for which this is only the outline. It gets a design of its own, with people who calculate for a living.
 
-- **Decided: no class for a matrix yet.** Each library has its own: uBLAS of Boost has classes, and BLAS and LAPACK take an array of numbers with the sizes next to it. So there is no official
-  one that all others would have to follow. Once real programs show what they need, it can still come.
+- **Decided: what ships with Levain has no class for a matrix, but it has interfaces to BLAS and LAPACK.** Each library has its own: uBLAS of Boost has classes, and BLAS and LAPACK take an array of numbers with the sizes next to it. So there is no official
+  one that all others would have to follow. A module of somebody else can have one, on top of these interfaces.
 - **BLAS and LAPACK are wrapped as they are**, for an array in one piece with the number of rows and columns. LAPACK wants it column after column.
 - **The sizes are in the contracts**: `requires a.length == rows * columns`. Where the prover can follow them, a mistake is found before the program runs. Everywhere else it is an error at that call, and not a
   wrong result.
-- **No operators**, also if a matrix comes later. Each step has a name and a line.
 - PocketFFT for Fourier transforms, and files of NumPy and HDF5 to work together with Python.
 
 **BLAS breaks the fourth rule.** Each version of it adds in another order, often also with each number of threads, so the last digits differ. The documentation of these functions has to say so.
@@ -627,5 +626,5 @@ Each has a recommendation, which is what the text above describes.
 4. **A small demonstration comes after step 5**, and the real one after the library.
 
 **Decided already:** `system` has only what the language needs, with `Math`. `HashMap` and the like, files, the network with HTTP and what is useful are in `std`, which will change without the compiler one day. Encryption, TLS and SSH are
-modules of their own. C functions have two marks, `@native` and `@unsafe`. `std` throws only exceptions, and no errors. `close ()` completes and closes, and `release ()` closes what is still open, without completing it. Files follow the design of Java. Encryption has no old methods and no way to turn off a check. HTTP is written in Levain. There is no official matrix yet. What C gets has separate memory: always in tests and debug builds, and in release builds for the modules that ask for it. A `HashMap` promises no order. `Math` rounds exactly, and its speed is measured before it is built. If it is much slower, a fast version gets a name of its own. The library is as large as those of C and C++ and has the names of Java, with a hash map and a sorted map. The library comes before a demonstration, input and output, the network and encryption are part of it, wrappers are fine, science is
+modules of their own. C functions have two marks, `@native` and `@unsafe`. `std` throws only exceptions, and no errors. `close ()` completes and closes, and `release ()` closes what is still open, without completing it. Files follow the design of Java. Encryption has no old methods and no way to turn off a check. HTTP is written in Levain. No matrix ships with Levain, but interfaces to BLAS and LAPACK do. What C gets has separate memory: always in tests and debug builds, and in release builds for the modules that ask for it. A `HashMap` promises no order. `Math` rounds exactly, and its speed is measured before it is built. If it is much slower, a fast version gets a name of its own. The library is as large as those of C and C++ and has the names of Java, with a hash map and a sorted map. The library comes before a demonstration, input and output, the network and encryption are part of it, wrappers are fine, science is
 considered, `int128` and `uint128` have operators, and no class has any.
