@@ -1,0 +1,9 @@
+tasks_lent_contexts.lev:70:35: error: this block makes its memory in 'shop', so no task can do that at the same time; start the task outside of the block
+tasks_lent_contexts.lev:75:58: error: the task of 'Main.rename' changes 'shop' and its counters, and this could be a part of it; use 'copy'
+tasks_lent_contexts.lev:79:57: error: the task of 'Main.count' changes 'shop' and its counters, and this could be a part of it
+tasks_lent_contexts.lev:82:52: error: a task of 'Main.lend' changes 'shop' and its counters, and this could be a part of it; use 'copy'
+tasks_lent_contexts.lev:82:65: error: a task of 'Main.lend' changes 'shop' and its counters, and this could be a part of it
+tasks_lent_contexts.lev:85:31: error: this lends 'shop', and 'first' can have links of it until its block ends; put what needs them into a block of its own
+tasks_lent_contexts.lev:89:47: error: a task of 'Main.lend' changes 'shop' and its counters, and this could be a part of it
+tasks_lent_contexts.lev:89:25: error: 'Main.lend' can let a task use 'shop', in which this block makes its memory; call it outside of the block
+tasks_lent_contexts.lev:94:19: error: 'Office.rename' gets or frees memory of its object, which belongs to whoever starts the task; let it return something new

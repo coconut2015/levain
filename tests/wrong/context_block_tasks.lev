@@ -1,6 +1,6 @@
 import system:Context
 
-/// A context belongs to one task, so no other one takes memory there or asks how much it has. A text of a singleton could stay in
+/// Several tasks can read a context, so none of them asks how much memory it has. A text of a singleton could stay in
 /// it, and is counted wherever it goes.
 class Shop
 {

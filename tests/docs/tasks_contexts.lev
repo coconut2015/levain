@@ -1,0 +1,50 @@
+import system:Context
+import system:Task
+
+class Catalog
+{
+    String title
+    String[] lines
+}
+
+class Main
+{
+    // [contexts]
+    static Context<Catalog> load (const String title)
+    {
+        Context<Catalog> catalog = Context<Catalog> (Catalog (title: copy (title), lines: []))
+        Main.addLine (&catalog, title)
+        return catalog
+    }
+
+    static void addLine (Context<Catalog> catalog, const String text)
+    {
+        @context (catalog)
+        {
+            catalog.getMutableContent ().lines.append (String.concat (text, "."))
+        }
+    }
+
+    static void loadBoth ()
+    {
+        tasks
+        {
+            const Task<Context<Catalog>> loading = start Main.load ("books")
+            Context<Catalog> music = Main.load ("music")
+            Context<Catalog> books = loading.get ()
+            const Task<void> adding = start Main.addLine (&books, "one more")
+            Main.addLine (&music, "another one")
+            adding.get ()
+            print (books.getContent ().lines.length, music.getContent ().lines.length)
+        }
+    }
+    // [contexts end]
+
+    static void main ()
+    {
+        Main.loadBoth ()
+        Context<Catalog> films = Main.load ("films")
+        films.getMutableContent ().title = "more films"
+        print (films.getContent ().title)
+    }
+}

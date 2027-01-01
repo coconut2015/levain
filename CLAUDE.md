@@ -119,6 +119,8 @@ is now. This file has what they do not: the rules for changes, and where the lan
   `src/task_checker.cpp` needs `Facts::counted` and `Facts::refilled` to be complete. Whoever starts a task makes and frees its
   arguments. Only the global context can be used by several threads at once (`SharedContext`, with the
   `GeneralMemContext` of CookMem), and it is made at its first use.
+- **A task can use the memory and counters of a `Context` that it was lent for changes** (`checkContext` in `src/task_checker.cpp`), since all of these are in the context.
+  `Facts::outside` says what a function also counts or gets elsewhere. Meanwhile, nobody makes memory there and nobody has a part of it that counts there, which only callers can see (`Facts::lent`, `requireNoPart`).
 - **What a task does counts at its `start` for the prover**, since nobody can look before its end. But what it ensures is only
   true after `get ()` (`m_ensured`), since it can end with an error.
 - **The exceptions of a task come out of its `get ()`**, and not of the call at its `start`. So whoever asks what a piece of code can throw

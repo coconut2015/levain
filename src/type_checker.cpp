@@ -5863,6 +5863,10 @@ namespace levain
             requireNewContext (const Node* value)
             {
                 value = valueOf (value);
+                if (value->kind == NodeKind::Get)
+                {
+                    return; // the task has made it
+                }
                 if (value->kind != NodeKind::Call || isReferenceCall (value) ||
                     value->symbol->kind == SymbolKind::Builtin)
                 {
@@ -8969,7 +8973,7 @@ namespace levain
                     fail (node, "the result of '" + name +
                                     "' refers to something else, so it cannot be that of a task");
                 }
-                if (holdsContext (type))
+                if (holdsContext (type) && !isContextType (type))
                 {
                     requireNoException (node, type);
                 }
@@ -8979,7 +8983,7 @@ namespace levain
                                     "' returns something that has to be released, and nobody "
                                     "would do that if its task is stopped");
                 }
-                if (holdsLinks (type))
+                if (holdsLinks (type) && !isContextType (type))
                 {
                     fail (node, "'" + name +
                                     "' returns a link, which cannot leave its task; let it put "

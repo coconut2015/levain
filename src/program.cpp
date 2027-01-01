@@ -1194,6 +1194,19 @@ namespace levain
     }
 
     bool
+    isInContext (const Node* place)
+    {
+        for (; place != nullptr; place = getOuter (place))
+        {
+            if (isContextType (place->type))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool
     isLinkedPart (const Node* call)
     {
         const std::string name = call->symbol->name.substr (call->symbol->owner->name.size () + 1);

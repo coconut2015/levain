@@ -232,6 +232,13 @@ namespace levain
         std::set<const Symbol*> counted;
         /** Those for which it can get or free memory, which belongs to somebody else. */
         std::set<const Symbol*> refilled;
+        /**
+         * Those of both for which that is not only in contexts that they have. Such a context has
+         * memory and counters of its own.
+         */
+        std::set<const Symbol*> outside;
+        /** The parameters with a Context<T> in which it lets a task get or free memory. */
+        std::set<const Symbol*> lent;
         /** The parameters with a Context<T> that it can replace as a whole. */
         std::set<const Symbol*> replaced;
         bool looksAround = false; // its result depends on more than its arguments
@@ -785,6 +792,9 @@ namespace levain
      * place is in, or nothing. No context is in another one, so there is only one such call.
      */
     const Node* findContextPart (const Node* place);
+
+    /** Whether a place is a Context, or a part of one. */
+    bool isInContext (const Node* place);
 
     /** Whether such a call gives what a link leads to, and not the content. */
     bool isLinkedPart (const Node* call);

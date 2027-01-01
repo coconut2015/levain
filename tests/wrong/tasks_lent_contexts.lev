@@ -1,0 +1,97 @@
+import system:Context
+import system:Link
+
+/// While a task makes memory in a context, nobody else can do that, and nobody can count a part of it.
+class Node
+{
+    const int64 points
+}
+
+class Shop
+{
+    String title
+    Link<Node>[] nodes
+}
+
+class Office
+{
+    Context<Shop> shop
+    String name
+
+    void rename ()
+    {
+        this.shop.getMutableContent ().title = copy ("new")
+        this.name = ""
+    }
+}
+
+class Main
+{
+    static void fill (Context<Shop> shop)
+    {
+        @context (shop)
+        {
+            const Link<Node> node = shop.add (Node (1))
+            shop.getMutableContent ().nodes.append (node)
+            shop.getMutableContent ().title = String.concat ("a", "b")
+        }
+    }
+
+    static void rename (Context<Shop> shop, const String name)
+    {
+        shop.getMutableContent ().title = copy (name)
+    }
+
+    static void count (Context<Shop> shop, const Link<Node> link)
+    {
+        print (shop.contains (link))
+        shop.getMutableContent ().title = copy ("new")
+    }
+
+    static void lend (Context<Shop> shop, const String name, const Link<Node> link)
+    {
+        tasks
+        {
+            start Main.fill (&shop)
+            const String[] names = [name, name]
+            const Link<Node>[] links = [link, link]
+            print (names.length, links.length)
+        }
+    }
+
+    static void main ()
+    {
+        Context<Shop> shop = Context<Shop> (Shop (title: "", nodes: []))
+        Main.fill (&shop)
+        @context (shop)
+        {
+            tasks
+            {
+                start Main.fill (&shop)
+            }
+        }
+        tasks
+        {
+            start Main.rename (&shop, shop.getContent ().title)
+        }
+        tasks
+        {
+            start Main.count (&shop, shop.getContent ().nodes[0])
+        }
+        const Link<Node> first = shop.getContent ().nodes[0]
+        Main.lend (&shop, name: shop.getContent ().title, link: first)
+        tasks
+        {
+            start Main.fill (&shop)
+        }
+        @context (shop)
+        {
+            Main.lend (&shop, name: "", link: first)
+        }
+        Office office = Office (shop: Context<Shop> (Shop (title: "", nodes: [])), name: "")
+        tasks
+        {
+            start office.rename ()
+        }
+    }
+}
