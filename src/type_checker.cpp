@@ -8226,7 +8226,7 @@ namespace levain
             bool
             checkWait (Node* node)
             {
-                const std::string number = std::to_string (++m_limitCount);
+                const std::string number = std::to_string (m_scopes.size ()); // as for 'within'
                 // no name in a program has a '_'
                 const std::string_view length = m_program.keepName ("limit_" + number);
                 const std::string_view ready = m_program.keepName ("ready_" + number);
