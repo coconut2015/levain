@@ -136,6 +136,27 @@ class Main
         }
     }
 
+    /// 'lock' and 'when' are names everywhere else, also in a condition.
+    static void useNames (const SharedContext<Queue> shared)
+    {
+        int64 lock = 1
+        int64 when = 2
+        lock = 3
+        when = 4
+        lock += when
+        when -= 1
+        print (lock, when)
+        const int64[] limits = [0, 200]
+        const int64 total = when
+        lock (Queue queue in shared)
+            when queue.taken < limits[1] - when and when - 1 == total - 1
+        {
+            queue.count ()
+        }
+        when = limits[0]
+        print (when)
+    }
+
     static void main ()
     {
         const SharedContext<Queue> shared = SharedContext<Queue> (Queue (values: [], isFinished: false, taken: 0))
@@ -162,6 +183,8 @@ class Main
         {
             print (queue.taken)
         }
+
+        Main.useNames (turns)
 
         // a stop, an error of another task, and an object that gets broken all end the wait
         tasks

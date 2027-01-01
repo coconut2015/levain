@@ -60,8 +60,8 @@ namespace levain
             int m_angles = 0; // the '<' after templates that are still open
             bool m_lastEndsTypes = false; // whether it is the '>' of one
             bool m_isArrayType = false; // after the '[' of a type, as in 'int64[max]'
-            bool m_isAfterLock = false; // between a 'lock (...)' and its block
-            bool m_isCondition = false; // in the line of a 'when', which is a name everywhere else
+            bool m_isAfterLock = false; // in the line after a 'lock (...)'
+            bool m_isCondition = false; // whether the last word is the 'when' of one, and no name
             bool m_beforeAssembly = false;
             bool m_inAssembly = false;
             std::string_view m_last;   // the word or symbol before
@@ -112,8 +112,8 @@ namespace levain
                 if (m_brackets == 0 && !isComment)
                 {
                     std::string_view word = line.substr (first, findEnd (line, first) - first);
-                    m_isCondition = m_isAfterLock && word == "when";
-                    m_isAfterLock = m_isAfterLock ? word != "{" : word == "lock";
+                    m_isCondition = m_isAfterLock && word == "when" && startsValue (line, first + 4);
+                    m_isAfterLock = word == "lock" && line.substr (first, 6) == "lock (";
                     checkIndentation (line, first);
                 }
                 if (m_blocks == 0 && line.substr (first, 7) == "import ")
@@ -144,6 +144,20 @@ namespace levain
                     isFirst = false;
                     end = next;
                 }
+            }
+
+            /** Whether a condition can come next, and not the rest of a statement. */
+            static bool
+            startsValue (std::string_view line, std::size_t end)
+            {
+                const std::size_t next = line.find_first_not_of (' ', end);
+                if (next == std::string_view::npos)
+                {
+                    return true; // the parser says what is missing
+                }
+                const std::string_view word = line.substr (next, findEnd (line, next) - next);
+                return isLetter (word[0]) || word[0] == '"' || word[0] == '\'' || word == "(" ||
+                       word == "-" || word == "~";
             }
 
             void
@@ -437,6 +451,7 @@ namespace levain
                 {
                     m_beforeAssembly = true;
                 }
+                m_isCondition = m_isCondition && m_last.empty (); // only the first word
                 m_last = word;
                 m_lastEndsHeader = endsHeader;
                 m_lastIsUnary = isUnary;
