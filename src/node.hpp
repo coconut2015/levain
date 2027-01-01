@@ -65,6 +65,7 @@ namespace levain
     inline constexpr const char* TRANSACTION_NAME = "Transaction";
     inline constexpr const char* CONTEXT_NAME = "Context"; // memory with a name
     inline constexpr const char* MESSAGE_NAME = "Message";
+    inline constexpr const char* ATOMIC_NAME = "Atomic";
     inline constexpr const char* MESSAGE_QUEUE_NAME = "MessageQueue";
     inline constexpr const char* SHARED_CONTEXT_NAME = "SharedContext"; // the same with a lock
     inline constexpr const char* LINK_NAME = "Link";       // leads to an object in such memory

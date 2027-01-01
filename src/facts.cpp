@@ -1132,7 +1132,7 @@ namespace levain
     {
         if (code->kind == NodeKind::Get || code->kind == NodeKind::Join ||
             code->kind == NodeKind::Locked || isParallel (code) ||
-            (isQueueCall (code) &&
+            (isSharedCall (code) &&
              (code->symbol->name == "memorySend" || code->symbol->name == "memoryWait" ||
               code->symbol->name == "memoryWaitFirst")))
         {
@@ -1187,7 +1187,7 @@ namespace levain
         // exception has its name
         if (isCapacity || isSingleton || code->kind == NodeKind::Locked || catchesErrors (code) ||
             isBuiltinCall (code, "readName") || isBuiltinCall (code, "memoryUsed") ||
-            isBuiltinCall (code, "isStopped") || isLinkCall (code) || isQueueCall (code) ||
+            isBuiltinCall (code, "isStopped") || isLinkCall (code) || isSharedCall (code) ||
             (isFunctionCall (code) && code->symbol->facts.looksAround))
         {
             return true;
@@ -1629,12 +1629,12 @@ namespace levain
             {
                 reasons.insert ("for a task");
             }
-            else if (isQueueCall (node))
+            else if (isSharedCall (node))
             {
                 if (canWaitItself (node))
                 {
-                    reasons.insert (usesQueue (node) ? "for another task that uses the queue"
-                                                     : "for some time");
+                    reasons.insert (usesShared (node) ? "for another task that uses the queue"
+                                                      : "for some time");
                 }
             }
             else if (canWaitItself (node))

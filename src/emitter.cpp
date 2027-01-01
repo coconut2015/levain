@@ -933,6 +933,11 @@ namespace levain
                 {
                     line ("lv::Mailbox mailbox;");
                 }
+                if (isAtomicType (symbol->type))
+                {
+                    line ("lv::Atomic<" + typeOf (symbol->fields.front ()) + "> number{f_" +
+                          symbol->fields.front ()->name + "};");
+                }
                 if (!getInvariants (symbol).empty () &&
                     (symbol->base == nullptr || getInvariants (symbol->base).empty ()))
                 {
@@ -3475,6 +3480,17 @@ namespace levain
                 if (name == "memoryTake")
                 {
                     return "lv::Mailbox::take<" + typeOf (node->type) + "> ()";
+                }
+                if (name.compare (0, 6, "atomic") == 0)
+                {
+                    std::vector<std::string> values;
+                    for (const Node* part = first->next; part != nullptr; part = part->next)
+                    {
+                        values.push_back (value (part));
+                    }
+                    std::string function = name.substr (6);
+                    function[0] = char (std::tolower (function[0]));
+                    return value (first) + ".number." + function + " (" + join (values) + ")";
                 }
                 if (name == "memoryFinish")
                 {

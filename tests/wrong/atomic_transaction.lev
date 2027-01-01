@@ -1,0 +1,25 @@
+import system:Atomic
+
+class Main
+{
+    /// It can be read, but nobody would undo a change.
+    static void addAll (const Atomic<int64> number)
+    {
+        int64 before = 0
+        transaction (t)
+        {
+            const int64 now = number.get ()
+            number.add (1)
+        }
+        complete
+        {
+            before = now
+        }
+        print (before)
+    }
+
+    static void main ()
+    {
+        Main.addAll (Atomic<int64> (0))
+    }
+}

@@ -1,0 +1,55 @@
+import system:ArithmeticError
+
+/// A whole number or a 'bool' that several tasks can change at once, without a lock:
+///
+///     const Atomic<int64> requests = Atomic<int64> (0)
+///
+///     requests.add (1)
+///     print (requests.get ())
+///
+/// It is always 'const', although its number can change. Each function is one step, so nobody sees half of a change, and
+/// all tasks see all changes in the same order. Two steps after each other are not one: another task can come in between.
+/// Take 'compareAndSet' or a 'SharedContext' for that.
+template <T>
+public class Atomic
+{
+    const T initial
+
+    public const T get () const
+        never throws
+    {
+        return Memory.get (this)
+    }
+
+    public void set (const T value) const
+        never throws
+    {
+        Memory.set (this, value)
+    }
+
+    /// Only for numbers. If the sum does not fit into the type, it is an error, and the number stays as it was.
+    public void add (const T number) const
+        never throws
+    {
+        const T before = Memory.getAndAdd (this, number)
+        const bool sumFits = Memory.canAdd (this, before, number)
+        check (sumFits, errors: ArithmeticError)
+    }
+
+    /// The same, and gives the number from before. So each task gets another one.
+    public const T getAndAdd (const T number) const
+        never throws
+    {
+        const T before = Memory.getAndAdd (this, number)
+        const bool sumFits = Memory.canAdd (this, before, number)
+        check (sumFits, errors: ArithmeticError)
+        return before
+    }
+
+    /// Sets it only if it still has the value that is expected, and says whether it did.
+    public const bool compareAndSet (const T expected, const T value) const
+        never throws
+    {
+        return Memory.compareAndSet (this, expected, value)
+    }
+}

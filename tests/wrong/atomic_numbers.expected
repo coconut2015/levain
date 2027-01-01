@@ -1,0 +1,6 @@
+atomic_numbers.lev:12:14: error: only a number has 'add', and this is for a 'bool'
+atomic_numbers.lev:17:50: error: 'expected' and 'value' of 'system:Atomic<int64>.compareAndSet' are both int64, so name them: 'expected: ...'
+atomic_numbers.lev:19:16: error: the result of this call, of type int64, is not used
+atomic_numbers.lev:25:37: error: 'system:Atomic<int64>' is for several tasks, so it has one name and is not copied; a function can get it as an argument, and 'return' and '=' can hand it over
+atomic_numbers.lev:27:37: error: 'system:Atomic<int64>' is for several tasks, so it has one name and is not copied; a function can get it as an argument, and 'return' and '=' can hand it over
+atomic_numbers.lev:29:15: error: a 'Context' in an array, a '?', a task or another 'Context', and a reference to one is not supported yet

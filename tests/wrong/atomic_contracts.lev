@@ -1,0 +1,24 @@
+import system:Atomic
+
+class Counter
+{
+    const Atomic<int64> number
+
+    invariant this.number.get () >= 0
+}
+
+class Main
+{
+    static void addOne (const Atomic<int64> number)
+        requires number.get () == 0
+        ensures number.get () == 1
+    {
+        number.add (1)
+    }
+
+    static void main ()
+    {
+        const Counter counter = Counter (Atomic<int64> (1))
+        Main.addOne (counter.number)
+    }
+}

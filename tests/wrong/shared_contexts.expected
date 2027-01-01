@@ -9,7 +9,7 @@ shared_contexts.lev:72:29: error: there is already something named 'owner'; choo
 shared_contexts.lev:76:34: error: nobody else has this object, so there is nothing to lock; give it a name first
 shared_contexts.lev:82:23: error: 'context' cannot change, since it is 'const'
 shared_contexts.lev:87:23: error: 'system:SharedContext<Account>' has no function named 'getContent'
-shared_contexts.lev:88:47: error: 'system:SharedContext<Account>' has a 'Context', so it has one name and is not copied; a function can get it as an argument, and 'return' and '=' can hand it over
+shared_contexts.lev:88:47: error: 'system:SharedContext<Account>' is for several tasks, so it has one name and is not copied; a function can get it as an argument, and 'return' and '=' can hand it over
 shared_contexts.lev:90:27: error: 'Hub' has a 'Context', so it has one name and is not copied; a function can get it as an argument, and 'return' and '=' can hand it over
-shared_contexts.lev:91:49: error: 'system:SharedContext<Account>' has a 'Context', so it has one name and is not copied; a function can get it as an argument, and 'return' and '=' can hand it over
+shared_contexts.lev:91:49: error: 'system:SharedContext<Account>' is for several tasks, so it has one name and is not copied; a function can get it as an argument, and 'return' and '=' can hand it over
 shared_contexts.lev:92:45: error: a 'Context' for int64 is not supported yet

@@ -1527,13 +1527,21 @@ namespace levain
     }
 
     bool
-    isForTasks (const Type* type)
+    isAtomicType (const Type* type)
     {
-        return isSharedType (type) || isQueueType (type);
+        static const std::string START = std::string (SYSTEM_MODULE) + ":" + ATOMIC_NAME + "<";
+        return type != nullptr && type->is (TypeKind::Class) &&
+               type->symbol->name.compare (0, START.size (), START) == 0;
     }
 
     bool
-    isQueueCall (const Node* node)
+    isForTasks (const Type* type)
+    {
+        return isSharedType (type) || isQueueType (type) || isAtomicType (type);
+    }
+
+    bool
+    isSharedCall (const Node* node)
     {
         if (node->kind != NodeKind::Call || node->symbol == nullptr ||
             node->symbol->kind != SymbolKind::Builtin)
@@ -1542,15 +1550,16 @@ namespace levain
         }
         const std::string& name = node->symbol->name;
         return name == "memorySend" || name == "memoryWait" || name == "memoryWaitFirst" ||
-               name == "memoryTake" || name == "memoryFinish";
+               name == "memoryTake" || name == "memoryFinish" || name == "atomicGet" ||
+               name == "atomicSet" || name == "atomicGetAndAdd" || name == "atomicCompareAndSet";
     }
 
     bool
-    usesQueue (const Node* node)
+    usesShared (const Node* node)
     {
-        if (!isQueueCall (node) || node->symbol->name != "memoryWaitFirst")
+        if (!isSharedCall (node) || node->symbol->name != "memoryWaitFirst")
         {
-            return isQueueCall (node);
+            return isSharedCall (node);
         }
         const Node* first = node->firstChild->next; // the limit comes last
         return first != nullptr && isQueueType (first->type);

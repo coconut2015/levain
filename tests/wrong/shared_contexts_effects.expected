@@ -1,10 +1,10 @@
-shared_contexts_effects.lev:64:23: error: 'Main.getBalance' looks into a 'SharedContext' or a 'MessageQueue', and others can change that at any time, so no contract can use it
-shared_contexts_effects.lev:65:32: error: 'Main.getBalance' looks into a 'SharedContext' or a 'MessageQueue', and others can change that at any time, so no contract can use it
+shared_contexts_effects.lev:64:23: error: 'Main.getBalance' looks into a 'SharedContext', a 'MessageQueue' or an 'Atomic', and others can change that at any time, so no contract can use it
+shared_contexts_effects.lev:65:32: error: 'Main.getBalance' looks into a 'SharedContext', a 'MessageQueue' or an 'Atomic', and others can change that at any time, so no contract can use it
 shared_contexts_effects.lev:73:21: error: 'Main.take' can change what other tasks share, so give its result a name on its own line first
 shared_contexts_effects.lev:73:42: error: 'Main.take' can change what other tasks share, so give its result a name on its own line first
 shared_contexts_effects.lev:73:9: error: more than one call here prints or changes something; give each its own line
 shared_contexts_effects.lev:74:18: error: 'Main.take' can change what other tasks share, so give its result a name on its own line first
-shared_contexts_effects.lev:79:28: error: 'Main.getBalance' looks into a 'SharedContext' or a 'MessageQueue', and others can change that at any time, so no contract can use it
+shared_contexts_effects.lev:79:28: error: 'Main.getBalance' looks into a 'SharedContext', a 'MessageQueue' or an 'Atomic', and others can change that at any time, so no contract can use it
 shared_contexts_effects.lev:83:21: error: 'Journal.getInstance' can change what other tasks share, so give its result a name on its own line first
-shared_contexts_effects.lev:90:28: error: 'Main.takeAll' looks into a 'SharedContext' or a 'MessageQueue', and others can change that at any time, so no contract can use it
-shared_contexts_effects.lev:95:28: error: 'Main.getBalance' looks into a 'SharedContext' or a 'MessageQueue', and others can change that at any time, so no contract can use it
+shared_contexts_effects.lev:90:28: error: 'Main.takeAll' looks into a 'SharedContext', a 'MessageQueue' or an 'Atomic', and others can change that at any time, so no contract can use it
+shared_contexts_effects.lev:95:28: error: 'Main.getBalance' looks into a 'SharedContext', a 'MessageQueue' or an 'Atomic', and others can change that at any time, so no contract can use it

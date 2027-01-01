@@ -3440,7 +3440,7 @@ namespace levain
                     // what links lead to is not in the content, which is all that is known here
                     return makeUnknown ("linked", node->type);
                 }
-                if (isQueueCall (node))
+                if (isSharedCall (node))
                 {
                     // what is found for them is not needed, but their checks and changes are
                     for (const Node* part = first; part != nullptr && name == "memoryWaitFirst";
@@ -3450,7 +3450,11 @@ namespace levain
                     }
                     // others can do something there at any time
                     return node->type->is (TypeKind::Nothing) ? "true"
-                                                              : makeUnknown ("queue", node->type);
+                                                              : makeUnknown ("shared", node->type);
+                }
+                if (name == "atomicCanAdd")
+                {
+                    return makeUnknown ("canAdd", node->type); // nobody knows the number before
                 }
                 if (name == "memoryClean")
                 {

@@ -53,23 +53,61 @@ namespace levain
             void
             check ()
             {
-                for (const char* name : {"print",          "copy",          "old",
-                                         "visited",        "array",         "append",
-                                         "contains",       "appendAll",     "insert",
-                                         "removeLast",     "removeAt",      "removeSwap",
-                                         "removeRange",    "truncate",      "clear",
-                                         "resize",         "fill",          "swap",
-                                         "reverse",        "reserve",       "shrinkToFit",
-                                         "indexOf",        "setMaxLength",  "slice",
-                                         "concat",         "memoryUsed",    "wrappingAdd",
-                                         "wrappingSub",    "wrappingMul",   "saturatingAdd",
-                                         "saturatingSub",  "saturatingMul", "multiplyAdd",
-                                         "convert",        "fromNumber",    "check",
-                                         "characterAt",    "writeTrace",    "readName",
-                                         "isStopped",      "memoryAdd",     "memoryClean",
-                                         "memoryContains", "memoryGet",     "memoryGetMutable",
-                                         "memorySend",     "memoryWait",    "memoryWaitFirst",
-                                         "memoryTake",     "memoryFinish"})
+                for (const char* name : {"print",
+                                         "copy",
+                                         "old",
+                                         "visited",
+                                         "array",
+                                         "append",
+                                         "contains",
+                                         "appendAll",
+                                         "insert",
+                                         "removeLast",
+                                         "removeAt",
+                                         "removeSwap",
+                                         "removeRange",
+                                         "truncate",
+                                         "clear",
+                                         "resize",
+                                         "fill",
+                                         "swap",
+                                         "reverse",
+                                         "reserve",
+                                         "shrinkToFit",
+                                         "indexOf",
+                                         "setMaxLength",
+                                         "slice",
+                                         "concat",
+                                         "memoryUsed",
+                                         "wrappingAdd",
+                                         "wrappingSub",
+                                         "wrappingMul",
+                                         "saturatingAdd",
+                                         "saturatingSub",
+                                         "saturatingMul",
+                                         "multiplyAdd",
+                                         "convert",
+                                         "fromNumber",
+                                         "check",
+                                         "characterAt",
+                                         "writeTrace",
+                                         "readName",
+                                         "isStopped",
+                                         "memoryAdd",
+                                         "memoryClean",
+                                         "memoryContains",
+                                         "memoryGet",
+                                         "memoryGetMutable",
+                                         "memorySend",
+                                         "memoryWait",
+                                         "memoryWaitFirst",
+                                         "memoryTake",
+                                         "memoryFinish",
+                                         "atomicGet",
+                                         "atomicSet",
+                                         "atomicCanAdd",
+                                         "atomicGetAndAdd",
+                                         "atomicCompareAndSet"})
                 {
                     m_builtins[name] = m_program.addSymbol (SymbolKind::Builtin, name, nullptr);
                 }
@@ -2086,6 +2124,12 @@ namespace levain
                     {
                         return inner; // a context needs no other one around it
                     }
+                }
+                if (found->name == std::string (SYSTEM_MODULE) + ":" + ATOMIC_NAME &&
+                    !types.front ()->is (TypeKind::Int) && types.front () != m_bool)
+                {
+                    fail (node, "an 'Atomic' is for a whole number or a 'bool', and not for " +
+                                    types.front ()->name + "; a 'SharedContext' can have the rest");
                 }
                 if (found->name == std::string (SYSTEM_MODULE) + ":" + MESSAGE_QUEUE_NAME)
                 {
@@ -6161,7 +6205,7 @@ namespace levain
             requireNewContext (const Node* value)
             {
                 value = valueOf (value);
-                if (value->kind == NodeKind::Get || isQueueCall (value))
+                if (value->kind == NodeKind::Get || isSharedCall (value))
                 {
                     return; // a task has made it
                 }
@@ -6175,9 +6219,10 @@ namespace levain
             [[noreturn]] void
             failSecondName (const Node* value, const Type* type)
             {
-                const std::string what = isContextType (type) || !holdsContext (type)
-                                             ? "a 'Context'"
-                                             : "'" + type->name + "' has a 'Context', so it";
+                const std::string what =
+                    isContextType (type) || !holdsContext (type) ? "a 'Context'"
+                    : isForTasks (type) ? "'" + type->name + "' is for several tasks, so it"
+                                        : "'" + type->name + "' has a 'Context', so it";
                 fail (value, what + " has one name and is not copied; a function can get it as an "
                                     "argument, and 'return' and '=' can hand it over");
             }
@@ -12261,6 +12306,11 @@ namespace levain
                     return inferQueueCall (node, name);
                 }
                 if (owner == "Memory" && m_function->owner != nullptr &&
+                    isAtomicType (m_function->owner->type))
+                {
+                    return inferAtomicCall (node, name);
+                }
+                if (owner == "Memory" && m_function->owner != nullptr &&
                     isContextType (m_function->owner->type))
                 {
                     return inferMemoryCall (node, name);
@@ -12331,6 +12381,22 @@ namespace levain
                     infer (queue->next, nullptr);
                 }
                 return name == "Finish" ? m_nothing : m_bool;
+            }
+
+            /** What the functions of Atomic<T> are made of. */
+            const Type*
+            inferAtomicCall (Node* node, std::string name)
+            {
+                name[0] = char (std::toupper (name[0]));
+                setCallee (node, m_builtins.at ("atomic" + name));
+                for (Node* part = node->firstChild->next; part != nullptr; part = part->next)
+                {
+                    infer (part, nullptr);
+                }
+                return name == "Set" ? m_nothing
+                       : name == "CanAdd" || name == "CompareAndSet"
+                           ? m_bool
+                           : m_function->owner->fields.front ()->type;
             }
 
             /** The class Message<T> for what a queue hands over, or nothing if it is a context. */
@@ -12511,6 +12577,11 @@ namespace levain
                 setCallee (node, function, object);
                 object->isMarked = function->parameters[0]->isMutable;
                 const bool isSend = isQueueType (type) && name == "send";
+                if (isAtomicType (type) && type->symbol->fields.front ()->type == m_bool &&
+                    (name == "add" || name == "getAndAdd"))
+                {
+                    fail (callee, "only a number has '" + name + "', and this is for a 'bool'");
+                }
                 if (isSend)
                 {
                     wrapMessage (node, function);

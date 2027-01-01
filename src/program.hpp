@@ -202,14 +202,17 @@ namespace levain
     /** Whether this is a MessageQueue<T>. */
     bool isQueueType (const Type* type);
 
+    /** Whether this is an Atomic<T>. */
+    bool isAtomicType (const Type* type);
+
     /** Whether several tasks can change an object at once, although it is 'const'. */
     bool isForTasks (const Type* type);
 
-    /** Whether this is what the functions of a MessageQueue<T> are made of. */
-    bool isQueueCall (const Node* node);
+    /** Whether this is what the functions of a MessageQueue<T> or an Atomic<T> are made of. */
+    bool isSharedCall (const Node* node);
 
-    /** Whether such a call is for a queue, and not only a 'wait' for some time. */
-    bool usesQueue (const Node* node);
+    /** Whether such a call looks into one of them, and is not only a 'wait' for some time. */
+    bool usesShared (const Node* node);
 
     /** The name of a context that a 'send' of a MessageQueue<T> hands over, or nothing. */
     const Node* getSent (const Node* call);

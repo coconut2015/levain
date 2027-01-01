@@ -15,4 +15,4 @@ message_queues.lev:62:20: error: the elements are Job, and not String
 message_queues.lev:66:31: error: nobody else has this queue, so nothing can come; give it a name first
 message_queues.lev:70:24: error: there is already something named 'jobs'; choose another name
 message_queues.lev:81:20: error: this belongs to a 'Context', which can go away sooner; use 'copy' to keep it
-message_queues.lev:88:40: error: 'system:MessageQueue<Job>' has a 'Context', so it has one name and is not copied; a function can get it as an argument, and 'return' and '=' can hand it over
+message_queues.lev:88:40: error: 'system:MessageQueue<Job>' is for several tasks, so it has one name and is not copied; a function can get it as an argument, and 'return' and '=' can hand it over

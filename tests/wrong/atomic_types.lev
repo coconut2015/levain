@@ -1,0 +1,24 @@
+import system:Atomic
+
+class Main
+{
+    static void first (const Atomic<String> text)
+    {
+        print (text.get ())
+    }
+
+    static void second (const Atomic<float64> number)
+    {
+        print (number.get ())
+    }
+
+    static void third (const Atomic<int64?> number)
+    {
+        print (number.get () == null)
+    }
+
+    static void main ()
+    {
+        print (1)
+    }
+}

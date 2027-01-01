@@ -1,0 +1,57 @@
+import system:Atomic
+import system:SharedContext
+
+@shared
+class Statistics
+{
+    const Atomic<int64> requests
+    const Atomic<uint8> small
+}
+
+class Account
+{
+    int64 balance
+}
+
+class Main
+{
+    static void pay (const SharedContext<Account> shared, const Statistics statistics)
+    {
+        lock (Account account in shared)
+        {
+            account.balance += 1
+            statistics.requests.add (1)
+        }
+    }
+
+    static const int64 look (const Statistics statistics)
+    {
+        int64 seen = 0
+        transaction (t)
+        {
+            const int64 now = statistics.requests.get ()
+        }
+        complete
+        {
+            seen = now
+        }
+        return seen
+    }
+
+    static void main ()
+    {
+        const Statistics statistics = Statistics (requests: Atomic<int64> (0), small: Atomic<uint8> (3))
+        const SharedContext<Account> shared = SharedContext<Account> (Account (0))
+        tasks
+        {
+            for (int64 i = 0; i < 50; ++i)
+            {
+                start Main.pay (shared, statistics)
+            }
+        }
+        const int64 seen = Main.look (statistics)
+        print (seen)
+        const uint8 before = statistics.small.getAndAdd (4)
+        print (before, statistics.small.get ())
+    }
+}

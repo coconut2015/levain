@@ -366,7 +366,7 @@ namespace levain
                 }
             }
         }
-        if (isQueueCall (code))
+        if (isSharedCall (code))
         {
             addContained (code->type, sources);
         }
