@@ -8133,8 +8133,34 @@ namespace levain
                     return node->type;
                 }
                 node->context = m_context;
+                // what only works on a value does not take it to the place of the result
+                struct Reset
+                {
+                    bool& hasTarget;
+                    bool before;
+
+                    ~Reset ()
+                    {
+                        hasTarget = before;
+                    }
+                } reset{m_hasTarget, m_hasTarget};
+                m_hasTarget = m_hasTarget && handsOn (node);
                 node->type = inferKind (node, hint);
                 return node->type;
+            }
+
+            /** Whether a 'copy' in an expression goes where the value of the expression goes. */
+            static bool
+            handsOn (const Node* node)
+            {
+                if (node->kind != NodeKind::Call)
+                {
+                    return node->kind == NodeKind::Conditional || node->kind == NodeKind::Array;
+                }
+                const Node* callee = node->firstChild;
+                return callee->kind == NodeKind::TypeName ||
+                       (callee->kind == NodeKind::Name &&
+                        (callee->lexeme.text == "copy" || callee->lexeme.text == "array"));
             }
 
             const Type*
@@ -9367,18 +9393,7 @@ namespace levain
                         checkArgumentName (child, name, parameter, parameters);
                     }
                     Node* value = valueOf (child);
-                    // what a function gets does not go to the place of its result
-                    bool hasTarget = std::exchange (m_hasTarget, m_hasTarget && !isFunction);
-                    try
-                    {
-                        expect (value, parameter->type);
-                    }
-                    catch (const Mistake&)
-                    {
-                        m_hasTarget = hasTarget;
-                        throw;
-                    }
-                    m_hasTarget = hasTarget;
+                    expect (value, parameter->type);
                     if (isCloseable (value->type) && !isFunction && !parameter->isReference)
                     {
                         requireNoMark (value, name);
@@ -9659,6 +9674,7 @@ namespace levain
                 if (name == "copy")
                 {
                     Node* argument = requireOneArgument (node);
+                    const bool hasTarget = std::exchange (m_hasTarget, false);
                     const Type* type = infer (argument, hint);
                     requireNoException (node, type);
                     bool isObject =
@@ -9696,7 +9712,7 @@ namespace levain
                                         "' is closed by its owner, and each copy would close the "
                                         "same thing");
                     }
-                    if (m_hasTarget)
+                    if (hasTarget)
                     {
                         // to where the value goes, and not into the current context
                         node->context = m_target == nullptr          ? 0
