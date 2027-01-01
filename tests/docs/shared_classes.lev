@@ -1,0 +1,49 @@
+import system:SharedContext
+
+class Counts
+{
+    int64 requests
+    int64 errors
+}
+
+// [shared]
+@shared
+class Statistics
+{
+    const String name
+    const SharedContext<Counts> counts
+
+    void countRequest (const bool isFine) const
+    {
+        lock (Counts counts in this.counts)
+        {
+            counts.requests = int64.saturatingAdd (counts.requests, 1)
+            counts.errors = int64.saturatingAdd (counts.errors, isFine ? 0 : 1)
+        }
+    }
+}
+// [shared end]
+
+class Main
+{
+    static void serve (const Statistics statistics, const int64 number)
+    {
+        statistics.countRequest (number % 2 == 0)
+    }
+
+    static void main ()
+    {
+        const Statistics statistics = Statistics (name: "shop", counts: SharedContext<Counts> (Counts (requests: 0, errors: 0)))
+        tasks
+        {
+            for (int64 i = 0; i < 10; ++i)
+            {
+                start Main.serve (statistics, i)
+            }
+        }
+        lock (const Counts counts in statistics.counts)
+        {
+            print (statistics.name, counts.requests, counts.errors)
+        }
+    }
+}

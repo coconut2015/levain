@@ -1,3 +1,5 @@
+Steps
+    cannot be '@shared', since 'n' can change
 Steps.hasNext
     changes nothing
     is known in its module to be: return this.n > 0

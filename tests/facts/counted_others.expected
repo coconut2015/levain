@@ -1,3 +1,13 @@
+Name
+    can be '@shared'
+Registry
+    cannot be '@shared', since 'last' can change
+Shape
+    can be '@shared'
+Square
+    can be '@shared'
+Door
+    cannot be '@shared', since 'closed' can change
 Registry.getInstance
     changes nothing
     result refers to nothing else

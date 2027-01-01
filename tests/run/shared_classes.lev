@@ -1,0 +1,128 @@
+import system:SharedContext
+
+/// Several tasks can use these at once, and the compiler keeps it that way.
+class Account
+{
+    int64 balance
+}
+
+class Plain
+{
+    const String name
+    const int64[] limits
+    const Account first
+}
+
+@shared
+class Statistics
+{
+    const String title
+    const int64[] limits
+    const Plain? plain
+    const SharedContext<Account> total
+    const Settings& settings
+}
+
+@singleton
+class Settings
+{
+    const int64 amount
+
+    virtual const int64 getTwice () const
+        never throws
+    {
+        return int64.saturatingAdd (this.amount, this.amount)
+    }
+
+    static const Settings& getInstance ()
+    {
+        return Settings (3)
+    }
+}
+
+@shared
+interface Step
+{
+    const int64 getAmount () const
+        never throws
+}
+
+@shared
+class Bonus : Step
+{
+    const int64 rate
+
+    const int64 getAmount () const
+    {
+        return this.rate
+    }
+}
+
+@shared
+class Rule
+{
+    const int64 limit
+
+    virtual const int64 getLimit () const
+        never throws
+    {
+        return this.limit
+    }
+}
+
+@shared
+class Strict : Rule
+{
+    const Rule inner
+    const Step step
+
+    override const int64 getLimit () const
+    {
+        return int64.saturatingAdd (this.inner.getLimit (), this.step.getAmount ())
+    }
+}
+
+template <T>
+@shared
+class Box
+{
+    const T value
+}
+
+class Main
+{
+    static void add (const SharedContext<Account> shared, const int64 amount)
+    {
+        lock (Account account in shared)
+        {
+            account.balance = int64.saturatingAdd (account.balance, amount)
+        }
+    }
+
+    static void work (const Statistics statistics, const int64 count)
+    {
+        for (int64 i = 0; i < count; ++i)
+        {
+            Main.add (statistics.total, statistics.settings.amount)
+        }
+    }
+
+    static void main ()
+    {
+        const Settings settings = Settings.getInstance ()
+        const Statistics statistics = Statistics (title: "t", limits: [1, 2], plain: null, total: SharedContext<Account> (Account (0)), settings: settings)
+        tasks
+        {
+            start Main.work (statistics, 100)
+            start Main.work (statistics, 100)
+        }
+        lock (const Account account in statistics.total)
+        {
+            print (account.balance, statistics.title)
+        }
+        const Strict strict = Strict (limit: 1, inner: Rule (4), step: Bonus (5))
+        print (strict.getLimit ())
+        const Box<Plain> box = Box<Plain> (Plain (name: "p", limits: [3], first: Account (7)))
+        print (box.value.first.balance)
+    }
+}

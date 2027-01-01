@@ -863,13 +863,13 @@ namespace levain
         {
             for (const Node* mark = prefix->firstChild; mark != nullptr; mark = mark->next)
             {
-                if (mark->kind == NodeKind::Annotation)
+                if (mark->kind == NodeKind::Annotation && mark->lexeme.text != "shared")
                 {
                     fail (mark->lexeme,
                           mark->lexeme.text == "implements"
                               ? "an interface has the functions of others with a ':', "
                                 "as in 'interface Clickable : Releasable'"
-                              : "an interface has no annotations");
+                              : "an interface has no annotations but '@shared'");
                 }
             }
             if (others != nullptr)

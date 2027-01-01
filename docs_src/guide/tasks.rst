@@ -166,6 +166,23 @@ A :doc:`singleton <memory>` with a ``SharedContext`` is the way to something tha
        all.countRequest ()
    }
 
+A class that several tasks can use
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``@shared`` in front of a class promises that several tasks can use the same object at once. The compiler checks it:
+
+.. literalinclude:: ../../tests/docs/shared_classes.lev
+   :start-after: // [shared]
+   :end-before: // [shared end]
+
+- **Each field is** ``const``. So it is a value that nobody can ever change, or something like a ``SharedContext``, which has a lock.
+- A field that refers to somebody else's object is an error, but for a singleton that cannot change. So is something ``Releasable``.
+- **It is only a limit, as** ``never throws`` **is, and adds no lock.** ``levain facts`` shows for each class whether it could have it. With ``@shared``, a change that breaks this
+  is found in the class itself.
+- A class that others inherit from, and an interface, need it before an object of theirs can be in such a class. Then all that inherit from it or implement it need it too, since an
+  object could break the promise otherwise.
+- In a template, it is checked for the types that are used.
+
 ``get ()``
 ----------
 

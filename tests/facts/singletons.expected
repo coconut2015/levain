@@ -1,3 +1,5 @@
+Counter
+    cannot be '@shared', since 'count' can change
 Counter.getInstance
     changes nothing
     result refers to nothing else

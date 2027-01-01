@@ -1,0 +1,15 @@
+/// '@shared' has no arguments, and only stands before a class or an interface.
+@shared (3)
+class Wrong
+{
+    const int64 value
+}
+
+class Main
+{
+    @shared
+    static void main ()
+    {
+        print (1)
+    }
+}

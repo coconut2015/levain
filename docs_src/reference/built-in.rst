@@ -57,5 +57,7 @@ Annotations
      - A function, a block or a loop that must not allocate memory
    * - ``@singleton``
      - A class with one object in the whole program, which ``getInstance`` gives to everybody
+   * - ``@shared``
+     - A class or an interface whose objects :doc:`several tasks </guide/tasks>` can use at once
    * - ``@unproven ("reason")``
      - A block. It only documents the reason for now.

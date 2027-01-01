@@ -149,6 +149,7 @@ is now. This file has what they do not: the rules for changes, and where the lan
   (`holdsContext`), and each field is a context of its own (`symbolOf`). For what a function hands out, nobody knows in which one it is
   (`findInside`, `requireKnownHome`). Whatever can replace one is in `Facts::replaced`, since a text of the old one must not be used then.
 - **`SharedContext.from (shop)` is a new object that takes a `Context` as its field** (`inferShared`), as each object with one in a field. So all rules for handing one over hold, and nothing else knows it.
+- **`@shared` only limits a class** (`requireShared`, and `getUnshared` in `src/program.cpp` for the reason). Nothing else relies on it yet. A new type with a lock of its own has to be known there.
 - **A `Link<T>` is a counted pointer of one context** (`TypeKind::Link`), and behaves as a text nearly everywhere. But its counter is always in its context, so a `copy` of one only counts, and checks
   that it is for the same context (`copiesLinks` in the prover, `copyTo` in the runtime). Outside of the block of its context, only a variable
   for nothing but links has one (`canHaveLinks`, `describeInside`), if it is declared after the context. `Symbol::comesFrom` says of which contexts, and until its block ends, nobody replaces or hands these over (`requireNoLinks` in
