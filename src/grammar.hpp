@@ -241,8 +241,8 @@ namespace levain
         [[cookcc::lex ("complete", token = COMPLETE, state = "INITIAL,NESTED")]]
         // these two are names everywhere else: 'tasks' without a block after it, and 'start' without a call
         [[cookcc::lex (R"("tasks"/[ \t\r]*{comment}?(\n[ \t\r]*{comment}?)*\n[ \t\r]*"{")", token = TASKS)]]
-        // and so is 'lock', unless ' in ' follows in the same parentheses, and not in a text
-        [[cookcc::lex (R"("lock"/[ ]*"("([^"'()/]|"/"[^"'()/]|{comment})*[ \t\r\n]"in"[ \t\r\n])", token = LOCK)]]
+        // and so is 'lock', unless ' in ' follows in the same parentheses, and not in a text or a comment
+        [[cookcc::lex (R"("lock"/[ ]*"("([^"'()/]|"/"[^"'()/]|{comment}\n)*([ \t\r\n]"in"|{comment}\n"in")[ \t\r\n])", token = LOCK)]]
         [[cookcc::lex (R"("start"/[ ]+("and"|"or")[^a-zA-Z0-9])", token = NAME)]]
         [[cookcc::lex (R"("start"/[ ]+[a-zA-Z])", token = START)]]
         [[cookcc::lex ("catch", token = CATCH, state = "INITIAL,NESTED")]]

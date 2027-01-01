@@ -394,6 +394,7 @@ namespace levain
                     isNew = isNew || (maker->allocates && !function->allocates) ||
                             (maker->prints && !function->prints) ||
                             (maker->changesSingletons && !function->changesSingletons);
+                    isNew = addLocksOf (function, maker) || isNew;
                     function->changesSingletons =
                         function->changesSingletons || maker->changesSingletons;
                     function->allocates = function->allocates || maker->allocates;

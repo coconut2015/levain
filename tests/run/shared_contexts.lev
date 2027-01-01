@@ -68,6 +68,14 @@ class Door
     }
 }
 
+class Gate
+{
+    void lock (const int64 key, const int64 count) const
+    {
+        print (key, count)
+    }
+}
+
 class Bank
 {
     const SharedContext<Account> first
@@ -238,5 +246,9 @@ class Main
         print (door.lock ( // a comment in here
                    key: "c",
                    letter: '.'))
+        const Gate gate = Gate ()
+        gate.lock ( // a comment in here
+            key: 1,
+            count: 2)
     }
 }

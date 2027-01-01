@@ -1,0 +1,1 @@
+shared_contexts_released.lev:64:42: error: 'Printer.getInstance' can change what is in a 'SharedContext', and a 'transaction' only reads what is outside, since nobody would undo it after a failure
