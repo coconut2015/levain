@@ -1,10 +1,19 @@
-Levain
-======
+Levain Programming Language
+===========================
 
-Levain is a programming language for code that AI writes, where people review
-the decisions that matter. A person states what must be true, the AI writes the
-code, and the compiler proves as much as it can and checks the rest while the
-program runs.
+Levain is a programming language for code that AI writes. Its initial goal is to
+compete with Rust, C and C++ for system programming.
+
+#. **The spec says what the code has to do.** A person writes it, or AI derives
+   it from another spec. Much of it becomes contracts in the code, such as the
+   ``ensures`` below.
+#. **AI writes the code**, and much of that needs no help from people.
+#. **The compiler checks the code against its contracts.** It proves as much as
+   it can, and the program checks the rest while it runs.
+#. **People review what matters most**: the contracts, the key decisions and the
+   important algorithms, and not every line.
+
+This function has such contracts:
 
 .. literalinclude:: ../tests/docs/first.lev
    :start-after: // [largest]
