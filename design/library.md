@@ -619,14 +619,10 @@ Steps 7 to 10 do not depend on each other. So their order can change with what i
 
 Each has a recommendation, which is what the text above describes.
 
-**Encryption and the network:**
-
-1. **OpenSSL 3.0 or later** for encryption and TLS, with the methods that it has (section 6). With 3.2 there would be newer ones, but many systems do not have it. libsodium is harder to use wrongly, but has no TLS, so there would be two.
-
 **The order:**
 
-2. **A small demonstration comes after step 5**, and the real one after the library.
+1. **A small demonstration comes after step 5**, and the real one after the library.
 
 **Decided already:** `system` has only what the language needs, with `Math`. `HashMap` and the like, files, the network with HTTP and what is useful are in `std`, which will change without the compiler one day. Encryption, TLS and SSH are
-modules of their own. C functions have two marks, `@native` and `@unsafe`. `std` throws only exceptions, and no errors. `close ()` completes and closes, and `release ()` closes what is still open, without completing it. Files follow the design of Java. Encryption has no old methods and no way to turn off a check. Wrapped libraries come from the system, with its updates, and not in an exact version. HTTP is written in Levain. A log line is written at once, and in the background if a program asks for it. No matrix ships with Levain, but there is a module `blas` and a module `lapack`. What C gets has separate memory: always in tests and debug builds, and in release builds for the modules that ask for it. A `HashMap` promises no order. `Math` rounds exactly, and its speed is measured before it is built. If it is much slower, a fast version gets a name of its own. The library is as large as those of C and C++ and has the names of Java, with a hash map and a sorted map. The library comes before a demonstration, input and output, the network and encryption are part of it, wrappers are fine, science is
+modules of their own. C functions have two marks, `@native` and `@unsafe`. `std` throws only exceptions, and no errors. `close ()` completes and closes, and `release ()` closes what is still open, without completing it. Files follow the design of Java. Encryption has no old methods and no way to turn off a check. Wrapped libraries come from the system, with its updates, and not in an exact version. OpenSSL has to be 3.0 or later. HTTP is written in Levain. A log line is written at once, and in the background if a program asks for it. No matrix ships with Levain, but there is a module `blas` and a module `lapack`. What C gets has separate memory: always in tests and debug builds, and in release builds for the modules that ask for it. A `HashMap` promises no order. `Math` rounds exactly, and its speed is measured before it is built. If it is much slower, a fast version gets a name of its own. The library is as large as those of C and C++ and has the names of Java, with a hash map and a sorted map. The library comes before a demonstration, input and output, the network and encryption are part of it, wrappers are fine, science is
 considered, `int128` and `uint128` have operators, and no class has any.
