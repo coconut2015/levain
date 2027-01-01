@@ -606,25 +606,24 @@ Each has a recommendation, which is what the text above describes.
 1. **`std` has no rights of its own**, so it can leave the compiler at any time (section 1). Then a wrong index in an `ArrayDeque` is a `ContractError`, and not an `IndexError` as for an array, since only `system` can name the kind of an error.
 2. **Wrapped libraries come from the system**, with its updates, and not in an exact version (section 1). The other way is to build each of them in, and to follow every security update ourselves.
 3. **`finish ()` for writers**, since `close ()` cannot throw, and no `close ()` waits for somebody else (section 4).
-4. **`Math` rounds exactly**, and gives the same on every computer (section 3). It is slower than the functions of the system, and how much has to be measured.
-5. **Files are named by a `Path`**, and not by a `String` (section 4). It is a little more to write, and the only way to open each file that exists.
-6. **A log line is written at once** (section 8). The other way is faster, and loses the last lines before a crash.
+4. **Files are named by a `Path`**, and not by a `String` (section 4). It is a little more to write, and the only way to open each file that exists.
+5. **A log line is written at once** (section 8). The other way is faster, and loses the last lines before a crash.
 
 **Encryption and the network:**
 
-7. **OpenSSL 3.0 or later** for encryption and TLS, with the methods that it has (section 6). With 3.2 there would be newer ones, but many systems do not have it. libsodium is harder to use wrongly, but has no TLS, so there would be two.
-8. **No old methods, and no way to turn off a check** (section 6).
-9. **HTTP written in Levain**, and not as a wrapper (section 5). It takes longer, and a mistake is ours.
+6. **OpenSSL 3.0 or later** for encryption and TLS, with the methods that it has (section 6). With 3.2 there would be newer ones, but many systems do not have it. libsodium is harder to use wrongly, but has no TLS, so there would be two.
+7. **No old methods, and no way to turn off a check** (section 6).
+8. **HTTP written in Levain**, and not as a wrapper (section 5). It takes longer, and a mistake is ours.
 
 **C:**
 
-10. **Separate memory for what C gets**, always in tests and debug builds, and in release builds for the modules that ask for it (section 10).
+9. **Separate memory for what C gets**, always in tests and debug builds, and in release builds for the modules that ask for it (section 10).
 
 **Science and the order:**
 
-11. **`Matrix.multiply` gives the same everywhere, and `Blas.multiply` is fast** (section 9). The other way is only the fast one.
-12. **A small demonstration comes after step 5**, and the real one after the library.
+10. **`Matrix.multiply` gives the same everywhere, and `Blas.multiply` is fast** (section 9). The other way is only the fast one.
+11. **A small demonstration comes after step 5**, and the real one after the library.
 
 **Decided already:** `system` has only what the language needs, with `Math`. `HashMap` and the like, files, the network with HTTP and what is useful are in `std`, which will change without the compiler one day. Encryption, TLS and SSH are
-modules of their own. C functions have two marks, `@native` and `@unsafe`. A `HashMap` promises no order. The library is as large as those of C and C++ and has the names of Java, with a hash map and a sorted map. The library comes before a demonstration, input and output, the network and encryption are part of it, wrappers are fine, science is
+modules of their own. C functions have two marks, `@native` and `@unsafe`. A `HashMap` promises no order. `Math` rounds exactly, and its speed is measured before it is built. If it is much slower, a fast version gets a name of its own. The library is as large as those of C and C++ and has the names of Java, with a hash map and a sorted map. The library comes before a demonstration, input and output, the network and encryption are part of it, wrappers are fine, science is
 considered, `int128` and `uint128` have operators, and no class has any.
