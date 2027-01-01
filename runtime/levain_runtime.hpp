@@ -3867,6 +3867,13 @@ namespace lv
             }
         }
 
+        /** Whether its tasks had to stop. */
+        bool
+        isAsked () const
+        {
+            return m_isAsked;
+        }
+
         /** Something leaves the block before its end, so nobody wants the results any more. */
         void
         leave ()
@@ -4337,7 +4344,9 @@ namespace lv
         }
         tasks.wait (); // so an error comes before any exception, whatever was faster
         const auto end = parts.begin () + count;
-        if (std::none_of (parts.begin (), end, [] (const auto* part) { return part->hasError (); }))
+        // nobody gets the results of tasks that had to stop, and 'finish' lets the stop go on
+        if (!tasks.isAsked () &&
+            std::none_of (parts.begin (), end, [] (const auto* part) { return part->hasError (); }))
         {
             try
             {
