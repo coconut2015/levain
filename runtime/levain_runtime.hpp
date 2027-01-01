@@ -3702,10 +3702,20 @@ namespace lv
             };
             if (!m_isAsked)
             {
-                m_waiter.waitUntil ([&] { return haveEnded () || m_waiter.findTarget ().isFound; });
-                if (!haveEnded ())
+                // what has ended this wait counts, also if the last task ends a moment later
+                Waiter::Target target;
+                m_waiter.waitUntil (
+                    [&]
+                    {
+                        if (haveEnded ())
+                        {
+                            return true;
+                        }
+                        target = m_waiter.findTarget ();
+                        return target.isFound;
+                    });
+                if (target.isFound)
                 {
-                    const Waiter::Target target = m_waiter.findTarget ();
                     m_isTimedOut = target.block == this && m_failed.load () == 0;
                     ask ();
                 }

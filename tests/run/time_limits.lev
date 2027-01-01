@@ -47,14 +47,19 @@ class Main
         }
     }
 
-    static const int64 calculate ()
+    static void pause (const MessageQueue<int64> numbers, const Duration time)
     {
-        int64 sum = 0
-        for (int64 i = 0; i < 60000000; ++i)
+        try
         {
-            sum = (sum * 31 + i) % 1000003
+            tasks within time
+            {
+                Main.wait (numbers)
+            }
         }
-        return sum
+        catch (const TimeoutException exception)
+        {
+            print ("go on")
+        }
     }
 
     // the first time that is over counts, also if nobody looks before both are
@@ -68,8 +73,15 @@ class Main
                 {
                     tasks within inner
                     {
-                        const int64 sum = Main.calculate ()
-                        print (sum >= 0)
+                        try
+                        {
+                            print ("pause")
+                        }
+                        finally
+                        {
+                            // the limits around this do not count here, so both are over after it
+                            Main.pause (numbers, Duration.milliseconds (1100))
+                        }
                         Main.wait (numbers)
                     }
                 }
@@ -239,8 +251,8 @@ class Main
         const MessageQueue<int64> numbers = MessageQueue<int64> (max: 2)
         Main.testNested (numbers, outer: Duration.seconds (1), inner: Duration.milliseconds (20))
         Main.testNested (numbers, outer: Duration.milliseconds (20), inner: Duration.seconds (20))
-        Main.testBothOver (numbers, outer: Duration.milliseconds (50), inner: Duration.milliseconds (1))
-        Main.testBothOver (numbers, outer: Duration.milliseconds (1), inner: Duration.milliseconds (50))
+        Main.testBothOver (numbers, outer: Duration.seconds (1), inner: Duration.milliseconds (1))
+        Main.testBothOver (numbers, outer: Duration.milliseconds (1), inner: Duration.milliseconds (2))
         Main.testFailed (numbers)
         Main.testFinally (numbers)
         Main.testNothing (numbers)

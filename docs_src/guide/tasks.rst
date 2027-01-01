@@ -311,7 +311,7 @@ A ``Duration`` is made with ``Duration.seconds (5)``, ``milliseconds``, ``minute
 - **The time is only looked at where something waits**, as for ``stop ()``. So a block can take longer than its limit if it calculates, or if a
   ``finally`` or a ``release ()`` waits. A block that never waits after its time is over ends normally, since its result is there.
 - **The limit holds for the block itself too**, and not only for its tasks. So it can have no task at all, and be around a single ``receive ()``.
-- **The block cannot change anything from outside**, but for what tasks share, since it can stop halfway. A result leaves it with ``return``.
+- **The block cannot change anything from outside**, but for singletons and what tasks share, since it can stop halfway. A result leaves it with ``return``.
 - **An error of a task comes out instead** of the ``TimeoutException``, since it says more.
 - **In a block within another one, the first limit counts.** If it is the outer one, no ``catch`` between the two blocks gets anything.
 

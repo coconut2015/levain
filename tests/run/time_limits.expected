@@ -1,9 +1,11 @@
 inner
 outer
 outer
-true
+pause
+go on
 inner
-true
+pause
+go on
 outer
 this does not hold: check (number > 3)
     left:  1
