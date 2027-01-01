@@ -1150,7 +1150,7 @@ namespace levain
             static bool
             canThrow (const Node* node)
             {
-                const Symbol* called = getCalled (node);
+                const Symbol* called = getThrowing (node);
                 return node->kind == NodeKind::Throw ||
                        (called != nullptr && !called->exceptions.empty ());
             }
@@ -1234,7 +1234,7 @@ namespace levain
                         add (exception);
                     }
                 }
-                if (const Symbol* called = getCalled (code))
+                if (const Symbol* called = getThrowing (code))
                 {
                     for (const auto& [exception, way] : called->exceptions)
                     {
@@ -1564,10 +1564,21 @@ namespace levain
             std::map<const Symbol*, std::vector<std::string>> m_ensured;
             bool m_isStarting = false; // in the call of a task
 
+            /** The parameters of a task before it starts, and when it has ended in any way. */
+            struct Values
+            {
+                Environment before;
+                Environment after;
+            };
+
+            std::map<const Symbol*, Values> m_given; // for each task with a name
+            Values m_lastGiven;                      // to the task that was started last
+
             void
             start (const Node* node, const Symbol* task)
             {
                 m_ensured[task].clear ();
+                m_given.erase (task);
                 std::string result = evaluateOrGiveUp (node);
                 const Type* type = node->type->element;
                 if (result.empty ())
@@ -1578,6 +1589,7 @@ namespace levain
                 else
                 {
                     m_ensured[task] = std::move (m_laterFacts);
+                    m_given[task] = m_lastGiven;
                 }
                 m_laterFacts.clear ();
                 m_state.values[task] =
@@ -1615,11 +1627,51 @@ namespace levain
             std::string
             evaluateGet (const Node* node)
             {
+                if (!m_isQuiet && m_function != nullptr && canThrow (node))
+                {
+                    followGet (node);
+                }
                 for (const std::string& fact : m_ensured[node->symbol])
                 {
                     addFact (fact);
                 }
                 return m_state.values.at (node->symbol);
+            }
+
+            /**
+             * Follows the exceptions of a task. What it was given to change is unknown since its
+             * start, and only a normal end says more.
+             */
+            void
+            followGet (const Node* node)
+            {
+                const Symbol* function = getThrowing (node);
+                const State state = m_state;
+                std::vector<Thrown> thrown;
+                for (const auto& [exception, way] : function->exceptions)
+                {
+                    thrown.push_back (exception);
+                }
+                try
+                {
+                    followExceptions (node, thrown,
+                                      [&] (const std::vector<Thrown>& exceptions)
+                                      {
+                                          auto given = m_given.find (node->symbol);
+                                          if (given != m_given.end ())
+                                          {
+                                              const Values& values = given->second;
+                                              assumePromises (function, values.before, values.after,
+                                                              exceptions);
+                                              assumeKept (function, values.after);
+                                          }
+                                      });
+                }
+                catch (const Opaque&)
+                {
+                    // whoever asks sees that these exceptions were not followed
+                }
+                m_state = state;
             }
 
             /** Moves the facts from a position on to those that a task ensures. */
@@ -3050,6 +3102,10 @@ namespace levain
                 }
                 bindReplaced (function, inside);
                 forgetSingletons (function, function->facts.changes);
+                if (isStarting)
+                {
+                    m_lastGiven = Values{before, inside};
+                }
                 if (!m_isQuiet && !m_isBound)
                 {
                     const std::size_t count = m_state.facts.size ();

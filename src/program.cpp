@@ -969,6 +969,16 @@ namespace levain
         return isFunction ? node->symbol : nullptr;
     }
 
+    const Symbol*
+    getThrowing (const Node* node)
+    {
+        if (node->kind == NodeKind::Get)
+        {
+            return node->symbol->node->lastChild->firstChild->symbol;
+        }
+        return node->isStarted ? nullptr : getCalled (node);
+    }
+
     const Node*
     valueOf (const Node* argument)
     {

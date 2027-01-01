@@ -4822,6 +4822,7 @@ namespace levain
                 m_carried = getCarried (ends);
                 m_present = present;
                 m_scopes.pop_back ();
+                block->alwaysLeaves = ends;
                 return ends;
             }
 
@@ -7200,6 +7201,7 @@ namespace levain
                     child = child->next;
                 }
                 lend (call);
+                call->isStarted = true;
                 node->type = m_program.getTask (type);
                 node->context = m_context;
             }

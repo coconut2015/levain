@@ -1,0 +1,2 @@
+tasks_throw_parts.lev:27:26: error: 'first.get ()' can throw, so give its result a name on its own line first
+tasks_throw_parts.lev:28:39: error: 'second.get ()' can throw, so give its result a name on its own line first

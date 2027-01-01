@@ -2489,7 +2489,7 @@ namespace lv
             {
                 pthread_join (m_thread, nullptr);
                 m_isRunning = false;
-                if (m_error == nullptr)
+                if (!hasError ())
                 {
                     reportErrors (Report::Print); // others took their place, and were caught
                 }
@@ -2512,7 +2512,7 @@ namespace lv
         bool
         hasError () const
         {
-            return m_error != nullptr;
+            return m_error != nullptr && !m_isException;
         }
 
         /** Tests want to know if the compiler has let a second 'get ()' through. */
@@ -2569,7 +2569,7 @@ namespace lv
             m_errors.clear ();
         }
 
-        /** Lets an error of the task go on here. Only one who waits for it gets it. */
+        /** Lets an error or an exception of the task go on here. Only one gets it. */
         void
         passError ()
         {
@@ -2577,7 +2577,11 @@ namespace lv
             {
                 return;
             }
-            reportErrors (getReport ()); // the task did not know whether somebody catches it here
+            if (!m_isException)
+            {
+                // the task did not know whether somebody catches it here
+                reportErrors (getReport ());
+            }
             hasMemory = false; // there is no result
             std::rethrow_exception (std::exchange (m_error, nullptr));
         }
@@ -2589,7 +2593,8 @@ namespace lv
         pthread_t m_thread = {};
         bool m_isRunning = false; // or nobody has waited for it yet
         std::atomic<bool> m_hasEnded{false};
-        std::exception_ptr m_error;
+        std::exception_ptr m_error;  // or its exception
+        bool m_isException = false;  // which only 'get ()' hands on
         Errors m_errors;             // all to write, if nobody catches 'm_error'
         Errors m_place = Errors (1); // for 'm_error', when there is no memory left
         bool m_isTaken = false; // whether its 'get ()' has come by
@@ -2605,7 +2610,7 @@ namespace lv
             {
                 task.run ();
             }
-            catch (...)
+            catch (const Unwind&)
             {
                 task.m_error = std::current_exception ();
                 if (std::find (task.m_errors.rbegin (), task.m_errors.rend (), task.m_error) ==
@@ -2614,6 +2619,11 @@ namespace lv
                     task.m_place.front () = task.m_error;
                     task.m_errors.splice (task.m_errors.end (), task.m_place);
                 }
+            }
+            catch (...)
+            {
+                task.m_error = std::current_exception ();
+                task.m_isException = true;
             }
             task.m_hasEnded.store (true, std::memory_order_release);
             return nullptr;

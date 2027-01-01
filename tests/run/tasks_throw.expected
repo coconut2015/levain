@@ -1,0 +1,54 @@
+6
+a negative number -3
+too large
+set 3
+4
+more than five 7
+8
+caught -1275
+dropped too large
+1 2
+2
+other kind -2
+2
+3
+2
+1
+0
+started inside -1
+more than ten
+true 4
+closed
+closed
+-4
+in catch
+5
+3 -3
+5 -4
+loop 0
+loop 2
+more than ten
+set
+more than five 7
+more than seven
+more than five 9
+2 1
+through
+more than ten
+first 6
+after
+caught before -9
+only this
+again
+more than ten
+10
+error this does not hold: check (root != 0)
+    left:  0
+    right: 0
+large
+nested 10
+nested -4
+4
+400 0
+tasks_throw.lev: 'main' threw 'NegativeException': a negative number
+exit code 1

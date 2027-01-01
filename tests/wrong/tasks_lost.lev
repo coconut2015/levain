@@ -1,0 +1,283 @@
+import system:Closeable
+import system:Error
+import system:Exception
+import system:Task
+
+// nobody would hear of an exception if a way through the block has no 'get ()'
+class SmallException : Exception
+{
+}
+
+class File : Closeable
+{
+    bool isOpen
+
+    void close ()
+    {
+        this.isOpen = false
+    }
+
+    const bool isClosed () const
+    {
+        return not this.isOpen
+    }
+}
+
+class Main
+{
+    static const int64 fail (const int64 value)
+    {
+        if (value > 0)
+        {
+            throw SmallException ("small")
+        }
+        return value
+    }
+
+    static void failAlone (const int64 value)
+    {
+        const int64 same = Main.fail (value)
+        print (same)
+    }
+
+    static void withoutGet ()
+    {
+        tasks
+        {
+            const Task<int64> task = start Main.fail (1)
+        }
+    }
+
+    static void inOneBranch (const int64 value)
+    {
+        tasks
+        {
+            const Task<int64> task = start Main.fail (value)
+            if (value > 5)
+            {
+                const int64 same = task.get ()
+                print (same)
+            }
+        }
+    }
+
+    static const int64 returned (const int64 value)
+    {
+        tasks
+        {
+            const Task<int64> task = start Main.fail (value)
+            if (value > 5)
+            {
+                return 1
+            }
+            const int64 result = task.get ()
+            return result
+        }
+    }
+
+    static void inLoop ()
+    {
+        tasks
+        {
+            for (int64 i = 0; i < 5; i++)
+            {
+                const Task<int64> task = start Main.fail (i)
+                if (i == 2)
+                {
+                    continue
+                }
+                if (i == 3)
+                {
+                    break
+                }
+                const int64 same = task.get ()
+                print (same)
+            }
+        }
+    }
+
+    static void otherFirst (const int64 value)
+    {
+        tasks
+        {
+            const Task<int64> task = start Main.fail (value)
+            try
+            {
+                Main.failAlone (value)
+                const int64 same = task.get ()
+                print (same)
+            }
+            catch (const SmallException)
+            {
+                print ("caught")
+            }
+        }
+    }
+
+    static void error (const int64 value)
+    {
+        tasks
+        {
+            const Task<int64> task = start Main.fail (value)
+            try
+            {
+                print (10 / value)
+                const int64 same = task.get ()
+                print (same)
+            }
+            catch (const SmallException)
+            {
+                print ("caught")
+            }
+            catch (const Error)
+            {
+                print ("error")
+            }
+        }
+    }
+
+    /// The 'catch' goes on in the block, and the exception of the task is lost.
+    static void inTry (const int64 value)
+    {
+        tasks
+        {
+            try
+            {
+                const Task<int64> task = start Main.fail (value)
+                Main.failAlone (value)
+                const int64 same = task.get ()
+                print (same)
+            }
+            catch (const SmallException)
+            {
+                print ("caught")
+            }
+            print ("goes on")
+        }
+    }
+
+    static void inTryWithErrors (const int64 value)
+    {
+        tasks
+        {
+            try
+            {
+                const Task<int64> task = start Main.fail (value)
+                print (10 / value)
+                const int64 same = task.get ()
+                print (same)
+            }
+            catch (const Error)
+            {
+                print ("caught")
+            }
+        }
+    }
+
+    /// Before 'close ()' the block waits for the task, which drops its exception.
+    static void beforeClosing (const int64 value)
+    {
+        tasks
+        {
+            const Task<int64> task = start Main.fail (value)
+            const File file = File (isOpen: true)
+            print (file.isOpen)
+        }
+    }
+
+    /// This 'catch' does not always throw.
+    static void returnsInCatch (const int64 value)
+    {
+        tasks
+        {
+            try
+            {
+                const Task<int64> task = start Main.fail (value)
+                Main.failAlone (value)
+                const int64 same = task.get ()
+                print (same)
+            }
+            catch (const SmallException exception)
+            {
+                if (value > 3)
+                {
+                    return
+                }
+                throw exception
+            }
+        }
+    }
+
+    /// The outer 'catch' goes on with what the inner one throws.
+    static void thrownToOther (const int64 value)
+    {
+        tasks
+        {
+            try
+            {
+                try
+                {
+                    const Task<int64> task = start Main.fail (value)
+                    Main.failAlone (value)
+                    const int64 same = task.get ()
+                    print (same)
+                }
+                catch (const SmallException exception)
+                {
+                    throw exception
+                }
+            }
+            catch (const SmallException)
+            {
+                print ("goes on")
+            }
+        }
+    }
+
+    /// This 'continue' leaves the 'catch', though its 'switch' is inside.
+    static void continuesInCatch (const int64 value)
+    {
+        tasks
+        {
+            for (int64 i = 0; i < 5; i++)
+            {
+                try
+                {
+                    const Task<int64> task = start Main.fail (value)
+                    Main.failAlone (value)
+                    const int64 same = task.get ()
+                    print (same)
+                }
+                catch (const SmallException exception)
+                {
+                    switch (i)
+                    {
+                        case 1:
+                            continue
+                        default:
+                            print (i)
+                    }
+                    throw exception
+                }
+            }
+        }
+    }
+
+    static void main ()
+        throws only SmallException
+    {
+        Main.withoutGet ()
+        Main.inOneBranch (1)
+        const int64 result = Main.returned (1)
+        print (result)
+        Main.inLoop ()
+        Main.otherFirst (1)
+        Main.error (1)
+        Main.inTry (1)
+        Main.inTryWithErrors (1)
+        Main.beforeClosing (1)
+        Main.returnsInCatch (1)
+        Main.thrownToOther (1)
+        Main.continuesInCatch (1)
+    }
+}

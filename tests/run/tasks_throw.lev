@@ -1,0 +1,621 @@
+import system:Closeable
+import system:Error
+import system:Exception
+import system:Task
+
+// an exception of a task comes out of its 'get ()', with all that it has
+class NegativeException : Exception
+{
+    const int64 value
+}
+
+class LargeException : Exception
+{
+}
+
+class Item
+{
+    int64 value
+}
+
+class File : Closeable
+{
+    bool isOpen
+
+    void close ()
+    {
+        this.isOpen = false
+        print ("closed")
+    }
+
+    const bool isClosed () const
+    {
+        return not this.isOpen
+    }
+}
+
+class Main
+{
+    static const int64 root (const int64 value)
+    {
+        if (value < 0)
+        {
+            throw NegativeException ("a negative number", value: value)
+        }
+        if (value > 1000)
+        {
+            throw LargeException ("too large")
+        }
+        return value * 2
+    }
+
+    static const String describe (const int64 value)
+    {
+        const int64 root = Main.root (value)
+        return root > 10 ? String.concat ("large", "") : String.concat ("small", "")
+    }
+
+    static void set (Item item, const int64 value)
+    {
+        item.value = value
+        if (value > 5)
+        {
+            throw LargeException ("more than five")
+        }
+    }
+
+    static const int64 both (const int64 left, const int64 right)
+    {
+        tasks
+        {
+            const Task<int64> first = start Main.root (left)
+            const Task<int64> second = start Main.root (right)
+            const int64 one = first.get ()
+            const int64 two = second.get ()
+            return one + two
+        }
+    }
+
+    static void show (const int64 left, const int64 right)
+    {
+        try
+        {
+            const int64 sum = Main.both (left, right)
+            print (sum)
+        }
+        catch (const NegativeException exception)
+        {
+            print (exception.getMessage (), exception.value)
+        }
+        catch (const LargeException exception)
+        {
+            print (exception.getMessage ())
+        }
+    }
+
+    /// After the exception the task has ended too, so what it was lent can be used again.
+    static void lent (const int64 value)
+    {
+        Item item = Item (value: 0)
+        tasks
+        {
+            const Task<void> task = start Main.set (&item, value)
+            try
+            {
+                task.get ()
+                print ("set", item.value)
+            }
+            catch (const LargeException exception)
+            {
+                print (exception.getMessage (), item.value)
+            }
+            item.value++
+            print (item.value)
+        }
+    }
+
+    static void inLoop ()
+    {
+        int64 caught = 0
+        tasks
+        {
+            for (int64 i = -50; i < 50; i++)
+            {
+                const Task<String> task = start Main.describe (i)
+                try
+                {
+                    const String text = task.get ()
+                    if (text == "small")
+                    {
+                        continue
+                    }
+                }
+                catch (const NegativeException exception)
+                {
+                    caught += exception.value
+                }
+            }
+        }
+        print ("caught", caught)
+    }
+
+    /// The exception of the function itself counts, and that of the task is dropped.
+    static void dropped ()
+    {
+        try
+        {
+            tasks
+            {
+                const Task<int64> task = start Main.root (-1)
+                const int64 own = Main.root (2000)
+                const int64 other = task.get ()
+                print (own, other)
+            }
+        }
+        catch (const Exception exception)
+        {
+            print ("dropped", exception.getMessage ())
+        }
+    }
+
+    static void nested (const int64 value)
+    {
+        tasks
+        {
+            const Task<int64> task = start Main.both (left: 1, right: value)
+            const int64 sum = task.get ()
+            print ("nested", sum)
+        }
+    }
+
+    static const int64 branches (const int64 value)
+    {
+        tasks
+        {
+            const Task<int64> task = start Main.root (value)
+            if (value > 100)
+            {
+                const int64 result = task.get ()
+                return result
+            }
+            else
+            {
+                const int64 result = task.get ()
+                print (result)
+            }
+        }
+        return 0
+    }
+
+    /// The 'get ()' comes first, so an error can only be that of the task.
+    static void errorToo (const int64 value)
+    {
+        tasks
+        {
+            const Task<int64> task = start Main.divide (value)
+            try
+            {
+                const int64 result = task.get ()
+                print (result)
+            }
+            catch (const LargeException)
+            {
+                print ("large")
+            }
+            catch (const Error error)
+            {
+                print ("error", error.getMessage ())
+            }
+        }
+    }
+
+    static const int64 small (const int64 value)
+    {
+        if (value > 10)
+        {
+            throw LargeException ("more than ten")
+        }
+        return value
+    }
+
+    static const int64 negative (const int64 value)
+    {
+        if (value < 0)
+        {
+            throw NegativeException ("below zero", value: value)
+        }
+        return value
+    }
+
+    /// 'small' cannot lead to this 'catch', so the 'get ()' always comes before it.
+    static void otherKind (const int64 first, const int64 second)
+    {
+        Item item = Item (value: 1)
+        tasks
+        {
+            const Task<int64> task = start Main.negative (second)
+            try
+            {
+                const int64 own = Main.small (first)
+                const int64 result = task.get ()
+                print (own, result)
+            }
+            catch (const NegativeException exception)
+            {
+                print ("other kind", exception.value)
+            }
+            item.value++
+        }
+        print (item.value)
+    }
+
+    /// Started in the 'try', and each time with its 'get ()' right after it.
+    static void startedInside ()
+    {
+        tasks
+        {
+            try
+            {
+                for (int64 i = 3; i > -3; i--)
+                {
+                    const Task<int64> task = start Main.negative (i)
+                    const int64 result = task.get ()
+                    print (result)
+                }
+            }
+            catch (const NegativeException exception)
+            {
+                print ("started inside", exception.value)
+            }
+        }
+        try
+        {
+            tasks
+            {
+                const Task<int64> task = start Main.negative (-7)
+                const int64 own = Main.small (20)
+                const int64 result = task.get ()
+                print (own, result)
+            }
+        }
+        catch (const Exception exception)
+        {
+            print (exception.getMessage ())
+        }
+    }
+
+    /// The 'get ()' comes before the 'close ()' that nobody wrote.
+    static void closing (const int64 value)
+    {
+        tasks
+        {
+            const Task<int64> task = start Main.negative (value)
+            const File file = File (isOpen: true)
+            const int64 result = task.get ()
+            print (file.isOpen, result)
+        }
+    }
+
+    /// A task of one 'catch' is nothing that another 'catch' has to know.
+    static void inCatch (const int64 value)
+    {
+        tasks
+        {
+            try
+            {
+                const int64 own = Main.negative (value)
+                print (own)
+            }
+            catch (const NegativeException)
+            {
+                const Task<int64> task = start Main.small (5)
+                print ("in catch")
+                const int64 result = task.get ()
+                print (result)
+            }
+            catch (const Error)
+            {
+                print ("error")
+            }
+        }
+    }
+
+    /// This 'catch' always throws, and that exception counts.
+    static void throwsAgain (const int64 value)
+    {
+        tasks
+        {
+            try
+            {
+                const Task<int64> task = start Main.negative (value)
+                const int64 own = Main.small (20)
+                const int64 result = task.get ()
+                print (own, result)
+            }
+            catch (const LargeException exception)
+            {
+                print ("again")
+                throw exception
+            }
+        }
+    }
+
+    /// The code after the 'try' is only reached through the 'catch'.
+    static void throwsFirst (const int64 value)
+    {
+        tasks
+        {
+            const Task<int64> task = start Main.negative (value)
+            try
+            {
+                throw LargeException ("first")
+            }
+            catch (const LargeException exception)
+            {
+                const int64 result = task.get ()
+                print (exception.getMessage (), result)
+            }
+            print ("after")
+        }
+    }
+
+    /// Nothing gets to the end of this block.
+    static void neverEnds (const int64 value)
+    {
+        tasks
+        {
+            const Task<int64> task = start Main.negative (value)
+            try
+            {
+                throw LargeException ("only this")
+            }
+            catch (const LargeException exception)
+            {
+                throw exception
+            }
+        }
+    }
+
+    /// What this 'catch' gets comes before the 'start'.
+    static void caughtBefore (const int64 value)
+    {
+        tasks
+        {
+            try
+            {
+                const int64 own = Main.negative (value)
+                print (own)
+                const Task<int64> task = start Main.negative (-1)
+                throw LargeException ("before it")
+            }
+            catch (const NegativeException exception)
+            {
+                print ("caught before", exception.value)
+            }
+        }
+    }
+
+    /// Each way to the 'catch' comes from one of the two 'get ()'.
+    static void inBothBranches (const int64 value)
+    {
+        Item item = Item (value: 1)
+        tasks
+        {
+            const Task<void> task = start Main.set (&item, value)
+            try
+            {
+                if (value > 7)
+                {
+                    print ("more than seven")
+                    task.get ()
+                }
+                else
+                {
+                    task.get ()
+                }
+                print ("set")
+            }
+            catch (const LargeException exception)
+            {
+                item.value++
+                print (exception.getMessage (), item.value)
+            }
+        }
+    }
+
+    /// The outer 'catch' gets something else, so what the inner one throws leaves the block.
+    static void throughOther (const int64 value)
+    {
+        tasks
+        {
+            try
+            {
+                try
+                {
+                    const Task<int64> task = start Main.negative (1)
+                    const int64 own = Main.small (value)
+                    const int64 result = task.get ()
+                    print (own, result)
+                }
+                catch (const LargeException exception)
+                {
+                    print ("through")
+                    throw exception
+                }
+            }
+            catch (const NegativeException exception)
+            {
+                print (exception.value)
+            }
+        }
+    }
+
+    /// Nothing can fail before this 'get ()', which is returned.
+    static const int64 returned (const int64 value)
+    {
+        tasks
+        {
+            try
+            {
+                const Task<int64> task = start Main.negative (value)
+                return task.get ()
+            }
+            catch (const NegativeException exception)
+            {
+                return exception.value
+            }
+            catch (const Error error)
+            {
+                print (error.getMessage ())
+            }
+        }
+        return 0
+    }
+
+    static const int64 assigned (const int64 value)
+    {
+        tasks
+        {
+            try
+            {
+                int64 result = 1
+                const Task<int64> task = start Main.negative (value)
+                result = task.get ()
+                result++
+                return result
+            }
+            catch (const NegativeException exception)
+            {
+                return exception.value
+            }
+            catch (const Error error)
+            {
+                print (error.getMessage ())
+            }
+        }
+        return 0
+    }
+
+    /// The 'break' and the 'continue' stay in the 'catch'.
+    static void loopInCatch (const int64 value)
+    {
+        tasks
+        {
+            try
+            {
+                const Task<int64> task = start Main.negative (1)
+                const int64 own = Main.small (value)
+                const int64 result = task.get ()
+                print (own, result)
+            }
+            catch (const LargeException exception)
+            {
+                for (int64 i = 0; i < 9; i++)
+                {
+                    if (i == 1)
+                    {
+                        continue
+                    }
+                    if (i == 3)
+                    {
+                        break
+                    }
+                    print ("loop", i)
+                }
+                throw exception
+            }
+        }
+    }
+
+    static const int64 divide (const int64 value)
+    {
+        const int64 root = Main.root (value)
+        check (root != 0)
+        return 100 / root
+    }
+
+    static void main ()
+        throws only NegativeException, LargeException
+    {
+        Main.show (left: 1, right: 2)
+        Main.show (left: -3, right: 2000)
+        Main.show (left: 1, right: 2000)
+        Main.lent (3)
+        Main.lent (7)
+        Main.inLoop ()
+        Main.dropped ()
+        Main.otherKind (first: 1, second: 2)
+        Main.otherKind (first: 1, second: -2)
+        Main.startedInside ()
+        Main.closing (4)
+        try
+        {
+            Main.closing (-4)
+        }
+        catch (const NegativeException exception)
+        {
+            print (exception.value)
+        }
+        Main.inCatch (-1)
+        const int64 same = Main.returned (3)
+        const int64 caught = Main.returned (-3)
+        print (same, caught)
+        const int64 set = Main.assigned (4)
+        const int64 setInCatch = Main.assigned (-4)
+        print (set, setInCatch)
+        try
+        {
+            Main.loopInCatch (20)
+        }
+        catch (const LargeException exception)
+        {
+            print (exception.getMessage ())
+        }
+        Main.inBothBranches (1)
+        Main.inBothBranches (6)
+        Main.inBothBranches (8)
+        try
+        {
+            Main.throughOther (2)
+            Main.throughOther (20)
+        }
+        catch (const LargeException exception)
+        {
+            print (exception.getMessage ())
+        }
+        Main.throwsFirst (6)
+        try
+        {
+            Main.caughtBefore (-9)
+            Main.neverEnds (1)
+        }
+        catch (const LargeException exception)
+        {
+            print (exception.getMessage ())
+        }
+        try
+        {
+            Main.throwsAgain (-1)
+        }
+        catch (const Exception exception)
+        {
+            print (exception.getMessage ())
+        }
+        Main.errorToo (5)
+        Main.errorToo (0)
+        Main.errorToo (2000)
+        Main.nested (4)
+        try
+        {
+            Main.nested (-4)
+        }
+        catch (const NegativeException exception)
+        {
+            print ("nested", exception.value)
+        }
+        const int64 large = Main.branches (200)
+        const int64 small = Main.branches (2)
+        print (large, small)
+        Main.nested (-5)
+    }
+}

@@ -431,11 +431,13 @@ They come after class invariants and errors that can be caught, since `lock` and
 Each step that brings a new way to wait also makes it a place where a task can stop.
 
 1. `tasks`, `start`, `get ()` and `stop ()` with threads of the operating system, contexts for tasks, and the checks for
-   counters and memory. **Built** but for exceptions that leave a task, and for stopping. What the first part decides:
+   counters and memory. **Built** but for stopping. What the first part decides:
    - `tasks` and `start` are only words where nothing else can be meant, and names elsewhere. `Task` comes from `system`.
    - The memory of a task without a name is released at a later `start` or at the end of the block, since whoever has started
      it frees its arguments. A few that have ended can wait for that. Of one that failed, the error stays.
    - A task cannot return something that has to be closed.
+   - A task that can throw needs a `get ()` on each way through the block that ends normally. In a `switch`, one in each `case` is not enough yet, and one in a `finally` does not count for a `return` in its `try`. The
+     compiler finds the ways as it finds those on which a lent object is free again.
    - A `catch` in a `tasks` block cannot be around the `get ()` of a task that changes something from outside.
 2. `Locked` with `lock` and `when`, `never waits`, and singletons
 3. `MessageQueue`, `wait` and time limits

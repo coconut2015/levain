@@ -185,11 +185,14 @@ namespace levain
                 {
                     addException ();
                 }
-                const Symbol* called = getCalled (node);
+                const Symbol* called = getThrowing (node);
                 if (called != nullptr && !called->exceptions.empty ())
                 {
                     addException ();
-                    addArguments (node, called->facts.changesBeforeException, atException);
+                    if (node->kind != NodeKind::Get) // what a task changes counts from its start
+                    {
+                        addArguments (node, called->facts.changesBeforeException, atException);
+                    }
                 }
                 addOwnChanges (node, m_changes);
             }

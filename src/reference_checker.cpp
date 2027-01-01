@@ -127,7 +127,8 @@ namespace levain
                 int position;
                 Branches branches;
                 std::vector<std::size_t> regions; // those around it
-                bool isReturn = false;            // nothing of the function comes after its part
+                bool isTaken; // whether a 'get ()' is the reason, which hands on its exception
+                bool isReturn = false; // nothing of the function comes after its part
             };
 
             /** What a task was given, which it uses until its end. */
@@ -144,7 +145,12 @@ namespace levain
                 int tries;         // around its block, of those that somebody wrote
                 bool isRepeated;   // that round can begin before the end of this one
                 std::vector<End> ends;
-                int end; // of its block, or 0 as long as this is in it
+                int end;           // of its block, or 0 as long as this is in it
+                const Node* start; // the call
+                std::size_t depth; // how many blocks are around its name
+                bool isNamed;      // whether its name is still known
+                // each 'catch' that always throws, and can leave out the 'get ()'
+                std::vector<Branches> leftOut;
             };
 
             /** A 'break' or a 'continue'. */
@@ -161,6 +167,7 @@ namespace levain
             {
                 int number;
                 bool isLoop;
+                std::size_t depth; // how many blocks are around it
             };
 
             /** A 'break' or a 'continue', and what it is for. */
@@ -178,6 +185,14 @@ namespace levain
                 int tries;         // the same, of those that somebody wrote
             };
 
+            /** A place where an exception can come from. */
+            struct Throw
+            {
+                int position;
+                std::set<std::size_t> ended; // the tasks that have ended on each way to it
+                std::set<std::size_t> taken; // those of which nobody can lose an exception
+            };
+
             Program& m_program;
             const Symbol* m_function;
             int m_position = 0;
@@ -188,7 +203,10 @@ namespace levain
             std::vector<Jump> m_jumps;
             std::vector<Target> m_openTargets;
             std::vector<Exit> m_exits;
-            int m_targets = 0; // how many there were so far
+            int m_targets = 0;                                  // how many there were so far
+            std::size_t m_depth = 0;                            // how many blocks are around this
+            std::vector<const Node*> m_openBlocks;              // of each 'try' around this
+            std::map<const Node*, std::vector<Throw>> m_throws; // that lead to each 'catch'
             std::set<std::tuple<const SyntaxTree*, int, int>> m_reported;
             std::vector<Event> m_events;
             std::vector<Loop> m_loops;
@@ -429,6 +447,7 @@ namespace levain
                         break;
                     case NodeKind::Return:
                         visitChildren (node);
+                        requireGets (node, 0);
                         handOver (node);
                         checkReturn (node);
                         break;
@@ -449,7 +468,7 @@ namespace levain
                     case NodeKind::Join:
                         for (std::size_t i = m_groups.back ().firstTask; i < m_tasks.size (); ++i)
                         {
-                            addEnd (m_tasks[i], node);
+                            addEnd (m_tasks[i], node, false);
                         }
                         break;
                     case NodeKind::Block:
@@ -481,6 +500,14 @@ namespace levain
                         visitChildren (node);
                         break;
                 }
+                addThrow (node);
+            }
+
+            /** Whether nothing gets to the end of a block. */
+            static bool
+            isLeft (const Node* block)
+            {
+                return block->alwaysLeaves || leavesCase (block);
             }
 
             void
@@ -488,11 +515,21 @@ namespace levain
             {
                 std::set<std::size_t> left = m_left;
                 addLeft (node);
+                ++m_depth;
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
                     checkStatement (child);
                     visit (child);
                 }
+                if (!isLeft (node))
+                {
+                    requireGets (node, m_depth);
+                }
+                for (Task& task : m_tasks)
+                {
+                    task.isNamed = task.isNamed && task.depth < m_depth;
+                }
+                --m_depth;
                 m_left = left;
             }
 
@@ -573,6 +610,7 @@ namespace levain
                     if (node->kind == NodeKind::Break || m_openTargets[i].isLoop)
                     {
                         m_exits.push_back (Exit{++m_position, m_openTargets[i].number});
+                        requireGets (node, m_openTargets[i].depth + 1);
                         break;
                     }
                 }
@@ -609,7 +647,7 @@ namespace levain
                 const int target = ++m_targets;
                 const int begin = ++m_position;
                 m_openLoops.push_back (number);
-                m_openTargets.push_back (Target{target, true});
+                m_openTargets.push_back (Target{target, true, m_depth});
                 m_loops.push_back (Loop{begin, 0});
                 for (const Node* node = first; node != nullptr; node = node->next)
                 {
@@ -686,13 +724,38 @@ namespace levain
                                         m_groups.back ().tries,
                                         isRepeated,
                                         {},
-                                        0});
+                                        0,
+                                        call,
+                                        m_depth,
+                                        symbol != nullptr,
+                                        {}});
             }
 
             void
-            addEnd (Task& task, const Node* node)
+            addEnd (Task& task, const Node* node, bool isTaken)
             {
-                task.ends.push_back (End{node, ++m_position, m_branches, m_openRegions, false});
+                task.ends.push_back (
+                    End{node, ++m_position, m_branches, m_openRegions, isTaken, false});
+            }
+
+            /**
+             * Adds an end that follows from others.
+             *
+             * @param   follows
+             *          whether it does, from those that fit what it is given
+             */
+            template <class Follows>
+            void
+            addEndIf (Task& task, const Node* node, Follows follows)
+            {
+                if (follows ([] (const End& end) { return end.isTaken; }))
+                {
+                    addEnd (task, node, true);
+                }
+                else if (follows ([] (const End&) { return true; }))
+                {
+                    addEnd (task, node, false);
+                }
             }
 
             /**
@@ -707,19 +770,20 @@ namespace levain
                 regions.push_back (region);
                 for (Task& task : m_tasks)
                 {
-                    const bool isEnded =
-                        task.position > begin &&
-                        std::any_of (task.ends.begin (), task.ends.end (),
-                                     [&] (const End& end)
-                                     {
-                                         return end.regions == regions &&
-                                                end.branches == branches &&
-                                                !hasExit (target, task.position, end.position);
-                                     });
-                    if (isEnded)
-                    {
-                        addEnd (task, m_function->node);
-                    }
+                    addEndIf (task, m_function->node,
+                              [&] (auto fits)
+                              {
+                                  return task.position > begin &&
+                                         std::any_of (task.ends.begin (), task.ends.end (),
+                                                      [&] (const End& end)
+                                                      {
+                                                          return fits (end) &&
+                                                                 end.regions == regions &&
+                                                                 end.branches == branches &&
+                                                                 !hasExit (target, task.position,
+                                                                           end.position);
+                                                      });
+                              });
                 }
             }
 
@@ -755,52 +819,85 @@ namespace levain
             {
                 for (Task& task : m_tasks)
                 {
-                    bool hasEnded[2] = {isFirstLeft, isSecondLeft};
-                    bool isNew = false;
                     const int part = findPart (task, node);
-                    if (part != -1)
-                    {
-                        hasEnded[1 - part] = true;
-                    }
-                    for (const End& end : task.ends)
-                    {
-                        if (end.branches.size () == m_branches.size () + 1 &&
-                            end.branches.back ().first == node &&
-                            startsWith (end.branches, m_branches) &&
-                            startsWith (m_openRegions, end.regions))
-                        {
-                            hasEnded[end.branches.back ().second] = true;
-                            isNew = true;
-                        }
-                    }
-                    if (isNew && hasEnded[0] && hasEnded[1])
-                    {
-                        addEnd (task, node);
-                    }
+                    addEndIf (task, node,
+                              [&] (auto fits)
+                              {
+                                  bool hasEnded[2] = {isFirstLeft, isSecondLeft};
+                                  bool isNew = false;
+                                  if (part != -1)
+                                  {
+                                      hasEnded[1 - part] = true;
+                                  }
+                                  for (const End& end : task.ends)
+                                  {
+                                      if (fits (end) &&
+                                          end.branches.size () == m_branches.size () + 1 &&
+                                          end.branches.back ().first == node &&
+                                          startsWith (end.branches, m_branches) &&
+                                          startsWith (m_openRegions, end.regions))
+                                      {
+                                          hasEnded[end.branches.back ().second] = true;
+                                          isNew = true;
+                                      }
+                                  }
+                                  return isNew && hasEnded[0] && hasEnded[1];
+                              });
                 }
             }
 
-            /** The code after a block that catches nothing only runs if all of the block has. */
+            /** Whether a task has ended in the block of a 'try' and in each 'catch' that goes on.
+             */
+            template <class Fits>
+            bool
+            hasEndedInAll (const Task& task, const Node* node,
+                           const std::vector<std::size_t>& regions, Fits fits) const
+            {
+                const auto hasEndIn =
+                    [&] (const std::vector<std::size_t>& around, const Branches& branches)
+                {
+                    return std::any_of (task.ends.begin (), task.ends.end (),
+                                        [&] (const End& end)
+                                        {
+                                            return fits (end) && end.regions == around &&
+                                                   end.branches == branches;
+                                        });
+                };
+                int number = 0;
+                bool isInCatch = false;
+                for (const Node* part = node->firstChild->next; part != nullptr; part = part->next)
+                {
+                    if (part->kind != NodeKind::Catch)
+                    {
+                        continue;
+                    }
+                    Branches branches = m_branches;
+                    branches.emplace_back (node, ++number);
+                    if (!part->alwaysLeaves)
+                    {
+                        if (!hasEndIn (m_openRegions, branches))
+                        {
+                            return false;
+                        }
+                        isInCatch = true;
+                    }
+                }
+                return node->firstChild->alwaysLeaves ? isInCatch : hasEndIn (regions, m_branches);
+            }
+
+            /**
+             * The code after a block runs if all of the block has, or all of a 'catch'. So a task
+             * has ended if it has in the block and in each 'catch' that goes on.
+             */
             void
             passTry (const Node* node, std::size_t region)
             {
-                for (const Node* part = node->firstChild; part != nullptr; part = part->next)
-                {
-                    if (part->kind == NodeKind::Catch)
-                    {
-                        return;
-                    }
-                }
                 std::vector<std::size_t> regions = m_openRegions;
                 regions.push_back (region);
                 for (Task& task : m_tasks)
                 {
-                    if (std::any_of (
-                            task.ends.begin (), task.ends.end (), [&] (const End& end)
-                            { return end.regions == regions && end.branches == m_branches; }))
-                    {
-                        addEnd (task, node);
-                    }
+                    addEndIf (task, node, [&] (auto fits)
+                              { return hasEndedInAll (task, node, regions, fits); });
                 }
             }
 
@@ -813,13 +910,18 @@ namespace levain
                     const int part = findPart (task, node);
                     Branches branches = m_branches;
                     branches.emplace_back (node, part);
-                    if (part != -1 &&
-                        std::any_of (
-                            task.ends.begin (), task.ends.end (), [&] (const End& end)
-                            { return end.regions == m_openRegions && end.branches == branches; }))
-                    {
-                        addEnd (task, node);
-                    }
+                    addEndIf (task, node,
+                              [&] (auto fits)
+                              {
+                                  return part != -1 &&
+                                         std::any_of (task.ends.begin (), task.ends.end (),
+                                                      [&] (const End& end)
+                                                      {
+                                                          return fits (end) &&
+                                                                 end.regions == m_openRegions &&
+                                                                 end.branches == branches;
+                                                      });
+                              });
                 }
             }
 
@@ -865,7 +967,281 @@ namespace levain
                             break;
                         }
                     }
-                    addEnd (task, node);
+                    addEnd (task, node, true);
+                }
+            }
+
+            /**
+             * Checks that somebody gets the exceptions of each task whose name ends here, since
+             * they would be lost without a word. If an exception leaves the block, it is the one
+             * that counts.
+             *
+             * @param   depth
+             *          how many blocks are at least around the names that end
+             */
+            void
+            requireGets (const Node* node, std::size_t depth)
+            {
+                const Event event{node, {}, ++m_position, false, m_branches, {}};
+                for (const Task& task : m_tasks)
+                {
+                    if (!task.isNamed || task.depth < depth ||
+                        task.start->symbol->exceptions.empty () ||
+                        areApart (event.branches, task.branches) || hasEnded (task, event, true))
+                    {
+                        continue;
+                    }
+                    const bool isJump = node->kind != NodeKind::Block;
+                    report (isJump ? node : task.start,
+                            "'" + task.start->symbol->name +
+                                "' can throw, and nobody would get that exception " +
+                                (isJump ? "here" : "if the block ends without a 'get ()'") +
+                                "; call '" + task.symbol->name + ".get ()' on each way " +
+                                (isJump ? "before this" : "through the block"));
+                }
+            }
+
+            /** The first task whose block can still be open. All before it have ended. */
+            std::size_t
+            getFirstOpen () const
+            {
+                return m_groups.empty () ? m_tasks.size () : m_groups.front ().firstTask;
+            }
+
+            /** Notes that an exception can come from a place, and where it can go from there. */
+            void
+            addThrow (const Node* node)
+            {
+                std::vector<Thrown> thrown;
+                const Symbol* source = getThrowing (node);
+                if (node->kind == NodeKind::Throw && !node->isRethrown)
+                {
+                    thrown.push_back (Thrown{node->firstChild->type->symbol, false, {}});
+                }
+                else if (node->kind == NodeKind::Throw)
+                {
+                    source = node->firstChild->symbol; // what was caught
+                }
+                if (source != nullptr)
+                {
+                    for (const auto& [exception, way] : source->exceptions)
+                    {
+                        thrown.push_back (exception);
+                    }
+                }
+                std::set<const Node*> handlers;
+                for (auto block = m_openBlocks.rbegin (); block != m_openBlocks.rend (); ++block)
+                {
+                    for (const Node* handler = (*block)->firstChild->next; handler != nullptr;
+                         handler = handler->next)
+                    {
+                        if (handler->kind != NodeKind::Catch)
+                        {
+                            continue;
+                        }
+                        std::vector<Thrown> rest;
+                        for (const Thrown& exception : thrown)
+                        {
+                            const Symbol* caught = handler->firstChild->symbol;
+                            if (getCaught (exception, caught))
+                            {
+                                handlers.insert (handler);
+                            }
+                            if (auto other = getUncaught (exception, caught))
+                            {
+                                rest.push_back (*other);
+                            }
+                        }
+                        thrown = rest;
+                    }
+                }
+                if (!handlers.empty ())
+                {
+                    Throw place{++m_position, {}, {}};
+                    const Event event{node, {}, m_position, false, m_branches, {}};
+                    for (std::size_t i = getFirstOpen (); i < m_tasks.size (); ++i)
+                    {
+                        const Task& task = m_tasks[i];
+                        const bool isApart = areApart (event.branches, task.branches);
+                        const bool isLeftOut =
+                            std::any_of (task.leftOut.begin (), task.leftOut.end (),
+                                         [&] (const Branches& handler)
+                                         { return startsWith (m_branches, handler); });
+                        if (isApart || hasEnded (task, event, false))
+                        {
+                            place.ended.insert (i);
+                        }
+                        // when its name ends, somebody has its exception, or it is left out
+                        if (!isLeftOut &&
+                            (isApart || !task.isNamed || hasEnded (task, event, true)))
+                        {
+                            place.taken.insert (i);
+                        }
+                    }
+                    for (const Node* handler : handlers)
+                    {
+                        m_throws[handler].push_back (place);
+                    }
+                }
+            }
+
+            /** The 'get ()' that is the whole next statement, or its value. */
+            static const Node*
+            findNextGet (const Node* statement)
+            {
+                while (statement != nullptr && (statement->kind == NodeKind::Block ||
+                                                statement->kind == NodeKind::Annotations))
+                {
+                    // the first part of a 'transaction' is a block of its own
+                    statement = statement->kind == NodeKind::Block ? statement->firstChild
+                                                                   : statement->next;
+                }
+                // finding the place for the value can only fail if it is more than a name
+                const bool isAssigned = statement != nullptr &&
+                                        statement->kind == NodeKind::Assign &&
+                                        statement->firstChild->kind == NodeKind::Name;
+                if (statement == nullptr || (statement->kind != NodeKind::Let &&
+                                             statement->kind != NodeKind::CallStatement &&
+                                             statement->kind != NodeKind::Return && !isAssigned))
+                {
+                    return nullptr;
+                }
+                const Node* value = statement->lastChild;
+                return value != nullptr && value->kind == NodeKind::Get ? value : nullptr;
+            }
+
+            /**
+             * Whether a task has ended on each way to a 'catch' for exceptions.
+             *
+             * @param   from
+             *          the position after which something can lead to it
+             * @param   isTaken
+             *          whether it has to be with a 'get ()', see hasEnded
+             */
+            bool
+            hasEndedBefore (std::size_t task, const Node* handler, int from, bool isTaken) const
+            {
+                const auto places = m_throws.find (handler);
+                return places == m_throws.end () ||
+                       std::all_of (places->second.begin (), places->second.end (),
+                                    [&] (const Throw& place)
+                                    {
+                                        return place.position <= from ||
+                                               (isTaken ? place.taken : place.ended).count (task) !=
+                                                   0;
+                                    });
+            }
+
+            /**
+             * At the start of a 'catch': a task has ended if it has at each place from which an
+             * exception gets here, where its own 'get ()' can be one. An error can come from
+             * anywhere, so for a 'catch' that gets errors nothing at all can come before that.
+             *
+             * @param   begin
+             *          the position of the block
+             * @param   region
+             *          that of the block
+             */
+            void
+            passException (const Node* node, const Node* handler, int begin, std::size_t region)
+            {
+                const Node* get = findNextGet (node->firstChild->firstChild);
+                std::vector<std::size_t> regions = m_openRegions;
+                regions.push_back (region);
+                Branches branches = m_branches;
+                branches.pop_back (); // that of the 'catch'
+                for (std::size_t i = getFirstOpen (); i < m_tasks.size (); ++i)
+                {
+                    Task& task = m_tasks[i];
+                    const int first = std::max (begin, task.position);
+                    const bool isFirst = std::any_of (task.ends.begin (), task.ends.end (),
+                                                      [&] (const End& end)
+                                                      {
+                                                          return end.node == get &&
+                                                                 end.regions == regions &&
+                                                                 end.branches == branches;
+                                                      });
+                    if (catchesErrors (handler) ? isFirst
+                                                : hasEndedBefore (i, handler, first, false))
+                    {
+                        addEnd (task, handler,
+                                isFirst || (!catchesErrors (handler) &&
+                                            hasEndedBefore (i, handler, first, true)));
+                    }
+                    const bool isInCatch = task.branches.size () > branches.size () &&
+                                           task.branches[branches.size ()].first == node;
+                    if (task.position > begin && task.end == 0 && !isInCatch)
+                    {
+                        requireGetBefore (i, handler);
+                    }
+                }
+            }
+
+            /**
+             * Whether a piece of code can be left without an exception or an error.
+             *
+             * @param   isInLoop
+             *          whether a loop in it is around this, so that a jump stays inside
+             * @param   isInSwitch
+             *          whether a 'switch' in it is, which only a 'break' is for
+             */
+            static bool
+            hasOtherExit (const Node* node, bool isInLoop = false, bool isInSwitch = false)
+            {
+                if (node->kind == NodeKind::Return ||
+                    (node->kind == NodeKind::Continue && !isInLoop) ||
+                    (node->kind == NodeKind::Break && !isInLoop && !isInSwitch))
+                {
+                    return true;
+                }
+                isInLoop = isInLoop || node->kind == NodeKind::For ||
+                           node->kind == NodeKind::Count || node->kind == NodeKind::While;
+                isInSwitch = isInSwitch || node->kind == NodeKind::Switch;
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    if (hasOtherExit (child, isInLoop, isInSwitch))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            /**
+             * Checks that a 'catch' does not go on in the 'tasks' block although it has left out
+             * the 'get ()' of a task that was started in its block and can throw.
+             */
+            void
+            requireGetBefore (std::size_t number, const Node* handler)
+            {
+                Task& task = m_tasks[number];
+                if (task.symbol == nullptr || task.start->symbol->exceptions.empty ())
+                {
+                    return;
+                }
+                const Node* get = findNextGet (task.symbol->node->next);
+                const bool isTaken = catchesErrors (handler)
+                                         ? std::any_of (task.ends.begin (), task.ends.end (),
+                                                        [&] (const End& end)
+                                                        {
+                                                            return end.isTaken && end.node == get &&
+                                                                   end.regions == task.regions &&
+                                                                   end.branches == task.branches;
+                                                        })
+                                         : hasEndedBefore (number, handler, task.position, true);
+                if (!isTaken && handler->alwaysLeaves && !hasOtherExit (handler))
+                {
+                    task.leftOut.push_back (m_branches); // what it throws counts, if it gets out
+                }
+                else if (!isTaken)
+                {
+                    report (handler->firstChild,
+                            "'" + task.start->symbol->name +
+                                "' can throw, and nobody would get that exception if this 'catch' "
+                                "gets something else first; call '" +
+                                task.symbol->name +
+                                ".get ()' before anything else can fail, or put the whole 'tasks' "
+                                "block into the 'try'");
                 }
             }
 
@@ -928,20 +1304,35 @@ namespace levain
                 {
                     return isEarlier;
                 }
+                return !hasEnded (task, event, false);
+            }
+
+            /**
+             * Whether a task of this round has ended for certain.
+             *
+             * @param   isTaken
+             *          whether that has to be with a 'get ()', since a block that only waits for
+             *          the task drops its exception
+             */
+            bool
+            hasEnded (const Task& task, const Event& event, bool isTaken) const
+            {
                 for (const End& end : task.ends)
                 {
-                    bool isCertain =
-                        end.position < event.position && startsWith (event.branches, end.branches);
+                    bool isCertain = (end.isTaken || !isTaken) && end.position < event.position &&
+                                     startsWith (event.branches, end.branches);
                     for (std::size_t region : end.regions)
                     {
-                        isCertain = isCertain && event.position <= m_regions[region].end;
+                        // one that is still open has no end yet
+                        isCertain = isCertain && (m_regions[region].end == 0 ||
+                                                  event.position <= m_regions[region].end);
                     }
                     if (isCertain)
                     {
-                        return false;
+                        return true;
                     }
                 }
-                return true;
+                return false;
             }
 
             bool
@@ -977,10 +1368,10 @@ namespace levain
             {
                 if (part->kind != NodeKind::If)
                 {
-                    return leavesCase (part);
+                    return isLeft (part);
                 }
                 const Node* first = part->firstChild->next;
-                return leavesCase (first) && first->next != nullptr && leaves (first->next);
+                return isLeft (first) && first->next != nullptr && leaves (first->next);
             }
 
             void
@@ -1004,7 +1395,7 @@ namespace levain
                     endWith (body->next, start);
                 }
                 m_branches.pop_back ();
-                joinWays (node, leavesCase (body), body->next != nullptr && leaves (body->next));
+                joinWays (node, isLeft (body), body->next != nullptr && leaves (body->next));
             }
 
             void
@@ -1014,7 +1405,7 @@ namespace levain
                 m_openSwitches.push_back (m_openLoops.size ());
                 const int target = ++m_targets;
                 const int begin = ++m_position;
-                m_openTargets.push_back (Target{target, false});
+                m_openTargets.push_back (Target{target, false, m_depth});
                 std::vector<std::pair<std::size_t, int>> parts;
                 int number = 0;
                 for (const Node* part = node->firstChild->next; part != nullptr; part = part->next)
@@ -1026,7 +1417,7 @@ namespace levain
                     closeRegion (region);
                     m_branches.pop_back ();
                     parts.emplace_back (region, number);
-                    number += leavesCase (part->lastChild);
+                    number += isLeft (part->lastChild);
                 }
                 m_openSwitches.pop_back ();
                 m_openTargets.pop_back ();
@@ -1063,6 +1454,7 @@ namespace levain
                 m_writtenTries += hasTasks ? 0 : 1;
                 m_openTries.push_back (m_openLoops.size ());
                 const std::size_t body = m_regions.size ();
+                const int begin = ++m_position;
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
                     std::size_t first = m_names.size ();
@@ -1079,13 +1471,16 @@ namespace levain
                     if (isCatch)
                     {
                         m_branches.emplace_back (node, ++number);
+                        passException (node, child, begin, body);
                     }
                     if (child == node->firstChild)
                     {
                         const Node* next = child->next;
                         std::size_t region =
                             openRegion (next != nullptr && next->kind == NodeKind::Catch);
+                        m_openBlocks.push_back (node);
                         visit (child);
+                        m_openBlocks.pop_back ();
                         closeRegion (region);
                     }
                     else

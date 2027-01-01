@@ -117,6 +117,8 @@ is now. This file has what they do not: the rules for changes, and where the lan
   arguments. Only the global context has a lock (`Context::isShared`).
 - **What a task does counts at its `start` for the prover**, since nobody can look before its end. But what it ensures is only
   true after `get ()` (`m_ensured`), since it can end with an error.
+- **The exceptions of a task come out of its `get ()`**, and not of the call at its `start`. So whoever asks what a piece of code can throw
+  uses `getThrowing`, and not `getCalled`. The reference checker makes sure that no way through the block loses one (`requireGets`).
 - **New memory only goes into an object of the current context.** `Symbol::keepsMemory` says which parameters can get
   some, and the type checker looks at each call.
 - The parser uses `ecs` tables: the compressed ones of CookCC 1.0 make parsers from cookcc-cpp loop

@@ -665,6 +665,12 @@ namespace levain
      */
     const Symbol* getCalled (const Node* node);
 
+    /**
+     * The function whose exceptions come out at a node, or nothing. That is the one which is called
+     * there, but for a task: its exceptions come out of its 'get ()', and not where it starts.
+     */
+    const Symbol* getThrowing (const Node* node);
+
     /** The value of an argument, which can have a name. */
     const Node* valueOf (const Node* argument);
 

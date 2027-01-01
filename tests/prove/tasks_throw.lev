@@ -1,0 +1,131 @@
+import system:Exception
+import system:Task
+
+// what is known after an exception of a task is only what the task ensures for it
+class SmallException : Exception
+{
+}
+
+class OtherException : Exception
+{
+}
+
+class Item
+{
+    int64 value
+}
+
+class Main
+{
+    static const int64 set (Item item, const int64 value)
+        ensures result == value
+        ensures item.value == value
+        ensures (throws SmallException) value < 5
+        ensures (throws SmallException) item.value == 1
+    {
+        if (value < 5)
+        {
+            item.value = 1
+            throw SmallException ("small")
+        }
+        if (value > 100)
+        {
+            item.value = 2
+            throw OtherException ("other")
+        }
+        item.value = value
+        return value
+    }
+
+    static void known (const int64 value)
+    {
+        Item item = Item (value: 7)
+        tasks
+        {
+            const Task<int64> task = start Main.set (&item, value)
+            try
+            {
+                const int64 same = task.get ()
+                check (same == value)
+                check (item.value == value)
+            }
+            catch (const SmallException)
+            {
+                check (value < 5)
+                check (item.value == 1)
+            }
+            catch (const OtherException)
+            {
+                print ("other")
+            }
+        }
+    }
+
+    static void unknown (const int64 value)
+    {
+        Item item = Item (value: 7)
+        tasks
+        {
+            const Task<int64> task = start Main.set (&item, value)
+            try
+            {
+                const int64 same = task.get ()
+                check (same >= 5)
+            }
+            catch (const SmallException)
+            {
+                check (item.value == value)
+            }
+            catch (const OtherException)
+            {
+                check (item.value == 7)
+            }
+        }
+    }
+
+    static void other (const int64 value)
+    {
+        Item item = Item (value: 7)
+        tasks
+        {
+            const Task<int64> task = start Main.set (&item, value)
+            try
+            {
+                const int64 same = task.get ()
+                print (same)
+            }
+            catch (const SmallException)
+            {
+                print ("small")
+            }
+            catch (const OtherException)
+            {
+                check (value < 5)
+            }
+        }
+    }
+
+    /// Not true, since the exception of a task can leave it as well.
+    static void passed (const int64 value)
+        ensures (throws SmallException) value < 5
+        ensures (throws OtherException) value < 5
+    {
+        Item item = Item (value: 7)
+        tasks
+        {
+            const Task<int64> task = start Main.set (&item, value)
+            const int64 same = task.get ()
+            print (same)
+        }
+    }
+
+    static void main ()
+        throws only SmallException, OtherException
+    {
+        Main.known (1)
+        Main.known (5)
+        Main.passed (7)
+        Main.unknown (1)
+        Main.other (1)
+    }
+}
