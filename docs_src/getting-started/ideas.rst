@@ -47,11 +47,32 @@ They stand on classes and functions, and also on **blocks and loops**:
 - *Planned:* ``@asm`` for a block of assembly inside a function.
 - *Planned:* an annotation that marks a block as a critical section. It comes with
   data that several :doc:`tasks <../guide/tasks>` change.
-- *Planned:* ``@implements (Clickable)`` checks that a class has all functions of an
-  interface, without inheriting anything from it. The check is made when compiling,
-  and costs nothing when the program runs.
+- ``@implements (Clickable)`` says that a class has all functions of an interface; see below.
 - Inheritance is possible too, for the cases that need it, such as the widgets of a user interface.
   ``levain query inherits`` lists each class that does it, so that a reviewer can ask whether it has to.
+
+Interfaces are written down
+---------------------------
+
+A template in C++ works with every type that happens to fit. What such a type needs is often said nowhere: it follows from what
+the template does inside. Whoever writes a class for it has to read that code, or to guess, and learns of a mistake from a
+message about the inside of the template.
+
+In Levain, this is an interface with a name, in a file of its own. It lists each function with its contract and its documentation. A
+class says that it keeps to it:
+
+.. code-block:: levain
+
+   @implements (Iterator<int64>)
+   class Countdown
+
+- **The compiler checks the class itself**, where it is written, and not where a template uses it. It says which function is missing.
+- **The contracts count too.** What the interface promises is proved or checked for each class.
+- **It costs nothing when the program runs**, but for contracts that are not proved. Nothing is inherited, and a template calls the
+  functions of the class directly.
+- *Planned:* a template says which interface its ``T`` needs. Until then, only its documentation can.
+
+See :doc:`../guide/interfaces`.
 
 No private or protected
 -----------------------
