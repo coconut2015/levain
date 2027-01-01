@@ -16,6 +16,27 @@ calculations for science.
 | **A thin wrapper around the operating system** | Files, sockets, the clock | There is no other way |
 | **A wrapper around a known library** | Encryption, TLS, compression, SQLite, BLAS | Years of work are in them. Encryption is never written by ourselves, since a mistake there is dangerous and looks like nothing |
 
+**As large as the libraries of C and C++, with the names of Java.** The library of the JDK is too large to follow. What C and C++ have is about what a program needs, and the network and encryption come on top. A class that Java has too
+gets the name from there, and its functions as well, as long as they mean the same. Where Levain has to differ, this file says so.
+
+| C and C++ | Levain |
+|---|---|
+| `<vector>`, `<array>`, `<algorithm>`, `<optional>` | `T[]`, `T[SIZE]`, their functions, and `T?`. They are there already |
+| `<unordered_map>`, `<unordered_set>` | `HashMap`, `HashSet` |
+| `<map>`, `<set>` | `TreeMap`, `TreeSet` |
+| `<deque>`, `<queue>`, `<stack>` | `ArrayDeque`, `PriorityQueue` |
+| `<string>`, `<sstream>`, `<charconv>`, `<format>` | `String`, `StringBuilder`, `int64.parse`, `Format` |
+| `<cstdio>`, `<fstream>`, `<iostream>` | `File`, `InputStream`, `OutputStream`, `BufferedReader`, `BufferedWriter`, `print` |
+| `<filesystem>` | `Files`, `Path`, `Directory` |
+| `<chrono>`, `<ctime>` | `Duration`, `Instant`, `ZonedDateTime`, `Stopwatch` |
+| `<random>` | `Random`, `SecureRandom` |
+| `<cmath>`, `<complex>` | `Math`, and `Complex` in `science` |
+| `<cstdlib>` | `Program`, `Process` |
+| `<thread>`, `<mutex>`, `<atomic>`, `<future>` | [threads.md](threads.md) |
+| `<regex>` | a module of its own |
+| `<locale>` | left out. `unicode` has what programs need of it |
+| sockets, OpenSSL | `Socket`, `ServerSocket`, and the module `crypto` |
+
 Rules for all of it:
 
 1. **Each public function has a contract** that says what it needs and what it promises, as far as Levain can say it. What a caller got wrong is an
@@ -86,9 +107,10 @@ crypto = { git = "https://example.com/levain-crypto", commit = "...", hash = "sh
 | Class | What it is |
 |---|---|
 | `HashMap<K, V>` | Finds a value by its key |
-| `HashSet<T>` | Each value once |
+| `HashSet<T>` | Each value once, in the order in which they were added |
 | `TreeMap<K, V>` | Sorted by key, also for "all from here to there" |
-| `Queue<T>` | Takes from the front, adds at the end |
+| `TreeSet<T>` | Each value once, sorted |
+| `ArrayDeque<T>` | Adds and takes at both ends, for a queue or a stack |
 | `PriorityQueue<T>` | Always gives the smallest one first |
 
 ```
@@ -102,7 +124,7 @@ class Words
         HashMap<String, int64> counts = HashMap<String, int64> ()
         for (const String word in words)
         {
-            const int64 before = counts.getOr (key: word, other: 0)
+            const int64 before = counts.getOrDefault (key: word, other: 0)
             counts.put (key: word, value: before + 1)
         }
         return counts
@@ -110,9 +132,9 @@ class Words
 }
 ```
 
-- **`get (key)` requires that there is one**, and hands out a part of the map without a copy. So a mistake is an error at that line. `contains (key)` asks before that, and `getOr` has
+- **`get (key)` requires that there is one**, and hands out a part of the map without a copy. So a mistake is an error at that line. `containsKey (key)` asks before that, and `getOrDefault` has
   a value for when there is none.
-- **`find (key)`, which gives a part of the map or `null`, has to wait.** A result with `&` cannot be `null` today. It would save the second search after `contains`, so it is on the list in section 11.
+- **`find (key)`, which gives a part of the map or `null`, has to wait.** A result with `&` cannot be `null` today. It would save the second search after `containsKey`, so it is on the list in section 11.
 - **A `HashMap` gives its entries in the order in which they were added.** In other languages the order looks random, and a program gives
   another result on the next computer. It costs an array of positions. `remove` leaves a gap, and the gaps are closed when there are too many.
 - **Nobody can slow down a server with chosen keys.** The hash function has a random start for each program, which even equal numbers from a class cannot get around, see below. Since the order does not depend on
@@ -138,12 +160,16 @@ public interface Hashable
 }
 ```
 
-A class does not calculate the number itself. The `Hasher` comes from the map and has its random start, so a class is protected as a text is. For a text or an array it also adds the length, so `"ab", "c"` and `"a", "bc"` differ. Nobody but the map can read
+**This is not as in Java**, where a class calculates a `hashCode`. Here it does not calculate the number itself. The `Hasher` comes from the map and has its random start, so a class is protected as a text is. For a text or an array it also adds the length, so `"ab", "c"` and `"a", "bc"` differ. Nobody but the map can read
 the result, since it is another one in each run. That equal keys add the same cannot be
 written as a contract of one object. It is in the documentation, and `levain test` gets a function that checks it for a list of values.
 
+**Containers can be in each other**, such as a `HashMap<String, int64[]>` or a `HashMap<String, TreeMap<int64, String>>`. Storing and reading works today. An inner one should change in its place, as in
+`orders.getMutable (name).append (order)`, without a copy. That does not work yet, since containers keep their elements in arrays, and an array inside an array cannot change there, also not in a field of an element (section 11). So
+this comes first.
+
 **The contracts need a word for what is in a map.** The prover sees an object as a plain value, but does not know what a map means. At first, only the
-size and `contains` are in the contracts: after `put (key, value)`, `contains (key)` holds, and `getLength ()` is at most one larger. More comes
+size and `containsKey` are in the contracts: after `put (key, value)`, `containsKey (key)` holds, and `size ()` is at most one larger. More comes
 when programs need it.
 
 ## 3. Texts and numbers
@@ -159,7 +185,7 @@ when programs need it.
 | `Format.fixed (x, digits: 2)`, `Format.hex (n)`, `Format.padLeft (text, width: 8)` | One function for each form, and no text with signs such as `%5.2f`, which a compiler would have to understand |
 
 - **A cut in the middle of a character is an error** in `substring`, so a `String` is always valid UTF-8.
-- **Bytes become a text only by a check**: `String.fromBytes (bytes)` throws `EncodingException`.
+- **Bytes become a text only by a check**: `String.fromBytes (bytes)` throws `CharacterCodingException`.
 - `float64` is written with as few digits as give the same number again, and read exactly. Both are known algorithms, and give the same on every computer.
 - Upper case for all languages, sorting for people, and other encodings need large tables. They come later, in a module `unicode` around ICU.
 - Regular expressions come in a module of their own. They are a good first demonstration of Levain.
@@ -177,7 +203,7 @@ when programs need it.
 **All that reads or writes bytes has one of two interfaces:**
 
 ```
-public interface ByteReader : Closeable
+public interface InputStream : Closeable
 {
     /// Reads at least one byte, and waits for it. 0 only at the end.
     const int64 read (uint8[] buffer)
@@ -187,7 +213,7 @@ public interface ByteReader : Closeable
         changes only this, buffer
 }
 
-public interface ByteWriter : Closeable
+public interface OutputStream : Closeable
 {
     /// Writes all of it.
     void write (const uint8[] bytes)
@@ -208,17 +234,17 @@ TLS inherit from `IOException`, since nothing else can come out of these functio
 | Class | |
 |---|---|
 | `File` | An open file. Reads and writes at a position, or from the front to the end |
-| `Files` | Whole files: `readText (path)`, `readBytes`, `writeText`, `exists`, `delete`, `move`, `copyFile` |
+| `Files` | Whole files: `readString (path)`, `readAllBytes`, `writeString`, `exists`, `delete`, `move`, `copyFile` |
 | `Directory` | Lists, makes and deletes directories |
 | `Path` | Takes a path apart and puts it together, and asks nobody. It keeps the bytes, since a file name does not have to be valid UTF-8 |
-| `TextReader`, `TextWriter` | Lines and texts in UTF-8 |
+| `BufferedReader`, `BufferedWriter` | Lines and texts in UTF-8 |
 | `Console` | Reads what somebody types. `print` stays as it is |
 
 ```
 static const int64 countLines (const Path path)
-    throws only IOException, EncodingException
+    throws only IOException, CharacterCodingException
 {
-    TextReader reader = TextReader.open (path)
+    BufferedReader reader = BufferedReader.open (path)
     int64 count = 0
     String? line = reader.readLine ()
     while (line != null)
@@ -234,33 +260,33 @@ static const int64 countLines (const Path path)
 - **A `close ()` cannot throw, but writing can fail as late as there**, for example if the disk is full. Other languages lose that. So a writer has `finish ()`,
   which writes the rest and throws if it cannot. Without it, the last bytes may be missing. Not calling it
   after an exception is right, since nobody wants the half file then. Whether the compiler can find a forgotten `finish ()` is open.
-- **Each function takes a `Path`**, and a program writes `Path ("data.txt")`. Nothing is converted by itself, and there are no two functions with one name. A name from a `Directory` that is not valid UTF-8 can be opened as any other, and `getText ()` throws `EncodingException` for it.
-- **`Files.replaceText (path, text)` gives the old file or the new one, and never half of it**, also if the computer loses power. It writes a new file with a random name in the same directory, gives it
+- **Each function takes a `Path`**, and a program writes `Path ("data.txt")`. Nothing is converted by itself, and there are no two functions with one name. A name from a `Directory` that is not valid UTF-8 can be opened as any other, and `getText ()` throws `CharacterCodingException` for it.
+- **`Files.replaceString (path, text)` gives the old file or the new one, and never half of it**, also if the computer loses power. It writes a new file with a random name in the same directory, gives it
   the rights of the old one, waits until it is on the disk (`fsync`, and `F_FULLFSYNC` on macOS), renames it, and waits for the directory. If anything fails or stops it, the new file is deleted. For a link, the file behind it is replaced. This is
   the form that a program should use for its own data.
 - A loop `for (const String line in reader)` is not possible, since an `Iterator` never throws. Whether there is a second interface for that is open.
 - **The first part of a `transaction` can open files for reading, and read them.** Writing, connecting and whatever else cannot be taken back should be an error there. Today's rules do not find that, since a file that was opened in the block
   is not from outside. They need to know which functions do something outside of the program, see section 11. `complete` can only set variables, so a file is written after the block.
 
-**Exceptions:** `IOException` with `getPath ()` and `getCode ()`, and below it those that programs treat in a different way: `FileNotFoundException`,
-`FileExistsException`, `AccessDeniedException`, `DiskFullException`.
+**Exceptions:** `IOException` with `getPath ()` and `getCode ()`, and below it those that programs treat in a different way: `NoSuchFileException`,
+`FileAlreadyExistsException`, `AccessDeniedException`, `DiskFullException`.
 
 ## 5. The network
 
 | Class | |
 |---|---|
-| `TcpConnection` | A `ByteReader` and a `ByteWriter` |
-| `TcpListener` | Waits for connections |
-| `UdpSocket` | Single packets |
-| `NetworkAddress`, `Dns` | Addresses, and names that become some |
+| `Socket` | A `InputStream` and a `OutputStream` |
+| `ServerSocket` | Waits for connections |
+| `DatagramSocket` | Single packets |
+| `InetAddress` | An address, also found by a name |
 
 ```
 static const String ask (const String host, const String question)
-    throws only NetworkException, EncodingException
+    throws only SocketException, CharacterCodingException
 {
-    TcpConnection connection = TcpConnection.connect (host: host, port: 80)
-    connection.writeText (question)
-    return connection.readText (max: 65536)
+    Socket socket = Socket.connect (host: host, port: 80)
+    socket.writeText (question)
+    return socket.readText (max: 65536)
 }
 ```
 
@@ -277,7 +303,7 @@ tasks within Duration.seconds (5)
 - `close ()` of a connection never waits. `finish ()` says that nothing more comes, and waits until all is sent.
 - At first, a task that waits needs a thread. Step 7 of [threads.md](threads.md) changes that, and programs stay the same.
 - How a connection that a loop has accepted goes to a new task is open there. Until that is decided, a `MessageQueue` takes it to a worker.
-- **`NetworkException` is an `IOException`**, with `ConnectionRefusedException` and `ConnectionLostException` below it.
+- **`SocketException` is an `IOException`**, with `ConnectException` and `UnknownHostException` below it.
 
 **HTTP** is a module of its own:
 
@@ -321,9 +347,9 @@ So the methods below are those that 3.0 has. Newer ones can follow, since all re
 
 ## 7. Time, random numbers and the program itself
 
-- **`Duration`** is a length of time. **`Stopwatch`** measures one, with a clock that never goes back. **`Instant`** is a point in time in UTC, to store and to log, and **`DateTime`** is what people write, with a `TimeZone`. They are classes of
+- **`Duration`** is a length of time. **`Stopwatch`** measures one, with a clock that never goes back. **`Instant`** is a point in time in UTC, to store and to log, and **`ZonedDateTime`** is what people write, with a `ZoneId`. They are classes of
   their own, so nobody adds seconds to milliseconds.
-- The rules for time zones change, and come from the computer. So a `DateTime` can differ between two computers, and its documentation says so.
+- The rules for time zones change, and come from the computer. So a `ZonedDateTime` can differ between two computers, and its documentation says so.
 - **`Clock`** is an interface, and a test gives its own. The limits of `tasks within` use the real one.
 - **`Random (seed)`** gives the same numbers on every computer. There is no version without a seed, since a test that fails once could not be
   repeated. `Random.fromSystem ()` takes one from the operating system, and `getSeed ()` tells it. Its algorithm has a name and never changes: another one would be another class.
@@ -333,7 +359,7 @@ So the methods below are those that 3.0 has. Newer ones can follow, since all re
   - It gets the variables of the environment only as far as the caller says, and none of our open files. So all files and connections of the library are opened in a way that no other program inherits.
   - `close ()` ends it, and does not wait long. `waitForEnd ()` comes before that.
 - **A program that is asked to end** with SIGINT or SIGTERM stops the tasks of `main`, as `stop ()` does. So files are closed, and each `finally` runs. This belongs into [threads.md](threads.md).
-- Arguments, variables and file names can be any bytes. They throw `EncodingException` if somebody wants a text and they are none.
+- Arguments, variables and file names can be any bytes. They throw `CharacterCodingException` if somebody wants a text and they are none.
 
 ## 8. Logging and JSON
 
@@ -420,7 +446,7 @@ stops the program at that place, and not somewhere else later. What may change i
 | A template that asks for an interface | keys of a `HashMap` and a `TreeMap` | not designed |
 | A result that is a part of `this`, or `null` | `find` | not designed |
 | `Closeable` in arrays and as `T?` | a list of connections | not designed |
-| A `T[]` in an array that changes in place | tables | not designed |
+| A `T[]` in an array that changes in place, also in a field of an element | tables, and an array as the value in a map | not designed. It comes first, since so much needs it |
 | Results that are a part of an argument, and slices that change | views of a matrix | not designed |
 | A program that is asked to end stops the tasks of `main` | servers | not designed, belongs into [threads.md](threads.md) |
 | Functions of number types that are written in Levain | `int64.parse` | not designed, small |
@@ -439,9 +465,9 @@ A class that contains itself is not needed for the library, since trees can be i
 
 Each step is one pull request or a few. Steps 1 to 6 of [threads.md](threads.md) come before all of them. Its step 7, tasks that cost no thread, comes together with the network.
 
-1. **What the language needs**: constructors, `changes only`, templates that ask for an interface, functions of number types in Levain, a part or `null` as a result, `Closeable` in arrays, and arrays in arrays. Each that is not designed gets a design of its own first.
-2. **Texts, `TreeMap` and `Queue`.** They need no C. `int128` comes here too.
-3. **`@unsafe` and `@native`**, with the limits that are open and the separate memory. `Math`, the clock and `SecureRandom` are the first users, and then `HashMap`, which needs a random start.
+1. **What the language needs**: arrays in arrays that change in place first, then constructors, `changes only`, templates that ask for an interface, functions of number types in Levain, a part or `null` as a result, and `Closeable` in arrays. Each that is not designed gets a design of its own first.
+2. **Texts, `TreeMap`, `TreeSet` and `ArrayDeque`.** They need no C. `int128` comes here too.
+3. **`@unsafe` and `@native`**, with the limits that are open and the separate memory. `Math`, the clock and `SecureRandom` are the first users, and then `HashMap` and `HashSet`, which need a random start.
 4. **Files**, input and output, `Program`, time and random numbers.
 5. **`Log`**, and JSON.
 6. **A small demonstration**, such as an engine for regular expressions. It shows what is missing before more is built.
@@ -483,5 +509,5 @@ Each has a recommendation, which is what the text above describes.
 13. **`Matrix.multiply` gives the same everywhere, and `Blas.multiply` is fast** (section 9). The other way is only the fast one.
 14. **A small demonstration comes after step 5**, and the real one after the library.
 
-**Decided already:** the library comes before a demonstration, input and output, the network and encryption are part of it, wrappers are fine, science is
+**Decided already:** the library is as large as those of C and C++ and has the names of Java, with a hash map and a sorted map. The library comes before a demonstration, input and output, the network and encryption are part of it, wrappers are fine, science is
 considered, `int128` and `uint128` have operators, and no class has any.
