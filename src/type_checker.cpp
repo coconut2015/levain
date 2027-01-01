@@ -8150,7 +8150,7 @@ namespace levain
             }
 
             /** Whether a 'copy' in an expression goes where the value of the expression goes. */
-            static bool
+            bool
             handsOn (const Node* node)
             {
                 if (node->kind != NodeKind::Call)
@@ -8160,7 +8160,8 @@ namespace levain
                 const Node* callee = node->firstChild;
                 return callee->kind == NodeKind::TypeName ||
                        (callee->kind == NodeKind::Name &&
-                        (callee->lexeme.text == "copy" || callee->lexeme.text == "array"));
+                        (callee->lexeme.text == "copy" || callee->lexeme.text == "array") &&
+                        (m_isHandingOver || find (callee->lexeme.text) == nullptr));
             }
 
             const Type*
@@ -8871,7 +8872,8 @@ namespace levain
                     unsupported (callee, "a call of anything but a named function");
                 }
                 const Symbol* function = find (name);
-                if (function != nullptr && isFunction (function))
+                // the 'copy' that hands something over was not written by anybody
+                if (!m_isHandingOver && function != nullptr && isFunction (function))
                 {
                     return inferLambdaCall (node, function);
                 }
