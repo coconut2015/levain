@@ -98,6 +98,9 @@ namespace levain
         bool isMarked = false;
         /** Whether this 'copy' goes out of the '@context' block that it is in. */
         bool isOutward = false;
+
+        /** The array that gets this 'copy', if only the array knows in which context it is. */
+        const Node* array = nullptr;
         /**
          * Whether nobody wrote it: a statement that is a part of another one, or a function. Of a
          * 'Join': whether it is before something in a 'tasks' block is closed, and not at its end.

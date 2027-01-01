@@ -3141,8 +3141,12 @@ namespace levain
                 }
                 if (name == "copy")
                 {
-                    return "lv::copyAt (" + lineOf (node) + ", " + context (node->context) + ", " +
-                           value (first) + ")";
+                    // another function has made the array, and only the array knows where
+                    std::string target = node->array != nullptr
+                                             ? place (node->array) + ".context ()"
+                                             : context (node->context);
+                    return "lv::copyAt (" + lineOf (node) + ", " + target + ", " + value (first) +
+                           ")";
                 }
                 if (name == "slice")
                 {

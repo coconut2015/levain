@@ -1529,6 +1529,13 @@ namespace lv
             return std::nullopt;
         }
 
+        /** Where the array is, and where it grows. */
+        Context&
+        context () const
+        {
+            return *m_context;
+        }
+
         /** Whether nothing else has these elements, and they are in the context. */
         bool
         isOnlyOneIn (const Context& context) const

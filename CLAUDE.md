@@ -46,7 +46,7 @@ is now. This file has what they do not: the rules for changes, and where the lan
   a second name for it is still used, which the type checker and the reference checker enforce. A new feature
   that allows it breaks the proofs.
 - **Nothing outlives its `@context` block** without `copy`, which makes the copy where the value goes (`m_target`). Only what hands the copy on passes that place along (`handsOn`);
-  a copy that only helps to calculate something stays in the current context.
+  a copy that only helps to calculate something stays in the current context. If it becomes an element of an array that somebody else has, only the array knows where (`Node::array`).
 - **A text or an array lives as long as something counts it.** Parameters, and the elements of a loop that do not
   change, are only C++ references to what somebody else counts, and so are the names that `src/borrow_finder.cpp`
   finds. So nothing may replace it while they are used. The `freed/` tests report whoever still uses freed memory.
