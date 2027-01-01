@@ -1,0 +1,53 @@
+import system:Context
+import system:Link
+import system:MessageQueue
+
+/// What a queue hands over can be an instance of a template that is only made for it.
+template <T>
+class Pipe
+{
+    const MessageQueue<Holder<T>> next
+}
+
+template <T>
+class Holder
+{
+    const T value
+    const Link<Node>? link
+}
+
+template <T>
+class Shared
+{
+    const MessageQueue<Shop<T>> shops
+}
+
+template <T>
+class Shop
+{
+    const T value
+    Context<Node> node
+}
+
+class Node
+{
+    const int64 count
+}
+
+class Main
+{
+    static void test (const Pipe<int64> pipe)
+    {
+        pipe.next.finish ()
+    }
+
+    static void testShared (const Shared<int64> shared)
+    {
+        shared.shops.finish ()
+    }
+
+    static void main ()
+    {
+        print ("x")
+    }
+}

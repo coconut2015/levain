@@ -1,0 +1,2 @@
+message_queues_fields_holders.lev:39:29: error: 'Pipe<int64>' does not work: a 'MessageQueue' for Holder<int64> is not supported yet (message_queues_fields_holders.lev:9:11)
+message_queues_fields_holders.lev:44:35: error: 'Shared<int64>' does not work: a 'MessageQueue' for Shop<int64> is not supported yet (message_queues_fields_holders.lev:22:11)

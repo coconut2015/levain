@@ -124,7 +124,10 @@ namespace levain
                 {
                     for (std::size_t i = 0; i < m_classList.size (); ++i)
                     {
-                        if (m_stages[m_classList[i]] < stage)
+                        // more about a class made from a template that is wrong would only confuse
+                        if (m_stages[m_classList[i]] < stage &&
+                            (m_classList[i]->instance == nullptr ||
+                             m_broken.count (m_classList[i]) == 0))
                         {
                             takeStage (m_classList[i], stage);
                         }
