@@ -2,7 +2,8 @@
 ///
 ///     Context<Shop> shop = Context<Shop> (Shop (title: "Books", items: []))
 ///
-/// What goes in or out of it needs a 'copy'.
+/// With a second argument, such as 'limit: 64MB', taking more is an error. What goes in or out of it needs a 'copy'.
+/// Functions that make memory for it are called in a block with '@context (shop)'.
 template <T>
 public class Context
 {
@@ -20,5 +21,12 @@ public class Context
         never throws
     {
         return &this.content
+    }
+
+    /// How many bytes it has taken, which is more than what is in use. Each call can give another number.
+    public const int64 getUsed () const
+        never throws
+    {
+        return Memory.used (this)
     }
 }

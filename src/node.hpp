@@ -131,6 +131,8 @@ namespace levain
         Symbol* symbol = nullptr;
         /** How many context blocks enclose the memory that this expression allocates. */
         int context = 0;
+        /** Of a new Context<T>: the most memory that it can take, or nothing. */
+        const Node* limit = nullptr;
         /** Whether a name is used for the last time here, so that it can hand over its text. */
         bool isLastUse = false;
         /** Whether an optional value is known to be present here. */

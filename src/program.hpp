@@ -171,6 +171,9 @@ namespace levain
     /** Whether it is a Context<T>, which has memory of its own. */
     bool isContextType (const Type* type);
 
+    /** The name in '@context (shop)' if a block or its annotation has one, or nothing. */
+    const Node* getNamedContext (const Node* node);
+
     /** Whether a variable is declared without a value, which a 'transaction' gives it. */
     bool isLater (const Symbol* symbol);
 

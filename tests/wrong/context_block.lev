@@ -1,0 +1,64 @@
+import system:Context
+
+/// What is made in the block belongs to the context, and nothing else does.
+class Shop
+{
+    String title
+    String[] names
+
+    void grow ()
+    {
+        this.title = String.concat (this.title, "!")
+    }
+
+    void growWith (const String name)
+    {
+        this.names.append (name)
+        this.title = String.concat (this.title, name)
+    }
+}
+
+class Main
+{
+    static const String make (const String name)
+    {
+        return String.concat ("made for ", name)
+    }
+
+    /// New, but it has the argument.
+    static String[] wrap (const String name)
+    {
+        return [name]
+    }
+
+    static void main ()
+    {
+        Context<Shop> shop = Context<Shop> (Shop (title: "shop", names: []))
+        Context<Shop> other = Context<Shop> (Shop (title: "other", names: []))
+        const String outside = String.concat ("out", "side")
+        String kept = ""
+        @context (shop)
+        {
+            kept = Main.make ("a")
+            kept = shop.getContent ().title
+            shop.getMutableContent ().title = outside
+            shop.getMutableContent ().names = [outside]
+            shop.getMutableContent ().growWith (outside)
+            const String[] wrapped = Main.wrap (outside)
+            shop.getMutableContent ().title = wrapped[0]
+            String changing = Main.make ("b")
+            changing = String.concat (changing, outside)
+            shop.getMutableContent ().title = changing
+            other.getMutableContent ().title = Main.make ("b")
+            other.getMutableContent ().grow ()
+            @context
+            {
+                shop.getMutableContent ().grow ()
+                shop.getMutableContent ().title = Main.make ("c")
+            }
+        }
+        shop.getMutableContent ().grow ()
+        other.getMutableContent ().title = "changed"
+        print (shop.getContent ().title, other.getContent ().title, kept)
+    }
+}

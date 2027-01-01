@@ -1,0 +1,40 @@
+import system:Context
+import system:Error
+
+class Shop
+{
+    const String title
+    String[] names
+}
+
+class Main
+{
+    static const int64 fill (const int64 count)
+    {
+        Context<Shop> shop = Context<Shop> (Shop (title: "a", names: []), limit: 64KB)
+        for (int64 i = 0; i < count; ++i)
+        {
+            shop.getMutableContent ().names.append (copy (String.concat ("a text that takes ", "some memory")))
+        }
+        return shop.getContent ().names.length
+    }
+
+    static void main ()
+    {
+        Context<Shop> shop = Context<Shop> (Shop (title: "a", names: []))
+        const int64 before = shop.getUsed ()
+        shop.getMutableContent ().names.reserve (100000)
+        const int64 after = shop.getUsed ()
+        print (after - before > 1000000, before < 10000)
+        try
+        {
+            print (Main.fill (100))
+            print (Main.fill (100000))
+        }
+        catch (const Error error)
+        {
+            print (error.getName (), error.getMessage ())
+        }
+        check (shop.getUsed () == shop.getUsed ())
+    }
+}

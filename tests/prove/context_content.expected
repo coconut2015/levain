@@ -1,3 +1,4 @@
 context_content.lev:20:9: note: not proved: this 'ensures' holds
 context_content.lev:29:9: note: not proved: this 'ensures' holds
-context_content.lev: proved 2 of 4 checks; the program makes the other 2 when it runs
+context_content.lev:46:9: note: not proved: this 'ensures' holds
+context_content.lev: proved 2 of 5 checks; the program makes the other 3 when it runs

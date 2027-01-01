@@ -1,0 +1,107 @@
+import system:Context
+
+/// Functions that make memory for a context with a name, in a block that makes it the current one.
+class Shop
+{
+    String title
+    String[] names
+
+    void grow ()
+    {
+        this.title = String.concat (this.title, "!")
+    }
+
+    void setTitle (const String title)
+    {
+        this.title = title
+    }
+
+    void setBoth (const String name, const String title)
+    {
+        this.title = String.concat (title, name)
+        this.names.append (name)
+    }
+}
+
+class Main
+{
+    static const String make (const String name)
+    {
+        return String.concat ("made for ", name)
+    }
+
+    static void rename (Context<Shop> shop, const String name)
+    {
+        @context (shop)
+        {
+            shop.getMutableContent ().setBoth (name: copy (name), title: name)
+        }
+    }
+
+    static void main ()
+    {
+        Context<Shop> shop = Context<Shop> (Shop (title: "a text that is long enough", names: []))
+        const String outside = String.concat ("out", "side")
+        String kept = ""
+        @context (shop)
+        {
+            shop.getMutableContent ().grow ()
+            const String made = Main.make (outside)
+            shop.getMutableContent ().title = made
+            const String title = shop.getContent ().title
+            shop.getMutableContent ().setTitle (String.concat (title, "?"))
+            shop.getMutableContent ().names.append (Main.make ("names"))
+            String[] some = []
+            some.append (made)
+            some.append (outside)
+            kept = copy (shop.getContent ().title)
+            @context
+            {
+                const String temporary = Main.make (shop.getContent ().title)
+                shop.getMutableContent ().names.append (copy (temporary))
+            }
+            print (some.length, made, title)
+        }
+        Main.rename (shop: &shop, name: outside)
+        // inside of another one, and in a loop that goes on early
+        Context<Shop> other = Context<Shop> (Shop (title: "other", names: []))
+        @context (shop)
+        {
+            shop.getMutableContent ().grow ()
+            @context (other)
+            {
+                other.getMutableContent ().grow ()
+                other.getMutableContent ().title = copy (shop.getContent ().title)
+                other.getMutableContent ().grow ()
+            }
+            Main.rename (shop: &shop, name: outside)
+        }
+        for (int64 i = 0; i < 1000; ++i)
+        {
+            @context (other)
+            {
+                const String name = Main.make ("a name that is kept in it")
+                if (i % 2 == 0)
+                {
+                    continue
+                }
+                other.getMutableContent ().setBoth (name: name, title: "x")
+            }
+        }
+        @context (shop)
+        {
+            String changing = ""
+            for (int64 i = 0; i < 3; ++i)
+            {
+                changing = String.concat (changing, "and more ")
+            }
+            shop.getMutableContent ().title = copy (changing)
+        }
+        print (other.getContent ().title, other.getContent ().names.length)
+        for (const String name in shop.getContent ().names)
+        {
+            print (name)
+        }
+        print (shop.getContent ().title, kept)
+    }
+}

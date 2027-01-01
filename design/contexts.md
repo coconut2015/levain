@@ -100,6 +100,7 @@ Where a value goes nowhere, as in an argument that is only read, the copy is in 
 - **While the block runs, `shop` can change, but nobody can replace, hand over or free it**, also no function that is called in it. **It cannot be lent to a task for changes either**, since both would take memory and count texts
   there without a lock. That holds for the callers of a function too, if the block is there. To lend it as `const` is fine, but the task cannot call a function that reads how much
   memory it uses, such as `getUsed ()`, since the block changes that. It does not matter whether the loan or the block was there first.
+  As built, a task that only changes numbers in `shop` can have it in the block, since no task takes memory there or counts texts, with or without a block.
 
 If an exception leaves the block, `shop` stays as it is at that moment, as with any other object. Who wants all or nothing makes a new context and then replaces the old one:
 
@@ -292,7 +293,7 @@ context.
 ## Steps
 
 1. **Done: `copy` in arguments and for arrays**, and the two facts of section 3. That helps without a `Context` too.
-2. **`Context` with a content**, `@context (shop)`, handing over, and the checks for what is copied in and out. All rules in `CLAUDE.md` about contexts and broken objects are changed with it. It comes before `SharedContext`, which is made from it. **Done:** the content, and the checks for what is copied in and out. Left are the block with `getUsed ()` and the limit, and handing over.
+2. **`Context` with a content**, `@context (shop)`, handing over, and the checks for what is copied in and out. All rules in `CLAUDE.md` about contexts and broken objects are changed with it. It comes before `SharedContext`, which is made from it. **Done:** the content, and the checks for what is copied in and out. So is the block, with `getUsed ()` and the limit. Handing over is left.
 3. **`Link`**, with `add`, `get`, `getMutable` and `contains`, and `Link<T>?`.
 4. **`SharedContext` and messages** with a `Context` in them, in steps 2 and 3 of [threads.md](threads.md).
 5. **What the prover knows** about links.

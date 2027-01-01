@@ -1239,6 +1239,28 @@ namespace levain
                type->symbol->name.compare (0, START.size (), START) == 0;
     }
 
+    const Node*
+    getNamedContext (const Node* node)
+    {
+        if (node->kind == NodeKind::Block && node->firstChild != nullptr &&
+            node->firstChild->kind == NodeKind::Annotations)
+        {
+            for (const Node* mark = node->firstChild->firstChild; mark != nullptr;
+                 mark = mark->next)
+            {
+                if (const Node* name = getNamedContext (mark))
+                {
+                    return name;
+                }
+            }
+            return nullptr;
+        }
+        return node->kind == NodeKind::Annotation && node->lexeme.text == "context" &&
+                       node->firstChild != nullptr && node->firstChild->kind == NodeKind::Name
+                   ? node->firstChild
+                   : nullptr;
+    }
+
     bool
     isLater (const Symbol* symbol)
     {

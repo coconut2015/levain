@@ -645,6 +645,12 @@ namespace levain
                             count (node->firstChild);
                         }
                         break;
+                    case NodeKind::Annotation:
+                        if (const Node* context = getNamedContext (node))
+                        {
+                            refill (context); // the block takes and frees memory there
+                        }
+                        break;
                     case NodeKind::Array:
                         countAll (node->firstChild);
                         break;
@@ -714,6 +720,10 @@ namespace levain
                          holdsTexts (node->type))
                 {
                     countInside (valueOf (first)); // a text can be in the context of the array
+                }
+                else if (isBuiltinCall (node, "memoryUsed") && first != nullptr)
+                {
+                    refill (first); // whoever takes memory there changes the number
                 }
                 else if (called != nullptr)
                 {

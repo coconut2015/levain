@@ -2,8 +2,14 @@ import system:Context
 
 class Shop
 {
-    const String title
+    String title
     String[] customers
+
+    /// Makes the new title itself.
+    void addOwner (const String name)
+    {
+        this.title = String.concat (this.title, String.concat (" of ", name))
+    }
 }
 
 class Main
@@ -26,8 +32,21 @@ class Main
     }
     // [use end]
 
+    // [block]
+    static void setOwner (Context<Shop> shop, const String name)
+    {
+        @context (shop)
+        {
+            shop.getMutableContent ().addOwner (name)
+        }
+    }
+    // [block end]
+
     static void main ()
     {
+        Context<Shop> shop = Context<Shop> (Shop (title: "Books", customers: []), limit: 1MB)
+        Main.setOwner (shop: &shop, name: "Ada")
+        print (shop.getContent ().title)
         print (Main.openShop (title: "Books", names: ["Ada", "Grace"]))
     }
 }

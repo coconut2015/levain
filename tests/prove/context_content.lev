@@ -41,6 +41,13 @@ class Main
         return first.getContent ().x
     }
 
+    /// How much memory there is can change, although nothing in the context does.
+    static const bool getSame (const Context<Point> point)
+        ensures result
+    {
+        return point.getUsed () == point.getUsed ()
+    }
+
     static void main ()
     {
         print (Main.getNew (), Main.getChanged (), Main.getFirst ())
