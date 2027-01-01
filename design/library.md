@@ -139,7 +139,7 @@ crypto = { git = "https://example.com/levain-crypto", commit = "...", hash = "sh
 | Class | What it is |
 |---|---|
 | `HashMap<K, V>` | Finds a value by its key |
-| `HashSet<T>` | Each value once, in the order in which they were added |
+| `HashSet<T>` | Each value once |
 | `TreeMap<K, V>` | Sorted by key, also for "all from here to there" |
 | `TreeSet<T>` | Each value once, sorted |
 | `ArrayDeque<T>` | Adds and takes at both ends, for a queue or a stack |
@@ -167,8 +167,8 @@ class Words
 - **`get (key)` requires that there is one**, and hands out a part of the map without a copy. So a mistake is an error at that line. `containsKey (key)` asks before that, and `getOrDefault` has
   a value for when there is none.
 - **`find (key)`, which gives a part of the map or `null`, has to wait.** A result with `&` cannot be `null` today. It would save the second search after `containsKey`, so it is on the list in section 11.
-- **A `HashMap` gives its entries in the order in which they were added.** In other languages the order looks random, and a program gives
-  another result on the next computer. It costs an array of positions. `remove` leaves a gap, and the gaps are closed when there are too many.
+- **A `HashMap` promises no order**, as in Java and C++. Few programs need one, and a `TreeMap` has one. But going through it gives the same order in each run and on each computer, so a program and its tests always give the same result. That costs
+  nothing: the entries are in one array without gaps, next to the table of hashes, and `remove` moves the last one into the gap. If programs need the order in which entries were added, they can get a `LinkedHashMap` later, which is the name in Java.
 - **Nobody can slow down a server with chosen keys.** The hash function has a random start for each program, which even equal numbers from a class cannot get around, see below. Since the order does not depend on
   the hash, a program still does the same each time.
 - `TreeMap` is a B-tree in arrays, so it needs no class that contains itself. **Its keys have the order**, with the interface `Comparable`. A lambda for it, as `sort` has one, would have to
@@ -605,27 +605,26 @@ Each has a recommendation, which is what the text above describes.
 
 1. **`std` has no rights of its own**, so it can leave the compiler at any time (section 1). Then a wrong index in an `ArrayDeque` is a `ContractError`, and not an `IndexError` as for an array, since only `system` can name the kind of an error.
 2. **Wrapped libraries come from the system**, with its updates, and not in an exact version (section 1). The other way is to build each of them in, and to follow every security update ourselves.
-3. **A `HashMap` keeps the order in which entries were added** (section 2). It costs a little memory.
-4. **`finish ()` for writers**, since `close ()` cannot throw, and no `close ()` waits for somebody else (section 4).
-5. **`Math` rounds exactly**, and gives the same on every computer (section 3). It is slower than the functions of the system, and how much has to be measured.
-6. **Files are named by a `Path`**, and not by a `String` (section 4). It is a little more to write, and the only way to open each file that exists.
-7. **A log line is written at once** (section 8). The other way is faster, and loses the last lines before a crash.
+3. **`finish ()` for writers**, since `close ()` cannot throw, and no `close ()` waits for somebody else (section 4).
+4. **`Math` rounds exactly**, and gives the same on every computer (section 3). It is slower than the functions of the system, and how much has to be measured.
+5. **Files are named by a `Path`**, and not by a `String` (section 4). It is a little more to write, and the only way to open each file that exists.
+6. **A log line is written at once** (section 8). The other way is faster, and loses the last lines before a crash.
 
 **Encryption and the network:**
 
-8. **OpenSSL 3.0 or later** for encryption and TLS, with the methods that it has (section 6). With 3.2 there would be newer ones, but many systems do not have it. libsodium is harder to use wrongly, but has no TLS, so there would be two.
-9. **No old methods, and no way to turn off a check** (section 6).
-10. **HTTP written in Levain**, and not as a wrapper (section 5). It takes longer, and a mistake is ours.
+7. **OpenSSL 3.0 or later** for encryption and TLS, with the methods that it has (section 6). With 3.2 there would be newer ones, but many systems do not have it. libsodium is harder to use wrongly, but has no TLS, so there would be two.
+8. **No old methods, and no way to turn off a check** (section 6).
+9. **HTTP written in Levain**, and not as a wrapper (section 5). It takes longer, and a mistake is ours.
 
 **C:**
 
-11. **Separate memory for what C gets**, always in tests and debug builds, and in release builds for the modules that ask for it (section 10).
+10. **Separate memory for what C gets**, always in tests and debug builds, and in release builds for the modules that ask for it (section 10).
 
 **Science and the order:**
 
-12. **`Matrix.multiply` gives the same everywhere, and `Blas.multiply` is fast** (section 9). The other way is only the fast one.
-13. **A small demonstration comes after step 5**, and the real one after the library.
+11. **`Matrix.multiply` gives the same everywhere, and `Blas.multiply` is fast** (section 9). The other way is only the fast one.
+12. **A small demonstration comes after step 5**, and the real one after the library.
 
 **Decided already:** `system` has only what the language needs, with `Math`. `HashMap` and the like, files, the network with HTTP and what is useful are in `std`, which will change without the compiler one day. Encryption, TLS and SSH are
-modules of their own. C functions have two marks, `@native` and `@unsafe`. The library is as large as those of C and C++ and has the names of Java, with a hash map and a sorted map. The library comes before a demonstration, input and output, the network and encryption are part of it, wrappers are fine, science is
+modules of their own. C functions have two marks, `@native` and `@unsafe`. A `HashMap` promises no order. The library is as large as those of C and C++ and has the names of Java, with a hash map and a sorted map. The library comes before a demonstration, input and output, the network and encryption are part of it, wrappers are fine, science is
 considered, `int128` and `uint128` have operators, and no class has any.
