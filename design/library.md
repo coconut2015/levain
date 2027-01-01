@@ -253,8 +253,14 @@ public interface OutputStream : Closeable
         throws only IOException
         changes only this
 
-    /// Writes what is still kept, and throws if that fails.
+    /// Hands on what is still kept. More can be written after it.
+    void flush ()
+        throws only IOException
+        changes only this
+
+    /// Writes what is still kept, and closes it. It is closed after an exception too.
     void finish ()
+        ensures this.isClosed ()
         throws only IOException
         changes only this
 }
@@ -290,9 +296,16 @@ static const int64 countLines (const Path path)
 ```
 
 - **All are `Closeable`**, so the end of the block closes them.
-- **A `close ()` cannot throw, but writing can fail as late as there**, for example if the disk is full. Other languages lose that. So a writer has `finish ()`,
-  which writes the rest and throws if it cannot. Without it, the last bytes may be missing. Not calling it
-  after an exception is right, since nobody wants the half file then. Whether the compiler can find a forgotten `finish ()` is open.
+- **Decided: three functions for a writer, and each does one thing:**
+
+  | | What it does | Can it throw? |
+  |---|---|---|
+  | `flush ()` | Hands on what is still kept. The writer stays open | yes |
+  | `finish ()` | Writes the rest and closes the file. All is complete after it | yes |
+  | `close ()` | Only releases the file, and drops what was not written. The end of the block calls it, and after `finish ()` it does nothing | no |
+
+  `close ()` cannot throw, since it also runs when there is an exception already. But writing the rest can fail, for example if the disk is full, and other languages lose that. Not calling `finish ()` after an exception is right, since nobody
+  wants the half file then. **If it is forgotten, the last bytes are missing.** So the compiler should report a writer that gets to the normal end of its block without it. How is open.
 - **Each function takes a `Path`**, and a program writes `Path ("data.txt")`. Nothing is converted by itself, and there are no two functions with one name. A name from a `Directory` that is not valid UTF-8 can be opened as any other, and `getText ()` throws `CharacterCodingException` for it.
 - **`Files.replaceString (path, text)` gives the old file or the new one, and never half of it**, also if the computer loses power. It writes a new file with a random name in the same directory, gives it
   the rights of the old one, waits until it is on the disk (`fsync`, and `F_FULLFSYNC` on macOS), renames it, and waits for the directory. If anything fails or stops it, the new file is deleted. For a link, the file behind it is replaced. This is
@@ -333,7 +346,7 @@ tasks within Duration.seconds (5)
 
 - **Each wait for the network can be stopped**, so a server that ends does not hang at a silent client. The operating system cannot interrupt looking up a name, so a thread of the runtime does that, and the task only waits for it. If the task
   stops, nobody wants the answer any more, and the thread ends when it comes.
-- `close ()` of a connection never waits. `finish ()` says that nothing more comes, and waits until all is sent.
+- `close ()` of a connection never waits. `finish ()` sends the rest, waits until all is sent, and closes it. `shutdownOutput ()` only says that nothing more comes, so the answer can still be read.
 - At first, a task that waits needs a thread. Step 7 of [threads.md](threads.md) changes that, and programs stay the same.
 - How a connection that a loop has accepted goes to a new task is open there. Until that is decided, a `MessageQueue` takes it to a worker.
 - **`SocketException` is an `IOException`**, with `ConnectException` and `UnknownHostException` below it.
@@ -605,25 +618,24 @@ Each has a recommendation, which is what the text above describes.
 **What the library is like:**
 
 1. **Wrapped libraries come from the system**, with its updates, and not in an exact version (section 1). The other way is to build each of them in, and to follow every security update ourselves.
-2. **`finish ()` for writers**, since `close ()` cannot throw, and no `close ()` waits for somebody else (section 4).
-3. **Files are named by a `Path`**, and not by a `String` (section 4). It is a little more to write, and the only way to open each file that exists.
-4. **A log line is written at once** (section 8). The other way is faster, and loses the last lines before a crash.
+2. **Files are named by a `Path`**, and not by a `String` (section 4). It is a little more to write, and the only way to open each file that exists.
+3. **A log line is written at once** (section 8). The other way is faster, and loses the last lines before a crash.
 
 **Encryption and the network:**
 
-5. **OpenSSL 3.0 or later** for encryption and TLS, with the methods that it has (section 6). With 3.2 there would be newer ones, but many systems do not have it. libsodium is harder to use wrongly, but has no TLS, so there would be two.
-6. **No old methods, and no way to turn off a check** (section 6).
-7. **HTTP written in Levain**, and not as a wrapper (section 5). It takes longer, and a mistake is ours.
+4. **OpenSSL 3.0 or later** for encryption and TLS, with the methods that it has (section 6). With 3.2 there would be newer ones, but many systems do not have it. libsodium is harder to use wrongly, but has no TLS, so there would be two.
+5. **No old methods, and no way to turn off a check** (section 6).
+6. **HTTP written in Levain**, and not as a wrapper (section 5). It takes longer, and a mistake is ours.
 
 **C:**
 
-8. **Separate memory for what C gets**, always in tests and debug builds, and in release builds for the modules that ask for it (section 10).
+7. **Separate memory for what C gets**, always in tests and debug builds, and in release builds for the modules that ask for it (section 10).
 
 **Science and the order:**
 
-9. **`Matrix.multiply` gives the same everywhere, and `Blas.multiply` is fast** (section 9). The other way is only the fast one.
-10. **A small demonstration comes after step 5**, and the real one after the library.
+8. **`Matrix.multiply` gives the same everywhere, and `Blas.multiply` is fast** (section 9). The other way is only the fast one.
+9. **A small demonstration comes after step 5**, and the real one after the library.
 
 **Decided already:** `system` has only what the language needs, with `Math`. `HashMap` and the like, files, the network with HTTP and what is useful are in `std`, which will change without the compiler one day. Encryption, TLS and SSH are
-modules of their own. C functions have two marks, `@native` and `@unsafe`. `std` throws only exceptions, and no errors. A `HashMap` promises no order. `Math` rounds exactly, and its speed is measured before it is built. If it is much slower, a fast version gets a name of its own. The library is as large as those of C and C++ and has the names of Java, with a hash map and a sorted map. The library comes before a demonstration, input and output, the network and encryption are part of it, wrappers are fine, science is
+modules of their own. C functions have two marks, `@native` and `@unsafe`. `std` throws only exceptions, and no errors. `finish ()` completes and closes, and `close ()` only releases. A `HashMap` promises no order. `Math` rounds exactly, and its speed is measured before it is built. If it is much slower, a fast version gets a name of its own. The library is as large as those of C and C++ and has the names of Java, with a hash map and a sorted map. The library comes before a demonstration, input and output, the network and encryption are part of it, wrappers are fine, science is
 considered, `int128` and `uint128` have operators, and no class has any.
