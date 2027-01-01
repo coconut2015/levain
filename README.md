@@ -31,6 +31,16 @@ static void transfer (Account from, Account to, const uint64 amount)
 }
 ```
 
+## For AI
+
+**Start with [skills/levain/SKILL.md](skills/levain/SKILL.md)**, and then read
+[what is different from C++, Java and Rust](skills/levain/guide/mistakes.md). The
+[other pages](skills/levain/guide/overview.md) are short and have one topic each. None of them needs a compiler, and the tests run every
+program in them.
+
+An agent that reads skills gets all of it with a copy of the directory `skills/levain`. For Claude Code, that is
+`.claude/skills/levain` in a project.
+
 ## Status
 
 Levain is at its beginning. Small programs work: `levain` checks them, proves what it can with the

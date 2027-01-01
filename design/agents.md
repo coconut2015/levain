@@ -40,8 +40,10 @@ the compiler infers which exceptions there are, and proves contracts.
 
 ## Decided
 
-- `levain guide` has short texts of its own, in `guide/`. The pages of `docs_src` explain more, and an agent pays for each line.
+- `levain guide` has short texts of its own, in `skills/levain/guide/`. The pages of `docs_src` explain more, and an agent pays for each line.
   The tests run each program in them.
+- **They are files next to the skill file**, since an agent often has no compiler yet. `levain guide` shows the same files. So everything that
+  an agent needs to begin works without it, also how to build it.
 
 ## Open
 

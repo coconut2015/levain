@@ -5,6 +5,8 @@ compiles to C++. There is no garbage collector, no `null` that crashes, and no d
 
 ## How to work
 
+This needs the compiler. If it is not there, see [install](install.md). The pages help without it too.
+
 1. Ask before you write: `levain query show Account.withdraw` has the facts of a function without its body, and
    `levain query impact Account.withdraw` what a change can break.
 2. Write the contract first: `requires` for what the caller has to make sure of, `ensures` for what it gets.
@@ -57,18 +59,20 @@ Ada has 70
 
 ## Topics
 
-`levain guide <topic>` has one page for each:
+Each is a file next to this one. `levain guide <topic>` shows the same.
 
 | Topic | What it is about |
 |---|---|
-| `mistakes` | What is written differently than in C++, Java and Rust. **Read this first.** |
-| `syntax` | Classes, functions, loops, style |
-| `types` | Numbers, text, arrays, enums, values that can be missing |
-| `contracts` | `requires`, `ensures`, invariants, and how to get a proof |
-| `exceptions` | Exceptions, errors, `finally`, `transaction`, releasing |
-| `memory` | `copy`, `&`, references, `@context`, `Context` |
-| `generic` | Inheritance, interfaces, templates, lambdas, iterators |
-| `tasks` | `tasks`, `start`, `get ()`, `@parallel` |
-| `sharing` | `SharedContext`, `synchronized`, `MessageQueue`, `Atomic` |
-| `modules` | `module.toml`, `import`, `public`, dependencies |
-| `tests` | `@test`, `check`, coverage, orders of tasks |
+| [mistakes](mistakes.md) | What is written differently than in C++, Java and Rust. **Read this first.** |
+| [syntax](syntax.md) | Classes, functions, loops, style |
+| [types](types.md) | Numbers, text, arrays, enums, values that can be missing |
+| [contracts](contracts.md) | `requires`, `ensures`, invariants, and how to get a proof |
+| [exceptions](exceptions.md) | Exceptions, errors, `finally`, `transaction`, releasing |
+| [memory](memory.md) | `copy`, `&`, references, `@context`, `Context` |
+| [generic](generic.md) | Inheritance, interfaces, templates, lambdas, iterators |
+| [tasks](tasks.md) | `tasks`, `start`, `get ()`, `@parallel` |
+| [sharing](sharing.md) | `SharedContext`, `synchronized`, `MessageQueue`, `Atomic` |
+| [system](system.md) | The classes that are always there, and what is not there yet |
+| [modules](modules.md) | `module.toml`, `import`, `public`, dependencies, questions to the compiler |
+| [tests](tests.md) | `@test`, `check`, coverage, orders of tasks |
+| [install](install.md) | How to get the compiler |

@@ -53,12 +53,12 @@ done
 grep -q "passed" "$work/output" && fail "nothing should run"
 
 # the guide is in the compiler, and each topic in its list is there
-for topic in $("$levain" guide | sed -n 's/^| `\([a-z]*\)` |.*/\1/p')
+for topic in $("$levain" guide | sed -n 's/^| \[\([a-z]*\)\].*/\1/p')
 do
     "$levain" guide "$topic" > "$work/output" 2>&1 || fail "the guide has no '$topic'"
-    "$levain" guide "$topic" | cmp - "$tests/../guide/$topic.md" || fail "'$topic' is another page"
+    "$levain" guide "$topic" | cmp - "$tests/../skills/levain/guide/$topic.md" || fail "'$topic' is another page"
 done
-grep -q "^# Tests" "$work/output" || fail "the last topic is 'tests'"
+grep -q "^# Getting the compiler" "$work/output" || fail "the last topic is 'install'"
 "$levain" guide nothing > "$work/output" 2>&1 && fail "there is no such topic"
 grep -q "no topic 'nothing', but: overview mistakes" "$work/output" || fail "it lists the topics"
 "$levain" guide tasks --json > "$work/output" 2>&1 && fail "the guide has no options"

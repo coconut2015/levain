@@ -5,14 +5,19 @@ description: Writes, changes and checks code in Levain, a language with proved c
 
 # Working with Levain
 
-You have not seen much Levain, and it is not C++, Java or Rust. The compiler explains it, for its own version and without a network:
+You have not seen much Levain, and it is not C++, Java or Rust. The pages in `guide/` next to this file explain it. They need no compiler.
 
-- `levain guide mistakes` has what you would write, and what Levain has in its place. **Read it before your first line.**
-- `levain guide` lists the other topics. Read the one that you need, such as `levain guide tasks`.
+1. **Read [mistakes](guide/mistakes.md) before your first line.** It has what you would write, and what Levain has in its place.
+2. [syntax](guide/syntax.md) and [types](guide/types.md) have whole programs to look at.
+3. [overview](guide/overview.md) lists the other topics. Read the one that you need, such as [tasks](guide/tasks.md).
+4. [system](guide/system.md) has all classes that exist. There are no others yet, so do not invent one.
+
+Is there a compiler? Try `levain --help`. If not, [install](guide/install.md) says how to build it. Until then, write what you can, and say
+that it is not checked. With a compiler, `levain guide <topic>` shows the page for its version.
 
 ## Before you change something
 
-Ask the compiler. That is shorter than reading the files, and includes what no file says, such as the exceptions of a function.
+With a compiler, ask it. That is shorter than reading the files, and includes what no file says, such as the exceptions of a function.
 
 - `levain query show Account.withdraw`: its declaration, contract and facts
 - `levain query impact Account.withdraw`: what a change can break
@@ -23,7 +28,7 @@ Ask the compiler. That is shorter than reading the files, and includes what no f
 1. Write the signature with its contract: `requires`, `ensures`, `throws only`.
 2. Write the body.
 3. `levain check`. Fix the first message first, since others can follow from it. Most say how to write it.
-4. Look at what is not proved. `levain guide contracts` says what to do. It is checked at run time, so it is no mistake.
+4. Look at what is not proved. [contracts](guide/contracts.md) says what to do. It is checked at run time, so it is no mistake.
 5. Write a test for what no proof covers, and run `levain test`. With tasks, run `levain test --schedules 100`.
 
 `levain check --no-proof` is faster while you still look for mistakes.

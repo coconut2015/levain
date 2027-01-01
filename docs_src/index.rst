@@ -40,6 +40,9 @@ none is larger, and no index is ever out of bounds.
    ``--no-proof`` skips the proofs for a quick try. The program does the same
    either way.
 
+AI starts with `SKILL.md <https://github.com/coconut2015/levain/blob/main/skills/levain/SKILL.md>`__, which
+needs no compiler.
+
 :doc:`getting-started/ideas` explains why the language is the way it is.
 
 Status

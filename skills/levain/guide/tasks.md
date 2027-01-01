@@ -119,4 +119,4 @@ class Main
 - What a task changes, nobody else can use until its `get ()`. Several tasks can read the same.
 - What a task returns needs `copy` if it is a part of its arguments.
 - **`@parallel`** is for a loop through an array whose rounds only change their own element.
-- The compiler refuses each data race. To change something together, see `levain guide sharing`.
+- The compiler refuses each data race. To change something together, see [sharing](sharing.md).

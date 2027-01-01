@@ -123,7 +123,7 @@ if (Python3_Interpreter_FOUND)
               "${PROJECT_SOURCE_DIR}")
     set_tests_properties (docs/highlighter PROPERTIES SKIP_RETURN_CODE 77)
     # the programs in the guide and the skill file
-    file (GLOB pages CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/guide/*.md")
+    file (GLOB pages CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/skills/levain/guide/*.md")
     foreach (page ${pages} "${PROJECT_SOURCE_DIR}/skills/levain/SKILL.md")
         get_filename_component (name "${page}" NAME_WE)
         add_test (NAME guide/${name} COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/guide.py"
