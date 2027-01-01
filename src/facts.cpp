@@ -617,9 +617,10 @@ namespace levain
             void
             replace (const Node* place)
             {
-                if (place->kind == NodeKind::Name && place->symbol->isParameter)
+                const Node* root = getRoot (place); // it can have a context in a field
+                if (root != nullptr && root->symbol->isParameter)
                 {
-                    replaced.insert (place->symbol);
+                    replaced.insert (root->symbol);
                 }
             }
 
@@ -648,7 +649,7 @@ namespace levain
                         {
                             refill (node->firstChild);
                         }
-                        if (isContextType (node->firstChild->type))
+                        if (holdsContext (node->firstChild->type))
                         {
                             replace (node->firstChild);
                         }
@@ -1606,7 +1607,7 @@ namespace levain
                     if (variable->isMutable)
                     {
                         function->facts.refilled.insert (variable);
-                        if (isContextType (variable->type))
+                        if (holdsContext (variable->type))
                         {
                             function->facts.replaced.insert (variable);
                         }

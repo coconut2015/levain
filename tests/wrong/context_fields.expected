@@ -1,2 +1,6 @@
-context_fields.lev:11:5: error: a 'Context' in another object, an array, a '?' or a task, and a reference to one is not supported yet
-context_fields.lev:16:11: error: a 'Context' in another object, an array, a '?' or a task, and a reference to one is not supported yet
+context_fields.lev:18:11: error: a 'Context' in an array, a '?', a task or another 'Context', and a reference to one is not supported yet
+context_fields.lev:23:20: error: a 'Context' in an array, a '?', a task or another 'Context', and a reference to one is not supported yet
+context_fields.lev:30:26: error: a 'Context' in a singleton, in something 'Releasable' or thrown, and in a class with others above or below it is not supported yet
+context_fields.lev:35:26: error: a 'Context' in a singleton, in something 'Releasable' or thrown, and in a class with others above or below it is not supported yet
+context_fields.lev:45:26: error: a 'Context' in a singleton, in something 'Releasable' or thrown, and in a class with others above or below it is not supported yet
+context_fields.lev:62:26: error: a 'Context' in a singleton, in something 'Releasable' or thrown, and in a class with others above or below it is not supported yet

@@ -1,0 +1,2 @@
+context_in_objects_replaced.lev:53:16: error: 'office.shop' cannot change here, since 'shop' refers to it and is still needed
+context_in_objects_replaced.lev:60:16: error: 'office.shop' cannot change here, since 'shop' refers to it and is still needed

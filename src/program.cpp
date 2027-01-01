@@ -854,7 +854,7 @@ namespace levain
         bool isKept = statement->kind == NodeKind::Assign && statement->isAdded &&
                       statement->lastChild->kind == NodeKind::Call;
         const bool isReplacing = statement->kind == NodeKind::Assign && !statement->isAdded &&
-                                 isContextType (statement->firstChild->type);
+                                 holdsContext (statement->firstChild->type);
         if ((!isReturn && !isKept && !isReplacing && statement->kind != NodeKind::Let) ||
             statement->firstChild == nullptr)
         {
@@ -864,7 +864,7 @@ namespace levain
         auto isOwner = [] (const Node* node)
         {
             return node->kind == NodeKind::Name && node->symbol != nullptr &&
-                   (node->symbol->isOwner || isContextType (node->symbol->type));
+                   (node->symbol->isOwner || holdsContext (node->symbol->type));
         };
         if (isKept)
         {
@@ -1242,6 +1242,56 @@ namespace levain
                type->symbol->name.compare (0, START.size (), START) == 0;
     }
 
+    bool
+    holdsContext (const Type* type)
+    {
+        while (type != nullptr && (type->is (TypeKind::Optional) || type->is (TypeKind::Slice)))
+        {
+            type = type->element;
+        }
+        if (type == nullptr || !type->is (TypeKind::Class))
+        {
+            return false;
+        }
+        if (isContextType (type))
+        {
+            return true;
+        }
+        // an array of its own class is no part of it, and one with contexts is not allowed
+        const std::vector<Symbol*>& fields = type->symbol->fields;
+        return std::any_of (fields.begin (), fields.end (),
+                            [] (const Symbol* field)
+                            {
+                                return !field->isReference && field->type != nullptr &&
+                                       !field->type->is (TypeKind::Slice) &&
+                                       !field->type->is (TypeKind::Optional) &&
+                                       holdsContext (field->type);
+                            });
+    }
+
+    std::string
+    describePlace (const Node* place)
+    {
+        switch (place->kind)
+        {
+            case NodeKind::Argument:
+                return describePlace (place->firstChild);
+            case NodeKind::Name:
+                return std::string (place->lexeme.text);
+            case NodeKind::Member:
+                return describePlace (place->firstChild) + "." + std::string (place->lexeme.text);
+            case NodeKind::Index:
+                return describePlace (place->firstChild) + "[...]";
+            case NodeKind::Call:
+                return isReferenceCall (place)
+                           ? describePlace (place->firstChild->next) + "." +
+                                 std::string (place->symbol->node->lexeme.text) + " ()"
+                           : "the result of '" + place->symbol->name + "'";
+            default:
+                return "this value";
+        }
+    }
+
     const Node*
     getNamedContext (const Node* node)
     {
@@ -1259,7 +1309,9 @@ namespace levain
             return nullptr;
         }
         return node->kind == NodeKind::Annotation && node->lexeme.text == "context" &&
-                       node->firstChild != nullptr && node->firstChild->kind == NodeKind::Name
+                       node->firstChild != nullptr &&
+                       (node->firstChild->kind == NodeKind::Name ||
+                        node->firstChild->kind == NodeKind::Member)
                    ? node->firstChild
                    : nullptr;
     }

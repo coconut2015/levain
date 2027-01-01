@@ -293,7 +293,7 @@ context.
 ## Steps
 
 1. **Done: `copy` in arguments and for arrays**, and the two facts of section 3. That helps without a `Context` too.
-2. **`Context` with a content**, `@context (shop)`, handing over, and the checks for what is copied in and out. All rules in `CLAUDE.md` about contexts and broken objects are changed with it. It comes before `SharedContext`, which is made from it. **Done:** the content, and the checks for what is copied in and out. So is the block, with `getUsed ()` and the limit. So are returning a context and replacing one. Left are fields, and `complete`.
+2. **`Context` with a content**, `@context (shop)`, handing over, and the checks for what is copied in and out. All rules in `CLAUDE.md` about contexts and broken objects are changed with it. It comes before `SharedContext`, which is made from it. **Done:** the content, and the checks for what is copied in and out. So is the block, with `getUsed ()` and the limit. So are returning a context and replacing one, and contexts in the fields of an object, which has one owner then. Left is `complete`.
 3. **`Link`**, with `add`, `get`, `getMutable` and `contains`, and `Link<T>?`.
 4. **`SharedContext` and messages** with a `Context` in them, in steps 2 and 3 of [threads.md](threads.md).
 5. **What the prover knows** about links.

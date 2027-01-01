@@ -1,0 +1,119 @@
+import system:Context
+
+/// Nothing goes into the context of a field or out of it, and an object with one has one owner.
+class Shop
+{
+    String title
+    String[] names
+
+    void grow ()
+    {
+        this.title = String.concat (this.title, "!")
+    }
+}
+
+class Office
+{
+    String name
+    Context<Shop> shop
+    Context<Shop> spare
+
+    Shop& getMutableShop ()
+    {
+        return &this.shop.getMutableContent ()
+    }
+
+    void grow ()
+    {
+        this.name = String.concat (this.name, "!")
+    }
+
+    void renew (const String name)
+    {
+        this.shop = Main.makeShop ()
+        this.name = copy (name)
+    }
+}
+
+class Main
+{
+    static Context<Shop> makeShop ()
+    {
+        return Context<Shop> (Shop (title: "shop", names: []))
+    }
+
+    static Office makeOffice ()
+    {
+        return Office (name: "office", shop: Main.makeShop (), spare: Main.makeShop ())
+    }
+
+    static void goesOut (Office office)
+    {
+        office.name = office.shop.getContent ().title
+    }
+
+    static const String isReturned (const Office office)
+    {
+        return office.shop.getContent ().title
+    }
+
+    static void isUnknown (Office office)
+    {
+        office.getMutableShop ().title = "new"
+    }
+
+    static void isCopied (const Office office)
+    {
+        const Office second = copy (office)
+    }
+
+    static void hasTwoNames (const Office office)
+    {
+        const Office second = office
+    }
+
+    static void isTakenOut (Office office)
+    {
+        const Context<Shop> shop = office.shop
+    }
+
+    static void isGone (Office office)
+    {
+        const Office next = Main.makeOffice ()
+        office = next
+        print (next.name)
+    }
+
+    static void isInTwo ()
+    {
+        const Context<Shop> shop = Main.makeShop ()
+        const Office office = Office (name: "office", shop: shop, spare: shop)
+    }
+
+    static void isOnlyUsed ()
+    {
+        const Context<Shop> shop = Main.makeShop ()
+        print (Office (name: "office", shop: shop, spare: Main.makeShop ()).name)
+    }
+
+    static void isReplaced (Office office)
+    {
+        @context (office.shop)
+        {
+            office.spare = Main.makeShop ()
+            office.shop = Main.makeShop ()
+        }
+    }
+
+    static void isReplacedWithAll (Office office)
+    {
+        @context (office.shop)
+        {
+            office = Main.makeOffice ()
+        }
+    }
+
+    static void main ()
+    {
+    }
+}

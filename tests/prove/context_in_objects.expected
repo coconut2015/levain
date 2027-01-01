@@ -1,0 +1,4 @@
+context_in_objects.lev:18:9: note: not proved: this 'check' holds
+context_in_objects.lev:32:9: note: not proved: this 'check' holds
+context_in_objects.lev:53:9: note: not proved: this 'check' holds
+context_in_objects.lev: proved 2 of 5 checks; the program makes the other 3 when it runs

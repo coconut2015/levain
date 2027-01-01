@@ -1,0 +1,98 @@
+import system:Context
+
+/// What is only known when all functions are checked: new memory, and what goes where.
+class Shop
+{
+    String title
+    String[] names
+
+    void grow ()
+    {
+        this.title = String.concat (this.title, "!")
+    }
+}
+
+class Office
+{
+    String name
+    Context<Shop> shop
+    Context<Shop> spare
+
+    Shop& getMutableShop ()
+    {
+        return &this.shop.getMutableContent ()
+    }
+
+    void grow ()
+    {
+        this.name = String.concat (this.name, "!")
+    }
+
+    void renew (const String name)
+    {
+        this.shop = Main.makeShop ()
+        this.name = copy (name)
+    }
+}
+
+class Main
+{
+    static Context<Shop> makeShop ()
+    {
+        return Context<Shop> (Shop (title: "shop", names: []))
+    }
+
+    static Office makeOffice ()
+    {
+        return Office (name: "office", shop: Main.makeShop (), spare: Main.makeShop ())
+    }
+
+    static void goesIn (Office office, const String title)
+    {
+        office.shop.getMutableContent ().title = title
+    }
+
+    static void goesAcross (Office office)
+    {
+        const Shop spare = office.spare.getContent ()
+        office.shop.getMutableContent ().title = spare.title
+    }
+
+    static Office isShorter ()
+    {
+        @context
+        {
+            return Office (name: String.concat ("a", "b"), shop: Main.makeShop (), spare: Main.makeShop ())
+        }
+    }
+
+    static void growsOutside (Office office)
+    {
+        office.shop.getMutableContent ().grow ()
+    }
+
+    static void growsOther (Office office)
+    {
+        @context (office.shop)
+        {
+            office.spare.getMutableContent ().grow ()
+        }
+    }
+
+    static void growsObject (Office office)
+    {
+        @context (office.shop)
+        {
+            office.grow ()
+        }
+    }
+
+    static void growsUnknown (Office office)
+    {
+        office.getMutableShop ().grow ()
+    }
+
+    static void main ()
+    {
+    }
+}
