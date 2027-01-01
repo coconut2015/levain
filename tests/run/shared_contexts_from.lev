@@ -15,6 +15,26 @@ class Shop
     Link<Customer>[] customers
 }
 
+/// A template does not know the type of the content, and needs none to hand it over.
+template <T>
+class Sharing
+{
+    const SharedContext<T> shared
+
+    static Sharing<T> open (const String title, const T other)
+    {
+        const Context<T> next = Context<T> (copy (other))
+        print (title)
+        const SharedContext<T> made = SharedContext.from (next)
+        return Sharing<T> (made)
+    }
+}
+
+class Label
+{
+    const String text
+}
+
 class Main
 {
     static Context<Shop> read (const String title, const int64 count)
@@ -93,5 +113,23 @@ class Main
         }
         print (loading.isSuccessful ())
         Main.show (latest)
+
+        const Label label = Label ("label")
+        const Sharing<Label> sharing = Sharing<Label>.open (title: "template", other: label)
+        lock (const Label found in sharing.shared)
+        {
+            print (found.text)
+        }
+        const SharedContext<Label> last = Main.share (Label ("of a function"))
+        lock (const Label found in last)
+        {
+            print (found.text)
+        }
+    }
+
+    template <T>
+    static SharedContext<T> share (const T content)
+    {
+        return SharedContext.from (Context<T> (copy (content)))
     }
 }

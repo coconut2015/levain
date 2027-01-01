@@ -4,4 +4,7 @@ nmx 3 adaTea 100
 nmx 1 adaNew 100
 true
 Next! 2 adaNext 0
+template
+label
+of a function
 exit code 0

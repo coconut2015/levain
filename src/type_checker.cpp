@@ -798,6 +798,10 @@ namespace levain
                 {
                     return; // nobody wrote its type
                 }
+                if (findShared (node) != nullptr)
+                {
+                    return; // its type follows from the argument, which is next to this
+                }
                 if (node->kind == NodeKind::TypeName && node->bound == nullptr &&
                     names.count (node->lexeme.text) != 0)
                 {
@@ -11403,6 +11407,24 @@ namespace levain
                 reset ();
             }
 
+            /** The class in 'SharedContext.from', or nothing if this is something else. */
+            const Symbol*
+            findShared (const Node* callee)
+            {
+                const Node* name = callee->firstChild;
+                if (callee->kind != NodeKind::Member || callee->lexeme.text != "from" ||
+                    name->kind != NodeKind::TypeName || name->bound != nullptr ||
+                    name->firstChild != nullptr)
+                {
+                    return nullptr;
+                }
+                const Symbol* found = findClass (name, name->lexeme.text);
+                return found != nullptr && found->name == std::string (SYSTEM_MODULE) + ":" +
+                                                              SHARED_CONTEXT_NAME
+                           ? found
+                           : nullptr;
+            }
+
             /** 'SharedContext.from (shop)', a new object that takes the context over as its field.
              */
             const Type*
@@ -11431,12 +11453,7 @@ namespace levain
             const Type*
             inferStaticCall (Node* node, Node* callee, const std::string& name)
             {
-                const Symbol* shared =
-                    name == "from" && callee->firstChild->firstChild == nullptr
-                        ? findClass (callee->firstChild, callee->firstChild->lexeme.text)
-                        : nullptr;
-                if (shared != nullptr &&
-                    shared->name == std::string (SYSTEM_MODULE) + ":" + SHARED_CONTEXT_NAME)
+                if (const Symbol* shared = findShared (callee))
                 {
                     return inferShared (node, shared);
                 }
