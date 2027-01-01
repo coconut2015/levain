@@ -220,8 +220,8 @@ They hold for now, and can change once the first libraries are written with them
 2. **`ensures` is checked in each build**, also in release builds. A compiled library in Levain is trusted there
    ([modules.md](modules.md)), since the compiler has proved it. Nobody has proved this.
 3. **C++ in files of its own**, and no declarations of C functions in Levain.
-4. **A program has to allow it for each module**, with a list in its own module file. The module `system` needs no permission, since it
-   comes with the compiler.
+4. **A program has to allow it for each module**, with a list in its own module file. The modules `system` and `std` need no permission, as long as they
+   come with the compiler.
 5. **`@unproven` goes away.**
 
 Still open: the names of three limits. Several tasks can call it at once, the same arguments give the same result, and it always

@@ -393,7 +393,7 @@ the program has taken care of it. `levain query catches` lists each `catch` for 
 
 ### Logging
 
-**`Log` is a library in `system`, written in Levain.** The compiler and the runtime only collect and write the trace.
+**`Log` is a class in `std`, written in Levain.** The compiler and the runtime only collect and write the trace.
 It comes with the standard library. Its model is log4j, which has proved itself in Java:
 
 - A logger for each module and class, with a level. What has none gets it from what it is in, so `bank` counts for

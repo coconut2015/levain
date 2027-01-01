@@ -1753,29 +1753,27 @@ Annotations of the language are lower case: `@context (limit: 64MB)`, `@test`, `
 ### The module `system`
 
 **Decided: there is a module `system`**, and `print` and `String` are in it. So they have one clear home, and
-`levain query` shows them like all other code. Files, the clock and whatever else a program gets from its
-computer follow with the standard library.
+`levain query` shows them like all other code. It has only what the language itself needs, such as arrays, `Iterator`, `Context` and `Math`.
 
 **Decided: `String` and `print` need no `import`**, as with `java.lang`. Each text in quotes is a `String`, so the
 compiler has to know it anyway. Everything else in `system` is imported like the classes of any other module.
 
-**Decided: `system` is the only name for what comes with Levain**, and no other module can have it. So an import shows who
-made something:
+**Decided: what most programs use is in a second module, `std`**: `HashMap` and the like, files, the network and more. It comes with the compiler for now, and will change without it one day ([library.md](library.md)).
+No other module can have one of these two names. So an import shows who made something:
 
 ```
 import system:Iterator
-import system:collections/HashMap
-import system:files/File
+import std:collections/HashMap
+import std:files/File
 import bank:transfer/Limits
 ```
 
-- What comes later gets a directory in `system`, such as `collections` and `files`, and not a module of its own.
 - A program does not name `system` in its module file. It is built into the compiler, so both always have the same
-  version. Only the files that a program needs are compiled.
+  version. It does not name `std` either, until that has versions of its own. Only the files that a program needs are compiled.
 - Its source is in `library/system/src/`, as in any module, but without a module file, since it is built into the compiler.
   It follows the same rules as all other modules. The one exception is `characterAt`, a function of `String` that only
   `system:Characters` can call. `text.chars ()` is built on it.
-- Only what nearly every program could need belongs there. A driver for a database or a GUI is a module like all others,
+- Encryption, SSH and the like are modules of their own. A driver for a database or a GUI is a module like all others,
   also if it is made by the same people.
 
 Proposed, and not decided:

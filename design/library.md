@@ -33,7 +33,7 @@ gets the name from there, and its functions as well, as long as they mean the sa
 | `<cmath>`, `<complex>` | `Math`, and `Complex` in `science` |
 | `<cstdlib>` | `Program`, `Process` |
 | `<thread>`, `<mutex>`, `<atomic>`, `<future>` | [threads.md](threads.md) |
-| `<regex>` | a module of its own |
+| `<regex>` | the module `regex` |
 | `<locale>` | left out. `unicode` has what programs need of it |
 | sockets, OpenSSL | `Socket`, `ServerSocket`, and the module `crypto` |
 
@@ -52,27 +52,60 @@ Rules for all of it:
 7. **Memory of Levain comes from the current context.** What a wrapped library keeps behind a handle comes from `malloc`. It does not count for the limit of a context, and the
    documentation of the class says so.
 
-## 1. What is in `system`, and what is not
+## 1. Three places: `system`, `std` and other modules
 
-[syntax.md](syntax.md) says: `system` is the only name for what comes with Levain, and it has only what nearly every program could need. So:
+**Decided:** `system` has what the language itself needs. What most programs use is in `std`. What is large, or wraps somebody else's library, is a module of its own.
 
-| Part | Where | Needs |
+| Module | What is in it | Changes with |
 |---|---|---|
-| Collections | `system:collections/...` | |
-| Texts and numbers | `system:text/...`, `system:numbers/...` | |
-| Input and output, files | `system:io/...`, `system:files/...` | the operating system |
-| Network | `system:network/...` | the operating system |
-| Time, random numbers (also for secrets), the program itself | `system:time/...`, `system:random/...`, `system:program/...` | the operating system |
-| Logging | `system:log/...` | |
-| Encryption and TLS | a module `crypto` | OpenSSL |
-| JSON | a module `json` | |
-| HTTP | a module `http` | `crypto` for HTTPS |
-| Compression | a module `compression` | zlib, zstd |
-| SQLite | a module `sqlite` | SQLite |
-| Science | a module `science` | BLAS, LAPACK |
+| **`system`** | What the compiler knows or what belongs to the basic types: arrays, `String`, `Iterator`, `Exception` and `Error`, `Closeable`, `Transaction`, `Task`, `Context`, `SharedContext`, `MessageQueue`, `Duration`, `Math` | the language |
+| **`std`** | `HashMap` and the like, files, the network, and other useful classes | its own pace, as the goal |
+| **Modules of their own** | `crypto`, `ssh`, `http` and others | their own pace |
 
-**The line is easy to draw: a part of `system` needs nothing but the operating system.** Each of the other modules is in a repository of its own,
-made by the same people, and a program names it in its module file as any other one:
+**What is in `std`:**
+
+| Directory | Classes |
+|---|---|
+| `std:collections/...` | `HashMap`, `HashSet`, `TreeMap`, `TreeSet`, `ArrayDeque`, `PriorityQueue`, `Hashable` |
+| `std:text/...` | `StringBuilder`, `Format` |
+| `std:numbers/...` | `Decimal`, `BigInteger`, `BigDecimal` |
+| `std:io/...` | `InputStream`, `OutputStream`, `BufferedReader`, `BufferedWriter` |
+| `std:files/...` | `File`, `Files`, `Path`, `Directory` |
+| `std:network/...` | `Socket`, `ServerSocket` |
+| `std:time/...` | `Instant`, `ZonedDateTime`, `Clock`, `Stopwatch` |
+| `std:utils/...` | `Random`, `SecureRandom`, `Program`, `Process` |
+| `std:log/...` | `Log` |
+| `std:json/...` | the classes of section 8 |
+
+```
+import std:collections/HashMap
+import std:files/File
+import system:Iterator
+import system:Math
+```
+
+**The goal is that `std` changes without the compiler.** A mistake in `HashMap` should not need a new compiler, and a new compiler should not change `HashMap`. So it is made in a way that it can leave at any time:
+
+- **It can do nothing that other modules cannot.** Nothing in the compiler knows its classes, and it cannot call what only `system` can. A class for which the compiler needs to know the name belongs into `system`.
+- It has a directory and a module file of its own, `library/std`, and its tests run with `levain test`.
+- **For now it comes with the compiler**, and a program imports from it without naming it in its module file. Later it gets versions, and a program names the one that it wants, as for any dependency.
+- It needs the operating system and nothing else. Like `system`, it needs no `unsafe` line as long as it comes with the compiler.
+- Only what a program uses is compiled, so a large `std` costs nothing.
+
+**Modules of their own:**
+
+| Module | What it is | Needs |
+|---|---|---|
+| `crypto` | Encryption and TLS, which is the new name of SSL. Both are in OpenSSL, so they are one module | OpenSSL |
+| `ssh` | Commands and files on another computer | libssh2, `crypto` |
+| `http` | The client and the server | `crypto` for HTTPS |
+| `compression` | | zlib, zstd |
+| `sqlite` | | SQLite |
+| `unicode` | Upper case, sorting and encodings for all languages | ICU |
+| `regex` | Regular expressions. Small enough for `std` later | |
+| `science` | Section 9 | BLAS, LAPACK |
+
+Each is in a repository of its own, made by the same people, and a program names it in its module file as any other one:
 
 ```toml
 unsafe = ["crypto"]
@@ -82,14 +115,14 @@ crypto = { git = "https://example.com/levain-crypto", commit = "...", hash = "sh
 ```
 
 - So a program that only sorts numbers does not need OpenSSL to be installed.
-- A hole in OpenSSL can be closed without a new version of the compiler.
-- The `unsafe` line shows a reviewer at once which foreign code a program relies on. `system` needs none, as [unsafe.md](unsafe.md) says.
+- A hole in OpenSSL can be closed without a new version of the compiler or of `std`.
+- The `unsafe` line shows a reviewer at once which foreign code a program relies on.
 
 **Where a wrapped library comes from:**
 
 | | Linux | macOS |
 |---|---|---|
-| OpenSSL | the system | Homebrew, since macOS has none to build with |
+| OpenSSL, libssh2 | the system | Homebrew, since macOS has none to build with |
 | BLAS, LAPACK | OpenBLAS from the system | Accelerate, which is a part of macOS |
 | zlib | the system | the system |
 | zstd | the system | Homebrew |
@@ -97,7 +130,7 @@ crypto = { git = "https://example.com/levain-crypto", commit = "...", hash = "sh
 
 - **This is an exception to "exact versions only"** of [modules.md](modules.md), and on purpose: a hole in OpenSSL is closed by an update of the system, or of Homebrew. Each module says which version it needs at least,
   and checks that when the program starts.
-- Correct rounding for `Math` (section 3) is the only foreign code in `system`, and comes with the compiler. How large it is, and whether it runs everywhere, has to be checked first.
+- Correct rounding for `Math` (section 3) is the only foreign code of others in `system`, and comes with the compiler. How large it is, and whether it runs everywhere, has to be checked first.
 - Windows follows when Levain runs there.
 
 **Licenses count.** What a program is linked with must not force its own source to be open. So FFTW, which is under the GPL, is out.
@@ -114,7 +147,7 @@ crypto = { git = "https://example.com/levain-crypto", commit = "...", hash = "sh
 | `PriorityQueue<T>` | Always gives the smallest one first |
 
 ```
-import system:collections/HashMap
+import std:collections/HashMap
 
 class Words
 {
@@ -146,7 +179,7 @@ class Words
 **A key of a `HashMap` needs an interface.** Numbers, `bool`, `char`, enums and `String` have it built in. A class says so:
 
 ```
-import system:collections/Hasher
+import std:collections/Hasher
 
 template <T>
 public interface Hashable
@@ -188,13 +221,13 @@ when programs need it.
 - **Bytes become a text only by a check**: `String.fromBytes (bytes)` throws `CharacterCodingException`.
 - `float64` is written with as few digits as give the same number again, and read exactly. Both are known algorithms, and give the same on every computer.
 - Upper case for all languages, sorting for people, and other encodings need large tables. They come later, in a module `unicode` around ICU.
-- Regular expressions come in a module of their own. They are a good first demonstration of Levain.
+- Regular expressions come in the module `regex`. They are a good first demonstration of Levain.
 
 **Numbers:**
 
 - `int128` and `uint128` are types of the compiler with operators, like `int64`.
 - `Decimal`, then `BigInteger` and `BigDecimal`, are classes with functions, as [syntax.md](syntax.md) describes. They have no operators.
-- **`Math` has `sqrt`, `sin`, `exp`, `log` and the like.** The functions of the operating system differ in the last digit from one computer to the next, which
+- **`Math` is in `system`**, and has `sqrt`, `sin`, `exp`, `log` and the like.** The functions of the operating system differ in the last digit from one computer to the next, which
   would break the rule that floating point gives the same result everywhere. So they come from a library that rounds exactly, such as CORE-MATH, which is built in. Its
   license allows that.
 
@@ -347,13 +380,13 @@ So the methods below are those that 3.0 has. Newer ones can follow, since all re
 
 ## 7. Time, random numbers and the program itself
 
-- **`Duration`** is a length of time. **`Stopwatch`** measures one, with a clock that never goes back. **`Instant`** is a point in time in UTC, to store and to log, and **`ZonedDateTime`** is what people write, with a `ZoneId`. They are classes of
+- **`Duration`** is a length of time. It is in `system`, since `tasks within` needs it. **`Stopwatch`** measures one, with a clock that never goes back. **`Instant`** is a point in time in UTC, to store and to log, and **`ZonedDateTime`** is what people write, with a `ZoneId`. They are classes of
   their own, so nobody adds seconds to milliseconds.
 - The rules for time zones change, and come from the computer. So a `ZonedDateTime` can differ between two computers, and its documentation says so.
 - **`Clock`** is an interface, and a test gives its own. The limits of `tasks within` use the real one.
 - **`Random (seed)`** gives the same numbers on every computer. There is no version without a seed, since a test that fails once could not be
   repeated. `Random.fromSystem ()` takes one from the operating system, and `getSeed ()` tells it. Its algorithm has a name and never changes: another one would be another class.
-- **`SecureRandom`** is for keys, tokens and whatever nobody must guess. It comes straight from the operating system. It is in `system`, so that nobody takes `Random` for that.
+- **`SecureRandom`** is for keys, tokens and whatever nobody must guess. It comes straight from the operating system. It is next to `Random` in `std`, so that nobody takes `Random` for that.
 - **`Program`** has the arguments, variables of the environment, and the exit code. `Process` starts other programs:
   - The arguments are an array, and never a line for a shell. The program is a path, or a name that is looked up in `PATH` if the caller asks for it.
   - It gets the variables of the environment only as far as the caller says, and none of our open files. So all files and connections of the library are opened in a way that no other program inherits.
@@ -375,7 +408,7 @@ So the methods below are those that 3.0 has. Newer ones can follow, since all re
 - Writing in the background is faster, but loses the last lines of a crash. It can come later for those who want it. It needs a `trySend` for the `MessageQueue`, which drops a line when that is full, and a task that `main` starts.
 - Logs are for a file or the error output. Sending them over the network is the job of another program.
 
-**JSON** is the module `json`. Its API is that of [cookjson-cpp](https://github.com/coconut2015/cookjson-cpp), with the same names, and there are the same two ways.
+**JSON** is in `std:json`. Its API is that of [cookjson-cpp](https://github.com/coconut2015/cookjson-cpp), with the same names, and there are the same two ways.
 
 The **tree** has all of a document in memory:
 
@@ -448,7 +481,7 @@ What has to differ, and why:
 | `JsonError::STATE` of the writer | an error, through a `requires` | A value without its key is a mistake in the program |
 
 - **What is in a document is never an error, but a `JsonException`**: a missing key, a text in place of a number, or a number that is too large. It comes from outside, so a program has to expect it. `getLocation ()` has the line and the column.
-- The tests of cookjson-cpp are used for this module too.
+- The tests of cookjson-cpp are used for it too.
 - A tree that can change needs arrays inside arrays that change in place, as containers do (section 2).
 
 Filling objects by themselves waits for annotations that are processed when compiling.
@@ -554,8 +587,7 @@ Each has a recommendation, which is what the text above describes.
 
 **What the library is like:**
 
-1. **What needs more than the operating system is a module of its own**, and not in `system` (section 1). The other way is one large
-   `system`, where everything is there at once, and everybody needs OpenSSL.
+1. **`std` has no rights of its own**, so it can leave the compiler at any time (section 1). Then a wrong index in an `ArrayDeque` is a `ContractError`, and not an `IndexError` as for an array, since only `system` can name the kind of an error.
 2. **Wrapped libraries come from the system**, with its updates, and not in an exact version (section 1). The other way is to build each of them in, and to follow every security update ourselves.
 3. **A `HashMap` keeps the order in which entries were added** (section 2). It costs a little memory.
 4. **`finish ()` for writers**, since `close ()` cannot throw, and no `close ()` waits for somebody else (section 4).
@@ -579,5 +611,6 @@ Each has a recommendation, which is what the text above describes.
 13. **`Matrix.multiply` gives the same everywhere, and `Blas.multiply` is fast** (section 9). The other way is only the fast one.
 14. **A small demonstration comes after step 5**, and the real one after the library.
 
-**Decided already:** the library is as large as those of C and C++ and has the names of Java, with a hash map and a sorted map. The library comes before a demonstration, input and output, the network and encryption are part of it, wrappers are fine, science is
+**Decided already:** `system` has only what the language needs, with `Math`. `HashMap` and the like, files, the network and what is useful are in `std`, which will change without the compiler one day. Encryption, TLS and SSH are
+modules of their own. The library is as large as those of C and C++ and has the names of Java, with a hash map and a sorted map. The library comes before a demonstration, input and output, the network and encryption are part of it, wrappers are fine, science is
 considered, `int128` and `uint128` have operators, and no class has any.
