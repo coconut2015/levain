@@ -1,0 +1,22 @@
+/// Only the field that is taken has to stay, and the others can go with the block.
+class Pair
+{
+    const String left
+    const String right
+}
+
+class Main
+{
+    static void main ()
+    {
+        String title = ""
+        @context
+        {
+            const String inner = String.concat ("a", "b")
+            title = Pair (left: inner, right: "x").right
+            title = Pair (left: inner, right: copy (inner)).right
+            title = Pair (left: inner, right: "x").left
+        }
+        print (title)
+    }
+}

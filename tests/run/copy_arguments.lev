@@ -167,6 +167,7 @@ class Main
     static void lengths (const String text)
     {
         int64 length = 0
+        String fixed = ""
         Box box = Box (text: "", entry: null, size: 0)
         const int64 before = Memory.used ()
         for (int64 i = 0; i < 2000; ++i)
@@ -176,10 +177,12 @@ class Main
                 const String inner = String.concat (text, "!")
                 length = Main.pick (left: copy (inner), right: "").byteLength
                 length = Main.wrap (copy (inner)).text.byteLength
+                fixed = Entry (name: "fixed", parts: [Main.pick (left: copy (inner), right: "")]).name
                 box.setSize (Main.pick (left: copy (inner), right: "").byteLength)
             }
         }
-        print (length, box.size, Memory.used () == before)
+        fixed = String.concat (fixed, "!")
+        print (length, fixed, box.size, Memory.used () == before)
     }
 
     /// In a loop, so that memory which is gone is used again.

@@ -5937,7 +5937,9 @@ namespace levain
                 while (holdsPointers (value->type) &&
                        (value->kind == NodeKind::Member || value->kind == NodeKind::Index))
                 {
-                    value = value->firstChild; // a part goes there with what it is a part of
+                    // a part goes there with what it is a part of
+                    Node* field = const_cast<Node*> (findGiven (value));
+                    value = field != nullptr ? field : value->firstChild;
                 }
                 if (!holdsPointers (value->type))
                 {
@@ -6149,7 +6151,8 @@ namespace levain
                 const bool isCall = node->kind == NodeKind::Call;
                 if (node->kind == NodeKind::Member || node->kind == NodeKind::Index)
                 {
-                    return originOf (node->firstChild);
+                    const Node* part = findGiven (node);
+                    return originOf (part != nullptr ? part : node->firstChild);
                 }
                 if (isCall && (isReferenceCall (node) || takesOut (node)))
                 {
@@ -6273,7 +6276,10 @@ namespace levain
                     }
                     case NodeKind::Member:
                     case NodeKind::Index:
-                        return canLiveLonger (node->firstChild);
+                    {
+                        const Node* part = findGiven (node);
+                        return canLiveLonger (part != nullptr ? part : node->firstChild);
+                    }
                     case NodeKind::Conditional:
                         return canLiveLonger (node->firstChild->next) ||
                                canLiveLonger (node->lastChild);
@@ -6351,8 +6357,8 @@ namespace levain
                 {
                     function->returnsNewMemory = known.count (function) == 0;
                 }
-                // What is found only becomes more, so this ends. What stays where does not depend on
-                // what is new, so after the first time all copies have their places.
+                // What is found only becomes more, so this ends. What stays where does not depend
+                // on what is new, so after the first time all copies have their places.
                 while (findKept ())
                 {
                 }
@@ -6413,8 +6419,8 @@ namespace levain
                     Node* copy = argument.copy;
                     copy->array = findArray (argument.destination);
                     // with an array, it is there as long as that
-                    copy->context = copy->array != nullptr ? STATIC_REGION
-                                                           : findContext (argument.destination);
+                    copy->context =
+                        copy->array != nullptr ? STATIC_REGION : findContext (argument.destination);
                     copy->isOutward = copy->context != argument.context;
                 }
                 m_variableOrigins.clear ();
@@ -6540,7 +6546,8 @@ namespace levain
                     [&] (const Node* value, const Symbol* other)
                     {
                         if (parameter->kept.count (other) == 0 ||
-                            describeLost (originOfArgument (call, value, other).region, owner, "").empty ())
+                            describeLost (originOfArgument (call, value, other).region, owner, "")
+                                .empty ())
                         {
                             return;
                         }
@@ -8262,6 +8269,28 @@ namespace levain
             bool m_hasTarget = false;
             const Node* m_targetArray = nullptr; // what gets the value as an element
 
+            /** What a new object gets for a field, if only that field of it is used. */
+            const Node*
+            findGiven (const Node* member) const
+            {
+                const Node* object = member->firstChild;
+                if (member->kind != NodeKind::Member || object->kind != NodeKind::Call ||
+                    object->symbol->kind != SymbolKind::Class || isOpen (object->type))
+                {
+                    return nullptr;
+                }
+                const Node* child = object->firstChild->next;
+                for (const Symbol* field : object->symbol->fields)
+                {
+                    if (field->name == member->lexeme.text)
+                    {
+                        return valueOf (child);
+                    }
+                    child = child->next;
+                }
+                return nullptr;
+            }
+
             /** The innermost context whose memory a value can point into. */
             int
             regionOf (const Node* node)
@@ -8295,7 +8324,10 @@ namespace levain
                                                                           : node->symbol->region;
                     case NodeKind::Member:
                     case NodeKind::Index:
-                        return regionOf (node->firstChild);
+                    {
+                        const Node* part = findGiven (node);
+                        return regionOf (part != nullptr ? part : node->firstChild);
+                    }
                     case NodeKind::Conditional:
                         return std::max (regionOf (node->firstChild->next),
                                          regionOf (node->lastChild));
