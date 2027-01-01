@@ -10,11 +10,13 @@ public class File : Releasable
         return File (name: name, closed: false)
     }
 
+    @overrides
     public const bool isReleased () const
     {
         return this.closed
     }
 
+    @overrides
     public void release ()
     {
         if (not this.closed)

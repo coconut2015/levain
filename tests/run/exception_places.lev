@@ -59,6 +59,7 @@ interface Drawn
 @implements (Drawn)
 class DeepHole : Hole
 {
+    @overrides
     override void draw () const
     {
         throw BException (message: "deep hole", number: 2)

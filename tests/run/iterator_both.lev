@@ -7,16 +7,19 @@ class Steps
 {
     int64 rest
 
+    @overrides
     Steps getReadIterator () const
     {
         return Steps (3)
     }
 
+    @overrides
     const bool hasNext () const
     {
         return this.rest > 0
     }
 
+    @overrides
     const int64 next ()
     {
         --this.rest

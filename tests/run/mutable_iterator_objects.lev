@@ -15,11 +15,13 @@ class Square : Shape
 {
     int64 side
 
+    @overrides
     const int64 getArea () const
     {
         return this.side < 1000 ? this.side * this.side : 0
     }
 
+    @overrides
     void grow (const int64 by)
     {
         this.side = by
@@ -30,11 +32,13 @@ class Line : Shape
 {
     int64 length
 
+    @overrides
     const int64 getArea () const
     {
         return 0
     }
 
+    @overrides
     void grow (const int64 by)
     {
         this.length = by
@@ -48,11 +52,13 @@ class MutableQueueIterator
     Queue<T>& queue
     int64 position
 
+    @overrides
     const bool hasNext () const
     {
         return this.position < this.queue.items.length
     }
 
+    @overrides
     T& next ()
     {
         const int64 current = this.position
@@ -67,6 +73,7 @@ class Queue
 {
     T[] items
 
+    @overrides
     MutableQueueIterator<T> getMutableIterator ()
     {
         return MutableQueueIterator<T> (queue: &this, position: 0)

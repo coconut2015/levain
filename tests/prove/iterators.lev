@@ -8,11 +8,13 @@ class Digits
     const int64 count
     int64 position
 
+    @overrides
     const bool hasNext () const
     {
         return this.position < this.count
     }
 
+    @overrides
     const int64 next ()
         ensures result >= 0 and result < 10
     {
@@ -26,6 +28,7 @@ class Range
 {
     const int64 count
 
+    @overrides
     Digits getReadIterator () const
     {
         return Digits (count: this.count, position: 0)

@@ -7,11 +7,13 @@ class Task
     const String name
     int64 rank
 
+    @overrides
     const int64 getRank () const
     {
         return this.rank > 0 ? this.rank : 0
     }
 
+    @overrides
     void moveTo (const int64 rank)
     {
         this.rank = rank

@@ -22,11 +22,13 @@ class Books
 {
     int64 pages
 
+    @overrides
     const int64 getSize () const
     {
         return this.pages > 0 ? this.pages : 1
     }
 
+    @overrides
     void add (const int64 count)
     {
         if (this.pages < 1_000_000 and count < 1_000_000)

@@ -1,2 +1,2 @@
-src/Box.lev:11:52: error: this is public, and 'interfaceObjects:Inner' is not
-src/Box.lev:17:25: error: this is public, and 'interfaceObjects:Inner' is not
+src/Box.lev:12:52: error: this is public, and 'interfaceObjects:Inner' is not
+src/Box.lev:18:25: error: this is public, and 'interfaceObjects:Inner' is not

@@ -1,6 +1,6 @@
 releasing_default.lev: proved 1 of 2 checks; the program makes the other 1 when it runs
 proved HouseTest.closes
-releasing_default.lev:38: error: this does not hold: check (house.isReleased ())
+releasing_default.lev:40: error: this does not hold: check (house.isReleased ())
 FAILED HouseTest.isOpen: it ended with an error
 releasing_default.lev: 1 of 2 tests passed
 LEVAIN_TRACE=errors shows the calls that led to each error

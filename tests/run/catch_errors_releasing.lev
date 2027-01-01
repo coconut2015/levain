@@ -12,6 +12,7 @@ class A : Releasable
     {
     }
 
+    @overrides
     const bool isReleased () const
     {
         return this.closed
@@ -22,6 +23,7 @@ class A : Releasable
     }
 
     // an error can have left the object broken before, so 'helper' can end this
+    @overrides
     void release ()
     {
         this.closed = true
@@ -54,11 +56,13 @@ class Holder : Releasable
         return Holder (part)
     }
 
+    @overrides
     const bool isReleased () const
     {
         return this.part.isReleased ()
     }
 
+    @overrides
     void release ()
     {
         this.part.release ()

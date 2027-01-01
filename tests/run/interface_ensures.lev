@@ -21,9 +21,11 @@ class Base : Shape
 {
     int64 size
 
+    @overrides
     virtual const int64 getArea (const int64 scale) const = 0
         never throws
 
+    @overrides
     virtual void grow (const int64 by)
     {
         this.size = by

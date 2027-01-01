@@ -33,11 +33,13 @@ class Different
 {
     int64 count
 
+    @overrides
     void click (const int64 x, const int64 z)
     {
         this.count = x + z
     }
 
+    @overrides
     const String getTooltip ()
     {
         ++this.count
@@ -50,11 +52,13 @@ class Results
 {
     int64 count
 
+    @overrides
     void click (const int64 x)
     {
         this.count = x
     }
 
+    @overrides
     const int64 getTooltip () const
     {
         return this.count
@@ -67,6 +71,7 @@ class Demanding
 {
     const int64 rank
 
+    @overrides
     const int64 getRank (const int64 base) const
         requires base > 5
     {
@@ -79,6 +84,7 @@ class NoOrder
 {
     const int64 size
 
+    @overrides
     Missing make () const
     {
         return Missing ()
@@ -91,6 +97,7 @@ class Template
     const int64 rank
 
     template <T>
+    @overrides
     const int64 getRank (const T base) const
     {
         return this.rank
@@ -115,6 +122,7 @@ class Heir : Base
 @implements (Ordered)
 class Override : Base
 {
+    @overrides
     override const int64 getRank (const int64 base) const
     {
         return 1

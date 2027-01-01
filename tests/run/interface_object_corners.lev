@@ -41,26 +41,31 @@ class Bag : Items<T>, Printed
 {
     T[max] items
 
+    @overrides
     const String getName () const
     {
         return "bag"
     }
 
+    @overrides
     const int64 getCount () const
     {
         return this.items.length
     }
 
+    @overrides
     const T& getItem (const int64 index) const
     {
         return this.items[index]
     }
 
+    @overrides
     void addItem (const T item)
     {
         this.items.append (item)
     }
 
+    @overrides
     void show () const
     {
         print (this.getName (), this.items.length)
@@ -71,12 +76,14 @@ class Base : Printed
 {
     int64 uses
 
+    @overrides
     virtual const String getName () const
         never throws
     {
         return "base"
     }
 
+    @overrides
     void show () const
     {
         print ("shows", this.getName ())
@@ -93,11 +100,13 @@ class Heir : Base, Source, Named
 {
     String title
 
+    @overrides
     override const String getName () const
     {
         return String.concat ("heir ", this.title)
     }
 
+    @overrides
     Bag<int64> getItems () const
     {
         int64[max] items = array (max: 4)
@@ -105,6 +114,7 @@ class Heir : Base, Source, Named
         return Bag<int64> (copy (items))
     }
 
+    @overrides
     String& getTitle ()
     {
         return &this.title
@@ -123,11 +133,13 @@ class Group : Printed
 {
     const Printed[] parts
 
+    @overrides
     const String getName () const
     {
         return "group"
     }
 
+    @overrides
     void show () const
     {
         for (const Printed part in this.parts)

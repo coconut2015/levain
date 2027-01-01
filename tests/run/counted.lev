@@ -20,11 +20,13 @@ class Elements
     const T[]& values
     int64 index
 
+    @overrides
     const bool hasNext () const
     {
         return this.index < this.values.length
     }
 
+    @overrides
     const T& next ()
     {
         const int64 index = this.index

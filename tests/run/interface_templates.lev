@@ -21,16 +21,19 @@ class Person : Named
     const String name
     int64 value
 
+    @overrides
     const String getName () const
     {
         return this.name
     }
 
+    @overrides
     const int64 get () const
     {
         return this.value
     }
 
+    @overrides
     void set (const int64 value)
     {
         this.value = value
@@ -41,11 +44,13 @@ class Cell : Source<Named>
 {
     Named value
 
+    @overrides
     const Named& get () const
     {
         return this.value
     }
 
+    @overrides
     void set (const Named value)
     {
         this.value = copy (value)
@@ -58,11 +63,13 @@ class Wrap : Source<T>
     T value
     const Source<T>? next
 
+    @overrides
     const T& get () const
     {
         return this.value
     }
 
+    @overrides
     void set (const T value)
     {
         this.value = copy (value)

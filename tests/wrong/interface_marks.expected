@@ -1,0 +1,7 @@
+interface_marks.lev:16:17: error: 'getSize' is a function of the interface 'Named', so write '@overrides' on the line before it
+interface_marks.lev:21:17: error: 'getName' is a function of the interface 'Named', so write '@overrides' on the line before it
+interface_marks.lev:29:17: error: 'getSize' is a function of the interface 'Sized', so write '@overrides' on the line before it
+interface_marks.lev:44:6: error: 'Nothing' names no interface that has 'getCount'
+interface_marks.lev:53:6: error: 'Plain' names no interface that has 'getSize'
+interface_marks.lev:72:26: error: 'getSize' is a function of the interface 'Sized', so write '@overrides' on the line before it
+interface_marks.lev:81:6: error: 'OnlyInterface' names no interface that has 'getSize'; for a function of the base class, write 'override' alone

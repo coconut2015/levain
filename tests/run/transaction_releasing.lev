@@ -13,11 +13,13 @@ class File : Releasable
         return File (name: String.concat ("file ", name), isDone: false, isBad: isBad)
     }
 
+    @overrides
     const bool isReleased () const
     {
         return this.isDone
     }
 
+    @overrides
     void release ()
     {
         if (this.isDone)

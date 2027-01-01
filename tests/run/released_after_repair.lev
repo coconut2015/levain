@@ -20,11 +20,13 @@ class Files : Releasable
         return this.count
     }
 
+    @overrides
     const bool isReleased () const
     {
         return this.getCount () == 0
     }
 
+    @overrides
     void release ()
     {
         print ("closing", this.count, "and", this.ids.length)
@@ -55,11 +57,13 @@ class Folders : Releasable
         return this.count
     }
 
+    @overrides
     const bool isReleased () const
     {
         return this.getCount () == 0
     }
 
+    @overrides
     void release ()
     {
         print ("closing folders", this.count, "and", this.ids.length)

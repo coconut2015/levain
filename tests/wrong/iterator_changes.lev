@@ -8,11 +8,13 @@ class QueueIterator
     const Queue& queue
     int64 position
 
+    @overrides
     const bool hasNext () const
     {
         return this.position < this.queue.items.length
     }
 
+    @overrides
     const int64 next ()
     {
         ++this.position
@@ -31,6 +33,7 @@ class Queue
         this.items.append (item)
     }
 
+    @overrides
     QueueIterator getReadIterator () const
     {
         return QueueIterator (queue: this, position: 0)

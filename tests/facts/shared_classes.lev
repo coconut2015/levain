@@ -52,11 +52,13 @@ class File : Releasable
 {
     const String name
 
+    @overrides
     void release ()
     {
         print (this.name)
     }
 
+    @overrides
     const bool isReleased () const
     {
         return this.name == ""
@@ -70,6 +72,7 @@ interface Step
 
 class Bonus : Step
 {
+    @overrides
     const int64 getAmount () const
     {
         return 1
@@ -79,6 +82,7 @@ class Bonus : Step
 @implements (Step)
 class Other
 {
+    @overrides
     const int64 getAmount () const
     {
         return 1

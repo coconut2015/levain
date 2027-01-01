@@ -54,6 +54,7 @@ interface Changer
 
 class Renewer : Changer
 {
+    @overrides
     void change (Context<Shop> shop)
     {
         shop = Main.make ()

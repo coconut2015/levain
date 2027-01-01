@@ -25,11 +25,13 @@ class Bad : Releasable
         this.closed = false
     }
 
+    @overrides
     const bool isReleased () const
     {
         return this.closed
     }
 
+    @overrides
     void release ()
     {
         this.closed = true

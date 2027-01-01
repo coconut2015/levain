@@ -6,11 +6,13 @@ class Door : Releasable
     const String name
     bool closed
 
+    @overrides
     const bool isReleased () const
     {
         return this.closed
     }
 
+    @overrides
     void release ()
     {
         if (not this.closed)
@@ -28,11 +30,13 @@ class House : Releasable
 
     invariant this.size > 0
 
+    @overrides
     const bool isReleased () const
     {
         return this.door.isReleased ()
     }
 
+    @overrides
     void release ()
     {
         print ("close house")

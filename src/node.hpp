@@ -52,6 +52,8 @@ namespace levain
     /** The functions of a 'Releasable'. */
     inline constexpr std::string_view RELEASE_NAME = "release";
     inline constexpr std::string_view IS_RELEASED_NAME = "isReleased";
+    inline constexpr std::string_view OVERRIDES_NAME =
+        "overrides"; // as the annotation '@overrides'
 
     /** The class that 'Task<int64>' is written with. */
     inline constexpr const char* TASK_NAME = "Task";

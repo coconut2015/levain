@@ -1,3 +1,3 @@
-releasable.lev:80:9: note: not proved: this 'check' holds
-releasable.lev:84:9: note: not proved: this 'ensures' holds
+releasable.lev:84:9: note: not proved: this 'check' holds
+releasable.lev:88:9: note: not proved: this 'ensures' holds
 releasable.lev: proved 11 of 13 checks; the program makes the other 2 when it runs

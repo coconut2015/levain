@@ -25,11 +25,13 @@ interface Child : Parent
 template <T>
 class Box
 {
+    @overrides
     const bool isReady () const
     {
         return true
     }
 
+    @overrides
     const bool isOk (const int64 limit) const
     {
         return limit != 7
@@ -58,6 +60,7 @@ interface Safest : Safe
 @implements (Safest)
 class Heir : Base
 {
+    @overrides
     const bool isSafe () const
     {
         return true
@@ -68,6 +71,7 @@ class Heir : Base
 @implements (Safe, Risky)
 class Base
 {
+    @overrides
     virtual const int64 getSize () const
     {
         return 5
@@ -77,6 +81,7 @@ class Base
 @implements (Risky, Safe)
 class Replaced : Base
 {
+    @overrides
     override const int64 getSize () const
     {
         return 6

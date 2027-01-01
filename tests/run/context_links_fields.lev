@@ -82,6 +82,7 @@ class SmallTeam
 {
     Context<Staff> staff
 
+    @overrides
     const Link<Person> getLeader () const
     {
         return this.staff.getContent ().all[0]

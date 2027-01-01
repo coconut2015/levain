@@ -5,11 +5,13 @@ class File : Releasable
     const String name
     bool isDone
 
+    @overrides
     const bool isReleased () const
     {
         return this.isDone
     }
 
+    @overrides
     void release ()
         ensures this.isDone
     {
@@ -24,11 +26,13 @@ class Closer
     File& file
     bool isDone
 
+    @overrides
     const bool isReleased () const
     {
         return this.isDone
     }
 
+    @overrides
     void release ()
     {
         this.isDone = true

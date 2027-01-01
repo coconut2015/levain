@@ -20,11 +20,13 @@ class Base : Releasable
         return this.a + this.b
     }
 
+    @overrides
     virtual const bool isReleased () const
     {
         return this.a == 0
     }
 
+    @overrides
     virtual void release ()
     {
         this.a = 0

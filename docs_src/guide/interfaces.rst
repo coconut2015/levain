@@ -15,6 +15,9 @@ A class says with ``@implements`` that it has an interface:
 
 - **It is a promise that the compiler checks**, and nothing else. It changes nothing about how a function is called, so
   the only cost when the program runs is that of contracts that are not proved.
+- **Each function that the class has because of the interface is marked with** ``@overrides``, on the line before it. So
+  whoever reads it knows that the interface says something about it too. The mark is an error if no interface that the class names
+  has such a function, for example after the interface has given it another name.
 - **The contracts of the interface are those of the class too.** Here nobody can call ``add`` of ``Books`` with a
   negative count, and the prover shows that ``getSize`` never gets smaller. What it cannot prove is checked when the
   program runs, as for all contracts.
@@ -50,6 +53,8 @@ also be used where only the interface is known: as a variable, a parameter, a fi
 
 - It includes everything that ``@implements`` does. A class can have its base class there too, which comes first, as in
   ``class Button : Widget, Clickable``.
+- ``@overrides`` is for functions of an interface, and ``override`` for those of a base class, which others can replace again. A function
+  that is in both has both: ``@overrides``, and ``override`` on the next line. If only the base class names the interface, ``override`` is enough.
 - A call through the interface depends on the object, so it costs as much as one of a
   :doc:`virtual function <inheritance>`. A call on a ``Button`` itself stays direct.
 - What the page about :doc:`inheritance` says about contracts and about who has an object is true here as well. For a

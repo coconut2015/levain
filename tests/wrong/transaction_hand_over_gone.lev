@@ -4,11 +4,13 @@ class File : Releasable
 {
     bool isDone
 
+    @overrides
     const bool isReleased () const
     {
         return this.isDone
     }
 
+    @overrides
     void release ()
     {
         this.isDone = true

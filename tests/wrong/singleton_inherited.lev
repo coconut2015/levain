@@ -35,6 +35,7 @@ class Names : Named
         return Names (x: 0)
     }
 
+    @overrides
     const String getName () const
     {
         return "names"

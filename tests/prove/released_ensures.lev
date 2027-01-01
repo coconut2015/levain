@@ -17,11 +17,13 @@ class Files : Releasable
         this.count = 5
     }
 
+    @overrides
     const bool isReleased () const
     {
         return not this.isOpen
     }
 
+    @overrides
     void release ()
         ensures this.count >= 0
     {

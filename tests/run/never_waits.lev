@@ -12,6 +12,7 @@ class Bonus : Step
 {
     const int64 rate
 
+    @overrides
     const int64 getAmount (const int64 balance) const
     {
         return int64.saturatingAdd (balance, this.rate)

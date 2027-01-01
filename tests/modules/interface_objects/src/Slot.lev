@@ -7,16 +7,19 @@ class Slot : Ranked, Holder<T>
     const T value
     int64 rank
 
+    @overrides
     const T& getValue () const
     {
         return this.value
     }
 
+    @overrides
     const int64 getRank () const
     {
         return this.rank > 0 ? this.rank : 0
     }
 
+    @overrides
     void moveTo (const int64 rank)
     {
         this.rank = rank

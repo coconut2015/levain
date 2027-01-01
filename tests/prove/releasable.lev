@@ -26,12 +26,14 @@ class Door
     int64 marks
     bool isOpen
 
+    @overrides
     const bool isReleased () const
         ensures result == (not this.isOpen)
     {
         return not this.isOpen
     }
 
+    @overrides
     void release ()
     {
         this.isOpen = false
@@ -46,11 +48,13 @@ class Marker
 {
     Amount& counter
 
+    @overrides
     const bool isReleased () const
     {
         return true
     }
 
+    @overrides
     void release ()
     {
         this.counter.count = -5

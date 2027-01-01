@@ -25,12 +25,14 @@ class Database : Releasable
         this.queries += 1
     }
 
+    @overrides
     const bool isReleased () const
     {
         return not this.isOpen
     }
 
     /// It writes to the log, so that is made before the database, and released after it.
+    @overrides
     void release ()
     {
         this.isOpen = false
@@ -57,11 +59,13 @@ class Log
         print ("log:", line)
     }
 
+    @overrides
     const bool isReleased () const
     {
         return not this.isOpen
     }
 
+    @overrides
     void release ()
     {
         this.isOpen = false
@@ -81,11 +85,13 @@ class Unused
         return Unused (true)
     }
 
+    @overrides
     const bool isReleased () const
     {
         return not this.isOpen
     }
 
+    @overrides
     void release ()
     {
         print ("never closed")
@@ -109,11 +115,13 @@ class Settings
         return Settings (5)
     }
 
+    @overrides
     const bool isReleased () const
     {
         return true
     }
 
+    @overrides
     void release ()
     {
         print ("close the settings")
