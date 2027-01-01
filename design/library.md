@@ -35,7 +35,7 @@ gets the name from there, and its functions as well, as long as they mean the sa
 | `<thread>`, `<mutex>`, `<atomic>`, `<future>` | [threads.md](threads.md) |
 | `<regex>` | the module `regex` |
 | `<locale>` | left out. `unicode` has what programs need of it |
-| sockets, OpenSSL | `Socket`, `ServerSocket`, and the module `crypto` |
+| sockets, OpenSSL | `Socket`, `ServerSocket`, and the modules `crypto` and `ssl` |
 
 Rules for all of it:
 
@@ -60,7 +60,7 @@ Rules for all of it:
 |---|---|---|
 | **`system`** | What the compiler knows or what belongs to the basic types: arrays, `String`, `Iterator`, `Exception` and `Error`, `Releasable`, `Transaction`, `Task`, `Context`, `SharedContext`, `MessageQueue`, `Duration`, `Math` | the language |
 | **`std`** | `HashMap` and the like, files, the network, and other useful classes | its own pace, as the goal |
-| **Modules of their own** | `crypto`, `ssh` and others | their own pace |
+| **Modules of their own** | `ssl`, `zlib` and others | their own pace |
 
 **What is in `std`:**
 
@@ -97,9 +97,11 @@ import system:Math
 
 | Module | What it is | Needs |
 |---|---|---|
-| `crypto` | Encryption and TLS, which is the new name of SSL. Both are in OpenSSL, so they are one module | OpenSSL |
+| `crypto` | Encryption, hashes and keys | OpenSSL (`libcrypto`) |
+| `ssl` | Secret connections with TLS, which is the new name of SSL | OpenSSL (`libssl`), `crypto` |
 | `ssh` | Commands and files on another computer | libssh2, `crypto` |
-| `compression` | | zlib, zstd |
+| `zlib` | Compression as in gzip and zip | zlib |
+| `zstd` | Newer compression, which is faster and smaller | zstd |
 | `sqlite` | | SQLite |
 | `unicode` | Upper case, sorting and encodings for all languages | ICU |
 | `regex` | Regular expressions. Small enough for `std` later | |
@@ -115,6 +117,7 @@ unsafe = ["crypto"]
 crypto = { git = "https://example.com/levain-crypto", commit = "...", hash = "sha256:..." }
 ```
 
+- **Decided: each of them is thin and wraps one library**, since not every program needs it. OpenSSL has two libraries, and so there are two modules: who only hashes a file needs no `ssl`.
 - So a program that only sorts numbers does not need OpenSSL to be installed.
 - A hole in OpenSSL can be closed without a new version of the compiler or of `std`.
 - The `unsafe` line shows a reviewer at once which foreign code a program relies on.
@@ -361,7 +364,7 @@ tasks within Duration.seconds (5)
 |---|---|---|
 | `Connector` | an interface in `std:network` | A `Connection`, which is an `InputStream` and an `OutputStream` |
 | `PlainConnector` | `std:network` | A `Socket`, for `http://` |
-| `TlsConnector` | the module `crypto` | A `TlsConnection`, for `https://` |
+| `TlsConnector` | the module `ssl` | A `TlsConnection`, for `https://` |
 
 ```
 HttpClient client = HttpClient (connector: TlsConnector ())
@@ -369,7 +372,7 @@ HttpClient client = HttpClient (connector: TlsConnector ())
 
 - **The caller always says which one.** There is no default, so nobody sends a password without encryption by accident, and a reviewer sees `PlainConnector` at once. It is right behind a proxy, on the same computer, and in tests.
 - **The address has to fit.** A client with a `PlainConnector` refuses `https://`, and one with a `TlsConnector` refuses `http://`, both with an exception before anything is sent.
-- A server gets its connections in the same way, from a `ServerSocket` or from a `TlsServerSocket` of `crypto`.
+- A server gets its connections in the same way, from a `ServerSocket` or from a `TlsServerSocket` of `ssl`.
 
 **More about HTTP:**
 
@@ -383,7 +386,7 @@ HttpClient client = HttpClient (connector: TlsConnector ())
 
 ## 6. Encryption
 
-The module `crypto` wraps OpenSSL, since that has both encryption and TLS. **It needs version 3.0 or later.** Many Linux systems in use, such as Ubuntu 24.04 and Debian 12, have 3.0, which has no Argon2 and no AES-GCM-SIV.
+The module `crypto` wraps the encryption of OpenSSL, and `ssl` its TLS. **Both need version 3.0 or later.** Many Linux systems in use, such as Ubuntu 24.04 and Debian 12, have 3.0, which has no Argon2 and no AES-GCM-SIV.
 So the methods below are those that 3.0 has. Newer ones can follow, since all results say how they were made.
 
 **It offers what a program wants, and not what the library has.** Most holes come from a right algorithm that is used in a wrong way:
@@ -605,8 +608,8 @@ Each step is one pull request or a few. Steps 1 to 6 of [threads.md](threads.md)
 4. **Files**, input and output, `Program`, time and random numbers.
 5. **`Log`**, and JSON.
 6. **A small demonstration**, such as an engine for regular expressions. It shows what is missing before more is built.
-7. **The network**, with the end of a program by a signal, then HTTP, and `crypto` with TLS, which makes it HTTPS.
-8. **SQLite and compression.**
+7. **The network**, with the end of a program by a signal, then HTTP, and `crypto` and `ssl`, which make it HTTPS.
+8. **`sqlite`, `zlib` and `zstd`.**
 9. **`Decimal`**, `BigInteger` and `BigDecimal`.
 10. **`blas` and `lapack`.**
 
