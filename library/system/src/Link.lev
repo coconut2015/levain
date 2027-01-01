@@ -1,0 +1,18 @@
+/// A link to an object that 'add' has put into a 'Context':
+///
+///     @context (shop)
+///     {
+///         const Link<Customer> ada = shop.add (Customer (name: "Ada", points: 0))
+///         shop.getMutable (ada).addPoints (10)
+///         print (shop.get (ada).points)
+///     }
+///
+/// The object stays as long as there is a link to it, and goes away with the last one. Objects that link to each
+/// other in a circle stay until the context goes, or until one of these links is taken away.
+///
+/// A link alone gives nothing: only its context can read or change the object. It belongs to this context, as all that
+/// is in there, and using it with another one is an error. '==' is true for links to the same object.
+template <T>
+public class Link
+{
+}

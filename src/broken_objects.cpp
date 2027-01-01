@@ -271,6 +271,13 @@ namespace levain
                 {
                     classes.insert (highest);
                 }
+                if (isContextType (kind->type))
+                {
+                    for (const Symbol* linked : m_program.getLinked ())
+                    {
+                        open.push_back (linked);
+                    }
+                }
                 for (const Symbol* field : kind->fields)
                 {
                     const Type* type = field->type;

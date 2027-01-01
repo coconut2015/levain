@@ -58,6 +58,7 @@ namespace levain
     /** The class that says what became of a 'transaction'. */
     inline constexpr const char* TRANSACTION_NAME = "Transaction";
     inline constexpr const char* CONTEXT_NAME = "Context"; // memory with a name
+    inline constexpr const char* LINK_NAME = "Link";       // leads to an object in such memory
 
     /** The function that makes the object of a singleton. */
     inline constexpr std::string_view INSTANCE_NAME = "getInstance";

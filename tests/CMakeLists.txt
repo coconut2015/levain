@@ -174,7 +174,7 @@ set_tests_properties (emit/copy_arguments PROPERTIES
 add_golden_test (run_proved_debug/order_in run order_in run --proof --debug)
 
 # whoever uses memory after it is freed is reported by AddressSanitizer, which needs malloc for that
-foreach (name borrowed_texts contexts context_block context_completed context_handed_over context_in_objects copy_arguments copy_into_arrays conditional_arguments conditional_texts finally_result order_in references releases releases_contracts releases_loops
+foreach (name borrowed_texts contexts context_block context_completed context_handed_over context_in_objects context_links context_links_types copy_arguments copy_into_arrays conditional_arguments conditional_texts finally_result order_in references releases releases_contracts releases_loops
          releases_objects releases_results releases_second_names releases_shared releases_texts switches array_functions array_owners array_parts array_self
          singletons singleton_exception small_floats tasks tasks_kinds tasks_locals tasks_many tasks_order)
     add_golden_test (freed/${name} run ${name} run --no-proof --debug)
@@ -183,7 +183,7 @@ foreach (name borrowed_texts contexts context_block context_completed context_ha
 endforeach ()
 
 # whatever two tasks use at once without waiting for each other is reported by ThreadSanitizer
-foreach (name context_in_objects singletons tasks tasks_contexts tasks_copy_rows tasks_kinds tasks_locals tasks_many tasks_order tasks_singletons tasks_stop
+foreach (name context_in_objects context_links singletons tasks tasks_contexts tasks_copy_rows tasks_kinds tasks_locals tasks_many tasks_order tasks_singletons tasks_stop
          tasks_stop_checks)
     add_golden_test (threads/${name} run ${name} run --no-proof --debug)
     set_tests_properties (threads/${name} PROPERTIES ENVIRONMENT "CXX=${CMAKE_CXX_COMPILER} -fsanitize=thread")

@@ -1,0 +1,113 @@
+import system:Context
+import system:Link
+
+/// A link stays in its context. So only variables in a block for the context can have one.
+class Node
+{
+    String name
+    Link<Node>? next
+    Link<Node>[] others
+
+    void setNext (const Link<Node>? next)
+    {
+        this.next = next
+    }
+}
+
+class Keeper
+{
+    Link<Node>? kept
+
+    void keep (const Link<Node>? link)
+    {
+        this.kept = link
+    }
+}
+
+class Office
+{
+    Context<Node> nodes
+
+    const Link<Node>? getNext () const
+    {
+        return this.nodes.getContent ().next
+    }
+}
+
+class Main
+{
+    static Context<Node> make (const String name)
+    {
+        return Context<Node> (Node (name: copy (name), next: null, others: []))
+    }
+
+    static const Link<Node> add (Context<Node> nodes, const String name)
+    {
+        @context (nodes)
+        {
+            return nodes.add (Node (name: copy (name), next: null, others: []))
+        }
+    }
+
+    static const Link<Node> lose ()
+    {
+        Context<Node> nodes = Main.make ("x")
+        return Main.add (&nodes, name: "y")
+    }
+
+    static void outside ()
+    {
+        Context<Node> nodes = Main.make ("x")
+        Keeper keeper = Keeper (null)
+        Link<Node>[] all = []
+        const Link<Node> early = Main.add (&nodes, name: "a")
+        @context (nodes)
+        {
+            const Link<Node> link = Main.add (&nodes, name: "b")
+            all.append (link)
+            all.append (copy (link))
+            keeper.keep (link)
+            keeper.kept = link
+        }
+        nodes = Main.make ("z")
+        print (all.length, keeper.kept == null, nodes.contains (early))
+    }
+
+    static void otherContext ()
+    {
+        Context<Node> left = Main.make ("x")
+        Context<Node> right = Main.make ("y")
+        @context (left)
+        {
+            const Link<Node> link = Main.add (&left, name: "a")
+            right.getMutableContent ().next = link
+            right.getMutableContent ().next = copy (link)
+            right.getMutableContent ().setNext (link)
+            right.getMutableContent ().others.append (link)
+        }
+    }
+
+    /// Nobody knows where 'to' belongs, and where the text is.
+    static void connect (Context<Node> nodes, const Link<Node> from, const Link<Node> to)
+    {
+        nodes.getMutable (from).setNext (to)
+        nodes.getMutable (from).name = String.concat ("a", "b")
+    }
+
+    static void inObject (const Office office)
+    {
+        const Link<Node>? next = office.getNext ()
+        print (next == null)
+    }
+
+    static void main ()
+    {
+        const Link<Node> link = Main.lose ()
+        Main.outside ()
+        Main.otherContext ()
+        Context<Node> nodes = Main.make ("x")
+        Main.connect (&nodes, from: link, to: link)
+        const Office office = Office (Main.make ("x"))
+        Main.inObject (office)
+    }
+}

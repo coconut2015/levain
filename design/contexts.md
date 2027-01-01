@@ -1,6 +1,6 @@
 # `Context` and `Link`: memory that moves, and objects that link to each other
 
-**Status: decided. Step 1 is built, and nothing else.** What the user has decided is at the end. The details can still change in the steps. The examples use
+**Status: decided. Steps 1 and 2 are built, and of step 3 the link itself.** What the user has decided is at the end. The details can still change in the steps. The examples use
 the syntax of [syntax.md](syntax.md), and names of the library that is still to come.
 
 ## The idea
@@ -142,13 +142,16 @@ class State
 static void connect (Context<Nfa> nfa, const Link<State> from, const Link<State> to)
     requires nfa.contains (from) and nfa.contains (to)
 {
-    nfa.getMutable (from).next.append (to)
+    nfa.getMutable (from).next.append (copy (to))
 }
 ```
 
+The `copy` only counts the link once more, and checks that it belongs to `nfa`. It stands there since the compiler knows nothing about a link that is an argument, and everything
+else that goes into a context from somewhere unknown needs one too. What the `requires` says could make it unnecessary later.
+
 ### When an object is freed
 
-- **At the end of the statement that took away the last link**, when nobody uses a part of the context any more. So a function of an object can cut the last link to this same object, and still go on to its end.
+- **At the next `add` or `getMutable` after the last link is gone.** This is built like that, and not at the end of the statement, since both are known to change the objects, and nobody uses one then. So until then, a name for an object stays right, and a function of an object can cut the last link to this same object and go on to its end.
 - What the object had goes with it, also the links in it. Objects that lose their last link by that are freed one after the other, and not one within the other, so a long list does not use up the stack.
 - The counters need no lock, since only one task at a time changes a context.
 
@@ -178,7 +181,8 @@ A variable outside of the context can have a link, as `ada` above, and so can an
 **A link of another context is an error**, and never somebody else's data. The object is there, since the link keeps it, and its header says where it belongs. So one comparison is enough:
 
 - `get` and `getMutable` have `requires this.contains (link)`, and `add` ensures it for its result. Once it holds for a link, it always does. So the prover can often leave out the check. All others stay, also in release builds.
-- A link that goes into a context is checked too, as `to` in the example, and also in the call of a function that keeps it, such as `shop.getMutable (ada).setPartner (bob)`.
+- A link that goes into a context is checked too, as `to` in the example. If the compiler knows its context, it needs no `copy` and no check, as in `shop.getMutable (ada).setPartner (bob)`.
+- A `copy` of an object with links checks all of them. So it only works within its context.
 - No program can see the address. A link has no order, so it cannot be sorted or be in a `TreeMap`. As a key of a `HashMap` it is fine, since the order of that does not depend on the hash.
 
 ### Two at a time
@@ -294,7 +298,10 @@ context.
 
 1. **Done: `copy` in arguments and for arrays**, and the two facts of section 3. That helps without a `Context` too.
 2. **Done: `Context` with a content**, `@context (shop)`, handing over, and the checks for what is copied in and out. All rules in `CLAUDE.md` about contexts and broken objects are changed with it. It comes before `SharedContext`, which is made from it. It was built in this order: the content with the checks, the block with `getUsed ()` and the limit, returning and replacing, fields of objects, which have one owner then, and `complete`. An object with a context and a text next to it cannot go through `complete`, since the text is in the memory of the block.
-3. **`Link`**, with `add`, `get`, `getMutable` and `contains`, and `Link<T>?`.
+3. **`Link`**, with `add`, `get`, `getMutable` and `contains`, and `Link<T>?`, in three parts:
+   - **Done: the link itself.** A variable with a link is in an `@context (shop)` block for its context. A name for an object keeps others away from all objects of the context, but not from its content.
+   - Links in variables and arrays outside of such a block (section 4), and as a result for what is in a field, as in `this.shop`.
+   - Two objects at a time, and loops over links that change what they lead to (section 4).
 4. **`SharedContext` and messages** with a `Context` in them, in steps 2 and 3 of [threads.md](threads.md).
 5. **What the prover knows** about links.
 

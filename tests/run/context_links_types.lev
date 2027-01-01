@@ -1,0 +1,74 @@
+import system:Context
+import system:Link as Ref
+
+/// Only what a link can lead to can be in a context of the object, so 'getPlain' gives something outside of it.
+template <T>
+class Box
+{
+    const T value
+}
+
+class Item
+{
+    const int64 x
+}
+
+class Plain
+{
+    String[] names
+}
+
+class Office
+{
+    Context<Item> shop
+    Plain plain
+
+    Plain& getPlain ()
+    {
+        return &this.plain
+    }
+}
+
+class Pair
+{
+    Ref<Item>[2] both
+}
+
+class Main
+{
+    /// Arrays with a fixed length, which have their elements in themselves.
+    static void fix (Context<Item> shop)
+    {
+        @context (shop)
+        {
+            const Ref<Item> one = shop.add (Item (1))
+            const Ref<Item> two = shop.add (Item (2))
+            const Ref<Item>[2] same = array (2, one)
+            Ref<Item>[2] more = [one, two]
+            more[0] = two
+            const Ref<Item>[2] copied = copy (more)
+            const Ref<Pair> pair = shop.add (Pair ([one, two]))
+            shop.getMutable (pair).both[1] = one
+            const Pair[2] pairs = array (2, copy (shop.get (pair)))
+            print (same[1] == one, pairs[1].both[1] == one)
+            for (const Ref<Item> link in copied)
+            {
+                print (shop.get (link).x)
+            }
+        }
+    }
+
+    static void main ()
+    {
+        Office office = Office (shop: Context<Item> (Item (1)), plain: Plain ([]))
+        office.getPlain ().names.append ("a")
+        office.getPlain ().names = ["a"]
+        @context (office.shop)
+        {
+            const Ref<Box<Item>> a = office.shop.add (Box<Item> (Item (2)))
+            print (office.shop.get (a).value.x, office.plain.names.length)
+        }
+        Context<Item> shop = Context<Item> (Item (1))
+        Main.fix (&shop)
+    }
+}

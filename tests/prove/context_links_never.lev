@@ -1,0 +1,76 @@
+import system:Context
+import system:ContractError
+import system:Link
+
+/// A link of another context is an error, and nobody knows yet that it is one of this context.
+class Node
+{
+    const int64 points
+}
+
+class Shop
+{
+    Link<Node>? first
+    Link<Node>[] all
+
+    void setFirst (const Link<Node> link)
+    {
+        this.first = link
+    }
+}
+
+class Main
+{
+    /// A link of another context would be an error.
+    static void copied (Context<Shop> shop, const Link<Node> link)
+        never errors
+    {
+        shop.getMutableContent ().setFirst (copy (link))
+    }
+
+    /// The same, and the compiler cannot know it yet, even with a 'requires'.
+    static const int64 read (const Context<Shop> shop, const Link<Node> link)
+        never errors
+    {
+        return shop.get (link).points
+    }
+
+    /// Right: a link of another context is the only error here, and it is caught.
+    static void caught (const Link<Node> link)
+        never errors
+    {
+        try
+        {
+            const Link<Node>? other = copy (link)
+            print (other == null)
+        }
+        catch (const ContractError error)
+        {
+            print ("another context")
+        }
+    }
+
+    /// Right: all of them belong there.
+    static void addAll (Context<Shop> shop)
+        never errors
+    {
+        @context (shop)
+        {
+            const Link<Node> link = shop.add (Node (1))
+            const Link<Node>[] links = [link]
+            shop.getMutableContent ().all.appendAll (links)
+        }
+    }
+
+    static void sameLink (const Link<Node> one)
+        never errors
+    {
+        const Link<Node> two = one
+        check (one == two)
+    }
+
+    static void main ()
+    {
+        print ("x")
+    }
+}

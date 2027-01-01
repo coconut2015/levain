@@ -1,0 +1,271 @@
+import system:Context
+import system:Error
+import system:Link
+import system:Task
+
+/// A context can have objects besides its content, which are found with links. They can link to each other.
+class Customer
+{
+    const String name
+    int64 points
+    Link<Customer>? partner
+    Link<Customer>[] friends
+
+    void addPoints (const int64 points)
+    {
+        this.points += points
+    }
+
+    void setPartner (const Link<Customer>? partner)
+    {
+        this.partner = partner
+    }
+
+    /// Can take away the last link to this object itself, which goes on to its end all the same.
+    const int64 leaveAll ()
+    {
+        this.partner = null
+        this.friends.clear ()
+        return this.name.byteLength
+    }
+}
+
+/// An object of another class in the same context.
+class Order
+{
+    const Link<Customer> buyer
+    const int64 number
+}
+
+class Shop
+{
+    const String title
+    Link<Customer>[] sorted
+    Link<Order>? last
+
+    const Link<Order>? getLast () const
+    {
+        return this.last
+    }
+}
+
+/// Anything can keep links, as long as it is gone before the context is.
+template <T>
+class Bag
+{
+    T[] items
+
+    void put (const T item)
+    {
+        this.items.append (item)
+    }
+}
+
+class Main
+{
+    static Context<Shop> make (const String title)
+    {
+        return Context<Shop> (Shop (title: String.concat (title, " shop"), sorted: [], last: null))
+    }
+
+    /// A link can be returned if the caller has its context.
+    static const Link<Customer> addCustomer (Context<Shop> shop, const String name)
+    {
+        @context (shop)
+        {
+            const Link<Customer> link = shop.add (Customer (name: String.concat (name, "!"), points: 1, partner: null, friends: []))
+            shop.getMutableContent ().sorted.append (link)
+            return link
+        }
+    }
+
+    /// Nobody knows here to which context 'to' belongs, so 'copy' checks it. Only the link is copied.
+    static void befriend (Context<Shop> shop, const Link<Customer> from, const Link<Customer> to)
+        requires (shop.contains (from))
+        ensures (shop.get (from).friends.length == old (shop.get (from).friends.length) + 1)
+    {
+        shop.getMutable (from).friends.append (copy (to))
+    }
+
+    static void link ()
+    {
+        Context<Shop> shop = Main.make ("first")
+        @context (shop)
+        {
+            const Link<Customer> ada = Main.addCustomer (&shop, name: "Ada")
+            const Link<Customer> bob = Main.addCustomer (&shop, name: "Bob")
+            shop.getMutable (ada).addPoints (10)
+            shop.getMutable (ada).setPartner (bob)
+            shop.getMutable (bob).setPartner (ada)
+            Main.befriend (&shop, from: bob, to: ada)
+            Main.befriend (&shop, from: bob, to: bob)
+            print (shop.get (ada).name, shop.get (ada).points, shop.get (bob).friends.length)
+            print (ada == bob, ada != bob, shop.contains (ada))
+            const Link<Customer>? partner = shop.get (ada).partner
+            if (partner != null)
+            {
+                print (shop.get (partner).name, partner == bob)
+            }
+            const Link<Order> order = shop.add (Order (buyer: bob, number: 7))
+            shop.getMutableContent ().last = order
+            Bag<Link<Customer>> bag = Bag<Link<Customer>> ([ada])
+            bag.put (bob)
+            bag.put (shop.get (order).buyer)
+            print (shop.get (order).number, bag.items.length, bag.items[1] == bag.items[2])
+        }
+        for (const Link<Customer> link in shop.getContent ().sorted)
+        {
+            print (shop.get (link).name)
+        }
+    }
+
+    /// A name for a part keeps the text, also when the last link to its object goes.
+    static void cut ()
+    {
+        Context<Shop> shop = Main.make ("second")
+        @context (shop)
+        {
+            Link<Customer> link = Main.addCustomer (&shop, name: "Cy")
+            shop.getMutableContent ().sorted.clear ()
+            Main.befriend (&shop, from: link, to: link)
+            const String name = shop.get (link).name
+            const int64 length = shop.getMutable (link).leaveAll ()
+            link = Main.addCustomer (&shop, name: "Di")
+            print (name, length, shop.get (link).name)
+        }
+    }
+
+    /// Without a link, an object is freed. So this needs little memory, and no stack for the long list.
+    static void forget ()
+    {
+        Context<Shop> shop = Main.make ("third")
+        @context (shop)
+        {
+            Link<Customer>? last = null
+            for (int64 i = 0; i < 100000; ++i)
+            {
+                const Link<Customer> next = shop.add (Customer (name: String.concat ("customer ", "of a list"), points: i, partner: null, friends: []))
+                shop.getMutable (next).setPartner (last)
+                last = next
+            }
+            last = null
+            const Link<Customer> one = Main.addCustomer (&shop, name: "Ed")
+            const int64 used = shop.getUsed ()
+            for (int64 i = 0; i < 100000; ++i)
+            {
+                const Link<Customer> next = shop.add (Customer (name: String.concat ("customer ", "of no list"), points: i, partner: one, friends: []))
+                check (shop.get (next).points == i)
+            }
+            print (shop.getUsed () <= used, shop.get (one).name)
+        }
+    }
+
+    /// A list is turned around with names for its links.
+    static void turn ()
+    {
+        Context<Shop> shop = Main.make ("turned")
+        @context (shop)
+        {
+            Link<Customer>? first = null
+            for (const String name in ["Ada", "Bob", "Cy"])
+            {
+                const Link<Customer> next = Main.addCustomer (&shop, name: name)
+                shop.getMutable (next).setPartner (first)
+                first = next
+            }
+            shop.getMutableContent ().sorted.clear ()
+            Link<Customer>? turned = null
+            while (true)
+            {
+                const Link<Customer>? here = first
+                if (here == null)
+                {
+                    break
+                }
+                first = shop.get (here).partner
+                shop.getMutable (here).setPartner (turned)
+                turned = here
+            }
+            while (true)
+            {
+                const Link<Customer>? here = turned
+                if (here == null)
+                {
+                    break
+                }
+                print (shop.get (here).name)
+                turned = shop.get (here).partner
+            }
+        }
+    }
+
+    static const int64 read (const Context<Shop> shop, const Link<Customer> link)
+    {
+        return shop.get (link).points
+    }
+
+    /// Tasks can read at the same time.
+    static void share ()
+    {
+        Context<Shop> shop = Main.make ("fourth")
+        @context (shop)
+        {
+            const Link<Customer> ada = Main.addCustomer (&shop, name: "Ada")
+            const Link<Customer> bob = Main.addCustomer (&shop, name: "Bob")
+            tasks
+            {
+                const Task<int64> one = start Main.read (shop, ada)
+                const Task<int64> two = start Main.read (shop, ada)
+                // the tasks only look at the objects, so others can count the links
+                Link<Customer> mine = ada
+                mine = bob
+                print (shop.get (mine).name)
+                print (one.get () + two.get ())
+            }
+        }
+    }
+
+    /// A link with another context is an error, and never the object of somebody else.
+    static void confuse ()
+    {
+        Context<Shop> shop = Main.make ("fifth")
+        const Context<Shop> other = Main.make ("sixth")
+        @context (shop)
+        {
+            const Link<Customer> ada = Main.addCustomer (&shop, name: "Ada")
+            print (other.contains (ada))
+            try
+            {
+                print (other.get (ada).name)
+            }
+            catch (const Error error)
+            {
+                print ("no such customer")
+            }
+        }
+    }
+
+    static Context<Shop> fill ()
+    {
+        Context<Shop> shop = Main.make ("seventh")
+        @context (shop)
+        {
+            const Link<Customer> ada = Main.addCustomer (&shop, name: "Ada")
+            shop.getMutable (ada).setPartner (ada)
+        }
+        return shop
+    }
+
+    static void main ()
+    {
+        Main.link ()
+        Main.cut ()
+        Main.forget ()
+        Main.turn ()
+        Main.share ()
+        Main.confuse ()
+        const Context<Shop> shop = Main.fill ()
+        print (shop.get (shop.getContent ().sorted[0]).name)
+        print (shop.getContent ().getLast () == null)
+    }
+}

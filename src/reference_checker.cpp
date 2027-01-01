@@ -259,6 +259,11 @@ namespace levain
             static std::string
             describe (const Path& path)
             {
+                if (path.field != nullptr && path.variable->type->is (TypeKind::Class) &&
+                    path.field == path.variable->type->symbol->linked)
+                {
+                    return "what the links of '" + path.variable->name + "' lead to";
+                }
                 return "'" + path.variable->name +
                        (path.field == nullptr ? "" : "." + path.field->name) + "'";
             }

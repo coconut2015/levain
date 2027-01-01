@@ -141,6 +141,11 @@ is now. This file has what they do not: the rules for changes, and where the lan
   (`requireNewContext`, `getHandedOver`), and so does a new object for its fields (`giveContext`). An object with one in a field follows the same rules
   (`holdsContext`), and each field is a context of its own (`symbolOf`). For what a function hands out, nobody knows in which one it is
   (`findInside`, `requireKnownHome`). Whatever can replace one is in `Facts::replaced`, since a text of the old one must not be used then.
+- **A `Link<T>` is a counted pointer of one context** (`TypeKind::Link`), and behaves as a text nearly everywhere. But its counter is always in its context, so a `copy` of one only counts, and checks
+  that it is for the same context (`copiesLinks` in the prover, `copyTo` in the runtime). No variable outside of the block of its context has one (`describeInside`). An object without links is freed at the
+  next `memoryClean`, `memoryAdd` or `memoryGetMutable`, and nowhere else. All three count as a change of `Symbol::linked`, which stands for all objects that links lead to, next to the field `content`.
+  So whoever frees or changes one somewhere else has to say so in `changesLinked`. The values of these objects are unknown to the prover at each `get`. Which
+  classes a holder of links can hand out is found by type (`findLinked`).
 - The parser uses `ecs` tables: the compressed ones of CookCC 1.0 make parsers from cookcc-cpp loop
   forever.
 

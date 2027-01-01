@@ -1,0 +1,94 @@
+import system:Context
+import system:Link
+
+/// What links lead to is not in the content, so nothing follows from an unchanged content.
+class Node
+{
+    int64 points
+
+    invariant this.points >= 0
+
+    void setPoints (const int64 points)
+        requires (points >= 0)
+    {
+        this.points = points
+    }
+}
+
+class Shop
+{
+    int64 count
+    Link<Node>? first
+
+    void setFirst (const Link<Node> link)
+    {
+        this.first = link
+    }
+}
+
+class Main
+{
+    /// Wrong: the content is the same, and the object is not.
+    static void contentSame (Context<Shop> shop, const Link<Node> link)
+        requires (shop.contains (link))
+        requires (shop.getContent ().count == 0)
+    {
+        const int64 before = shop.get (link).points
+        shop.getMutable (link).setPoints (5)
+        shop.getMutableContent ().count = 0
+        check (shop.get (link).points == before)
+    }
+
+    /// Wrong: another link can lead to the same object.
+    static void otherLink (Context<Shop> shop, const Link<Node> one, const Link<Node> two)
+        requires (shop.contains (one))
+        requires (shop.contains (two))
+    {
+        const int64 before = shop.get (one).points
+        shop.getMutable (two).setPoints (before + 1)
+        check (shop.get (one).points == before)
+    }
+
+    /// Wrong: two contexts can have the same content.
+    static void otherContext (const Context<Shop> left, const Context<Shop> right, const Link<Node> link)
+        requires (left.getContent ().count == right.getContent ().count)
+        requires (left.getContent ().first == null and right.getContent ().first == null)
+        requires (left.contains (link))
+    {
+        check (right.contains (link))
+    }
+
+    /// Wrong: a new link leads to another object.
+    static void newLink (Context<Shop> shop, const Link<Node> link)
+    {
+        @context (shop)
+        {
+            const Link<Node> other = shop.add (Node (1))
+            check (other == link)
+        }
+    }
+
+    /// Wrong as well, since nothing says so yet.
+    static void newLinkDiffers (Context<Shop> shop, const Link<Node> link)
+    {
+        @context (shop)
+        {
+            const Link<Node> other = shop.add (Node (1))
+            check (other != link)
+        }
+    }
+
+    /// Right: the content does not change with an object that a link leads to.
+    static void contentGoesOn (Context<Shop> shop, const Link<Node> link)
+        requires (shop.contains (link))
+        requires (shop.getContent ().count == 3)
+    {
+        shop.getMutable (link).setPoints (1)
+        check (shop.getContent ().count == 3)
+    }
+
+    static void main ()
+    {
+        print ("x")
+    }
+}

@@ -697,7 +697,8 @@ namespace levain
             addType (const Type* type, const Node* node)
             {
                 while (type != nullptr &&
-                       (type->is (TypeKind::Slice) || type->is (TypeKind::Optional)))
+                       (type->is (TypeKind::Slice) || type->is (TypeKind::Optional) ||
+                        type->is (TypeKind::Link)))
                 {
                     type = type->element;
                 }

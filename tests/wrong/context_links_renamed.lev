@@ -1,0 +1,36 @@
+import system:Context
+import system:Link as Ref
+
+/// What a function of an object hands out can be in a context of it, also if a link has another name here.
+class Item
+{
+    String[] names
+}
+
+class Shop
+{
+    const int64 x
+}
+
+class Office
+{
+    Context<Shop> shop
+
+    Item& getItem (const Ref<Item> link)
+    {
+        return &this.shop.getMutable (link)
+    }
+}
+
+class Main
+{
+    static void put (Office office, const Ref<Item> link)
+    {
+        office.getItem (link).names = [String.concat ("a", "b")]
+    }
+
+    static void main ()
+    {
+        print ("x")
+    }
+}

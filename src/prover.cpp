@@ -276,6 +276,8 @@ namespace levain
                         return type->name == "bfloat16" ? "B16" : "F" + std::to_string (type->bits);
                     case TypeKind::Str:
                         return "Str";
+                    case TypeKind::Link:
+                        return "Link"; // only the same address is equal
                     case TypeKind::Class:
                         return "S_" + getId (type->name);
                     case TypeKind::Slice:
@@ -407,6 +409,7 @@ namespace levain
                           "(declare-fun length (Str) Int)\n"
                           "(declare-fun join (Str Str) Str)\n",
                           {"Str", "length", "join"});
+                addKnown ("(declare-sort Link 0)\n", {"Link"});
                 addKnown ("(declare-datatypes ((Slice 1)) ((par (T) "
                           "((slice (data (Array Int T)) (len Int) (cap Int))))))\n",
                           {"Slice", "slice", "data", "len", "cap"});
@@ -3401,11 +3404,24 @@ namespace levain
                 }
                 if (name == "copy")
                 {
+                    if (copiesLinks (node))
+                    {
+                        giveUp (node);
+                    }
                     return evaluate (first);
                 }
                 if (name == "isStopped")
                 {
                     return makeUnknown ("isStopped", node->type); // each time anew
+                }
+                if (isLinkCall (node))
+                {
+                    // what links lead to is not in the content, which is all that is known here
+                    return makeUnknown ("linked", node->type);
+                }
+                if (name == "memoryClean")
+                {
+                    return "true";
                 }
                 if (name == "memoryUsed")
                 {
@@ -4464,6 +4480,13 @@ namespace levain
                        name != "fill" && name != "reverse" && name != "shrinkToFit";
             }
 
+            /** Whether a copy can fail since its links belong to another context. */
+            static bool
+            copiesLinks (const Node* node)
+            {
+                return isBuiltin (node, "copy") && holdsLinks (valueOf (node->lastChild)->type);
+            }
+
             static bool
             isCheck (const Node* node)
             {
@@ -4485,7 +4508,7 @@ namespace levain
                     case NodeKind::Call:
                         return changesSeveralElements (node) || isBuiltin (node, "array") ||
                                isBuiltin (node, "check") || isBuiltin (node, "characterAt") ||
-                               isSliceCall (node) ||
+                               isSliceCall (node) || copiesLinks (node) ||
                                (getChangedArray (node) != nullptr && canFailToChange (node)) ||
                                (isBuiltin (node, "convert") && (node->type->is (TypeKind::Int) ||
                                                                 node->type->is (TypeKind::Char)));
@@ -4513,6 +4536,10 @@ namespace levain
                         if (isSliceCall (node))
                         {
                             return "not proved: there are such elements";
+                        }
+                        if (copiesLinks (node))
+                        {
+                            return "not proved: the links belong to the context of the copy";
                         }
                         if (isBuiltin (node, "setMaxLength"))
                         {
@@ -4595,7 +4622,7 @@ namespace levain
                     case NodeKind::Index:
                         return INDEX_ERROR;
                     case NodeKind::Call:
-                        return changesSeveralElements (node)     ? CONTRACT_ERROR
+                        return changesSeveralElements (node) || copiesLinks (node) ? CONTRACT_ERROR
                                : isBuiltin (node, "check")       ? getErrorKind (node)
                                : isBuiltin (node, "convert")     ? ARITHMETIC_ERROR
                                : isBuiltin (node, "characterAt") ? INDEX_ERROR | CONTRACT_ERROR

@@ -1,0 +1,5 @@
+context_links_named.lev:22:14: error: what the links of 'list' lead to cannot change here, since 'node' refers to it and is still needed
+context_links_named.lev:22:31: error: what the links of 'list' lead to cannot change here, since 'node' refers to it and is still needed
+context_links_named.lev:33:25: error: what the links of 'list' lead to cannot change here, since 'node' refers to it and is still needed
+context_links_named.lev:48:18: error: what the links of 'list' lead to cannot change here, since the task 'task' uses it until its end
+context_links_named.lev:48:36: error: what the links of 'list' lead to cannot change here, since the task 'task' uses it until its end
