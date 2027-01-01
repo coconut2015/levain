@@ -1,0 +1,2 @@
+read_write_contexts.lev:30:13: note: not proved: this 'check' holds
+read_write_contexts.lev: proved 2 of 3 checks; the program makes the other 1 when it runs

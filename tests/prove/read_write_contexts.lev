@@ -1,0 +1,43 @@
+import system:ReadWriteContext
+
+class Counter
+{
+    int64 value
+
+    void add ()
+    {
+        if (this.value < 100)
+        {
+            this.value += 1
+        }
+    }
+}
+
+class Main
+{
+    /// The condition holds, and nothing else is known. Others can change it between two blocks.
+    static void look (const ReadWriteContext<Counter> shared)
+    {
+        int64 before = 0
+        lock (const Counter counter in shared)
+            when counter.value < 50
+        {
+            before = counter.value
+            check (counter.value < 50)
+        }
+        lock (const Counter counter in shared)
+        {
+            check (counter.value == before)
+        }
+    }
+
+    static void main ()
+    {
+        const ReadWriteContext<Counter> shared = ReadWriteContext<Counter> (Counter (1))
+        Main.look (shared)
+        lock (Counter counter in shared)
+        {
+            counter.add ()
+        }
+    }
+}

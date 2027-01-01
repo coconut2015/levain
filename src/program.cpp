@@ -1513,6 +1513,16 @@ namespace levain
     {
         static const std::string START =
             std::string (SYSTEM_MODULE) + ":" + SHARED_CONTEXT_NAME + "<";
+        return isReadWriteType (type) ||
+               (type != nullptr && type->is (TypeKind::Class) &&
+                type->symbol->name.compare (0, START.size (), START) == 0);
+    }
+
+    bool
+    isReadWriteType (const Type* type)
+    {
+        static const std::string START =
+            std::string (SYSTEM_MODULE) + ":" + READ_WRITE_CONTEXT_NAME + "<";
         return type != nullptr && type->is (TypeKind::Class) &&
                type->symbol->name.compare (0, START.size (), START) == 0;
     }

@@ -217,8 +217,11 @@ namespace levain
     /** The name of a context that a 'send' of a MessageQueue<T> hands over, or nothing. */
     const Node* getSent (const Node* call);
 
-    /** Whether this is a SharedContext<T>, which only a 'lock' looks into. */
+    /** Whether this is a SharedContext<T> or a ReadWriteContext<T>. Only a 'lock' looks into it. */
     bool isSharedType (const Type* type);
+
+    /** Whether this is a ReadWriteContext<T>, which several tasks can read at the same time. */
+    bool isReadWriteType (const Type* type);
 
     /** What a 'lock' block declares for each context that it has locked. Others have none. */
     std::vector<const Node*> getLocks (const Node* block);

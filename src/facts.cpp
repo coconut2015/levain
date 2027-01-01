@@ -531,9 +531,8 @@ namespace levain
 
             /** The same for the block of a loop, as if it got all that is around it. */
             void
-            findInRound (const Symbol* function, const Node* loop)
+            findInBlock (const Symbol* function, const Node* body)
             {
-                const Node* body = loop->lastChild;
                 Symbols inside;
                 addDeclared (body, inside);
                 addOuter (body, inside);
@@ -550,7 +549,7 @@ namespace levain
             }
 
         private:
-            Symbols m_outer; // of a round: what was declared before it
+            Symbols m_outer; // of a block: what was declared before it
 
             static void
             addDeclared (const Node* node, Symbols& declared)
@@ -1803,11 +1802,11 @@ namespace levain
         return out.str ();
     }
 
-    RoundFacts
-    findRoundFacts (const Symbol* function, const Node* loop)
+    BlockFacts
+    findBlockFacts (const Symbol* function, const Node* block)
     {
         CountFinder finder;
-        finder.findInRound (function, loop);
+        finder.findInBlock (function, block);
         return {finder.counted, finder.refilled};
     }
 
