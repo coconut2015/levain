@@ -1074,7 +1074,7 @@ namespace lv
 #ifdef LEVAIN_CHECK_FREED
         // for AddressSanitizer, which cannot see who uses memory of CookMem after it is freed
         void* memory = std::malloc (size);
-        ++context.inUse;
+        context.inUse += memory != nullptr;
 #else
         void* memory = context.allocate (size);
 #endif

@@ -10058,7 +10058,10 @@ namespace levain
                 return found->type;
             }
 
-            /** The content of a new Context<T> is made in its memory, as in an '@context' block. */
+            /**
+             * The content of a new Context<T> is made in its memory, as in an '@context' block. That
+             * nothing in it belongs to others is checked later, by src/task_checker.cpp.
+             */
             void
             checkContent (Node* node, Symbol* context)
             {
