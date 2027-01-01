@@ -132,7 +132,7 @@ namespace levain
         bool isStarted = false;
         /** Of a 'throw': whether it throws what the 'catch' around it has caught. */
         bool isRethrown = false;
-        /** Of a 'catch': whether nothing gets to the end of its block. */
+        /** Of a block or a 'catch': whether nothing gets to the end of it. */
         bool alwaysLeaves = false;
         /** Of a 'requires' or a 'check': the class of its error, if the code names it. */
         const Symbol* error = nullptr;

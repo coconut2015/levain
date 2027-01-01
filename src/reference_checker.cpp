@@ -500,6 +500,13 @@ namespace levain
                 addThrow (node);
             }
 
+            /** Whether nothing gets to the end of a block. */
+            static bool
+            isLeft (const Node* block)
+            {
+                return block->alwaysLeaves || leavesCase (block);
+            }
+
             void
             visitBlock (const Node* node)
             {
@@ -511,7 +518,7 @@ namespace levain
                     checkStatement (child);
                     visit (child);
                 }
-                if (!leavesCase (node))
+                if (!isLeft (node))
                 {
                     requireGets (node, m_depth);
                 }
@@ -853,6 +860,7 @@ namespace levain
                                         });
                 };
                 int number = 0;
+                bool isInCatch = false;
                 for (const Node* part = node->firstChild->next; part != nullptr; part = part->next)
                 {
                     if (part->kind != NodeKind::Catch)
@@ -861,12 +869,16 @@ namespace levain
                     }
                     Branches branches = m_branches;
                     branches.emplace_back (node, ++number);
-                    if (!part->alwaysLeaves && !hasEndIn (m_openRegions, branches))
+                    if (!part->alwaysLeaves)
                     {
-                        return false;
+                        if (!hasEndIn (m_openRegions, branches))
+                        {
+                            return false;
+                        }
+                        isInCatch = true;
                     }
                 }
-                return hasEndIn (regions, m_branches);
+                return node->firstChild->alwaysLeaves ? isInCatch : hasEndIn (regions, m_branches);
             }
 
             /**
@@ -1169,7 +1181,8 @@ namespace levain
                                                  ? end.node == get
                                                  : isQuiet (handler, task.position, end.position));
                                  });
-                if (!isCertain)
+                if (!isCertain &&
+                    (catchesErrors (handler) || !isQuiet (handler, task.position, m_position + 1)))
                 {
                     report (handler->firstChild,
                             "'" + task.start->symbol->name +
@@ -1304,10 +1317,10 @@ namespace levain
             {
                 if (part->kind != NodeKind::If)
                 {
-                    return leavesCase (part);
+                    return isLeft (part);
                 }
                 const Node* first = part->firstChild->next;
-                return leavesCase (first) && first->next != nullptr && leaves (first->next);
+                return isLeft (first) && first->next != nullptr && leaves (first->next);
             }
 
             void
@@ -1331,7 +1344,7 @@ namespace levain
                     endWith (body->next, start);
                 }
                 m_branches.pop_back ();
-                joinWays (node, leavesCase (body), body->next != nullptr && leaves (body->next));
+                joinWays (node, isLeft (body), body->next != nullptr && leaves (body->next));
             }
 
             void
@@ -1353,7 +1366,7 @@ namespace levain
                     closeRegion (region);
                     m_branches.pop_back ();
                     parts.emplace_back (region, number);
-                    number += leavesCase (part->lastChild);
+                    number += isLeft (part->lastChild);
                 }
                 m_openSwitches.pop_back ();
                 m_openTargets.pop_back ();

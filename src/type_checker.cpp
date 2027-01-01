@@ -4822,6 +4822,7 @@ namespace levain
                 m_carried = getCarried (ends);
                 m_present = present;
                 m_scopes.pop_back ();
+                block->alwaysLeaves = ends;
                 return ends;
             }
 

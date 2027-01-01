@@ -340,6 +340,61 @@ class Main
         }
     }
 
+    /// The code after the 'try' is only reached through the 'catch'.
+    static void throwsFirst (const int64 value)
+    {
+        tasks
+        {
+            const Task<int64> task = start Main.negative (value)
+            try
+            {
+                throw LargeException ("first")
+            }
+            catch (const LargeException exception)
+            {
+                const int64 result = task.get ()
+                print (exception.getMessage (), result)
+            }
+            print ("after")
+        }
+    }
+
+    /// Nothing gets to the end of this block.
+    static void neverEnds (const int64 value)
+    {
+        tasks
+        {
+            const Task<int64> task = start Main.negative (value)
+            try
+            {
+                throw LargeException ("only this")
+            }
+            catch (const LargeException exception)
+            {
+                throw exception
+            }
+        }
+    }
+
+    /// What this 'catch' gets comes before the 'start'.
+    static void caughtBefore (const int64 value)
+    {
+        tasks
+        {
+            try
+            {
+                const int64 own = Main.negative (value)
+                print (own)
+                const Task<int64> task = start Main.negative (-1)
+                throw LargeException ("before it")
+            }
+            catch (const NegativeException exception)
+            {
+                print ("caught before", exception.value)
+            }
+        }
+    }
+
     static const int64 divide (const int64 value)
     {
         const int64 root = Main.root (value)
@@ -370,6 +425,16 @@ class Main
             print (exception.value)
         }
         Main.inCatch (-1)
+        Main.throwsFirst (6)
+        try
+        {
+            Main.caughtBefore (-9)
+            Main.neverEnds (1)
+        }
+        catch (const LargeException exception)
+        {
+            print (exception.getMessage ())
+        }
         try
         {
             Main.throwsAgain (-1)
