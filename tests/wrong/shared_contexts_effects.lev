@@ -25,6 +25,15 @@ class Main
         }
     }
 
+    static const bool takeAll (const SharedContext<Account> shared)
+    {
+        lock (Account account in shared)
+        {
+            account.balance = 0
+            return true
+        }
+    }
+
     static const int64 getHalf (const SharedContext<Account> shared)
         requires Main.getBalance (shared) > 1
         ensures result >= Main.getBalance (shared) / 2
@@ -39,6 +48,22 @@ class Main
         if (Main.take (shared) == 0)
         {
             print (Main.getHalf (shared))
+        }
+        for (int64 i = 0; i < 3; ++i)
+            invariant Main.getBalance (shared) >= 0
+        {
+            print (i)
+        }
+        int64 count = 0
+        while (count < 3)
+            invariant Main.takeAll (shared)
+        {
+            count += 1
+        }
+        for (const int64 number in [1, 2])
+            invariant Main.getBalance (shared) >= 0
+        {
+            print (number)
         }
     }
 }

@@ -1054,6 +1054,7 @@ namespace levain
                         for (const Node* invariant = values->next->firstChild;
                              invariant != nullptr; invariant = invariant->next)
                         {
+                            checkContract (invariant);
                             checkCondition (invariant->firstChild);
                         }
                         checkBlock (node->lastChild->firstChild);
@@ -1071,6 +1072,7 @@ namespace levain
                         for (const Node* invariant = step->next->firstChild; invariant != nullptr;
                              invariant = invariant->next)
                         {
+                            checkContract (invariant);
                             checkCondition (invariant->firstChild);
                         }
                         checkBlock (node->lastChild->firstChild);
