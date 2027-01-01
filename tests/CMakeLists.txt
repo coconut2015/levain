@@ -209,6 +209,13 @@ target_include_directories (shared_context PRIVATE "${PROJECT_SOURCE_DIR}/runtim
 add_test (NAME runtime/shared_context COMMAND shared_context)
 set_tests_properties (runtime/shared_context PROPERTIES TIMEOUT 200)
 
+# who waits for a ReadWriteContext, in the order that the runtime promises
+add_executable (read_write_order runtime/read_write_order.cpp)
+target_compile_options (read_write_order PRIVATE -fsanitize=thread)
+target_link_libraries (read_write_order PRIVATE cookmem::cookmem Threads::Threads -fsanitize=thread)
+target_include_directories (read_write_order PRIVATE "${PROJECT_SOURCE_DIR}/runtime")
+add_test (NAME runtime/read_write_order COMMAND read_write_order)
+
 # what tasks that fail leave behind, which a program of Levain cannot see
 add_executable (tasks_memory runtime/tasks_memory.cpp)
 target_compile_options (tasks_memory PRIVATE -fsanitize=address)

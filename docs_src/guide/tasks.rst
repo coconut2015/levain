@@ -177,7 +177,7 @@ In a ``SharedContext``, only one task at a time reads the object. That is right 
    :dedent: 4
 
 - **With** ``const``, **a block waits only for one that changes the object.** Without it, the block has the object alone.
-- **Nobody waits forever.** A task that waits to change the object goes before new readers, and after it, all readers that wait go on.
+- **Nobody waits forever.** A task that waits to change the object goes before new readers, and after it, all readers that wait go on. Those who change it go in the order in which they came.
 - **A block that only reads counts nothing in the object**, since others read it at the same time. So a function that gets a part of the object and keeps a name for it
   needs a ``copy``, and the compiler says where.
 - Everything else is as for a ``SharedContext``, also ``when``, several objects at once, and ``ReadWriteContext.from (shop)``.
