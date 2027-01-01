@@ -383,8 +383,8 @@ static void handle (const Request request)
   something cannot call them, and neither can a contract.
 - `printTrace ()` is no place where a task can stop, wherever it is called, and it can stand in a `lock` block. In both
   it is like `print`, also if nobody reads the output and it takes long. It reads no file, since it writes
-  only the build and the positions. `Log` can wait for a file or the network, so it cannot, whatever its configuration says. The design of
-  the library may find a way that never waits.
+  only the build and the positions. [library.md](library.md) proposes the same for
+  all of `Log`, which then writes each line at once, and nothing to the network.
 - An error or exception that nobody catches prints its trace by itself, after the message.
 - The message stays as it is. The trace is written apart from it, and tests do not compare it.
 

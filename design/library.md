@@ -25,7 +25,7 @@ Rules for all of it:
 4. **The same input gives the same result on every computer.** Where a library cannot promise that, its documentation says so in the first
    sentence. Section 9 has the one large exception.
 5. **What waits can be stopped**, as [threads.md](threads.md) says, if the operating system can interrupt it. The network, pipes and processes can. Reading a file on a disk
-   and looking up a name cannot: a task stops right after them.
+   cannot: a task stops right after it.
 6. **No function takes a time limit**, since `tasks within` is one for everything. The exception is a `close ()`: nothing stops in it, so **no `close ()` of the library waits for
    somebody else**. It gives up what is not finished, and a function before it, such as `finish ()`, does it properly.
 7. **Memory of Levain comes from the current context.** What a wrapped library keeps behind a handle comes from `malloc`. It does not count for the limit of a context, and the
@@ -74,9 +74,9 @@ crypto = { git = "https://example.com/levain-crypto", commit = "...", hash = "sh
 | zstd | the system | Homebrew |
 | SQLite | built in, as its authors recommend | the same |
 
-- **This is an exception to "exact versions only"** of [modules.md](modules.md), and on purpose: a hole in OpenSSL is closed by an update of the system. Each module says which version it needs at least,
+- **This is an exception to "exact versions only"** of [modules.md](modules.md), and on purpose: a hole in OpenSSL is closed by an update of the system, or of Homebrew. Each module says which version it needs at least,
   and checks that when the program starts.
-- Correct rounding for `Math` (section 3) is the only foreign code in `system`. It is small, needs nothing, and comes with the compiler.
+- Correct rounding for `Math` (section 3) is the only foreign code in `system`, and comes with the compiler. How large it is, and whether it runs everywhere, has to be checked first.
 - Windows follows when Levain runs there.
 
 **Licenses count.** What a program is linked with must not force its own source to be open. So FFTW, which is under the GPL, is out.
@@ -138,7 +138,8 @@ public interface Hashable
 }
 ```
 
-A class does not calculate the number itself. The `Hasher` comes from the map and has its random start, so a class is protected as a text is. That equal keys add the same cannot be
+A class does not calculate the number itself. The `Hasher` comes from the map and has its random start, so a class is protected as a text is. For a text or an array it also adds the length, so `"ab", "c"` and `"a", "bc"` differ. Nobody but the map can read
+the result, since it is another one in each run. That equal keys add the same cannot be
 written as a contract of one object. It is in the documentation, and `levain test` gets a function that checks it for a list of values.
 
 **The contracts need a word for what is in a map.** The prover sees an object as a plain value, but does not know what a map means. At first, only the
@@ -214,7 +215,7 @@ TLS inherit from `IOException`, since nothing else can come out of these functio
 | `Console` | Reads what somebody types. `print` stays as it is |
 
 ```
-static const int64 countLines (const String path)
+static const int64 countLines (const Path path)
     throws only IOException, EncodingException
 {
     TextReader reader = TextReader.open (path)
@@ -233,7 +234,7 @@ static const int64 countLines (const String path)
 - **A `close ()` cannot throw, but writing can fail as late as there**, for example if the disk is full. Other languages lose that. So a writer has `finish ()`,
   which writes the rest and throws if it cannot. Without it, the last bytes may be missing. Not calling it
   after an exception is right, since nobody wants the half file then. Whether the compiler can find a forgotten `finish ()` is open.
-- **Names are a `Path`, and a `String` is accepted everywhere.** A name from a `Directory` that is not valid UTF-8 can be opened as any other, and `getText ()` throws `EncodingException` for it.
+- **Each function takes a `Path`**, and a program writes `Path ("data.txt")`. Nothing is converted by itself, and there are no two functions with one name. A name from a `Directory` that is not valid UTF-8 can be opened as any other, and `getText ()` throws `EncodingException` for it.
 - **`Files.replaceText (path, text)` gives the old file or the new one, and never half of it**, also if the computer loses power. It writes a new file with a random name in the same directory, gives it
   the rights of the old one, waits until it is on the disk (`fsync`, and `F_FULLFSYNC` on macOS), renames it, and waits for the directory. If anything fails or stops it, the new file is deleted. For a link, the file behind it is replaced. This is
   the form that a program should use for its own data.
@@ -255,11 +256,11 @@ static const int64 countLines (const String path)
 
 ```
 static const String ask (const String host, const String question)
-    throws only NetworkException
+    throws only NetworkException, EncodingException
 {
     TcpConnection connection = TcpConnection.connect (host: host, port: 80)
     connection.writeText (question)
-    return connection.readText (max: 64KB)
+    return connection.readText (max: 65536)
 }
 ```
 
@@ -267,11 +268,12 @@ static const String ask (const String host, const String question)
 tasks within Duration.seconds (5)
 {
     const Task<String> task = start Main.ask (host, question: request)
-    answer = task.get ()
+    answer = promote (task.get ())
 }
 ```
 
-- **Each wait for the network can be stopped**, so a server that ends does not hang at a silent client. Looking up a name cannot, since the operating system has no way to do that.
+- **Each wait for the network can be stopped**, so a server that ends does not hang at a silent client. The operating system cannot interrupt looking up a name, so a thread of the runtime does that, and the task only waits for it. If the task
+  stops, nobody wants the answer any more, and the thread ends when it comes.
 - `close ()` of a connection never waits. `finish ()` says that nothing more comes, and waits until all is sent.
 - At first, a task that waits needs a thread. Step 7 of [threads.md](threads.md) changes that, and programs stay the same.
 - How a connection that a loop has accepted goes to a new task is open there. Until that is decided, a `MessageQueue` takes it to a worker.
@@ -298,19 +300,20 @@ So the methods below are those that 3.0 has. Newer ones can follow, since all re
 |---|---|---|
 | Keep data secret | `Cipher.encrypt (data, key, belongsTo: id)`, `decrypt` | AES-256-GCM, with a key of its own for each message: HKDF makes it from the key and a long random number, so no nonce can come twice with the same key. All of that is chosen inside. Changed data is found, and throws `DecryptionException`. `belongsTo` ties the data to its place, so nobody can move it to another record |
 | The same for large files | `CipherWriter`, `CipherReader` | In numbered pieces, so that none can be left out, moved or cut off at the end |
-| Store passwords | `Password.hash (text)`, `matches`, `needsNewHash` | scrypt with a salt. The result says how it was made, so old ones still work after a change |
+| Store passwords | `Password.hash (text)`, `matches`, `needsNewHash` | scrypt with a salt, and with N = 2^17, r = 8, p = 1. That takes 128 MB for each, so the wrapper raises the limit of OpenSSL, and a server has to limit how many run at once. The result says how it was made, so old ones still work after a change |
 | A key from a password | `SecretKey.fromPassword (text, salt)` | scrypt, and not a plain hash |
 | Several keys from one | `key.derive (purpose: "cookies")` | HKDF |
 | Compare files | `Sha256.hash (bytes)` | Its documentation says that it is not for passwords |
 | Show that a message is from somebody with the same key | `Hmac.sign`, `Hmac.verify` | `verify` takes the same time for each wrong answer |
 | Show who wrote something | `Signature.sign`, `verify` | Ed25519 |
-| A secret connection | `TlsConnection.connect (host, port)` | TLS 1.2 or 1.3. The certificate and the name are always checked |
+| A secret connection | `TlsConnection.connect (host, port)` | TLS 1.3, or 1.2 with only those methods that have ECDHE and AEAD. The certificate and the name are always checked |
 
 - **The first byte of all that is encrypted says how**, so a later version can use another algorithm and still read the old data.
 - **Old methods are not there**: no MD5, no SHA-1, no ECB. Who has to read old data needs another module, with a name that says so.
-- **A key is a class `SecretKey`**, which is `Closeable`. Its bytes are never in Levain memory, but behind a handle, and `close ()` overwrites them. It cannot be copied, printed or logged. A password that was
+- **A key is a class `SecretKey`**, which is `Closeable`. Its bytes are never in Levain memory, but behind a handle, and `close ()` overwrites them. It cannot be copied, printed or logged. `SecretKey.generate ()` makes one, and `SecretKey.load (path)` and `store (path)` keep one in a file
+  that only its owner can read, all without the bytes in Levain. A password that was
   typed is a `String`, which nobody overwrites. `Console.readPassword ()` gives a `SecretText` for that, with the same rules.
-- **Whom TLS trusts:** on Linux the certificates of the system, and on macOS those of its keychain, which OpenSSL does not find by itself. A test gives its own with `trusting: testCertificate`, and then only that one
+- **Whom TLS trusts:** on Linux the certificates of the system, and on macOS the check of the system itself, which also knows what a user has marked as not trusted. OpenSSL alone would not. A test gives its own with `trusting: testCertificate`, and then only that one
   counts. There is no way to turn the check off.
 - **Whether a certificate was revoked is not checked**, as in most programs. The documentation says so.
 - **The contracts cannot say that something is secure.** They say sizes and states. The tests use the official test values of each algorithm.
@@ -340,6 +343,9 @@ So the methods below are those that 3.0 has. Newer ones can follow, since all re
 - Each line has the time, the level, the class and the task.
 - **A line is written at once, by the one who logs, as `print` does.** So the last lines before a crash are there, and they are the ones that matter. It follows the rules of `print`: it is no place where a task stops, and it can
   stand in a `lock` block. This answers what [exceptions.md](exceptions.md) has left open. A slow disk makes the program slower.
+- **Several tasks can log at once, without a lock.** The level of a logger is an `Atomic`, so it can change while the program runs. A line goes to the file in one piece, which is opened for adding at the end, so lines never mix. Other settings are
+  only read when the program starts.
+- A destination that a program writes itself has `never waits` in its interface. So it cannot use a file or the network directly, and hands lines to a task of the program.
 - Writing in the background is faster, but loses the last lines of a crash. It can come later for those who want it. It needs a `trySend` for the `MessageQueue`, which drops a line when that is full, and a task that `main` starts.
 - Logs are for a file or the error output. Sending them over the network is the job of another program.
 
@@ -416,6 +422,7 @@ stops the program at that place, and not somewhere else later. What may change i
 | `Closeable` in arrays and as `T?` | a list of connections | not designed |
 | A `T[]` in an array that changes in place | tables | not designed |
 | Results that are a part of an argument, and slices that change | views of a matrix | not designed |
+| A program that is asked to end stops the tasks of `main` | servers | not designed, belongs into [threads.md](threads.md) |
 | Functions of number types that are written in Levain | `int64.parse` | not designed, small |
 
 A class that contains itself is not needed for the library, since trees can be in arrays. Programs still want it.
@@ -432,13 +439,13 @@ A class that contains itself is not needed for the library, since trees can be i
 
 Each step is one pull request or a few. Steps 1 to 6 of [threads.md](threads.md) come before all of them. Its step 7, tasks that cost no thread, comes together with the network.
 
-1. **What the language needs**: constructors, `changes only`, templates that ask for an interface, a part or `null` as a result, `Closeable` in arrays, and arrays in arrays. Each that is not designed gets a design of its own first.
+1. **What the language needs**: constructors, `changes only`, templates that ask for an interface, functions of number types in Levain, a part or `null` as a result, `Closeable` in arrays, and arrays in arrays. Each that is not designed gets a design of its own first.
 2. **Texts, `TreeMap` and `Queue`.** They need no C. `int128` comes here too.
 3. **`@unsafe` and `@native`**, with the limits that are open and the separate memory. `Math`, the clock and `SecureRandom` are the first users, and then `HashMap`, which needs a random start.
 4. **Files**, input and output, `Program`, time and random numbers.
 5. **`Log`**, and JSON.
 6. **A small demonstration**, such as an engine for regular expressions. It shows what is missing before more is built.
-7. **The network**, and `crypto` with TLS, then HTTP.
+7. **The network**, with the end of a program by a signal, and `crypto` with TLS, then HTTP.
 8. **SQLite and compression.**
 9. **`Decimal`**, `BigInteger` and `BigDecimal`.
 10. **Science**, after its own design.
@@ -457,23 +464,24 @@ Each has a recommendation, which is what the text above describes.
 3. **A `HashMap` keeps the order in which entries were added** (section 2). It costs a little memory.
 4. **`finish ()` for writers**, since `close ()` cannot throw, and no `close ()` waits for somebody else (section 4).
 5. **`Math` rounds exactly**, and gives the same on every computer (section 3). It is slower than the functions of the system, and how much has to be measured.
-6. **A log line is written at once** (section 8). The other way is faster, and loses the last lines before a crash.
+6. **Files are named by a `Path`**, and not by a `String` (section 4). It is a little more to write, and the only way to open each file that exists.
+7. **A log line is written at once** (section 8). The other way is faster, and loses the last lines before a crash.
 
 **Encryption and the network:**
 
-7. **OpenSSL 3.0 or later** for encryption and TLS, with the methods that it has (section 6). With 3.2 there would be newer ones, but many systems do not have it. libsodium is harder to use wrongly, but has no TLS, so there would be two.
-8. **No old methods, and no way to turn off a check** (section 6).
-9. **HTTP written in Levain**, and not as a wrapper (section 5). It takes longer, and a mistake is ours.
+8. **OpenSSL 3.0 or later** for encryption and TLS, with the methods that it has (section 6). With 3.2 there would be newer ones, but many systems do not have it. libsodium is harder to use wrongly, but has no TLS, so there would be two.
+9. **No old methods, and no way to turn off a check** (section 6).
+10. **HTTP written in Levain**, and not as a wrapper (section 5). It takes longer, and a mistake is ours.
 
 **C:**
 
-10. **Two marks, `@native` and `@unsafe`** (section 10).
-11. **Separate memory for what C gets**, always in tests and debug builds, and in release builds for the modules that ask for it (section 10).
+11. **Two marks, `@native` and `@unsafe`** (section 10).
+12. **Separate memory for what C gets**, always in tests and debug builds, and in release builds for the modules that ask for it (section 10).
 
 **Science and the order:**
 
-12. **`Matrix.multiply` gives the same everywhere, and `Blas.multiply` is fast** (section 9). The other way is only the fast one.
-13. **A small demonstration comes after step 5**, and the real one after the library.
+13. **`Matrix.multiply` gives the same everywhere, and `Blas.multiply` is fast** (section 9). The other way is only the fast one.
+14. **A small demonstration comes after step 5**, and the real one after the library.
 
 **Decided already:** the library comes before a demonstration, input and output, the network and encryption are part of it, wrappers are fine, science is
 considered, `int128` and `uint128` have operators, and no class has any.
