@@ -28,7 +28,7 @@
 #include <atomic>
 #include <charconv>
 #include <cmath>
-#include <cookmem.h>
+#include <cookmem_mt.h>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -357,6 +357,50 @@ namespace lv
     // Memory
     ////////////////////////////////////////////////////////////////////////////
 
+    /**
+     * Memory that several threads can use at the same time. Most programs never need it, and it
+     * takes some hundred kilobytes, so it is only made at its first use.
+     */
+    class SharedMemory
+    {
+    public:
+        using Pool = cookmem::SimpleGeneralMemContext<>;
+
+        SharedMemory () = default;
+        SharedMemory (const SharedMemory&) = delete;
+        SharedMemory& operator= (const SharedMemory&) = delete;
+
+        Pool&
+        get ()
+        {
+            Pool* pool = m_pool.load (std::memory_order_acquire);
+            return pool != nullptr ? *pool : makeOnce ();
+        }
+
+        std::size_t
+        getFootprint () const
+        {
+            const Pool* pool = m_pool.load (std::memory_order_acquire);
+            return pool != nullptr ? pool->getFootprint () : 0;
+        }
+
+    private:
+        std::atomic<Pool*> m_pool{nullptr};
+        std::mutex m_mutex; // one thread makes it, and the others wait
+        std::optional<Pool> m_made;
+
+        Pool&
+        makeOnce ()
+        {
+            std::lock_guard<std::mutex> lock (m_mutex);
+            if (!m_made)
+            {
+                m_pool.store (&m_made.emplace (), std::memory_order_release);
+            }
+            return *m_made;
+        }
+    };
+
     class Context : public cookmem::CachedMemContext<>
     {
     public:
@@ -370,7 +414,60 @@ namespace lv
         bool isEnding = false;
 
         /** Whether several threads use it, as the one of the singletons. */
-        bool isShared = false;
+        bool
+        isShared () const
+        {
+            return m_shared != nullptr;
+        }
+
+        void*
+        allocate (std::size_t size)
+        {
+            constexpr std::size_t ALIGNMENT = alignof (std::max_align_t);
+            return isShared () ? m_shared->get ().allocateAligned (size, ALIGNMENT)
+                               : Base::allocateAligned (size, ALIGNMENT);
+        }
+
+        void*
+        reallocate (void* memory, std::size_t size)
+        {
+            return isShared () ? m_shared->get ().reallocate (memory, size)
+                               : Base::reallocate (memory, size);
+        }
+
+        void
+        deallocate (void* memory)
+        {
+            isShared () ? m_shared->get ().deallocate (memory) : Base::deallocate (memory);
+        }
+
+        /** How much memory it has from the system. */
+        std::int64_t
+        getUsed () const
+        {
+            return std::int64_t (isShared () ? m_shared->getFootprint () : Base::getFootprint ());
+        }
+
+    protected:
+        explicit Context (SharedMemory& shared)
+            : m_shared (&shared)
+        {
+        }
+
+    private:
+        using Base = cookmem::CachedMemContext<>;
+
+        SharedMemory* m_shared = nullptr; // where all of its memory comes from, or nothing
+    };
+
+    /** A context that several threads can use at the same time. All others belong to one thread. */
+    class SharedContext : private SharedMemory, public Context
+    {
+    public:
+        SharedContext ()
+            : Context (static_cast<SharedMemory&> (*this))
+        {
+        }
     };
 
     inline Context*&
@@ -403,40 +500,10 @@ namespace lv
         return *globalPointer ();
     }
 
-    /** Keeps others away from a context that several threads use. All others need no lock. */
-    class SharedLock
-    {
-    public:
-        explicit SharedLock (const Context& context)
-            : m_isLocked (context.isShared)
-        {
-            if (m_isLocked)
-            {
-                s_mutex.lock ();
-            }
-        }
-
-        SharedLock (const SharedLock&) = delete;
-        SharedLock& operator= (const SharedLock&) = delete;
-
-        ~SharedLock ()
-        {
-            if (m_isLocked)
-            {
-                s_mutex.unlock ();
-            }
-        }
-
-    private:
-        static inline std::mutex s_mutex;
-        bool m_isLocked;
-    };
-
     inline std::int64_t
     memoryUsed (const Context& context)
     {
-        SharedLock lock (context);
-        return std::int64_t (context.getFootprint ());
+        return context.getUsed ();
     }
 
     /** Makes the global context the current one, while a singleton is made. */
@@ -561,7 +628,7 @@ namespace lv
     {
     public:
         explicit ContextScope (std::size_t limit)
-            : context (current (), !current ().isShared) // other threads use its arena too
+            : context (current (), !current ().isShared ()) // other threads use its arena too
             , m_outer (currentPointer ())
         {
             context.setFootprintLimit (limit);
@@ -689,11 +756,7 @@ namespace lv
         // for AddressSanitizer, which cannot see who uses memory of CookMem after it is freed
         void* memory = std::malloc (size);
 #else
-        void* memory = nullptr;
-        {
-            SharedLock lock (context);
-            memory = context.allocateAligned (size, alignof (std::max_align_t));
-        }
+        void* memory = context.allocate (size);
 #endif
         if (memory == nullptr)
         {
@@ -716,7 +779,6 @@ namespace lv
 #else
         if (!header->context->isEnding)
         {
-            SharedLock lock (*header->context);
             header->context->deallocate (header);
         }
 #endif
@@ -1383,11 +1445,7 @@ namespace lv
                 void* memory = std::realloc (static_cast<void*> (headerOf (m_data)), size);
 #else
                 // CookMem grows it in place when the memory after it is free
-                void* memory = nullptr;
-                {
-                    SharedLock lock (*m_context);
-                    memory = m_context->reallocate (static_cast<void*> (headerOf (m_data)), size);
-                }
+                void* memory = m_context->reallocate (headerOf (m_data), size);
 #endif
                 if (memory == nullptr)
                 {
@@ -1980,7 +2038,7 @@ namespace lv
     inline Str
     copy (Context& context, const Str& text)
     {
-        const bool canCount = text.isIn (context) && !(text.isCounted () && context.isShared);
+        const bool canCount = text.isIn (context) && !(text.isCounted () && context.isShared ());
         return canCount ? text : join (context, text, Str (), 0);
     }
 
@@ -3338,8 +3396,7 @@ namespace lv
             std::setvbuf (stdout, nullptr, _IOLBF, BUFSIZ);
         }
         TraceSetting::get (); // what the program does later does not change it
-        Context global; // it is released last
-        global.isShared = true;
+        SharedContext global; // it is released last
         globalPointer () = &global;
         Context context;
         currentPointer () = &context;

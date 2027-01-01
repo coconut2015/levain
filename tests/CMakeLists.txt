@@ -177,7 +177,7 @@ foreach (name borrowed_texts conditional_arguments conditional_texts finally_res
 endforeach ()
 
 # whatever two tasks use at once without waiting for each other is reported by ThreadSanitizer
-foreach (name tasks tasks_kinds tasks_locals tasks_many tasks_order)
+foreach (name singletons tasks tasks_kinds tasks_locals tasks_many tasks_order tasks_singletons)
     add_golden_test (threads/${name} run ${name} run --no-proof --debug)
     set_tests_properties (threads/${name} PROPERTIES ENVIRONMENT "CXX=${CMAKE_CXX_COMPILER} -fsanitize=thread")
 endforeach ()
@@ -190,6 +190,14 @@ target_link_libraries (singleton_threads PRIVATE cookmem::cookmem Threads::Threa
 target_include_directories (singleton_threads PRIVATE "${PROJECT_SOURCE_DIR}/runtime")
 add_test (NAME runtime/singleton_threads COMMAND singleton_threads)
 set_tests_properties (runtime/singleton_threads PROPERTIES TIMEOUT 200)
+
+# threads that make, resize and free memory of each other in the global context
+add_executable (shared_context runtime/shared_context.cpp)
+target_compile_options (shared_context PRIVATE -O1 -fsanitize=thread)
+target_link_libraries (shared_context PRIVATE cookmem::cookmem Threads::Threads -fsanitize=thread)
+target_include_directories (shared_context PRIVATE "${PROJECT_SOURCE_DIR}/runtime")
+add_test (NAME runtime/shared_context COMMAND shared_context)
+set_tests_properties (runtime/shared_context PROPERTIES TIMEOUT 200)
 
 # what tasks that fail leave behind, which a program of Levain cannot see
 add_executable (tasks_memory runtime/tasks_memory.cpp)

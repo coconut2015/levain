@@ -79,7 +79,7 @@ namespace
 int
 main ()
 {
-    lv::Context global;
+    lv::SharedContext global;
     lv::globalPointer () = &global;
     for (int round = 0; round < ROUNDS; ++round)
     {

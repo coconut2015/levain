@@ -406,8 +406,8 @@ Data races are impossible in Levain, but the order of locks and messages can sti
 - **Facts:** whether a function can wait, which locks it takes, whether it counts what it was given, and whether it gets or
   gives back memory of an argument.
 - **Prover:** a `lock` block starts with an object of which only the invariants and `when` are known.
-- **Runtime:** threads, the current context for each thread, and the mutex of the global context that is decided already.
-  The shared pool of CookMem 2.0 replaces it later. A `print` writes its line at once.
+- **Runtime:** threads, the current context for each thread, and a global context that all threads can use at once: the
+  `GeneralMemContext` of CookMem 2.0. A `print` writes its line at once.
 - **Our own tests** run with the thread sanitizer.
 
 **For a function that others can replace, only what is written counts.** So it can wait and can count what it is given,

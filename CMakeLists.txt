@@ -22,7 +22,7 @@ if (COOKMEM_DIR)
 else ()
     FetchContent_Declare (cookmem
         GIT_REPOSITORY https://github.com/coconut2015/cookmem
-        GIT_TAG 2b45135884a1457d59dd15d73ad99e285c340b11)
+        GIT_TAG 1a9e6b014cfbc7df6759e7a87d4aab71cdef5933)
 endif ()
 FetchContent_MakeAvailable (cookmem)
 
