@@ -20,6 +20,7 @@
 #include <map>
 #include <set>
 #include <sstream>
+#include <unordered_map>
 
 namespace levain
 {
@@ -2444,21 +2445,28 @@ namespace levain
                 }
             }
 
-            static bool
+            std::unordered_map<const Node*, bool> m_hasGet; // so each node is only looked at once
+
+            bool
             hasGet (const Node* node)
             {
-                if (node->kind == NodeKind::Get)
+                if (m_tasks.empty ())
                 {
-                    return true;
+                    return false;
                 }
-                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                auto known = m_hasGet.find (node);
+                if (known != m_hasGet.end ())
                 {
-                    if (hasGet (child))
-                    {
-                        return true;
-                    }
+                    return known->second;
                 }
-                return false;
+                bool found = node->kind == NodeKind::Get;
+                for (const Node* child = node->firstChild; child != nullptr && !found;
+                     child = child->next)
+                {
+                    found = hasGet (child);
+                }
+                m_hasGet[node] = found;
+                return found;
             }
 
             /**
