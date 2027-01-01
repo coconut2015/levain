@@ -433,12 +433,16 @@ So the methods below are those that 3.0 has. Newer ones can follow, since all re
 
 - A message is a text that the caller builds. A lambda that is only run if the level is on saves that: `LOG.debug (() => describe (order))`.
 - Each line has the time, the level, the class and the task.
-- **A line is written at once, by the one who logs, as `print` does.** So the last lines before a crash are there, and they are the ones that matter. It follows the rules of `print`: it is no place where a task stops, and it can
+- **Decided: by default, a line is written at once, by the one who logs, as `print` does.** So the last lines before a crash are there, and they are the ones that matter. It follows the rules of `print`: it is no place where a task stops, and it can
   stand in a `lock` block. This answers what [exceptions.md](exceptions.md) has left open. A slow disk makes the program slower.
 - **Several tasks can log at once, without a lock.** The level of a logger is an `Atomic`, so it can change while the program runs. A line goes to the file in one piece, which is opened for adding at the end, so lines never mix. Other settings are
   only read when the program starts.
 - A destination that a program writes itself has `never waits` in its interface. So it cannot use a file or the network directly, and hands lines to a task of the program.
-- Writing in the background is faster, but loses the last lines of a crash. It can come later for those who want it. It needs a `trySend` for the `MessageQueue`, which drops a line when that is full, and a task that `main` starts.
+- **Decided: writing in the background is a setting**, for all loggers or only some, as in log4j. A program that logs a lot turns it on, and no code that logs changes.
+  - A task writes the lines, which come to it through a `MessageQueue`. At a normal end of the program, all that is in the queue is written first. After a crash, those lines are lost.
+  - **`warn` and `error` are still written at once.** So such a line can come before older ones that are in the queue, and its time tells.
+  - **If the queue is full, `info` and below are dropped**, and a line says how many. Log4j waits by default, but whoever logs can be in a `lock` block, where nothing waits.
+  - It needs the `MessageQueue` with a `trySend`. So the first version of `Log` only writes at once.
 - Logs are for a file or the error output. Sending them over the network is the job of another program.
 
 **JSON** is in `std:json`. Its API is that of [cookjson-cpp](https://github.com/coconut2015/cookjson-cpp), with the same names, and there are the same two ways.
@@ -615,16 +619,15 @@ Each has a recommendation, which is what the text above describes.
 **What the library is like:**
 
 1. **Wrapped libraries come from the system**, with its updates, and not in an exact version (section 1). The other way is to build each of them in, and to follow every security update ourselves.
-2. **A log line is written at once** (section 8). The other way is faster, and loses the last lines before a crash.
 
 **Encryption and the network:**
 
-3. **OpenSSL 3.0 or later** for encryption and TLS, with the methods that it has (section 6). With 3.2 there would be newer ones, but many systems do not have it. libsodium is harder to use wrongly, but has no TLS, so there would be two.
+2. **OpenSSL 3.0 or later** for encryption and TLS, with the methods that it has (section 6). With 3.2 there would be newer ones, but many systems do not have it. libsodium is harder to use wrongly, but has no TLS, so there would be two.
 
 **The order:**
 
-4. **A small demonstration comes after step 5**, and the real one after the library.
+3. **A small demonstration comes after step 5**, and the real one after the library.
 
 **Decided already:** `system` has only what the language needs, with `Math`. `HashMap` and the like, files, the network with HTTP and what is useful are in `std`, which will change without the compiler one day. Encryption, TLS and SSH are
-modules of their own. C functions have two marks, `@native` and `@unsafe`. `std` throws only exceptions, and no errors. `close ()` completes and closes, and `release ()` closes what is still open, without completing it. Files follow the design of Java. Encryption has no old methods and no way to turn off a check. HTTP is written in Levain. No matrix ships with Levain, but there is a module `blas` and a module `lapack`. What C gets has separate memory: always in tests and debug builds, and in release builds for the modules that ask for it. A `HashMap` promises no order. `Math` rounds exactly, and its speed is measured before it is built. If it is much slower, a fast version gets a name of its own. The library is as large as those of C and C++ and has the names of Java, with a hash map and a sorted map. The library comes before a demonstration, input and output, the network and encryption are part of it, wrappers are fine, science is
+modules of their own. C functions have two marks, `@native` and `@unsafe`. `std` throws only exceptions, and no errors. `close ()` completes and closes, and `release ()` closes what is still open, without completing it. Files follow the design of Java. Encryption has no old methods and no way to turn off a check. HTTP is written in Levain. A log line is written at once, and in the background if a program asks for it. No matrix ships with Levain, but there is a module `blas` and a module `lapack`. What C gets has separate memory: always in tests and debug builds, and in release builds for the modules that ask for it. A `HashMap` promises no order. `Math` rounds exactly, and its speed is measured before it is built. If it is much slower, a fast version gets a name of its own. The library is as large as those of C and C++ and has the names of Java, with a hash map and a sorted map. The library comes before a demonstration, input and output, the network and encryption are part of it, wrappers are fine, science is
 considered, `int128` and `uint128` have operators, and no class has any.
