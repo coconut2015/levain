@@ -3012,6 +3012,17 @@ namespace lv
         }
     }
 
+    /** A function changes one of these two objects, so they must not be the same. */
+    template <class First, class Second>
+    void
+    requireOtherLink (const First& first, const Second& second, Place line)
+    {
+        if (static_cast<const void*> (&first.get ()) == static_cast<const void*> (&second.get ()))
+        {
+            error<ContractError> (line, "two links here lead to the same object, which changes");
+        }
+    }
+
     /**
      * Runs a finally block at the end of the block that it is in.
      *

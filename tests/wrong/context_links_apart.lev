@@ -1,0 +1,42 @@
+import system:Context
+import system:Link
+
+/// A name for an object keeps all others that links lead to as they are, but not the content.
+class Node
+{
+    int64 points
+}
+
+class Shop
+{
+    Link<Node>[] all
+    int64 count
+}
+
+class Office
+{
+    Context<Shop> shop
+
+    void work (const int64 i)
+    {
+        const Link<Node> link = this.shop.getContent ().all[i]
+        const Node node = this.shop.get (link)
+        this.shop.getMutableContent ().count += 1
+        this.shop.getMutable (link).points += 1
+        print (node.points)
+        const Shop content = this.shop.getContent ()
+        this.shop.getMutable (link).points += 1
+        this.shop.getMutableContent ().count += 1
+        print (content.count)
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        Office office = Office (Context<Shop> (Shop (all: [], count: 0)))
+        office.work (0)
+        office.shop.getMutableContent ().all.append (office.shop.getContent ().all[0])
+    }
+}

@@ -1,0 +1,4 @@
+two
+0
+context_links_same.lev:26: error: two links here lead to the same object, which changes
+exit code 1

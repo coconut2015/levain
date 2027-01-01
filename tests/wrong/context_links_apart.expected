@@ -1,0 +1,5 @@
+context_links_apart.lev:25:19: error: 'this.shop' cannot change here, since 'node' refers to it and is still needed
+context_links_apart.lev:25:37: error: 'this.shop' cannot change here, since 'node' refers to it and is still needed
+context_links_apart.lev:29:19: error: 'this.shop' cannot change here, since 'content' refers to it and is still needed
+context_links_apart.lev:29:40: error: 'this.shop' cannot change here, since 'content' refers to it and is still needed
+context_links_apart.lev:40:54: error: a part of 'office' that can change is used in this statement, so nothing else in it can use 'office'

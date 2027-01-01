@@ -781,6 +781,35 @@ namespace levain
     const Symbol* getFirstField (const Node* place);
 
     /**
+     * The call of 'getContent', 'getMutableContent', 'get' or 'getMutable' of a Context that a
+     * place is in, or nothing. No context is in another one, so there is only one such call.
+     */
+    const Node* findContextPart (const Node* place);
+
+    /** Whether such a call gives what a link leads to, and not the content. */
+    bool isLinkedPart (const Node* call);
+
+    /**
+     * Whether everything that an expression uses of a variable is apart from a place of it that a
+     * Context has handed out: its content next to what a link leads to, or what another link leads
+     * to. findLinkPairs () has the links that must not be the same.
+     */
+    bool isUsedApart (const Node* handedOut, const Node* expression);
+
+    /** The same for one other place of this variable. */
+    bool isApart (const Node* handedOut, const Node* place);
+
+    /** All places in an expression or a statement, without the blocks in it, and the larger ones
+     * only. */
+    std::vector<const Node*> findPlacesIn (const Node* node);
+
+    /**
+     * The links in the arguments of a call that lead to two objects, of which the function changes
+     * one. They must not be the same.
+     */
+    std::vector<std::pair<const Node*, const Node*>> findLinkPairs (const Node* call);
+
+    /**
      * The array that a call of a built-in function changes, as in values.append (x), or nothing.
      * Then the call is a statement or a whole value, since it changes something.
      */

@@ -3342,6 +3342,13 @@ namespace levain
                                  evaluate (second->lastChild) + "))";
                     m_isQuiet = isQuiet;
                 }
+                for (const auto& [first, second] : findLinkPairs (node))
+                {
+                    bool isQuiet = m_isQuiet;
+                    m_isQuiet = true;
+                    condition += " (not (= " + evaluate (first) + " " + evaluate (second) + "))";
+                    m_isQuiet = isQuiet;
+                }
                 if (condition != "(and")
                 {
                     require (node, condition + ")");
@@ -4461,7 +4468,7 @@ namespace levain
             changesSeveralElements (const Node* node)
             {
                 return node->symbol != nullptr && node->symbol->kind == SymbolKind::Function &&
-                       !findElementPairs (node).empty ();
+                       (!findElementPairs (node).empty () || !findLinkPairs (node).empty ());
             }
 
             static bool
@@ -4581,7 +4588,10 @@ namespace levain
                                        ? "not proved: there is a character with this number"
                                        : "not proved: the number fits into " + node->type->name;
                         }
-                        return "not proved: these are different elements";
+                        return node->symbol->kind == SymbolKind::Function &&
+                                       !findLinkPairs (node).empty ()
+                                   ? "not proved: these links do not lead to the same object"
+                                   : "not proved: these are different elements";
                     default:
                     {
                         std::string op (node->kind == NodeKind::Assign ? getOperator (node)

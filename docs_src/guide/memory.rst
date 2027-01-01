@@ -291,6 +291,17 @@ whether it belongs there. Most mistakes of this kind are found by the compiler. 
 The ``copy`` says that the link goes into ``shop``. It only counts one more, and it is an error if it is a link of another context. The object is not copied. An object
 that is copied to another context cannot have links.
 
+**An object can change next to others**, and also in a loop over links from the content:
+
+.. literalinclude:: ../../tests/docs/links.lev
+   :start-after: // [two]
+   :end-before: // [two end]
+   :dedent: 4
+
+If a function gets two objects and changes one of them, they must not be the same one. That is proved, as here with the ``if``, or checked when the
+program runs. In such a statement, ``shop`` can only be used for its content and for objects with a link, and not as a whole. In the loop, nothing can be added to ``shop``,
+and its content stays as it is. A loop over the links *in an object*, as in ``shop.get (ada).friends``, keeps all objects as they are. Copy the links into an array first there.
+
 While a name refers to an object, as in ``const Customer first = shop.get (ada)``, no object can be changed or added. So use a link and not a name for what
 stays while others change.
 

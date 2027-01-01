@@ -197,6 +197,7 @@ namespace levain
                 Symbol* values; // the slice, if it is a variable, for visited ()
                 std::vector<const Symbol*> changes; // the variables whose elements it can go through
                 const Symbol* field; // the only field of the variable that it goes through
+                const Node* part;    // the part of a Context that it goes through, or nothing
             };
 
             Program& m_program;
@@ -5923,7 +5924,8 @@ namespace levain
             void
             requireUnused (const Node* place, const Node* other)
             {
-                if (isHandedOut (place) && uses (other, getRoot (place)->symbol))
+                if (isHandedOut (place) && uses (other, getRoot (place)->symbol) &&
+                    !isUsedApart (place, other))
                 {
                     fail (other, "a part of '" + getRoot (place)->symbol->name +
                                      "' is changed in this statement, so nothing else in it can "
@@ -7864,8 +7866,10 @@ namespace levain
                     changes = {requireMutable (values)};
                 }
                 bool isName = values->kind == NodeKind::Name && !isMutable;
+                const bool isSingle = changes.size () == 1;
                 m_loops.push_back (Loop{isName ? values->symbol : nullptr, changes,
-                                        changes.size () == 1 ? getFirstField (values) : nullptr});
+                                        isSingle ? getFirstField (values) : nullptr,
+                                        isSingle ? findContextPart (values) : nullptr});
                 m_scopes.emplace_back ();
                 m_blocks.push_back (++m_blockCount); // its variable is gone after each round
                 // the next element may not exist
@@ -9947,9 +9951,12 @@ namespace levain
                 return node->kind == NodeKind::Name || isHandedOut (node);
             }
 
-            /** Checks that a place can be assigned to, and returns its variable. */
+            /**
+             * Checks that a place can be assigned to, and returns its variable. A call that gets it
+             * as its object can change less of it.
+             */
             Symbol*
-            requireMutable (const Node* place)
+            requireMutable (const Node* place, const Node* call = nullptr)
             {
                 if (m_isReleasing)
                 {
@@ -10035,10 +10042,18 @@ namespace levain
                     }
                 }
                 requireInside (place, node->symbol);
+                const Node* part = findContextPart (place);
+                if (part == nullptr && call != nullptr)
+                {
+                    part = findContextPart (call);
+                }
                 for (const Loop& loop : m_loops)
                 {
                     const Symbol* field = getFirstField (place);
                     bool isOther = field != nullptr && loop.field != nullptr && field != loop.field;
+                    // what links lead to is no part of the content, in whatever context
+                    isOther = isOther || (part != nullptr && loop.part != nullptr &&
+                                          isLinkedPart (part) != isLinkedPart (loop.part));
                     if (!isOther &&
                         (loop.values == node->symbol || isIn (loop.changes, node->symbol)))
                     {
@@ -11579,7 +11594,7 @@ namespace levain
                     }
                     else if (isFunction && parameter->isMutable)
                     {
-                        requireMutable (value);
+                        requireMutable (value, parameter->name == "this" ? node : nullptr);
                         if (!isA (value->type, parameter->type))
                         {
                             fail (value, "'" + parameter->name + "' can change this, so it has "
@@ -11776,7 +11791,12 @@ namespace levain
                         bool isShared = parameters[j]->isMutable || holdsSlices (type) ||
                                         parameters[j]->isCaptured ||
                                         (!isPlain (type) && getRoot (values[j]) != nullptr);
-                        if (!bothElements && isShared && uses (values[j], root->symbol))
+                        // findLinkPairs () has the links to compare
+                        bool areApart = isHandedOut (values[i]) && getRoot (values[j]) != nullptr &&
+                                        !isSliceCall (values[j]) &&
+                                        isUsedApart (values[i], values[j]);
+                        if (!bothElements && !areApart && isShared &&
+                            uses (values[j], root->symbol))
                         {
                             if (parameters[j]->isCaptured)
                             {
@@ -11791,6 +11811,47 @@ namespace levain
                         }
                     }
                 }
+                for (const auto& [first, second] : findLinkPairs (node))
+                {
+                    if (first->kind == NodeKind::Name && second->kind == NodeKind::Name &&
+                        first->symbol == second->symbol)
+                    {
+                        fail (second, "what '" + first->symbol->name +
+                                          "' leads to is also in another argument, and '" +
+                                          node->symbol->name + "' changes one of them");
+                    }
+                    for (const Node* link : {first, second})
+                    {
+                        if (hasCall (link))
+                        {
+                            fail (link, "the program checks that two links here are not the same; "
+                                        "give this one a name first");
+                        }
+                    }
+                }
+            }
+
+            /** Whether an expression calls more than what gives a part of a Context to read it. */
+            static bool
+            hasCall (const Node* node)
+            {
+                if (node->kind == NodeKind::Call && findContextPart (node) != node)
+                {
+                    return true;
+                }
+                const Node* child = node->firstChild;
+                if (node->kind == NodeKind::Call)
+                {
+                    child = child->next; // the name of the function
+                }
+                for (; child != nullptr; child = child->next)
+                {
+                    if (hasCall (child))
+                    {
+                        return true;
+                    }
+                }
+                return false;
             }
 
             static bool
