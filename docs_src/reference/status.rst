@@ -12,7 +12,7 @@ one.
 **Limits of what is there:**
 
 - A module can use others by their path or from Git, but not as a compiled library.
-- A ``lock`` takes one ``SharedContext`` at a time. Readers wait for each other. See :doc:`../guide/tasks`.
+- Readers of a ``SharedContext`` wait for each other. See :doc:`../guide/tasks`.
 - ``levain query`` does not know which tests reach a place; ``levain test --covers`` does.
 - A ``Context<T>`` can be in a field of an object, but not in an array, a ``?``, another ``Context``, or a class with others above or below it. In a singleton, it has to be a ``SharedContext``.
 - A function cannot return an array of links.

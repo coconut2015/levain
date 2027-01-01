@@ -7519,6 +7519,18 @@ namespace levain
                                             "a function of the object");
                         return;
                     }
+                    if (const std::size_t end = name.find ('_'); end != std::string::npos)
+                    {
+                        // a 'lock' with several objects, which only gave names to their contents
+                        const std::string content = name.substr (end + 1);
+                        report (object,
+                                function + " can make memory of this context for a part of '" +
+                                    content + "', which has its own; write '" + home->type->name +
+                                    " " + content +
+                                    "' in the 'lock', and call it in a block with '@context (" +
+                                    content + ")'");
+                        return;
+                    }
                     report (object, function + " can make memory of this context for a part of '" +
                                         name +
                                         "', which has its own; call it in a block with "
@@ -9180,22 +9192,96 @@ namespace levain
              * '@context' block for it with a name for its content. So all rules for contexts hold
              * for it, and nothing gets out without a 'copy'. What is in there is new for each
              * block, since others can have changed it. A 'when' is a small block of its own before
-             * that, and looks at the object without being able to change it.
+             * that, and looks at the object without being able to change it. With more than one
+             * object, each has such a variable, and there is no '@context' block.
              */
             bool
             checkLock (Node* node)
             {
-                Node* written = node->firstChild;
+                Node* body = node->firstChild->next;
+                Node* when = body->next;
+                std::vector<Lock> locks;
+                for (Node* part = node->firstChild->firstChild; part != nullptr; part = part->next)
+                {
+                    locks.push_back (resolveLock (part, node, locks));
+                }
+                body->next = nullptr;
+
+                Node* waiting = nullptr;
+                if (when != nullptr)
+                {
+                    requireLook (when->firstChild, locks);
+                    waiting = makeNode (when, NodeKind::Block, "{",
+                                        {makeNode (when, NodeKind::Annotations, "")});
+                    waiting->isAdded = true;
+                    for (const Lock& lock : locks)
+                    {
+                        if (!lock.isWhole && hasName (when->firstChild, lock.name))
+                        {
+                            addChild (waiting, makeContentLet (lock, false));
+                        }
+                    }
+                    when->isAdded = true;
+                    addChild (waiting, when);
+                }
+                // there is only one current context, so with more than one lock it stays as it was
+                Node* marks = makeNode (node, NodeKind::Annotations, "");
+                if (locks.size () == 1 && !locks.front ().taken->isConst)
+                {
+                    addChild (marks, makeNode (node, NodeKind::Annotation, "context",
+                                               {makeNode (node, NodeKind::Name,
+                                                          locks.front ().taken->lexeme.text)}));
+                }
+                Node* inner = makeNode (node, NodeKind::Block, "{", {marks});
+                for (const Lock& lock : locks)
+                {
+                    if (!lock.isWhole)
+                    {
+                        addChild (inner, makeContentLet (lock, !lock.taken->isConst));
+                    }
+                }
+                for (Node* statement = body->firstChild; statement != nullptr;)
+                {
+                    Node* next = std::exchange (statement->next, nullptr);
+                    addChild (inner, statement);
+                    statement = next;
+                }
+                node->kind = NodeKind::Block;
+                node->firstChild = nullptr;
+                node->lastChild = nullptr;
+                addChild (node, makeNode (node, NodeKind::Annotations, ""));
+                for (const Lock& lock : locks)
+                {
+                    addChild (node, lock.taken);
+                }
+                if (waiting != nullptr)
+                {
+                    addChild (node, waiting);
+                }
+                addChild (node, inner);
+                return checkInnerBlock (node);
+            }
+
+            /** One of the objects that a 'lock' takes. */
+            struct Lock
+            {
+                std::string name;
+                Node* place;         // where the name is
+                Node* written;       // its type
+                const Type* content; // of what is in the context
+                bool isWhole;        // whether the name is for the whole context
+                Node* taken;         // what declares the context
+            };
+
+            Lock
+            resolveLock (Node* part, Node* node, const std::vector<Lock>& others)
+            {
+                Node* written = part->firstChild;
                 Node* name = written->next;
                 Node* shared = name->next;
-                Node* body = shared->next;
-                Node* when = body->next;
-                const bool isMutable = !node->isConst;
                 const std::string text (name->lexeme.text);
-                for (Node* part : {written, name, shared, body})
-                {
-                    part->next = nullptr;
-                }
+                written->next = nullptr;
+                name->next = nullptr;
                 const Type* type = infer (shared, nullptr);
                 m_known.insert (shared);
                 if (!isSharedType (type))
@@ -9208,7 +9294,17 @@ namespace levain
                     fail (shared, "nobody else has this object, so there is nothing to lock; give "
                                   "it a name first");
                 }
-                if (find (text) != nullptr)
+                bool isTaken = find (text) != nullptr;
+                for (const Lock& other : others)
+                {
+                    isTaken = isTaken || other.name == text;
+                    if (arePartsOfEachOther (other.taken->lastChild->firstChild, shared))
+                    {
+                        fail (shared, "this is the same object as '" + other.name +
+                                          "', and each object is locked once");
+                    }
+                }
+                if (isTaken)
                 {
                     fail (name,
                           "there is already something named '" + text + "'; choose another name");
@@ -9227,68 +9323,39 @@ namespace levain
                 Node* taken = makeNode (
                     isWhole ? name : node, NodeKind::Let, kept,
                     {makeType (node, context), makeNode (shared, NodeKind::Locked, "", {shared})});
-                taken->isConst = !isMutable;
+                taken->isConst = part->isConst;
                 taken->isAdded = true;
-                Node* waiting = nullptr;
-                if (when != nullptr)
+                return Lock{text, name, written, content, isWhole, taken};
+            }
+
+            /** What a 'when' waits for has to be something that others can change meanwhile. */
+            void
+            requireLook (const Node* condition, const std::vector<Lock>& locks)
+            {
+                for (const Lock& lock : locks)
                 {
-                    if (!hasName (when->firstChild, text))
+                    if (hasName (condition, lock.name))
                     {
-                        fail (when->firstChild, "this does not look at '" + text +
-                                                    "', so nobody can change what it waits for");
+                        return;
                     }
-                    waiting = makeNode (when, NodeKind::Block, "{",
-                                        {makeNode (when, NodeKind::Annotations, "")});
-                    waiting->isAdded = true;
-                    if (!isWhole)
-                    {
-                        addChild (waiting, makeContentLet (written, name, content, kept, false));
-                    }
-                    when->isAdded = true;
-                    addChild (waiting, when);
                 }
-                Node* marks = makeNode (node, NodeKind::Annotations, "");
-                if (isMutable)
-                {
-                    addChild (marks, makeNode (node, NodeKind::Annotation, "context",
-                                               {makeNode (node, NodeKind::Name, kept)}));
-                }
-                Node* inner = makeNode (node, NodeKind::Block, "{", {marks});
-                if (!isWhole)
-                {
-                    addChild (inner, makeContentLet (written, name, content, kept, isMutable));
-                }
-                for (Node* statement = body->firstChild; statement != nullptr;)
-                {
-                    Node* next = std::exchange (statement->next, nullptr);
-                    addChild (inner, statement);
-                    statement = next;
-                }
-                node->kind = NodeKind::Block;
-                node->isConst = false;
-                node->firstChild = nullptr;
-                node->lastChild = nullptr;
-                addChild (node, makeNode (node, NodeKind::Annotations, ""));
-                addChild (node, taken);
-                if (waiting != nullptr)
-                {
-                    addChild (node, waiting);
-                }
-                addChild (node, inner);
-                return checkInnerBlock (node);
+                fail (condition, "this does not look at '" + locks.front ().name +
+                                     (locks.size () == 1 ? "'" : "' or another locked object") +
+                                     ", so nobody can change what it waits for");
             }
 
             /** The name of what is in a context that a 'lock' has taken. */
             Node*
-            makeContentLet (Node* written, Node* name, const Type* content, std::string_view kept,
-                            bool isMutable)
+            makeContentLet (const Lock& lock, bool isMutable)
             {
-                Node* get = makeNode (name, NodeKind::Call, "(",
-                                      {makeNode (name, NodeKind::Member,
-                                                 isMutable ? "getMutableContent" : "getContent",
-                                                 {makeNode (name, NodeKind::Name, kept)})});
+                Node* name = lock.place;
+                Node* get = makeNode (
+                    name, NodeKind::Call, "(",
+                    {makeNode (name, NodeKind::Member,
+                               isMutable ? "getMutableContent" : "getContent",
+                               {makeNode (name, NodeKind::Name, lock.taken->lexeme.text)})});
                 Node* let = makeNode (name, NodeKind::Let, name->lexeme.text,
-                                      {makeType (written, content), get});
+                                      {makeType (lock.written, lock.content), get});
                 let->isConst = !isMutable;
                 let->isAdded = true;
                 if (isMutable)

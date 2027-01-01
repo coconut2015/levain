@@ -441,11 +441,12 @@ namespace levain
             addLocks (Symbol* function, const Node* node)
             {
                 bool isNew = false;
-                if (const Node* locked = getLocked (node))
+                if (!getLocks (node).empty ())
                 {
-                    isNew = !function->locks || (!locked->isConst && !function->changesLocked);
+                    const bool changes = changesLocked (node);
+                    isNew = !function->locks || (changes && !function->changesLocked);
                     function->locks = true;
-                    function->changesLocked = function->changesLocked || !locked->isConst;
+                    function->changesLocked = function->changesLocked || changes;
                 }
                 if (const Symbol* called = getCalled (node))
                 {

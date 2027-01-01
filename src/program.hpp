@@ -178,8 +178,11 @@ namespace levain
     /** Whether this is a SharedContext<T>, which only a 'lock' looks into. */
     bool isSharedType (const Type* type);
 
-    /** What a 'lock' block declares for the context that it has locked, or nothing. */
-    const Node* getLocked (const Node* block);
+    /** What a 'lock' block declares for each context that it has locked. Others have none. */
+    std::vector<const Node*> getLocks (const Node* block);
+
+    /** Whether a 'lock' block can change something that it has locked. */
+    bool changesLocked (const Node* block);
 
     /**
      * Whether this is what the functions of Context<T> for links are made of, such as

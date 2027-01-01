@@ -1,0 +1,39 @@
+import system:SharedContext
+
+/// A 'transaction' cannot change any of the objects that a 'lock' takes.
+class Box
+{
+    int64 count
+}
+
+class Main
+{
+    static SharedContext<Box> make ()
+    {
+        return SharedContext<Box> (Box (0))
+    }
+
+    static void main ()
+    {
+        const SharedContext<Box> first = Main.make ()
+        const SharedContext<Box> second = Main.make ()
+        int64 count = 0
+        transaction (reading)
+        {
+            int64 found = 1
+            lock (const Box one in first, const Box two in second)
+            {
+                found = one.count > 1 ? one.count : two.count
+            }
+            lock (const Box one in first, Box two in second)
+            {
+                two.count = one.count
+            }
+        }
+        complete
+        {
+            count = found
+        }
+        print (count, reading.isSuccessful ())
+    }
+}

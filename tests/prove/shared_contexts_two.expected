@@ -1,0 +1,1 @@
+shared_contexts_two.lev:15:15: error: 'Main.show' could stop with an error: line 19, two of these can be the same object

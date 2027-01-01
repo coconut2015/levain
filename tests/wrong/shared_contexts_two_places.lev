@@ -1,0 +1,46 @@
+import system:Context
+import system:SharedContext
+
+/// Nothing goes from one object to the other without a 'copy', and memory for one needs its whole 'Context'.
+class Box
+{
+    String owner
+    int64 count
+
+    void fill ()
+    {
+        this.owner = String.concat ("a", "b")
+        this.count = 1
+    }
+}
+
+class Main
+{
+    static SharedContext<Box> make ()
+    {
+        return SharedContext<Box> (Box (owner: "", count: 0))
+    }
+
+    static void main ()
+    {
+        const SharedContext<Box> first = Main.make ()
+        const SharedContext<Box> second = Main.make ()
+        lock (Box one in first, const Box two in second)
+        {
+            one.owner = two.owner
+        }
+        lock (Box one in first, Box two in second)
+        {
+            one.count = 1
+            two.fill ()
+        }
+        lock (Context<Box> one in first, Context<Box> two in second)
+        {
+            @context (one)
+            {
+                one.getMutableContent ().fill ()
+                two.getMutableContent ().fill ()
+            }
+        }
+    }
+}

@@ -57,6 +57,19 @@ class Main
     }
     // [lock end]
 
+    // [two]
+    static void transfer (const SharedContext<Account> first, const SharedContext<Account> second, const int64 amount)
+        requires amount >= 0
+    {
+        lock (Account from in first, Account to in second)
+            when from.balance >= amount
+        {
+            from.withdraw (amount)
+            to.deposit (amount)
+        }
+    }
+    // [two end]
+
     // [when]
     static void withdraw (const SharedContext<Account> shared, const int64 amount)
         requires amount >= 0
@@ -90,5 +103,11 @@ class Main
             account.owner = "nobody"
         }
         print (Main.getOwner (shared))
+        const SharedContext<Account> other = SharedContext<Account> (Account (owner: "grace", balance: 0))
+        Main.transfer (first: shared, second: other, amount: 1)
+        lock (const Account account in other)
+        {
+            print (account.balance)
+        }
     }
 }

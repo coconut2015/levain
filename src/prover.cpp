@@ -4811,6 +4811,10 @@ namespace levain
                            "change";
                 }
                 const bool hasContracts = (kinds & CONTRACT_ERROR) != 0;
+                if (hasContracts && getLocks (node).size () > 1)
+                {
+                    return m_program.getPlace (node) + ", two of these can be the same object";
+                }
                 auto unproved = m_unprovedInvariants.lower_bound (Required (node, nullptr));
                 if (hasContracts && unproved != m_unprovedInvariants.end () &&
                     unproved->first == node)

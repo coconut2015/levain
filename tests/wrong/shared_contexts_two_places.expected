@@ -1,0 +1,3 @@
+shared_contexts_two_places.lev:30:29: error: this belongs to 'two', and not to 'one'; use 'copy' to put it there
+shared_contexts_two_places.lev:35:13: error: 'Box.fill' can make memory of this context for a part of 'two', which has its own; write 'system:Context<Box> two' in the 'lock', and call it in a block with '@context (two)'
+shared_contexts_two_places.lev:42:21: error: 'Box.fill' can make memory of this context for a part of 'two', which has its own; call it in a block with '@context (two)'

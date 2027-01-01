@@ -104,9 +104,7 @@ namespace levain
                     }
                 }
                 const Symbol* called = getCalled (node);
-                const Node* locked = getLocked (node);
-                if (((called != nullptr && called->changesLocked) ||
-                     (locked != nullptr && !locked->isConst)) &&
+                if (((called != nullptr && called->changesLocked) || changesLocked (node)) &&
                     m_reported.insert (node).second)
                 {
                     m_program.diagnostics.push_back (diagnose (
