@@ -1213,6 +1213,9 @@ namespace lv
     template <class T> class Link
     {
     public:
+        /** Only for the elements of a Fixed, which get their values right after it. */
+        Link () = default;
+
         explicit Link (Linked<T>* linked)
             : m_linked (linked)
         {
@@ -1285,7 +1288,8 @@ namespace lv
         }
 
     private:
-        Linked<T>* m_linked; // nothing only after it was moved
+        Linked<T>* m_linked =
+            nullptr; // nothing only after it was moved, and before its first value
     };
 
     /** Puts an object into a Context<T>, and gives the first link to it. */
