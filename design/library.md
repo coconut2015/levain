@@ -375,11 +375,81 @@ So the methods below are those that 3.0 has. Newer ones can follow, since all re
 - Writing in the background is faster, but loses the last lines of a crash. It can come later for those who want it. It needs a `trySend` for the `MessageQueue`, which drops a line when that is full, and a task that `main` starts.
 - Logs are for a file or the error output. Sending them over the network is the job of another program.
 
-**JSON** has two ways:
+**JSON** is the module `json`. Its API is that of [cookjson-cpp](https://github.com/coconut2015/cookjson-cpp), with the same names, and there are the same two ways.
 
-- `JsonReader` and `JsonWriter` go through a file piece by piece, and need little memory. How deep the data can go is limited, since it can come from strangers.
-- `JsonValue` has all of it as a tree. This is the first case where enums that carry data would help, see [rust.md](rust.md). Until that is decided, it is an enum
-  for the kind, and getters with `requires`.
+The **tree** has all of a document in memory:
+
+```
+const JsonValue root = JsonValue.parse (text)
+const JsonValue item = root.get ("items").at (0)
+const int64 id = item.get ("id").getInt64 ()
+```
+
+The **pull parser** gives one event after the other, and keeps nothing:
+
+```
+static const String readName (JsonReader reader)
+    throws only IOException, JsonException
+{
+    String name = ""
+    reader.next ()
+    while (reader.getEvent () == Event.KEY_NAME)
+    {
+        const String key = reader.getString ()
+        reader.next ()
+        if (key == "name")
+        {
+            name = reader.getString ()
+        }
+        else
+        {
+            reader.skipValue ()
+        }
+        reader.next ()
+    }
+    return name
+}
+```
+
+`JsonWriter` writes piece by piece:
+
+```
+writer.startObject ()
+writer.write (key: "name", value: "lamp")
+writer.write (key: "price", value: 12.5)
+writer.endObject ()
+writer.finish ()
+```
+
+What stays the same:
+
+- **The classes** `JsonValue`, `JsonArray`, `JsonObject`, `JsonReader`, `JsonWriter` and `Event`, with the same events.
+- **Reading**: `hasNext`, `next`, `getEvent`, `getString`, `getDouble`, `isIntegralNumber`, `skipValue`, `skipObject`, `skipArray`, `getDepth`, `getLocation`, and `finish`, which checks that nothing follows. `JsonValue.read (reader)` reads a part into memory.
+- **Trees**: `getType`, `isNull` and the like, `getArray`, `getObject`, and `set`, `add` and `remove` of an object. An object keeps its order. `findPointer`, `setPointer` and `removePointer` are for paths such as `/items/0/id`.
+- **Writing**: `write`, `startObject`, `startArray`, `writeKey`, `writeRaw`, `toJson`, and the options for indents and digits.
+- **Rules**: RFC 8259, with the same options for comments, trailing commas and `NaN`. Integers of 64 bits are exact. A tree has at most 1000 levels, unless the program says otherwise.
+
+What has to differ, and why:
+
+| cookjson-cpp | Levain | Why |
+|---|---|---|
+| `root["items"][0]` | `root.get ("items").at (0)` | No class has operators, and no two functions have one name |
+| `getInt<int> ()` | `getInt32 ()`, `getInt64 ()` and so on | A call of a template function cannot name the type today |
+| `write (value)`, `write (key, value)` | `writeValue (value)`, `write (key, value)` | No two functions have one name. `startObject` and `startArray` for a key need a second name too |
+| `while (reader.next () == Event::KEY_NAME)` | `next ()` gives nothing, and `getEvent ()` tells the event | A call that changes something cannot be a part of a condition, and a result cannot be ignored |
+| `find (key)` gives `nullptr` | `has (key)` and then `get (key)` | A result cannot be a part or `null` yet (section 11) |
+| `push_back`, `erase` | `add`, `remove` | The names of Java |
+| `parseJson`, `readValue` | `JsonValue.parse`, `JsonValue.read` | Each function is in a class |
+| Sources and outputs as template parameters | `InputStream` and `OutputStream` | The reader takes a whole block at a time, so there is one call for each block. How fast that is will be measured against cookjson-cpp |
+| UTF-16 | bytes that are converted before | A `String` is always UTF-8 |
+| Allocators | none | The context of the caller does that |
+| `getError ()` with `JsonError` | `getProblem ()` with `JsonProblem` | Names that end in `Error` are for errors |
+| `JsonError::IO` | `IOException` | It comes from the file, and not from JSON |
+| `JsonError::STATE` of the writer | an error, through a `requires` | A value without its key is a mistake in the program |
+
+- **What is in a document is never an error, but a `JsonException`**: a missing key, a text in place of a number, or a number that is too large. It comes from outside, so a program has to expect it. `getLocation ()` has the line and the column.
+- The tests of cookjson-cpp are used for this module too.
+- A tree that can change needs arrays inside arrays that change in place, as containers do (section 2).
 
 Filling objects by themselves waits for annotations that are processed when compiling.
 
