@@ -148,7 +148,7 @@ What has left the program cannot be taken back, such as a line that ``print`` wr
 it. See :doc:`../guide/transactions`.
 
 Releasing without destructors
----------------------------
+-----------------------------
 
 C++ releases files and locks in destructors (RAII). In Levain, a class
 that is ``Releasable`` has a function ``release ()``, which is called by itself at the end
