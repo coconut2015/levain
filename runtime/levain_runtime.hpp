@@ -3219,18 +3219,22 @@ namespace lv
          *
          * @param   what
          *          what it waits for, if all others wait too
+         * @param   canStop
+         *          whether the condition also holds if the time of a block is over. If not, that
+         *          time does not help, and who waits cannot go on without others
          */
         template <class Until>
         void
         waitUntil (const char* what, Until until,
-                   const std::optional<Clock::time_point>& limit = std::nullopt)
+                   const std::optional<Clock::time_point>& limit = std::nullopt,
+                   bool canStop = true)
         {
             std::unique_lock<std::mutex> lock (m_mutex);
             m_what = what; // only here, since others can look at it while this one sleeps
             for (;;)
             {
                 // before the question, so that no end can come by unnoticed between the two
-                std::optional<Clock::time_point> end = findEnd ();
+                std::optional<Clock::time_point> end = canStop ? findEnd () : std::nullopt;
                 if (until () || (limit.has_value () && Clock::now () >= *limit))
                 {
                     setAsleep (false);
@@ -3480,8 +3484,10 @@ namespace lv
         {
             if (m_isRunning)
             {
-                // the thread still has to end after that, but it waits for nobody any more
-                Waiter::current ()->waitUntil ("the end of its tasks", [&] { return hasEnded (); });
+                // no time limit ends this. The thread still has to end after it, but that waits for
+                // nobody any more
+                Waiter::current ()->waitUntil (
+                    "the end of its tasks", [&] { return hasEnded (); }, std::nullopt, false);
                 pthread_join (m_thread, nullptr);
                 m_isRunning = false;
                 if (!hasError ())

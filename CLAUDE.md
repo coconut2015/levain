@@ -134,7 +134,7 @@ is now. This file has what they do not: the rules for changes, and where the lan
 - **An error while a task stops gets past each `catch`** that the stop would have passed (`lv::isPassedByStop`), so `never errors`
   counts it (`findErrorInStop`, `Facts::errorsInStop`).
 - **`lv::Awake` counts the threads that can go on by themselves**, to notice when all tasks wait for each other. Who waits without a time limit in
-  `lv::Waiter::waitUntil` is not counted, and whoever wakes it counts it again in the same step. So a new way to wait has to go through `waitUntil`,
+  `lv::Waiter::waitUntil` is not counted, and whoever wakes it counts it again in the same step. Time limits that cannot end the wait do not count (`canStop`). So a new way to wait has to go through `waitUntil`,
   and a thread that waits for something else, such as I/O or for who makes a singleton, stays counted. Before each statement that can wait, the emitter notes its line (`lv::waitsAt`), and a function
   that can wait gives its caller the old one back (`lv::WaitingCall`).
 - **A `lock` is a block with a `Context` that nobody wrote** (`checkLock`), and an `@context` block for it. So all rules for a `Context` hold for what is in a `SharedContext`, and nothing else has to know it.

@@ -1,0 +1,5 @@
+tasks_all_wait_limit.lev:29: error: there is no such element: index 3, length 2
+tasks_all_wait_limit.lev:37: error: all tasks wait for each other, so none of them can go on
+    tasks_all_wait_limit.lev:37: 'main' waits for the end of its tasks
+    tasks_all_wait_limit.lev:20: the task that was started at tasks_all_wait_limit.lev:39 waits for a message
+exit code 1
