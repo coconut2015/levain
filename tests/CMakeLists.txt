@@ -164,6 +164,12 @@ add_test (NAME emit/endless_count
 set_tests_properties (emit/endless_count PROPERTIES TIMEOUT 200
     PASS_REGULAR_EXPRESSION "lv::check<lv::ContractError> \\(\\(fn_EndlessCount_spin")
 
+# a copy of which only a number is used stays in its block, which makes no difference to what it writes
+add_test (NAME emit/copy_arguments
+    COMMAND levain emit "${CMAKE_CURRENT_SOURCE_DIR}/run/copy_arguments.lev")
+set_tests_properties (emit/copy_arguments PROPERTIES
+    PASS_REGULAR_EXPRESSION "= lv::length \\(fn_Main_pick \\(lv::copyAt \\([0-9]+, context1, v_inner\\)")
+
 # optimizing hides the crash that a wrong order of evaluation leads to
 add_golden_test (run_proved_debug/order_in run order_in run --proof --debug)
 

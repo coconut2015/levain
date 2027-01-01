@@ -25,6 +25,12 @@ class Box
 {
     String text
     Entry? entry
+    int64 size
+
+    void setSize (const int64 size)
+    {
+        this.size = size
+    }
 
     void setText (const String text)
     {
@@ -157,6 +163,25 @@ class Main
         }
     }
 
+    /// Only numbers leave the block, so the copies stay in it, and the memory does not grow.
+    static void lengths (const String text)
+    {
+        int64 length = 0
+        Box box = Box (text: "", entry: null, size: 0)
+        const int64 before = Memory.used ()
+        for (int64 i = 0; i < 2000; ++i)
+        {
+            @context
+            {
+                const String inner = String.concat (text, "!")
+                length = Main.pick (left: copy (inner), right: "").byteLength
+                length = Main.wrap (copy (inner)).text.byteLength
+                box.setSize (Main.pick (left: copy (inner), right: "").byteLength)
+            }
+        }
+        print (length, box.size, Memory.used () == before)
+    }
+
     /// In a loop, so that memory which is gone is used again.
     static void loop (Box box)
     {
@@ -176,12 +201,12 @@ class Main
 
     static void main ()
     {
-        Box outer = Box (text: "", entry: null)
+        Box outer = Box (text: "", entry: null, size: 0)
         String title = "t"
         String last = ""
         @context
         {
-            Box inner = Box (text: "", entry: null)
+            Box inner = Box (text: "", entry: null, size: 0)
             const String text = String.concat ("some ", "text")
             outer.setTwice (copy (text))
             Settings.getInstance ().setTitle (copy (text))
@@ -196,6 +221,7 @@ class Main
         Main.nested (box: &outer, text: String.concat ("ne", "sted"))
         Main.parts (String.concat ("part", ""))
         Main.arrays ()
+        Main.lengths (String.concat ("a longer text, of which ", "only the length is needed"))
         Main.loop (&outer)
         Main.keepPair (box: &outer, name: String.concat ("a", "b"), isLong: true)
         print (outer.text)

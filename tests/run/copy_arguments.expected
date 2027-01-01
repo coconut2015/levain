@@ -5,6 +5,7 @@ parts parts parts noise!
 name+ noise
 name+ noise
 name noise
+50 50 true
 round other 22
 round other noise noise
 round one 18

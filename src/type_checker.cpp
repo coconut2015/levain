@@ -5934,9 +5934,14 @@ namespace levain
             addDestination (Node* value, const Destination& destination)
             {
                 value = valueOf (value);
-                while (value->kind == NodeKind::Member || value->kind == NodeKind::Index)
+                while (holdsPointers (value->type) &&
+                       (value->kind == NodeKind::Member || value->kind == NodeKind::Index))
                 {
                     value = value->firstChild; // a part goes there with what it is a part of
+                }
+                if (!holdsPointers (value->type))
+                {
+                    return; // a number has no memory, so what it comes from stays here
                 }
                 Node* child = nullptr;
                 if (value->kind == NodeKind::Conditional)
