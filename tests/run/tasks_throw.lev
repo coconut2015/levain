@@ -472,6 +472,28 @@ class Main
         return 0
     }
 
+    static const int64 assigned (const int64 value)
+    {
+        int64 result = 0
+        tasks
+        {
+            try
+            {
+                const Task<int64> task = start Main.negative (value)
+                result = task.get ()
+            }
+            catch (const NegativeException exception)
+            {
+                result = exception.value
+            }
+            catch (const Error error)
+            {
+                print (error.getMessage ())
+            }
+        }
+        return result
+    }
+
     /// The 'break' and the 'continue' stay in the 'catch'.
     static void loopInCatch (const int64 value)
     {
@@ -536,6 +558,9 @@ class Main
         const int64 same = Main.returned (3)
         const int64 caught = Main.returned (-3)
         print (same, caught)
+        const int64 set = Main.assigned (4)
+        const int64 setInCatch = Main.assigned (-4)
+        print (set, setInCatch)
         try
         {
             Main.loopInCatch (20)

@@ -1087,9 +1087,13 @@ namespace levain
                     statement = statement->kind == NodeKind::Block ? statement->firstChild
                                                                    : statement->next;
                 }
+                // finding the place for the value can only fail if it is more than a name
+                const bool isAssigned = statement != nullptr &&
+                                        statement->kind == NodeKind::Assign &&
+                                        statement->firstChild->kind == NodeKind::Name;
                 if (statement == nullptr || (statement->kind != NodeKind::Let &&
                                              statement->kind != NodeKind::CallStatement &&
-                                             statement->kind != NodeKind::Return))
+                                             statement->kind != NodeKind::Return && !isAssigned))
                 {
                     return nullptr;
                 }
