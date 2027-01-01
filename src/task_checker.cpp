@@ -15,6 +15,8 @@
  */
 #include "facts.hpp"
 
+#include <algorithm>
+
 namespace levain
 {
     namespace
