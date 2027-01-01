@@ -52,6 +52,27 @@ done
 "$levain" test --no-proof --only putAdds --only Wrong > "$work/output" 2>&1 && fail "wrong name"
 grep -q "passed" "$work/output" && fail "nothing should run"
 
+# the order of tasks: a wrong number is no number, and there is only one of the two options
+for options in "--schedules 0" "--schedules 2x" "--schedules 1000001" "--schedule -1" "--schedule" \
+    "--schedule 1 --schedules 2"
+do
+    "$levain" test --no-proof $options > "$work/output" 2>&1 && fail "'$options' makes no sense"
+    grep -q "^usage:" "$work/output" || fail "'$options' should show the usage"
+done
+orders=$tests/schedules/orders.lev
+"$levain" test --no-proof "$orders" --schedules 50 --only losesMoney > "$work/output" 2>&1 && fail "it loses some"
+number=$(sed -n "s/^'levain test --schedule \([0-9]*\) .*/\1/p" "$work/output")
+[ -n "$number" ] || fail "the number of the order is missing"
+for run in 1 2 3
+do
+    "$levain" test --no-proof "$orders" --schedule "$number" --only losesMoney \
+        --report "$work/report.xml" > "$work/output" 2>&1 && fail "order $number fails each time"
+    grep -q "in order $number\"" "$work/report.xml" || fail "the report has the number"
+done
+"$levain" test --no-proof "$orders" --schedules 50 --only AlwaysTest > "$work/output" 2>&1 || fail "it passes"
+grep -q "^passed AlwaysTest.keepsMoney in 50 orders" "$work/output" || fail "it says how many"
+grep -q "^passed AlwaysTest.addsNumbers\$" "$work/output" || fail "it runs once"
+
 # a line can be named from any directory
 (cd src && "$levain" test --no-proof --only putAdds --covers Safe.lev:22) > "$work/output" 2>&1 ||
     fail "it passes"

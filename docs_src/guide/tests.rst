@@ -64,6 +64,39 @@ Running some of them
 - ``--report`` also writes the results as the XML of JUnit, which most tools for continuous integration
   can read.
 
+Tasks in many orders
+--------------------
+
+A mistake that depends on timing hardly ever shows up in a test, and then nobody can repeat it. So
+``--schedules`` runs each test with its tasks in many orders, and each of them has a number:
+
+.. code-block:: sh
+
+   levain test --schedules 100
+   levain test --schedule 3 --only SometimesTest.losesMoney
+
+The first line uses the orders from 1 to 100. If a test fails in one of them, the result has its number, and the
+second line repeats exactly that one. This test adds 1 in two tasks, and passes nearly always without an order:
+
+.. literalinclude:: ../../tests/schedules/orders.lev
+   :language: levain
+   :start-at: /// Another task can change
+   :end-before: static void count
+
+.. literalinclude:: ../../tests/schedules/orders.expected
+   :language: text
+   :lines: 2-5
+
+- **Each order has to end as the test says**, also with ``throws`` and ``errors``. Each is a run of its own, with the
+  whole time limit of the test.
+- Only one task runs at a time. Another one can go on before each step that others can see: a ``synchronized`` block, a
+  message, an ``Atomic``, the start or end of a wait, ``stop ()``, and the end of a task.
+- **Time is a part of the order.** When all tasks wait, it goes on at once to the first time limit, so nobody waits for a
+  ``within`` of an hour. A calculation takes no time, however long it is, so it never goes over a ``within``.
+- The same numbers give the same orders in each run, until the code changes. More of them find more: 100
+  orders are a start, and no proof that there is no mistake.
+- A test that never waits has only one order, and runs once.
+
 What the tests reach
 --------------------
 

@@ -798,6 +798,139 @@ namespace lv
         Context* m_outer;
     };
 
+    class Waiter;
+
+    /**
+     * Lets only one thread run at a time, and chooses by a number which one is next. So the same
+     * number gives the same order again, for 'levain test --schedule'. Otherwise it does nothing.
+     *
+     * Each step that others can see, such as a lock, a message or an Atomic, has a 'pass ()' in
+     * front of it, where another thread can go on. What happens between two of them is only known
+     * to the thread itself, so all orders that matter can come. Only who has the turn uses what is
+     * in here, and nobody gives the turn away with a mutex of the runtime. Time is a number too: it
+     * goes on with each step, and when all wait, until the first time limit.
+     */
+    class Turns
+    {
+    public:
+        typedef std::chrono::steady_clock Clock;
+
+        /** What it knows about a thread. */
+        struct Turn
+        {
+            std::condition_variable hasCome;
+            bool canGoOn = true;
+            std::optional<Clock::time_point> end; // when it can go on in any case
+            const void* place = nullptr;          // a lock that it waits for
+            std::int64_t rank = 0;
+        };
+
+        static bool
+        isOn ()
+        {
+            return s_isOn;
+        }
+
+        /** From here on, the thread of 'main' has the turn. */
+        static void begin (std::uint64_t number);
+
+        /** Another thread can go on here. */
+        static void
+        pass ()
+        {
+            if (s_isOn)
+            {
+                passTurn ();
+            }
+        }
+
+        /** Waits until 'wake', or until a time is over. */
+        static void sleep (Waiter& waiter, const std::optional<Clock::time_point>& end);
+        static void wake (Waiter& waiter);
+
+        /** Waits for 'free' for the same place. */
+        static void waitFor (const void* place, const char* what);
+        static void free (const void* place);
+
+        static void add (Waiter& waiter);    // before its thread starts
+        static void enter (Waiter& waiter);  // its thread waits for its first turn
+        static void remove (Waiter& waiter); // if there is no thread for it
+        static void leave (Waiter& waiter);  // its thread does nothing any more
+
+        static Clock::time_point
+        now ()
+        {
+            return s_isOn ? s_time : Clock::now ();
+        }
+
+        /** A number for a lock, since its address is another one in each run. */
+        static std::uint64_t
+        getNumber ()
+        {
+            return s_isOn ? ++s_count : 0;
+        }
+
+    private:
+        static inline bool s_isOn = false;      // it only changes before there are other threads
+        static inline std::mutex s_mutex;       // for the next one
+        static inline Waiter* s_next = nullptr; // or the one that runs
+        static inline std::vector<Waiter*> s_all;
+        static inline std::uint64_t s_kind = 0;
+        static inline std::uint64_t s_random = 0;
+        static inline std::int64_t s_lowest = 0;
+        static inline std::uint64_t s_count = 0;
+        static inline Clock::time_point s_time{std::chrono::hours (1)};
+
+        static void passTurn ();
+        static std::uint64_t getRandom ();
+        static Waiter* choose (Waiter* self);
+        static void give (Waiter& next);
+        static void giveAndWait (Waiter& self);
+    };
+
+    /** A mutex that knows whose turn it is. */
+    class TurnMutex
+    {
+    public:
+        explicit constexpr TurnMutex (const char* what)
+            : m_what (what)
+        {
+        }
+
+        void
+        lock ()
+        {
+            if (!Turns::isOn ())
+            {
+                m_mutex.lock ();
+                return;
+            }
+            Turns::pass ();
+            while (m_isTaken)
+            {
+                Turns::waitFor (this, m_what);
+            }
+            m_isTaken = true;
+        }
+
+        void
+        unlock ()
+        {
+            if (!Turns::isOn ())
+            {
+                m_mutex.unlock ();
+                return;
+            }
+            m_isTaken = false;
+            Turns::free (this);
+        }
+
+    private:
+        std::mutex m_mutex;
+        const char* const m_what; // somebody waits for, if nobody can go on
+        bool m_isTaken = false;
+    };
+
     /** A singleton that is released when the program ends. */
     struct Releaser
     {
@@ -863,14 +996,14 @@ namespace lv
         std::atomic<T*> m_object{nullptr};
         void (*m_close) (T&) = nullptr;
         Releaser m_releaser;
-        std::mutex m_mutex; // one thread makes it, and the others wait
+        TurnMutex m_mutex{"a singleton"}; // one thread makes it, and the others wait
         alignas (T) unsigned char m_memory[sizeof (T)] = {};
 
         template <class Make>
         T&
         makeOnce (Make make, void (*release) (T&) = nullptr)
         {
-            std::lock_guard<std::mutex> lock (m_mutex);
+            std::lock_guard<TurnMutex> lock (m_mutex);
             T* object = m_object.load (std::memory_order_relaxed);
             if (object == nullptr)
             {
@@ -3164,6 +3297,8 @@ namespace lv
         static Path findPath (const Waiter& waiter);
         static void writeErrors (const Waiter& waiter);
         [[noreturn]] static void fail ();
+
+        friend class Turns;
     };
 
     /** What a thread waits with. Others wake it up, or ask it to stop. */
@@ -3180,6 +3315,7 @@ namespace lv
         Place line = 0;                      // the last one of the program that could wait
         Place start = 0;                     // where the task was started
         const AnyTask* task = nullptr;       // whose thread it is, and none for 'main'
+        Turns::Turn turn;
 
         static Waiter*&
         current ()
@@ -3219,6 +3355,11 @@ namespace lv
             std::lock_guard<std::mutex> lock (m_mutex); // who waits has looked already, or will
             change ();
             setAsleep (false);
+            if (Turns::isOn ())
+            {
+                Turns::wake (*this);
+                return;
+            }
             m_changed.notify_one ();
         }
 
@@ -3245,13 +3386,14 @@ namespace lv
                    const std::optional<Clock::time_point>& limit = std::nullopt,
                    bool canStop = true)
         {
+            Turns::pass ();
             std::unique_lock<std::mutex> lock (m_mutex);
             m_what = what; // only here, since others can look at it while this one sleeps
             for (;;)
             {
                 // before the question, so that no end can come by unnoticed between the two
                 std::optional<Clock::time_point> end = canStop ? findEnd () : std::nullopt;
-                if (until () || (limit.has_value () && Clock::now () >= *limit))
+                if (until () || (limit.has_value () && Turns::now () >= *limit))
                 {
                     setAsleep (false);
                     return;
@@ -3261,7 +3403,13 @@ namespace lv
                     end = limit;
                 }
                 setAsleep (!end.has_value ());
-                if (end.has_value ())
+                if (Turns::isOn ())
+                {
+                    lock.unlock (); // nobody else runs before this sleeps
+                    Turns::sleep (*this, end);
+                    lock.lock ();
+                }
+                else if (end.has_value ())
                 {
                     m_changed.wait_until (lock, *end);
                 }
@@ -3276,7 +3424,7 @@ namespace lv
         static Clock::time_point
         getEnd (std::chrono::nanoseconds limit)
         {
-            const Clock::time_point now = Clock::now ();
+            const Clock::time_point now = Turns::now ();
             if (limit <= std::chrono::nanoseconds::zero ())
             {
                 return now;
@@ -3315,6 +3463,7 @@ namespace lv
 
     private:
         friend class Awake;
+        friend class Turns;
 
         std::mutex m_mutex;
         std::condition_variable m_changed;
@@ -3362,6 +3511,210 @@ namespace lv
     }
 
     /** All others sleep and nobody wakes them, so this can look at them. */
+    inline void
+    Turns::begin (std::uint64_t number)
+    {
+        s_isOn = true;
+        s_kind = number % 3;
+        s_random = number;
+        s_next = &Waiter::ofMain ();
+        add (*s_next);
+    }
+
+    /** The same on each computer, which the classes of C++ do not promise. This is SplitMix64. */
+    inline std::uint64_t
+    Turns::getRandom ()
+    {
+        s_random += 0x9e3779b97f4a7c15u;
+        std::uint64_t result = s_random;
+        result = (result ^ (result >> 30)) * 0xbf58476d1ce4e5b9u;
+        result = (result ^ (result >> 27)) * 0x94d049bb133111ebu;
+        return result ^ (result >> 31);
+    }
+
+    /**
+     * Chooses who is next, or nobody if all wait for each other. There are three ways to do that,
+     * since each finds mistakes that the others hardly ever find: each step goes to anybody, or the
+     * same one goes on for a while, or the one with the highest rank does, until it gets the lowest
+     * one. So with the last, one can be far behind all others.
+     *
+     * @param   self
+     *          who has the turn, if it can go on
+     */
+    inline Waiter*
+    Turns::choose (Waiter* self)
+    {
+        constexpr std::uint64_t STEPS = 16; // about so many until somebody else goes on
+        std::size_t count = 0;
+        for (;;)
+        {
+            std::optional<Clock::time_point> first;
+            for (Waiter* waiter : s_all)
+            {
+                Turn& turn = waiter->turn;
+                if (!turn.canGoOn && turn.end.has_value ())
+                {
+                    turn.canGoOn = *turn.end <= s_time;
+                    first = first.has_value () ? std::min (*first, *turn.end) : *turn.end;
+                }
+                count += turn.canGoOn;
+            }
+            if (count > 0)
+            {
+                break;
+            }
+            if (!first.has_value ())
+            {
+                return nullptr;
+            }
+            s_time = *first;
+        }
+        if (count == 1 && self != nullptr)
+        {
+            return self;
+        }
+        const bool isLonger = s_kind != 0 && self != nullptr;
+        const bool hasChange = !isLonger || getRandom () % STEPS == 0;
+        if (s_kind == 1 && !hasChange)
+        {
+            return self;
+        }
+        if (s_kind == 2 && isLonger && hasChange)
+        {
+            self->turn.rank = --s_lowest;
+        }
+        std::uint64_t position = s_kind == 2 ? 0 : getRandom () % count;
+        Waiter* result = nullptr;
+        for (Waiter* waiter : s_all)
+        {
+            if (!waiter->turn.canGoOn)
+            {
+                continue;
+            }
+            if (s_kind == 2)
+            {
+                result =
+                    result == nullptr || waiter->turn.rank > result->turn.rank ? waiter : result;
+            }
+            else if (position-- == 0)
+            {
+                return waiter;
+            }
+        }
+        return result;
+    }
+
+    inline void
+    Turns::give (Waiter& next)
+    {
+        std::lock_guard<std::mutex> lock (s_mutex);
+        s_next = &next;
+        next.turn.hasCome.notify_one ();
+    }
+
+    /** For a thread that cannot go on before somebody lets it. */
+    inline void
+    Turns::giveAndWait (Waiter& self)
+    {
+        self.turn.canGoOn = false;
+        Waiter* next = choose (nullptr);
+        if (next == nullptr)
+        {
+            Awake::fail ();
+        }
+        if (next != &self)
+        {
+            give (*next);
+            enter (self);
+        }
+        self.turn.end.reset ();
+        self.turn.place = nullptr;
+    }
+
+    inline void
+    Turns::passTurn ()
+    {
+        s_time += std::chrono::microseconds (10);
+        Waiter& self = *Waiter::current ();
+        Waiter* next = choose (&self);
+        if (next != &self)
+        {
+            give (*next);
+            enter (self);
+        }
+    }
+
+    inline void
+    Turns::enter (Waiter& waiter)
+    {
+        std::unique_lock<std::mutex> lock (s_mutex);
+        waiter.turn.hasCome.wait (lock, [&] { return s_next == &waiter; });
+    }
+
+    inline void
+    Turns::sleep (Waiter& waiter, const std::optional<Clock::time_point>& end)
+    {
+        waiter.turn.end = end;
+        giveAndWait (waiter);
+    }
+
+    inline void
+    Turns::wake (Waiter& waiter)
+    {
+        // what it waits for in a 'waitFor' is not this
+        waiter.turn.canGoOn = waiter.turn.canGoOn || waiter.turn.place == nullptr;
+    }
+
+    inline void
+    Turns::waitFor (const void* place, const char* what)
+    {
+        Waiter& self = *Waiter::current ();
+        self.m_what = what;
+        self.turn.place = place;
+        giveAndWait (self);
+    }
+
+    inline void
+    Turns::free (const void* place)
+    {
+        for (Waiter* waiter : s_all)
+        {
+            waiter->turn.canGoOn = waiter->turn.canGoOn || waiter->turn.place == place;
+        }
+    }
+
+    inline void
+    Turns::add (Waiter& waiter)
+    {
+        if (s_isOn)
+        {
+            waiter.turn.rank = std::int64_t (getRandom () >> 2);
+            s_all.push_back (&waiter);
+        }
+    }
+
+    inline void
+    Turns::remove (Waiter& waiter)
+    {
+        s_all.erase (std::remove (s_all.begin (), s_all.end (), &waiter), s_all.end ());
+    }
+
+    inline void
+    Turns::leave (Waiter& waiter)
+    {
+        if (!s_isOn)
+        {
+            return;
+        }
+        remove (waiter);
+        Waiter* next = choose (nullptr);
+        if (next == nullptr)
+        {
+            Awake::fail ();
+        }
+        give (*next); // after this, who waits for the thread can free all that it has
+    }
+
     /** Remembers the line of the program, before something in it that can wait. */
     inline void
     waitsAt (Place line)
@@ -3418,6 +3771,7 @@ namespace lv
     inline bool
     isStopped ()
     {
+        Turns::pass ();
         return Waiter::current ()->mustStop ();
     }
 
@@ -3471,6 +3825,7 @@ namespace lv
                 m_waiter.task = this;
                 m_waiter.start = line;
                 m_waiter.line = line;
+                Turns::add (m_waiter);
                 Awake::addWaiter (m_waiter);
                 Awake::add ();
                 isStarted = pthread_create (&m_thread, &options, &AnyTask::runThread, this) == 0;
@@ -3479,6 +3834,7 @@ namespace lv
                 {
                     Awake::remove ();
                     Awake::removeWaiter (m_waiter);
+                    Turns::remove (m_waiter);
                 }
             }
             if (!isStarted)
@@ -3492,6 +3848,7 @@ namespace lv
         void
         stop ()
         {
+            Turns::pass ();
             m_waiter.ask ();
         }
 
@@ -3672,6 +4029,10 @@ namespace lv
             kinds.fill (Report::Defer);
             setReports (kinds);
             deferredErrors () = &task.m_errors;
+            if (Turns::isOn ())
+            {
+                Turns::enter (task.m_waiter);
+            }
             try
             {
                 task.run ();
@@ -3695,8 +4056,15 @@ namespace lv
                 task.m_error = std::current_exception ();
                 task.m_isException = true;
             }
+            Turns::pass ();
             Awake::removeWaiter (task.m_waiter);
             task.noteEnd ();
+            if (Turns::isOn ())
+            {
+                Awake::remove ();
+                Turns::leave (task.m_waiter); // only now can another one go on
+                return nullptr;
+            }
             Awake::remove (); // the one that has started it can sleep again already
             return nullptr;
         }
@@ -4027,7 +4395,7 @@ namespace lv
             {
                 return false;
             }
-            now = now.has_value () ? now : Waiter::Clock::now ();
+            now = now.has_value () ? now : Turns::now ();
             return *now >= *m_end;
         }
 
@@ -4195,7 +4563,7 @@ namespace lv
             {
                 continue;
             }
-            now = now.has_value () ? now : Clock::now ();
+            now = now.has_value () ? now : Turns::now ();
             if (*next->m_end > *now && (!first.has_value () || *next->m_end < *first))
             {
                 first = next->m_end;
@@ -4477,6 +4845,7 @@ namespace lv
 
         struct State
         {
+            const std::uint64_t number = Turns::getNumber ();
             std::mutex mutex; // the lock itself, or only for the numbers below
             // whoever has the lock can look at this
             bool isBroken = false;
@@ -4493,10 +4862,23 @@ namespace lv
             std::uint64_t changes = 0;    // how many have had their turn
             std::condition_variable forReaders;
             std::condition_variable forWriters;
+            bool isTaken = false; // only if threads take turns, and then not the mutex
 
             void
             lock (bool isReading)
             {
+                if (Turns::isOn ())
+                {
+                    // whoever gets it first could also have come first
+                    const bool isShared = isForReaders && isReading;
+                    while (isTaken || (!isShared && readers > 0))
+                    {
+                        Turns::waitFor (this, "a lock");
+                    }
+                    isTaken = !isShared;
+                    readers += isShared;
+                    return;
+                }
                 if (!isForReaders)
                 {
                     mutex.lock ();
@@ -4522,6 +4904,13 @@ namespace lv
             void
             unlock (bool isReading)
             {
+                if (Turns::isOn ())
+                {
+                    readers -= isForReaders && isReading;
+                    isTaken = false;
+                    Turns::free (this);
+                    return;
+                }
                 if (!isForReaders)
                 {
                     mutex.unlock ();
@@ -4587,18 +4976,21 @@ namespace lv
         T
         get () const
         {
+            Turns::pass ();
             return m_value.load ();
         }
 
         void
         set (T value) const
         {
+            Turns::pass ();
             m_value.store (value);
         }
 
         bool
         compareAndSet (T expected, T value) const
         {
+            Turns::pass ();
             return m_value.compare_exchange_strong (expected, value);
         }
 
@@ -4613,6 +5005,7 @@ namespace lv
         T
         getAndAdd (T number) const
         {
+            Turns::pass ();
             T before = m_value.load ();
             T sum;
             while (!addTo (before, number, sum) && !m_value.compare_exchange_weak (before, sum))
@@ -4722,9 +5115,16 @@ namespace lv
         static void
         sort (std::array<Locked*, COUNT>& locks)
         {
-            std::sort (
-                locks.begin (), locks.end (), [] (const Locked* left, const Locked* right)
-                { return std::less<const Monitor::State*> () (&left->m_state, &right->m_state); });
+            std::sort (locks.begin (), locks.end (),
+                       [] (const Locked* left, const Locked* right)
+                       {
+                           // the addresses decide, if nobody needs the same order in each run
+                           const std::uint64_t one = left->m_state.number;
+                           const std::uint64_t other = right->m_state.number;
+                           return one != other ? one < other
+                                               : std::less<const Monitor::State*> () (
+                                                     &left->m_state, &right->m_state);
+                       });
         }
 
         /** Takes the thread out of the list of those that wait, if nobody has done that. */
@@ -4778,6 +5178,7 @@ namespace lv
                 failSame (line);
             }
         }
+        Turns::pass ();
         for (Locked* lock : sorted)
         {
             lock->lock ();
@@ -4914,6 +5315,7 @@ namespace lv
             Kept*
             enter ()
             {
+                Turns::pass ();
                 const std::lock_guard<std::mutex> lock (mutex);
                 ++version->count;
                 return version;
@@ -4980,6 +5382,7 @@ namespace lv
                 return;
             }
             Kept* old = nullptr;
+            Turns::pass ();
             {
                 const std::lock_guard<std::mutex> lock (m_current.mutex);
                 old = std::exchange (m_current.version, m_change.release ());
@@ -5055,6 +5458,7 @@ namespace lv
             {
                 error<OutOfMemoryError> (line, "out of memory");
             }
+            Turns::pass ();
             std::unique_lock<std::mutex> lock (m_state->mutex);
             stopIfAsked ();
             while (!m_state->isFinished && m_state->count >= max)
@@ -5077,6 +5481,7 @@ namespace lv
         bool
         waitForMessage () const
         {
+            Turns::pass ();
             std::unique_lock<std::mutex> lock (m_state->mutex);
             stopIfAsked ();
             while (!m_state->isFinished && m_state->count == 0)
@@ -5108,11 +5513,12 @@ namespace lv
             {
                 end = Waiter::getEnd (*limit);
             }
+            Turns::pass ();
             for (;;)
             {
                 stopIfAsked ();
                 // after the time is over, each queue is looked at once more
-                const bool isOver = end.has_value () && Waiter::Clock::now () >= *end;
+                const bool isOver = end.has_value () && Turns::now () >= *end;
                 Places<COUNT> places (queues);
                 bool isFinished = true;
                 {
@@ -5160,6 +5566,7 @@ namespace lv
         void
         finish () const
         {
+            Turns::pass ();
             std::lock_guard<std::mutex> lock (m_state->mutex);
             m_state->isFinished = true;
             m_state->senders.wakeAll ();
@@ -5814,6 +6221,11 @@ namespace lv
         }
         Awake::isTest () = isTest;
         Waiter::ofMain ();
+        const char* schedule = isTest ? std::getenv ("LEVAIN_SCHEDULE") : nullptr;
+        if (schedule != nullptr)
+        {
+            Turns::begin (std::strtoull (schedule, nullptr, 10));
+        }
         TraceSetting::get (); // what the program does later does not change it
         GlobalContext global; // it is released last
         globalPointer () = &global;

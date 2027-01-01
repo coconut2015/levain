@@ -131,12 +131,23 @@ namespace levain
         class Runner
         {
         public:
-            Runner (std::vector<Test>& tests, const fs::path& executable, const fs::path& directory)
+            Runner (std::vector<Test>& tests, const fs::path& executable, const fs::path& directory,
+                    const Schedules& schedules)
                 : m_tests (tests)
                 , m_executable (executable.string ())
                 , m_directory (directory)
-                , m_isDone (tests.size ())
+                , m_schedules (schedules)
+                , m_progress (tests.size ())
             {
+                for (std::size_t i = 0; i < tests.size (); ++i)
+                {
+                    const bool isSkipped = !tests[i].function->skipReason.empty ();
+                    // the order cannot matter if there is only one
+                    const std::uint64_t most = tests[i].canWait ? schedules.count : 1;
+                    m_progress[i].end =
+                        isSkipped ? 0
+                                  : std::max (std::uint64_t (1), std::min (most, schedules.count));
+                }
             }
 
             ~Runner ()
@@ -167,14 +178,17 @@ namespace levain
                         return false;
                     }
                     bool hasNews = false;
+                    while (next < m_tests.size () && m_progress[next].next >= m_progress[next].end)
+                    {
+                        ++next;
+                    }
                     if (next < m_tests.size () && m_running.size () < limit)
                     {
-                        start (next);
-                        ++next;
+                        start (next, m_progress[next].next++);
                         hasNews = true;
                     }
                     hasNews = finishSome () || hasNews;
-                    for (; shown < m_tests.size () && m_isDone[shown]; ++shown)
+                    for (; shown < m_tests.size () && m_progress[shown].isDone (); ++shown)
                     {
                         show (m_tests[shown]);
                     }
@@ -190,54 +204,72 @@ namespace levain
             struct Run
             {
                 std::size_t test;
+                std::uint64_t order; // from 0, among those of the test
                 Clock::time_point start;
                 bool isLate = false;
+            };
+
+            /** Which orders of tasks a test still has to run in. */
+            struct Progress
+            {
+                std::uint64_t next = 0;
+                std::uint64_t end = 1; // it ends with the first one that failed
+                std::uint64_t running = 0;
+
+                bool
+                isDone () const
+                {
+                    return next >= end && running == 0;
+                }
             };
 
             std::vector<Test>& m_tests;
             std::string m_executable;
             fs::path m_directory;
-            std::vector<bool> m_isDone;
+            Schedules m_schedules;
+            std::vector<Progress> m_progress;
             std::map<pid_t, Run> m_running;
 
             fs::path
-            getOutput (std::size_t test) const
+            getOutput (const Run& run) const
             {
-                return m_directory / ("output" + std::to_string (test));
+                return m_directory / ("output" + getName (run));
             }
 
             fs::path
-            getCoverage (std::size_t test) const
+            getCoverage (const Run& run) const
             {
-                return m_directory / ("coverage" + std::to_string (test));
+                return m_directory / ("coverage" + getName (run));
+            }
+
+            static std::string
+            getName (const Run& run)
+            {
+                return std::to_string (run.test) + "-" + std::to_string (run.order);
             }
 
             void
-            readCoverage (std::size_t index)
+            readCoverage (const Run& run)
             {
-                std::ifstream file (getCoverage (index));
+                std::ifstream file (getCoverage (run));
                 for (std::string text; std::getline (file, text) && !file.eof ();)
                 {
                     // a line without an end is not complete
                     std::size_t space = text.rfind (' ');
-                    m_tests[index].reached.emplace (text.substr (0, space),
-                                                    std::atoi (text.c_str () + space + 1));
+                    m_tests[run.test].reached.emplace (text.substr (0, space),
+                                                       std::atoi (text.c_str () + space + 1));
                 }
             }
 
             void
-            start (std::size_t index)
+            start (std::size_t index, std::uint64_t order)
             {
-                const Test& test = m_tests[index];
-                if (!test.function->skipReason.empty ())
-                {
-                    m_isDone[index] = true;
-                    return;
-                }
-                std::string position = std::to_string (test.position);
-                std::string output = getOutput (index).string ();
+                const Run run{index, order, Clock::now ()};
+                std::string position = std::to_string (m_tests[index].position);
+                std::string output = getOutput (run).string ();
+                std::string schedule = std::to_string (m_schedules.first + order);
                 char* arguments[] = {m_executable.data (), position.data (), nullptr};
-                std::string coverage = getCoverage (index).string ();
+                std::string coverage = getCoverage (run).string ();
                 pid_t process = fork ();
                 if (process < 0)
                 {
@@ -249,7 +281,10 @@ namespace levain
                     int file = open (output.c_str (), O_WRONLY | O_CREAT | O_TRUNC, 0600);
                     if (input >= 0 && file >= 0 && dup2 (input, 0) >= 0 && dup2 (file, 1) >= 0 &&
                         dup2 (file, 2) >= 0 &&
-                        setenv ("LEVAIN_COVERAGE", coverage.c_str (), 1) == 0)
+                        setenv ("LEVAIN_COVERAGE", coverage.c_str (), 1) == 0 &&
+                        (m_schedules.count == 0
+                             ? unsetenv ("LEVAIN_SCHEDULE")
+                             : setenv ("LEVAIN_SCHEDULE", schedule.c_str (), 1)) == 0)
                     {
                         for (int opened : {input, file})
                         {
@@ -262,7 +297,8 @@ namespace levain
                     }
                     _exit (127);
                 }
-                m_running[process] = Run{index, Clock::now ()};
+                m_running[process] = run;
+                ++m_progress[index].running;
             }
 
             /** Returns whether a test ended. */
@@ -274,12 +310,18 @@ namespace levain
                 {
                     auto& [process, run] = *entry;
                     Test& test = m_tests[run.test];
+                    Progress& progress = m_progress[run.test];
+                    const bool isNeeded = run.order < progress.end; // no earlier one has failed
                     std::chrono::duration<double> time = Clock::now () - run.start;
                     int status = 0;
                     pid_t ended = waitpid (process, &status, WNOHANG);
                     if (ended == 0 || (ended < 0 && errno == EINTR))
                     {
-                        if (!run.isLate && time.count () * 1000 > test.function->timeLimit)
+                        if (!isNeeded)
+                        {
+                            kill (process, SIGKILL);
+                        }
+                        else if (!run.isLate && time.count () * 1000 > test.function->timeLimit)
                         {
                             run.isLate = true;
                             kill (process, SIGKILL);
@@ -291,30 +333,45 @@ namespace levain
                     {
                         throw std::runtime_error ("cannot find out how a test ended");
                     }
-                    test.seconds = time.count ();
-                    test.failure =
+                    std::error_code error;
+                    --progress.running;
+                    if (!isNeeded)
+                    {
+                        fs::remove (getOutput (run), error);
+                        entry = m_running.erase (entry);
+                        hasNews = true;
+                        continue;
+                    }
+                    test.seconds += time.count ();
+                    const std::string failure =
                         run.isLate && WIFSIGNALED (status) && WTERMSIG (status) == SIGKILL
                             ? "it took longer than " + describe (test.function->timeLimit)
                             : findFailure (test.function, status);
-                    if (!test.failure.empty ())
+                    if (!failure.empty ())
                     {
+                        progress.end = run.order; // only earlier ones can take its place
+                        test.failure = failure;
+                        if (m_schedules.count != 0)
+                        {
+                            test.schedule = m_schedules.first + run.order;
+                            test.failure += " in order " + std::to_string (*test.schedule);
+                        }
                         // nobody reads what the others write
                         std::ostringstream text;
-                        text << std::ifstream (getOutput (run.test), std::ios::binary).rdbuf ();
+                        text << std::ifstream (getOutput (run), std::ios::binary).rdbuf ();
                         test.output = nameTraces (text.str ());
                     }
-                    readCoverage (run.test);
-                    std::error_code error;
-                    fs::remove (getOutput (run.test), error);
-                    m_isDone[run.test] = true;
+                    readCoverage (run);
+                    fs::remove (getOutput (run), error);
+                    fs::remove (getCoverage (run), error);
                     entry = m_running.erase (entry);
                     hasNews = true;
                 }
                 return hasNews;
             }
 
-            static void
-            show (const Test& test)
+            void
+            show (const Test& test) const
             {
                 const std::string& name = test.function->name;
                 if (!test.function->skipReason.empty ())
@@ -326,7 +383,12 @@ namespace levain
                 if (test.failure.empty ())
                 {
                     // nobody needs to read what it wrote, or about an error that has to be there
-                    std::cout << (test.isProved ? "proved " : "passed ") << name << std::endl;
+                    std::cout << (test.isProved ? "proved " : "passed ") << name;
+                    if (test.canWait && m_schedules.count > 1)
+                    {
+                        std::cout << " in " << m_schedules.count << " orders";
+                    }
+                    std::cout << std::endl;
                     return;
                 }
                 std::cout << test.output;
@@ -449,6 +511,14 @@ namespace levain
     findTests (const Program& program, const std::vector<std::string>& only, const fs::path& module,
                bool hasProofs, std::vector<std::string>& unknown)
     {
+        // what a singleton does at its end is not in the facts of a test
+        const bool canEndWaiting = std::any_of (program.classes.begin (), program.classes.end (),
+                                                [] (const Symbol* symbol)
+                                                {
+                                                    return symbol->isSingleton &&
+                                                           symbol->release != nullptr &&
+                                                           symbol->release->facts.waits;
+                                                });
         std::vector<Test> tests;
         std::vector<bool> isKnown (only.size ());
         std::size_t position = 0;
@@ -472,7 +542,12 @@ namespace levain
                 bool isProved = hasProofs && !function->expectsError &&
                                 function->exceptions.empty () && function->facts.error.empty () &&
                                 !function->facts.mayNotEnd;
-                tests.push_back (Test{function, position, isProved, "", "", 0, {}});
+                Test test;
+                test.function = function;
+                test.position = position;
+                test.isProved = isProved;
+                test.canWait = canEndWaiting || function->facts.waits;
+                tests.push_back (test);
             }
             ++position;
         }
@@ -488,7 +563,7 @@ namespace levain
 
     int
     runTests (std::vector<Test>& tests, const fs::path& executable, const fs::path& directory,
-              const std::string& name)
+              const std::string& name, const Schedules& schedules)
     {
         stoppedBy = 0;
         SignalCatcher interrupt (SIGINT);
@@ -496,7 +571,7 @@ namespace levain
         SignalCatcher terminate (SIGTERM);
         SignalCatcher hangUp (SIGHUP);
         SignalCatcher closedPipe (SIGPIPE); // as after 'levain test | head'
-        if (!Runner (tests, executable, directory).run ())
+        if (!Runner (tests, executable, directory, schedules).run ())
         {
             std::cout << name << ": stopped before all tests were done" << std::endl;
             return 128 + stoppedBy;
@@ -515,6 +590,13 @@ namespace levain
             std::cout << ", " << skipped << " skipped";
         }
         std::cout << std::endl;
+        const auto first = std::find_if (tests.begin (), tests.end (), [] (const Test& test)
+                                         { return test.schedule.has_value (); });
+        if (first != tests.end () && schedules.count > 1)
+        {
+            std::cout << "'levain test --schedule " << *first->schedule << " --only "
+                      << first->function->name << "' repeats that order" << std::endl;
+        }
         if (failed != 0 && getSetting ("LEVAIN_TRACE", "").empty ())
         {
             std::cout << "LEVAIN_TRACE=errors shows the calls that led to each error" << std::endl;

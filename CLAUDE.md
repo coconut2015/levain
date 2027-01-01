@@ -137,6 +137,8 @@ is now. This file has what they do not: the rules for changes, and where the lan
   `lv::Waiter::waitUntil` is not counted, and whoever wakes it counts it again in the same step. Time limits that cannot end the wait do not count (`canStop`). So a new way to wait has to go through `waitUntil`,
   and a thread that waits for something else, such as I/O or for who makes a singleton, stays counted. Before each statement that can wait, the emitter notes its line (`lv::waitsAt`), and a function
   that can wait gives its caller the old one back (`lv::WaitingCall`). A `tasks` block knows its own, for the waits at its end.
+- **`lv::Turns` chooses the order of tasks for `levain test --schedules`.** Only who has the turn runs, so nobody may give it away with a mutex of the runtime. Each new step that other threads can see needs a
+  `Turns::pass ()` in front of it, before it locks anything, and each new lock that is held while the program runs has to be a `TurnMutex` or use `Turns::waitFor`. The time comes from `Turns::now ()`. Nothing may depend on an address, or the same number gives another order.
 - **A `@parallel` loop is an ordinary `for` for the prover and the reference checker** (`isParallel`). That is right since no round sees what another one does: `requireInside` and the reference checker keep
   rounds away from what is outside and from other elements, and `checkRounds` from counters, memory, singletons and waiting (`findRoundFacts`). After an exception, other rounds can have run too, so nobody
   may rely on other elements then, which the prover forgets anyway. Only the emitter and `lv::runRounds` know that each part is a task. The loop waits, so it is in `canWaitItself`.
@@ -219,7 +221,7 @@ Singletons are done too, and so are `float16` and
 query`, kept proofs, dependencies from Git, inheritance, templates with types and constants, `T[SIZE]`, lambdas,
 what arrays can do with them, interfaces with `@implements` or after the `:` of a class, loops through
 iterators, `char` with `text.chars ()`, `Releasable`, and `transaction`. Of tasks, `tasks`, `start`, `get ()` and `stop ()` are done, and
-the rest is next (`design/threads.md`). After that come the first three steps of `design/agents.md`, which are tools for agents, and then step 9 of
+so are the locks, queues, `Atomic` and tests with chosen orders. The cheap tasks are next (`design/threads.md`). After that come the first three steps of `design/agents.md`, which are tools for agents, and then step 9 of
 `design/syntax.md`: libraries.
 
 After them:
