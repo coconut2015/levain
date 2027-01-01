@@ -2229,6 +2229,7 @@ namespace levain
                     kept.push_back (name + " = std::move (" + name + ")");
                     arguments.push_back (name);
                 }
+                // no task gets what a link leads to for changes, so there are no links to compare
                 if (elements.size () > 1 && !call->isProved)
                 {
                     statements +=
