@@ -3807,10 +3807,22 @@ namespace lv
             return *limit > last - now ? last : now + *limit;
         }
 
+        /**
+         * Whether the time of this block is over.
+         *
+         * @param   now
+         *          the time, if somebody has looked already. Who compares several blocks has to look
+         *          only once, since more of them can be over a moment later
+         */
         bool
-        isOver () const
+        isOver (std::optional<Waiter::Clock::time_point>& now) const
         {
-            return m_end.has_value () && Waiter::Clock::now () >= *m_end;
+            if (!m_end.has_value ())
+            {
+                return false;
+            }
+            now = now.has_value () ? now : Waiter::Clock::now ();
+            return *now >= *m_end;
         }
 
         /** Whether what leaves the block is the stop that its time limit has started. */
@@ -3943,6 +3955,7 @@ namespace lv
         }
         Tasks* failed = nullptr;
         Tasks* over = nullptr; // the one whose time was over first, whenever this is asked
+        std::optional<Clock::time_point> now; // most blocks have no limit
         for (Tasks* next = block; next != nullptr; next = next->m_outer)
         {
             if (next->m_protection != protection)
@@ -3956,7 +3969,7 @@ namespace lv
             {
                 failed = next;
             }
-            if (next->isOver () && (over == nullptr || *next->m_end <= *over->m_end))
+            if (next->isOver (now) && (over == nullptr || *next->m_end <= *over->m_end))
             {
                 over = next;
             }
@@ -3989,10 +4002,11 @@ namespace lv
     Waiter::mustStop () const
     {
         bool hasFailed = false;
+        std::optional<Clock::time_point> now;
         for (const Tasks* next = block; next != nullptr; next = next->m_outer)
         {
             hasFailed = hasFailed || next->m_failed.load (std::memory_order_acquire) != 0 ||
-                        next->isOver ();
+                        next->isOver (now);
         }
         return hasFailed || isAsked ();
     }
