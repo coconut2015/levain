@@ -267,7 +267,7 @@ static const String ask (const String host, const String question)
 ```
 tasks within Duration.seconds (5)
 {
-    const Task<String> task = start Main.ask (host, question: request)
+    const Task<String> task = start Main.ask (host: host, question: request)
     answer = promote (task.get ())
 }
 ```
