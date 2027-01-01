@@ -190,7 +190,7 @@ namespace levain
                     hasNews = finishSome () || hasNews;
                     for (; shown < m_tests.size () && m_progress[shown].isDone (); ++shown)
                     {
-                        takeCoverage (shown);
+                        takeResults (shown);
                         show (m_tests[shown]);
                     }
                     if (!hasNews)
@@ -218,6 +218,7 @@ namespace levain
                 std::uint64_t running = 0;
                 /** Where the test came by, and in which order first. */
                 std::map<std::pair<std::string, int>, std::uint64_t> reached;
+                std::vector<std::pair<std::uint64_t, double>> seconds; // of each order
 
                 bool
                 isDone () const
@@ -270,7 +271,7 @@ namespace levain
              * depends on which was faster.
              */
             void
-            takeCoverage (std::size_t index)
+            takeResults (std::size_t index)
             {
                 Progress& progress = m_progress[index];
                 for (const auto& [place, order] : progress.reached)
@@ -280,7 +281,15 @@ namespace levain
                         m_tests[index].reached.insert (place);
                     }
                 }
+                for (const auto& [order, seconds] : progress.seconds)
+                {
+                    if (order <= progress.end)
+                    {
+                        m_tests[index].seconds += seconds;
+                    }
+                }
                 progress.reached.clear ();
+                progress.seconds.clear ();
             }
 
             void
@@ -364,7 +373,7 @@ namespace levain
                         hasNews = true;
                         continue;
                     }
-                    test.seconds += time.count ();
+                    progress.seconds.emplace_back (run.order, time.count ());
                     const std::string failure =
                         run.isLate && WIFSIGNALED (status) && WTERMSIG (status) == SIGKILL
                             ? "it took longer than " + describe (test.function->timeLimit)
