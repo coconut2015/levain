@@ -83,6 +83,7 @@ After that, the task has ended too, so ``account`` can be used again.
 - **No exception gets lost.** If a task can throw, each way through the block that ends normally has to call its ``get ()``, also one with
   a ``return``, ``break`` or ``continue``. Otherwise the compiler says where it is missing. In a ``switch``, call it before or after, and
   not in each ``case``.
+- A ``get ()`` in a ``finally`` does not count for a ``return`` in its ``try``, so call it before the ``return``.
 - **A task without a name cannot throw**, since nobody could call its ``get ()``. It catches its exceptions itself.
 - If another exception leaves the block first, the block waits for all tasks, and only that exception goes on.
 - A ``catch`` in the block goes on there. So if it can get something else before the ``get ()`` of a task that was started in its ``try``,

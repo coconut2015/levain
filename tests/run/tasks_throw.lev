@@ -450,6 +450,59 @@ class Main
         }
     }
 
+    /// Nothing can fail before this 'get ()', which is returned.
+    static const int64 returned (const int64 value)
+    {
+        tasks
+        {
+            try
+            {
+                const Task<int64> task = start Main.negative (value)
+                return task.get ()
+            }
+            catch (const NegativeException exception)
+            {
+                return exception.value
+            }
+            catch (const Error error)
+            {
+                print (error.getMessage ())
+            }
+        }
+        return 0
+    }
+
+    /// The 'break' and the 'continue' stay in the 'catch'.
+    static void loopInCatch (const int64 value)
+    {
+        tasks
+        {
+            try
+            {
+                const Task<int64> task = start Main.negative (1)
+                const int64 own = Main.small (value)
+                const int64 result = task.get ()
+                print (own, result)
+            }
+            catch (const LargeException exception)
+            {
+                for (int64 i = 0; i < 9; i++)
+                {
+                    if (i == 1)
+                    {
+                        continue
+                    }
+                    if (i == 3)
+                    {
+                        break
+                    }
+                    print ("loop", i)
+                }
+                throw exception
+            }
+        }
+    }
+
     static const int64 divide (const int64 value)
     {
         const int64 root = Main.root (value)
@@ -480,6 +533,17 @@ class Main
             print (exception.value)
         }
         Main.inCatch (-1)
+        const int64 same = Main.returned (3)
+        const int64 caught = Main.returned (-3)
+        print (same, caught)
+        try
+        {
+            Main.loopInCatch (20)
+        }
+        catch (const LargeException exception)
+        {
+            print (exception.getMessage ())
+        }
         Main.inBothBranches (1)
         Main.inBothBranches (6)
         Main.inBothBranches (8)

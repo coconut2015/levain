@@ -1088,11 +1088,13 @@ namespace levain
                                                                    : statement->next;
                 }
                 if (statement == nullptr || (statement->kind != NodeKind::Let &&
-                                             statement->kind != NodeKind::CallStatement))
+                                             statement->kind != NodeKind::CallStatement &&
+                                             statement->kind != NodeKind::Return))
                 {
                     return nullptr;
                 }
-                return statement->lastChild->kind == NodeKind::Get ? statement->lastChild : nullptr;
+                const Node* value = statement->lastChild;
+                return value != nullptr && value->kind == NodeKind::Get ? value : nullptr;
             }
 
             /**
@@ -1161,22 +1163,34 @@ namespace levain
                 }
             }
 
-            /** Whether a piece of code can be left without an exception or an error. */
+            /**
+             * Whether a piece of code can be left without an exception or an error.
+             *
+             * @param   isInLoop
+             *          whether a loop in it is around this, so that a jump stays inside
+             * @param   isInSwitch
+             *          whether a 'switch' in it is, which only a 'break' is for
+             */
             static bool
-            hasOtherExit (const Node* node)
+            hasOtherExit (const Node* node, bool isInLoop = false, bool isInSwitch = false)
             {
-                if (node->kind == NodeKind::Return)
+                if (node->kind == NodeKind::Return ||
+                    (node->kind == NodeKind::Continue && !isInLoop) ||
+                    (node->kind == NodeKind::Break && !isInLoop && !isInSwitch))
                 {
                     return true;
                 }
+                isInLoop = isInLoop || node->kind == NodeKind::For ||
+                           node->kind == NodeKind::Count || node->kind == NodeKind::While;
+                isInSwitch = isInSwitch || node->kind == NodeKind::Switch;
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
-                    if (hasOtherExit (child))
+                    if (hasOtherExit (child, isInLoop, isInSwitch))
                     {
                         return true;
                     }
                 }
-                return hasJump (node);
+                return false;
             }
 
             /**
