@@ -1,0 +1,43 @@
+import system:Context
+
+/// Like run/context_lengths, but with a part of the context itself behind the condition or the index.
+class Shop
+{
+    const String title
+    String[] names
+}
+
+class Main
+{
+    static Context<Shop> make (const String name)
+    {
+        Context<Shop> shop = Context<Shop> (Shop (title: copy (name), names: []))
+        shop.getMutableContent ().names.append (copy (name))
+        return shop
+    }
+
+    static void renew (Context<Shop> shop, const String title)
+    {
+        shop = Main.make (name: "the last one")
+        print (title, shop.getContent ().title)
+    }
+
+    static void main ()
+    {
+        Context<Shop> shop = Main.make (name: "first")
+        Main.renew (shop: &shop, title: shop.getContent ().names.length > 0 ? shop.getContent ().title : "empty")
+        Main.renew (shop: &shop, title: shop.getContent ().names[shop.getContent ().names.length - 1])
+        tasks
+        {
+            start Main.fill (&shop, name: shop.getContent ().names.length > 1 ? "two" : shop.getContent ().title)
+        }
+    }
+
+    static void fill (Context<Shop> shop, const String name)
+    {
+        @context (shop)
+        {
+            shop.getMutableContent ().names.append (String.concat (name, "!"))
+        }
+    }
+}
