@@ -1747,7 +1747,7 @@ public class Calculator
 `visited`. The others belong to a type, such as `String.concat`, `values.append`, `values.reserve` and
 `int64.wrappingAdd`. `memory_used ()` becomes `Memory.used ()`.
 
-Annotations of the language are lower case: `@context (limit: 64MB)`, `@test`, `@singleton`, `@noAlloc`,
+Annotations of the language are lower case: `@context (limit: 64MB)`, `@test`, `@singleton`, `@shared`, `@noAlloc`,
 `@unsafe ("reason")`. `@unproven`, which exists now, goes away with it.
 
 ### The module `system`

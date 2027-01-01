@@ -258,6 +258,27 @@ public class Shared
 The compiler knows which functions change a singleton, so using another one in a task is an error. Programs without tasks
 stay as they are.
 
+### `@shared`: a class for several tasks
+
+**Decided: `@shared` promises that several tasks can use the same object at once**, and the compiler checks it:
+
+```
+@shared
+public class Statistics
+{
+    const String name
+    const Atomic<int64> requests
+    const Locked<HashMap<String, int64>> errors
+}
+```
+
+- **Each field has to be one of these:** something that nobody can ever change, one of the types above, or an object of a class for which the same is true. Anything else is an error at that field.
+- **It is a limit, as `never throws` is, and not needed.** The compiler knows for each class whether tasks can share it, and `levain facts` shows it. The annotation keeps it that way, so a
+  change that breaks it is found in the class, and not where somebody starts a task.
+- A class that inherits from such a class has to be `@shared` too, and so does one that implements a `@shared` interface. Otherwise an object could break what its type promises.
+- In a template, it is checked for each instance, since it depends on the types.
+- **It makes nothing shareable, and adds no lock.** `Locked` and the others do that, and their name says how. So it only stands at a class or an interface, and never at a variable.
+
 ### Single numbers
 
 `Atomic<int64>`, and the same for the other integers and `bool`, is for counters and flags: `add`, `get`, `set` and
@@ -439,7 +460,7 @@ Each step that brings a new way to wait also makes it a place where a task can s
    - A task that can throw needs a `get ()` on each way through the block that ends normally. In a `switch`, one in each `case` is not enough yet, and one in a `finally` does not count for a `return` in its `try`. The
      compiler finds the ways as it finds those on which a lent object is free again.
    - A `catch` in a `tasks` block cannot be around the `get ()` of a task that changes something from outside.
-2. `Locked` with `lock` and `when`, `never waits`, and singletons
+2. `Locked` with `lock` and `when`, `never waits`, singletons, and `@shared`
 3. `MessageQueue`, `wait` and time limits
 4. `@parallel`
 5. `ReadWriteLocked`, `Published` and `Atomic`

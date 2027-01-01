@@ -161,6 +161,8 @@ A `Context` cannot be copied at first. The links in the copy would still belong 
 **The lock is for the data, and not only for the memory.** CookMem also has a context from which several threads can get memory at the same time, the `GeneralMemContext`. Levain uses it for the global context. As a type for programs it would promise too much:
 getting memory would be safe, but two tasks could still change the same customer at once. So a lock for the data is needed anyway, and then the one for the memory is not.
 
+A class that has such types as its fields can promise with `@shared` that several tasks can use it, see [threads.md](threads.md).
+
 If one lock is too slow for many tasks, the data is divided: several `Locked`, each with a part of the customers. Each has its own memory, so the tasks do not meet there either.
 
 **How a context gets to others:**
