@@ -1792,9 +1792,29 @@ namespace levain
         }
     }
 
+    std::string
+    describeClass (const Symbol* symbol)
+    {
+        if (symbol->isException || (symbol->fields.empty () && !symbol->isInterface))
+        {
+            return ""; // nobody needs an object of it
+        }
+        const std::string reason = getUnshared (symbol);
+        return reason.empty () ? "can be '@shared'\n"
+                               : "cannot be '@shared', since " + reason + '\n';
+    }
+
     void
     printFacts (std::ostream& out, const Program& program, bool hasProofs)
     {
+        for (const Symbol* symbol : program.classes)
+        {
+            const std::string fact = describeClass (symbol);
+            if (!fact.empty () && symbol->node->tree->getModule () == program.getModule ())
+            {
+                out << symbol->name << "\n    " << fact;
+            }
+        }
         for (const Symbol* function : program.functions)
         {
             out << function->name << '\n';

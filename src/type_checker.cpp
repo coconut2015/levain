@@ -142,6 +142,13 @@ namespace levain
                         checkFunction (function);
                     }
                 }
+                for (const Symbol* symbol : m_classList)
+                {
+                    if (m_broken.count (symbol) == 0)
+                    {
+                        requireShared (symbol);
+                    }
+                }
                 if (m_program.diagnostics.empty ())
                 {
                     findPlaces ();
@@ -297,6 +304,57 @@ namespace levain
             ////////////////////////////////////////////////////////////////////
             // Declarations
             ////////////////////////////////////////////////////////////////////
+
+            /** Checks that several tasks can use an object of a '@shared' class at once. */
+            void
+            requireShared (const Symbol* symbol)
+            {
+                if (!isMarkedShared (symbol))
+                {
+                    std::vector<const Symbol*> parents (symbol->interfaces.begin (),
+                                                        symbol->interfaces.end ());
+                    if (symbol->base != nullptr)
+                    {
+                        parents.push_back (symbol->base);
+                    }
+                    for (const Symbol* parent : parents)
+                    {
+                        if (isMarkedShared (parent))
+                        {
+                            report (symbol->node, "'" + parent->name + "' is '@shared', so '" +
+                                                      symbol->name + "' has to be it too");
+                            return;
+                        }
+                    }
+                    return;
+                }
+                bool isReported = false;
+                auto contains = [] (const std::vector<Symbol*>& fields, const Symbol* field)
+                {
+                    return std::find (fields.begin (), fields.end (), field) != fields.end ();
+                };
+                for (const Symbol* field : symbol->fields)
+                {
+                    const std::string reason = getUnsharedField (field);
+                    if (!reason.empty ())
+                    {
+                        const bool isOwn =
+                            symbol->base == nullptr || !contains (symbol->base->fields, field);
+                        report (isOwn ? field->node : symbol->node,
+                                "several tasks can use a '@shared' object at once, and " + reason +
+                                    (field->isMutable && !field->isReference
+                                         ? "; a 'SharedContext' can have what changes"
+                                         : ""));
+                        isReported = true;
+                    }
+                }
+                if (const std::string reason = getUnshared (symbol);
+                    !isReported && !reason.empty ())
+                {
+                    report (symbol->node,
+                            "several tasks can use a '@shared' object at once, and " + reason);
+                }
+            }
 
             /** In a module, a file is one class or enum with the same name. */
             void
@@ -2500,7 +2558,8 @@ namespace levain
                     bool isBlock = owner->kind == NodeKind::Block;
                     bool isLoop = owner->kind == NodeKind::For || owner->kind == NodeKind::Count ||
                                   owner->kind == NodeKind::While;
-                    if (node->firstChild != nullptr && (name == "singleton" || name == "noAlloc"))
+                    if (node->firstChild != nullptr &&
+                        (name == "singleton" || name == "noAlloc" || name == "shared"))
                     {
                         fail (node, "'@" + std::string (name) + "' has no arguments");
                     }
@@ -2522,6 +2581,15 @@ namespace levain
                         fail (node,
                               "'@singleton' stands before a class, whose object everybody gets "
                               "from its 'getInstance'");
+                    }
+                    else if (name == "shared")
+                    {
+                        if (owner->kind != NodeKind::Class)
+                        {
+                            fail (node, "'@shared' stands before a class or an interface, whose "
+                                        "objects several tasks can use at once");
+                        }
+                        // requireShared () checks it
                     }
                     else if (name == "test")
                     {

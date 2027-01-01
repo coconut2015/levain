@@ -166,7 +166,7 @@ for (Account& account in accounts)
 
 ## 2. Data that several tasks share
 
-**Built:** `SharedContext` with a `lock` for one or several objects, for changing or only reading, `when`, and singletons with one. `never waits` limits a function, and `SharedContext.from` takes over a `Context`. Still to build: `ReadWriteContext`, `PublishedContext`, `@shared` and `Atomic`.
+**Built:** `SharedContext` with a `lock` for one or several objects, for changing or only reading, `when`, and singletons with one. `never waits` limits a function, and `SharedContext.from` takes over a `Context`. `@shared` is checked at classes and interfaces. Still to build: `ReadWriteContext`, `PublishedContext` and `Atomic`.
 
 The model is the **monitor**: a lock and the data that it protects are one object. The data can only be reached with the
 lock, so nobody can forget it.
@@ -284,7 +284,7 @@ public class Statistics
 }
 ```
 
-- **Each field has to be `const`**, also those that it inherits, and one of these: a value that nobody can ever change, one of the types above, or an object of a class for which the same is true. Anything else is an error at that field.
+- **Each field has to be `const`**, also those that it inherits, and one of these: a value that nobody can ever change, one of the types above, or an object that only has such parts. What is in a `const` field can never change, so its class can have fields without `const`. Anything else is an error at that field.
   Without `const`, one task could replace a `SharedContext` while another one has its lock.
 - A field that refers to somebody else's object, such as `const Item& item`, is an error, since its owner can change it later. Only a singleton that is shareable itself can be referred to.
 - A `Releasable` cannot be `@shared`, since `release ()` changes it.

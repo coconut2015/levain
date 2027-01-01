@@ -804,6 +804,7 @@ expect show Limited <<'E2'
 src/Limited.lev:4: interface paint:Limited
     /// Has the function of another one too.
     interface Limited : Sized
+      - can be '@shared'
 src/Limited.lev:6: function paint:Limited.getLimit
     const int64 getLimit () const
         ensures result >= this.getSize ()
@@ -914,6 +915,7 @@ src/Heir.lev:6: function parents:Heir.getSize
       - can wait, since it does not say 'never waits'
 src/Open.lev:1: interface parents:Open
     public interface Open
+      - can be '@shared'
 src/Open.lev:3: function parents:Open.getSize
     const int64 getSize () const
         never throws

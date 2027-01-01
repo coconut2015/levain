@@ -1,3 +1,7 @@
+Range
+    cannot be '@shared', since 'low' can change
+Store
+    cannot be '@shared', since 'ranges' can change
 Range.move
     changes this.low, this.high
     expects no broken Range

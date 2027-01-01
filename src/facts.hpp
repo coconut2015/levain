@@ -69,6 +69,9 @@ namespace levain
      */
     std::string describeFacts (const Symbol* function, bool hasProofs, bool isForOthers = false);
 
+    /** Says whether several tasks can use an object of a class at once. */
+    std::string describeClass (const Symbol* symbol);
+
     /** Writes the facts of all functions. */
     void printFacts (std::ostream& out, const Program& program, bool hasProofs);
 }

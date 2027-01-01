@@ -1,0 +1,123 @@
+Item
+    can be '@shared'
+Counter
+    cannot be '@shared', since 'count' can change
+Reader
+    cannot be '@shared', since 'item' refers to what somebody else has and can change
+Rules
+    cannot be '@shared', since nobody knows what classes add that inherit from 'Rule', since it is not '@shared'
+Holder
+    cannot be '@shared', since nobody knows what classes add that inherit from 'Rule', since it is not '@shared'
+Deep
+    cannot be '@shared', since nobody knows what classes add that inherit from 'Rule', since it is not '@shared'
+File
+    cannot be '@shared', since 'File' is 'Releasable', and releasing changes it
+Step
+    can be '@shared'
+Base
+    cannot be '@shared', since 'number' can change
+Derived
+    cannot be '@shared', since 'number' can change
+Box<Rule>
+    cannot be '@shared', since nobody knows what classes add that inherit from 'Rule', since it is not '@shared'
+Counter.add
+    changes this.count
+Rule.getLimit
+    can be replaced by other classes
+    changes nothing
+    allocates memory
+    depends on more than its arguments
+    may run forever
+    can wait, since it does not say 'never waits'
+    can stop with an error: 'Rule.getLimit' can be replaced, and does not say 'never errors'
+File.release
+    is also called through system:Releasable.release
+    changes nothing
+    prints
+    can stop with an error: system/Releasable.lev:13, not proved: this 'ensures' holds
+File.isReleased
+    is also called through system:Releasable.isReleased
+    changes nothing
+    is known in its module to be: return this.name == ""
+Step.getAmount
+    has no body, so each class with this interface has to have it
+    changes nothing
+    can throw any exception, after changing nothing
+    allocates memory
+    depends on more than its arguments
+    may run forever
+    can wait, since it does not say 'never waits'
+    can stop with an error: 'Step.getAmount' can be replaced, and does not say 'never errors'
+Bonus.getAmount
+    is also called through Step.getAmount
+    changes nothing
+    is known in its module to be: return 1
+Other.getAmount
+    changes nothing
+    is known in its module to be: return 1
+Base.get
+    can be replaced by other classes
+    changes nothing
+    can throw any exception, after changing nothing
+    allocates memory
+    depends on more than its arguments
+    may run forever
+    can wait, since it does not say 'never waits'
+    can stop with an error: 'Base.get' can be replaced, and does not say 'never errors'
+Base.add
+    changes this.number
+Parent.get
+    can be replaced by other classes
+    changes nothing
+    can throw any exception, after changing nothing
+    allocates memory
+    depends on more than its arguments
+    may run forever
+    can wait, since it does not say 'never waits'
+    can stop with an error: 'Parent.get' can be replaced, and does not say 'never errors'
+Main.run
+    changes nothing
+    allocates memory
+    prints
+    depends on more than its arguments
+    may run forever
+    can wait in Rule.getLimit
+    can stop with an error: 'Rule.getLimit' can be replaced, and does not say 'never errors'
+Main.main
+    changes nothing
+    allocates memory
+    prints
+    depends on more than its arguments
+    may run forever
+    can wait in Main.run
+    can stop with an error: 'Rule.getLimit' can be replaced, and does not say 'never errors'
+system:Releasable.isReleased
+    has no body, so each class with this interface has to have it
+    changes nothing
+    allocates memory
+    depends on more than its arguments
+    may run forever
+    can wait, since it does not say 'never waits'
+    can stop with an error: 'system:Releasable.isReleased' can be replaced, and does not say 'never errors'
+system:Releasable.release
+    has no body, so each class with this interface has to have it
+    changes this
+    allocates memory
+    prints
+    depends on more than its arguments
+    may run forever
+    can wait, since it does not say 'never waits'
+    can stop with an error: 'system:Releasable.release' can be replaced, and does not say 'never errors'
+system:Context<Item>.getContent
+    changes nothing
+    result refers to this
+    is known in its module to be: return this.content
+system:Context<Item>.getMutableContent
+    changes nothing
+    lets the caller change this.content
+    result refers to this
+    is known in its module to be: return &this.content
+system:Context<Item>.getUsed
+    changes nothing
+    gets or frees memory of this
+    depends on more than its arguments

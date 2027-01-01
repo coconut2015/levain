@@ -1,3 +1,11 @@
+Item
+    cannot be '@shared', since 'price' can change
+Checked
+    can be '@shared'
+Shop
+    cannot be '@shared', since 'title' can change
+Elements<Item>
+    cannot be '@shared', since 'values' refers to what somebody else has and can change
 system:Exception.getMessage
     changes nothing
     counts texts or arrays of this

@@ -183,7 +183,7 @@ foreach (name borrowed_texts shared_contexts shared_contexts_from shared_context
 endforeach ()
 
 # whatever two tasks use at once without waiting for each other is reported by ThreadSanitizer
-foreach (name context_in_objects context_links shared_contexts shared_contexts_from shared_contexts_two shared_contexts_when singletons tasks tasks_contexts tasks_copy_rows tasks_kinds tasks_lent_contexts tasks_locals tasks_many tasks_order tasks_singletons tasks_stop
+foreach (name context_in_objects context_links shared_contexts shared_classes shared_contexts_from shared_contexts_two shared_contexts_when singletons tasks tasks_contexts tasks_copy_rows tasks_kinds tasks_lent_contexts tasks_locals tasks_many tasks_order tasks_singletons tasks_stop
          tasks_stop_checks)
     add_golden_test (threads/${name} run ${name} run --no-proof --debug)
     set_tests_properties (threads/${name} PROPERTIES ENVIRONMENT "CXX=${CMAKE_CXX_COMPILER} -fsanitize=thread")

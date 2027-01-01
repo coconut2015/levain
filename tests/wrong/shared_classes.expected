@@ -1,0 +1,10 @@
+shared_classes.lev:13:11: error: several tasks can use a '@shared' object at once, and 'count' can change; a 'SharedContext' can have what changes
+shared_classes.lev:20:17: error: several tasks can use a '@shared' object at once, and 'item' refers to what somebody else has and can change
+shared_classes.lev:35:18: error: several tasks can use a '@shared' object at once, and nobody knows what classes add that inherit from 'Rule', since it is not '@shared'
+shared_classes.lev:46:19: error: several tasks can use a '@shared' object at once, and nobody knows what classes add that inherit from 'Rule', since it is not '@shared'
+shared_classes.lev:50:7: error: several tasks can use a '@shared' object at once, and 'File' is 'Releasable', and releasing changes it
+shared_classes.lev:71:7: error: 'Step' is '@shared', so 'Bonus' has to be it too
+shared_classes.lev:80:7: error: 'Step' is '@shared', so 'Other' has to be it too
+shared_classes.lev:104:7: error: several tasks can use a '@shared' object at once, and 'number' can change; a 'SharedContext' can have what changes
+shared_classes.lev:118:7: error: 'Parent' is '@shared', so 'Child' has to be it too
+shared_classes.lev:133:15: error: 'Box<Rule>' does not work: several tasks can use a '@shared' object at once, and nobody knows what classes add that inherit from 'Rule', since it is not '@shared' (shared_classes.lev:126:13)

@@ -1,3 +1,9 @@
+Pair
+    cannot be '@shared', since 'left' can change
+Parts
+    cannot be '@shared', since 'pair' can change
+Editor
+    cannot be '@shared', since 'parts' refers to what somebody else has and can change
 system:Exception.getMessage
     changes nothing
     counts texts or arrays of this

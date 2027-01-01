@@ -1,0 +1,141 @@
+import system:Releasable
+import system:SharedContext
+
+/// Each of these says '@shared', and several tasks could not use it at once.
+class Item
+{
+    int64 count
+}
+
+@shared
+class Counter
+{
+    int64 count
+    const SharedContext<Item> total
+}
+
+@shared
+class Reader
+{
+    const Item& item
+}
+
+class Rule
+{
+    virtual const int64 getLimit () const
+    {
+        return 1
+    }
+}
+
+@shared
+class Rules
+{
+    const String name
+    const Rule[] rules
+}
+
+class Holder
+{
+    const Rule rule
+}
+
+@shared
+class Deep
+{
+    const Holder? holder
+}
+
+@shared
+class File : Releasable
+{
+    const String name
+
+    void release ()
+    {
+        print (this.name)
+    }
+
+    const bool isReleased () const
+    {
+        return this.name == ""
+    }
+}
+
+@shared
+interface Step
+{
+    const int64 getAmount () const
+}
+
+class Bonus : Step
+{
+    const int64 getAmount () const
+    {
+        return 1
+    }
+}
+
+@implements (Step)
+class Other
+{
+    const int64 getAmount () const
+    {
+        return 1
+    }
+}
+
+class Base
+{
+    int64 number
+
+    virtual const int64 get () const
+    {
+        return this.number
+    }
+
+    void add ()
+    {
+        this.number = 2
+    }
+}
+
+@shared
+class Derived : Base
+{
+    const int64 more
+}
+
+@shared
+class Parent
+{
+    virtual const int64 get () const
+    {
+        return 1
+    }
+}
+
+class Child : Parent
+{
+}
+
+template <T>
+@shared
+class Box
+{
+    const T value
+}
+
+class Main
+{
+    static void run ()
+    {
+        const Box<Rule> box = Box<Rule> (Rule ())
+        print (box.value.getLimit ())
+    }
+
+    static void main ()
+    {
+        Main.run ()
+    }
+}

@@ -178,6 +178,18 @@ namespace levain
     /** Whether it is a Context<T>, which has memory of its own. */
     bool isContextType (const Type* type);
 
+    /** Whether a class or an interface says '@shared'. */
+    bool isMarkedShared (const Symbol* symbol);
+
+    /**
+     * Why several tasks cannot use an object of a class at once, or nothing if they can. What is in
+     * a 'const' field can never change, so only the fields of the class itself have to be 'const'.
+     */
+    std::string getUnshared (const Symbol* symbol);
+
+    /** The same for one of its fields. */
+    std::string getUnsharedField (const Symbol* field);
+
     /** Whether this is a SharedContext<T>, which only a 'lock' looks into. */
     bool isSharedType (const Type* type);
 

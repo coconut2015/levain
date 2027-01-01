@@ -1,3 +1,7 @@
+Queue<String>
+    cannot be '@shared', since 'items' can change
+Queue<int64>
+    cannot be '@shared', since 'items' can change
 Main.fill
     changes queue.items
     counts texts or arrays of name

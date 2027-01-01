@@ -1464,6 +1464,144 @@ namespace levain
                type->symbol->name.compare (0, START.size (), START) == 0;
     }
 
+    bool
+    isMarkedShared (const Symbol* symbol)
+    {
+        for (const Node* mark = symbol->node->firstChild->firstChild; mark != nullptr;
+             mark = mark->next)
+        {
+            if (mark->kind == NodeKind::Annotation && mark->lexeme.text == "shared")
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    namespace
+    {
+        bool
+        canHaveHeirs (const Symbol* symbol)
+        {
+            return symbol->isInterface || symbol->base != nullptr ||
+                   std::any_of (symbol->members.begin (), symbol->members.end (),
+                                [] (const auto& member) { return member.second->isVirtual; });
+        }
+
+        bool
+        hasRelease (const Symbol* symbol)
+        {
+            static const std::string NAME = std::string (SYSTEM_MODULE) + ":Releasable";
+            return symbol != nullptr && (symbol->name == NAME || hasRelease (symbol->base) ||
+                                         std::any_of (symbol->interfaces.begin (),
+                                                      symbol->interfaces.end (), hasRelease));
+        }
+
+        std::string
+        describeRelease (const Symbol* symbol)
+        {
+            return "'" + symbol->name + "' is 'Releasable', and releasing changes it";
+        }
+
+        std::string findUnshared (const Symbol* symbol, std::set<const Symbol*>& seen);
+
+        /** What keeps several tasks from using a value that is 'const'. */
+        std::string
+        findUnshared (const Type* type, std::set<const Symbol*>& seen)
+        {
+            while (type->is (TypeKind::Optional) || type->is (TypeKind::Slice))
+            {
+                type = type->element;
+            }
+            if (type->is (TypeKind::Link))
+            {
+                return "a link only works with its own context";
+            }
+            if (!type->is (TypeKind::Class) || isSharedType (type))
+            {
+                return "";
+            }
+            return findUnshared (type->symbol, seen);
+        }
+
+        std::string
+        findUnshared (const Symbol* field, const Type* type, std::set<const Symbol*>& seen)
+        {
+            if (type == nullptr)
+            {
+                return ""; // that was an error already
+            }
+            if (field->isReference &&
+                (field->isMutable || !type->is (TypeKind::Class) || !type->symbol->isSingleton))
+            {
+                return "'" + field->name + "' refers to what somebody else has and can change";
+            }
+            if (field->isReference)
+            {
+                for (const Symbol* part : type->symbol->fields)
+                {
+                    if (part->isMutable)
+                    {
+                        return "'" + part->name + "' of '" + type->name + "' can change";
+                    }
+                }
+            }
+            return findUnshared (type, seen);
+        }
+
+        std::string
+        findUnshared (const Symbol* symbol, std::set<const Symbol*>& seen)
+        {
+            if (!seen.insert (symbol).second)
+            {
+                return ""; // an object can have others of its class
+            }
+            if (hasRelease (symbol))
+            {
+                return describeRelease (symbol);
+            }
+            if (canHaveHeirs (symbol) && !isMarkedShared (symbol))
+            {
+                return "nobody knows what classes add that inherit from '" + symbol->name +
+                       "', since it is not '@shared'";
+            }
+            for (const Symbol* field : symbol->fields)
+            {
+                const std::string reason = findUnshared (field, field->type, seen);
+                if (!reason.empty ())
+                {
+                    return reason;
+                }
+            }
+            return "";
+        }
+    }
+
+    std::string
+    getUnsharedField (const Symbol* field)
+    {
+        if (field->isMutable && !field->isReference)
+        {
+            return "'" + field->name + "' can change";
+        }
+        std::set<const Symbol*> seen;
+        return findUnshared (field, field->type, seen);
+    }
+
+    std::string
+    getUnshared (const Symbol* symbol)
+    {
+        for (const Symbol* field : symbol->fields)
+        {
+            const std::string reason = getUnsharedField (field);
+            if (!reason.empty ())
+            {
+                return reason;
+            }
+        }
+        return hasRelease (symbol) ? describeRelease (symbol) : "";
+    }
+
     std::vector<const Node*>
     getLocks (const Node* block)
     {
