@@ -4,7 +4,7 @@
 syntax of [syntax.md](syntax.md), and details of each class can still change when it is written.
 
 It covers what a program gets from Levain besides the language: collections, texts, files, the network, time, logging, encryption, and
-calculations for science.
+numerical calculations.
 
 ## The idea
 
@@ -30,7 +30,7 @@ gets the name from there, and its functions as well, as long as they mean the sa
 | `<filesystem>` | `Files`, `Path`, `DirectoryStream` |
 | `<chrono>`, `<ctime>` | `Duration`, `Instant`, `ZonedDateTime`, `Stopwatch` |
 | `<random>` | `Random`, `SecureRandom` |
-| `<cmath>`, `<complex>` | `Math`, and `Complex` in `science` |
+| `<cmath>`, `<complex>` | `Math`. No complex numbers for now |
 | `<cstdlib>` | `Program`, `Process` |
 | `<thread>`, `<mutex>`, `<atomic>`, `<future>` | [threads.md](threads.md) |
 | `<regex>` | the module `regex` |
@@ -103,7 +103,8 @@ import system:Math
 | `sqlite` | | SQLite |
 | `unicode` | Upper case, sorting and encodings for all languages | ICU |
 | `regex` | Regular expressions. Small enough for `std` later | |
-| `science` | Section 9 | BLAS, LAPACK |
+| `blas` | Calculates with vectors and matrices, section 9 | BLAS |
+| `lapack` | Solves systems of equations and the like, section 9 | LAPACK, `blas` |
 
 Each is in a repository of its own, made by the same people, and a program names it in its module file as any other one:
 
@@ -133,7 +134,7 @@ crypto = { git = "https://example.com/levain-crypto", commit = "...", hash = "sh
 - Correct rounding for `Math` (section 3) is the only foreign code of others in `system`, and comes with the compiler. How large it is, and whether it runs everywhere, has to be checked first.
 - Windows follows when Levain runs there.
 
-**Licenses count.** What a program is linked with must not force its own source to be open. So FFTW, which is under the GPL, is out.
+**Licenses count.** What a program is linked with must not force its own source to be open. So a library under the GPL is out.
 
 ## 2. Collections
 
@@ -518,16 +519,15 @@ What has to differ, and why:
 
 Filling objects by themselves waits for annotations that are processed when compiling.
 
-## 9. Science
+## 9. BLAS and LAPACK
 
-The module `science`, for which this is only the outline. It gets a design of its own, with people who calculate for a living.
+**Decided: there is no module `science`, and what ships with Levain has no class for a matrix.** There is a module `blas` and a module `lapack`, as interfaces to the libraries of these names.
 
-- **Decided: what ships with Levain has no class for a matrix, but it has interfaces to BLAS and LAPACK.** Each library has its own: uBLAS of Boost has classes, and BLAS and LAPACK take an array of numbers with the sizes next to it. So there is no official
-  one that all others would have to follow. A module of somebody else can have one, on top of these interfaces.
-- **BLAS and LAPACK are wrapped as they are**, for an array in one piece with the number of rows and columns. LAPACK wants it column after column.
+- **There is no official matrix.** Each library has its own: uBLAS of Boost has classes, and BLAS and LAPACK take an array of numbers with the sizes next to it. A module of somebody else can have a class, on top of these two.
+- **Both are wrapped as they are**, for an array in one piece with the number of rows and columns. LAPACK wants it column after column.
 - **The sizes are in the contracts**: `requires a.length == rows * columns`. Where the prover can follow them, a mistake is found before the program runs. Everywhere else it is an error at that call, and not a
   wrong result.
-- PocketFFT for Fourier transforms, and files of NumPy and HDF5 to work together with Python.
+- Only `float32` and `float64` for now. Complex numbers, Fourier transforms and the files of NumPy and HDF5 are not planned.
 
 **BLAS breaks the fourth rule.** Each version of it adds in another order, often also with each number of threads, so the last digits differ. The documentation of these functions has to say so.
 
@@ -604,7 +604,7 @@ Each step is one pull request or a few. Steps 1 to 6 of [threads.md](threads.md)
 7. **The network**, with the end of a program by a signal, then HTTP, and `crypto` with TLS, which makes it HTTPS.
 8. **SQLite and compression.**
 9. **`Decimal`**, `BigInteger` and `BigDecimal`.
-10. **Science**, after its own design.
+10. **`blas` and `lapack`.**
 
 Steps 7 to 10 do not depend on each other. So their order can change with what is needed most.
 
@@ -626,5 +626,5 @@ Each has a recommendation, which is what the text above describes.
 4. **A small demonstration comes after step 5**, and the real one after the library.
 
 **Decided already:** `system` has only what the language needs, with `Math`. `HashMap` and the like, files, the network with HTTP and what is useful are in `std`, which will change without the compiler one day. Encryption, TLS and SSH are
-modules of their own. C functions have two marks, `@native` and `@unsafe`. `std` throws only exceptions, and no errors. `close ()` completes and closes, and `release ()` closes what is still open, without completing it. Files follow the design of Java. Encryption has no old methods and no way to turn off a check. HTTP is written in Levain. No matrix ships with Levain, but interfaces to BLAS and LAPACK do. What C gets has separate memory: always in tests and debug builds, and in release builds for the modules that ask for it. A `HashMap` promises no order. `Math` rounds exactly, and its speed is measured before it is built. If it is much slower, a fast version gets a name of its own. The library is as large as those of C and C++ and has the names of Java, with a hash map and a sorted map. The library comes before a demonstration, input and output, the network and encryption are part of it, wrappers are fine, science is
+modules of their own. C functions have two marks, `@native` and `@unsafe`. `std` throws only exceptions, and no errors. `close ()` completes and closes, and `release ()` closes what is still open, without completing it. Files follow the design of Java. Encryption has no old methods and no way to turn off a check. HTTP is written in Levain. No matrix ships with Levain, but there is a module `blas` and a module `lapack`. What C gets has separate memory: always in tests and debug builds, and in release builds for the modules that ask for it. A `HashMap` promises no order. `Math` rounds exactly, and its speed is measured before it is built. If it is much slower, a fast version gets a name of its own. The library is as large as those of C and C++ and has the names of Java, with a hash map and a sorted map. The library comes before a demonstration, input and output, the network and encryption are part of it, wrappers are fine, science is
 considered, `int128` and `uint128` have operators, and no class has any.
