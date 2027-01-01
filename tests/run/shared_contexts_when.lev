@@ -90,15 +90,35 @@ class Main
         }
     }
 
+    /// Each task catches its own error, since nobody knows which one would be the first.
     static void breakIt (const SharedContext<Queue> shared)
     {
-        lock (Queue queue in shared)
+        try
         {
-            queue.fail ()
+            lock (Queue queue in shared)
+            {
+                queue.fail ()
+            }
+        }
+        catch (const Error error)
+        {
+            check (error.getName () == "system:ContractError")
         }
     }
 
-    static void tryIt (const SharedContext<Queue> shared, const int64 kind)
+    static void waitUntilBroken (const SharedContext<Queue> shared)
+    {
+        try
+        {
+            Main.waitForever (shared)
+        }
+        catch (const Error error)
+        {
+            print (error.getName ())
+        }
+    }
+
+    static void failNextToIt (const SharedContext<Queue> shared, const int64 limit)
     {
         try
         {
@@ -106,14 +126,7 @@ class Main
             {
                 start Main.waitForever (shared)
                 start Main.waitForever (shared)
-                if (kind == 1)
-                {
-                    check (kind > 1)
-                }
-                else
-                {
-                    start Main.breakIt (shared)
-                }
+                check (limit > 1)
             }
         }
         catch (const Error error)
@@ -192,7 +205,12 @@ class Main
             const Task<void> task = start Main.waitForever (turns)
             task.stop ()
         }
-        Main.tryIt (turns, 1)
-        Main.tryIt (turns, 2)
+        Main.failNextToIt (turns, 1)
+        tasks
+        {
+            start Main.waitUntilBroken (turns)
+            start Main.waitUntilBroken (turns)
+            start Main.breakIt (turns)
+        }
     }
 }
