@@ -52,17 +52,16 @@ namespace levain
             check ()
             {
                 for (const char* name :
-                     {"print",         "copy",        "old",
-                      "visited",       "array",       "append",        "contains",
-                      "appendAll",     "insert",      "removeLast",    "removeAt",
-                      "removeSwap",    "removeRange", "truncate",      "clear",
-                      "resize",        "fill",        "swap",          "reverse",
-                      "reserve",       "shrinkToFit", "indexOf",       "setMaxLength",
-                      "slice",         "concat",      "memoryUsed",    "wrappingAdd",
-                      "wrappingSub",   "wrappingMul", "saturatingAdd", "saturatingSub",
-                      "saturatingMul", "multiplyAdd", "convert",       "fromNumber",
-                      "check",         "characterAt", "writeTrace",    "readName",
-                      "isStopped"})
+                     {"print",       "copy",          "old",           "visited",
+                      "array",       "append",        "contains",      "appendAll",
+                      "insert",      "removeLast",    "removeAt",      "removeSwap",
+                      "removeRange", "truncate",      "clear",         "resize",
+                      "fill",        "swap",          "reverse",       "reserve",
+                      "shrinkToFit", "indexOf",       "setMaxLength",  "slice",
+                      "concat",      "memoryUsed",    "wrappingAdd",   "wrappingSub",
+                      "wrappingMul", "saturatingAdd", "saturatingSub", "saturatingMul",
+                      "multiplyAdd", "convert",       "fromNumber",    "check",
+                      "characterAt", "writeTrace",    "readName",      "isStopped"})
                 {
                     m_builtins[name] = m_program.addSymbol (SymbolKind::Builtin, name, nullptr);
                 }
@@ -6691,10 +6690,10 @@ namespace levain
                 Node* target = statement->firstChild;
                 Node* value = statement->lastChild;
                 bool isCopied = value != nullptr && value->kind == NodeKind::Call &&
-                                  value->firstChild->kind == NodeKind::Name &&
-                                  value->firstChild->lexeme.text == "copy" &&
-                                  value->firstChild->next != nullptr &&
-                                  value->firstChild->next == value->lastChild;
+                                value->firstChild->kind == NodeKind::Name &&
+                                value->firstChild->lexeme.text == "copy" &&
+                                value->firstChild->next != nullptr &&
+                                value->firstChild->next == value->lastChild;
                 if (statement->kind != NodeKind::Assign || statement->lexeme.text != "=" ||
                     target->kind != NodeKind::Name ||
                     (value->kind != NodeKind::Name &&
@@ -6850,7 +6849,8 @@ namespace levain
                 if (isCloseable (target->type) && value->kind == NodeKind::Call)
                 {
                     std::string name (value->lastChild->lexeme.text);
-                    fail (value, "this is handed over and not copied, so write only '" + name + "'");
+                    fail (value,
+                          "this is handed over and not copied, so write only '" + name + "'");
                 }
                 if (isCloseable (target->type) && value->kind == NodeKind::Name)
                 {
@@ -9699,9 +9699,9 @@ namespace levain
                     if (m_hasTarget)
                     {
                         // to where the value goes, and not into the current context
-                        node->context = m_target == nullptr            ? 0
+                        node->context = m_target == nullptr          ? 0
                                         : m_target->maker != nullptr ? STATIC_REGION
-                                                                       : m_target->depth;
+                                                                     : m_target->depth;
                         node->isOutward = node->context != m_context;
                     }
                     if (node->isOutward && holdsReferences (type))
