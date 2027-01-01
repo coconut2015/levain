@@ -4379,19 +4379,22 @@ namespace lv
                 const bool isOver = end.has_value () && Waiter::Clock::now () >= *end;
                 Places<COUNT> places (queues);
                 bool isFinished = true;
-                for (std::size_t i = 0; i < COUNT; ++i)
                 {
-                    State& state = *queues[i]->m_state;
-                    std::lock_guard<std::mutex> lock (state.mutex);
-                    if (state.count > 0)
+                    // at once, or a message could come to an earlier one that was empty before
+                    const Locks<COUNT> locks (queues);
+                    for (std::size_t i = 0; i < COUNT; ++i)
                     {
-                        queues[i]->takeOut ();
-                        return std::int64_t (i);
-                    }
-                    if (!state.isFinished)
-                    {
-                        isFinished = false;
-                        places.add (i);
+                        const State& state = *queues[i]->m_state;
+                        if (state.count > 0)
+                        {
+                            queues[i]->takeOut ();
+                            return std::int64_t (i);
+                        }
+                        if (!state.isFinished)
+                        {
+                            isFinished = false;
+                            places.add (i);
+                        }
                     }
                 }
                 if (isOver)
@@ -4533,6 +4536,39 @@ namespace lv
         };
 
         std::unique_ptr<State> m_state;
+
+        /**
+         * The locks of several queues, some of which can be the same. All take them in the order of
+         * their addresses, so that no two threads wait for each other.
+         */
+        template <std::size_t COUNT> class Locks
+        {
+        public:
+            explicit Locks (const std::array<const Mailbox*, COUNT>& queues)
+            {
+                for (std::size_t i = 0; i < COUNT; ++i)
+                {
+                    m_states[i] = queues[i]->m_state.get ();
+                }
+                std::sort (m_states.begin (), m_states.end (), std::less<State*> ());
+                m_end = std::unique (m_states.begin (), m_states.end ());
+                std::for_each (m_states.begin (), m_end,
+                               [] (State* state) { state->mutex.lock (); });
+            }
+
+            Locks (const Locks&) = delete;
+            Locks& operator= (const Locks&) = delete;
+
+            ~Locks ()
+            {
+                std::for_each (m_states.begin (), m_end,
+                               [] (State* state) { state->mutex.unlock (); });
+            }
+
+        private:
+            std::array<State*, COUNT> m_states;
+            typename std::array<State*, COUNT>::iterator m_end;
+        };
 
         /** A place in the line of several queues, which is given back at the end. */
         template <std::size_t COUNT> class Places
