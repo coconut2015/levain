@@ -4650,7 +4650,9 @@ namespace levain
             /**
              * The first error with which some code can end while it stops: of a 'finally' or a
              * 'close ()' around a place where it waits, or of a task that it has started. Nothing
-             * that the stop passes by catches it.
+             * that the stop passes by catches it. It also looks into each 'finally', where no stop
+             * from outside can start, since a 'tasks' block in there can have one of its own. That
+             * counts some errors that cannot happen.
              */
             std::string
             findErrorInStop (const Node* node, unsigned kinds)
