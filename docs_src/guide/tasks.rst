@@ -48,7 +48,7 @@ results:
 - **It cannot loop over the** ``chars ()`` **of a lent text**, over a lent object with an :doc:`iterator <iterators>`, or call a
   ``virtual`` function of a lent object, since these can count one more name too. Give the task a copy for that.
 - **It cannot make a lent array longer, or replace a text in a lent object.** Its elements and numbers can change. For
-  all else, return something new.
+  all else, return something new, or give the task a ``Context``.
 
 Also:
 
@@ -56,6 +56,27 @@ Also:
 - It cannot return something that has to be :doc:`released <releasing>`.
 - It cannot throw if it has no name, see below.
 - The limit of an ``@context`` block around it does not count what it needs.
+
+A ``Context`` for a task
+------------------------
+
+A :doc:`Context <memory>` has memory and counters of its own. So a task can do everything with one that it was lent with ``&``, and it can return one
+that it has made:
+
+.. literalinclude:: ../../tests/docs/tasks_contexts.lev
+   :start-after: // [contexts]
+   :end-before: // [contexts end]
+   :dedent: 4
+
+Nothing is copied, however much is in it. So this is the way to build something large in several tasks. While the task has the context, nobody else can use it:
+
+- **The block around the** ``start`` **cannot be an** ``@context`` **for it**, since others would take memory there at the same time.
+- **Nobody has a** ``Link`` **of it in a variable.** Put what needs such links into a block of its own before the ``start``.
+- **No other argument can be a part of it.** Use ``copy`` for a text of it, and let the task look for its links in the context.
+
+The first and the last rule also hold for a function that starts such a task, and the compiler tells its callers.
+
+An object with a ``Context`` in a field can be lent too, if the task only makes memory in that context. It cannot be the result of a task yet.
 
 ``get ()``
 ----------

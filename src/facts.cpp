@@ -505,6 +505,8 @@ namespace levain
         public:
             Symbols counted;
             Symbols refilled;
+            Symbols outside;
+            Symbols lent;
             Symbols replaced;
 
             void
@@ -519,6 +521,7 @@ namespace levain
                         if (!invariant->facts.counted.empty ())
                         {
                             counted.insert (function->parameters[0]);
+                            outside.insert (function->parameters[0]);
                         }
                     }
                 }
@@ -546,9 +549,12 @@ namespace levain
                 }
             }
 
-            /** Something that a value refers to is counted, also if the value itself is new. */
+            /**
+             * Something that a value refers to is counted, also if the value itself is new. It can
+             * be known that this is only in a Context that the value has.
+             */
             void
-            countInside (const Node* value)
+            countInside (const Node* value, bool isOnlyInContext = false)
             {
                 if (!holdsPointers (value->type) && !holdsReferences (value->type))
                 {
@@ -556,6 +562,16 @@ namespace levain
                 }
                 Symbols more = originsOfPlace (value);
                 counted.insert (more.begin (), more.end ());
+                addOutside (value, more, isOnlyInContext);
+            }
+
+            void
+            addOutside (const Node* place, const Symbols& owners, bool isOnlyInContext)
+            {
+                if (!isOnlyInContext && !isInContext (place))
+                {
+                    outside.insert (owners.begin (), owners.end ());
+                }
             }
 
             void
@@ -637,12 +653,33 @@ namespace levain
                 }
             }
 
-            /** Whoever has a place gets the memory for it. */
+            /** Whoever has a place gets the memory for it, or a Context in it does. */
             void
-            refill (const Node* place)
+            refill (const Node* place, bool isOnlyInContext = false)
             {
                 Symbols more = ownersOf (place);
                 refilled.insert (more.begin (), more.end ());
+                addOutside (place, more, isOnlyInContext);
+            }
+
+            /** A task uses a Context that it was lent for changes, and not only numbers in it. */
+            void
+            lend (const Node* call)
+            {
+                const Facts& facts = call->symbol->facts;
+                const Node* argument = call->firstChild->next;
+                for (const Symbol* parameter : call->symbol->parameters)
+                {
+                    const Node* root = getRoot (valueOf (argument));
+                    argument = argument->next;
+                    if (root != nullptr && root->symbol->isParameter && parameter->isMutable &&
+                        holdsContext (parameter->type) &&
+                        (facts.counted.count (parameter) != 0 ||
+                         facts.refilled.count (parameter) != 0))
+                    {
+                        lent.insert (root->symbol);
+                    }
+                }
             }
 
             void
@@ -684,6 +721,9 @@ namespace levain
                         break;
                     case NodeKind::Conditional:
                         countAll (node->firstChild->next);
+                        break;
+                    case NodeKind::Start:
+                        lend (node->firstChild);
                         break;
                     case NodeKind::Call:
                     case NodeKind::Name:
@@ -745,9 +785,12 @@ namespace levain
                     countAll (first);
                 }
                 else if (isBuiltinCall (node, "copy") &&
-                         (node->isCounting || (node->array != nullptr && holdsTexts (node->type))))
+                         (node->isCounting || (node->array != nullptr && holdsTexts (node->type) &&
+                                               !isInContext (node->array))))
                 {
-                    countInside (valueOf (first)); // a text can be in the context of the array
+                    // A text can be in the context of the array. If that is a Context<T>, whoever
+                    // gives both to a task is told (requireNoPart).
+                    countInside (valueOf (first));
                 }
                 else if (isBuiltinCall (node, "memoryUsed") && first != nullptr)
                 {
@@ -800,9 +843,12 @@ namespace levain
                     const Node* value = valueOf (argument);
                     // a text is counted if the function could replace it where it comes from, and
                     // so is what becomes a 'T?' only here
+                    const bool isOnlyInContext = holdsContext (parameter->type) &&
+                                                 (isContextType (parameter->type) ||
+                                                  called->facts.outside.count (parameter) == 0);
                     if (called->facts.counted.count (parameter) != 0)
                     {
-                        countInside (value);
+                        countInside (value, isOnlyInContext);
                     }
                     if ((canChange && isPlain (parameter->type)) || value->type != parameter->type)
                     {
@@ -810,7 +856,12 @@ namespace levain
                     }
                     if (called->facts.refilled.count (parameter) != 0)
                     {
-                        refill (value);
+                        refill (value, isOnlyInContext);
+                    }
+                    if (called->facts.lent.count (parameter) != 0 && getRoot (value) != nullptr &&
+                        getRoot (value)->symbol->isParameter)
+                    {
+                        lent.insert (getRoot (value)->symbol);
                     }
                     if (called->facts.replaced.count (parameter) != 0)
                     {
@@ -1560,6 +1611,7 @@ namespace levain
         };
         addVariables ("counts texts or arrays of ", facts.counted);
         addVariables ("gets or frees memory of ", facts.refilled);
+        addVariables ("lets a task get or free memory of ", facts.lent);
         addVariables ("can replace ", facts.replaced);
         if (!facts.handedOut.empty ())
         {
@@ -1638,11 +1690,13 @@ namespace levain
                 if (function->isVirtual && holdsPointers (variable->type))
                 {
                     function->facts.counted.insert (variable);
+                    function->facts.outside.insert (variable);
                     if (variable->isMutable)
                     {
                         function->facts.refilled.insert (variable);
                         if (holdsContext (variable->type))
                         {
+                            function->facts.lent.insert (variable);
                             function->facts.replaced.insert (variable);
                         }
                     }
@@ -1664,9 +1718,13 @@ namespace levain
                 Facts& facts = function->facts;
                 isNew = isNew || finder.counted.size () != facts.counted.size () ||
                         finder.refilled.size () != facts.refilled.size () ||
+                        finder.outside.size () != facts.outside.size () ||
+                        finder.lent.size () != facts.lent.size () ||
                         finder.replaced.size () != facts.replaced.size ();
                 facts.counted = finder.counted;
                 facts.refilled = finder.refilled;
+                facts.outside = finder.outside;
+                facts.lent = finder.lent;
                 facts.replaced = finder.replaced;
             }
         }

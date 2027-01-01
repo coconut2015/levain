@@ -1,0 +1,133 @@
+import system:Context
+import system:Link
+import system:Task
+
+/// A task can have a context for changes and make memory in it, and it can return one that it has made.
+class Word
+{
+    const String text
+    const int64 count
+}
+
+class Index
+{
+    String title
+    Link<Word>[] words
+}
+
+class Library
+{
+    Context<Index> left
+    Context<Index> right
+    const String name
+
+    void fill (const int64 count)
+    {
+        tasks
+        {
+            start Main.fill (&this.left, name: this.name, count: count)
+            start Main.fill (&this.right, name: "right", count: count)
+        }
+    }
+
+    /// The two contexts are apart, so a task can have one for changes with a text of the other one.
+    void move (Context<Index> from)
+    {
+        tasks
+        {
+            start Main.move (from: &from, to: &this.right)
+        }
+        tasks
+        {
+            start Main.fill (&this.left, name: this.right.getContent ().title, count: 1)
+        }
+    }
+
+    void fillLeft (const int64 count)
+    {
+        Main.fill (&this.left, name: "more", count: count)
+    }
+}
+
+class Main
+{
+    static void fill (Context<Index> index, const String name, const int64 count)
+    {
+        for (int64 i = 0; i < count; ++i)
+        {
+            @context (index)
+            {
+                const Link<Word> word = index.add (Word (text: String.concat (name, "!"), count: i))
+                index.getMutableContent ().words.append (word)
+            }
+        }
+        index.getMutableContent ().title = copy (name)
+    }
+
+    static Context<Index> load (const String name, const int64 count)
+    {
+        Context<Index> index = Context<Index> (Index (title: "", words: []))
+        Main.fill (&index, name: name, count: count)
+        return index
+    }
+
+    static void move (Context<Index> from, Context<Index> to)
+    {
+        to.getMutableContent ().title = copy (from.getContent ().title)
+        from = Main.load (name: "", count: 0)
+    }
+
+    static void clear (Context<Index> index)
+    {
+        index = Main.load (name: "empty", count: 0)
+    }
+
+    static void show (const Context<Index> index)
+    {
+        int64 total = 0
+        for (const Link<Word> word in index.getContent ().words)
+        {
+            total += index.get (word).count + index.get (word).text.byteLength
+        }
+        print (index.getContent ().title, index.getContent ().words.length, total)
+    }
+
+    static void main ()
+    {
+        Context<Index> first = Main.load (name: "old", count: 1)
+        tasks
+        {
+            const Task<Context<Index>> one = start Main.load (name: String.concat ("o", "ne"), count: 500)
+            const Task<Context<Index>> two = start Main.load (name: "two", count: 600)
+            first = one.get ()
+            Context<Index> second = two.get ()
+            Main.show (first)
+            const Task<void> more = start Main.fill (&second, name: "second", count: 50)
+            start Main.fill (&first, name: "first", count: 50)
+            more.get ()
+            Main.show (second)
+        }
+        Main.show (first)
+        tasks
+        {
+            start Main.clear (&first)
+        }
+        Main.show (first)
+
+        const Context<Index> left = Main.load (name: "left", count: 1)
+        const Context<Index> right = Main.load (name: "right", count: 1)
+        Library library = Library (left: left, right: right, name: String.concat ("lib", "rary"))
+        library.fill (300)
+        tasks
+        {
+            start library.fillLeft (100)
+        }
+        Main.show (library.left)
+        Main.show (library.right)
+        library.move (&first)
+        Main.show (first)
+        Main.show (library.left)
+        Main.show (library.right)
+        print (library.name)
+    }
+}

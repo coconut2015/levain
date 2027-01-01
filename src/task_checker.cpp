@@ -53,6 +53,7 @@ namespace levain
                     m_variables.push_back (node->symbol); // a new array stays until the loop ends
                 }
                 checkReplaced (node);
+                checkLent (node);
                 checkHandedOver (node);
                 requireNamedContext (node);
                 if (!m_contexts.empty ())
@@ -190,6 +191,116 @@ namespace levain
                 }
             }
 
+            /** In a block that takes memory in a context, no function can let a task do that too.
+             */
+            void
+            checkLent (const Node* node)
+            {
+                const Symbol* function = node->kind == NodeKind::Call ? getCalled (node) : nullptr;
+                if (function == nullptr || function->facts.lent.empty ())
+                {
+                    return;
+                }
+                const Node* child = node->firstChild->next;
+                for (const Symbol* parameter : function->parameters)
+                {
+                    const Node* value = valueOf (child);
+                    child = child->next;
+                    // checkReplaced () reports what can be replaced
+                    if (function->facts.lent.count (parameter) == 0 ||
+                        function->facts.replaced.count (parameter) != 0 ||
+                        getRoot (value) == nullptr)
+                    {
+                        continue;
+                    }
+                    requireNoPart (node, value, "a task of '" + function->name + "'");
+                    if (isUsedByBlock (value))
+                    {
+                        report (value, "'" + function->name + "' can let a task use '" +
+                                           describePlace (value) +
+                                           "', in which this block makes its memory; call it "
+                                           "outside of the block");
+                    }
+                }
+            }
+
+            /** Whether an '@context (shop)' around this is for a context at this place. */
+            bool
+            isUsedByBlock (const Node* place) const
+            {
+                return std::any_of (m_contexts.begin (), m_contexts.end (),
+                                    [&] (const Node* context)
+                                    { return arePartsOfEachOther (place, context); });
+            }
+
+            /**
+             * A task can use the memory of a context that it was lent, if nobody else does until
+             * its end. The reference checker keeps others away from the context itself. But a link
+             * has its counter there, and a block makes its memory there.
+             */
+            void
+            checkContext (const Node* call, const Symbol* parameter, const Node* value)
+            {
+                const std::string place = "'" + describePlace (value) + "'";
+                if (isUsedByBlock (value))
+                {
+                    report (value, "this block makes its memory in " + place +
+                                       ", so no task can do that at the same time; start the task "
+                                       "outside of the block");
+                    return;
+                }
+                // checkReplaced () reports the other arguments of what can replace it
+                if (requireNoLinks (value, "this lends") &&
+                    call->symbol->facts.replaced.count (parameter) == 0)
+                {
+                    requireNoPart (call, value, "the task of '" + call->symbol->name + "'");
+                }
+            }
+
+            /**
+             * The counters of texts and links are in their context. So whoever lets a task use that
+             * one cannot have a part of it meanwhile, and would not know if it is given one.
+             */
+            void
+            requireNoPart (const Node* call, const Node* lent, const std::string& who)
+            {
+                for (const Node* child = call->firstChild->next; child != nullptr;
+                     child = child->next)
+                {
+                    const Node* value = valueOf (child);
+                    if (value != lent && holdsPointers (value->type) &&
+                        (uses (value, lent) || hasLinkOf (value, lent)))
+                    {
+                        report (value, who + " changes '" + describePlace (lent) +
+                                           "' and its counters, and this could be a part of it" +
+                                           (holdsLinks (value->type) ? "" : "; use 'copy'"));
+                    }
+                }
+            }
+
+            /** Whether a variable in an expression can have a link of a context at a place. */
+            static bool
+            hasLinkOf (const Node* node, const Node* place)
+            {
+                if (node->kind == NodeKind::Name && node->symbol != nullptr &&
+                    node->symbol->kind == SymbolKind::Variable && holdsLinks (node->type) &&
+                    std::any_of (
+                        node->symbol->comesFrom.begin (), node->symbol->comesFrom.end (),
+                        [&] (const Symbol* source)
+                        { return isContextType (source->type) && isContextAt (source, place); }))
+                {
+                    return true;
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    if (hasLinkOf (child, place))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
             void
             checkReplaced (const Node* call, const Node* replaced)
             {
@@ -197,7 +308,6 @@ namespace levain
                 {
                     return; // it is new
                 }
-                const Symbol* symbol = getRoot (replaced)->symbol;
                 const std::string what = "'" + call->symbol->name + "' can replace " +
                                          (isContextType (replaced->type) ? "" : "a context in ") +
                                          "'" + describePlace (replaced) + "', ";
@@ -217,7 +327,7 @@ namespace levain
                      child = child->next)
                 {
                     const Node* value = valueOf (child);
-                    if (value != replaced && holdsPointers (value->type) && uses (value, symbol))
+                    if (value != replaced && holdsPointers (value->type) && uses (value, replaced))
                     {
                         report (value, what + "and this could be a part of it; use 'copy'");
                     }
@@ -225,14 +335,15 @@ namespace levain
             }
 
             /**
-             * Whether a value can have a part of a variable, also through another name for a part of
-             * it. A copy has none.
+             * Whether a value can have a part of a context, or of an object with one, also through
+             * another name for a part of it. A copy has none, but for links, which it only counts.
              */
             static bool
-            uses (const Node* node, const Symbol* variable)
+            uses (const Node* node, const Node* context)
             {
                 if (node->kind == NodeKind::Call && node->symbol->kind == SymbolKind::Builtin &&
-                    (node->symbol->name == "copy" || node->symbol->name == "concat"))
+                    (node->symbol->name == "copy" || node->symbol->name == "concat") &&
+                    !holdsLinks (node->type))
                 {
                     return false;
                 }
@@ -240,15 +351,21 @@ namespace levain
                 {
                     return false;
                 }
-                if (node->kind == NodeKind::Name && node->symbol != nullptr &&
-                    (node->symbol == variable ||
-                     (node->symbol->source != nullptr && uses (node->symbol->source, variable))))
+                const Node* root = getRoot (node);
+                const Symbol* symbol = root == nullptr ? nullptr : root->symbol;
+                if (symbol != nullptr && symbol == getRoot (context)->symbol)
+                {
+                    // another context of the same object is apart from it
+                    return arePartsOfEachOther (node, context);
+                }
+                if (symbol != nullptr && symbol->source != nullptr &&
+                    uses (symbol->source, context))
                 {
                     return true;
                 }
                 for (const Node* child = node->firstChild; child != nullptr; child = child->next)
                 {
-                    if (uses (child, variable))
+                    if (uses (child, context))
                     {
                         return true;
                     }
@@ -322,7 +439,7 @@ namespace levain
                 const Node* child = call->firstChild->next;
                 for (const Symbol* parameter : function->parameters)
                 {
-                    checkArgument (function, parameter, valueOf (child));
+                    checkArgument (call, parameter, valueOf (child));
                     child = child->next;
                 }
             }
@@ -334,12 +451,20 @@ namespace levain
             }
 
             void
-            checkArgument (const Symbol* function, const Symbol* parameter, const Node* value)
+            checkArgument (const Node* call, const Symbol* parameter, const Node* value)
             {
+                const Symbol* function = call->symbol;
                 bool isCounted = function->facts.counted.count (parameter) != 0;
                 bool isRefilled = function->facts.refilled.count (parameter) != 0;
                 if ((!isCounted && !isRefilled) || belongsToTask (value))
                 {
+                    return;
+                }
+                if (parameter->isMutable && holdsContext (parameter->type) &&
+                    (isContextType (parameter->type) ||
+                     function->facts.outside.count (parameter) == 0))
+                {
+                    checkContext (call, parameter, value);
                     return;
                 }
                 const std::string name = parameter->name == "this" ? "its object"

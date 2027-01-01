@@ -1,6 +1,5 @@
 context_moved.lev:15:39: error: a 'Context' has one name and is not copied; a function can get it as an argument, and 'return' and '=' can hand it over
 context_moved.lev:21:39: error: a 'Context' has one name and is not copied; a function can get it as an argument, and 'return' and '=' can hand it over
-context_moved.lev:33:49: error: a 'Context' in an array, a '?', a task or another 'Context', and a reference to one is not supported yet
 context_moved.lev:39:15: error: a 'Context' in an array, a '?', a task or another 'Context', and a reference to one is not supported yet
 context_moved.lev:40:15: error: a 'Context' in an array, a '?', a task or another 'Context', and a reference to one is not supported yet
 context_moved.lev:45:39: error: a 'Context' for int64 is not supported yet

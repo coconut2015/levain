@@ -198,7 +198,7 @@ current one for a block:
 - It is also the cheap way for larger results, which are made where they stay.
 
 ``Context<Shop> (Shop (...), limit: 64MB)`` sets a limit. Going over it is an error, as for ``@context``, and does not count for the contexts around it.
-``shop.getUsed ()`` tells how many bytes it has taken. Another task cannot ask for that, since it would change at the same time.
+``shop.getUsed ()`` tells how many bytes it has taken. A :doc:`task <tasks>` that can only read ``shop`` cannot ask for that. One task can have it for changes.
 
 The content is an object of a class that is not ``Releasable`` and has no ``virtual`` functions.
 

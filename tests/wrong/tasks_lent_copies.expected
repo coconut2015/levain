@@ -1,0 +1,2 @@
+tasks_lent_copies.lev:40:27: error: this is a link of 'shop' and only leads to objects there, so it cannot be in another context
+tasks_lent_copies.lev:43:37: error: this is a link of 'shop' and only leads to objects there, so it cannot be in another context

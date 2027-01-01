@@ -1,0 +1,46 @@
+import system:Context
+import system:Link
+
+/// A copy of a link still counts in its context. So nobody can give one away next to a context that a task changes.
+class Node
+{
+    const int64 points
+}
+
+class Shop
+{
+    Link<Node>[] nodes
+}
+
+class Main
+{
+    static void add (Context<Shop> shop)
+    {
+        @context (shop)
+        {
+            const Link<Node> node = shop.add (Node (1))
+            shop.getMutableContent ().nodes.append (node)
+        }
+    }
+
+    static void lend (Context<Shop> shop, const Link<Node> link)
+    {
+        tasks
+        {
+            start Main.add (&shop)
+            const Link<Node>[] links = [link, link]
+            print (links.length)
+        }
+    }
+
+    static void main ()
+    {
+        Context<Shop> shop = Context<Shop> (Shop ([]))
+        Main.add (&shop)
+        Main.lend (&shop, copy (shop.getContent ().nodes[0]))
+        tasks
+        {
+            start Main.lend (&shop, copy (shop.getContent ().nodes[0]))
+        }
+    }
+}

@@ -174,7 +174,7 @@ A variable outside of the context can have a link, as `ada` above, and so can an
   task is using. Only `return shop` is fine, since they end right then and in the same task.
 - **No field of an object outside can have one**, and neither can another context, a message or a singleton. Who wants to find a customer again later keeps the name or the number, and looks it up.
 - It is the same in a `lock` block: no link gets out of it.
-- While a task has the context for changes, all others also leave their links to it alone.
+- While a task has the context for changes, all others also leave their links to it alone. For now, there can be no variable with one at the `start`, which is stricter.
 - **Tasks that only read, several at a time, cannot keep a link**, also not in a variable, since that counts. They can use one where it is, as in `shop.get (shop.getContent ().sorted[i])`, and go through an array of them. So several tasks at once cannot
   walk through a graph with a list of what is still to visit. A single one can, if the context is lent for changes.
 
@@ -242,7 +242,7 @@ If one lock is too slow for many tasks, the data is divided: several `SharedCont
 
 | | How |
 |---|---|
-| A task changes it, and others do not use it | It is lent with `&`, as any object is. The whole context can be lent for changes, and the task can make memory in it. A part of it cannot |
+| A task changes it, and others do not use it | It is lent with `&`, as any object is. The whole context can be lent for changes, and the task can make memory in it. A part of it cannot. **Built**, and so is returning one from a task |
 | Several tasks only read it | It is lent as `const`. What a task keeps of it needs `copy`, as today |
 | It goes from one task to the next | Through a `MessageQueue<Context<Shop>>` |
 | Several tasks change it | It goes into a `SharedContext` |
@@ -303,7 +303,7 @@ context.
    - **Done: links in variables and arrays** outside of such a block (section 4). A function cannot return an array of them.
    - **Done: a link as a result for what is in a field**, as in `this.shop`. The caller knows of which context it is.
    - **Done: two objects at a time**, and loops over links that change what they lead to (section 4).
-4. **`SharedContext` and messages** with a `Context` in them, in steps 2 and 3 of [threads.md](threads.md).
+4. **`SharedContext` and messages** with a `Context` in them, in steps 2 and 3 of [threads.md](threads.md). **Done before that:** a task can have a `Context` for changes, and return one.
 5. **What the prover knows** about links.
 
 A content with maps of lists also needs arrays in arrays that change in place. The steps work without that.
