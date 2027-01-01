@@ -58,7 +58,7 @@ Rules for all of it:
 
 | Module | What is in it | Changes with |
 |---|---|---|
-| **`system`** | What the compiler knows or what belongs to the basic types: arrays, `String`, `Iterator`, `Exception` and `Error`, `Releasable`, `Transaction`, `Task`, `Context`, `SharedContext`, `MessageQueue`, `Duration`, `Math` | the language |
+| **`system`** | What the compiler knows or what belongs to the basic types: arrays, `String`, `Iterator`, `Comparable`, `Hashable` and `Hasher`, `Exception` and `Error`, `Releasable`, `Transaction`, `Task`, `Context`, `SharedContext`, `MessageQueue`, `Duration`, `Math` | the language |
 | **`std`** | `HashMap` and the like, files, the network, and other useful classes | its own pace, as the goal |
 | **Modules of their own** | `ssl`, `zlib` and others | their own pace |
 
@@ -66,12 +66,12 @@ Rules for all of it:
 
 | Directory | Classes |
 |---|---|
-| `std:collections/...` | `HashMap`, `HashSet`, `TreeMap`, `TreeSet`, `ArrayDeque`, `PriorityQueue`, `Hashable` |
+| `std:collections/...` | `HashMap`, `HashSet`, `TreeMap`, `TreeSet`, `ArrayDeque`, `PriorityQueue` |
 | `std:text/...` | `StringBuilder`, `Format` |
 | `std:numbers/...` | `Decimal`, `BigInteger`, `BigDecimal` |
-| `std:io/...` | `InputStream`, `OutputStream`, `BufferedReader`, `BufferedWriter` |
+| `std:io/...` | `InputStream`, `OutputStream`, `BufferedReader`, `BufferedWriter`, `Console` |
 | `std:files/...` | `Path`, `Files`, `FileChannel`, `DirectoryStream` |
-| `std:network/...` | `Socket`, `ServerSocket`, `HttpClient`, `HttpServer` |
+| `std:network/...` | `Socket`, `ServerSocket`, `DatagramSocket`, `InetAddress`, `Connector`, `PlainConnector`, `HttpClient`, `HttpServer` |
 | `std:time/...` | `Instant`, `ZonedDateTime`, `Clock`, `Stopwatch` |
 | `std:utils/...` | `Random`, `SecureRandom`, `Program`, `Process` |
 | `std:log/...` | `Log` |
@@ -104,7 +104,9 @@ import system:Math
 | `zstd` | Newer compression, which is faster and smaller | zstd |
 | `sqlite` | | SQLite |
 | `unicode` | Upper case, sorting and encodings for all languages | ICU |
-| `regex` | Regular expressions, written in Levain. Small enough for `std` later | |
+| `regex` | Regular expressions, written in Levain | |
+| `csv` | Tables as text, with other separators too. Written in Levain | |
+| `xml` | Documents piece by piece, or as a tree, as for JSON. Written in Levain | |
 | `blas` | Calculates with vectors and matrices, section 9 | BLAS |
 | `lapack` | Solves systems of equations and the like, section 9 | LAPACK, `blas` |
 
@@ -117,7 +119,9 @@ unsafe = ["crypto"]
 crypto = { git = "https://example.com/levain-crypto", commit = "...", hash = "sha256:..." }
 ```
 
-- **Decided: each of them is thin and wraps one library**, since not every program needs it. OpenSSL has two libraries, and so there are two modules: who only hashes a file needs no `ssl`.
+- **Decided: each of them that wraps a library is thin, and wraps only one**, since not every program needs it. OpenSSL has two libraries, and so there are two modules: who only hashes a file needs no `ssl`.
+- **Decided: `regex`, `csv` and `xml` need no foreign library, and are modules of their own all the same**, so that they change on their own.
+- **`xml` never opens a file or an address that a document names, and expands no entities that a document defines.** The best-known attacks use these two. It is tested against Expat. Schemas and XSLT are left out.
 - So a program that only sorts numbers does not need OpenSSL to be installed.
 - A hole in OpenSSL can be closed without a new version of the compiler or of `std`.
 - The `unsafe` line shows a reviewer at once which foreign code a program relies on.
@@ -130,10 +134,13 @@ crypto = { git = "https://example.com/levain-crypto", commit = "...", hash = "sh
 | BLAS, LAPACK | OpenBLAS from the system | Accelerate, which is a part of macOS |
 | zlib | the system | the system |
 | zstd | the system | Homebrew |
+| ICU | the system | Homebrew, since macOS hides its own |
 | SQLite | built in, as its authors recommend | the same |
 
 - **This is an exception to "exact versions only"** of [modules.md](modules.md), and on purpose: a hole in OpenSSL is closed by an update of the system, or of Homebrew. Each module says which version it needs at least,
-  and checks that when the program starts.
+  and checks that when it is used for the first time.
+- **SQLite is the exception from that**: it comes with its module, in an exact version, so a hole in it needs a new version of the module.
+- ICU has its version in the names of its functions. So a program with `unicode` has to be built again for another ICU.
 - Correct rounding for `Math` (section 3) is the only foreign code of others in `system`, and comes with the compiler. How large it is, and whether it runs everywhere, has to be checked first.
 - Windows follows when Levain runs there.
 
@@ -177,13 +184,13 @@ class Words
 - **Nobody can slow down a server with chosen keys.** The hash function has a random start for each program, which even equal numbers from a class cannot get around, see below. Since the order does not depend on
   the hash, a program still does the same each time.
 - `TreeMap` is a B-tree in arrays, so it needs no class that contains itself. **Its keys have the order**, with the interface `Comparable`. A lambda for it, as `sort` has one, would have to
-  be kept in the map, which is not possible. Who needs another order uses a small class as the key. `String` is in the order of its bytes. `PriorityQueue` does the same.
+  be kept in the map, which is not possible. Who needs another order uses a small class as the key. `String` is in the order of its bytes. `PriorityQueue` does the same. `put` gives nothing back, and not the old value as in Java, since a result cannot be ignored.
 - **A map cannot change while somebody goes through it.** The reference checker finds that when compiling, where Java throws an exception.
 
 **A key of a `HashMap` needs an interface.** Numbers, `bool`, `char`, enums and `String` have it built in. A class says so:
 
 ```
-import std:collections/Hasher
+import system:Hasher
 
 template <T>
 public interface Hashable
@@ -219,10 +226,10 @@ when programs need it.
 | `text.toUpperAscii ()`, `toLowerAscii ()` | Only `a` to `z`. Other letters depend on the language, and stay as they are |
 | `int64.parse (text)`, `float64.parse (text)` | Throws `NumberFormatException` |
 | `int64.tryParse (text)` | `null` if it is no number |
-| `Format.fixed (x, digits: 2)`, `Format.hex (n)`, `Format.padLeft (text, width: 8)` | One function for each form, and no text with signs such as `%5.2f`, which a compiler would have to understand |
+| `Format.fixed (x, digits: 2)`, `Format.hex (n)`, `Format.padLeft (text, width: 8)` | One function for each form, for `float64` and `int64`. Other numbers are converted by the caller. No text with signs such as `%5.2f`, which a compiler would have to understand |
 
 - **A cut in the middle of a character is an error** in `substring`, so a `String` is always valid UTF-8.
-- **Bytes become a text only by a check**: `String.fromBytes (bytes)` throws `CharacterCodingException`.
+- **Bytes become a text only by a check**: `String.fromBytes (bytes)` throws `CharacterCodingException`. It is no `IOException` as in Java, since a text in memory has nothing to do with files.
 - `float64` is written with as few digits as give the same number again, and read exactly. Both are known algorithms, and give the same on every computer.
 - Upper case for all languages, sorting for people, and other encodings need large tables. They come later, in a module `unicode` around ICU.
 - Regular expressions come in the module `regex`, which is the first demonstration of Levain.
@@ -231,9 +238,9 @@ when programs need it.
 
 - `int128` and `uint128` are types of the compiler with operators, like `int64`.
 - `Decimal`, then `BigInteger` and `BigDecimal`, are classes with functions, as [syntax.md](syntax.md) describes. They have no operators.
-- **`Math` is in `system`**, and has `sqrt`, `sin`, `exp`, `log` and the like.** The functions of the operating system differ in the last digit from one computer to the next, which
+- **`Math` is in `system`**, and has `sqrt`, `sin`, `exp`, `log` and the like for `float64`. Those for `float32` have names of their own, such as `sqrt32`, since no two functions have one name. The functions of the operating system differ in the last digit from one computer to the next, which
   would break the rule that floating point gives the same result everywhere. So they come from a library that rounds exactly, such as CORE-MATH, which is built in. Its
-  license allows that.
+  license allows that. The speed is measured first. If it is much slower, a fast version gets a name of its own.
 
 ## 4. Input, output and files
 
@@ -265,6 +272,7 @@ public interface OutputStream : Releasable
     /// Writes what is still kept, and closes it. It is closed after an exception too.
     void close ()
         ensures this.isReleased ()
+        ensures (throws IOException) this.isReleased ()
         throws only IOException
         changes only this
 }
@@ -313,7 +321,7 @@ static const int64 countLines (const Path path)
 
   `release ()` cannot throw, since it also runs when there is an exception already. But writing the rest can fail, for example if the disk is full, and then somebody has to hear of it. Not calling `close ()` after an exception is right, since nobody
   wants the half file then. **If it is forgotten, the last bytes are missing.** So the compiler should report a writer that gets to the normal end of its block without it. How is open.
-- **Each function takes a `Path`**, and a program writes `Path ("data.txt")`. Nothing is converted by itself, and there are no two functions with one name. A name from `Files.list` that is not valid UTF-8 can be opened as any other, and `getText ()` throws `CharacterCodingException` for it.
+- **Each function takes a `Path`**, and a program writes `Path ("data.txt")`, which is `Path.of` in Java. Nothing is converted by itself, and there are no two functions with one name. A name from `Files.list` that is not valid UTF-8 can be opened as any other, and `getText ()` throws `CharacterCodingException` for it. In Java that is `toString ()`, which cannot throw.
 - **`Files.replaceString (path, text)`, which Java does not have, gives the old file or the new one, and never half of it**, also if the computer loses power. It writes a new file with a random name in the same directory, gives it
   the rights of the old one, waits until it is on the disk (`fsync`, and `F_FULLFSYNC` on macOS), renames it, and waits for the directory. If anything fails or stops it, the new file is deleted. For a link, the file behind it is replaced. This is
   the form that a program should use for its own data.
@@ -335,11 +343,13 @@ static const int64 countLines (const Path path)
 
 ```
 static const String ask (const String host, const String question)
-    throws only SocketException, CharacterCodingException
+    throws only IOException, CharacterCodingException
 {
     Socket socket = Socket.connect (host: host, port: 80)
     socket.writeText (question)
-    return socket.readText (max: 65536)
+    const String answer = socket.readText (max: 65536)
+    socket.close ()
+    return answer
 }
 ```
 
@@ -347,7 +357,8 @@ static const String ask (const String host, const String question)
 tasks within Duration.seconds (5)
 {
     const Task<String> task = start Main.ask (host: host, question: request)
-    answer = copy (task.get ())
+    const String text = task.get ()
+    answer = copy (text)
 }
 ```
 
@@ -356,7 +367,7 @@ tasks within Duration.seconds (5)
 - `release ()` of a connection never waits. `close ()` sends the rest, waits until all is sent, and closes it. `shutdownOutput ()` only says that nothing more comes, so the answer can still be read.
 - At first, a task that waits needs a thread. Step 7 of [threads.md](threads.md) changes that, and programs stay the same.
 - How a connection that a loop has accepted goes to a new task is open there. Until that is decided, a `MessageQueue` takes it to a worker.
-- **`SocketException` is an `IOException`**, with `ConnectException` and `UnknownHostException` below it.
+- **`SocketException` is an `IOException`**, with `ConnectException` below it. `UnknownHostException` is an `IOException` of its own, as in Java.
 
 **HTTP is in `std:network`, and HTTPS is the same code with another connection.** HTTPS is HTTP through TLS, and TLS needs OpenSSL, which `std` must not need. So the client only knows an interface:
 
@@ -367,9 +378,11 @@ tasks within Duration.seconds (5)
 | `TlsConnector` | the module `ssl` | A `TlsConnection`, for `https://` |
 
 ```
-HttpClient client = HttpClient (connector: TlsConnector ())
+TlsConnector connector = TlsConnector ()
+HttpClient client = HttpClient (connector: connector)
 ```
 
+- **A `Connector` is `Releasable`**, since a `TlsConnector` keeps something of OpenSSL. So it gets a name first, and is then handed over to the client, which releases it.
 - **The caller always says which one.** There is no default, so nobody sends a password without encryption by accident, and a reviewer sees `PlainConnector` at once. It is right behind a proxy, on the same computer, and in tests.
 - **The address has to fit.** A client with a `PlainConnector` refuses `https://`, and one with a `TlsConnector` refuses `http://`, both with an exception before anything is sent.
 - A server gets its connections in the same way, from a `ServerSocket` or from a `TlsServerSocket` of `ssl`.
@@ -426,7 +439,7 @@ So the methods below are those that 3.0 has. Newer ones can follow, since all re
 - **`Program`** has the arguments, variables of the environment, and the exit code. `Process` starts other programs:
   - The arguments are an array, and never a line for a shell. The program is a path, or a name that is looked up in `PATH` if the caller asks for it.
   - It gets the variables of the environment only as far as the caller says, and none of our open files. So all files and connections of the library are opened in a way that no other program inherits.
-  - `release ()` ends it, and does not wait long. `waitForEnd ()` comes before that.
+  - `release ()` kills it if it still runs, and does not wait. `waitForEnd ()` comes before that.
 - **A program that is asked to end** with SIGINT or SIGTERM stops the tasks of `main`, as `stop ()` does. So files are closed, and each `finally` runs. This belongs into [threads.md](threads.md).
 - Arguments, variables and file names can be any bytes. They throw `CharacterCodingException` if somebody wants a text and they are none.
 
@@ -434,18 +447,18 @@ So the methods below are those that 3.0 has. Newer ones can follow, since all re
 
 **`Log`** is described in [exceptions.md](exceptions.md): levels, places to write to, and log4j as the model. New here:
 
-- A message is a text that the caller builds. A lambda that is only run if the level is on saves that: `LOG.debug (() => describe (order))`.
+- A message is a text that the caller builds. A lambda that is only run if the level is on saves that: `LOG.debugLazy (() => Main.describe (order))`. It has a name of its own, since no two functions have one name.
 - Each line has the time, the level, the class and the task.
 - **Decided: by default, a line is written at once, by the one who logs, as `print` does.** So the last lines before a crash are there, and they are the ones that matter. It follows the rules of `print`: it is no place where a task stops, and it can
   stand in a `lock` block. This answers what [exceptions.md](exceptions.md) has left open. A slow disk makes the program slower.
 - **Several tasks can log at once, without a lock.** The level of a logger is an `Atomic`, so it can change while the program runs. A line goes to the file in one piece, which is opened for adding at the end, so lines never mix. Other settings are
   only read when the program starts.
-- A destination that a program writes itself has `never waits` in its interface. So it cannot use a file or the network directly, and hands lines to a task of the program.
+- A destination that a program writes itself has `never waits` in its interface. So it cannot use a file or the network directly, and hands lines to a task of the program. `Log` itself writes through an `@unsafe` function that promises `never waits`, as `print` does.
 - **Decided: writing in the background is a setting**, for all loggers or only some, as in log4j. A program that logs a lot turns it on, and no code that logs changes.
-  - A task writes the lines, which come to it through a `MessageQueue`. At a normal end of the program, all that is in the queue is written first. After a crash, those lines are lost.
+  - A thread of the runtime writes the lines, as another one looks up names (section 5). It is no task, since a task belongs to a `tasks` block, and then the program would have to start it. Finished lines go to it in a queue of a fixed size, outside of all contexts. At a normal end of the program, all that is in the queue is written first. After a crash, those lines are lost.
   - **`warn` and `error` are still written at once.** So such a line can come before older ones that are in the queue, and its time tells.
   - **If the queue is full, `info` and below are dropped**, and a line says how many. Log4j waits by default, but whoever logs can be in a `lock` block, where nothing waits.
-  - It needs the `MessageQueue` with a `trySend`. So the first version of `Log` only writes at once.
+  - The first version of `Log` only writes at once.
 - Logs are for a file or the error output. Sending them over the network is the job of another program.
 
 **JSON** is in `std:json`. Its API is that of [cookjson-cpp](https://github.com/coconut2015/cookjson-cpp), with the same names, and there are the same two ways.
@@ -454,9 +467,13 @@ The **tree** has all of a document in memory:
 
 ```
 const JsonValue root = JsonValue.parse (text)
-const JsonValue item = root.get ("items").at (0)
-const int64 id = item.get ("id").getInt64 ()
+const JsonValue items = root.get ("items")
+const JsonValue item = items.at (0)
+const JsonValue number = item.get ("id")
+const int64 id = number.getInt64 ()
 ```
+
+Each step can throw, so each has a name. `findPointer ("/items/0/id")` does all of them at once.
 
 The **pull parser** gives one event after the other, and keeps nothing:
 
@@ -488,8 +505,10 @@ static const String readName (JsonReader reader)
 
 ```
 writer.startObject ()
-writer.write (key: "name", value: "lamp")
-writer.write (key: "price", value: 12.5)
+writer.writeKey ("name")
+writer.writeString ("lamp")
+writer.writeKey ("price")
+writer.writeFloat64 (12.5)
 writer.endObject ()
 writer.close ()
 ```
@@ -497,18 +516,19 @@ writer.close ()
 What stays the same:
 
 - **The classes** `JsonValue`, `JsonArray`, `JsonObject`, `JsonReader`, `JsonWriter` and `Event`, with the same events.
-- **Reading**: `hasNext`, `next`, `getEvent`, `getString`, `getDouble`, `isIntegralNumber`, `skipValue`, `skipObject`, `skipArray`, `getDepth`, `getLocation`, and `close`, which checks that nothing follows. `JsonValue.read (reader)` reads a part into memory.
-- **Trees**: `getType`, `isNull` and the like, `getArray`, `getObject`, and `set`, `add` and `remove` of an object. An object keeps its order. `findPointer`, `setPointer` and `removePointer` are for paths such as `/items/0/id`.
-- **Writing**: `write`, `startObject`, `startArray`, `writeKey`, `writeRaw`, `toJson`, and the options for indents and digits.
+- **Reading**: `hasNext`, `next`, `getEvent`, `getString`, `getDouble`, `isIntegralNumber`, `skipValue`, `skipObject`, `skipArray`, `getDepth` and `getLocation`. `JsonValue.read (reader)` reads a part into memory.
+- **Trees**: `getType`, `isNull` and the like, `getArray`, `getObject`, and `set`, `add` and `remove` of an object. They take a `JsonValue`, such as `JsonValue.fromInt64 (3)`. An object keeps its order. `findPointer`, `setPointer` and `removePointer` are for paths such as `/items/0/id`.
+- **Writing**: `startObject`, `startArray`, `writeKey`, `writeRaw`, `toJson`, and the options for indents and digits.
 - **Rules**: RFC 8259, with the same options for comments, trailing commas and `NaN`. Integers of 64 bits are exact. A tree has at most 1000 levels, unless the program says otherwise.
 
 What has to differ, and why:
 
 | cookjson-cpp | Levain | Why |
 |---|---|---|
-| `root["items"][0]` | `root.get ("items").at (0)` | No class has operators, and no two functions have one name |
+| `root["items"][0]` | `root.get ("items")`, and then `items.at (0)` | No class has operators, no two functions have one name, and a call that can throw is a whole value |
+| `finish ()` | `close ()` | It checks that nothing follows, or that all is complete, and closes. That is `close ()` everywhere in the library |
 | `getInt<int> ()` | `getInt32 ()`, `getInt64 ()` and so on | A call of a template function cannot name the type today |
-| `write (value)`, `write (key, value)` | `writeValue (value)`, `write (key, value)` | No two functions have one name. `startObject` and `startArray` for a key need a second name too |
+| `write (value)`, `write (key, value)` | `writeKey (key)`, and then `writeString (value)`, `writeInt64 (value)` and so on | No two functions have one name. `startObject` and `startArray` come after a `writeKey` too |
 | `while (reader.next () == Event::KEY_NAME)` | `next ()` gives nothing, and `getEvent ()` tells the event | A call that changes something cannot be a part of a condition, and a result cannot be ignored |
 | `find (key)` gives `nullptr` | `has (key)` and then `get (key)` | A result cannot be a part or `null` yet (section 11) |
 | `push_back`, `erase` | `add`, `remove` | The names of Java |
@@ -518,7 +538,7 @@ What has to differ, and why:
 | Allocators | none | The context of the caller does that |
 | `getError ()` with `JsonError` | `getProblem ()` with `JsonProblem` | Names that end in `Error` are for errors |
 | `JsonError::IO` | `IOException` | It comes from the file, and not from JSON |
-| `JsonError::STATE` of the writer | an error, through a `requires` | A value without its key is a mistake in the program |
+| `JsonError::STATE` | an error, through a `requires` | A value without its key, or `next ()` after the end, is a mistake in the program |
 
 - **What is in a document is never an error, but a `JsonException`**: a missing key, a text in place of a number, or a number that is too large. It comes from outside, so a program has to expect it. `getLocation ()` has the line and the column.
 - The tests of cookjson-cpp are used for it too.
@@ -575,7 +595,7 @@ stops the program at that place, and not somewhere else later. What may change i
 
 | Needed | For | State |
 |---|---|---|
-| `SharedContext`, `MessageQueue`, time limits | servers | [threads.md](threads.md), steps 2 and 3 |
+| `SharedContext`, `MessageQueue`, time limits | servers | [threads.md](threads.md), steps 2 and 3, where `SharedContext` is still called `Locked` |
 | `@unsafe`, `NativeHandle` | files, the network, and all wrappers | [unsafe.md](unsafe.md), steps 1 and 2 |
 | The limits of `@unsafe` that have no name yet: several tasks can call it at once, the same arguments give the same result, it does nothing outside of the program | without the first one, no task can read a file. The last one keeps writing out of a `transaction` | open in [unsafe.md](unsafe.md) |
 | `changes only` | the interfaces for reading and writing | decided, not built |
@@ -587,6 +607,7 @@ stops the program at that place, and not somewhere else later. What may change i
 | Results that are a part of an argument, and slices that change | a row or a block of a large array | not designed |
 | A program that is asked to end stops the tasks of `main` | servers | not designed, belongs into [threads.md](threads.md) |
 | Functions of number types that are written in Levain | `int64.parse` | not designed, small |
+| `exists` as the name of a function. It is a word for contracts today | `Files.exists` | not designed, small |
 
 A class that contains itself is not needed for the library, since trees can be in arrays. Programs still want it.
 
@@ -603,17 +624,17 @@ A class that contains itself is not needed for the library, since trees can be i
 Each step is one pull request or a few. Steps 1 to 6 of [threads.md](threads.md) come before all of them. Its step 7, tasks that cost no thread, comes together with the network.
 
 1. **What the language needs**: arrays in arrays that change in place first, then constructors, `changes only`, templates that ask for an interface, functions of number types in Levain, a part or `null` as a result, and `Releasable` in arrays. Each that is not designed gets a design of its own first.
-2. **Texts, `TreeMap`, `TreeSet` and `ArrayDeque`.** They need no C. `int128` comes here too.
+2. **Texts, `TreeMap`, `TreeSet`, `PriorityQueue` and `ArrayDeque`.** They need no C. `int128` comes here too.
 3. **`@unsafe` and `@native`**, with the limits that are open and the separate memory. `Math`, the clock and `SecureRandom` are the first users, and then `HashMap` and `HashSet`, which need a random start.
-4. **Files**, input and output, `Program`, time and random numbers.
-5. **`Log`**, and JSON.
+4. **Files**, input and output, `Console`, `Program`, `Process`, time and random numbers.
+5. **`Log`**, JSON, and the module `csv`.
 6. **Decided: a small demonstration**, which is the module `regex` and a search tool like `grep` on top of it. It shows what is missing before more is built.
    - **The algorithm is that of Ville Laurikari**: an automaton with tags, which remembers where each group begins and ends in one pass over the text. So the time only grows with the length of the text, whatever the pattern is.
    - It follows all states at once, and builds a DFA from that for speed, up to a limit. There are no backreferences, since nobody knows how to do them in that time. At first, classes of characters are only those of ASCII.
-   - **It is tested against TRE**, the C library of the same author: both get the same patterns and texts. Where they have different rules, such as which of several matches counts, the tests say so. No program needs TRE.
+   - **It is tested against TRE**, the C library of the same author: both get the same patterns and texts. Where they have different rules, such as which of several matches counts, the tests say so. Backreferences and matches that only fit roughly, which TRE also has, are left out. No program needs TRE.
    - The goal is that the search is `never errors`. TRE had holes where a pattern damages memory, so this shows what the checks are worth. The speed of both is compared too.
 7. **The network**, with the end of a program by a signal, then HTTP, and `crypto` and `ssl`, which make it HTTPS.
-8. **`sqlite`, `zlib` and `zstd`.**
+8. **`sqlite`, `zlib`, `zstd`, `ssh`, `xml` and `unicode`.**
 9. **`Decimal`**, `BigInteger` and `BigDecimal`.
 10. **`blas` and `lapack`.**
 
@@ -624,7 +645,7 @@ Steps 7 to 10 do not depend on each other. So their order can change with what i
 All of these were decided by the user:
 
 - **Three places:** `system` has only what the language needs, with `Math`. `std` has collections, files, the network with HTTP, logging, JSON and what is useful, and will change without the compiler one day. All else is in
-  thin modules, each for one library, such as `ssl`, `zlib`, `ssh`, `blas` and `lapack`.
+  modules of its own: thin ones, each for one library, such as `ssl`, `zlib`, `ssh`, `blas` and `lapack`, and `regex`, `csv` and `xml`, which are written in Levain.
 - **Size and names:** as large as the libraries of C and C++, with the names of Java. Files follow the design of Java too. JSON has the API of cookjson-cpp.
 - `std` throws only exceptions, and no errors.
 - `close ()` completes and closes, and `release ()` closes what is still open, without completing it.
@@ -632,7 +653,7 @@ All of these were decided by the user:
 - `Math` rounds exactly. Its speed is measured before it is built, and if it is much slower, a fast version gets a name of its own.
 - `int128` and `uint128` have operators, and no class has any. No class for a matrix ships with Levain.
 - **C:** two marks, `@native` and `@unsafe`. What C gets has separate memory: always in tests and debug builds, and in release builds for the modules that ask for it.
-- **Wrapped libraries come from the system**, with its updates, and not in an exact version. OpenSSL has to be 3.0 or later.
+- **Wrapped libraries come from the system**, with its updates, and not in an exact version, but for SQLite. OpenSSL has to be 3.0 or later.
 - **Encryption** has no old methods and no way to turn off a check.
 - HTTP is written in Levain.
 - **A log line is written at once**, and in the background if a program asks for it.

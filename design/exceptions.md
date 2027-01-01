@@ -373,7 +373,7 @@ static void handle (const Request request)
   is passed on as an argument.
 - **The place of the `throw` is always known**, also without the setting, as the file and the line of an error are. It is
   known when the program is compiled, so it costs nothing.
-- **The runtime writes the trace, piece by piece**, to the error output or to the file of a log. No code in Levain ever
+- **The runtime writes the trace, piece by piece**, to the error output or to the file of a log, for which `system` has a function. Only one trace is written at a time, so those of several tasks do not mix. No code in Levain ever
   gets it as a text, nor its length, nor whether it could be written. That goes for `system` too. A format or a
   destination that a program has written gets all but the trace. Another library for logs calls `printTrace ()`. **If a
   log cannot be written, the program does not learn that from `Log`**, for any message. The promise that a program does
@@ -383,8 +383,8 @@ static void handle (const Request request)
   something cannot call them, and neither can a contract.
 - `printTrace ()` is no place where a task can stop, wherever it is called, and it can stand in a `lock` block. In both
   it is like `print`, also if nobody reads the output and it takes long. It reads no file, since it writes
-  only the build and the positions. [library.md](library.md) proposes the same for
-  all of `Log`, which then writes each line at once, and nothing to the network.
+  only the build and the positions. The same is decided for
+  all of `Log` in [library.md](library.md): by default it writes each line at once, and never to the network. Writing in the background is a setting.
 - An error or exception that nobody catches prints its trace by itself, after the message.
 - The message stays as it is. The trace is written apart from it, and tests do not compare it.
 
@@ -399,7 +399,7 @@ It comes with the standard library. Its model is log4j, which has proved itself 
 - A logger for each module and class, with a level. What has none gets it from what it is in, so `bank` counts for
   `bank:Account`.
 - Where the logs go and how a line looks are apart from the code that logs, and there can be several of them.
-- A configuration that can change while the program runs. It can ask for fewer traces, as said above.
+- A configuration. The levels can change while the program runs, and all else is read at the start. It can ask for fewer traces, as said above.
 - **What is logged is only text.** Log4j 2 also looked for commands in it, such as `${jndi:...}`, and that was its
   well-known security hole.
 

@@ -1766,7 +1766,7 @@ No other module can have one of these two names. So an import shows who made som
 ```
 import system:Iterator
 import std:collections/HashMap
-import std:files/File
+import std:files/Files
 import bank:transfer/Limits
 ```
 
