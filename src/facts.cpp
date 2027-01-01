@@ -1080,7 +1080,8 @@ namespace levain
     canWaitItself (const Node* code)
     {
         if (code->kind == NodeKind::Get || code->kind == NodeKind::Join ||
-            code->kind == NodeKind::Locked)
+            code->kind == NodeKind::Locked ||
+            (isQueueCall (code) && code->symbol->name != "memoryFinish"))
         {
             return true;
         }
@@ -1133,7 +1134,7 @@ namespace levain
         // exception has its name
         if (isCapacity || isSingleton || code->kind == NodeKind::Locked || catchesErrors (code) ||
             isBuiltinCall (code, "readName") || isBuiltinCall (code, "memoryUsed") ||
-            isBuiltinCall (code, "isStopped") || isLinkCall (code) ||
+            isBuiltinCall (code, "isStopped") || isLinkCall (code) || isQueueCall (code) ||
             (isFunctionCall (code) && code->symbol->facts.looksAround))
         {
             return true;
@@ -1574,6 +1575,13 @@ namespace levain
             else if (node->kind == NodeKind::Get || node->kind == NodeKind::Join)
             {
                 reasons.insert ("for a task");
+            }
+            else if (isQueueCall (node))
+            {
+                if (node->symbol->name != "memoryFinish")
+                {
+                    reasons.insert ("for another task that uses the queue");
+                }
             }
             else if (canWaitItself (node))
             {

@@ -14,7 +14,8 @@ one.
 - A module can use others by their path or from Git, but not as a compiled library.
 - Readers of a ``SharedContext`` wait for each other. See :doc:`../guide/tasks`.
 - ``levain query`` does not know which tests reach a place; ``levain test --covers`` does.
-- A ``Context<T>`` can be in a field of an object, but not in an array, a ``?``, another ``Context``, or a class with others above or below it. In a singleton, it has to be a ``SharedContext``.
+- A ``Context<T>`` can be in a field of an object, but not in an array, a ``?``, another ``Context``, or a class with others above or below it. In a singleton, it has to be a ``SharedContext`` or a ``MessageQueue``.
+- A ``MessageQueue`` cannot hand over a ``Context``, something ``Releasable``, an object with a ``Link``, or one of a class with ``virtual`` functions.
 - A function cannot return an array of links.
 - The prover only knows whether two links are the same, and not which context one belongs to, so each use of one is checked when the program runs.
 - Going over the limit of a context is an error like all others. It is meant to be an exception,

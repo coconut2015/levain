@@ -1,0 +1,29 @@
+import system:MessageQueue
+
+class Job
+{
+    const int64 number
+    const String name
+}
+
+class Main
+{
+    static const int64 getNext (const MessageQueue<int64> numbers)
+    {
+        for (const int64 number in numbers)
+        {
+            return number
+        }
+        return 0
+    }
+
+    static void testContract (const MessageQueue<int64> numbers)
+        requires Main.getNext (numbers) > 0
+    {
+        print (Main.getNext (numbers))
+    }
+
+    static void main ()
+    {
+    }
+}

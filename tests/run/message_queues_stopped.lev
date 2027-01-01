@@ -1,0 +1,87 @@
+import system:MessageQueue
+import system:SharedContext
+import system:Task
+
+class Job
+{
+    const int64 number
+    const String name
+    const int64[] values
+}
+
+class Total
+{
+    int64 sum
+    int64 count
+}
+
+class Main
+{
+    static void produce (const MessageQueue<Job> jobs, const int64 count)
+    {
+        for (int64 i = 0; i < count; ++i)
+        {
+            jobs.send (Job (i, String.concat ("job ", "x"), [i, i + 1]))
+        }
+    }
+
+    static void work (const MessageQueue<Job> jobs, const SharedContext<Total> total)
+    {
+        for (const Job job in jobs)
+        {
+            const int64 more = job.number + job.name.byteLength + job.values.length
+            lock (Total all in total)
+            {
+                all.sum += more
+                all.count += 1
+            }
+        }
+    }
+
+    static void sendForever (const MessageQueue<Job> jobs)
+    {
+        while (true)
+        {
+            jobs.send (Job (1, String.concat ("a", "b"), []))
+        }
+    }
+
+    static void main ()
+    {
+        const MessageQueue<Job> jobs = MessageQueue<Job> (max: 2)
+        const SharedContext<Total> total = SharedContext<Total> (Total (sum: 0, count: 0))
+        tasks
+        {
+            start Main.work (jobs, total)
+            start Main.work (jobs, total)
+            start Main.work (jobs, total)
+            tasks
+            {
+                start Main.produce (jobs, 500)
+                start Main.produce (jobs, 500)
+                start Main.produce (jobs, 500)
+            }
+            jobs.finish ()
+        }
+        lock (const Total all in total)
+        {
+            print (all.sum, all.count)
+        }
+        for (int64 round = 0; round < 30; ++round)
+        {
+            const MessageQueue<Job> others = MessageQueue<Job> (max: 1)
+            tasks
+            {
+                const Task<void> first = start Main.sendForever (others)
+                const Task<void> second = start Main.sendForever (others)
+                const Task<void> third = start Main.work (others, total)
+                const Task<void> fourth = start Main.work (others, total)
+                first.stop ()
+                third.stop ()
+                second.stop ()
+                fourth.stop ()
+            }
+        }
+        print ("stopped")
+    }
+}

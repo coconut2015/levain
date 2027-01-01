@@ -149,6 +149,9 @@ is now. This file has what they do not: the rules for changes, and where the lan
   (`holdsContext`), and each field is a context of its own (`symbolOf`). For what a function hands out, nobody knows in which one it is
   (`findInside`, `requireKnownHome`). Whatever can replace one is in `Facts::replaced`, since a text of the old one must not be used then.
 - **`SharedContext.from (shop)` is a new object that takes a `Context` as its field** (`inferShared`), as each object with one in a field. So all rules for handing one over hold, and nothing else knows it.
+- **A message is a `Context<Message<T>>`**, which `send` gets as a new one (`wrapMessage`) and moves into the queue. A loop over a queue is a `while` with a `take ()`
+  that nobody wrote (`checkQueueLoop`), and an empty message is the end, so no message can be null. What comes out can be a copy of a broken object, so `BrokenObjects` has it as a source (`isQueueCall`).
+  `send` and `take` wait in `lv::Mailbox`, and who is stopped there after it was woken wakes the next one. For transactions, contracts and conditions, a queue counts as something that is locked and changed (`Symbol::changesLocked`).
 - **`@shared` only limits a class** (`requireShared`, and `getUnshared` in `src/program.cpp` for the reason). Nothing else relies on it yet. A new type with a lock of its own has to be known there.
 - **A `Link<T>` is a counted pointer of one context** (`TypeKind::Link`), and behaves as a text nearly everywhere. But its counter is always in its context, so a `copy` of one only counts, and checks
   that it is for the same context (`copiesLinks` in the prover, `copyTo` in the runtime). Outside of the block of its context, only a variable

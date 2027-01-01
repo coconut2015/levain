@@ -1,0 +1,193 @@
+import system:Error
+import system:MessageQueue
+import system:QueueFinishedException
+import system:Task
+
+class Job
+{
+    const int64 number
+    const String name
+}
+
+class Server
+{
+    const MessageQueue<Job> jobs
+
+    void add (const int64 number) const
+    {
+        this.jobs.send (Job (number, String.concat ("job ", "of a server")))
+    }
+}
+
+@singleton
+class Queues
+{
+    const MessageQueue<String> texts
+
+    static const Queues& getInstance ()
+    {
+        return Queues (MessageQueue<String> (max: 2))
+    }
+}
+
+class Box
+{
+    int64 size
+    int64[] values
+}
+
+class Main
+{
+    // the memory of each message goes away after its round
+    static const int64 add (const Server server)
+    {
+        int64 sum = 0
+        for (const Job job in server.jobs)
+        {
+            if (job.number == 2)
+            {
+                continue
+            }
+            sum += job.number + job.name.byteLength
+        }
+        return sum
+    }
+
+    // the rest stays in the queue
+    static const String find (const MessageQueue<Job> jobs, const int64 number)
+    {
+        for (const Job job in jobs)
+        {
+            if (job.number == number)
+            {
+                return copy (job.name)
+            }
+        }
+        return "nothing"
+    }
+
+    static void testOrder ()
+    {
+        const MessageQueue<Job> jobs = MessageQueue<Job> (max: 5)
+        for (int64 i = 0; i < 5; ++i)
+        {
+            jobs.send (Job (i, String.concat ("job ", "in order")))
+        }
+        const String found = Main.find (jobs, 1)
+        print (found)
+        for (const Job job in jobs)
+        {
+            print (job.number)
+            break
+        }
+        const Job next = jobs.receive ()
+        print (next.number, next.name)
+        // what is left is freed with the queue
+    }
+
+    static void testEnd ()
+    {
+        const MessageQueue<String> texts = MessageQueue<String> (max: 2)
+        texts.send (String.concat ("the last ", "one"))
+        texts.finish ()
+        texts.finish ()
+        try
+        {
+            const String first = texts.receive ()
+            print (first)
+            const String second = texts.receive ()
+            print (second)
+        }
+        catch (const QueueFinishedException exception)
+        {
+            print (exception.getMessage ())
+        }
+        for (const String text in texts)
+        {
+            print (text)
+        }
+        try
+        {
+            texts.send (String.concat ("too ", "late"))
+        }
+        catch (const Error error)
+        {
+            print (error.getMessage ())
+        }
+    }
+
+    static const int64 getNothing (const int64 number)
+    {
+        return number - 1
+    }
+
+    static void testMax ()
+    {
+        try
+        {
+            const MessageQueue<int64> numbers = MessageQueue<int64> (max: Main.getNothing (1))
+            numbers.finish ()
+        }
+        catch (const Error error)
+        {
+            print (error.getMessage ())
+        }
+    }
+
+    // a copy has nothing in common with the original
+    static void testCopies ()
+    {
+        const MessageQueue<Box> boxes = MessageQueue<Box> (max: 3)
+        Box box = Box (3, [1, 2])
+        boxes.send (copy (box))
+        box.size = 9
+        box.values.append (3)
+        boxes.send (copy (box))
+        boxes.finish ()
+        for (const Box found in boxes)
+        {
+            Box own = copy (found)
+            own.values.append (7)
+            print (found.size, found.values.length, own.values.length)
+        }
+        const MessageQueue<int64[]> arrays = MessageQueue<int64[]> (max: 1)
+        arrays.send ([4, 5, 6])
+        const int64[] numbers = arrays.receive ()
+        print (numbers.length)
+    }
+
+    static void printTexts ()
+    {
+        for (const String text in Queues.getInstance ().texts)
+        {
+            print (text)
+        }
+    }
+
+    static void main ()
+    {
+        Main.testOrder ()
+        Main.testEnd ()
+        Main.testMax ()
+        Main.testCopies ()
+        const Server server = Server (MessageQueue<Job> (max: 1))
+        int64 sum = 0
+        tasks
+        {
+            const Task<int64> task = start Main.add (server)
+            for (int64 i = 0; i < 20; ++i)
+            {
+                server.add (i)
+            }
+            server.jobs.finish ()
+            sum = task.get ()
+        }
+        print (sum)
+        tasks
+        {
+            start Main.printTexts ()
+            Queues.getInstance ().texts.send (String.concat ("from ", "a singleton"))
+            Queues.getInstance ().texts.finish ()
+        }
+    }
+}

@@ -1,0 +1,58 @@
+import system:Context
+import system:Message
+import system:QueueFinishedException
+
+/// Hands messages from some tasks to others, each to one of them, in the order in which they were sent:
+///
+///     const MessageQueue<Job> jobs = MessageQueue<Job> (max: 100)
+///
+/// A loop receives until the queue is finished and empty:
+///
+///     for (const Job job in jobs)
+///     {
+///         job.run ()
+///     }
+///
+/// Each message has memory of its own, which goes from one task to the other. An object that is there already needs a
+/// 'copy', as in 'jobs.send (copy (job))'.
+template <T>
+public class MessageQueue
+{
+    /// How many messages can wait here at most.
+    const int64 max
+
+    invariant this.max > 0
+
+    /// Waits while the queue is full. After 'finish ()' it is an error.
+    public void send (const Context<Message<T>> message) const
+        never throws
+    {
+        const bool isUnfinished = Memory.send (this, message)
+        check (isUnfinished)
+    }
+
+    /// Waits while the queue is empty, and gives the message that was sent first.
+    public T receive () const
+        throws only QueueFinishedException
+    {
+        for (const T message in this)
+        {
+            return copy (message)
+        }
+        throw QueueFinishedException ("the queue is finished and empty")
+    }
+
+    /// Says that nothing more comes. What is in the queue can still be received. Doing it again changes nothing.
+    public void finish () const
+        never throws
+    {
+        Memory.finish (this)
+    }
+
+    /// Waits as 'receive' does, and gives the message with its memory, or one without a value at the end.
+    Context<Message<T>> take () const
+        never throws
+    {
+        return Memory.receive (this, Context<Message<T>> (Message<T> (null)))
+    }
+}

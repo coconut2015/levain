@@ -1,0 +1,22 @@
+import system:MessageQueue
+
+class Job
+{
+    const int64 number
+    const String name
+}
+
+class Main
+{
+    static void main ()
+    {
+        const String name = String.concat ("a", "b")
+        const MessageQueue<String> texts = MessageQueue<String> (max: 1)
+        texts.send (name)
+        const MessageQueue<Job> jobs = MessageQueue<Job> (max: 1)
+        jobs.send (Job (1, name))
+        const Job job = Job (1, copy (name))
+        jobs.send (job)
+        jobs.send (copy (job))
+    }
+}

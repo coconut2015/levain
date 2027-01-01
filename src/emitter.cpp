@@ -924,6 +924,14 @@ namespace levain
                     copies += (copies.empty () ? "" : ", ") +
                               (field->isReference ? name : "lv::copy (context, " + name + ")");
                 }
+                if (isSharedType (symbol->type))
+                {
+                    line ("lv::Monitor monitor;");
+                }
+                if (isQueueType (symbol->type))
+                {
+                    line ("lv::Mailbox mailbox;");
+                }
                 if (!getInvariants (symbol).empty () &&
                     (symbol->base == nullptr || getInvariants (symbol->base).empty ()))
                 {
@@ -934,10 +942,6 @@ namespace levain
                 {
                     line ("lv::Origin origin = {};");
                     copies += ", origin";
-                }
-                if (isSharedType (symbol->type))
-                {
-                    line ("lv::Monitor monitor;");
                 }
                 if (holdsContext (symbol->type))
                 {
@@ -3135,6 +3139,10 @@ namespace levain
                     {
                         fields.push_back ("lv::Monitor (" + lineOf (node) + ")");
                     }
+                    if (isQueueType (symbol->type))
+                    {
+                        fields.push_back ("lv::Mailbox (" + lineOf (node) + ")");
+                    }
                     if (symbol->isOpen)
                     {
                         fields.insert (fields.begin (), {context (node->context), lineOf (node)});
@@ -3321,6 +3329,24 @@ namespace levain
                 if (name == "isStopped")
                 {
                     return "lv::isStopped ()";
+                }
+                if (name == "memorySend")
+                {
+                    // 'send' gets a new message from everybody, and nobody uses it after that
+                    const std::string queue = value (first);
+                    const Node* message = first->next;
+                    return queue + ".mailbox.send (" + lineOf (node) + ", " + queue + ".f_max, " +
+                           "std::move (const_cast<" + typeOf (message->type) + "&> (" +
+                           value (message) + ")))";
+                }
+                if (name == "memoryReceive")
+                {
+                    return value (first) + ".mailbox.receive<" + typeOf (node->type) +
+                           "> ([&] { return " + value (first->next) + "; })";
+                }
+                if (name == "memoryFinish")
+                {
+                    return value (first) + ".mailbox.finish ()";
                 }
                 if (name == "memoryClean")
                 {

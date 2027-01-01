@@ -1,0 +1,96 @@
+Job
+    can be '@shared'
+Statistics
+    cannot be '@shared', since 'done' can change
+Job.getCost
+    changes nothing
+    is known in its module to be: return this.line.byteLength
+Main.run
+    changes nothing
+    allocates memory
+    depends on more than its arguments
+    may run forever
+    can wait for a lock, in system:MessageQueue<Job>.take
+    can stop with an error: line 29, an earlier error can have left what this locks in the middle of a change
+Main.runAll
+    changes nothing
+    allocates memory
+    depends on more than its arguments
+    may run forever
+    can wait for a task, in system:MessageQueue<Job>.send
+    can stop with an error: line 29, an earlier error can have left what this locks in the middle of a change
+Main.main
+    changes nothing
+    allocates memory
+    prints
+    depends on more than its arguments
+    may run forever
+    can wait for a lock, in Main.runAll
+    can stop with an error: line 29, an earlier error can have left what this locks in the middle of a change
+system:Exception.getMessage
+    changes nothing
+    counts texts or arrays of this
+    result refers to this
+    is known in its module to be: return this.message
+system:Exception.getName
+    changes nothing
+    result refers to nothing else
+    depends on more than its arguments
+system:Exception.printTrace
+    changes nothing
+    prints
+system:MessageQueue<Job>.send
+    changes nothing
+    allocates memory
+    depends on more than its arguments
+    can wait for another task that uses the queue
+    can stop with an error: system/MessageQueue.lev:31, not proved: this 'check' holds
+system:MessageQueue<Job>.receive
+    changes nothing
+    can throw system:QueueFinishedException, after changing nothing
+    result refers to nothing else
+    allocates memory
+    depends on more than its arguments
+    may run forever
+    can wait in system:MessageQueue<Job>.take
+system:MessageQueue<Job>.finish
+    changes nothing
+    depends on more than its arguments
+system:MessageQueue<Job>.take
+    changes nothing
+    result refers to nothing else
+    allocates memory
+    depends on more than its arguments
+    can wait for another task that uses the queue
+system:MessageQueue<Job>.invariant
+    changes nothing
+system:Context<Statistics>.getContent
+    changes nothing
+    result refers to this
+    is known in its module to be: return this.content
+system:Context<Statistics>.getMutableContent
+    changes nothing
+    lets the caller change this.content
+    result refers to this
+    is known in its module to be: return &this.content
+system:Context<Statistics>.getUsed
+    changes nothing
+    gets or frees memory of this
+    depends on more than its arguments
+system:Message<Job>.getValue
+    changes nothing
+    result refers to this
+    is known in its module to be: return this.value
+system:Context<system:Message<Job>>.getContent
+    changes nothing
+    result refers to this
+    is known in its module to be: return this.content
+system:Context<system:Message<Job>>.getMutableContent
+    changes nothing
+    lets the caller change this.content
+    result refers to this
+    is known in its module to be: return &this.content
+system:Context<system:Message<Job>>.getUsed
+    changes nothing
+    gets or frees memory of this
+    depends on more than its arguments

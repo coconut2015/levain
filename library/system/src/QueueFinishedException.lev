@@ -1,0 +1,6 @@
+import system:Exception
+
+/// Nothing more comes from a 'MessageQueue': it is finished, and all messages are received.
+public class QueueFinishedException : Exception
+{
+}

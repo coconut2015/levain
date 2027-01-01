@@ -1,0 +1,18 @@
+message_queues.lev:29:15: error: a message cannot be null, so this takes String and not String?
+message_queues.lev:30:15: error: a 'MessageQueue' for Shape is not supported yet
+message_queues.lev:31:15: error: a 'MessageQueue' for Link<Job> is not supported yet
+message_queues.lev:32:15: error: a 'MessageQueue' for system:Context<Job> is not supported yet
+message_queues.lev:33:15: error: a 'MessageQueue' for system:Releasable is not supported yet
+message_queues.lev:34:15: error: a 'MessageQueue' for Request is not supported yet
+message_queues.lev:39:14: error: 'send' takes one message, without a name
+message_queues.lev:40:14: error: 'send' takes one message, without a name
+message_queues.lev:41:14: error: 'send' takes one message, without a name
+message_queues.lev:42:20: error: expected Job?, but this is String
+message_queues.lev:44:21: error: 'send' does not change this, so leave out '&'
+message_queues.lev:49:20: error: a message cannot be null; check that it is not first
+message_queues.lev:50:20: error: a message cannot be null; check that it is not first
+message_queues.lev:59:14: error: a message is not a part of the queue, so leave out '&' and write 'const'
+message_queues.lev:63:20: error: the elements are Job, and not String
+message_queues.lev:67:31: error: nobody else has this queue, so nothing can come; give it a name first
+message_queues.lev:71:24: error: there is already something named 'jobs'; choose another name
+message_queues.lev:89:40: error: 'system:MessageQueue<Job>' has a 'Context', so it has one name and is not copied; a function can get it as an argument, and 'return' and '=' can hand it over

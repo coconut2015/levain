@@ -4157,6 +4157,220 @@ namespace lv
         }
     };
 
+    /** What is in a MessageQueue<T>. It stays at its address when that moves. */
+    class Mailbox
+    {
+    public:
+        explicit Mailbox (Place line)
+            : m_state (new (std::nothrow) State ())
+        {
+            if (m_state == nullptr)
+            {
+                error<OutOfMemoryError> (line, "out of memory");
+            }
+        }
+
+        /** Waits for room, and returns false if the queue is finished. */
+        template <class Message>
+        bool
+        send (Place line, std::int64_t max, Message&& message) const
+        {
+            std::unique_ptr<Item> item (new (std::nothrow) Holder<Message> (std::move (message)));
+            if (item == nullptr)
+            {
+                error<OutOfMemoryError> (line, "out of memory");
+            }
+            std::unique_lock<std::mutex> lock (m_state->mutex);
+            stopIfAsked ();
+            while (!m_state->isFinished && m_state->count >= max)
+            {
+                wait (lock, m_state->senders);
+            }
+            if (m_state->isFinished)
+            {
+                return false; // and the item is freed
+            }
+            (m_state->first == nullptr ? m_state->first : m_state->last->next) = std::move (item);
+            m_state->last =
+                m_state->last == nullptr ? m_state->first.get () : m_state->last->next.get ();
+            ++m_state->count;
+            m_state->receivers.wakeFirst ();
+            return true;
+        }
+
+        /** Waits for a message, and returns an empty one if the queue is finished and has none. */
+        template <class Message, class Empty>
+        Message
+        receive (Empty makeEmpty) const
+        {
+            std::unique_ptr<Item> item;
+            {
+                std::unique_lock<std::mutex> lock (m_state->mutex);
+                stopIfAsked ();
+                while (!m_state->isFinished && m_state->count == 0)
+                {
+                    wait (lock, m_state->receivers);
+                }
+                if (m_state->count != 0)
+                {
+                    item = std::move (m_state->first);
+                    m_state->first = std::move (item->next);
+                    if (m_state->first == nullptr)
+                    {
+                        m_state->last = nullptr;
+                    }
+                    --m_state->count;
+                    m_state->senders.wakeFirst ();
+                }
+            }
+            return item == nullptr ? makeEmpty ()
+                                   : std::move (static_cast<Holder<Message>&> (*item).message);
+        }
+
+        void
+        finish () const
+        {
+            std::lock_guard<std::mutex> lock (m_state->mutex);
+            m_state->isFinished = true;
+            m_state->senders.wakeAll ();
+            m_state->receivers.wakeAll ();
+        }
+
+    private:
+        struct Item
+        {
+            virtual ~Item () = default;
+
+            std::unique_ptr<Item> next;
+        };
+
+        template <class Message> struct Holder : Item
+        {
+            explicit Holder (Message&& from)
+                : message (std::move (from))
+            {
+            }
+
+            Message message;
+        };
+
+        /** A thread that waits. It is in the stack of that thread. */
+        struct Waiting
+        {
+            Waiter& waiter;
+            bool isWoken = false; // only its waiter knows who can look at it
+            Waiting* next = nullptr;
+        };
+
+        /** Those that wait for the same, in the order in which they came. */
+        class Line
+        {
+        public:
+            void
+            add (Waiting& waiting)
+            {
+                Waiting** place = &m_first;
+                while (*place != nullptr)
+                {
+                    place = &(*place)->next;
+                }
+                *place = &waiting;
+            }
+
+            void
+            remove (const Waiting& waiting)
+            {
+                Waiting** place = &m_first;
+                while (*place != &waiting)
+                {
+                    place = &(*place)->next;
+                }
+                *place = waiting.next;
+            }
+
+            void
+            wakeFirst ()
+            {
+                if (m_first != nullptr)
+                {
+                    // it cannot go on before it has the lock again, so it is still there after this
+                    Waiting& waiting = *m_first;
+                    m_first = waiting.next;
+                    waiting.waiter.wake ([&] { waiting.isWoken = true; });
+                }
+            }
+
+            void
+            wakeAll ()
+            {
+                while (m_first != nullptr)
+                {
+                    wakeFirst ();
+                }
+            }
+
+        private:
+            Waiting* m_first = nullptr;
+        };
+
+        struct State
+        {
+            ~State ()
+            {
+                while (first != nullptr)
+                {
+                    first = std::move (first->next); // one by one, however many there are
+                }
+            }
+
+            std::mutex mutex;
+            std::unique_ptr<Item> first;
+            Item* last = nullptr;
+            std::int64_t count = 0;
+            bool isFinished = false;
+            Line senders;
+            Line receivers;
+        };
+
+        std::unique_ptr<State> m_state;
+
+        static void
+        stopIfAsked ()
+        {
+            Waiter& waiter = *Waiter::current ();
+            const Waiter::Target target = waiter.findTarget ();
+            if (target.isFound)
+            {
+                waiter.stop (target);
+            }
+        }
+
+        /** Gives the lock back until somebody wakes this thread. This is a place to stop. */
+        static void
+        wait (std::unique_lock<std::mutex>& lock, Line& line)
+        {
+            Waiter& waiter = *Waiter::current ();
+            Waiting waiting{waiter};
+            line.add (waiting);
+            lock.unlock ();
+            waiter.waitUntil ([&] { return waiting.isWoken || waiter.findTarget ().isFound; });
+            lock.lock ();
+            if (!waiting.isWoken)
+            {
+                line.remove (waiting);
+            }
+            const Waiter::Target target = waiter.findTarget ();
+            if (target.isFound)
+            {
+                if (waiting.isWoken)
+                {
+                    line.wakeFirst (); // somebody else can use what this one was woken for
+                }
+                waiter.stop (target);
+            }
+        }
+    };
+
     /** Whether all of the checks hold. */
     template <class Check>
     bool

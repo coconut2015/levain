@@ -434,6 +434,12 @@ namespace levain
                     function->locks = true;
                     function->changesLocked = function->changesLocked || changes;
                 }
+                if (isQueueCall (node))
+                {
+                    isNew = isNew || !function->changesLocked;
+                    function->locks = true;
+                    function->changesLocked = true;
+                }
                 if (const Symbol* called = getCalled (node))
                 {
                     isNew = addLocksOf (function, called) || isNew;
@@ -453,7 +459,8 @@ namespace levain
                 if (called != nullptr && called->locks)
                 {
                     report (node, "'" + called->name +
-                                      "' looks into a 'SharedContext', and others "
+                                      "' looks into a 'SharedContext' or a "
+                                      "'MessageQueue', and others "
                                       "can change that at any time, so no "
                                       "contract can use it");
                     return;
@@ -1207,8 +1214,9 @@ namespace levain
                                 "'" + function->name + "' can " +
                                     (function->exceptions.empty ()
                                          ? function->changesArguments () ? "change its arguments"
-                                           : function->changesSingletons ? "change a singleton"
-                                                                         : "change what it locks"
+                                           : function->changesSingletons
+                                               ? "change a singleton"
+                                               : "change what other tasks share"
                                          : "throw") +
                                     ", so give its result a name on its own line first");
                     }
@@ -1237,8 +1245,8 @@ namespace levain
             // all the room of a T[max] is there from the start
             const Node* values = getChangedArray (node);
             bool isCapped = values != nullptr && values->type->isCapped;
-            allocates = (name == "copy" && holdsPointers (node->type)) || name == "memoryAdd" ||
-                        (name == "array" && !isInside) || name == "concat" ||
+            allocates = name == "memorySend" || (name == "copy" && holdsPointers (node->type)) ||
+                        name == "memoryAdd" || (name == "array" && !isInside) || name == "concat" ||
                         name == "setMaxLength" || name == "reserve" || name == "shrinkToFit" ||
                         (!isCapped && (name == "append" || name == "appendAll" ||
                                        name == "insert" || name == "resize"));
