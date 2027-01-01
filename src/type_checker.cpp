@@ -2671,7 +2671,13 @@ namespace levain
                                             ")' needs a variable with a 'Context', and this is " +
                                             type->name);
                     }
-                    requireMutable (argument); // it takes memory there
+                    const bool isLocked = argument->kind == NodeKind::Name &&
+                                          argument->symbol->isElement &&
+                                          argument->symbol->isMutable;
+                    if (!isLocked) // the block of a 'lock' does not count as a change
+                    {
+                        requireMutable (argument); // it takes memory there
+                    }
                     return;
                 }
                 if (argument->next != nullptr || argument->kind != NodeKind::Argument ||
@@ -3943,7 +3949,8 @@ namespace levain
                     }
                     if (holdsContext (field->type) && !isContextType (symbol->type) &&
                         (symbol->isOpen || symbol->base != nullptr || !symbol->open.empty () ||
-                         symbol->isException || symbol->isError || symbol->isSingleton ||
+                         symbol->isException || symbol->isError ||
+                         (symbol->isSingleton && holdsContext (field->type, false)) ||
                          isReleasable (symbol->type)))
                     {
                         unsupported (field->node,
@@ -4248,7 +4255,11 @@ namespace levain
                 function->type = written == nullptr ? m_nothing : resolveType (type);
                 if (written != nullptr && (!holdsContext (function->type) || function->isReference))
                 {
-                    requireNoException (type, function->type);
+                    // who gets a singleton only reaches what it shares with a lock
+                    if (!function->isSingleton || holdsContext (function->type, false))
+                    {
+                        requireNoException (type, function->type);
+                    }
                 }
                 if (function->isReference && !function->isMutable && isPlain (function->type) &&
                     dependsOnTypes (written))
@@ -5079,6 +5090,8 @@ namespace levain
                         return false;
                     case NodeKind::Tasks:
                         return checkTasks (node);
+                    case NodeKind::Lock:
+                        return checkLock (node);
                     case NodeKind::Try:
                         return checkTry (node);
                     case NodeKind::Block:
@@ -5547,6 +5560,11 @@ namespace levain
                     return;
                 }
                 Node* child = node->firstChild->next;
+                if (child->kind == NodeKind::Locked)
+                {
+                    checkLocked (node);
+                    return;
+                }
                 if (child->kind == NodeKind::Start || isTaskName (node->firstChild))
                 {
                     checkTask (node);
@@ -9140,6 +9158,117 @@ namespace levain
                 return ends;
             }
 
+            ////////////////////////////////////////////////////////////////////
+            // Locks
+            ////////////////////////////////////////////////////////////////////
+
+            /**
+             * Turns a 'lock' into a block with a variable for the Context<T> that it takes, and an
+             * '@context' block for it with a name for its content. So all rules for contexts hold
+             * for it, and nothing gets out without a 'copy'. What is in there is new for each
+             * block, since others can have changed it.
+             */
+            bool
+            checkLock (Node* node)
+            {
+                Node* written = node->firstChild;
+                Node* name = written->next;
+                Node* shared = name->next;
+                Node* body = shared->next;
+                const bool isMutable = !node->isConst;
+                const std::string text (name->lexeme.text);
+                for (Node* part : {written, name, shared, body})
+                {
+                    part->next = nullptr;
+                }
+                const Type* type = infer (shared, nullptr);
+                m_known.insert (shared);
+                if (!isSharedType (type))
+                {
+                    fail (shared,
+                          "only a 'SharedContext' can be locked, and this is " + type->name);
+                }
+                if (getRoot (shared) == nullptr)
+                {
+                    fail (shared, "nobody else has this object, so there is nothing to lock; give "
+                                  "it a name first");
+                }
+                if (find (text) != nullptr)
+                {
+                    fail (name,
+                          "there is already something named '" + text + "'; choose another name");
+                }
+                const Type* context = type->symbol->fields.front ()->type;
+                const Type* content = context->symbol->fields.front ()->type;
+                const Type* declared = resolveType (written);
+                if (declared != context && declared != content)
+                {
+                    fail (written, "expected " + content->name + " or " + context->name +
+                                       ", but this is " + declared->name);
+                }
+                const bool isWhole = declared == context;
+                const std::string_view kept =
+                    isWhole ? name->lexeme.text : m_program.keepName ("locked_" + text);
+                Node* taken = makeNode (
+                    isWhole ? name : node, NodeKind::Let, kept,
+                    {makeType (node, context), makeNode (shared, NodeKind::Locked, "", {shared})});
+                taken->isConst = !isMutable;
+                taken->isAdded = true;
+                Node* marks = makeNode (node, NodeKind::Annotations, "");
+                if (isMutable)
+                {
+                    addChild (marks, makeNode (node, NodeKind::Annotation, "context",
+                                               {makeNode (node, NodeKind::Name, kept)}));
+                }
+                Node* inner = makeNode (node, NodeKind::Block, "{", {marks});
+                if (!isWhole)
+                {
+                    Node* object = makeNode (shared, NodeKind::Name, kept);
+                    Node* get = makeNode (
+                        shared, NodeKind::Call, "(",
+                        {makeNode (shared, NodeKind::Member,
+                                   isMutable ? "getMutableContent" : "getContent", {object})});
+                    Node* let = makeNode (name, NodeKind::Let, name->lexeme.text,
+                                          {makeType (written, content), get});
+                    let->isConst = !isMutable;
+                    let->isAdded = true;
+                    if (isMutable)
+                    {
+                        m_steps[let] = get;
+                    }
+                    addChild (inner, let);
+                }
+                for (Node* statement = body->firstChild; statement != nullptr;)
+                {
+                    Node* next = std::exchange (statement->next, nullptr);
+                    addChild (inner, statement);
+                    statement = next;
+                }
+                node->kind = NodeKind::Block;
+                node->isConst = false;
+                node->firstChild = nullptr;
+                node->lastChild = nullptr;
+                addChild (node, makeNode (node, NodeKind::Annotations, ""));
+                addChild (node, taken);
+                addChild (node, inner);
+                return checkInnerBlock (node);
+            }
+
+            /** The context that a 'lock' has taken. It belongs to nobody here. */
+            void
+            checkLocked (Node* node)
+            {
+                const Type* type = resolveType (node->firstChild);
+                node->lastChild->type = type;
+                infer (node->lastChild->firstChild, nullptr);
+                Symbol* context = addVariable (node, type, !node->isConst, m_context);
+                context->isElement = true;
+                if (!node->isConst && node->lexeme.text.find ('_') == std::string_view::npos)
+                {
+                    m_locals.push_back (context); // somebody wrote it, so it has to change
+                }
+            }
+
             // how many scopes are around the innermost block whose errors are caught, or 0
             std::size_t m_catching = 0;
 
@@ -11042,6 +11171,17 @@ namespace levain
                                       found->name + ".getInstance ()'");
                 }
                 setCallee (node, found);
+                if (isSharedType (found->type))
+                {
+                    // its one field is a new context for what is written here
+                    const Type* inner = found->fields.front ()->type;
+                    Node* made = makeNode (node, NodeKind::Call, "(", {makeType (node, inner)});
+                    Node* callee = node->firstChild;
+                    made->firstChild->next = callee->next;
+                    made->lastChild = callee->next == nullptr ? made->firstChild : node->lastChild;
+                    callee->next = made;
+                    node->lastChild = made;
+                }
                 if (isContextType (found->type))
                 {
                     checkContent (node, found);

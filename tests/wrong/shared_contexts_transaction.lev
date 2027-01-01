@@ -1,0 +1,68 @@
+import system:SharedContext
+
+/// Nobody would undo what a 'transaction' changes in a SharedContext. Reading is fine.
+class Account
+{
+    int64 balance
+}
+
+class Step
+{
+    virtual void run (const SharedContext<Account> shared) const
+    {
+        print (Main.getBalance (shared))
+    }
+}
+
+class LockingStep : Step
+{
+    override void run (const SharedContext<Account> shared) const
+    {
+        Main.take (shared)
+    }
+}
+
+class Main
+{
+    static void take (const SharedContext<Account> shared)
+    {
+        lock (Account account in shared)
+        {
+            account.balance = 0
+        }
+    }
+
+    static const int64 getBalance (const SharedContext<Account> shared)
+    {
+        lock (const Account account in shared)
+        {
+            return account.balance
+        }
+    }
+
+    static void runStep (const SharedContext<Account> shared, const Step step)
+    {
+        step.run (shared)
+    }
+
+    static void main ()
+    {
+        const SharedContext<Account> shared = SharedContext<Account> (Account (4))
+        int64 balance = 0
+        transaction (reading)
+        {
+            const int64 found = Main.getBalance (shared)
+            lock (Account account in shared)
+            {
+                account.balance = 1
+            }
+            Main.take (shared)
+            Main.runStep (shared, LockingStep ())
+        }
+        complete
+        {
+            balance = found
+        }
+        print (balance, reading.isSuccessful ())
+    }
+}

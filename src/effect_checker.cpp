@@ -74,6 +74,7 @@ namespace levain
                         isNew = isNew || count != function->singletons.size () ||
                                 changes != function->changesSingletons;
                         function->changesSingletons = changes;
+                        isNew = addLocks (function, function->node) || isNew;
                         if (function->overridden != nullptr)
                         {
                             isNew = addTo (function->overridden, function) || isNew;
@@ -421,7 +422,58 @@ namespace levain
                 bool isNew = count != other->singletons.size () ||
                              (function->changesSingletons && !other->changesSingletons);
                 other->changesSingletons = other->changesSingletons || function->changesSingletons;
+                return addLocksOf (other, function) || isNew;
+            }
+
+            static bool
+            addLocksOf (Symbol* other, const Symbol* function)
+            {
+                const bool isNew = (function->locks && !other->locks) ||
+                                   (function->changesLocked && !other->changesLocked);
+                other->locks = other->locks || function->locks;
+                other->changesLocked = other->changesLocked || function->changesLocked;
                 return isNew;
+            }
+
+            /** What a function looks into with a 'lock', also through what it calls. */
+            static bool
+            addLocks (Symbol* function, const Node* node)
+            {
+                bool isNew = false;
+                if (const Node* locked = getLocked (node))
+                {
+                    isNew = !function->locks || (!locked->isConst && !function->changesLocked);
+                    function->locks = true;
+                    function->changesLocked = function->changesLocked || !locked->isConst;
+                }
+                if (const Symbol* called = getCalled (node))
+                {
+                    isNew = addLocksOf (function, called) || isNew;
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    isNew = addLocks (function, child) || isNew;
+                }
+                return isNew;
+            }
+
+            /** What holds for a SharedContext can change at any time, so nobody can promise it. */
+            void
+            checkContract (const Node* node)
+            {
+                const Symbol* called = getCalled (node);
+                if (called != nullptr && called->locks)
+                {
+                    report (node, "'" + called->name +
+                                      "' looks into a 'SharedContext', and others "
+                                      "can change that at any time, so no "
+                                      "contract can use it");
+                    return;
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    checkContract (child);
+                }
             }
 
             /** Whether some code can throw an exception, going by all that it can throw. */
@@ -736,6 +788,10 @@ namespace levain
                 {
                     report (expected, "'" + function->name + "' can never throw '" +
                                           expected->symbol->name + "'");
+                }
+                for (const Node* contract : getContracts (function))
+                {
+                    checkContract (contract);
                 }
                 for (Node* contract : getContracts (function))
                 {
@@ -1106,7 +1162,7 @@ namespace levain
             static bool
             hasEffect (const Node* node, const Symbol* called)
             {
-                return called->prints || called->changesSingletons ||
+                return called->prints || called->changesSingletons || called->changesLocked ||
                        (node->kind == NodeKind::Call && called->changesArguments ());
             }
 
@@ -1146,15 +1202,17 @@ namespace levain
                 if (const Symbol* function = getCalled (node))
                 {
                     bool changes = node->kind == NodeKind::Call &&
-                                   (function->changesArguments () || function->changesSingletons);
+                                   (function->changesArguments () || function->changesSingletons ||
+                                    function->changesLocked);
                     if (!function->exceptions.empty () || changes)
                     {
                         report (node,
                                 "'" + function->name + "' can " +
-                                    (function->exceptions.empty () ? function->changesArguments ()
-                                                                         ? "change its arguments"
-                                                                         : "change a singleton"
-                                                                   : "throw") +
+                                    (function->exceptions.empty ()
+                                         ? function->changesArguments () ? "change its arguments"
+                                           : function->changesSingletons ? "change a singleton"
+                                                                         : "change what it locks"
+                                         : "throw") +
                                     ", so give its result a name on its own line first");
                     }
                     effects = hasEffect (node, function);

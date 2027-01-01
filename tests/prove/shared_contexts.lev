@@ -1,0 +1,43 @@
+import system:SharedContext
+
+// Others can change what is in a SharedContext between two 'lock' blocks.
+
+class Account
+{
+    int64 balance
+
+    void set (const int64 amount)
+        ensures this.balance == amount
+    {
+        this.balance = amount
+    }
+}
+
+class Main
+{
+    static const int64 getBalance (const SharedContext<Account> shared)
+    {
+        lock (const Account account in shared)
+        {
+            return account.balance
+        }
+    }
+
+    static void main ()
+    {
+        const SharedContext<Account> shared = SharedContext<Account> (Account (4))
+        lock (Account account in shared)
+        {
+            account.set (5)
+            check (account.balance == 5)
+        }
+        lock (const Account account in shared)
+        {
+            const int64 first = account.balance
+            check (account.balance == first)
+            check (account.balance == 5)
+        }
+        const int64 before = Main.getBalance (shared)
+        check (Main.getBalance (shared) == before)
+    }
+}

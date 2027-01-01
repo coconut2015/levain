@@ -83,6 +83,7 @@ namespace levain
             TRANSACTION [[cookcc::token_name ("'transaction'")]],
             COMPLETE [[cookcc::token_name ("'complete'")]],
             TASKS [[cookcc::token_name ("'tasks'")]],
+            LOCK [[cookcc::token_name ("'lock'")]],
             START [[cookcc::token_name ("'start'")]],
             CATCH [[cookcc::token_name ("'catch'")]],
             FINALLY [[cookcc::token_name ("'finally'")]],
@@ -240,6 +241,8 @@ namespace levain
         [[cookcc::lex ("complete", token = COMPLETE, state = "INITIAL,NESTED")]]
         // these two are names everywhere else: 'tasks' without a block after it, and 'start' without a call
         [[cookcc::lex (R"("tasks"/[ \t\r]*{comment}?(\n[ \t\r]*{comment}?)*\n[ \t\r]*"{")", token = TASKS)]]
+        // and so is 'lock', unless ' in ' follows in the same parentheses
+        [[cookcc::lex (R"("lock"/[ ]*"("[^()\n]*[ ]"in"[ ])", token = LOCK)]]
         [[cookcc::lex (R"("start"/[ ]+("and"|"or")[^a-zA-Z0-9])", token = NAME)]]
         [[cookcc::lex (R"("start"/[ ]+[a-zA-Z])", token = START)]]
         [[cookcc::lex ("catch", token = CATCH, state = "INITIAL,NESTED")]]
@@ -1838,6 +1841,26 @@ namespace levain
         tasks (Lexeme word, Node* body)
         {
             return node (NodeKind::Tasks, at (word), {body});
+        }
+
+        [[cookcc::rule (statement, "LOCK '(' CONST type NAME IN expr ')' NEWLINE block NEWLINE",
+                        args = (1, 4, 5, 7, 10))]]
+        Node*
+        readLocked (Lexeme word, Node* type, Lexeme name, Node* shared, Node* body)
+        {
+            Node* statement = node (NodeKind::Lock, at (word),
+                                    {type, node (NodeKind::Name, name), shared, body});
+            statement->isConst = true;
+            return statement;
+        }
+
+        [[cookcc::rule (statement, "LOCK '(' type NAME IN expr ')' NEWLINE block NEWLINE",
+                        args = (1, 3, 4, 6, 9))]]
+        Node*
+        changeLocked (Lexeme word, Node* type, Lexeme name, Node* shared, Node* body)
+        {
+            return node (NodeKind::Lock, at (word),
+                         {type, node (NodeKind::Name, name), shared, body});
         }
 
         [[cookcc::rule (statement, "TRY NEWLINE block NEWLINE catches opt_finally",

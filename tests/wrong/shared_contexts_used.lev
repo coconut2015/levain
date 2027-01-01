@@ -1,0 +1,60 @@
+import system:SharedContext
+
+/// What has the lock stays where it is until the block ends.
+class Account
+{
+    int64 balance
+}
+
+class Bank
+{
+    SharedContext<Account> shared
+    int64 rounds
+
+    void renew ()
+    {
+        this.shared = Main.open ()
+    }
+}
+
+class Main
+{
+    static SharedContext<Account> open ()
+    {
+        return SharedContext<Account> (Account (0))
+    }
+
+    static Bank hand ()
+    {
+        const SharedContext<Account> shared = Main.open ()
+        lock (const Account account in shared)
+        {
+            print (account.balance)
+            return Bank (shared: shared, rounds: 0)
+        }
+    }
+
+    static void main ()
+    {
+        Bank bank = Main.hand ()
+        lock (Account account in bank.shared)
+        {
+            account.balance = 1
+            bank.rounds += 1
+            bank = Main.hand ()
+        }
+        lock (const Account account in bank.shared)
+        {
+            bank.renew ()
+            print (account.balance)
+        }
+        tasks
+        {
+            start bank.renew ()
+            lock (const Account account in bank.shared)
+            {
+                print (account.balance)
+            }
+        }
+    }
+}

@@ -1,0 +1,79 @@
+import system:SharedContext
+import system:Task
+
+/// Nothing waits in a 'lock' block, so no two tasks can wait for each other's lock.
+class Account
+{
+    int64 balance
+}
+
+@singleton
+class Settings
+{
+    const int64 amount
+
+    static const Settings& getInstance ()
+    {
+        return Settings (3)
+    }
+}
+
+class Step
+{
+    virtual const int64 getAmount () const
+    {
+        return 1
+    }
+}
+
+class Main
+{
+    static const int64 getBalance (const SharedContext<Account> shared)
+    {
+        lock (const Account account in shared)
+        {
+            return account.balance
+        }
+    }
+
+    static const int64 getAmount ()
+    {
+        return Settings.getInstance ().amount
+    }
+
+    static void addStep (const SharedContext<Account> shared, const Step step)
+    {
+        lock (Account account in shared)
+        {
+            account.balance = step.getAmount ()
+        }
+    }
+
+    static void main ()
+    {
+        const SharedContext<Account> shared = SharedContext<Account> (Account (0))
+        const SharedContext<Account> other = SharedContext<Account> (Account (0))
+        lock (Account account in shared)
+        {
+            lock (Account second in other)
+            {
+                second.balance = 1
+            }
+            account.balance = Main.getBalance (shared)
+            account.balance = Settings.getInstance ().amount
+            account.balance = Main.getAmount ()
+            tasks
+            {
+                start Main.addStep (other, Step ())
+            }
+        }
+        tasks
+        {
+            const Task<int64> balance = start Main.getBalance (other)
+            lock (Account account in shared)
+            {
+                account.balance = balance.get ()
+            }
+        }
+    }
+}

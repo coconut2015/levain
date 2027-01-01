@@ -1,0 +1,44 @@
+import system:SharedContext
+
+/// Callers have to know that a function changes what others see, and no contract can rely on it.
+class Account
+{
+    int64 balance
+}
+
+class Main
+{
+    static const int64 take (const SharedContext<Account> shared)
+    {
+        lock (Account account in shared)
+        {
+            account.balance = 0
+            return account.balance
+        }
+    }
+
+    static const int64 getBalance (const SharedContext<Account> shared)
+    {
+        lock (const Account account in shared)
+        {
+            return account.balance
+        }
+    }
+
+    static const int64 getHalf (const SharedContext<Account> shared)
+        requires Main.getBalance (shared) > 1
+        ensures result >= Main.getBalance (shared) / 2
+    {
+        return Main.getBalance (shared) / 2
+    }
+
+    static void main ()
+    {
+        const SharedContext<Account> shared = SharedContext<Account> (Account (4))
+        print (Main.take (shared) + Main.take (shared))
+        if (Main.take (shared) == 0)
+        {
+            print (Main.getHalf (shared))
+        }
+    }
+}

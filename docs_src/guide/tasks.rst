@@ -52,7 +52,7 @@ results:
 
 Also:
 
-- It cannot use a :doc:`singleton <memory>` that can change. ``const`` ones are fine.
+- It cannot use a :doc:`singleton <memory>` that can change. ``const`` ones are fine, also with a ``SharedContext`` in them.
 - It cannot return something that has to be :doc:`released <releasing>`.
 - It cannot throw if it has no name, see below.
 - The limit of an ``@context`` block around it does not count what it needs.
@@ -77,6 +77,41 @@ Nothing is copied, however much is in it. So this is the way to build something 
 The first and the last rule also hold for a function that starts such a task, and the compiler tells its callers.
 
 An object with a ``Context`` in a field can be lent too, if the task only makes memory in that context. It cannot be the result of a task yet.
+
+An object that several tasks change
+-----------------------------------
+
+A ``SharedContext`` has an object and a lock. Only a ``lock`` block reaches the object, and only one task at a time is in such a block:
+
+.. literalinclude:: ../../tests/docs/shared_contexts.lev
+   :start-after: // [lock]
+   :end-before: // [lock end]
+   :dedent: 4
+
+- **Nobody can forget the lock**, since there is no other way to the object.
+- ``const`` **in front of the type means that the block only reads.** For now, the others wait all the same.
+- **Nothing gets in or out without a** ``copy``, as for each ``Context``. What the block makes is in the memory of the ``SharedContext``.
+- ``lock (Context<Account> context in shared)`` gives the whole ``Context``, for objects with a ``Link``.
+- **A** ``SharedContext`` **is always** ``const``, although what is in it changes. So several tasks can have it, and a ``const`` object can have one
+  in a field. A function that changes what it locks is called on a line of its own.
+- Between two ``lock`` blocks, others can change the object. So the prover forgets what it knew, and no contract can use a function with a ``lock``.
+- A :doc:`transaction <transactions>` can read one and not change it, since nobody would undo that.
+
+**Nothing can wait in a** ``lock`` **block**: no ``get ()``, no ``tasks``, no other ``lock``, and no function that could do that. So locks are short, and no two tasks can
+wait for each other. The first call of a singleton can wait too, since another task may be making it. So it comes before the block:
+``const Settings settings = Settings.getInstance ()``.
+
+**An error in a block that can change the object leaves it broken.** Each later ``lock`` is an error then, since nobody knows how far the change came.
+An exception leaves it as it is, with its invariants checked. So a function with a ``lock`` cannot promise :ref:`never errors <never-errors>` yet.
+
+A :doc:`singleton <memory>` with a ``SharedContext`` is the way to something that all tasks can reach:
+
+.. code-block:: levain
+
+   lock (Statistics all in Shared.getInstance ().statistics)
+   {
+       all.countRequest ()
+   }
 
 ``get ()``
 ----------

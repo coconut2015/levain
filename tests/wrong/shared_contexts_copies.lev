@@ -1,0 +1,45 @@
+import system:Context
+import system:Link
+import system:SharedContext
+
+/// What goes into a SharedContext needs a 'copy', and a link never gets out.
+class Node
+{
+    const int64 points
+}
+
+class Account
+{
+    String owner
+    Link<Node>[] nodes
+}
+
+class Main
+{
+    static void setOwner (const SharedContext<Account> shared, const String owner)
+    {
+        lock (Account account in shared)
+        {
+            account.owner = owner
+        }
+    }
+
+    static void main ()
+    {
+        const SharedContext<Account> shared = SharedContext<Account> (Account (owner: "ada", nodes: []))
+        Main.setOwner (shared, "alan")
+        Link<Node>[] nodes = []
+        Link<Node>? first = null
+        lock (Context<Account> context in shared)
+        {
+            const Link<Node> node = context.add (Node (1))
+            context.getMutableContent ().nodes.append (node)
+            first = node
+        }
+        lock (const Account account in shared)
+        {
+            nodes.append (account.nodes[0])
+        }
+        print (nodes.length, first == null)
+    }
+}

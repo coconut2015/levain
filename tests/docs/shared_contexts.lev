@@ -1,0 +1,63 @@
+import system:SharedContext
+
+// [account]
+class Account
+{
+    String owner
+    int64 balance
+
+    invariant this.balance >= 0
+
+    void deposit (const int64 amount)
+        requires amount >= 0
+    {
+        this.balance = int64.saturatingAdd (this.balance, amount)
+    }
+}
+// [account end]
+
+class Main
+{
+    // [lock]
+    static void depositTwice (const SharedContext<Account> shared)
+    {
+        for (int64 i = 0; i < 2; ++i)
+        {
+            lock (Account account in shared)
+            {
+                account.deposit (10)
+            }
+        }
+    }
+
+    static const String getOwner (const SharedContext<Account> shared)
+    {
+        lock (const Account account in shared)
+        {
+            return copy (account.owner)
+        }
+    }
+
+    static void useBoth ()
+    {
+        const SharedContext<Account> shared = SharedContext<Account> (Account (owner: "ada", balance: 0))
+        tasks
+        {
+            start Main.depositTwice (shared)
+            start Main.depositTwice (shared)
+        }
+        print (Main.getOwner (shared))
+    }
+    // [lock end]
+
+    static void main ()
+    {
+        Main.useBoth ()
+        const SharedContext<Account> shared = SharedContext<Account> (Account (owner: "alan", balance: 1))
+        lock (Account account in shared)
+        {
+            account.owner = "nobody"
+        }
+        print (Main.getOwner (shared))
+    }
+}

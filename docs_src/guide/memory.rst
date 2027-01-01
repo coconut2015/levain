@@ -376,4 +376,4 @@ copied there with ``copy``.
   function.
 
 Several :doc:`tasks <tasks>` that make the first call at once get the same finished object. A task cannot use one that can
-change yet.
+change, but a ``const`` one can have a :doc:`SharedContext <tasks>`.

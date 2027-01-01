@@ -935,6 +935,10 @@ namespace levain
                     line ("lv::Origin origin = {};");
                     copies += ", origin";
                 }
+                if (isSharedType (symbol->type))
+                {
+                    line ("lv::Monitor monitor;");
+                }
                 if (holdsContext (symbol->type))
                 {
                     close (";"); // nobody copies it
@@ -1652,6 +1656,19 @@ namespace levain
                 for (const Node* node = first; node != nullptr; node = node->next)
                 {
                     emitStatement (node);
+                    if (node->kind == NodeKind::Let && node->lastChild->kind == NodeKind::Locked &&
+                        !node->isConst)
+                    {
+                        // after an error, nobody knows how far the change came
+                        line ("try");
+                        emitBlock (node->next);
+                        line ("catch (const lv::Unwind&)");
+                        open ();
+                        line (m_locks.at (node->symbol) + ".setBroken ();");
+                        line ("throw;");
+                        close ();
+                        return;
+                    }
                     if (isContext && node->kind == NodeKind::Let &&
                         holdsPointers (node->symbol->type))
                     {
@@ -1756,10 +1773,26 @@ namespace levain
                 }
             }
 
+            std::map<const Symbol*, std::string> m_locks; // what holds each lock
+
             void
             emitLet (const Node* node)
             {
                 const Symbol* symbol = node->symbol;
+                if (node->lastChild->kind == NodeKind::Locked)
+                {
+                    const Node* shared = node->lastChild->firstChild;
+                    const std::string lock = m_locks[symbol] = unique ("lock");
+                    const std::string type = typeOf (shared->type);
+                    line ("const " + type + "& shared_" + lock + " = " + value (shared) + ";");
+                    line ("lv::Locked " + lock + " (shared_" + lock + ".monitor, " + lineOf (node) +
+                          ");");
+                    // who has the lock can change it, and no object of this class is 'const' in C++
+                    line (typeOf (symbol->type) + "& v_" + symbol->name + " = const_cast<" + type +
+                          "&> (shared_" + lock + ").f_content;");
+                    line ("(void)v_" + symbol->name + ";");
+                    return;
+                }
                 if (node->lastChild->kind == NodeKind::Start)
                 {
                     line ("lv::NamedTask<" + typeOf (symbol->type->element) + "> v_" +
@@ -3044,6 +3077,10 @@ namespace levain
                     if (isContextType (symbol->type))
                     {
                         return whole (node, namedContext (node, fields.front ()));
+                    }
+                    if (isSharedType (symbol->type))
+                    {
+                        fields.push_back ("lv::Monitor (" + lineOf (node) + ")");
                     }
                     if (symbol->isOpen)
                     {

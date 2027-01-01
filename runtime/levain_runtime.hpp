@@ -711,10 +711,10 @@ namespace lv
     };
 
     /** A context that several threads can use at the same time. All others belong to one thread. */
-    class SharedContext : private SharedMemory, public Context
+    class GlobalContext : private SharedMemory, public Context
     {
     public:
-        SharedContext ()
+        GlobalContext ()
             : Context (static_cast<SharedMemory&> (*this))
         {
         }
@@ -3949,6 +3949,63 @@ namespace lv
         }
     }
 
+    /** The lock of a SharedContext<T>. It stays at its address when that moves. */
+    class Monitor
+    {
+    public:
+        explicit Monitor (Place line)
+            : m_state (new (std::nothrow) State ())
+        {
+            if (m_state == nullptr)
+            {
+                error<OutOfMemoryError> (line, "out of memory");
+            }
+        }
+
+    private:
+        friend class Locked;
+
+        struct State
+        {
+            std::mutex mutex;
+            bool isBroken = false; // whoever has the lock can look at it
+        };
+
+        std::unique_ptr<State> m_state;
+    };
+
+    /**
+     * Has a lock until its block ends. Nothing waits in such a block, so this is only a short time,
+     * and a task that has to stop does not do so here.
+     */
+    class Locked
+    {
+    public:
+        Locked (const Monitor& monitor, Place line)
+            : m_state (*monitor.m_state)
+            , m_lock (m_state.mutex)
+        {
+            if (m_state.isBroken)
+            {
+                error<BrokenObjectError> (
+                    line, "an error has left what this locks in the middle of a change");
+            }
+        }
+
+        Locked (const Locked&) = delete;
+        Locked& operator= (const Locked&) = delete;
+
+        void
+        setBroken ()
+        {
+            m_state.isBroken = true;
+        }
+
+    private:
+        Monitor::State& m_state;
+        std::lock_guard<std::mutex> m_lock;
+    };
+
     /** Whether all of the checks hold. */
     template <class Check>
     bool
@@ -4362,7 +4419,7 @@ namespace lv
             std::setvbuf (stdout, nullptr, _IOLBF, BUFSIZ);
         }
         TraceSetting::get (); // what the program does later does not change it
-        SharedContext global; // it is released last
+        GlobalContext global; // it is released last
         globalPointer () = &global;
         Context context;
         currentPointer () = &context;
