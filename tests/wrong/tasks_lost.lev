@@ -1,3 +1,4 @@
+import system:Closeable
 import system:Error
 import system:Exception
 import system:Task
@@ -5,6 +6,21 @@ import system:Task
 // nobody would hear of an exception if a way through the block has no 'get ()'
 class SmallException : Exception
 {
+}
+
+class File : Closeable
+{
+    bool isOpen
+
+    void close ()
+    {
+        this.isOpen = false
+    }
+
+    const bool isClosed () const
+    {
+        return not this.isOpen
+    }
 }
 
 class Main
@@ -158,6 +174,66 @@ class Main
         }
     }
 
+    /// Before 'close ()' the block waits for the task, which drops its exception.
+    static void beforeClosing (const int64 value)
+    {
+        tasks
+        {
+            const Task<int64> task = start Main.fail (value)
+            const File file = File (isOpen: true)
+            print (file.isOpen)
+        }
+    }
+
+    /// This 'catch' does not always throw.
+    static void returnsInCatch (const int64 value)
+    {
+        tasks
+        {
+            try
+            {
+                const Task<int64> task = start Main.fail (value)
+                Main.failAlone (value)
+                const int64 same = task.get ()
+                print (same)
+            }
+            catch (const SmallException exception)
+            {
+                if (value > 3)
+                {
+                    return
+                }
+                throw exception
+            }
+        }
+    }
+
+    /// The outer 'catch' goes on with what the inner one throws.
+    static void thrownToOther (const int64 value)
+    {
+        tasks
+        {
+            try
+            {
+                try
+                {
+                    const Task<int64> task = start Main.fail (value)
+                    Main.failAlone (value)
+                    const int64 same = task.get ()
+                    print (same)
+                }
+                catch (const SmallException exception)
+                {
+                    throw exception
+                }
+            }
+            catch (const SmallException)
+            {
+                print ("goes on")
+            }
+        }
+    }
+
     static void main ()
         throws only SmallException
     {
@@ -170,5 +246,8 @@ class Main
         Main.error (1)
         Main.inTry (1)
         Main.inTryWithErrors (1)
+        Main.beforeClosing (1)
+        Main.returnsInCatch (1)
+        Main.thrownToOther (1)
     }
 }

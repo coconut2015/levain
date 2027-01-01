@@ -1,3 +1,4 @@
+import system:Closeable
 import system:Error
 import system:Exception
 import system:Task
@@ -15,6 +16,22 @@ class LargeException : Exception
 class Item
 {
     int64 value
+}
+
+class File : Closeable
+{
+    bool isOpen
+
+    void close ()
+    {
+        this.isOpen = false
+        print ("closed")
+    }
+
+    const bool isClosed () const
+    {
+        return not this.isOpen
+    }
 }
 
 class Main
@@ -267,6 +284,62 @@ class Main
         }
     }
 
+    /// The 'get ()' comes before the 'close ()' that nobody wrote.
+    static void closing (const int64 value)
+    {
+        tasks
+        {
+            const Task<int64> task = start Main.negative (value)
+            const File file = File (isOpen: true)
+            const int64 result = task.get ()
+            print (file.isOpen, result)
+        }
+    }
+
+    /// A task of one 'catch' is nothing that another 'catch' has to know.
+    static void inCatch (const int64 value)
+    {
+        tasks
+        {
+            try
+            {
+                const int64 own = Main.negative (value)
+                print (own)
+            }
+            catch (const NegativeException)
+            {
+                const Task<int64> task = start Main.small (5)
+                print ("in catch")
+                const int64 result = task.get ()
+                print (result)
+            }
+            catch (const Error)
+            {
+                print ("error")
+            }
+        }
+    }
+
+    /// This 'catch' always throws, and that exception counts.
+    static void throwsAgain (const int64 value)
+    {
+        tasks
+        {
+            try
+            {
+                const Task<int64> task = start Main.negative (value)
+                const int64 own = Main.small (20)
+                const int64 result = task.get ()
+                print (own, result)
+            }
+            catch (const LargeException exception)
+            {
+                print ("again")
+                throw exception
+            }
+        }
+    }
+
     static const int64 divide (const int64 value)
     {
         const int64 root = Main.root (value)
@@ -287,6 +360,24 @@ class Main
         Main.otherKind (first: 1, second: 2)
         Main.otherKind (first: 1, second: -2)
         Main.startedInside ()
+        Main.closing (4)
+        try
+        {
+            Main.closing (-4)
+        }
+        catch (const NegativeException exception)
+        {
+            print (exception.value)
+        }
+        Main.inCatch (-1)
+        try
+        {
+            Main.throwsAgain (-1)
+        }
+        catch (const Exception exception)
+        {
+            print (exception.getMessage ())
+        }
         Main.errorToo (5)
         Main.errorToo (0)
         Main.errorToo (2000)
