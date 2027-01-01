@@ -4463,13 +4463,13 @@ namespace lv
             Waiting* waiting = nullptr;
 
             // For a ReadWriteMonitor. Nobody has to wait forever: who waits to change the object
-            // goes before new readers, and after each change, all readers that wait go on.
+            // goes before new readers, and after each change, all readers that wait go on. Those
+            // who change it have numbers and go in their order.
             bool isForReaders = false;
-            bool isChanging = false;
             std::int64_t readers = 0; // who have the lock
             std::int64_t waitingReaders = 0;
-            std::int64_t waitingWriters = 0;
-            std::uint64_t changes = 0;
+            std::uint64_t lastWriter = 0; // the number that was given out last
+            std::uint64_t changes = 0;    // how many have had their turn
             std::condition_variable forReaders;
             std::condition_variable forWriters;
 
@@ -4484,12 +4484,10 @@ namespace lv
                 std::unique_lock<std::mutex> lock (mutex);
                 if (!isReading)
                 {
-                    ++waitingWriters;
-                    forWriters.wait (lock, [&] { return !isChanging && readers == 0; });
-                    --waitingWriters;
-                    isChanging = true;
+                    const std::uint64_t number = ++lastWriter;
+                    forWriters.wait (lock, [&] { return readers == 0 && number == changes + 1; });
                 }
-                else if (isChanging || waitingWriters > 0)
+                else if (lastWriter != changes) // somebody changes it, or waits for that
                 {
                     ++waitingReaders;
                     forReaders.wait (lock, [this, now = changes] { return changes != now; });
@@ -4515,14 +4513,13 @@ namespace lv
                 }
                 else
                 {
-                    isChanging = false;
                     readers = std::exchange (waitingReaders, 0); // they have the lock now
                     ++changes;
                     forReaders.notify_all ();
                 }
                 if (readers == 0)
                 {
-                    forWriters.notify_one ();
+                    forWriters.notify_all (); // only one of them is the next
                 }
             }
 
