@@ -1,0 +1,35 @@
+/// A function can put something into a new object, and then pass it on to another one.
+class Box
+{
+    String text
+
+    /// The other box gets the text too, and nothing but this object says so.
+    const bool passOn (Box other, const String text)
+    {
+        this.text = text
+        other.text = this.text
+        return true
+    }
+}
+
+class Main
+{
+    static void passOnNew (Box other, const String text)
+    {
+        const bool isDone = Box ("").passOn (other: &other, text: text)
+        print (isDone)
+    }
+
+    static void main ()
+    {
+        Box outer = Box ("")
+        @context
+        {
+            const String text = String.concat ("a", "b")
+            const bool isDone = Box ("").passOn (other: &outer, text: text)
+            print (isDone)
+            Main.passOnNew (other: &outer, text: text)
+        }
+        print (outer.text)
+    }
+}
