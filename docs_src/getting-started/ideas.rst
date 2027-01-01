@@ -124,7 +124,8 @@ A function can end with an exception, when something expected goes wrong, or wit
 can be the last one that runs, and whatever was half done stays behind. In other languages, somebody has to think of that at each line, and
 to undo what was done so far. That is easy to get wrong, and hard to see in a review.
 
-A ``transaction`` is the answer to that. Either all of the block works, or nothing outside of it has changed:
+A ``transaction`` is the answer to that. Either all of the block works and its results are set, or no variable outside of it has
+a new value:
 
 .. code-block:: levain
 
@@ -141,8 +142,10 @@ A ``transaction`` is the answer to that. Either all of the block works, or nothi
    print (counting.isSuccessful (), first, second)
 
 The first part only reads what is outside, which the compiler checks. So if the second ``count`` throws, nothing has to be undone: ``first``
-and ``second`` are as before. ``complete`` sets both of them or none. A reviewer only has to look at ``complete`` to see what can change. See
-:doc:`../guide/transactions`.
+and ``second`` are as before. ``complete`` sets both of them or none. A reviewer only has to look at ``complete`` to see which values can change.
+
+What has left the program cannot be taken back, such as a line that ``print`` wrote, and an array keeps the room that ``reserve`` gave
+it. See :doc:`../guide/transactions`.
 
 Closing without destructors
 ---------------------------
