@@ -1,0 +1,22 @@
+0 true Ada's shop's shop+
+Ada's shop's shop+ 2 owner Ada's shop
+1 false Ada's shop's shop+
+Ada's shop's shop+ 2 owner Ada's shop
+2 false Ada's shop's shop+
+Ada's shop's shop+ 2 owner Ada's shop
+3 true Ada's shop's shop+'s shop+
+Ada's shop's shop+'s shop+ 2 owner Ada's shop's shop+
+false
+server's shop 1 owner server
+true
+Eve's shop+ 2 owner Eve
+read false
+nobody's shop 1 owner nobody
+read true
+Bob's shop+ 2 owner Bob
+true
+3
+changed's shop 1 owner changed
+second's shop 1 owner second
+Ada's shop's shop+'s shop++ 3 owner Ada's shop's shop+
+exit code 0

@@ -1,0 +1,61 @@
+import system:Context
+
+/// After a success, the variable has the new context. Otherwise it still has the old one.
+class Point
+{
+    const int64 x
+}
+
+class Main
+{
+    static void replace (const bool isBad)
+    {
+        Context<Point> point = Context<Point> (Point (1))
+        transaction (moving)
+        {
+            const Context<Point> next = Context<Point> (Point (2))
+            check (not isBad)
+        }
+        complete
+        {
+            point = next
+        }
+        if (moving.isSuccessful ())
+        {
+            check (point.getContent ().x == 2)
+        }
+        else
+        {
+            check (point.getContent ().x == 1)
+        }
+        check (point.getContent ().x == 2) // not proved
+    }
+
+    static const bool replaceSafely (Context<Point> point)
+        never errors
+    {
+        const Context<Point> next
+        transaction (moving)
+        {
+            const Context<Point> read = Context<Point> (Point (2))
+        }
+        complete
+        {
+            next = read
+        }
+        if (not moving.isSuccessful ())
+        {
+            return false
+        }
+        point = next
+        return true
+    }
+
+    static void main ()
+    {
+        Main.replace (false)
+        Context<Point> point = Context<Point> (Point (3))
+        const bool isReplaced = Main.replaceSafely (&point)
+        print (isReplaced, point.getContent ().x)
+    }
+}

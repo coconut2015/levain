@@ -34,8 +34,29 @@ class Server
         this.shop = next
         this.updates += 1
     }
+    // [field end]
+
+    // [complete]
+    const bool tryUpdate (const String title)
+    {
+        const Context<Shop> next
+        transaction (reading)
+        {
+            const Context<Shop> read = Main.readShop (title)
+        }
+        complete
+        {
+            next = read
+        }
+        if (not reading.isSuccessful ())
+        {
+            return false
+        }
+        this.shop = next
+        return true
+    }
+    // [complete end]
 }
-// [field end]
 
 class Main
 {
@@ -95,5 +116,7 @@ class Main
         print (server.getShop ().title, server.getShop ().customers.length)
         server.update ("New maps")
         print (server.getShop ().title, server.getShop ().customers.length, server.updates)
+        const bool isUpdated = server.tryUpdate ("Old maps")
+        print (isUpdated, server.getShop ().title)
     }
 }

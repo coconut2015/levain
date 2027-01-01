@@ -1,0 +1,130 @@
+import system:Context
+
+/// What 'complete' cannot do with a context.
+class Shop
+{
+    String title
+}
+
+class Office
+{
+    const String name
+    const Context<Shop> shop
+}
+
+class Main
+{
+    static Context<Shop> make ()
+    {
+        return Context<Shop> (Shop ("shop"))
+    }
+
+    static void isCopied ()
+    {
+        Context<Shop> shop = Main.make ()
+        transaction (t)
+        {
+            const Context<Shop> next = Main.make ()
+        }
+        complete
+        {
+            shop = copy (next)
+        }
+        print (t.isSuccessful ())
+    }
+
+    static void isOlder ()
+    {
+        Context<Shop> shop = Main.make ()
+        const Context<Shop> other = Main.make ()
+        transaction (t)
+        {
+            print ("nothing")
+        }
+        complete
+        {
+            shop = other
+        }
+        print (t.isSuccessful ())
+    }
+
+    static void isInTwo ()
+    {
+        Context<Shop> shop = Main.make ()
+        Context<Shop> second = Main.make ()
+        transaction (t)
+        {
+            const Context<Shop> next = Main.make ()
+        }
+        complete
+        {
+            shop = next
+            second = next
+        }
+        print (t.isSuccessful ())
+    }
+
+    static void isInBlock ()
+    {
+        Context<Shop> shop = Main.make ()
+        @context (shop)
+        {
+            transaction (t)
+            {
+                const Context<Shop> next = Main.make ()
+            }
+            complete
+            {
+                shop = next
+            }
+            print (t.isSuccessful ())
+        }
+    }
+
+    static void hasText ()
+    {
+        Office office = Office (name: "first", shop: Main.make ())
+        transaction (t)
+        {
+            const Office next = Office (name: "second", shop: Main.make ())
+        }
+        complete
+        {
+            office = next
+        }
+        print (t.isSuccessful ())
+        print (office.name)
+    }
+
+    static void isParameter (Context<Shop> shop)
+    {
+        transaction (t)
+        {
+            const Context<Shop> next = Main.make ()
+        }
+        complete
+        {
+            shop = next
+        }
+        print (t.isSuccessful ())
+    }
+
+    static void isNotThere ()
+    {
+        const Context<Shop> shop
+        transaction (t)
+        {
+            const Context<Shop> next = Main.make ()
+        }
+        complete
+        {
+            shop = next
+        }
+        print (t.isSuccessful ())
+        print (shop.getContent ().title)
+    }
+
+    static void main ()
+    {
+    }
+}

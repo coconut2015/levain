@@ -1,0 +1,2 @@
+context_completed_used.lev:32:18: error: 'shop' cannot change here, since 'content' refers to it and is still needed
+context_completed_used.lev:49:20: error: 'next' cannot change here, since 'content' refers to it and is still needed
