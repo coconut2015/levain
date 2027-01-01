@@ -280,7 +280,7 @@ Before step 2, it has to be measured how much memory a small context takes, and 
 ## To decide
 
 1. **A context has one content**, and everything in it belongs to the context (section 1). The other way is to give a context to each container.
-2. **Nothing crosses the border of a `Context` without a `copy`** (section 2). So some texts are copied that would stay long enough.
+2. **Decided: nothing crosses the border of a `Context` without a `copy`** (section 2), until a real program shows that it gets in the way. So some texts are copied that would stay long enough.
 3. **A wrong link is an error when it is used** (section 4), found by a number in each link, so a link has 16 bytes.
 4. **Removing one object is possible** (section 4). Without that, a link could only be wrong by its context. But a server that runs for months needs it.
 5. **`SharedContext` and messages are built from `Context`**, and `lock (Context<Shop> shop in shared)` gives the links too (section 6). The block of a writer makes its memory there.
