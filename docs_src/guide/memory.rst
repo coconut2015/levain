@@ -72,28 +72,60 @@ Without ``copy``, the compiler finds the mistake:
      - in the context of the caller
    * - ``Settings.getInstance ().title = copy (text)``
      - in the global context, as all that a singleton keeps
-   * - ``Main.find (copy (text))``, and a new variable
+   * - ``box.setTitle (copy (text))``, where ``setTitle`` keeps its argument
+     - in the context of ``box``
+   * - ``outer = Main.pick (left: outer, right: copy (text))``, where ``pick`` returns one of them
+     - in the context of ``outer``
+   * - ``Main.find (copy (text))``, which only reads it, and a new variable
      - in the current context
 
 Keeping something for the caller
 --------------------------------
 
-A function can keep what it makes, or one of its arguments, in an object that it can change:
+A function can keep one of its arguments in an object that it can change:
 
 .. code-block:: levain
 
-   void add (const String name)
+   void setTitle (const String title)
    {
-       this.names.append (String.concat ("Dr. ", name))
+       this.title = title
    }
 
-The new text belongs to the current context, so the object has to live there too. The compiler finds out which
-functions do this, also through others, and checks each call. ``levain facts`` says
-``keeps memory in this``. In an ``@context`` block, such a call for an object from outside is an error:
+The compiler finds out which functions do this, also through others, and ``levain facts`` says
+``keeps title in this``. The argument has to stay as long as the object, so a call in an ``@context`` block needs a copy, which goes to
+the context of the object:
+
+.. code-block:: levain
+
+   @context
+   {
+       const String title = String.concat ("Dr. ", name)
+       box.setTitle (copy (title))
+   }
+
+Without ``copy``, this is an error:
 
 .. code-block:: text
 
-   example.lev:65:13: error: 'Names.add' can keep memory of this context in 'names', which is there for longer; call it after the '@context' block
+   example.lev:65:23: error: 'Box.setTitle' keeps this in 'box', which is there for longer; use 'copy'
+
+If a function keeps the argument in several objects, or also returns it, the copy is in the context that stays for longest.
+
+A function can also keep what it makes itself:
+
+.. code-block:: levain
+
+   void setDoctor (const String name)
+   {
+       this.title = String.concat ("Dr. ", name)
+   }
+
+The new text belongs to the current context, so the object has to live there too, and no ``copy`` in the call helps. ``levain facts`` says
+``makes memory for this``. In an ``@context`` block, such a call for an object from outside is an error:
+
+.. code-block:: text
+
+   example.lev:66:13: error: 'Box.setDoctor' can keep memory of this context in 'box', which is there for longer; call it after the '@context' block
 
 **An array knows its own context.** So a copy that becomes an element of it goes there, and such a function can be called in any
 block, for any object:
@@ -107,9 +139,10 @@ block, for any object:
 
 That holds for ``append``, ``insert`` and the like, and for ``this.names[i] = copy (name)``, if no function is called to find the
 array. For a field without an array, as in
-``this.title = copy (title)``, the function does not know where the object is, so the copy is in the current context.
+``this.title = copy (title)``, the function does not know where the object is, so the copy is in the current context, and counts as new
+memory. It is better to keep the argument as it is, and to leave the ``copy`` to those callers that need it.
 
-A virtual function counts as one that does it, since nobody knows who replaces it. An array of somebody else is not
+A virtual function counts as one that makes memory, since nobody knows who replaces it. An array of somebody else is not
 kept but with ``copy``, since they could still change it.
 
 ``levain facts`` also says for what a function ``gets or frees memory``, as for ``this`` here, and of what it ``counts texts or

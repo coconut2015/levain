@@ -1,0 +1,2 @@
+copy_arguments_passed_on.lev:29:33: error: 'Box.passOn' keeps this in 'outer', which is there for longer; use 'copy'
+copy_arguments_passed_on.lev:31:37: error: 'Main.passOnNew' can keep memory of this context in 'outer', which is there for longer; call it after the '@context' block

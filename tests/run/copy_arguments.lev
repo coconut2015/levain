@@ -1,0 +1,235 @@
+// What a function keeps or returns of its arguments decides where a copy in them goes.
+@singleton
+class Settings
+{
+    String title
+
+    static Settings& getInstance ()
+    {
+        return Settings (title: "")
+    }
+
+    void setTitle (const String title)
+    {
+        this.title = title
+    }
+}
+
+class Entry
+{
+    const String name
+    const String[] parts
+}
+
+class Box
+{
+    String text
+    Entry? entry
+    int64 size
+
+    void setSize (const int64 size)
+    {
+        this.size = size
+    }
+
+    void setText (const String text)
+    {
+        this.text = text
+    }
+
+    void setTwice (const String text)
+    {
+        this.setText (text)
+    }
+
+    void setEntry (const Entry entry)
+    {
+        this.entry = copy (entry)
+    }
+
+    const String keepAndRead (const String text)
+    {
+        this.text = text
+        return text
+    }
+
+    const String swap (const String text)
+    {
+        const String before = this.text
+        this.text = text
+        return before
+    }
+}
+
+class Label
+{
+    const String text
+}
+
+class Main
+{
+    static Label wrap (const String text)
+    {
+        return Label (text)
+    }
+
+    static const String pick (const String left, const String right)
+    {
+        const String chosen = left.byteLength > right.byteLength ? left : right
+        return chosen
+    }
+
+    static const String pickLater (const String left)
+    {
+        @context
+        {
+            const String inner = String.concat (left, "!")
+            return Main.pick (left: left, right: copy (inner))
+        }
+    }
+
+    static void fill (Box first, Box second, const String text)
+    {
+        first.setText (text)
+        second.text = text
+    }
+
+    /// The copy goes where the last of the three functions keeps it.
+    static void nested (Box box, const String text)
+    {
+        @context
+        {
+            const String inner = String.concat (text, "?")
+            box.setText (Main.pick (left: copy (text), right: "x"))
+            print (box.text, inner)
+        }
+    }
+
+    static Entry make (const String name, const String part)
+    {
+        return Entry (name: name, parts: [copy (part)])
+    }
+
+    static void keepPair (Box box, const String name, const bool isLong)
+    {
+        box.setText (isLong ? String.concat (name, name) : name)
+    }
+
+    /// Also through a part of the result, and in an array with a fixed length.
+    static void parts (const String text)
+    {
+        String title = ""
+        String[2] both = ["", ""]
+        @context
+        {
+            const String inner = String.concat (text, "s")
+            title = Main.wrap (copy (inner)).text
+            both = array (2, Main.pick (left: copy (inner), right: ""))
+        }
+        const String noise = String.concat ("noise", "!")
+        print (title, both[0], both[1], noise)
+    }
+
+    /// The copy goes to the singleton, so nothing in the box is new memory of this function.
+    static void keepForBoth (Box box, const String text)
+    {
+        Settings.getInstance ().title = box.keepAndRead (copy (text))
+    }
+
+    /// Only the array knows where it is, so a caller can be in any block.
+    static void addLonger (String[] names, const String text)
+    {
+        @context
+        {
+            const String inner = String.concat (text, "+")
+            names.append (Main.pick (left: copy (inner), right: ""))
+            names[0] = Main.pick (left: Main.pick (left: "", right: copy (inner)), right: "")
+        }
+        names.append (Main.pick (left: copy (text), right: ""))
+    }
+
+    static void arrays ()
+    {
+        String[] names = ["first"]
+        @context
+        {
+            const String text = String.concat ("na", "me")
+            Main.addLonger (names: &names, text: text)
+        }
+        const String noise = String.concat ("noi", "se")
+        for (const String name in names)
+        {
+            print (name, noise)
+        }
+    }
+
+    /// Only numbers leave the block, so the copies stay in it, and the memory does not grow.
+    static void lengths (const String text)
+    {
+        int64 length = 0
+        String fixed = ""
+        Box box = Box (text: "", entry: null, size: 0)
+        const int64 before = Memory.used ()
+        for (int64 i = 0; i < 2000; ++i)
+        {
+            @context
+            {
+                const String inner = String.concat (text, "!")
+                length = Main.pick (left: copy (inner), right: "").byteLength
+                length = Main.wrap (copy (inner)).text.byteLength
+                fixed = Entry (name: "fixed", parts: [Main.pick (left: copy (inner), right: "")]).name
+                box.setSize (Main.pick (left: copy (inner), right: "").byteLength)
+            }
+        }
+        fixed = String.concat (fixed, "!")
+        print (length, fixed, box.size, Memory.used () == before)
+    }
+
+    /// In a loop, so that memory which is gone is used again.
+    static void loop (Box box)
+    {
+        for (int64 i = 0; i < 3; ++i)
+        {
+            @context
+            {
+                const String text = String.concat ("round ", i == 1 ? "one" : "other")
+                box.setText (i == 2 ? copy (text) : Main.pick (left: copy (text), right: ""))
+                const String noise = String.concat (text, text)
+                print (box.text, noise.byteLength)
+            }
+            const String other = String.concat ("noise ", "noise")
+            print (box.text, other)
+        }
+    }
+
+    static void main ()
+    {
+        Box outer = Box (text: "", entry: null, size: 0)
+        String title = "t"
+        String last = ""
+        @context
+        {
+            Box inner = Box (text: "", entry: null, size: 0)
+            const String text = String.concat ("some ", "text")
+            outer.setTwice (copy (text))
+            Settings.getInstance ().setTitle (copy (text))
+            title = Main.pick (left: title, right: copy (text))
+            Main.fill (first: &outer, second: &inner, text: copy (text))
+            inner.setText (text)
+            Main.keepForBoth (box: &outer, text: text)
+            last = outer.swap (Main.pick (left: copy (text), right: "x"))
+        }
+        print (outer.text, title, Settings.getInstance ().title, last)
+        print (Main.pickLater ("abc"))
+        Main.nested (box: &outer, text: String.concat ("ne", "sted"))
+        Main.parts (String.concat ("part", ""))
+        Main.arrays ()
+        Main.lengths (String.concat ("a longer text, of which ", "only the length is needed"))
+        Main.loop (&outer)
+        Main.keepPair (box: &outer, name: String.concat ("a", "b"), isLong: true)
+        print (outer.text)
+        const Entry made = Main.make (name: outer.text, part: title)
+        outer.setEntry (made)
+        print (made.name, made.parts[0], outer.entry == null)
+    }
+}

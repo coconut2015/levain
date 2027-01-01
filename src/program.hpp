@@ -266,10 +266,12 @@ namespace levain
         bool isParameter = false;
         bool isCaptured = false; // a parameter that nobody wrote, for what a lambda uses
         /**
-         * Whether the function can leave something in this parameter that is released with the
-         * current context: what it made, or another argument.
+         * Whether the function can leave something in this parameter that it made in the current
+         * context, so that the object has to live there too.
          */
-        bool keepsMemory = false;
+        bool getsNewMemory = false;
+        /** The other parameters of which the function can leave something in this one. */
+        std::set<const Symbol*> kept;
         int depth = 0;  // how many context blocks enclose the declaration
         int region = 0; // the innermost context that its value can point into
         bool isBorrowed = false;   // a text that somebody else keeps as long as it is needed
@@ -280,6 +282,10 @@ namespace levain
 
         // functions
         std::vector<Symbol*> parameters;
+        /** Whether the result can have something that was made in the current context. */
+        bool returnsNewMemory = false;
+        /** The parameters of which the result can have something, without a copy. */
+        std::set<const Symbol*> returned;
         /** The function that a lambda is written in. A lambda is a function of its own. */
         Symbol* enclosing = nullptr;
         int lambdaCount = 0; // how many are written in this one

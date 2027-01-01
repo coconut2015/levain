@@ -1,0 +1,27 @@
+import system:Error
+
+/// An error has its message in the context of the block that catches it.
+class Main
+{
+    static const String escape ()
+    {
+        String kept = ""
+        @context
+        {
+            try
+            {
+                print (1)
+            }
+            catch (const Error error)
+            {
+                kept = error.getMessage ()
+            }
+        }
+        return kept
+    }
+
+    static void main ()
+    {
+        print (Main.escape ())
+    }
+}

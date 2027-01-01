@@ -1460,9 +1460,26 @@ namespace levain
         }
         for (const Symbol* parameter : function->parameters)
         {
-            if (parameter->keepsMemory && !function->isVirtual)
+            if (function->isVirtual)
             {
-                out << "keeps memory in " << parameter->name << '\n';
+                continue;
+            }
+            if (parameter->getsNewMemory)
+            {
+                out << "makes memory for " << parameter->name << '\n';
+            }
+            bool isFirst = true;
+            for (const Symbol* other : function->parameters)
+            {
+                if (parameter->kept.count (other) != 0)
+                {
+                    out << (isFirst ? "keeps " : ", ") << other->name;
+                    isFirst = false;
+                }
+            }
+            if (!isFirst)
+            {
+                out << " in " << parameter->name << '\n';
             }
         }
         auto addVariables = [&] (const char* text, const Symbols& variables)

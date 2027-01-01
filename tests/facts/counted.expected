@@ -124,7 +124,7 @@ Shop.fail
     can throw NoItemException, after changing nothing
 Shop.rename
     changes this.title
-    keeps memory in this
+    keeps title in this
     counts texts or arrays of title
     gets or frees memory of this
 Shop.clear
@@ -143,7 +143,7 @@ Shop.growOther
     allocates memory
 Shop.retitle
     changes this.title
-    keeps memory in this
+    makes memory for this
     counts texts or arrays of this
     gets or frees memory of this
     allocates memory

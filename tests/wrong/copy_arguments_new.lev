@@ -1,0 +1,25 @@
+/// Nothing says what a new object has after a function has changed it, so its parts do not leave.
+class Box
+{
+    String text
+
+    const String exchange (const String text)
+    {
+        this.text = text
+        return this.text
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        String title = ""
+        @context
+        {
+            const String text = String.concat ("a", "b")
+            title = Box ("").exchange (copy (text))
+        }
+        print (title)
+    }
+}
