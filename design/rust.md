@@ -10,7 +10,7 @@ and of the standard library only what most programs need.
 |---|---|
 | Memory safety without a garbage collector | The checks for owners and references, and `@context` blocks that release everything at once |
 | Ownership, borrowing | One owner for what can change, and `&` at calls. A result can refer to a part of `this` with `const T&`, or `T&`. No lifetimes are written, since the compiler finds what refers to what |
-| `Rc<str>`, `Rc<[T]>` | Texts and arrays are counted without writing it. A task only borrows them, or makes a `copy` |
+| `Rc<str>`, `Rc<[T]>` | Texts and `T[]` are counted without writing it, and a `T[SIZE]` is a plain value. A task only borrows them, or makes a `copy` |
 | `Drop` | `Closeable`, closed at the end of the block |
 | `Option` for a value that may be missing | `T?`, which has to be checked for `null` |
 | `Result` and `?` to pass failures on | Exceptions, which the compiler finds and `throws only` limits. A call needs no mark |
@@ -50,7 +50,7 @@ In the order in which programs need them most:
 1. **A template that asks for an interface**, such as a `T` that is `Comparable`. In Rust these are trait bounds. Without it, a mistake
    is only found with the types of a caller, and a map with keys of any type has no clear contract.
 2. **A class that contains itself**, as with `Box`: a list whose node has the next one, or a tree with a left and a right side. `Node? next` is an
-   error today, and only `Node[] children` works. There is one owner and no cycle, so this is much easier than the next point.
+   error today. It works with `Node[] children`, or with a base class that has `virtual` functions. There is one owner and no cycle, so this is much easier than the next point.
 3. **Data with cycles or parents that changes**: graphs, and trees whose nodes know their parent. Rust uses `Weak`, `RefCell` or an arena with
    indexes.
 4. **Objects that have to be closed in arrays and as `T?`**, such as a list of open connections.
@@ -58,7 +58,7 @@ In the order in which programs need them most:
 6. **Results that are a part of an argument**, or a slice of `this`, and slices that can change. Today only a part of `this` can be handed out, or a
    new object with a field that refers to the argument.
 7. **Maps, sets, files and the network**, as libraries. That they come is clear, but not what they look like.
-8. **Sharing any object**, as `Rc` and `Arc` do. Only texts and arrays are counted, and not across tasks.
+8. **Sharing any object**, as `Rc` and `Arc` do. Only texts and `T[]` are counted, and not across tasks.
 9. **Lambdas that are kept**, as `Box<dyn Fn>`, and lambdas that change what is around them. For the first, an interface with one function does it today.
 10. **More for interfaces**: functions with a body, as the default methods of traits, and types that belong to an interface, as `Iterator::Item`.
 11. **Steps one after another on iterators**, such as `map` and `filter` without an array in between.
@@ -80,8 +80,8 @@ These were decided against, each for a reason. Whether the goal changes that is 
 | **Types that are left out (`let x = ...`)** | AI writes the type, and people read it | The type |
 
 **Of these, enums with data are the largest gap.** The result of a parser, a message or a syntax tree is often one of several kinds, each with its own
-values. Today a class has an `enum` field and all values. A contract such as `requires this.kind == NodeKind.NUMBER` keeps others from reading the
-wrong one, and an `invariant` keeps the values right for the kind. But somebody has to write both for each kind, the compiler does not
+values. Today a class has an `enum` field and all values. A contract such as `requires this.kind == NodeKind.NUMBER` protects a getter, but not the field
+itself within the module, and an `invariant` keeps the values right for the kind. But somebody has to write both for each kind, the compiler does not
 derive them from the `enum`, and a `switch` does not have to treat all kinds.
 
 `Result` as a value belongs here too, such as an array with what became of each request. So does a missing value within one that may be missing
