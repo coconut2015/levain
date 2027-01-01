@@ -63,7 +63,7 @@ belongs. An array knows its context already today, and grows there. For a single
 
 - **Outside of its block, a text or an array of `shop` can be read in one statement**, such as `print (shop.getContent ().title)`. A variable, a field or a result that keeps it needs `promote` or `copy`. Otherwise the variable
   would count a text that is gone, or that another task counts at the same moment. It is not enough that the variable is not used any more, since it stops counting only at the end of its block.
-- If a function returns a text or an array of its argument, the result belongs to the same context as the argument. The facts of today say which functions do that.
+- If a function returns a text or an array of its argument, or an object that has one, the result belongs to the same context as the argument. The facts of today say which functions do that.
 - A text from outside is copied in, also if it will stay for long.
 - Two contexts are two places, also `shops[i]` and `shops[k]`, and `shop` before and after it has been replaced.
 
@@ -71,6 +71,7 @@ belongs. An array knows its context already today, and grows there. For a single
 
 - **Arguments of calls**, as in `shop.getMutableContent ().setTitle (promote (text))`. Today only an assignment, a declaration, a `return` and `append` know where a value goes. In an argument, `promote` goes one block out. The place becomes
   the context of the object in which the function keeps its argument. The compiler knows that object.
+- If the function can return the argument, as in `title = Main.pick (left: a, right: promote (b))`, the place is the one where the result goes. If it does neither, `promote` there is an error, since nothing would need the copy.
 - If a function can keep an argument in two objects of different contexts, there is no single place, and the call is an error.
 - **A parameter is not such a place.** In `static void rename (Shop content, const String title)`, nobody knows in which context `content` is. So the function uses `copy`, and its callers need the block of the next section.
 
@@ -87,12 +88,13 @@ belongs. An array knows its context already today, and grows there. For a single
 
 - Without the block, such a call is an error of the compiler, whose message says to write the block.
 - **Changing a number, `append` for an array of numbers or links, and an assignment with `promote` need no block.**
-- Two facts take the place of `keeps memory in shop`: that a function keeps an argument there, for which a promoted argument is enough, and that it makes new memory for it, which needs the block. A virtual function counts as one that makes some.
+- Two facts take the place of `keeps memory in shop`: that a function keeps an argument there, for which a promoted argument is enough, and that it makes new memory for it, which needs the block. An array that grows is not new memory in this sense, since it grows in its own context, also in a function. A virtual function counts as one that makes some.
 - A function that makes memory for parts of two contexts cannot be called, since only one is the current one.
 - It is also the cheap way: the result of a function is made inside at once. Without the block it is made outside and then copied.
 - At the end of the block, its variables are freed one by one, and `shop` stays.
 - An `@context` without a name can be in it, for what is only needed for a short time. In a block for another context, nothing in `shop` can get new memory by such functions.
-- **While the block runs, `shop` can change, but nobody can replace, hand over or free it**, also no function that is called in it.
+- **While the block runs, `shop` can change, but nobody can replace, hand over or free it**, also no function that is called in it. **It cannot be lent to a task for changes either**, since both would take memory and count texts
+  there without a lock. That holds for the callers of a function too, if the block is there. To lend it as `const` is fine.
 
 If an exception leaves the block, `shop` stays as it is at that moment, as with any other object. Who wants all or nothing makes a new context and then replaces the old one:
 
@@ -143,7 +145,7 @@ static void connect (Context<Nfa> nfa, const Link<State> from, const Link<State>
 
 - **Each object that is added gets a number that no other one in the program ever gets**, with 64 bits. It is in the table, and in the link, next to the place in the table. So one comparison finds both mistakes: an object that was
   removed, and a link for another context. The address of the context would not be enough, since a new one can get the address of an old one. Each thread takes such numbers in blocks, so it needs no lock for them.
-- No program can see the number, so what it does never depends on it.
+- No program can see the number. Two links are equal if place and number are. As the key in a map, a link is hashed by its place alone, which only depends on what was added to and removed from this context. A link has no order, so it cannot be sorted or be in a `TreeMap`.
 - **It is one contract**: `get`, `getMutable` and `remove` have `requires this.contains (link)`, and `add` ensures it for its result. So the prover can leave out the check where it can follow the links. All others
   stay, also in release builds.
 - `contains (link)` is how a program asks.
@@ -170,6 +172,7 @@ It holds only within these limits:
 - In a statement with `getMutable (link)`, `shop` can only be used for its content, and for objects with other links. That the links differ is proved, or checked when the program runs, also for a `get` next to a `getMutable`.
 - **The whole `shop` cannot be used there**: not as an argument, not in a lambda that is passed along, and not by a called function that reaches it through a singleton.
 - `add`, `remove`, `@context (shop)` and handing over are changes of all of it. So they cannot be in a loop over one of its arrays, or while a part of it is used.
+- A name for a part, such as `const Customer first = shop.get (ada)`, keeps others away from all of `shop` up to its last use, as today. Only parts without a name have the exception.
 - Going through the links of one object while another one changes is an error, since it could be the same object. There, the links are copied first. They are only numbers, so that costs little.
 
 ## 5. Moving it
