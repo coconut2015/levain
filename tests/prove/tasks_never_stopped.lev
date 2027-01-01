@@ -1,0 +1,222 @@
+import system:CheckError
+import system:Closeable
+import system:Error
+import system:Task
+
+// while a task stops, no 'catch' gets an error of a 'finally', a 'close ()' or another task
+class Gate : Closeable
+{
+    int64 state
+
+    const bool isClosed () const
+    {
+        return this.state == 0
+    }
+
+    void close ()
+    {
+        check (this.state > 0)
+        this.state = 0
+    }
+}
+
+interface Work
+{
+    void run () const
+        never throws
+}
+
+class Main
+{
+    static const int64 same (const int64 value)
+        never errors
+    {
+        return value
+    }
+
+    static void fail (const int64 value)
+    {
+        check (value > 0)
+    }
+
+    static void cleaned (const int64 value)
+        never errors
+    {
+        tasks
+        {
+            const Task<int64> task = start Main.same (value)
+            try
+            {
+                try
+                {
+                    print (task.get ())
+                }
+                finally
+                {
+                    check (value > 0)
+                }
+            }
+            catch (const Error)
+            {
+                print ("caught")
+            }
+        }
+    }
+
+    static void closed (const int64 value)
+        never errors
+    {
+        try
+        {
+            tasks
+            {
+                const Gate gate = Gate (state: value)
+                const Task<int64> task = start Main.same (value)
+                print (task.get (), gate.state)
+            }
+        }
+        catch (const Error)
+        {
+            print ("caught")
+        }
+    }
+
+    /// It waits for the task before it closes the gate, also if nothing else waits.
+    static void closedLater (const int64 value)
+        never errors
+    {
+        try
+        {
+            tasks
+            {
+                const Gate gate = Gate (state: value)
+                start Main.ignore (value)
+                print (gate.state)
+            }
+        }
+        catch (const Error)
+        {
+            print ("caught")
+        }
+    }
+
+    static void ignore (const int64 value)
+        never errors
+    {
+    }
+
+    static void started (const int64 value)
+        never errors
+    {
+        try
+        {
+            tasks
+            {
+                start Main.fail (value)
+            }
+        }
+        catch (const CheckError)
+        {
+            print ("caught")
+        }
+    }
+
+    static void waiting (const int64 value)
+    {
+        tasks
+        {
+            start Main.fail (value)
+        }
+    }
+
+    static void called (const int64 value)
+        never errors
+    {
+        try
+        {
+            Main.waiting (value)
+        }
+        catch (const Error)
+        {
+            print ("caught")
+        }
+    }
+
+    static void replaced (const Work work)
+        never errors
+    {
+        try
+        {
+            work.run ()
+        }
+        catch (const Error)
+        {
+            print ("caught")
+        }
+    }
+
+    static void undone (const int64 value)
+        never errors
+    {
+        transaction (t)
+        {
+            Main.waiting (value)
+        }
+        complete
+        {
+        }
+        print (t.isSuccessful ())
+    }
+
+    /// Nothing waits in the block before the 'finally', so the 'catch' gets its error.
+    static void quick (const int64 value)
+        never errors
+    {
+        try
+        {
+            try
+            {
+                print (value)
+            }
+            finally
+            {
+                check (value > 0)
+            }
+        }
+        catch (const Error)
+        {
+            print ("caught")
+        }
+    }
+
+    /// What can fail comes when the waiting is over.
+    static void after (const int64 value)
+        never errors
+    {
+        try
+        {
+            tasks
+            {
+                const Task<int64> task = start Main.same (value)
+                print (task.get ())
+            }
+            check (value > 0)
+        }
+        catch (const Error)
+        {
+            print ("caught")
+        }
+    }
+
+    static void main ()
+    {
+        Main.cleaned (1)
+        Main.closed (1)
+        Main.closedLater (1)
+        Main.started (1)
+        Main.called (1)
+        Main.undone (1)
+        Main.quick (1)
+        Main.after (1)
+    }
+}

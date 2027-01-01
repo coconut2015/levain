@@ -173,8 +173,8 @@ class Main
             {
                 const Task<int64> first = start Main.checked (value)
                 const Task<int64> second = start Main.checked (1)
-                print (second.get ())
                 print (first.get ())
+                print (second.get ())
             }
             return 1
         }

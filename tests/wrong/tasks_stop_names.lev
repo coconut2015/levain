@@ -1,0 +1,25 @@
+import system:Task
+
+// how a task is stopped, and how it asks for that
+class Main
+{
+    static const int64 same (const int64 value)
+    {
+        return value
+    }
+
+    static void main ()
+    {
+        tasks
+        {
+            const Task<int64> one = start Main.same (1)
+            one.stop (1)
+            const int64 result = one.stop ()
+            one.cancel ()
+            print (one.isStopped ())
+            print (Task.isStopped (1))
+            Task.stop ()
+            print (Task.isStopped () == 1)
+        }
+    }
+}

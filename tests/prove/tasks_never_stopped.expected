@@ -1,0 +1,7 @@
+tasks_never_stopped.lev:43:15: error: 'Main.cleaned' could stop with an error: line 56, not proved: this 'check' holds; no 'catch' gets this while the task is stopped
+tasks_never_stopped.lev:67:15: error: 'Main.closed' could stop with an error: line 18, not proved: this 'check' holds; no 'catch' gets this while the task is stopped
+tasks_never_stopped.lev:86:15: error: 'Main.closedLater' could stop with an error: line 18, not proved: this 'check' holds; no 'catch' gets this while the task is stopped
+tasks_never_stopped.lev:109:15: error: 'Main.started' could stop with an error: line 39, not proved: this 'check' holds; no 'catch' gets this while the task is stopped
+tasks_never_stopped.lev:133:15: error: 'Main.called' could stop with an error: line 39, not proved: this 'check' holds; no 'catch' gets this while the task is stopped
+tasks_never_stopped.lev:146:15: error: 'Main.replaced' could stop with an error: 'Work.run' can be replaced, and does not say 'never errors'; no 'catch' gets this while the task is stopped
+tasks_never_stopped.lev:159:15: error: 'Main.undone' could stop with an error: line 39, not proved: this 'check' holds; no 'catch' gets this while the task is stopped

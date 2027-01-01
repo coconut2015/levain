@@ -42,7 +42,7 @@ namespace levain
     X (If) X (For) X (Count) X (While) X (Transaction) X (Tasks) X (Join) X (HandOver) X (Try) X (Catch) X (Finally)                               \
     X (Lambda) X (ForAll) X (Exists) X (Binary) X (Unary) X (Compare) X (Conditional)              \
     X (Range) X (Assembly) X (Operands) X (Instruction)                                \
-    X (Start) X (Get) X (Call) X (Argument) X (Operator) X (Index) X (Member) X (Array)                              \
+    X (Start) X (Get) X (Stop) X (Call) X (Argument) X (Operator) X (Index) X (Member) X (Array)                              \
     X (Name) X (Number) X (Character) X (Size) X (Duration) X (String) X (True) X (False) X (None) X (Unset) X (MustClose)
     // clang-format on
 

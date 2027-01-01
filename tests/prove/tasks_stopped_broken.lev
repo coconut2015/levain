@@ -1,0 +1,58 @@
+import system:Task
+
+// a task that is stopped in the middle of a change leaves the object broken, and the program goes on
+class Pair
+{
+    int64 low
+    int64 high
+
+    invariant this.low <= this.high
+
+    static const int64 same (const int64 value)
+        never errors
+    {
+        return value
+    }
+
+    /// Between both changes it waits, so it can be stopped there.
+    void set (const int64 low, const int64 high)
+        requires low <= high
+        never errors
+    {
+        this.low = high
+        tasks
+        {
+            const Task<int64> task = start Pair.same (high)
+            print (task.get ())
+        }
+        this.high = high
+        this.low = low
+    }
+
+    const int64 first () const
+        never errors
+    {
+        return this.low
+    }
+}
+
+class Main
+{
+    static void stopped ()
+        never errors
+    {
+        Pair pair = Pair (low: 1, high: 2)
+        tasks
+        {
+            const Task<void> task = start pair.set (low: 3, high: 4)
+            task.stop ()
+        }
+        const int64 first = pair.first ()
+        print (first)
+    }
+
+    static void main ()
+    {
+        Main.stopped ()
+    }
+}

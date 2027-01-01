@@ -1097,8 +1097,22 @@ namespace levain
                     emitEntry (function);
                     emitWholeCheck (function);
                 }
+                emitProtection (function);
                 emitChecked (function, contracts);
                 close ();
+            }
+
+            /**
+             * Nothing stops in the middle of a 'close ()', also not in what it ensures. 'isClosed'
+             * decides whether something has to be closed, so that has to have an answer too.
+             */
+            void
+            emitProtection (const Symbol* function)
+            {
+                if (worksIfBroken (function) && function->facts.waits)
+                {
+                    line ("const lv::Protected " + unique ("whole") + ";");
+                }
             }
 
             /**
@@ -1170,7 +1184,8 @@ namespace levain
             {
                 // that something is proved also says that the prover was there
                 return function->node->keepsInvariant && function->facts.error.empty () &&
-                       !function->facts.needsWhole && !function->allocates;
+                       !function->facts.needsWhole && !function->allocates &&
+                       !function->facts.waits;
             }
 
             /** The body of a function, which has to keep the invariants of its object. */
@@ -2074,6 +2089,10 @@ namespace levain
                 }
                 line ("auto " + cleanup + " = lv::finally ([&] ()");
                 open ();
+                if (!node->isAdded && canWait (last))
+                {
+                    line ("const lv::Protected " + unique ("whole") + ";");
+                }
                 emitStatements (last->firstChild->firstChild);
                 close (");");
                 emitEnding (node, cleanup, [&] { emitCleanedUp (node, cleanup); });
@@ -2158,6 +2177,10 @@ namespace levain
                 // error
                 line ("catch (...)");
                 open ();
+                if (startsWithJoin (node->lastChild))
+                {
+                    line (m_tasks.back () + ".leave ();");
+                }
                 line (cleanup + ".run ();");
                 line ("throw;");
                 close ();
@@ -2209,6 +2232,14 @@ namespace levain
             emitTryBlock (const Node* node)
             {
                 const Node* handler = node->firstChild->next;
+                // a stop goes on through the 'catch', and so does an error that takes its place
+                std::string stop =
+                    keepsErrors (node) && canWait (node->firstChild) ? unique ("stop") : "";
+                if (!stop.empty ())
+                {
+                    open ();
+                    line ("const std::size_t " + stop + " = lv::stopping ().stop;");
+                }
                 line ("try");
                 open ();
                 if (keepsErrors (node))
@@ -2230,7 +2261,7 @@ namespace levain
                     const Node* exception = handler->firstChild;
                     if (catchesErrors (handler))
                     {
-                        emitErrorHandler (handler);
+                        emitErrorHandler (handler, stop);
                         continue;
                     }
                     std::string name = handler->symbol == nullptr
@@ -2249,16 +2280,27 @@ namespace levain
                 {
                     m_slots.push_back (slot);
                 }
+                if (!stop.empty ())
+                {
+                    close ();
+                }
             }
 
             void
-            emitErrorHandler (const Node* handler)
+            emitErrorHandler (const Node* handler, const std::string& stop)
             {
                 std::string error = unique ("error");
                 const Symbol* symbol = handler->firstChild->symbol;
                 line ("catch (const " + getErrorClass (symbol) + "& " + error + ")");
                 open ();
                 line ("(void)" + error + ";");
+                if (!stop.empty ())
+                {
+                    line ("if (lv::isPassedByStop (" + stop + "))");
+                    open ();
+                    line ("throw;");
+                    close ();
+                }
                 if (handler->symbol != nullptr)
                 {
                     std::string name = "v_" + handler->symbol->name;
@@ -2592,6 +2634,8 @@ namespace levain
                         return startTask (node, false);
                     case NodeKind::Get:
                         return "v_" + node->symbol->name + ".get ()";
+                    case NodeKind::Stop:
+                        return "v_" + node->symbol->name + ".stop ()";
                     default:
                         return "";
                 }
@@ -3066,6 +3110,10 @@ namespace levain
                 if (name == "memoryUsed")
                 {
                     return "lv::memoryUsed (" + context (node->context) + ")";
+                }
+                if (name == "isStopped")
+                {
+                    return "lv::isStopped ()";
                 }
                 if (getChangedArray (node) != nullptr && name != "append")
                 {

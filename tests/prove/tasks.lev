@@ -84,7 +84,6 @@ class Main
     }
 
     static void waited (const int64 value)
-        never errors
     {
         try
         {
@@ -100,9 +99,7 @@ class Main
         }
     }
 
-    /// The error is gone after the 'get ()', so none is left for the end of the block.
     static void taken (const int64 value)
-        never errors
     {
         tasks
         {

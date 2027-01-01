@@ -937,6 +937,41 @@ namespace levain
     }
 
     bool
+    canWait (const Node* code)
+    {
+        if (code->kind == NodeKind::Get || code->kind == NodeKind::Join)
+        {
+            return true;
+        }
+        const Symbol* called = getCalled (code);
+        bool isNew = code->kind == NodeKind::Call && code->symbol != nullptr &&
+                     code->symbol->kind == SymbolKind::Class;
+        if (called != nullptr && !code->isStarted && called->facts.waits)
+        {
+            return true;
+        }
+        if (isNew || code->isWholeObject)
+        {
+            for (const Symbol* invariant :
+                 getInvariants (isNew ? code->symbol : code->type->symbol))
+            {
+                if (invariant->facts.waits)
+                {
+                    return true;
+                }
+            }
+        }
+        for (const Node* child = code->firstChild; child != nullptr; child = child->next)
+        {
+            if (canWait (child))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool
     looksAround (const Node* code)
     {
         // equal arrays can have different room for more elements
@@ -946,7 +981,7 @@ namespace levain
         // how much memory is left decides about some errors, and only the real class of an
         // exception has its name
         if (isCapacity || isSingleton || catchesErrors (code) || isBuiltinCall (code, "readName") ||
-            isBuiltinCall (code, "memoryUsed") ||
+            isBuiltinCall (code, "memoryUsed") || isBuiltinCall (code, "isStopped") ||
             (isFunctionCall (code) && code->symbol->facts.looksAround))
         {
             return true;
@@ -1224,9 +1259,26 @@ namespace levain
             }
             bool isNew = !facts.looksAround;
             facts.looksAround = true;
+            facts.waits = true;
             facts.needsWhole = true;
             facts.mayNotEnd = true;
             return isNew;
+        }
+
+        bool
+        canWait (const Symbol* function)
+        {
+            if (canBreakInvariant (function))
+            {
+                for (const Symbol* invariant : getInvariants (function->owner))
+                {
+                    if (invariant->facts.waits)
+                    {
+                        return true;
+                    }
+                }
+            }
+            return levain::canWait (function->node);
         }
 
         bool
@@ -1253,6 +1305,11 @@ namespace levain
             if (!facts.looksAround && looksAround (function->node))
             {
                 facts.looksAround = true;
+                isNew = true;
+            }
+            if (!facts.waits && canWait (function))
+            {
+                facts.waits = true;
                 isNew = true;
             }
             if (!facts.needsWhole && needsWhole (function->node, checksWhole (function)))

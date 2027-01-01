@@ -22,7 +22,7 @@ and of the standard library only what most programs need.
 | Slices for reading, arrays of a fixed size | `slice`, `T[SIZE]`, and `T[max]` with room for at most `max` |
 | Constants | `static const`, where the compiler only knows simple integers in advance |
 | Checked and wrapping calculation | Always checked, and `wrappingAdd`, `saturatingAdd` and the like |
-| Scoped threads | `tasks`, `start`, `get ()` |
+| Scoped threads | `tasks`, `start`, `get ()`, and `stop ()`, which Rust does not have for threads |
 | Modules, Cargo, dependencies from Git | Modules with `public`, `module.toml` |
 | Tests, documentation in the code | `@test`, `levain test` with coverage, `///` |
 

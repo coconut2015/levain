@@ -8,7 +8,10 @@
 ///     }
 ///
 /// In the '<...>' is what the function returns, which can be 'void'. 'get ()' waits for the end of the task and
-/// gives the result. Each task has at most one, and the block waits for all others.
+/// gives the result. 'stop ()' takes its place if nobody wants the result any more: it asks the task to stop, and does
+/// not wait. Each task has at most one of them, and the block waits for all others.
+///
+/// A task stops where it waits. A long calculation asks 'Task.isStopped ()' and ends by itself.
 public class Task
 {
 }
