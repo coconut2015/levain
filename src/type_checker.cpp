@@ -539,7 +539,7 @@ namespace levain
                             }
                         }
                         checkInterfaces (symbol);
-                        attempt ([&] { checkCloseable (symbol); });
+                        attempt ([&] { checkReleasable (symbol); });
                         attempt ([&] { checkNamesOfSingleton (symbol); });
                 }
                 m_stage = before;
@@ -3349,7 +3349,7 @@ namespace levain
                 {
                     resolveMember (symbol, node);
                 }
-                addClosing (symbol);
+                addReleasing (symbol);
                 attempt ([&] { checkSingletonClass (symbol); });
             }
 
@@ -3408,21 +3408,21 @@ namespace levain
                     });
             }
 
-            /** Whether an object owns something that has to be closed. */
+            /** Whether an object owns something that has to be released. */
             static bool
-            hasToBeClosed (const Symbol* field)
+            hasToBeReleased (const Symbol* field)
             {
-                return !field->isReference && isCloseable (field->type);
+                return !field->isReference && isReleasable (field->type);
             }
 
             /**
-             * Gives a 'Closeable' its 'close' and 'isClosed', if it only contains others and nobody
-             * wrote them. The first one is empty, since the fields are closed after it.
+             * Gives a 'Releasable' its 'release' and 'isReleased', if it only contains others and
+             * nobody wrote them. The first one is empty, since the fields are released after it.
              */
             void
-            addClosing (Symbol* symbol)
+            addReleasing (Symbol* symbol)
             {
-                if (symbol->isInterface || symbol->isException || !isCloseable (symbol->type))
+                if (symbol->isInterface || symbol->isException || !isReleasable (symbol->type))
                 {
                     return;
                 }
@@ -3435,7 +3435,7 @@ namespace levain
                     {
                         return; // it is reported, and could be one that counts
                     }
-                    if (!hasToBeClosed (field))
+                    if (!hasToBeReleased (field))
                     {
                         continue;
                     }
@@ -3445,13 +3445,13 @@ namespace levain
                     Node* object =
                         makeNode (place, NodeKind::Member, m_program.keepName (field->name),
                                   {makeNode (place, NodeKind::Name, "this")});
-                    asked.push_back (
-                        makeNode (place, NodeKind::Call, "(",
-                                  {makeNode (place, NodeKind::Member, IS_CLOSED_NAME, {object})}));
+                    asked.push_back (makeNode (
+                        place, NodeKind::Call, "(",
+                        {makeNode (place, NodeKind::Member, IS_RELEASED_NAME, {object})}));
                 }
-                // whoever says when it is closed has something else that has to be closed
-                bool isAsked = symbol->members.count (std::string (IS_CLOSED_NAME)) != 0;
-                if (!isAsked && needsDefault (symbol, IS_CLOSED_NAME, hasOwn))
+                // whoever says when it is released has something else that has to be released
+                bool isAsked = symbol->members.count (std::string (IS_RELEASED_NAME)) != 0;
+                if (!isAsked && needsDefault (symbol, IS_RELEASED_NAME, hasOwn))
                 {
                     Node* condition = asked[0];
                     for (std::size_t i = 1; i < asked.size (); ++i)
@@ -3463,12 +3463,12 @@ namespace levain
                     type->bound = m_bool;
                     Node* result = makeNode (symbol->node, NodeKind::Result, "", {type});
                     result->isConst = true;
-                    addDefault (symbol, IS_CLOSED_NAME, result,
+                    addDefault (symbol, IS_RELEASED_NAME, result,
                                 makeNode (symbol->node, NodeKind::Return, "return", {condition}));
                 }
-                if (!isAsked && needsDefault (symbol, CLOSE_NAME, hasOwn))
+                if (!isAsked && needsDefault (symbol, RELEASE_NAME, hasOwn))
                 {
-                    addDefault (symbol, CLOSE_NAME, makeNode (symbol->node, NodeKind::Result, ""),
+                    addDefault (symbol, RELEASE_NAME, makeNode (symbol->node, NodeKind::Result, ""),
                                 nullptr);
                 }
             }
@@ -3487,13 +3487,13 @@ namespace levain
                 }
             }
 
-            /** Why the compiler does not write a function of a 'Closeable', if it is one. */
+            /** Why the compiler does not write a function of a 'Releasable', if it is one. */
             static std::string
             explainNoDefault (const Symbol* symbol, const Symbol* promise)
             {
-                if (!isCloseable (promise->owner->type) || !isCloseable (symbol->type) ||
-                    (promise->node->lexeme.text != CLOSE_NAME &&
-                     promise->node->lexeme.text != IS_CLOSED_NAME))
+                if (!isReleasable (promise->owner->type) || !isReleasable (symbol->type) ||
+                    (promise->node->lexeme.text != RELEASE_NAME &&
+                     promise->node->lexeme.text != IS_RELEASED_NAME))
                 {
                     return "";
                 }
@@ -3502,14 +3502,15 @@ namespace levain
                     return "; it has a field with this name";
                 }
                 bool hasFields =
-                    std::any_of (symbol->fields.begin (), symbol->fields.end (), hasToBeClosed);
-                return hasFields ? "; it has an 'isClosed' of its own, so only you know what else "
-                                   "has to be closed"
-                                 : "; none of its fields has to be closed, so only you know what "
-                                   "does";
+                    std::any_of (symbol->fields.begin (), symbol->fields.end (), hasToBeReleased);
+                return hasFields
+                           ? "; it has an 'isReleased' of its own, so only you know what else "
+                             "has to be released"
+                           : "; none of its fields has to be released, so only you know what "
+                             "does";
             }
 
-            /** Whether the compiler writes a function of a class with fields that are closed. */
+            /** Whether the compiler writes a function of a class with fields that are released. */
             static bool
             needsDefault (const Symbol* symbol, std::string_view name, bool hasOwn)
             {
@@ -3534,7 +3535,7 @@ namespace levain
                     addChild (body, statement);
                 }
                 Node* object = makeCapture (place, "this", symbol->type);
-                object->isConst = name == IS_CLOSED_NAME;
+                object->isConst = name == IS_RELEASED_NAME;
                 Node* function =
                     makeNode (place, NodeKind::Function, name,
                               {makeNode (place, NodeKind::Annotations, ""),
@@ -3542,7 +3543,7 @@ namespace levain
                                makeNode (place, NodeKind::Contracts, ""), body});
                 function->isAdded = true;
                 function->isPublic = place->isPublic;
-                function->isConst = name == IS_CLOSED_NAME;
+                function->isConst = name == IS_RELEASED_NAME;
                 function->isOverride = inherited != nullptr;
                 // as somebody would have to write it, so that it never decides about inheritance
                 function->isVirtual = symbol->base != nullptr || hasVirtual (place);
@@ -3652,7 +3653,7 @@ namespace levain
 
             // what refers to others stays where it was made, so that nobody loses sight of it
             void
-            requireNoCloseable (const Node* node, const Type* type)
+            requireNoReleasable (const Node* node, const Type* type)
             {
                 while (type->element != nullptr)
                 {
@@ -3664,9 +3665,9 @@ namespace levain
                                   "' is a singleton, and this would hold a second one; use '" +
                                   type->name + ".getInstance ()' where you need it");
                     }
-                    if (isCloseable (type))
+                    if (isReleasable (type))
                     {
-                        unsupported (node, "an array or a '?' with objects that are closed");
+                        unsupported (node, "an array or a '?' with objects that are released");
                     }
                 }
             }
@@ -3681,7 +3682,7 @@ namespace levain
                 }
                 if (m_classesAreKnown)
                 {
-                    requireNoCloseable (node, type);
+                    requireNoReleasable (node, type);
                 }
                 if (m_classesAreKnown && isInside && holdsReferences (type))
                 {
@@ -3783,7 +3784,7 @@ namespace levain
                     const Type* type = field->type;
                     if (type != nullptr)
                     {
-                        requireNoCloseable (field->node, type);
+                        requireNoReleasable (field->node, type);
                     }
                     bool isInFixed = false;
                     while (type != nullptr && (type->is (TypeKind::Optional) || isFixed (type)))
@@ -4297,7 +4298,7 @@ namespace levain
                         [&]
                         {
                             checkContract (node);
-                            if (isClosedCheck (function))
+                            if (isReleasedCheck (function))
                             {
                                 const Node* object = findWholeObject (node);
                                 if (object != nullptr)
@@ -4329,17 +4330,17 @@ namespace levain
                     return;
                 }
                 Node* body = contracts->next;
-                std::vector<Node*> closing = closeFields (function, body);
-                // each 'try' that closes a field is right by itself
+                std::vector<Node*> releasing = releaseFields (function, body);
+                // each 'try' that releases a field is right by itself
                 Node* written = body;
-                for (std::size_t i = 0; i < closing.size (); ++i)
+                for (std::size_t i = 0; i < releasing.size (); ++i)
                 {
                     written = written->firstChild->firstChild;
                 }
                 bool ends = checkBlock (written, written->firstChild);
-                checkClosing (closing);
+                checkReleasing (releasing);
                 if (canBreakInvariant (function) ||
-                    (isClosedCheck (function) && !getInvariants (function->owner).empty ()))
+                    (isReleasedCheck (function) && !getInvariants (function->owner).empty ()))
                 {
                     markWholeObjects (body);
                 }
@@ -4503,11 +4504,11 @@ namespace levain
                 }
             }
 
-            /** Whether this is the 'isClosed' of a 'Closeable'. */
+            /** Whether this is the 'isReleased' of a 'Releasable'. */
             static bool
-            isClosedCheck (const Symbol* function)
+            isReleasedCheck (const Symbol* function)
             {
-                return worksIfBroken (function) && !isClosing (function);
+                return worksIfBroken (function) && !isReleasing (function);
             }
 
             /** Where some code uses its whole object, and not only a field, checked or not yet. */
@@ -4530,16 +4531,16 @@ namespace levain
             }
 
             /**
-             * Whether this only asks the object of a function if it is closed, and nothing there
+             * Whether this only asks the object of a function if it is released, and nothing there
              * relies on the invariants. If the function that is called needs the whole object, it
              * checks its invariants itself, but a base class does not know those that came later.
              */
             bool
-            asksIfClosed (const Node* call, const Node* object) const
+            asksIfReleased (const Node* call, const Node* object) const
             {
                 if (call->kind != NodeKind::Call || call->symbol == nullptr ||
                     call->symbol->kind != SymbolKind::Function ||
-                    call->firstChild->next != object || !isClosedCheck (call->symbol))
+                    call->firstChild->next != object || !isReleasedCheck (call->symbol))
                 {
                     return false;
                 }
@@ -4556,8 +4557,8 @@ namespace levain
                 {
                     if (isThis (child) && node->kind != NodeKind::Member)
                     {
-                        bool isAsked = asksIfClosed (node, child);
-                        (isAsked ? child->isAskedIfClosed : child->isWholeObject) = true;
+                        bool isAsked = asksIfReleased (node, child);
+                        (isAsked ? child->isAskedIfReleased : child->isWholeObject) = true;
                     }
                     markWholeObjects (child);
                 }
@@ -4955,7 +4956,7 @@ namespace levain
             }
 
             ////////////////////////////////////////////////////////////////////
-            // Closing
+            // Releasing
             ////////////////////////////////////////////////////////////////////
 
             std::vector<int> m_blocks{0}; // those around a statement, by their numbers
@@ -4963,32 +4964,32 @@ namespace levain
             std::map<const Symbol*, int> m_ownerBlocks; // where each owner is declared
             std::set<const Symbol*> m_gone;             // the owners that have handed over
             const Node* m_keeper = nullptr; // the new object that can get what others own
-            bool m_isClosing = false;       // in a call of 'close' that nobody wrote
+            bool m_isReleasing = false;     // in a call of 'release' that nobody wrote
 
-            /** Whether an object has to be closed, and so has one owner. */
+            /** Whether an object has to be released, and so has one owner. */
             static bool
-            isCloseable (const Type* type)
+            isReleasable (const Type* type)
             {
                 return type != nullptr && type->is (TypeKind::Class) &&
-                       hasSystemInterface (type->symbol, "Closeable");
+                       hasSystemInterface (type->symbol, "Releasable");
             }
 
             /** Whether a new object of a type, such as a result, only has arrays of its own. */
             static bool
             hasOwnArrays (const Type* type)
             {
-                return canBeOpen (type) || isCloseable (type);
+                return canBeOpen (type) || isReleasable (type);
             }
 
-            /** A 'try' that closes something at its end, which goes around some statements. */
+            /** A 'try' that releases something at its end, which goes around some statements. */
             Node*
-            makeClosing (const Node* place, Node* body, std::initializer_list<Node*> calls)
+            makeReleasing (const Node* place, Node* body, std::initializer_list<Node*> calls)
             {
-                return makeClosing (place, body, std::vector<Node*> (calls));
+                return makeReleasing (place, body, std::vector<Node*> (calls));
             }
 
             Node*
-            makeClosing (const Node* place, Node* body, const std::vector<Node*>& calls)
+            makeReleasing (const Node* place, Node* body, const std::vector<Node*>& calls)
             {
                 Node* cleanup = makeNode (place, NodeKind::Block, "{");
                 for (Node* call : calls)
@@ -5002,31 +5003,31 @@ namespace levain
                 return result;
             }
 
-            /** The statement 'object.close ()'. */
+            /** The statement 'object.release ()'. */
             Node*
-            makeClose (const Node* place, Node* object)
+            makeRelease (const Node* place, Node* object)
             {
                 Node* call = makeNode (place, NodeKind::Call, "(",
-                                       {makeNode (place, NodeKind::Member, "close", {object})});
+                                       {makeNode (place, NodeKind::Member, "release", {object})});
                 Node* statement = makeNode (place, NodeKind::CallStatement, "(", {call});
                 statement->isAdded = true;
                 return statement;
             }
 
             void
-            checkClosing (const std::vector<Node*>& calls)
+            checkReleasing (const std::vector<Node*>& calls)
             {
                 Carried carried = m_carried; // of the block that this comes after
-                m_isClosing = true;
+                m_isReleasing = true;
                 for (Node* call : calls)
                 {
                     attempt ([&] { checkStatement (call); });
                 }
-                m_isClosing = false;
+                m_isReleasing = false;
                 m_carried = std::move (carried);
             }
 
-            /** Closes the object of a new variable after the rest of its block. */
+            /** Releases the object of a new variable after the rest of its block. */
             bool
             checkRest (Node* block, Node* variable)
             {
@@ -5039,9 +5040,9 @@ namespace levain
                 Node* object = makeNode (variable, NodeKind::Name, variable->lexeme.text);
                 object->symbol = symbol;
                 object->type = symbol->type;
-                Node* close = isLater (symbol) ? makeCloseIfOwned (variable, symbol)
-                                               : makeClose (variable, object);
-                std::vector<Node*> calls{close};
+                Node* release = isLater (symbol) ? makeReleaseIfOwned (variable, symbol)
+                                                 : makeRelease (variable, object);
+                std::vector<Node*> calls{release};
                 if (m_group != nullptr && m_group->block == m_blocks.back ())
                 {
                     // a task can still use it
@@ -5049,46 +5050,46 @@ namespace levain
                     join->isAdded = true;
                     calls.insert (calls.begin (), join);
                 }
-                Node* closing = makeClosing (variable, rest, calls);
-                closing->symbol = symbol;
-                addChild (block, closing);
+                Node* releasing = makeReleasing (variable, rest, calls);
+                releasing->symbol = symbol;
+                addChild (block, releasing);
 
                 std::size_t returned = m_returned.size ();
                 bool ends = checkStatements (rest, rest->firstChild);
-                checkClosing ({close});
+                checkReleasing ({release});
                 for (std::size_t i = returned; i < m_returned.size (); ++i)
                 {
                     const auto& [value, other] = m_returned[i];
-                    if (other == symbol && !isCloseable (value->type))
+                    if (other == symbol && !isReleasable (value->type))
                     {
                         report (value, "'" + symbol->name +
-                                           "' is closed after this is returned, which can change "
+                                           "' is released after this is returned, which can change "
                                            "it; use 'copy'");
                     }
                 }
                 return ends;
             }
 
-            /** Lets the 'close' of a class also close its fields, in the reverse order. */
+            /** Lets the 'release' of a class also release its fields, in the reverse order. */
             std::vector<Node*>
-            closeFields (const Symbol* function, Node* body)
+            releaseFields (const Symbol* function, Node* body)
             {
                 std::vector<Node*> calls;
-                if (function->node->lexeme.text != "close" || function->node->isStatic ||
+                if (function->node->lexeme.text != "release" || function->node->isStatic ||
                     function->enclosing != nullptr || !function->parameters[0]->isMutable ||
-                    !isCloseable (function->owner->type))
+                    !isReleasable (function->owner->type))
                 {
                     return calls;
                 }
                 const std::vector<Symbol*>& fields = function->owner->fields;
                 for (auto field = fields.rbegin (); field != fields.rend (); ++field)
                 {
-                    if ((*field)->isReference || !isCloseable ((*field)->type))
+                    if ((*field)->isReference || !isReleasable ((*field)->type))
                     {
                         continue;
                     }
                     Node* object = makeNode (function->node, NodeKind::Name, "this");
-                    calls.push_back (makeClose (
+                    calls.push_back (makeRelease (
                         function->node, makeNode (function->node, NodeKind::Member,
                                                   m_program.keepName ((*field)->name), {object})));
                 }
@@ -5099,14 +5100,14 @@ namespace levain
                     rest->lastChild = body->lastChild;
                     body->firstChild = nullptr;
                     body->lastChild = nullptr;
-                    // each has its own 'try', since closing the one before can end with an error
+                    // each has its own 'try', since releasing the one before can end with an error
                     for (std::size_t i = 0; i + 1 < calls.size (); ++i)
                     {
                         Node* around = makeNode (function->node, NodeKind::Block, "{");
-                        addChild (around, makeClosing (function->node, rest, {calls[i]}));
+                        addChild (around, makeReleasing (function->node, rest, {calls[i]}));
                         rest = around;
                     }
-                    addChild (body, makeClosing (function->node, rest, {calls.back ()}));
+                    addChild (body, makeReleasing (function->node, rest, {calls.back ()}));
                     m_changed.insert (function->parameters[0]);
                 }
                 return calls;
@@ -5114,7 +5115,7 @@ namespace levain
 
             /**
              * Checks that a singleton is not used as an object of a type that can be copied, since
-             * nobody sees there what is copied. What is closed can never be copied.
+             * nobody sees there what is copied. What is released can never be copied.
              */
             void
             checkNamesOfSingleton (const Symbol* symbol)
@@ -5123,7 +5124,7 @@ namespace levain
                 {
                     return;
                 }
-                if (symbol->base != nullptr && !isCloseable (symbol->base->type))
+                if (symbol->base != nullptr && !isReleasable (symbol->base->type))
                 {
                     fail (symbol->node, "'" + symbol->name +
                                             "' is a singleton, and could be copied "
@@ -5134,7 +5135,7 @@ namespace levain
                 }
                 for (const Symbol* interface : symbol->open)
                 {
-                    if (!isCloseable (interface->type))
+                    if (!isReleasable (interface->type))
                     {
                         fail (symbol->node,
                               "'" + symbol->name + "' is a singleton, and could be copied as a '" +
@@ -5144,16 +5145,16 @@ namespace levain
                 }
             }
 
-            /** Checks that no object of a class can lose its 'close'. */
+            /** Checks that no object of a class can lose its 'release'. */
             void
-            checkCloseable (Symbol* symbol)
+            checkReleasable (Symbol* symbol)
             {
-                bool isOne = isCloseable (symbol->type);
+                bool isOne = isReleasable (symbol->type);
                 bool hasFields = false;
-                const Node* field = nullptr; // the first own one that has to be closed
+                const Node* field = nullptr; // the first own one that has to be released
                 for (const Symbol* other : symbol->fields)
                 {
-                    if (other->isReference || !isCloseable (other->type))
+                    if (other->isReference || !isReleasable (other->type))
                     {
                         continue;
                     }
@@ -5165,8 +5166,8 @@ namespace levain
                 if (hasFields && !isOne)
                 {
                     fail (field == nullptr ? symbol->node : field,
-                          "this has to be closed, so '" + symbol->name +
-                              "' needs the interface 'Closeable', and nothing more");
+                          "this has to be released, so '" + symbol->name +
+                              "' needs the interface 'Releasable', and nothing more");
                 }
                 if (!isOne)
                 {
@@ -5174,7 +5175,7 @@ namespace levain
                 }
                 if (symbol->isException)
                 {
-                    fail (symbol->node, "nobody owns an exception, so it cannot be 'Closeable'");
+                    fail (symbol->node, "nobody owns an exception, so it cannot be 'Releasable'");
                 }
                 std::vector<const Symbol*> others (symbol->open.begin (), symbol->open.end ());
                 if (symbol->base != nullptr)
@@ -5183,39 +5184,40 @@ namespace levain
                 }
                 for (const Symbol* other : others)
                 {
-                    if (!isCloseable (other->type))
+                    if (!isReleasable (other->type))
                     {
-                        fail (symbol->node, "'" + symbol->name + "' is 'Closeable' and '" +
+                        fail (symbol->node, "'" + symbol->name + "' is 'Releasable' and '" +
                                                 other->name +
-                                                "' is not, so nobody would close it under that "
+                                                "' is not, so nobody would release it under that "
                                                 "name; '" +
                                                 other->name + "' needs the interface too");
                     }
                 }
-                Symbol* close = findInherited (symbol, "close");
-                symbol->close = close;
-                if (close == nullptr || symbol->isInterface)
+                Symbol* release = findInherited (symbol, "release");
+                symbol->release = release;
+                if (release == nullptr || symbol->isInterface)
                 {
                     return; // the first one is reported
                 }
-                auto asked = symbol->members.find (std::string (IS_CLOSED_NAME));
+                auto asked = symbol->members.find (std::string (IS_RELEASED_NAME));
                 if (asked != symbol->members.end () && !asked->second->node->isAdded &&
-                    close->owner != symbol && close->node->isAdded)
+                    release->owner != symbol && release->node->isAdded)
                 {
                     fail (asked->second->node,
-                          "only you know what else has to be closed here, so '" + symbol->name +
-                              "' needs a 'close' of its own too");
+                          "only you know what else has to be released here, so '" + symbol->name +
+                              "' needs a 'release' of its own too");
                 }
-                if (field != nullptr && close->owner != symbol)
+                if (field != nullptr && release->owner != symbol)
                 {
-                    fail (field, "this has to be closed, so '" + symbol->name +
-                                     "' needs a 'close' of its own");
+                    fail (field, "this has to be released, so '" + symbol->name +
+                                     "' needs a 'release' of its own");
                 }
-                if (hasFields && close->owner == symbol && !close->parameters.empty () &&
-                    !close->parameters[0]->isMutable)
+                if (hasFields && release->owner == symbol && !release->parameters.empty () &&
+                    !release->parameters[0]->isMutable)
                 {
-                    fail (close->node, "this also closes the fields, so leave out 'const' after "
-                                       "the ')'");
+                    fail (release->node,
+                          "this also releases the fields, so leave out 'const' after "
+                          "the ')'");
                 }
             }
 
@@ -5235,18 +5237,18 @@ namespace levain
                 if (value->kind != NodeKind::Call || isReferenceCall (value) ||
                     value->symbol->kind == SymbolKind::Builtin)
                 {
-                    fail (value, "this is closed by somebody else, and has one owner, so nobody "
+                    fail (value, "this is released by somebody else, and has one owner, so nobody "
                                  "else can keep it; a function can get it as an argument");
                 }
             }
 
-            /** Checks that somebody closes an object that is only used here. */
+            /** Checks that somebody releases an object that is only used here. */
             void
             requireName (const Node* value)
             {
                 if (getRoot (value) == nullptr)
                 {
-                    fail (value, "nobody closes this object; give it a name first");
+                    fail (value, "nobody releases this object; give it a name first");
                 }
             }
 
@@ -5256,7 +5258,8 @@ namespace levain
             {
                 if (getRoot (value) == nullptr)
                 {
-                    fail (value, "give this a name first, so that it is closed if something fails");
+                    fail (value,
+                          "give this a name first, so that it is released if something fails");
                 }
                 if (value->kind != NodeKind::Name || !value->symbol->isOwner)
                 {
@@ -5411,7 +5414,7 @@ namespace levain
                     {
                         requireNoException (child, type); // an error
                     }
-                    isOwner = isCloseable (type) && (isMutable || !isConstSingleton (child));
+                    isOwner = isReleasable (type) && (isMutable || !isConstSingleton (child));
                     if (isOwner)
                     {
                         requireOwner (child);
@@ -5496,9 +5499,9 @@ namespace levain
                     fail (target, "this is a new value, so nobody would see that it changes");
                 }
                 const Symbol* root = requireMutable (target);
-                if (isCloseable (type))
+                if (isReleasable (type))
                 {
-                    fail (target, "nobody would close the object that is here now, so it cannot "
+                    fail (target, "nobody would release the object that is here now, so it cannot "
                                   "be replaced");
                 }
                 if (target->kind == NodeKind::Member && getField (target) != nullptr &&
@@ -6044,15 +6047,15 @@ namespace levain
                 requireNoSlice (value);
                 if (holdsPointers (m_function->type) && regionOf (value) > 0)
                 {
-                    fail (value,
-                          std::string ("this value is released at the end of its context, "
-                                       "before the caller gets it; ") +
-                              (isCloseable (value->type) ? "make it outside of the '@context' block"
-                                                         : "use 'copy' to keep it"));
+                    fail (value, std::string ("this value is released at the end of its context, "
+                                              "before the caller gets it; ") +
+                                     (isReleasable (value->type)
+                                          ? "make it outside of the '@context' block"
+                                          : "use 'copy' to keep it"));
                 }
                 // a variable of this function is handed over, and anything else stays where it is
                 const Node* place = valueOf (value);
-                if (isCloseable (value->type) &&
+                if (isReleasable (value->type) &&
                     (place->kind != NodeKind::Name || !place->symbol->isOwner))
                 {
                     requireOwner (place);
@@ -6078,7 +6081,7 @@ namespace levain
                 {
                     for (const Symbol* alias : findMutableSlices (value))
                     {
-                        if (alias->isOwner && isCloseable (value->type))
+                        if (alias->isOwner && isReleasable (value->type))
                         {
                             continue; // it is handed over
                         }
@@ -6493,8 +6496,8 @@ namespace levain
             bool m_isReserve = false; // what changes now only gets more room
             /** What a 'transaction' has set, by the 'Transaction' that says whether it did. */
             std::map<const Symbol*, std::set<Symbol*>> m_completed;
-            std::map<const Symbol*, Symbol*> m_originals; // of copies that have to be closed
-            std::set<const Symbol*> m_handedOver;         // objects that somebody else closes now
+            std::map<const Symbol*, Symbol*> m_originals; // of copies that have to be released
+            std::set<const Symbol*> m_handedOver;         // objects that somebody else releases now
             std::set<const Symbol*> m_setLater;         // of those without a value, which get one
             std::map<const Symbol*, int> m_laterRounds; // the loops around where one is declared
             /** The fields of a 'Transaction' that can be null, for m_present. */
@@ -6541,7 +6544,7 @@ namespace levain
                 }
                 Symbol* symbol = addVariable (node, type, !node->isConst, m_context);
                 node->lastChild->type = type;
-                symbol->isOwner = isCloseable (type);
+                symbol->isOwner = isReleasable (type);
                 if (symbol->isOwner)
                 {
                     m_ownerBlocks[symbol] = m_blocks.back ();
@@ -6556,9 +6559,9 @@ namespace levain
             void
             requireValue (const Node* place, const Symbol* symbol)
             {
-                if (m_present.count (const_cast<Symbol*> (symbol)) != 0 || m_isClosing)
+                if (m_present.count (const_cast<Symbol*> (symbol)) != 0 || m_isReleasing)
                 {
-                    return; // it is only closed if it has a value
+                    return; // it is only released if it has a value
                 }
                 if (isTransactionType (symbol->type))
                 {
@@ -6789,7 +6792,7 @@ namespace levain
                 }
                 else
                 {
-                    if (isCloseable (symbol->type) || holdsReferences (symbol->type))
+                    if (isReleasable (symbol->type) || holdsReferences (symbol->type))
                     {
                         fail (target,
                               "'" + symbol->type->name + "' is only made new and never replaced");
@@ -6823,9 +6826,9 @@ namespace levain
                 node->type = symbol->type;
             }
 
-            bool m_isHandingOver = false; // the copy gets the duty to close it
+            bool m_isHandingOver = false; // the copy gets the duty to release it
 
-            /** Only what the first part has to close can be handed over, and only once. */
+            /** Only what the first part has to release can be handed over, and only once. */
             void
             requireOwnOwner (const Node* name, const Symbol* copy)
             {
@@ -6842,30 +6845,31 @@ namespace levain
                 }
                 if (!isInside || !symbol->isOwner)
                 {
-                    fail (name, "only an object that the first part has made and closes itself can "
-                                "be handed over");
+                    fail (name,
+                          "only an object that the first part has made and releases itself can "
+                          "be handed over");
                 }
                 m_originals[copy] = symbol;
                 if (!m_handedOver.insert (symbol).second)
                 {
                     fail (name, "'" + symbol->name +
-                                    "' is handed over twice, and only one variable can close it");
+                                    "' is handed over twice, and only one variable can release it");
                 }
             }
 
-            /** 'if (it has to be closed) { it.close () }', which only the program knows. */
+            /** 'if (it has to be released) { it.release () }', which only the program knows. */
             Node*
-            makeCloseIfOwned (const Node* place, Symbol* symbol)
+            makeReleaseIfOwned (const Node* place, Symbol* symbol)
             {
                 std::string_view name = m_program.keepName (symbol->name);
                 Node* object = makeNode (place, NodeKind::Name, name);
                 becomeVariable (object, symbol);
-                Node* asked = makeNode (place, NodeKind::MustClose, name);
+                Node* asked = makeNode (place, NodeKind::MustRelease, name);
                 asked->symbol = symbol;
                 asked->type = m_bool;
                 Node* result = makeNode (
                     place, NodeKind::If, "if",
-                    {asked, makeNode (place, NodeKind::Block, "{", {makeClose (place, object)})});
+                    {asked, makeNode (place, NodeKind::Block, "{", {makeRelease (place, object)})});
                 result->isAdded = true;
                 return result;
             }
@@ -6906,13 +6910,13 @@ namespace levain
                 Node* target = node->firstChild;
                 Node* value = node->lastChild;
                 becomeVariable (target, find (std::string (target->lexeme.text)));
-                if (isCloseable (target->type) && value->kind == NodeKind::Call)
+                if (isReleasable (target->type) && value->kind == NodeKind::Call)
                 {
                     std::string name (value->lastChild->lexeme.text);
                     fail (value,
                           "this is handed over and not copied, so write only '" + name + "'");
                 }
-                if (isCloseable (target->type) && value->kind == NodeKind::Name)
+                if (isReleasable (target->type) && value->kind == NodeKind::Name)
                 {
                     requireOwnOwner (value, target->symbol);
                     // what the object has is in the memory of the block, so that is copied
@@ -7016,11 +7020,11 @@ namespace levain
 
             /**
              * If something in the block ends with an error after the copies got their owners,
-             * these close them, the last one of the block first.
+             * these release them, the last one of the block first.
              */
             void
-            closeCopies (const Node* place, Node* body, Node* attempted,
-                         const std::vector<Node*>& handed)
+            releaseCopies (const Node* place, Node* body, Node* attempted,
+                           const std::vector<Node*>& handed)
             {
                 std::map<const Symbol*, Symbol*, ByOrder> copies; // by what they are copies of
                 for (Node* handing : handed)
@@ -7034,12 +7038,12 @@ namespace levain
                 for (auto copy = copies.rbegin (); copy != copies.rend (); ++copy)
                 {
                     Symbol* symbol = copy->second;
-                    Node* close = makeCloseIfOwned (place, symbol);
-                    checkClosing ({close});
+                    Node* release = makeReleaseIfOwned (place, symbol);
+                    checkReleasing ({release});
                     // all went well, so the variable of 'complete' gets it
                     Node* block = makeNode (place, NodeKind::Block, "{",
                                             {inner, makeHandOver (place, {symbol})});
-                    inner = makeClosing (place, block, {close});
+                    inner = makeReleasing (place, block, {release});
                     inner->symbol = symbol;
                 }
                 attempted->firstChild = inner;
@@ -7107,7 +7111,7 @@ namespace levain
                     addChild (changes, makeCompletion (statement, symbol, value));
                     Node* copy = statement->lastChild;
                     addChild (body, makeCompletion (statement, place->symbol, copy));
-                    if (isCloseable (symbol->type))
+                    if (isReleasable (symbol->type))
                     {
                         // the copies are only memory until all of them are made
                         Node* handing = makeHandOver (statement, {place->symbol});
@@ -7134,7 +7138,7 @@ namespace levain
                 m_inFinally = inFinally;
 
                 Node* attempted = makeNode (node, NodeKind::Block, "{", {body});
-                closeCopies (node, body, attempted, handed);
+                releaseCopies (node, body, attempted, handed);
                 addChild (attempted, makeOutcome (node, transaction, nullptr, nullptr));
                 Node* statement =
                     makeNode (node, NodeKind::Try, "try",
@@ -7288,10 +7292,10 @@ namespace levain
                     fail (node, "the result of '" + name +
                                     "' refers to something else, so it cannot be that of a task");
                 }
-                if (isCloseable (type))
+                if (isReleasable (type))
                 {
                     fail (node, "'" + name +
-                                    "' returns something that has to be closed, and nobody "
+                                    "' returns something that has to be released, and nobody "
                                     "would do that if its task is stopped");
                 }
                 const Node* child = call->firstChild->next;
@@ -7426,7 +7430,7 @@ namespace levain
             checkTasks (Node* node)
             {
                 Node* body = node->firstChild;
-                Node* waiting = makeClosing (node, body, {makeNode (node, NodeKind::Join, "")});
+                Node* waiting = makeReleasing (node, body, {makeNode (node, NodeKind::Join, "")});
                 node->kind = NodeKind::Block;
                 node->firstChild = nullptr;
                 node->lastChild = nullptr;
@@ -7538,7 +7542,7 @@ namespace levain
                             if (changes (cleanup, symbol))
                             {
                                 report (value, "the 'finally' block changes '" + symbol->name +
-                                                   (isCloseable (value->type)
+                                                   (isReleasable (value->type)
                                                         ? "' after it is handed over"
                                                         : "' after it is returned; use 'copy'"));
                             }
@@ -7819,7 +7823,7 @@ namespace levain
                     {
                         return findMutableSlices (node->symbol->source);
                     }
-                    // closing it can change it too
+                    // releasing it can change it too
                     return node->symbol->isMutable || node->symbol->isOwner
                                ? std::vector<const Symbol*>{node->symbol}
                                : std::vector<const Symbol*> ();
@@ -7946,15 +7950,16 @@ namespace levain
                 }
                 for (const Symbol* symbol : findMutableSlices (value))
                 {
-                    fail (value, "'" + symbol->name +
-                                     (symbol->isOwner && !symbol->isMutable
-                                          ? "' changes when it is closed, so another name for its "
-                                            "elements is not allowed; use 'copy'"
-                                      : symbol->isMutable || !hasSlice (value)
-                                          ? "' can change, so another name for its elements is not "
-                                            "allowed; use 'copy'"
-                                          : "' has these elements, and nothing else can keep a "
-                                            "part of it; use 'copy'"));
+                    fail (value,
+                          "'" + symbol->name +
+                              (symbol->isOwner && !symbol->isMutable
+                                   ? "' changes when it is released, so another name for its "
+                                     "elements is not allowed; use 'copy'"
+                               : symbol->isMutable || !hasSlice (value)
+                                   ? "' can change, so another name for its elements is not "
+                                     "allowed; use 'copy'"
+                                   : "' has these elements, and nothing else can keep a "
+                                     "part of it; use 'copy'"));
                 }
             }
 
@@ -7974,7 +7979,7 @@ namespace levain
             Symbol*
             requireMutable (const Node* place)
             {
-                if (m_isClosing)
+                if (m_isReleasing)
                 {
                     return getRoot (place)->symbol; // 'const' is for what somebody writes
                 }
@@ -8239,7 +8244,7 @@ namespace levain
                 }
                 switch (node->kind)
                 {
-                    case NodeKind::MustClose:
+                    case NodeKind::MustRelease:
                         return node->type;
                     case NodeKind::Number:
                         return inferNumber (node, hint, false);
@@ -8520,7 +8525,7 @@ namespace levain
                     return inferConstant (node, object, name);
                 }
                 const Type* type = infer (object, nullptr);
-                if (isCloseable (type))
+                if (isReleasable (type))
                 {
                     requireName (object);
                 }
@@ -9174,7 +9179,7 @@ namespace levain
             {
                 Node* object = callee->firstChild;
                 const Type* type = infer (object, nullptr);
-                if (isCloseable (type))
+                if (isReleasable (type))
                 {
                     requireName (object);
                 }
@@ -9454,7 +9459,7 @@ namespace levain
                     }
                     Node* value = valueOf (child);
                     expect (value, parameter->type);
-                    if (isCloseable (value->type) && !isFunction && !parameter->isReference)
+                    if (isReleasable (value->type) && !isFunction && !parameter->isReference)
                     {
                         requireNoMark (value, name);
                         takeOver (value, node);
@@ -9462,7 +9467,7 @@ namespace levain
                         child = child->next;
                         continue;
                     }
-                    if (isCloseable (value->type))
+                    if (isReleasable (value->type))
                     {
                         requireName (value);
                     }
@@ -9740,7 +9745,7 @@ namespace levain
                     bool isObject =
                         isInPlace (type->is (TypeKind::Optional) ? type->element : type);
                     if (!holdsPointers (type) && !isObject && node->instance != nullptr &&
-                        !isCloseable (type))
+                        !isReleasable (type))
                     {
                         // other types need it, and here it is the value itself
                         Node* next = node->next;
@@ -9766,11 +9771,12 @@ namespace levain
                                         "' can change what it refers to, and only "
                                         "one object may do that, so it cannot be copied");
                     }
-                    if (isCloseable (type) && !m_isHandingOver)
+                    if (isReleasable (type) && !m_isHandingOver)
                     {
-                        fail (node, "'" + type->name +
-                                        "' is closed by its owner, and each copy would close the "
-                                        "same thing");
+                        fail (node,
+                              "'" + type->name +
+                                  "' is released by its owner, and each copy would release the "
+                                  "same thing");
                     }
                     if (hasTarget && m_targetArray != nullptr && !holdsReferences (type))
                     {
@@ -10080,9 +10086,9 @@ namespace levain
                 }
                 m_inOld = false;
                 requireBeforeCall (argument);
-                if (isCloseable (type))
+                if (isReleasable (type))
                 {
-                    fail (node, "'old' cannot keep an object that is closed; use single values");
+                    fail (node, "'old' cannot keep an object that is released; use single values");
                 }
                 if (holdsReferences (type))
                 {

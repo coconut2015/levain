@@ -1,0 +1,40 @@
+import system:Releasable
+
+// nobody has to test what the compiler wrote
+class Door : Releasable
+{
+    bool closed
+
+    const bool isReleased () const
+    {
+        return this.closed
+    }
+
+    void release ()
+    {
+        this.closed = true
+    }
+}
+
+class House : Releasable
+{
+    const Door door
+}
+
+class HouseTest
+{
+    @test
+    static void closes ()
+    {
+        Door door = Door (closed: false)
+        door.release ()
+    }
+
+    @test
+    static void isOpen ()
+    {
+        const Door door = Door (closed: false)
+        const House house = House (door: door)
+        check (house.isReleased ())
+    }
+}

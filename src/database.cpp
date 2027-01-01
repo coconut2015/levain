@@ -345,12 +345,12 @@ namespace levain
             std::string result;
             if (symbol->node->isAdded)
             {
-                bool isClose = symbol->node->lexeme.text == CLOSE_NAME;
+                bool isRelease = symbol->node->lexeme.text == RELEASE_NAME;
                 return std::string (symbol->node->isPublic ? "public " : "") +
                        (symbol->node->isOverride  ? "override "
                         : symbol->node->isVirtual ? "virtual "
                                                   : "") +
-                       (isClose ? "void close ()" : "const bool isClosed () const") +
+                       (isRelease ? "void release ()" : "const bool isReleased () const") +
                        " // written by the compiler";
             }
             if (symbol->node->lexeme.text == INVARIANT_NAME)
@@ -1906,7 +1906,7 @@ namespace levain
     }
 
     void
-    Database::Closer::operator() (sqlite3* database) const
+    Database::Releaser::operator() (sqlite3* database) const
     {
         sqlite3_close (database);
     }

@@ -70,7 +70,7 @@ context of the task, and not about that of the one who starts it. So such a `req
 and the one who starts it knows nothing from it.
 
 **The way out of the block** has a fixed order, whatever the reason for it: first all tasks have ended, then what is declared
-in the block is closed, and then the memory goes. So a task can use a file that the block closes.
+in the block is released, and then the memory goes. So a task can use a file that the block releases.
 
 ### Memory
 
@@ -130,17 +130,17 @@ counters stay as they are, and a task writes `copy`. It was not measured on x86.
   is also true if another task of a block around it has failed, and in a `finally`.
 - **The tasks of a block are asked at its end, and not when a `finally` in it starts.** A `get ()` in the `finally` ends as it would without stopping, so it needs a whole result. If the task knew earlier, it could end with
   half of one, and nobody would notice. A task that only ends when it is asked needs a `stop ()` there, since a `get ()` of it waits forever in the normal case too.
-- **The end of a `tasks` block is such a place too.** A task that is asked there, or at a `close ()` of the block, asks its own tasks,
-  waits for them, closes what is open, and stops after that.
-- Stopping runs each `finally` and `close ()`, as an error does. It cannot be caught, and nothing is printed.
-- **A task only stops where it waits outside of each `finally` and `close ()`**, also outside of those of its callers. In them, a wait ends as it would without stopping,
-  whether the task is asked to stop then or is stopping already. It goes on after them, up to the next such place. What a `close ()` ensures belongs to it, and `isClosed ()` is protected too. So nothing is closed halfway, or twice, and being
-  asked alone stops nothing. A `close ()` that can wait for long has to have a time limit itself.
-- **An error in a `finally` or `close ()` takes the place of the stop, and ends the task.** Nothing that the stop would have passed can catch it: no `catch`, and no
+- **The end of a `tasks` block is such a place too.** A task that is asked there, or at a `release ()` of the block, asks its own tasks,
+  waits for them, releases what is open, and stops after that.
+- Stopping runs each `finally` and `release ()`, as an error does. It cannot be caught, and nothing is printed.
+- **A task only stops where it waits outside of each `finally` and `release ()`**, also outside of those of its callers. In them, a wait ends as it would without stopping,
+  whether the task is asked to stop then or is stopping already. It goes on after them, up to the next such place. What a `release ()` ensures belongs to it, and `isReleased ()` is protected too. So nothing is released halfway, or twice, and being
+  asked alone stops nothing. A `release ()` that can wait for long has to have a time limit itself.
+- **An error in a `finally` or `release ()` takes the place of the stop, and ends the task.** Nothing that the stop would have passed can catch it: no `catch`, and no
   `transaction`. The runtime remembers that the task is being stopped, also if another error follows. The one who started the task gets
   the error, as any error of a task.
 - **For `never errors`**, such an error leaves the function, whatever is around it. So the compiler has a fact for it: an error that a function can end with while it stops.
-  It comes from a `finally` or `close ()` around a place where the task can stop, also through calls, interfaces and libraries. No `catch` and no `transaction` takes it away.
+  It comes from a `finally` or `release ()` around a place where the task can stop, also through calls, interfaces and libraries. No `catch` and no `transaction` takes it away.
   The end of a `tasks` block is such a `finally`, so an error of its tasks counts too. A function that starts a task which can have an
   error can therefore not promise `never errors`, whoever catches the error.
 - It is not an exception. Otherwise each function that waits could throw one, and a `catch` could stop it from stopping.
@@ -213,8 +213,8 @@ says which one it is, so a program can change it later in one place, if the clas
 - In a `Published`, the end of a writing block publishes the copy at once. After an exception or an error the copy is
   thrown away, and readers never notice. An old version is freed when its last reader is done.
 - `when` with a `Published` is only for writers.
-- **A `Published` needs a class that can be copied.** So it cannot have a `Closeable` or an object with one in it, and an old
-  version never has anything to close.
+- **A `Published` needs a class that can be copied.** So it cannot have a `Releasable` or an object with one in it, and an old
+  version never has anything to release.
 
 ### No waiting with a lock
 
@@ -295,8 +295,8 @@ for (const Job job in jobs)
   new one is made in the memory of the message, so `send (Job (id: 3))` copies nothing. What it keeps from outside is copied,
   as in `send (Job (copy (line)))`. The same holds for the first object of a `Locked`.
 
-- **An object that is `Closeable` is handed over by its name**, as to a field: `send (file)`. The name is gone then. What is
-  still in a queue at its end is closed there.
+- **An object that is `Releasable` is handed over by its name**, as to a field: `send (file)`. The name is gone then. What is
+  still in a queue at its end is released there.
 
 **After `finish ()`:**
 
@@ -444,7 +444,7 @@ Each step that brings a new way to wait also makes it a place where a task can s
    - `tasks` and `start` are only words where nothing else can be meant, and names elsewhere. `Task` comes from `system`.
    - The memory of a task without a name is released at a later `start` or at the end of the block, since whoever has started
      it frees its arguments. A few that have ended can wait for that. Of one that failed, the error stays.
-   - A task cannot return something that has to be closed.
+   - A task cannot return something that has to be released.
    - A task that can throw needs a `get ()` on each way through the block that ends normally. In a `switch`, one in each `case` is not enough yet, and one in a `finally` does not count for a `return` in its `try`. The
      compiler finds the ways as it finds those on which a lent object is free again.
    - A `catch` in a `tasks` block cannot be around the `get ()` of a task that changes something from outside.
@@ -464,11 +464,11 @@ Each step that brings a new way to wait also makes it a place where a task can s
    were measured, and both cost something that can be noticed (section 1, "Memory").
 4. **One statement for three types.** With `Published`, a writer changes a copy that the block makes. Elsewhere a copy is
    always written, so this is an exception from the rule.
-5. **Stopping cannot be caught.** A task that has to clean up uses `finally` or `close ()`.
+5. **Stopping cannot be caught.** A task that has to clean up uses `finally` or `release ()`.
 6. **The names:** `tasks`, `start`, `lock`, `when`, `wait`, `within`, `Locked`, `ReadWriteLocked`, `Published`, `MessageQueue`.
 
 Still open:
 
 - the limit that says that a function which others can replace does not keep what it is given
-- how a `Closeable` that is made in a loop, such as a connection, is handed over to a new task. Until then it goes through a
+- how a `Releasable` that is made in a loop, such as a connection, is handed over to a new task. Until then it goes through a
   `MessageQueue` to a worker.

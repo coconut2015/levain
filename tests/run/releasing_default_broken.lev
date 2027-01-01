@@ -1,0 +1,82 @@
+import system:Error
+import system:Releasable
+
+class Door : Releasable
+{
+    bool closed
+
+    const bool isReleased () const
+    {
+        return this.closed
+    }
+
+    void release ()
+    {
+        this.closed = true
+    }
+}
+
+@implements (Releasable)
+class House
+{
+    const Door front
+    const Door back
+    int64 visits
+
+    invariant this.visits >= 0
+
+    void visit (const int64 count)
+    {
+        this.visits = 0 - 1
+        check (count < 5)
+        this.visits = count < 0 ? 0 : count
+    }
+}
+
+class Main
+{
+    static void use (House house)
+        requires not house.isReleased ()
+        ensures house.isReleased ()
+    {
+        house.release ()
+    }
+
+    static void quiet (const Door front, const Door back)
+    {
+        check (front.isReleased () or not front.isReleased ())
+    }
+
+    static void main ()
+    {
+        const Door front = Door (closed: false)
+        const Door back = Door (closed: false)
+        House house = House (front: front, back: back, visits: 0)
+        print (house.isReleased ())
+        try
+        {
+            Main.breakIt (7)
+        }
+        catch (const Error error)
+        {
+            print (error.getMessage ())
+        }
+        Main.use (&house)
+        check (house.isReleased ())
+    }
+
+    static void breakIt (const int64 count)
+    {
+        const Door front = Door (closed: false)
+        const Door back = Door (closed: false)
+        House house = House (front: front, back: back, visits: 0)
+        try
+        {
+            house.visit (count)
+        }
+        finally
+        {
+            print ("still asked", house.isReleased ())
+        }
+    }
+}

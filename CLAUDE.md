@@ -70,10 +70,10 @@ is now. This file has what they do not: the rules for changes, and where the lan
   rewrites it, so nothing after it knows such loops. The iterator has a name with `_`, which no program can have. With
   `&`, the name of the element is the element itself (`Symbol::isElement`), and only there can `next` move on and hand
   out a part (`Symbol::isStep`).
-- **Closing is a `try` with a `finally` that nobody wrote** (`checkRest`), around the rest of the block, and in `close ()` around
+- **Releasing is a `try` with a `finally` that nobody wrote** (`checkRest`), around the rest of the block, and in `release ()` around
   its body for the fields. The variable is a `Symbol::isOwner`: it can be `const` and still changes at the end. An object has one
-  owner, and `getHandedOver` says where it gets another one. Only there the emitter turns the closing off. A class that only
-  contains such objects gets `close` and `isClosed` as nodes that nobody wrote (`addClosing`, `Node::isAdded`), and nothing after
+  owner, and `getHandedOver` says where it gets another one. Only there the emitter turns the releasing off. A class that only
+  contains such objects gets `release` and `isReleased` as nodes that nobody wrote (`addReleasing`, `Node::isAdded`), and nothing after
   that treats them in another way, but for coverage, `levain query` and what is public.
 - **An invariant of a class is a function that nobody wrote** (`Symbol::invariant`, called `invariant`). The prover assumes it
   when a function of the object starts, so it has to be proved or checked wherever the function ends, throws, or uses the
@@ -83,7 +83,7 @@ is now. This file has what they do not: the rules for changes, and where the lan
   the call can have changed before it and what it ensures for it (`NodeKind::EnsuresThrown`). A place that it could not follow
   is in `m_notFollowed`, and then all that the block changes is forgotten. The program checks an `ensures (throws X)` outside
   of all `try` blocks, after the invariants.
-- **`close` and `isClosed` also run for a broken object** (`worksIfBroken`), so they do not know its invariants. Whatever
+- **`release` and `isReleased` also run for a broken object** (`worksIfBroken`), so they do not know its invariants. Whatever
   they call that relies on them is checked there, since nobody checked it before.
 - **`never errors` counts broken objects** (`BrokenObjects`). A function expects what it gets to be whole (`Facts::needed`), so
   a broken object comes from a singleton, from a function that hands one out (`Facts::handsOutBroken`), or from the block
@@ -97,21 +97,21 @@ is now. This file has what they do not: the rules for changes, and where the lan
   (`declareTransaction`), as a `Let` in front of the statement. The block ends with the values for `complete`, which go to hidden variables around the
   `try`. An `if (t.isSuccessful ())` after it moves them, which cannot fail. A variable without a value (`isLater`) is an
   `lv::Later` in C++, and can only be used where it is in `m_present`.
-- **`complete` hands a `Closeable` over in two steps** (`NodeKind::HandOver`): when all values are made, the copies get the duty to
-  close, and at the end of the block the variables get it. Neither can fail. Whether something without a value from the start has
-  to be closed, only the program knows (`NodeKind::MustClose`), so the prover must not believe that it is closed.
+- **`complete` hands a `Releasable` over in two steps** (`NodeKind::HandOver`): when all values are made, the copies get the duty to
+  release, and at the end of the block the variables get it. Neither can fail. Whether something without a value from the start has
+  to be released, only the program knows (`NodeKind::MustRelease`), so the prover must not believe that it is released.
 - **Each check knows its kind of error**: in C++ as the class that it throws (`lv::IndexError`), and in the prover with
   `getKind`, for `never errors` after a `catch` for one kind. Both have to say the same. A new check needs one of them.
   Only code in `system` can name one, at a `requires` or a `check` (`Node::error`). `levain_for_tests` is the compiler with
   the classes of `tests/system` in that module, for tests of what only `system` can do.
-- **A `return` cleans up before C++ returns** (`emitResult`), so an error in a `finally` or a `close ()` still finds the
-  result, which is then freed, and closed if somebody has to. C++ would lose it.
+- **A `return` cleans up before C++ returns** (`emitResult`), so an error in a `finally` or a `release ()` still finds the
+  result, which is then freed, and released if somebody has to. C++ would lose it.
 - **An exception has one name, and only its exact class is ever copied.** `throw` takes a new object, or the one of the
   innermost `catch` (`Node::isRethrown`, a `throw;` in C++), so nothing cuts off a part. What a function can throw is a
   set of `Thrown`: exact ones, and open ones that stand for all that inherit from a class, also later.
   `exceptionsNow` is what the program can throw as it is, and only for finding exceptions that are not public.
 - **A `tasks` block is a `try` around an `@context` block that nobody wrote** (`isTasks`), whose `finally` waits for the tasks
-  (`NodeKind::Join`). What is closed in the block waits before that too, with a `Join` that is added (`Node::isAdded`) and
+  (`NodeKind::Join`). What is released in the block waits before that too, with a `Join` that is added (`Node::isAdded`) and
   tells of no errors.
 - **Nothing locks for a task.** So the reference checker keeps others away from what a task changes until its `get ()`, and
   `src/task_checker.cpp` needs `Facts::counted` and `Facts::refilled` to be complete. Whoever starts a task makes and frees its
@@ -124,7 +124,7 @@ is now. This file has what they do not: the rules for changes, and where the lan
 - **A stop is an `lv::Stop` that only the runtime catches**, at the end of the task, or of the `tasks` block in which another task has
   failed. It can come from each place that waits (`canWait`, `Facts::waits`), so a new way to wait has to be known there, and has to
   use `lv::Waiter`. It is an error for all that the program leaves halfway: `lv::keep`, and `BrokenObjects`. What
-  a user wrote in a `finally`, and each `close ()` with what it ensures, and each `isClosed ()`, is `lv::Protected` if it can wait.
+  a user wrote in a `finally`, and each `release ()` with what it ensures, and each `isReleased ()`, is `lv::Protected` if it can wait.
 - **An error while a task stops gets past each `catch`** that the stop would have passed (`lv::isPassedByStop`), so `never errors`
   counts it (`findErrorInStop`, `Facts::errorsInStop`).
 - **New memory only goes into an object of the current context.** `Symbol::keepsMemory` says which parameters can get
@@ -166,7 +166,7 @@ Singletons are done too, and so are `float16` and
 `levain test`, also with coverage, debug builds that compile only what changed, the database with `levain
 query`, kept proofs, dependencies from Git, inheritance, templates with types and constants, `T[SIZE]`, lambdas,
 what arrays can do with them, interfaces with `@implements` or after the `:` of a class, loops through
-iterators, `char` with `text.chars ()`, `Closeable`, and `transaction`. Of tasks, `tasks`, `start`, `get ()` and `stop ()` are done, and
+iterators, `char` with `text.chars ()`, `Releasable`, and `transaction`. Of tasks, `tasks`, `start`, `get ()` and `stop ()` are done, and
 the rest is next (`design/threads.md`). After that comes step 9 of `design/syntax.md`: libraries.
 
 After them:

@@ -1,8 +1,8 @@
 import files:File
-import system:Closeable
+import system:Releasable
 
-/// Others can inherit from it. The compiler writes how it is closed.
-public class Archive : Closeable
+/// Others can inherit from it. The compiler writes how it is released.
+public class Archive : Releasable
 {
     public const File index
 

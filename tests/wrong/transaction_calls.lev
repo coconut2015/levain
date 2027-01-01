@@ -1,4 +1,4 @@
-import system:Closeable
+import system:Releasable
 
 @singleton
 class Counter
@@ -16,17 +16,17 @@ class Counter
     }
 }
 
-/// Counts when it is closed.
-class File : Closeable
+/// Counts when it is released.
+class File : Releasable
 {
     bool isDone
 
-    const bool isClosed () const
+    const bool isReleased () const
     {
         return this.isDone
     }
 
-    void close ()
+    void release ()
     {
         this.isDone = true
         Counter.getInstance ().add ()

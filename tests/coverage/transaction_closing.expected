@@ -1,7 +1,0 @@
-transaction_closing.lev: proved 2 of 3 checks; the program makes the other 1 when it runs
-transaction_closing.lev:44: error: this does not hold: check (Main.open (true))
-FAILED MainTest.failsAtClose: it ended with an error
-transaction_closing.lev: 0 of 1 tests passed
-LEVAIN_TRACE=errors shows the calls that led to each error
-transaction_closing.lev:9: no test calls File.isClosed (proved: it never errors)
-the tests reach 10 of 11 statements, 0 of 0 branches and 2 of 3 functions

@@ -1,21 +1,21 @@
-import system:Closeable
+import system:Releasable
 
-class File : Closeable
+class File : Releasable
 {
     bool isDone
 
-    const bool isClosed () const
+    const bool isReleased () const
     {
         return this.isDone
     }
 
-    void close ()
+    void release ()
     {
         this.isDone = true
     }
 }
 
-class Box : Closeable
+class Box : Releasable
 {
     const File file
 }

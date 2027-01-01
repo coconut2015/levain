@@ -1,0 +1,20 @@
+releasable.lev:18:16: error: this is released by somebody else, and has one owner, so nobody else can keep it; a function can get it as an argument
+releasable.lev:27:17: error: 'old' cannot keep an object that is released; use single values
+releasable.lev:82:14: error: nobody would release the object that is here now, so it cannot be replaced
+releasable.lev:89:48: error: give this a name first, so that it is released if something fails
+releasable.lev:95:43: error: 'front' is handed over to another object above, so it is gone
+releasable.lev:101:30: error: this is released by somebody else, and has one owner, so nobody else can keep it; a function can get it as an argument
+releasable.lev:115:29: error: this is released by somebody else, and has one owner, so nobody else can keep it; a function can get it as an argument
+releasable.lev:116:9: error: nobody would release the object that is here now, so it cannot be replaced
+releasable.lev:117:29: error: 'Door' is released by its owner, and each copy would release the same thing
+releasable.lev:119:21: error: nobody releases this object; give it a name first
+releasable.lev:120:21: error: nobody releases this object; give it a name first
+releasable.lev:121:14: error: the result of this call, of type Door, is not used
+releasable.lev:122:29: error: '?:' is for numbers, bool, enums and text, and this is Door; use 'if'
+releasable.lev:123:15: error: an array or a '?' with objects that are released is not supported yet
+releasable.lev:124:15: error: an array or a '?' with objects that are released is not supported yet
+releasable.lev:134:47: error: 'front' can only be handed over in the block that it is declared in
+releasable.lev:138:37: error: 'front' is handed over to another object above, so it is gone
+releasable.lev:139:9: error: 'back' is handed over to another object above, so it is gone
+releasable.lev:140:34: error: 'front' is handed over to another object above, so it is gone
+releasable.lev:145:34: error: this is released by somebody else, and has one owner, so nobody else can keep it; a function can get it as an argument

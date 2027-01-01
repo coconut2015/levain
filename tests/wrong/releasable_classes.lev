@@ -1,0 +1,126 @@
+import system:Exception
+import system:Releasable
+
+// Classes whose objects would not be released.
+
+class Widget
+{
+    virtual const int64 getSize () const
+    {
+        return 1
+    }
+}
+
+class FileWidget : Widget, Releasable
+{
+    bool isOpen
+
+    const bool isReleased () const
+    {
+        return not this.isOpen
+    }
+
+    void release ()
+    {
+        this.isOpen = false
+    }
+}
+
+interface Named
+{
+    const String getName () const
+        never throws
+}
+
+class File : Releasable, Named
+{
+    bool isOpen
+
+    const String getName () const
+    {
+        return "file"
+    }
+
+    const bool isReleased () const
+    {
+        return not this.isOpen
+    }
+
+    void release ()
+    {
+        this.isOpen = false
+    }
+}
+
+@implements (Releasable)
+class Door
+{
+    bool isOpen
+
+    const bool isReleased () const
+    {
+        return not this.isOpen
+    }
+
+    void release ()
+    {
+        this.isOpen = false
+    }
+}
+
+class House
+{
+    const int64 number
+    const Door door
+}
+
+class Room : Releasable
+{
+    bool isOpen
+
+    virtual const bool isReleased () const
+    {
+        return not this.isOpen
+    }
+
+    void release ()
+    {
+        this.isOpen = false
+    }
+}
+
+class LargeRoom : Room
+{
+    const Door second
+}
+
+template <T>
+class Holder
+{
+    const T value
+}
+
+@implements (Releasable)
+class BadException : Exception
+{
+    const int64 code
+
+    const bool isReleased () const
+    {
+        return true
+    }
+
+    void release ()
+    {
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        const Door door = Door (true)
+        const Holder<Door> holder = Holder<Door> (door)
+        print (holder.value.isReleased ())
+    }
+}

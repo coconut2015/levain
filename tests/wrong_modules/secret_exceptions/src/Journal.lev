@@ -1,11 +1,11 @@
 import bank:BankException
 import bank:SecretException
 import bank:Store
-import system:Closeable
+import system:Releasable
 
-/// What its 'close' uses is made before it, so making this one can throw the secret one too.
+/// What its 'release' uses is made before it, so making this one can throw the secret one too.
 @singleton
-public class Journal : Closeable
+public class Journal : Releasable
 {
     bool closed
 
@@ -15,7 +15,7 @@ public class Journal : Closeable
         return Journal (closed: false)
     }
 
-    public void close ()
+    public void release ()
     {
         this.closed = true
         try
@@ -28,7 +28,7 @@ public class Journal : Closeable
         }
     }
 
-    public const bool isClosed () const
+    public const bool isReleased () const
     {
         return this.closed
     }

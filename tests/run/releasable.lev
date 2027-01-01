@@ -1,0 +1,194 @@
+import system:Exception
+import system:Releasable
+
+// Objects that are released at the end of the block that has them.
+
+class BrokenException : Exception
+{
+    const int64 code
+}
+
+@implements (Releasable)
+class Door
+{
+    const String name
+    bool isOpen
+
+    static Door open (const String name)
+    {
+        print ("open", name)
+        return Door (name: name, isOpen: true)
+    }
+
+    /// It is handed over, but only if nothing throws.
+    static Door openChecked (const String name, const int64 code)
+    {
+        const Door door = Door.open (name)
+        if (code != 0)
+        {
+            throw BrokenException (message: "broken", code)
+        }
+        return door
+    }
+
+    const bool isReleased () const
+    {
+        return not this.isOpen
+    }
+
+    void release ()
+    {
+        if (this.isOpen)
+        {
+            print ("close", this.name)
+            this.isOpen = false
+        }
+    }
+
+    void reopen ()
+    {
+        this.isOpen = true
+    }
+}
+
+/// Its objects have memory of their own, and are released under any of their names.
+class Room : Releasable
+{
+    const String name
+    Door front
+    const Door back
+    String[] guests
+
+    static Room build (const String name)
+    {
+        const Door front = Door.open ("front")
+        const Door back = Door.open ("back")
+        return Room (name: name, front: front, back: back, guests: [])
+    }
+
+    static Releasable buildSome ()
+    {
+        const Room room = Room.build ("some")
+        return room
+    }
+
+    void slam ()
+    {
+        this.front.release ()
+    }
+
+    void add (const String guest)
+    {
+        this.guests.append (guest)
+    }
+
+    const bool isReleased () const
+    {
+        return this.front.isReleased ()
+    }
+
+    void release ()
+    {
+        if (this.isReleased ())
+        {
+            return
+        }
+        print ("close the room", this.name, this.guests.length)
+    }
+}
+
+class Main
+{
+    static void nested ()
+    {
+        const Door first = Door.open ("first")
+        const Door second = Door.open ("second")
+        print ("in between", first.isReleased (), second.isReleased ())
+    }
+
+    static const int64 leave (const int64 way)
+    {
+        const Door outer = Door.open ("outer")
+        for (int64 i = 0; i < 3; ++i)
+        {
+            const Door inner = Door.open ("inner")
+            if (way == 0)
+            {
+                continue
+            }
+            if (way == 1)
+            {
+                break
+            }
+            return i + 10
+        }
+        return 1
+    }
+
+    static void byHand ()
+    {
+        Door door = Door.open ("by hand")
+        door.release ()
+        print ("closed", door.isReleased ())
+        door.release ()
+        door.reopen ()
+        print ("closed again at the end")
+    }
+
+    static void inSwitch (const int64 number)
+    {
+        switch (number)
+        {
+            case 1:
+                const Door one = Door.open ("one")
+                break
+            case 2:
+                const Door two = Door.open ("two")
+                return
+            default:
+                const Door other = Door.open ("other")
+        }
+        print ("after the switch")
+    }
+
+    static void inContext ()
+    {
+        @context
+        {
+            String[] names = ["a"]
+            Room room = Room.build ("context")
+            names.append ("b")
+            room.add ("guest")
+            room.slam ()
+            print (names.length, room.guests.length)
+        }
+    }
+
+    static void main ()
+    {
+        Main.nested ()
+        print (Main.leave (0))
+        print (Main.leave (1))
+        print (Main.leave (2))
+        Main.byHand ()
+        try
+        {
+            const Door good = Door.openChecked (name: "good", code: 0)
+            print ("got", good.name)
+            const Door bad = Door.openChecked (name: "bad", code: 7)
+            print ("never here", bad.name)
+        }
+        catch (const BrokenException exception)
+        {
+            print ("broken", exception.code)
+        }
+        Room room = Room.build ("large")
+        room.add ("a guest")
+        Main.inSwitch (1)
+        Main.inSwitch (2)
+        Main.inSwitch (3)
+        Main.inContext ()
+        const Releasable some = Room.buildSome ()
+        print (some.isReleased ())
+    }
+}

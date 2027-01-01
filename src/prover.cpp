@@ -765,7 +765,7 @@ namespace levain
             /**
              * Adds the invariants of the object of a function. The program checks at the start that
              * no error has left the object in the middle of a change, and nobody else can see it
-             * there. 'close' and 'isClosed' are there for that too, so they do not know them.
+             * there. 'release' and 'isReleased' are there for that too, so they do not know them.
              */
             void
             assumeWhole (const Symbol* function)
@@ -811,8 +811,8 @@ namespace levain
                 {
                     return;
                 }
-                // 'close' can have got a broken object, and then nothing checks it when it ends
-                bool isChecked = m_function == nullptr || !isClosing (m_function) ||
+                // 'release' can have got a broken object, and then nothing checks it when it ends
+                bool isChecked = m_function == nullptr || !isReleasing (m_function) ||
                                  place->isWholeObject || place->kind == NodeKind::Call;
                 for (const Symbol* invariant : getInvariants (type->symbol))
                 {
@@ -2370,7 +2370,7 @@ namespace levain
                 }
                 execute (cleanup->firstChild->firstChild);
                 merge (before, states);
-                // who comes to the end of a block that hands its object over closes nothing
+                // who comes to the end of a block that hands its object over releases nothing
                 bool isHandedOver = node->isAdded && node->firstChild->lastChild != nullptr &&
                                     node->firstChild->lastChild->kind == NodeKind::HandOver &&
                                     node->firstChild->lastChild->lastChild->symbol == node->symbol;
@@ -3259,7 +3259,7 @@ namespace levain
             assumeKept (const Symbol* function, const Environment& after)
             {
                 if (function->node->isStatic || function->enclosing != nullptr ||
-                    !function->parameters[0]->isMutable || isClosing (function))
+                    !function->parameters[0]->isMutable || isReleasing (function))
                 {
                     return;
                 }
@@ -4649,7 +4649,7 @@ namespace levain
 
             /**
              * The first error with which some code can end while it stops: of a 'finally' or a
-             * 'close ()' around a place where it waits, or of a task that it has started. Nothing
+             * 'release ()' around a place where it waits, or of a task that it has started. Nothing
              * that the stop passes by catches it. It also looks into each 'finally', where no stop
              * from outside can start, since a 'tasks' block in there can have one of its own. That
              * counts some errors that cannot happen.

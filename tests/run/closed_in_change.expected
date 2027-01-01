@@ -1,2 +1,0 @@
-closed_in_change.lev:32: error: this does not hold: invariant this.count >= 0
-exit code 1

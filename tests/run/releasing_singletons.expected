@@ -1,0 +1,9 @@
+log: in main
+5
+main ends with an exception
+releasing_singletons.lev: 'main' threw 'FailureException': failure
+close the settings
+log: close the database
+queries 1
+lines in the log 2
+exit code 1

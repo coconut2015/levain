@@ -1,5 +1,5 @@
-import system:Closeable
 import system:Exception
+import system:Releasable
 
 class WrongLineException : Exception
 {
@@ -65,7 +65,7 @@ class Shop
 }
 // [idea end]
 
-class File : Closeable
+class File : Releasable
 {
     const String name
     bool isDone
@@ -75,12 +75,12 @@ class File : Closeable
         return File (name: copy (name), isDone: false)
     }
 
-    const bool isClosed () const
+    const bool isReleased () const
     {
         return this.isDone
     }
 
-    void close ()
+    void release ()
     {
         this.isDone = true
         print ("close", this.name)
@@ -89,7 +89,7 @@ class File : Closeable
 
 class Main
 {
-    // [closing]
+    // [releasing]
     static void copyAll (const String[] names)
     {
         const File file
@@ -107,7 +107,7 @@ class Main
             print ("only this one is open:", file.name)
         }
     }
-    // [closing end]
+    // [releasing end]
 
     static void count (const String[] lines)
     {

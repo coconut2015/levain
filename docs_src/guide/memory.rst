@@ -170,14 +170,14 @@ copied there with ``copy``.
   be copied, and no class can inherit from it. It cannot be in an array, a ``?`` or a field either, but
   a field can refer to it, as in ``Statistics& statistics``.
 - It can have interfaces with ``@implements``. A base class, or an interface after the ``:``, has to be
-  ``Closeable``, since the object could be copied under any other name.
+  ``Releasable``, since the object could be copied under any other name.
 - To share an object of another class, a singleton has it as a field.
 - It works like a variable that every function can use, with the same rules. So nothing can
   change it while another name for a part of it is still used. ``levain facts`` shows
   which functions use it and what they change.
 - If making it throws, the caller gets the exception, and the next call tries again. Such a
   singleton has to be ``const``.
-- One that is ``Closeable`` is closed when the program ends. See :doc:`closing`.
+- One that is ``Releasable`` is released when the program ends. See :doc:`releasing`.
 - Singletons that need each other while they are made are an error. Making one can look at
   another one, but cannot change it.
 - A contract cannot use one, and the prover knows nothing about the values in it at the start of a

@@ -8,7 +8,7 @@ members.lev:32:9: error: 'ada' cannot change, since it is 'const'
 members.lev:33:20: error: 'Account.getLimit' is static, so call it with its class
 members.lev:34:24: error: 'Account.getBalance' needs an object in front of the dot
 members.lev:35:20: error: 'Account' has no field named 'owner'
-members.lev:36:13: error: 'Account' has no function named 'close'
+members.lev:36:13: error: 'Account' has no function named 'release'
 members.lev:37:17: error: 'Account' has no function named 'open'
 members.lev:38:16: error: there is no class named 'Bank'
 members.lev:40:27: error: 'Account.deposit' does not change this, so leave out '&'

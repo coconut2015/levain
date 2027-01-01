@@ -1,0 +1,61 @@
+// this 'isReleased' uses a function that relies on the invariant of a class below, so it is checked first
+import system:Releasable
+
+class Base : Releasable
+{
+    bool isOpen
+
+    virtual const int64 getCount () const
+        never throws
+        ensures result >= 0
+    {
+        return 0
+    }
+
+    virtual const bool isReleased () const
+    {
+        const int64 number = this.getCount ()
+        check (number >= 0)
+        return number == 0
+    }
+
+    virtual void release ()
+    {
+        this.isOpen = false
+    }
+}
+
+class Pair : Base
+{
+    int64 count
+
+    invariant this.count >= 0
+
+    override const int64 getCount () const
+    {
+        return this.count
+    }
+
+    override void release ()
+    {
+        this.count = 0
+    }
+
+    void spoil ()
+    {
+        this.count = -5
+        const bool closed = this.isReleased ()
+        print (closed)
+        this.count = 1
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        Pair pair = Pair (isOpen: true, count: 2)
+        pair.spoil ()
+        print ("end")
+    }
+}

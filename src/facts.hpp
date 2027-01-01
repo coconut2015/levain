@@ -42,7 +42,7 @@ namespace levain
 
     /**
      * Whether a piece of code calls a function that ends with an error if its object is broken. The
-     * own object is whole in most functions, but not in 'close'.
+     * own object is whole in most functions, but not in 'release'.
      */
     bool needsWhole (const Node* code, bool isOwnWhole);
 

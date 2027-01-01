@@ -218,7 +218,7 @@ compiler asks for `const`:
 | Public field | allowed, since other modules may change it |
 
 For a public function, the signature is a promise. If it got its `const` now and lost it later, each call in
-other modules would need another `&`. Passing something on with `&` counts as a change, and so does the `close
+other modules would need another `&`. Passing something on with `&` counts as a change, and so does the `release
 ()` at the end of a block. A function that overrides another one, or belongs to an interface, has the
 signature that is asked for, so nothing is missing there.
 
@@ -479,7 +479,7 @@ if (found.length < found.maxLength)
 
 **Decided:**
 
-- **There are no destructors.** Memory goes with its `@context`, and the rest is closed as described below.
+- **There are no destructors.** Memory goes with its `@context`, and the rest is released as described below.
 - `static const` makes a constant of a class, and it is written without the class inside of it.
 
 ### Making objects
@@ -512,15 +512,15 @@ So the base class sets its own fields, also those that are private in another mo
 - **In a constructor of a class with `virtual` functions, `this` is only used for its fields.** It cannot be passed
   on, and none of its functions can be called, also not through others. The class that inherits has not set its
   own fields yet. In C++ this calls the function of the wrong class.
-- If a constructor throws an exception, the fields that are made already and have a `close ()` are closed.
+- If a constructor throws an exception, the fields that are made already and have a `release ()` are released.
 - A constructor can have contracts and throw exceptions: `File file = File ("data.txt")`.
 - **A class without a constructor** is made with all of its fields by name: `Account (id: 1, balance: 100)`. A
   missing one is an error. Only code that can see all of the fields can do that.
 - A static function such as `File.open` can make objects too, where a name says more.
 
-### Closing
+### Releasing
 
-**Decided:** if a class has the interface `Closeable`, in either of the two ways of section 9, its `close ()` is
+**Decided:** if a class has the interface `Releasable`, in either of the two ways of section 9, its `release ()` is
 called by itself at the end of the block that the object belongs to:
 
 ```
@@ -530,39 +530,39 @@ called by itself at the end of the block that the object belongs to:
 }
 ```
 
-`file` is closed at the last brace, also after an exception, a `return` or a `break`. Several objects are closed
+`file` is released at the last brace, also after an exception, a `return` or a `break`. Several objects are released
 in the reverse order, as in C++.
 
-**Decided:** `close ()` can also be called by hand, and more than once. If the object is closed already, it does
+**Decided:** `release ()` can also be called by hand, and more than once. If the object is released already, it does
 nothing. The class has its own flag for that, so an object can also be opened again.
 
 **Decided:** the interface asks for the flag:
 
 ```
-public interface Closeable
+public interface Releasable
 {
-    const bool isClosed () const
+    const bool isReleased () const
         never throws
 
-    void close ()
+    void release ()
         never throws
-        ensures this.isClosed ()
+        ensures this.isReleased ()
 }
 ```
 
 ```
-public class File : Closeable
+public class File : Releasable
 {
     int32 handle
 
-    public override const bool isClosed () const
+    public override const bool isReleased () const
     {
         return this.handle < 0
     }
 
-    public override void close ()
+    public override void release ()
     {
-        if (not this.isClosed ())
+        if (not this.isReleased ())
         {
             System.close (this.handle)
             this.handle = -1
@@ -570,38 +570,38 @@ public class File : Closeable
     }
 
     public void reopen (const String path)
-        requires this.isClosed ()
+        requires this.isReleased ()
     {
         ...
     }
 }
 ```
 
-- **The end of the block always calls `close ()`**, whatever happened before, unless the object was handed
-  over with `return`. So a file that was closed and opened again is closed too. The compiler has no flag of its
+- **The end of the block always calls `release ()`**, whatever happened before, unless the object was handed
+  over with `return`. So a file that was released and opened again is released too. The compiler has no flag of its
   own, which would miss that.
-- A function that needs an open file has `requires not this.isClosed ()`, so using a closed one is an error, or
+- A function that needs an open file has `requires not this.isReleased ()`, so using a released one is an error, or
   proved to be impossible.
-- **Each object has one owner.** It cannot be copied, since each copy would close the same file, and its
+- **Each object has one owner.** It cannot be copied, since each copy would release the same file, and its
   variable cannot get another object. It can be passed to a function, and stays with its owner.
-- `return file` hands it over to the caller, who then closes it. That is how `File.open` works.
-- A class with a `Closeable` field has to be `Closeable` too. After its own `close ()`, the fields are closed.
-- **If a class is `Closeable`, its base class has to be too**, and each interface after the `:` as well. Otherwise a
-  `FileWidget` could be used as a `Widget`, which can be copied and is never closed. So a GUI has a `Widget` that
-  is `Closeable`. An interface can have others after a `:`, as in `interface Clickable : Closeable`.
+- `return file` hands it over to the caller, who then releases it. That is how `File.open` works.
+- A class with a `Releasable` field has to be `Releasable` too. After its own `release ()`, the fields are released.
+- **If a class is `Releasable`, its base class has to be too**, and each interface after the `:` as well. Otherwise a
+  `FileWidget` could be used as a `Widget`, which can be copied and is never released. So a GUI has a `Widget` that
+  is `Releasable`. An interface can have others after a `:`, as in `interface Clickable : Releasable`.
 - `promote` of such an object is an error, like `copy`. The same holds for each class that has one as a field.
 - **An object is handed over to a field by its name**: `return Holder (file: file)`, or `Holder holder = Holder (file:
   file)` in the block of `file`. The name is gone then. `Holder (file: File.open (path))` is an error, since nobody
-  would close the file if a later argument fails.
+  would release the file if a later argument fails.
 - The arrays of such an object are its own, as for a class with `virtual` functions, and a result needs a name.
 
 #### A class that only contains such objects
 
-**Decided:** only what holds something from outside, such as a file, has to say how it is closed.
+**Decided:** only what holds something from outside, such as a file, has to say how it is released.
 A class that only *contains* such objects gets both functions from the compiler:
 
 ```
-public class Copier : Closeable
+public class Copier : Releasable
 {
     const File source
     const File target
@@ -611,56 +611,56 @@ public class Copier : Closeable
 This is the same as if somebody had written:
 
 ```
-    public const bool isClosed () const
+    public const bool isReleased () const
     {
-        return this.source.isClosed () and this.target.isClosed ()
+        return this.source.isReleased () and this.target.isReleased ()
     }
 
-    public void close ()
+    public void release ()
     {
     }
 ```
 
-The body is empty since the fields are closed after it in any case, the last one first, as said above.
+The body is empty since the fields are released after it in any case, the last one first, as said above.
 
-**The fields that count** are those that the object owns and whose class is `Closeable`, also the ones that it inherits. One
-with `&` belongs to somebody else. It is not closed today, and does not count here either. The same fields decide whether
-there is a default, what `isClosed ()` says, and what is closed.
+**The fields that count** are those that the object owns and whose class is `Releasable`, also the ones that it inherits. One
+with `&` belongs to somebody else. It is not released today, and does not count here either. The same fields decide whether
+there is a default, what `isReleased ()` says, and what is released.
 
-- **`Closeable` is still written at the class**, or comes from its base class or an interface, in each way that works
+- **`Releasable` is still written at the class**, or comes from its base class or an interface, in each way that works
   today. So everybody sees that its objects have one owner and are never copied. The message for a class without it says
   that nothing more is needed.
-- **All ways out are covered as for a `close ()` that somebody wrote.** It runs after a `return`, an exception and an
-  error, and if closing one field has an error, the others are closed all the same.
+- **All ways out are covered as for a `release ()` that somebody wrote.** It runs after a `return`, an exception and an
+  error, and if releasing one field has an error, the others are released all the same.
 - **All checks are those of a function that somebody wrote.** If the class has an invariant that does not hold any more
-  when a field is closed, that is an error at the end of `close ()`, and it counts for `never errors`.
-- **Whoever writes `close ()` can leave out `isClosed ()`**, for example to print something first. As in every `close
-  ()`, that is only right if the object is not closed yet, since it can run twice:
+  when a field is released, that is an error at the end of `release ()`, and it counts for `never errors`.
+- **Whoever writes `release ()` can leave out `isReleased ()`**, for example to print something first. As in every `release
+  ()`, that is only right if the object is not released yet, since it can run twice:
 
 ```
-    public void close ()
+    public void release ()
     {
-        if (not this.isClosed ())
+        if (not this.isReleased ())
         {
             print ("closing")
         }
     }
 ```
 
-- The fields are closed after `close ()`, also if it has an error. `this.isClosed ()` works there also after an error
+- The fields are released after `release ()`, also if it has an error. `this.isReleased ()` works there also after an error
   that has left the object in the middle of a change, as `ways-out.md` (https://github.com/coconut2015/levain/pull/53)
-  says. So no `isClosed ()` can rely on the invariants of its class, as no `close ()` can. Other functions of the
+  says. So no `isReleased ()` can rely on the invariants of its class, as no `release ()` can. Other functions of the
   object do not work there.
-- The other way round is a mistake: a class with an `isClosed ()` of its own has something else that has to be closed, and
-  only its own `close ()` can do that. That is so too if it inherits a default `close ()` and adds no field that counts.
+- The other way round is a mistake: a class with an `isReleased ()` of its own has something else that has to be released, and
+  only its own `release ()` can do that. That is so too if it inherits a default `release ()` and adds no field that counts.
 
 **There is no default where it would hide that something stays open.** Then whatever is missing has to be written, as today:
 
 | Class | What the message says |
 |---|---|
-| No field counts | write `close ()` and `isClosed ()`, since the compiler cannot know what has to be closed |
+| No field counts | write `release ()` and `isReleased ()`, since the compiler cannot know what has to be released |
 | It has a `NativeHandle` ([unsafe.md](unsafe.md), not implemented yet), also an inherited one, and one of the two is missing | write both, since the compiler knows nothing about the handle. In a class below, those of the class with the handle count, if they still fit |
-| It inherits a `close ()` that somebody wrote, and adds a field that counts | write `close ()`, since it replaces the one of the base class, and only a person knows what that did |
+| It inherits a `release ()` that somebody wrote, and adds a field that counts | write `release ()`, since it replaces the one of the base class, and only a person knows what that did |
 
 A number that stands for something open, such as a port, looks like each other number. The compiler cannot warn about it,
 and `NativeHandle` is there for that.
@@ -672,15 +672,15 @@ and `NativeHandle` is there for that.
   from. What somebody wrote stays as it is. So a class below it that has to replace a function which is not `virtual` is
   a mistake, as today.
 - **Each of the two is decided by itself.** If a class adds a field that counts, a function that the compiler wrote is
-  replaced by a new one for all fields, and one that somebody wrote is not. So below a `close ()` that somebody wrote,
-  the class has to write its own, as today, and can get a new `isClosed ()`. An `isClosed ()` that somebody wrote stays,
+  replaced by a new one for all fields, and one that somebody wrote is not. So below a `release ()` that somebody wrote,
+  the class has to write its own, as today, and can get a new `isReleased ()`. An `isReleased ()` that somebody wrote stays,
   as today.
 - If it adds no such field, it keeps what it inherits.
 - **In another module it works too**, also with fields that are not public there. The new function asks each field, and the
-  fields of the base class are closed after those of the class below, as today. A compiled library will only tell whether
+  fields of the base class are released after those of the class below, as today. A compiled library will only tell whether
   the compiler wrote the two, and not which fields it has. Then the new one asks the function of the base class.
-- **A function without a body, as in `virtual void close () = 0`, stays one.** Whoever writes it wants each class below
-  to say how it is closed. So neither this class nor one below gets a default in its place, and somebody has to write
+- **A function without a body, as in `virtual void release () = 0`, stays one.** Whoever writes it wants each class below
+  to say how it is released. So neither this class nor one below gets a default in its place, and somebody has to write
   it.
 - An abstract class without such a line gets a default like any other, and an interface gets none.
 
@@ -691,8 +691,10 @@ Both functions can be seen where the class and the interface can be seen. `levai
 and coverage does not count them.
 
 It changes no program that is right today.
-- `close ()` cannot throw, since nobody could catch the exception. What can throw comes before, such as
-  `file.flush ()`.
+- `release ()` cannot throw, since nobody could catch the exception. What can throw comes before, in a
+  function that is called by hand, such as `file.close ()`.
+- **It is not called `close ()`**, since that writes the rest and can throw in Java, as everybody knows it. So
+  that name stays free for it. Before, the interface was `Closeable` with `close ()` and `isClosed ()`.
 
 ### Singletons
 
@@ -725,7 +727,7 @@ The body runs once. Each later call gives the same object without running it.
 - Nothing inherits from the class, since an object of the other class would be a second one. So what an object of the class
   can do is always known.
 - **It has no other type under which it could be copied.** So it can have interfaces with `@implements`. A base class, or an
-  interface after the `:`, has to be `Closeable`, since what is closed is never copied.
+  interface after the `:`, has to be `Releasable`, since what is released is never copied.
 - To share an object of another class, such as one from a library, a singleton has it as a field.
 
 **Decided: it is global.** There is one object for the whole program, and not one for each thread, task or `@context`. If
@@ -747,22 +749,22 @@ written, since the writes can change their order. Here the compiler writes this 
 - An object gets all of its fields at once, so there is no constructor that could hand out one that is not finished.
 - If making it throws an exception, nothing is published. The caller gets the exception, and the next call tries again.
 
-**Decided: singletons are closed when the program ends**, in the reverse order in which they were finished. So one that
-used another while it was made is closed before that one.
+**Decided: singletons are released when the program ends**, in the reverse order in which they were finished. So one that
+used another while it was made is released before that one.
 
-- First `main` ends, also with an exception, and all threads. Then the singletons are closed, and at last the global
-  context is released. So memory alone needs no `close ()`.
-- The compiler adds a singleton that is `Closeable` to a list when it is finished, before others can see it. One that
+- First `main` ends, also with an exception, and all threads. Then the singletons are released, and at last the global
+  context is released. So memory alone needs no `release ()`.
+- The compiler adds a singleton that is `Releasable` to a list when it is finished, before others can see it. One that
   could not be made is never in it. The place in the list is there from the start, so this cannot fail.
-- **Each library has its own list.** Those of the program are closed first, and those of a library before the ones of
+- **Each library has its own list.** Those of the program are released first, and those of a library before the ones of
   the libraries that it uses. Levain calls a function of the library for that, and not a hook of the operating system.
   A C program calls it by itself. A library is still never unloaded, see [modules.md](modules.md).
 
-**Whatever the `close ()` of a singleton uses is made before it.** Otherwise a `Log` that was first used after a
-`Database` was made would be closed first, and could not be used in `Database.close ()`. The compiler knows what a
-`close ()` uses, also through other functions. So no singleton is made while the program ends.
+**Whatever the `release ()` of a singleton uses is made before it.** Otherwise a `Log` that was first used after a
+`Database` was made would be released first, and could not be used in `Database.release ()`. The compiler knows what a
+`release ()` uses, also through other functions. So no singleton is made while the program ends.
 
-It is an error if a `close ()` uses its own singleton, or two of them use each other. If making the `Log` can throw,
+It is an error if a `release ()` uses its own singleton, or two of them use each other. If making the `Log` can throw,
 making the `Database` can throw too. There is one list for now, and one for each library comes with the libraries in
 step 9.
 
@@ -1318,8 +1320,8 @@ class Prices
   The prover looks at each of these places, and what it cannot prove is checked at run time.
 - So an exception never leaves an object in the middle of a change. The compiler points at the `throw`.
 - An error can, since it can come anywhere. An object whose invariant does not hold afterwards cannot be used any more:
-  each call is an error. One whose invariant holds stays in use. `close ()` works for both, and does not rely on the
-  invariant. So does `isClosed ()` of a `Closeable`. `ways-out.md`
+  each call is an error. One whose invariant holds stays in use. `release ()` works for both, and does not rely on the
+  invariant. So does `isReleased ()` of a `Releasable`. `ways-out.md`
   (https://github.com/coconut2015/levain/pull/53) has the rules for it.
 - Only the functions of the class change what an invariant reads. One about the `length` of an array does not
   mind changes of the elements.
@@ -1797,7 +1799,7 @@ has its own tables, so its parser has to show it again before any program is cha
 
 - Giving a `T[max]` or a `T[SIZE]` to a function that only reads a `const T[]` without writing more. For now
   `values.slice (from: 0, to: values.length)` does it, without a copy.
-- Arrays of objects that have to be closed, and `T?` for them
+- Arrays of objects that have to be released, and `T?` for them
 - What a GUI needs beyond inheritance: how an override calls the function that it replaces, whether there is
   `protected`, and how a widget refers to its parent, which is a case for handles
 - How a template asks for an interface, such as a `T` that is `Comparable`
@@ -1844,7 +1846,7 @@ has its own tables, so its parser has to show it again before any program is cha
 7. **Inheritance** (done)
 8. **Templates** (done for types and constants), `T[SIZE]` (done), lambdas (done), `sort` and the like (done),
    interfaces with `@implements` and after a `:` (done), loops through iterators (done), `char` and `text.chars ()`
-   (done), `Closeable`, also for singletons, and with a default for what only contains such objects (done)
+   (done), `Releasable`, also for singletons, and with a default for what only contains such objects (done)
 9. **Libraries**, steps 9 and 10 of [modules.md](modules.md), since they need the tables of virtual functions
 10. **Constants computed by the compiler, and `if const`**
 11. **Processing annotations**, with a design of its own, and the calculator as the test

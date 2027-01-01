@@ -53,7 +53,7 @@ results:
 Also:
 
 - It cannot use a :doc:`singleton <memory>` that can change. ``const`` ones are fine.
-- It cannot return something that has to be :doc:`closed <closing>`.
+- It cannot return something that has to be :doc:`released <releasing>`.
 - It cannot throw if it has no name, see below.
 - The limit of an ``@context`` block around it does not count what it needs.
 
@@ -122,11 +122,11 @@ long calculation that waits for nothing asks ``Task.isStopped ()`` from time to 
 - **The tasks of a task stop with it**, as soon as it waits for them.
 - If the block ends normally, it only waits. An exception or an error that leaves it stops all of its tasks.
 
-On its way out, a task that stops runs each ``finally``, and closes what is open. **No** ``catch`` **gets a stop**, and no :doc:`transaction
+On its way out, a task that stops runs each ``finally``, and releases what is open. **No** ``catch`` **gets a stop**, and no :doc:`transaction
 <transactions>` counts it as a failure, since it is neither an exception nor an error.
 
-- **In a** ``finally`` **or a** ``close ()`` **nothing is stopped.** What waits there waits for the end, so nothing is closed halfway.
-  The same holds for what a ``close ()`` ensures, and for ``isClosed ()``.
+- **In a** ``finally`` **or a** ``release ()`` **nothing is stopped.** What waits there waits for the end, so nothing is released halfway.
+  The same holds for what a ``release ()`` ensures, and for ``isReleased ()``.
 - **The other tasks of the block are only asked at its end**, and not yet in its ``finally``. So a ``get ()`` there always gives a whole result, and never
   that of a task that has ended early. For a task that only ends when it is stopped, call ``stop ()`` there. Its ``get ()`` would wait forever, also if nothing else is
   stopped.

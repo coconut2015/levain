@@ -16,7 +16,7 @@ tasks.lev:129:37: error: the task can run for longer than 'item' exists, so decl
 tasks.lev:132:57: error: this refers to something else, so give it a name first, directly in the 'tasks' block or outside of it
 tasks.lev:136:42: error: a task can run for longer than the memory of the '@context' or 'transaction' block around it, so start it outside of that
 tasks.lev:146:64: error: a task cannot use the singleton 'Shared', which can change
-tasks.lev:148:37: error: 'Main.open' returns something that has to be closed, and nobody would do that if its task is stopped
+tasks.lev:148:37: error: 'Main.open' returns something that has to be released, and nobody would do that if its task is stopped
 tasks.lev:160:25: error: this block catches errors, and 'changed' can change something from outside: an error could stop it halfway
 tasks.lev:175:62: error: a condition of 'forall', 'exists' or 'invariant' can run many times or never, and each task has one 'get ()'; give the result a name first
 tasks.lev:176:58: error: a condition of 'forall', 'exists' or 'invariant' can run many times or never, and each task has one 'get ()'; give the result a name first

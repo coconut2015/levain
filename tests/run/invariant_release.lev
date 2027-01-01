@@ -1,0 +1,45 @@
+import system:Releasable
+
+/// Releasing an object works even after an error has left it in the middle of a change.
+class Files : Releasable
+{
+    int64[] ids
+    int64 count
+
+    invariant this.count == this.ids.length
+
+    void open (const int64 id)
+    {
+        this.count++
+        this.ids.append (100 / id)
+    }
+
+    const int64 getCount () const
+    {
+        return this.count
+    }
+
+    const bool isReleased () const
+    {
+        return this.count == 0
+    }
+
+    void release ()
+    {
+        print ("closing", this.count, "and", this.ids.length)
+        this.ids.clear ()
+        this.count = 0
+        print ("closed", this.getCount ())
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        Files files = Files (ids: [], count: 0)
+        files.open (4)
+        files.open (0)
+        print ("not here")
+    }
+}

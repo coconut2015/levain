@@ -1,0 +1,130 @@
+import system:Exception
+import system:Releasable
+
+// What releasing a singleton cannot use.
+
+class FailureException : Exception
+{
+    const int64 code
+}
+
+@implements (Releasable)
+@singleton
+class Own
+{
+    int64 count
+
+    static Own& getInstance ()
+    {
+        return Own (0)
+    }
+
+    const bool isReleased () const
+    {
+        return true
+    }
+
+    void release ()
+    {
+        Own.getInstance ().count += 1
+    }
+}
+
+@implements (Releasable)
+@singleton
+class First
+{
+    int64 count
+
+    static First& getInstance ()
+    {
+        return First (0)
+    }
+
+    const bool isReleased () const
+    {
+        return true
+    }
+
+    void release ()
+    {
+        Second.getInstance ().count += 1
+    }
+}
+
+@implements (Releasable)
+@singleton
+class Second
+{
+    int64 count
+
+    static Second& getInstance ()
+    {
+        return Second (0)
+    }
+
+    const bool isReleased () const
+    {
+        return true
+    }
+
+    void release ()
+    {
+        First.getInstance ().count += 1
+    }
+}
+
+@singleton
+class Settings
+{
+    const int64 size
+
+    static const Settings& getInstance ()
+    {
+        if (Own.getInstance ().count == 0)
+        {
+            throw FailureException (message: "failure", 1)
+        }
+        return Settings (1)
+    }
+}
+
+@implements (Releasable)
+@singleton
+class Cache
+{
+    int64 count
+
+    static Cache& getInstance ()
+        never throws
+    {
+        return Cache (0)
+    }
+
+    const bool isReleased () const
+    {
+        return true
+    }
+
+    void release ()
+    {
+        try
+        {
+            const Settings settings = Settings.getInstance ()
+            this.count = settings.size
+        }
+        catch (const FailureException exception)
+        {
+            this.count = exception.code
+        }
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        Cache.getInstance ().count += 1
+        print (Own.getInstance ().count)
+    }
+}

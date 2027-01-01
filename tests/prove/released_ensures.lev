@@ -1,0 +1,51 @@
+import system:Error
+import system:Releasable
+
+// 'release' gets a broken object here, so what it ensures does not follow from the invariant
+class Files : Releasable
+{
+    int64 count
+    int64 share
+    bool isOpen
+
+    invariant this.count >= 0
+
+    void spoil (const int64 by)
+    {
+        this.count = -5
+        this.share = 10 / by
+        this.count = 5
+    }
+
+    const bool isReleased () const
+    {
+        return not this.isOpen
+    }
+
+    void release ()
+        ensures this.count >= 0
+    {
+        this.isOpen = false
+    }
+}
+
+class Main
+{
+    static void use (const int64 by)
+    {
+        Files files = Files (count: 1, share: 0, isOpen: true)
+        files.spoil (by)
+    }
+
+    static void main ()
+    {
+        try
+        {
+            Main.use (0)
+        }
+        catch (const Error error)
+        {
+            print (error.getMessage ())
+        }
+    }
+}

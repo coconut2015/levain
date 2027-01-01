@@ -275,7 +275,7 @@ namespace levain
         bool isBorrowed = false;   // a text that somebody else keeps as long as it is needed
         bool isHandedOver = false; // a text that its last use takes
         bool isLent = false;       // a variable in a 'tasks' block that one of its tasks can use
-        /** Whether its object is closed at the end of the block, unless it is handed over. */
+        /** Whether its object is released at the end of the block, unless it is handed over. */
         bool isOwner = false;
 
         // functions
@@ -344,8 +344,8 @@ namespace levain
         bool isUsed = false;
         /** The function with the invariants that the class has itself, or nothing. */
         Symbol* invariant = nullptr;
-        /** What closes an object of this class, if somebody has to. */
-        Symbol* close = nullptr;
+        /** What releases an object of this class, if somebody has to. */
+        Symbol* release = nullptr;
         /** For each function of these interfaces, also of theirs, the one of this class. */
         std::vector<std::pair<Symbol*, Symbol*>> entries;
         /** Whether others can inherit from it. Then its objects have a piece of memory each. */
@@ -624,12 +624,13 @@ namespace levain
      */
     bool canBreakInvariant (const Symbol* function);
 
-    /** Whether a function closes its object, which has to work even after an error. */
-    bool isClosing (const Symbol* function);
+    /** Whether a function releases its object, which has to work even after an error. */
+    bool isReleasing (const Symbol* function);
 
     /**
      * Whether a function can be called for an object that an error has left in the middle of a
-     * change. Those are 'close' and 'isClosed'. They cannot rely on the invariants of the object.
+     * change. Those are 'release' and 'isReleased'. They cannot rely on the invariants of the
+     * object.
      */
     bool worksIfBroken (const Symbol* function);
 
@@ -768,7 +769,7 @@ namespace levain
 
     /**
      * The names in a 'return', or in what a new variable gets, whose objects are handed over. Their
-     * variables do not close them any more.
+     * variables do not release them any more.
      */
     std::vector<const Node*> getHandedOver (const Node* statement);
 

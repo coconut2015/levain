@@ -1,6 +1,6 @@
-import system:Closeable
+import system:Releasable
 
-public class File : Closeable
+public class File : Releasable
 {
     const String name
     bool closed
@@ -10,12 +10,12 @@ public class File : Closeable
         return File (name: name, closed: false)
     }
 
-    public const bool isClosed () const
+    public const bool isReleased () const
     {
         return this.closed
     }
 
-    public void close ()
+    public void release ()
     {
         if (not this.closed)
         {

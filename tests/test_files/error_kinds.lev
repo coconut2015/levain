@@ -1,17 +1,17 @@
 import system:ArithmeticError
-import system:Closeable
 import system:Error
 import system:Exception
 import system:IndexError
+import system:Releasable
 
 /// A test can say which kind of error it has to end with.
 class OtherException : Exception
 {
 }
 
-/// It is closed after the test, and that has an error.
+/// It is released after the test, and that has an error.
 @singleton
-class Bad : Closeable
+class Bad : Releasable
 {
     bool closed
 
@@ -25,12 +25,12 @@ class Bad : Closeable
         this.closed = false
     }
 
-    const bool isClosed () const
+    const bool isReleased () const
     {
         return this.closed
     }
 
-    void close ()
+    void release ()
     {
         this.closed = true
         print (T.get ([], 0))
