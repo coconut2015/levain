@@ -46,6 +46,7 @@ namespace levain
         Function, // of a parameter that is a function: the one lambda that it stands for
         Constant, // no type, but a value in the place of one, as in Grid<int64, 8>
         Task,     // a call that runs at the same time, with the type of its result
+        Link, // to an object in a Context<T>, which has the type 'element'; counted as a text is
     };
 
     /** A type. Each type exists once, so types are compared by their addresses. */
@@ -57,7 +58,7 @@ namespace levain
         bool isSigned = false;
         bool isCapped = false;         // of a slice: a T[max], which never gets longer than that
         std::int64_t length = -1;      // of a slice: that of a T[SIZE], which is kept in place
-        // of a slice, an optional, a range, a constant or a task; the numbers of an enum
+        // of a slice, an optional, a range, a constant, a task or a link; the numbers of an enum
         const Type* element = nullptr;
         Symbol* symbol = nullptr; // of a class, an enum, a constant or a lambda
 
@@ -170,6 +171,13 @@ namespace levain
 
     /** Whether it is a Context<T>, which has memory of its own. */
     bool isContextType (const Type* type);
+
+    /**
+     * Whether this is what the functions of Context<T> for links are made of, such as
+     * 'Memory.get (this, link)'. The linked objects are no part of the content, so the result
+     * depends on more than the arguments.
+     */
+    bool isLinkCall (const Node* node);
 
     /** Whether a value has a Context<T> of its own, or is one. So it has one owner. */
     bool holdsContext (const Type* type);
@@ -372,6 +380,11 @@ namespace levain
         bool isUsed = false;
         /** The function with the invariants that the class has itself, or nothing. */
         Symbol* invariant = nullptr;
+        /**
+         * Of a Context<T>: stands for all objects that links lead to, as if they were in a field.
+         * It is not in 'fields', and only says what changes and what a name refers to.
+         */
+        Symbol* linked = nullptr;
         /** What releases an object of this class, if somebody has to. */
         Symbol* release = nullptr;
         /** For each function of these interfaces, also of theirs, the one of this class. */
@@ -602,6 +615,10 @@ namespace levain
         const Type* getFunction (Symbol* lambda);
         const Type* getOptional (const Type* element);
         const Type* getTask (const Type* result);
+        const Type* getLink (const Type* object);
+
+        /** The classes of all objects that links lead to. */
+        std::vector<const Symbol*> getLinked () const;
         const Type* getRange (const Type* element);
 
     private:
@@ -683,6 +700,9 @@ namespace levain
     /** Whether a value of the type contains a slice, whose elements can change. */
     bool holdsSlices (const Type* type);
 
+    /** Whether a value has a link in it, which has to stay in its context. */
+    bool holdsLinks (const Type* type);
+
     /** Whether it is an array with a length that is a part of its type, a T[SIZE]. */
     bool isFixed (const Type* type);
 
@@ -745,7 +765,10 @@ namespace levain
     /** Whether a place is a part that a function handed out so that it can change. */
     bool isHandedOut (const Node* place);
 
-    /** The field of the variable that a place is in, or nothing if it is not only in one. */
+    /**
+     * The field of the variable that a place is in, or nothing if it is not only in one. What a
+     * link leads to is in Symbol::linked of its context.
+     */
     const Symbol* getFirstField (const Node* place);
 
     /**

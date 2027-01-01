@@ -591,6 +591,8 @@ namespace levain
                         return "std::nullopt_t";
                     case TypeKind::Task:
                         return "lv::Task<" + typeOf (type->element) + ">";
+                    case TypeKind::Link:
+                        return "lv::Link<" + typeOf (type->element) + ">";
                 }
                 return "";
             }
@@ -3213,6 +3215,23 @@ namespace levain
                 if (name == "isStopped")
                 {
                     return "lv::isStopped ()";
+                }
+                if (name == "memoryClean")
+                {
+                    return "lv::freeUnlinked (" + value (first) + ".context ())";
+                }
+                if (name == "memoryAdd")
+                {
+                    return "lv::addLinked (" + value (first) + ".context (), " +
+                           value (first->next) + ", " + lineOf (node) + ")";
+                }
+                if (name == "memoryContains")
+                {
+                    return value (first->next) + ".isIn (" + value (first) + ".context ())";
+                }
+                if (name == "memoryGet" || name == "memoryGetMutable")
+                {
+                    return value (first->next) + ".get ()";
                 }
                 if (getChangedArray (node) != nullptr && name != "append")
                 {

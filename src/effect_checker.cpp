@@ -1182,7 +1182,7 @@ namespace levain
             // all the room of a T[max] is there from the start
             const Node* values = getChangedArray (node);
             bool isCapped = values != nullptr && values->type->isCapped;
-            allocates = (name == "copy" && holdsPointers (node->type)) ||
+            allocates = (name == "copy" && holdsPointers (node->type)) || name == "memoryAdd" ||
                         (name == "array" && !isInside) || name == "concat" ||
                         name == "setMaxLength" || name == "reserve" || name == "shrinkToFit" ||
                         (!isCapped && (name == "append" || name == "appendAll" ||

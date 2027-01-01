@@ -113,7 +113,10 @@ namespace levain
                 for (const Instance* instance = node->instance; instance != nullptr;
                      instance = instance->use->instance)
                 {
-                    if (instance->has (symbol))
+                    // a template in a class that is one too got both
+                    const Symbol* owner = instance->source->owner;
+                    if (instance->has (symbol) || (owner != nullptr && owner->instance != nullptr &&
+                                                   owner->instance->has (symbol)))
                     {
                         return true;
                     }
@@ -337,7 +340,7 @@ namespace levain
             {
                 while (type != nullptr &&
                        (type->is (TypeKind::Slice) || type->is (TypeKind::Optional) ||
-                        type->is (TypeKind::Constant)))
+                        type->is (TypeKind::Constant) || type->is (TypeKind::Link)))
                 {
                     type = type->element;
                 }

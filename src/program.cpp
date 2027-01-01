@@ -22,6 +22,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <set>
 #include <utility>
 
 namespace levain
@@ -47,7 +48,8 @@ namespace levain
             {
                 return false; // what a lambda uses says nothing about what others see
             }
-            while (type->is (TypeKind::Slice) || type->is (TypeKind::Optional))
+            while (type->is (TypeKind::Slice) || type->is (TypeKind::Optional) ||
+                   type->is (TypeKind::Link))
             {
                 type = type->element;
             }
@@ -548,6 +550,28 @@ namespace levain
     }
 
     const Type*
+    Program::getLink (const Type* object)
+    {
+        Type type{TypeKind::Link, std::string (LINK_NAME) + "<" + object->name + ">"};
+        type.element = object;
+        return getType (type);
+    }
+
+    std::vector<const Symbol*>
+    Program::getLinked () const
+    {
+        std::vector<const Symbol*> classes;
+        for (const auto& [name, type] : m_types)
+        {
+            if (type.is (TypeKind::Link))
+            {
+                classes.push_back (type.element->symbol);
+            }
+        }
+        return classes;
+    }
+
+    const Type*
     Program::getRange (const Type* element)
     {
         Type type{TypeKind::Range, "range of " + element->name};
@@ -902,7 +926,8 @@ namespace levain
             type = type->element;
         }
         return type->is (TypeKind::Bool) || type->is (TypeKind::Int) || type->is (TypeKind::Enum) ||
-               type->is (TypeKind::Float) || type->is (TypeKind::Char) || type->is (TypeKind::Str);
+               type->is (TypeKind::Float) || type->is (TypeKind::Char) ||
+               type->is (TypeKind::Str) || type->is (TypeKind::Link);
     }
 
     bool
@@ -1120,6 +1145,31 @@ namespace levain
         return false;
     }
 
+    namespace
+    {
+        /** Which part of a context a function of it gives: its content, or what a link leads to. */
+        const Symbol*
+        getPartOfContext (const Node* call, const Symbol* context)
+        {
+            if (isLinkCall (call))
+            {
+                return context->linked;
+            }
+            if (call->symbol->owner != context)
+            {
+                return nullptr; // a function of somebody else
+            }
+            const std::string name = call->symbol->name.substr (context->name.size () + 1);
+            if (name == "getContent" || name == "getMutableContent")
+            {
+                return context->findField ("content");
+            }
+            return name.compare (0, 4, "get<") == 0 || name.compare (0, 11, "getMutable<") == 0
+                       ? context->linked
+                       : nullptr;
+        }
+    }
+
     const Symbol*
     getFirstField (const Node* place)
     {
@@ -1129,8 +1179,15 @@ namespace levain
             part = place;
             place = getOuter (place);
         }
-        if (place == nullptr || part == nullptr || part->kind != NodeKind::Member ||
-            !place->type->is (TypeKind::Class))
+        if (place == nullptr || part == nullptr)
+        {
+            return nullptr;
+        }
+        if (part->kind == NodeKind::Call && isContextType (place->type))
+        {
+            return getPartOfContext (part, place->type->symbol);
+        }
+        if (part->kind != NodeKind::Member || !place->type->is (TypeKind::Class))
         {
             return nullptr;
         }
@@ -1243,6 +1300,19 @@ namespace levain
     }
 
     bool
+    isLinkCall (const Node* node)
+    {
+        if (node->kind != NodeKind::Call || node->symbol == nullptr ||
+            node->symbol->kind != SymbolKind::Builtin)
+        {
+            return false;
+        }
+        const std::string& name = node->symbol->name;
+        return name == "memoryAdd" || name == "memoryContains" || name == "memoryGet" ||
+               name == "memoryGetMutable";
+    }
+
+    bool
     holdsContext (const Type* type)
     {
         while (type != nullptr && (type->is (TypeKind::Optional) || type->is (TypeKind::Slice)))
@@ -1319,7 +1389,10 @@ namespace levain
             case NodeKind::Call:
                 return isReferenceCall (place)
                            ? describePlace (place->firstChild->next) + "." +
-                                 std::string (place->symbol->node->lexeme.text) + " ()"
+                                 (place->symbol->node != nullptr
+                                      ? std::string (place->symbol->node->lexeme.text)
+                                      : place->symbol->name) +
+                                 " ()"
                            : "the result of '" + place->symbol->name + "'";
             default:
                 return "this value";
@@ -1670,7 +1743,9 @@ namespace levain
     bool
     holdsPointers (const Type* type)
     {
-        return type->is (TypeKind::Str) || holdsSlices (type) ||
+        // the objects that links lead to are in a context besides its content
+        return type->is (TypeKind::Str) || type->is (TypeKind::Link) || isContextType (type) ||
+               holdsSlices (type) ||
                ((type->is (TypeKind::Optional) || isFixed (type)) &&
                 holdsPointers (type->element)) ||
                (type->is (TypeKind::Class) &&
@@ -1685,6 +1760,35 @@ namespace levain
                     }
                     return false;
                 }());
+    }
+
+    bool
+    holdsLinks (const Type* type)
+    {
+        std::set<const Type*> seen; // an object can have an array of its own class
+        std::vector<const Type*> open = {type};
+        while (!open.empty ())
+        {
+            const Type* next = open.back ();
+            open.pop_back ();
+            if (next == nullptr || !seen.insert (next).second)
+            {
+                continue;
+            }
+            if (next->is (TypeKind::Link))
+            {
+                return true;
+            }
+            if (next->is (TypeKind::Class))
+            {
+                for (const Symbol* field : next->symbol->fields)
+                {
+                    open.push_back (field->type);
+                }
+            }
+            open.push_back (next->element);
+        }
+        return false;
     }
 
     bool

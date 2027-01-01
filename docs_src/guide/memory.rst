@@ -242,6 +242,50 @@ no text and no array next to it, since those are in the memory of the block.
 It cannot be in an array, a ``?``, a singleton, another ``Context`` or an exception yet, and not in a class that is ``Releasable``, inherits from
 another one or has others that inherit from it. No field and no result can refer to one with ``&``.
 
+Objects that link to each other
+-------------------------------
+
+Besides its content, a ``Context`` can have any number of objects, of any class. They are found with a ``Link`` from ``system``, which can be in as many
+places of the context as needed. So the same customer can be in a list and be the best one, and two of them can lead to each other:
+
+.. literalinclude:: ../../tests/docs/links.lev
+   :start-after: // [classes]
+   :end-before: // [classes end]
+
+.. literalinclude:: ../../tests/docs/links.lev
+   :start-after: // [use]
+   :end-before: // [use end]
+   :dedent: 4
+
+- ``add (object)`` puts an object into the context and gives the first link to it. What is written there is made in the context, and an object that is
+  there already needs a ``copy``.
+- ``get (link)`` gives the object for reading, and ``getMutable (link)`` for changing it. So everybody sees which context is read or changed.
+- **Links count.** An object stays as long as there is a link to it. The next ``add`` or ``getMutable`` frees all that have none any more.
+- **Objects in a circle keep each other**, as the two above, until the context goes away with all of them. To free them sooner, set one of the
+  links to ``null``.
+- ``==`` tells whether two links lead to the same object. They have no order.
+
+**A link stays in its context.** In the block of an ``@context (shop)``, variables, arrays and objects can have links of ``shop``. Outside of it, a link
+can only be used where it is, as in the loop above, or be an argument. A function can return a link of a context that it was given. Everywhere else, keep
+a name or a number, and look for the object again.
+
+**A link only works with its own context.** With another one, ``get`` is an error, and never gives somebody else's object. ``contains (link)`` tells
+whether it belongs there. Most mistakes of this kind are found by the compiler. In a function, it does not know where a link belongs that is an argument:
+
+.. literalinclude:: ../../tests/docs/links.lev
+   :start-after: // [function]
+   :end-before: // [function end]
+   :dedent: 4
+
+The ``copy`` says that the link goes into ``shop``. It only counts one more, and it is an error if it is a link of another context. The object is not copied. An object
+that is copied to another context cannot have links.
+
+While a name refers to an object, as in ``const Customer first = shop.get (ada)``, no object can be changed or added. So use a link and not a name for what
+stays while others change.
+
+A link leads to an object of a class that is not ``Releasable`` and has no ``virtual`` functions. It cannot be in a singleton, in something ``Releasable``, in an exception,
+or in a class that inherits from another one. Several tasks can read through links at the same time. None of them can keep one or add an object.
+
 When to use one
 ---------------
 

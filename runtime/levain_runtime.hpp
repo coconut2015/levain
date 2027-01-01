@@ -47,6 +47,7 @@
 #include <new>
 #include <optional>
 #include <pthread.h>
+#include <set>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -591,6 +592,8 @@ namespace cookmem
 
 namespace lv
 {
+    struct LinkedBase;
+
     /** What a context needs before CookMem can make it. */
     struct ContextParts
     {
@@ -641,11 +644,16 @@ namespace lv
             Base::setFootprintLimit (limit);
         }
 
+        /** The objects to which no link leads any more. The next change of the context frees them.
+         */
+        LinkedBase* unlinked = nullptr;
+
         /** Whether the next thing that happens to it is that all of its memory is released. */
         bool isEnding = false;
 
 #ifdef LEVAIN_CHECK_FREED
         std::atomic<std::int64_t> inUse{0}; // texts and arrays that are not freed yet
+        std::set<LinkedBase*> linked;       // all objects that came with 'add'
 #endif
 
         /** Whether several threads use it, as the one of the singletons. */
@@ -899,6 +907,10 @@ namespace lv
                                            : "out of memory");
     }
 
+#ifdef LEVAIN_CHECK_FREED
+    void endLinked (Context& context);
+#endif
+
     /** The memory of a Context<T>. It stays at its address, since arrays know it. */
     class NamedMemory
     {
@@ -918,6 +930,10 @@ namespace lv
         ~NamedMemory ()
         {
 #ifdef LEVAIN_CHECK_FREED
+            if (m_context != nullptr)
+            {
+                endLinked (*m_context);
+            }
             if (m_context != nullptr && m_context->inUse != 0)
             {
                 std::fputs ("something of a Context is kept after its end\n", stderr);
@@ -1122,6 +1138,170 @@ namespace lv
             header->context->deallocate (header);
         }
 #endif
+    }
+
+    ////////////////////////////////////////////////////////////////////////////
+    // Links
+    ////////////////////////////////////////////////////////////////////////////
+
+    /**
+     * What stands in front of an object that links lead to, after the header. That one counts the
+     * links. When there is none any more, it says instead which of these objects is the next one.
+     */
+    struct LinkedBase
+    {
+        void (*end) (LinkedBase* linked); // frees what the object has
+    };
+
+    template <class T> struct Linked : LinkedBase
+    {
+        Linked (T value)
+            : LinkedBase{[] (LinkedBase* linked) { static_cast<Linked*> (linked)->object.~T (); }}
+            , object (std::move (value))
+        {
+        }
+
+        T object;
+    };
+
+    /**
+     * Frees all objects to which no link leads any more, one after the other, however long the
+     * list is in which they linked to each other. Only what changes the context calls it, so
+     * nobody uses a part of them any more.
+     */
+    inline void
+    freeUnlinked (Context& context)
+    {
+        while (context.unlinked != nullptr)
+        {
+            LinkedBase* linked = context.unlinked;
+            context.unlinked = reinterpret_cast<LinkedBase*> (headerOf (linked)->count);
+            linked->end (linked); // others can lose their last link by that
+#ifdef LEVAIN_CHECK_FREED
+            context.linked.erase (linked);
+#endif
+            deallocate (headerOf (linked));
+        }
+    }
+
+#ifdef LEVAIN_CHECK_FREED
+    /** The context goes away with all objects in it, so there must be no link from outside. */
+    inline void
+    endLinked (Context& context)
+    {
+        freeUnlinked (context);
+        for (LinkedBase* linked : context.linked)
+        {
+            linked->end (linked);
+        }
+        while (context.unlinked != nullptr)
+        {
+            LinkedBase* linked = context.unlinked;
+            context.unlinked = reinterpret_cast<LinkedBase*> (headerOf (linked)->count);
+            context.linked.erase (linked);
+            deallocate (headerOf (linked));
+        }
+        if (!context.linked.empty ())
+        {
+            std::fputs ("a link is kept after the end of its Context\n", stderr);
+            std::abort ();
+        }
+    }
+#endif
+
+    /** Leads to an object in a Context<T>, and counts it. */
+    template <class T> class Link
+    {
+    public:
+        explicit Link (Linked<T>* linked)
+            : m_linked (linked)
+        {
+        }
+
+        Link (const Link& other)
+            : m_linked (other.m_linked)
+        {
+            if (m_linked != nullptr)
+            {
+                ++headerOf (m_linked)->count;
+            }
+        }
+
+        Link (Link&& other) noexcept
+            : m_linked (std::exchange (other.m_linked, nullptr))
+        {
+        }
+
+        Link&
+        operator= (Link other) noexcept
+        {
+            std::swap (m_linked, other.m_linked);
+            return *this;
+        }
+
+        ~Link ()
+        {
+            if (m_linked != nullptr && --headerOf (m_linked)->count == 0)
+            {
+                Header* header = headerOf (m_linked);
+                header->count = reinterpret_cast<std::intptr_t> (header->context->unlinked);
+                header->context->unlinked = m_linked;
+            }
+        }
+
+        bool
+        isIn (const Context& context) const
+        {
+            return headerOf (m_linked)->context == &context;
+        }
+
+        T&
+        get () const
+        {
+            return m_linked->object;
+        }
+
+        /** Only its own context can have another link to the object. */
+        Link
+        copyTo (Context& context) const
+        {
+            if (!isIn (context))
+            {
+                error<ContractError> (placeOfCopy (), "this link belongs to another context");
+            }
+            return *this;
+        }
+
+        friend bool
+        operator== (const Link& left, const Link& right)
+        {
+            return left.m_linked == right.m_linked;
+        }
+
+        friend bool
+        operator!= (const Link& left, const Link& right)
+        {
+            return left.m_linked != right.m_linked;
+        }
+
+    private:
+        Linked<T>* m_linked; // nothing only after it was moved
+    };
+
+    /** Puts an object into a Context<T>, and gives the first link to it. */
+    template <class T>
+    Link<T>
+    addLinked (Context& context, const T& object, Place line)
+    {
+        static_assert (alignof (Linked<T>) <= sizeof (Header), "the header keeps no other one");
+        static_assert (std::is_nothrow_move_constructible<T>::value, "nothing can fail in between");
+        T value = object; // the caller made it for this, so nobody else has its arrays
+        Linked<T>* linked =
+            new (allocate<Linked<T>> (context, 1, line)) Linked<T> (std::move (value));
+#ifdef LEVAIN_CHECK_FREED
+        context.linked.insert (linked);
+#endif
+        return Link<T> (linked);
     }
 
     ////////////////////////////////////////////////////////////////////////////

@@ -1,9 +1,13 @@
+import system:Link
+
 /// Memory of its own, with one object and all that it has. It goes away as a whole with the variable that has it:
 ///
 ///     Context<Shop> shop = Context<Shop> (Shop (title: "Books", items: []))
 ///
 /// With a second argument, such as 'limit: 64MB', taking more is an error. What goes in or out of it needs a 'copy'.
 /// Functions that make memory for it are called in a block with '@context (shop)'.
+///
+/// Besides its content, it can have any number of objects that are found with a 'Link'.
 template <T>
 public class Context
 {
@@ -28,5 +32,41 @@ public class Context
         never throws
     {
         return Memory.used (this)
+    }
+
+    /// Puts an object into it, and gives the first link to it. An object that is there already needs a 'copy'.
+    template <U>
+    public const Link<U> add (const U object)
+        never throws
+    {
+        Memory.clean (this)
+        return Memory.add (this, object)
+    }
+
+    /// Whether a link leads to an object of this context, and not of another one.
+    template <U>
+    public const bool contains (const Link<U> link) const
+        never throws
+    {
+        return Memory.contains (this, link)
+    }
+
+    /// The object that a link leads to, to read it.
+    template <U>
+    public const U& get (const Link<U> link) const
+        requires this.contains (link)
+        never throws
+    {
+        return Memory.get (this, link)
+    }
+
+    /// The object that a link leads to, to change it. New texts and arrays in it need a 'copy', as in the content.
+    template <U>
+    public U& getMutable (const Link<U> link)
+        requires this.contains (link)
+        never throws
+    {
+        Memory.clean (this)
+        return &Memory.getMutable (this, link)
     }
 }

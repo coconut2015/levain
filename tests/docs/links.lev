@@ -1,0 +1,71 @@
+import system:Context
+import system:Link
+
+// [classes]
+class Customer
+{
+    const String name
+    int64 points
+    Link<Customer>? partner
+
+    void addPoints (const int64 points)
+    {
+        this.points += points
+    }
+
+    void setPartner (const Link<Customer>? partner)
+    {
+        this.partner = partner
+    }
+}
+
+class Shop
+{
+    Link<Customer>[] sorted
+    Link<Customer>? best
+}
+// [classes end]
+
+class Main
+{
+    // [use]
+    static void open ()
+    {
+        Context<Shop> shop = Context<Shop> (Shop (sorted: [], best: null))
+        @context (shop)
+        {
+            const Link<Customer> ada = shop.add (Customer (name: "Ada", points: 0, partner: null))
+            const Link<Customer> bob = shop.add (Customer (name: "Bob", points: 5, partner: ada))
+            shop.getMutableContent ().sorted.append (ada)
+            shop.getMutableContent ().sorted.append (bob)
+            shop.getMutableContent ().best = ada
+            shop.getMutable (ada).addPoints (10)
+            shop.getMutable (ada).setPartner (bob)
+        }
+        for (const Link<Customer> customer in shop.getContent ().sorted)
+        {
+            print (shop.get (customer).name, shop.get (customer).points)
+        }
+    }
+    // [use end]
+
+    // [function]
+    static void connect (Context<Shop> shop, const Link<Customer> from, const Link<Customer> to)
+        requires (shop.contains (from))
+    {
+        shop.getMutable (from).setPartner (copy (to))
+    }
+    // [function end]
+
+    static void main ()
+    {
+        Main.open ()
+        Context<Shop> shop = Context<Shop> (Shop (sorted: [], best: null))
+        @context (shop)
+        {
+            const Link<Customer> eve = shop.add (Customer (name: "Eve", points: 1, partner: null))
+            Main.connect (&shop, from: eve, to: eve)
+            print (shop.get (eve).partner == null)
+        }
+    }
+}

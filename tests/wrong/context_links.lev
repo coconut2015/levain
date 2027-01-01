@@ -1,0 +1,78 @@
+import system:Context
+import system:Link
+import system:Task
+
+/// Mistakes with links that can be seen where they are.
+class Node
+{
+    const String name
+    String[] notes
+    Link<Node>? next
+}
+
+class Holder
+{
+    const Context<Node> nodes
+}
+
+class Office
+{
+    Context<Node> nodes
+
+    Node& getMutableNode (const Link<Node> link)
+    {
+        return &this.nodes.getMutable (link)
+    }
+}
+
+class Main
+{
+    static const Link<Node> same (const Link<Node> link)
+    {
+        return link
+    }
+
+    static void use (Context<Node> nodes, const Link<Node> link, const Link<Node> other, const Link<Node>? maybe)
+    {
+        print (link)
+        print (link < other)
+        print (link.name)
+        print (nodes.get (maybe).name)
+        nodes.getMutable (link).name = "x"
+        const Link<Node> made = Link<Node> ()
+    }
+
+    static void read (const Context<Node> nodes, const Link<Node> link)
+    {
+        nodes.getMutable (link).notes.append ("x")
+    }
+
+    static void add (Context<Node> nodes, const Node node)
+    {
+        @context (nodes)
+        {
+            const String[] notes = ["x"]
+            const Link<Node> one = nodes.add (node)
+            const Link<Node> two = nodes.add (Node (name: "x", notes: notes, next: null))
+            const Link<Holder> three = nodes.add (Holder (Context<Node> (Node (name: "x", notes: [], next: null))))
+        }
+    }
+
+    static void start (const Link<Node> link)
+    {
+        tasks
+        {
+            const Task<Link<Node>> task = start Main.same (link)
+        }
+    }
+
+    static void unknownContext (Office office, const Link<Node> link)
+    {
+        office.getMutableNode (link).notes = ["x"]
+    }
+
+    static void main ()
+    {
+        print ("x")
+    }
+}

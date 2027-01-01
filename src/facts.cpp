@@ -120,6 +120,14 @@ namespace levain
             }
         }
 
+        /** Whether a call in 'system' can change or free objects that links lead to. */
+        bool
+        changesLinked (const Node* node)
+        {
+            return isBuiltinCall (node, "memoryAdd") || isBuiltinCall (node, "memoryClean") ||
+                   isBuiltinCall (node, "memoryGetMutable");
+        }
+
         /** Adds what one node changes itself, without its children. */
         void
         addOwnChanges (const Node* node, Changes& changes)
@@ -141,6 +149,11 @@ namespace levain
             {
                 addArguments (node, called->facts.changes, changes);
                 addArguments (node, called->facts.handedOut, changes);
+            }
+            else if (changesLinked (node))
+            {
+                const Node* context = getRoot (valueOf (node->firstChild->next));
+                changes[context->symbol].fields[context->type->symbol->linked] = Extent::Maximum;
             }
             else if (node->kind == NodeKind::Call && node->symbol != nullptr &&
                      node->symbol->kind == SymbolKind::Class)
@@ -451,7 +464,7 @@ namespace levain
                     return all;
                 }
                 if (isBuiltinCall (node, "array") || isBuiltinCall (node, "visited") ||
-                    isSliceCall (node) || isReferring || takesOut (node))
+                    isSliceCall (node) || isReferring || takesOut (node) || isLinkCall (node))
                 {
                     return originsOfAll (argument);
                 }
@@ -597,7 +610,7 @@ namespace levain
                     {
                         continue;
                     }
-                    if (next->is (TypeKind::Str) ||
+                    if (next->is (TypeKind::Str) || next->is (TypeKind::Link) ||
                         (next->is (TypeKind::Class) && next->symbol->isOpen))
                     {
                         return true; // what inherits from an open class can add a text
@@ -739,6 +752,15 @@ namespace levain
                 else if (isBuiltinCall (node, "memoryUsed") && first != nullptr)
                 {
                     refill (first); // whoever takes memory there changes the number
+                }
+                else if (isBuiltinCall (node, "memoryAdd"))
+                {
+                    refill (first);
+                    countInside (valueOf (first->next)); // the object goes there as it is
+                }
+                else if (isBuiltinCall (node, "memoryClean"))
+                {
+                    refill (first);
                 }
                 else if (called != nullptr)
                 {
@@ -1047,7 +1069,7 @@ namespace levain
         // exception has its name
         if (isCapacity || isSingleton || catchesErrors (code) || isBuiltinCall (code, "readName") ||
             isBuiltinCall (code, "memoryUsed") || isBuiltinCall (code, "isStopped") ||
-            (isFunctionCall (code) && code->symbol->facts.looksAround))
+            isLinkCall (code) || (isFunctionCall (code) && code->symbol->facts.looksAround))
         {
             return true;
         }
@@ -1421,6 +1443,11 @@ namespace levain
                         addArray (parameter->name + "." + field->name, field->type, part->second);
                     }
                 }
+                const Symbol* linked = parameter->type->symbol->linked;
+                if (linked != nullptr && change.fields.count (linked) != 0)
+                {
+                    add ("what links of " + parameter->name + " lead to");
+                }
             }
             return text.empty () ? "nothing" : text;
         }
@@ -1430,6 +1457,13 @@ namespace levain
     findFacts (Program& program)
     {
         markCircles (program);
+        for (Symbol* symbol : program.classes)
+        {
+            if (isContextType (symbol->type))
+            {
+                symbol->linked = program.addSymbol (SymbolKind::Variable, "linked", symbol->node);
+            }
+        }
         // functions can call each other in circles, so go on until nothing is new
         bool isNew = true;
         while (isNew)

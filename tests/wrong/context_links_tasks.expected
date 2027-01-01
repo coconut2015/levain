@@ -1,0 +1,3 @@
+context_links_tasks.lev:33:66: error: 'Main.keep' can count one more name for a part of 'link', which others can use at the same time; let it use the link where it is
+context_links_tasks.lev:38:61: error: 'Main.change' gets or frees memory of 'nodes', which belongs to whoever starts the task; let it return something new
+context_links_tasks.lev:38:68: error: 'Main.change' can count one more name for a part of 'link', which others can use at the same time; let it use the link where it is

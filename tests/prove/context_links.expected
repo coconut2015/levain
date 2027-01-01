@@ -1,0 +1,15 @@
+context_links.lev:36:35: note: not proved: 'system:Context<Shop>.get<Node>' requires this.contains (link)
+context_links.lev:37:14: note: not proved: 'system:Context<Shop>.getMutable<Node>' requires this.contains (link)
+context_links.lev:39:9: note: not proved: this 'check' holds
+context_links.lev:39:21: note: not proved: 'system:Context<Shop>.get<Node>' requires this.contains (link)
+context_links.lev:47:35: note: not proved: 'system:Context<Shop>.get<Node>' requires this.contains (link)
+context_links.lev:48:14: note: not proved: 'system:Context<Shop>.getMutable<Node>' requires this.contains (link)
+context_links.lev:48:31: note: not proved: 'Node.setPoints' requires (points >= 0)
+context_links.lev:48:49: note: not proved: the result of '+' fits into int64
+context_links.lev:49:9: note: not proved: this 'check' holds
+context_links.lev:49:21: note: not proved: 'system:Context<Shop>.get<Node>' requires this.contains (link)
+context_links.lev:58:9: note: not proved: this 'check' holds
+context_links.lev:67:13: note: not proved: this 'check' holds
+context_links.lev:77:13: note: not proved: this 'check' holds
+context_links.lev:86:14: note: not proved: 'system:Context<Shop>.getMutable<Node>' requires this.contains (link)
+context_links.lev: proved 6 of 20 checks; the program makes the other 14 when it runs

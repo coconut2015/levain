@@ -1,0 +1,2 @@
+context_links_never.lev:24:15: error: 'Main.copied' could stop with an error: line 26, not proved: the links belong to the context of the copy
+context_links_never.lev:31:15: error: 'Main.read' could stop with an error: line 33, not proved: 'system:Context<Shop>.get<Node>' requires this.contains (link)

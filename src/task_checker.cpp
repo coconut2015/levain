@@ -230,6 +230,12 @@ namespace levain
                 }
             }
 
+            static bool
+            isLinkOnly (const Type* type)
+            {
+                return (type->is (TypeKind::Optional) ? type->element : type)->is (TypeKind::Link);
+            }
+
             void
             checkArgument (const Symbol* function, const Symbol* parameter, const Node* value)
             {
@@ -241,13 +247,16 @@ namespace levain
                 }
                 const std::string name = parameter->name == "this" ? "its object"
                                                                    : "'" + parameter->name + "'";
-                report (value, isRefilled
-                                   ? "'" + function->name + "' gets or frees memory of " + name +
-                                         ", which belongs to whoever starts the task; let it return "
-                                         "something new"
-                                   : "'" + function->name + "' can count one more name for a part of " +
-                                         name + ", which others can use at the same time; give the "
-                                                "task a 'copy', or let it keep one");
+                report (value,
+                        isRefilled
+                            ? "'" + function->name + "' gets or frees memory of " + name +
+                                  ", which belongs to whoever starts the task; let it return "
+                                  "something new"
+                            : "'" + function->name + "' can count one more name for a part of " +
+                                  name + ", which others can use at the same time; " +
+                                  (isLinkOnly (parameter->type)
+                                       ? "let it use the link where it is"
+                                       : "give the task a 'copy', or let it keep one"));
             }
 
             /** A context can go away, or to another task, so nothing in it can belong to others. */
@@ -297,8 +306,9 @@ namespace levain
                 if (function->kind == SymbolKind::Builtin &&
                     (function->name == "copy" || function->name == "concat"))
                 {
-                    // a copy that goes out of its block can be one more name for the same text
-                    return !value->isOutward;
+                    // a copy that goes out of its block can be one more name for the same text, and
+                    // that of a link always has the same counter
+                    return !value->isOutward && (isContent || !holdsLinks (value->type));
                 }
                 if (function->kind != SymbolKind::Function)
                 {

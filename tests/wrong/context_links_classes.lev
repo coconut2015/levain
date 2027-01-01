@@ -1,0 +1,38 @@
+import system:Exception
+import system:Link
+
+/// Where no link can be.
+class Node
+{
+    const String name
+}
+
+class Plain
+{
+    const int64 number
+    Link<int64>? number2
+}
+
+class BadException : Exception
+{
+    const Link<Node>? node
+}
+
+@singleton
+class Registry
+{
+    const Link<Node>? node
+
+    static const Registry& getInstance ()
+    {
+        return Registry (null)
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        print ("x")
+    }
+}

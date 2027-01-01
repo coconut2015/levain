@@ -1,0 +1,43 @@
+import system:Context
+import system:Link
+import system:Task
+
+/// Tasks that read a context at the same time cannot count one of its links, and none can free an object.
+class Node
+{
+    int64 points
+}
+
+class Main
+{
+    static const int64 keep (const Context<Node> nodes, const Link<Node> link)
+    {
+        const Link<Node>[] all = [link, link]
+        return nodes.get (all[0]).points
+    }
+
+    static void change (Context<Node> nodes, const Link<Node> link)
+    {
+        nodes.getMutable (link).points += 1
+    }
+
+    static void main ()
+    {
+        Context<Node> nodes = Context<Node> (Node (1))
+        nodes.getMutableContent ().points = 2
+        @context (nodes)
+        {
+            const Link<Node> link = nodes.add (Node (1))
+            tasks
+            {
+                const Task<int64> task = start Main.keep (nodes, link)
+                print (task.get ())
+            }
+            tasks
+            {
+                const Task<void> task = start Main.change (&nodes, link)
+                task.get ()
+            }
+        }
+    }
+}

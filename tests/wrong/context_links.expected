@@ -1,0 +1,12 @@
+context_links.lev:37:16: error: 'print' cannot write Link<Node>
+context_links.lev:38:21: error: '<' does not work for Link<Node>
+context_links.lev:39:21: error: Link<Node> has no 'name'
+context_links.lev:40:27: error: expected Link<Node>, but this is Link<Node>?; check that it is not null first
+context_links.lev:41:33: error: 'name' cannot change, since it is 'const'
+context_links.lev:42:33: error: nothing converts to Link<Node>
+context_links.lev:47:9: error: 'nodes' cannot change, since it is 'const'
+context_links.lev:55:47: error: this copies an object, so write 'copy (...)'
+context_links.lev:56:47: error: an object in a context needs elements of its own; use 'copy'
+context_links.lev:57:51: error: a 'Context' for Holder is not supported yet
+context_links.lev:65:43: error: 'Main.same' returns a link, which cannot leave its task; let it put the link into the context
+context_links.lev:71:38: error: 'Office.getMutableNode' does not tell in which context this is, so nothing with a text or an array can be put into it; do that in a function of the object
