@@ -1,0 +1,8 @@
+wait.lev:11:40: error: 'wait' is for a 'MessageQueue', and this is int64
+wait.lev:13:24: error: the elements are int64, and not String
+wait.lev:15:40: error: nobody else has this queue, so nothing can come; give it a name first
+wait.lev:17:40: error: 'wait' is for a 'MessageQueue', and this is system:SharedContext<int64>
+wait.lev:26:30: error: there is already something named 'numbers'; choose another name
+wait.lev:37:30: error: 'case within' comes last, and only once
+wait.lev:42:25: error: expected system:Duration, but this is int64
+wait.lev:56:25: error: a 'case' of 'wait' ends by itself, so 'break' could also mean the loop around it; leave it out, or set a variable for the loop

@@ -1,0 +1,62 @@
+import system:Duration
+import system:MessageQueue
+
+/// The first 'case' comes first, also if messages arrive while somebody looks at the queues.
+class Main
+{
+    static const int64 calculate (const int64 start)
+    {
+        int64 sum = start
+        for (int64 i = 0; i < 300; ++i)
+        {
+            sum = (sum * 31 + i) % 1000003
+        }
+        return sum
+    }
+
+    static void send (const MessageQueue<int64> first, const MessageQueue<int64> second, const int64 count)
+    {
+        int64 sum = 0
+        for (int64 i = 0; i < count; ++i)
+        {
+            sum = Main.calculate (sum) // so that the other one is faster, and looks at empty queues
+            first.send (i)
+            second.send (i)
+        }
+        check (sum >= 0)
+    }
+
+    // each message of the second queue is sent after the one of the first queue
+    static const int64 countEarly (const MessageQueue<int64> first, const MessageQueue<int64> second, const int64 count)
+    {
+        int64 seen = -1
+        int64 last = -1
+        int64 early = 0
+        while (last < count - 1)
+        {
+            wait
+            {
+                case const int64 number in first:
+                    seen = number
+                case const int64 number in second:
+                    last = number
+                    early += number > seen ? 1 : 0
+                case within Duration.seconds (0):
+                    continue
+            }
+        }
+        return early
+    }
+
+    static void main ()
+    {
+        const MessageQueue<int64> first = MessageQueue<int64> (max: 1000)
+        const MessageQueue<int64> second = MessageQueue<int64> (max: 1000)
+        tasks
+        {
+            start Main.send (first: first, second: second, count: 30000)
+            const int64 early = Main.countEarly (first: first, second: second, count: 30000)
+            print (early)
+        }
+    }
+}

@@ -228,6 +228,24 @@ Each worker has a loop over the queue. It waits while the queue is empty, and en
 
 Take a queue if data moves from one task to another, and a ``SharedContext`` if several need the same data.
 
+Waiting for several queues
+--------------------------
+
+``wait`` takes a message from whatever queue has one first, and does what its ``case`` says:
+
+.. literalinclude:: ../../tests/docs/wait.lev
+   :start-after: // [wait]
+   :end-before: // [wait end]
+   :dedent: 4
+
+- **One** ``case`` **runs, for one message.** If several queues have one, the first ``case`` in the source is taken. So put first what matters most, such as
+  an order to stop.
+- **A** ``case`` **ends by itself**, and does not go on with the next one as in a ``switch``. So ``break`` in it is an error, since it could also mean the loop
+  around it. ``return`` and ``continue`` are fine.
+- ``case within`` comes last, and runs if nothing has come in that time. With ``Duration.seconds (0)``, nothing waits at all. As the only ``case``, it
+  just waits for the time.
+- **A queue that is finished and empty is left out.** If all are, and there is no ``case within``, the ``wait`` throws ``QueueFinishedException``.
+
 Exceptions
 ----------
 

@@ -358,6 +358,8 @@ wait
 }
 ```
 
+(Done. Each `case` ends by itself, so a `break` in it is refused, since it could also mean the loop around the `wait`.)
+
 If several are ready, the first one in the source is taken. A queue that is finished and empty is left out. If all of them are,
 and there is no `within`, the `wait` throws `QueueFinishedException`. A time limit for a whole block is `tasks within
 Duration.seconds (5)`. When the time is over, its tasks are stopped, and the block throws `TimeoutException`. (Done. It can stop

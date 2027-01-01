@@ -3153,18 +3153,25 @@ namespace lv
             return m_isAsked.load (std::memory_order_acquire);
         }
 
+        typedef std::chrono::steady_clock Clock; // it never goes back
+
+        /** Waits until a condition holds, or a time is over, if there is one. */
         template <class Until>
         void
-        waitUntil (Until until)
+        waitUntil (Until until, const std::optional<Clock::time_point>& limit = std::nullopt)
         {
             std::unique_lock<std::mutex> lock (m_mutex);
             for (;;)
             {
                 // before the question, so that no end can come by unnoticed between the two
-                const std::optional<Clock::time_point> end = findEnd ();
-                if (until ())
+                std::optional<Clock::time_point> end = findEnd ();
+                if (until () || (limit.has_value () && Clock::now () >= *limit))
                 {
                     return;
+                }
+                if (limit.has_value () && (!end.has_value () || *limit < *end))
+                {
+                    end = limit;
                 }
                 if (end.has_value ())
                 {
@@ -3177,7 +3184,18 @@ namespace lv
             }
         }
 
-        typedef std::chrono::steady_clock Clock; // it never goes back
+        /** When a time is over that starts now. */
+        static Clock::time_point
+        getEnd (std::chrono::nanoseconds limit)
+        {
+            const Clock::time_point now = Clock::now ();
+            if (limit <= std::chrono::nanoseconds::zero ())
+            {
+                return now;
+            }
+            const Clock::time_point last = Clock::time_point::max ();
+            return limit > last - now ? last : now + limit;
+        }
 
         /**
          * When the next time is over of a block that a stop could go to. One that is over already
@@ -3600,7 +3618,7 @@ namespace lv
     {
     public:
         explicit Tasks (std::optional<std::chrono::nanoseconds> limit = std::nullopt)
-            : m_end (getEnd (limit))
+            : m_end (limit.has_value () ? std::optional (Waiter::getEnd (*limit)) : std::nullopt)
             , m_waiter (*Waiter::current ())
             , m_outer (std::exchange (m_waiter.block, this))
             , m_protection (m_waiter.protection)
@@ -3800,22 +3818,6 @@ namespace lv
         bool m_isWaitedFor = true;                  // whether all have ended
         std::size_t m_count = 0;                      // how many have started
         std::size_t m_limit = 16; // how many there can be before it looks for those that ended
-
-        static std::optional<Waiter::Clock::time_point>
-        getEnd (std::optional<std::chrono::nanoseconds> limit)
-        {
-            if (!limit.has_value ())
-            {
-                return std::nullopt;
-            }
-            const Waiter::Clock::time_point now = Waiter::Clock::now ();
-            if (*limit <= std::chrono::nanoseconds::zero ())
-            {
-                return now;
-            }
-            const Waiter::Clock::time_point last = Waiter::Clock::time_point::max ();
-            return *limit > last - now ? last : now + *limit;
-        }
 
         /**
          * Whether the time of this block is over.
@@ -4359,19 +4361,67 @@ namespace lv
             {
                 return false;
             }
-            std::unique_ptr<AnyMessage>& item = Waiter::current ()->message;
-            item = std::move (m_state->first);
-            m_state->first = std::move (item->next);
-            if (m_state->first == nullptr)
-            {
-                m_state->last = nullptr;
-            }
-            --m_state->count;
-            m_state->senders.wakeFirst ();
+            takeOut ();
             return true;
         }
 
-        /** What the last 'waitForMessage ()' of this thread has taken out. */
+        /**
+         * Waits until one of several queues has a message, and takes that out for 'take'.
+         *
+         * @return  the number of the first queue that has one, or how many there are if the time is
+         *          over, or -1 if all are finished and empty and there is no limit
+         */
+        template <std::size_t COUNT>
+        static std::int64_t
+        waitForFirst (const std::array<const Mailbox*, COUNT>& queues,
+                      const std::optional<std::chrono::nanoseconds>& limit = std::nullopt)
+        {
+            Waiter& waiter = *Waiter::current ();
+            std::optional<Waiter::Clock::time_point> end;
+            if (limit.has_value ())
+            {
+                end = Waiter::getEnd (*limit);
+            }
+            for (;;)
+            {
+                stopIfAsked ();
+                // after the time is over, each queue is looked at once more
+                const bool isOver = end.has_value () && Waiter::Clock::now () >= *end;
+                Places<COUNT> places (queues);
+                bool isFinished = true;
+                {
+                    // at once, or a message could come to an earlier one that was empty before
+                    const Locks<COUNT> locks (queues);
+                    for (std::size_t i = 0; i < COUNT; ++i)
+                    {
+                        const State& state = *queues[i]->m_state;
+                        if (state.count > 0)
+                        {
+                            queues[i]->takeOut ();
+                            return std::int64_t (i);
+                        }
+                        if (!state.isFinished)
+                        {
+                            isFinished = false;
+                            places.add (i);
+                        }
+                    }
+                }
+                if (isOver)
+                {
+                    return std::int64_t (COUNT);
+                }
+                if (isFinished && !end.has_value ())
+                {
+                    return -1;
+                }
+                waiter.waitUntil ([&] { return places.isWoken () || waiter.findTarget ().isFound; },
+                                  end);
+            }
+        }
+
+        /** What the last 'waitForMessage ()' or 'waitForFirst (...)' of this thread has taken out.
+         */
         template <class Message>
         static Message
         take ()
@@ -4400,10 +4450,25 @@ namespace lv
             Message message;
         };
 
+        /** Takes the first message out, and keeps it for 'take'. The caller has the lock. */
+        void
+        takeOut () const
+        {
+            std::unique_ptr<AnyMessage>& item = Waiter::current ()->message;
+            item = std::move (m_state->first);
+            m_state->first = std::move (item->next);
+            if (m_state->first == nullptr)
+            {
+                m_state->last = nullptr;
+            }
+            --m_state->count;
+            m_state->senders.wakeFirst ();
+        }
+
         /** A thread that waits. It is in the stack of that thread. */
         struct Waiting
         {
-            Waiter& waiter;
+            Waiter& waiter = *Waiter::current ();
             bool isWoken = false; // only its waiter knows who can look at it
             Waiting* next = nullptr;
         };
@@ -4482,6 +4547,94 @@ namespace lv
 
         std::unique_ptr<State> m_state;
 
+        /**
+         * The locks of several queues, some of which can be the same. All take them in the order of
+         * their addresses, so that no two threads wait for each other.
+         */
+        template <std::size_t COUNT> class Locks
+        {
+        public:
+            explicit Locks (const std::array<const Mailbox*, COUNT>& queues)
+            {
+                for (std::size_t i = 0; i < COUNT; ++i)
+                {
+                    m_states[i] = queues[i]->m_state.get ();
+                }
+                std::sort (m_states.begin (), m_states.end (), std::less<State*> ());
+                m_end = std::unique (m_states.begin (), m_states.end ());
+                std::for_each (m_states.begin (), m_end,
+                               [] (State* state) { state->mutex.lock (); });
+            }
+
+            Locks (const Locks&) = delete;
+            Locks& operator= (const Locks&) = delete;
+
+            ~Locks ()
+            {
+                std::for_each (m_states.begin (), m_end,
+                               [] (State* state) { state->mutex.unlock (); });
+            }
+
+        private:
+            std::array<State*, COUNT> m_states;
+            typename std::array<State*, COUNT>::iterator m_end;
+        };
+
+        /** A place in the line of several queues, which is given back at the end. */
+        template <std::size_t COUNT> class Places
+        {
+        public:
+            explicit Places (const std::array<const Mailbox*, COUNT>& queues)
+                : m_queues (queues)
+            {
+            }
+
+            Places (const Places&) = delete;
+            Places& operator= (const Places&) = delete;
+
+            ~Places ()
+            {
+                for (std::size_t i = 0; i < COUNT; ++i)
+                {
+                    if (!m_isIn[i])
+                    {
+                        continue;
+                    }
+                    State& state = *m_queues[i]->m_state;
+                    std::lock_guard<std::mutex> lock (state.mutex);
+                    if (!m_waiting[i].isWoken)
+                    {
+                        state.receivers.remove (m_waiting[i]);
+                    }
+                    else if (state.count > 0)
+                    {
+                        state.receivers.wakeFirst (); // what this was woken for is still there
+                    }
+                }
+            }
+
+            /** The caller has the lock of the queue. */
+            void
+            add (std::size_t i)
+            {
+                m_queues[i]->m_state->receivers.add (m_waiting[i]);
+                m_isIn[i] = true;
+            }
+
+            /** Only for 'Waiter::waitUntil', which has the lock that this needs. */
+            bool
+            isWoken () const
+            {
+                return std::any_of (m_waiting.begin (), m_waiting.end (),
+                                    [] (const Waiting& waiting) { return waiting.isWoken; });
+            }
+
+        private:
+            const std::array<const Mailbox*, COUNT>& m_queues;
+            std::array<Waiting, COUNT> m_waiting{};
+            std::array<bool, COUNT> m_isIn{};
+        };
+
         static void
         stopIfAsked ()
         {
@@ -4498,7 +4651,7 @@ namespace lv
         wait (std::unique_lock<std::mutex>& lock, Line& line)
         {
             Waiter& waiter = *Waiter::current ();
-            Waiting waiting{waiter};
+            Waiting waiting;
             line.add (waiting);
             lock.unlock ();
             waiter.waitUntil ([&] { return waiting.isWoken || waiter.findTarget ().isFound; });

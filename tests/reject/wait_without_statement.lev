@@ -1,0 +1,18 @@
+import system:MessageQueue
+
+class Main
+{
+    static void test (const MessageQueue<int64> numbers, const MessageQueue<int64> others)
+    {
+        wait
+        {
+            case const int64 number in numbers:
+            case const int64 number in others:
+                print (number)
+        }
+    }
+
+    static void main ()
+    {
+    }
+}

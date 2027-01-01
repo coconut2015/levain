@@ -83,6 +83,7 @@ namespace levain
             TRANSACTION [[cookcc::token_name ("'transaction'")]],
             COMPLETE [[cookcc::token_name ("'complete'")]],
             TASKS [[cookcc::token_name ("'tasks'")]],
+            WAIT [[cookcc::token_name ("'wait'")]],
             LOCK [[cookcc::token_name ("'lock'")]],
             START [[cookcc::token_name ("'start'")]],
             CATCH [[cookcc::token_name ("'catch'")]],
@@ -242,6 +243,7 @@ namespace levain
         // these two are names everywhere else: 'tasks' without a block after it, and 'start' without a call
         [[cookcc::lex (R"("tasks"/[ \t\r]*{comment}?(\n[ \t\r]*{comment}?)*\n[ \t\r]*"{")", token = TASKS)]]
         [[cookcc::lex (R"("tasks"/[ \t]+"within"[ \t(])", token = TASKS)]]
+        [[cookcc::lex (R"("wait"/[ \t\r]*{comment}?(\n[ \t\r]*{comment}?)*\n[ \t\r]*"{")", token = WAIT)]]
         // and so is 'lock', unless ' in ' follows in the same parentheses, and not in a text or a comment
         [[cookcc::lex (R"("lock"/[ \t]*"("([^"'()/]|"/"[^"'()/]|{comment}\n)*([ \t\r\n]"in"|{comment}\n"in")[ \t\r\n/])", token = LOCK)]]
         [[cookcc::lex (R"("start"/[ ]+("and"|"or")[^a-zA-Z0-9])", token = NAME)]]
@@ -1875,6 +1877,61 @@ namespace levain
             return node (NodeKind::Tasks, at (word), {body});
         }
 
+        // waits for whatever comes first
+        [[cookcc::rule (statement, "WAIT NEWLINE '{' NEWLINE wait_cases '}' NEWLINE",
+                        args = (1, 5))]]
+        Node*
+        waitStatement (Lexeme word, Node* cases)
+        {
+            if (cases->firstChild == nullptr)
+            {
+                fail (word, "this 'wait' has no 'case'");
+            }
+            return adopt (node (NodeKind::Wait, at (word)), cases);
+        }
+
+        [[cookcc::rule (wait_cases, "")]]
+        Node*
+        noWaitCases ()
+        {
+            return node (NodeKind::Block);
+        }
+
+        [[cookcc::rule (wait_cases, "wait_cases wait_case")]]
+        Node*
+        addWaitCase (Node* cases, Node* part)
+        {
+            if (part->lastChild->firstChild == nullptr)
+            {
+                fail (part->lexeme, "this 'case' needs a statement, since a 'case' of 'wait' does "
+                                    "not go on with the next one");
+            }
+            return add (cases, part);
+        }
+
+        [[cookcc::rule (wait_case, "CASE CONST type NAME IN expr ':' NEWLINE statements",
+                        args = (3, 4, 6, 9))]]
+        Node*
+        messageCase (Node* type, Lexeme name, Node* queue, Node* body)
+        {
+            Node* part = node (NodeKind::Case, name, {queue, body});
+            part->declaredType = type;
+            return part;
+        }
+
+        // only here, 'within' is not a name
+        [[cookcc::rule (wait_case, "CASE NAME expr ':' NEWLINE statements", args = (2, 3, 6))]]
+        Node*
+        limitCase (Lexeme word, Node* limit, Node* body)
+        {
+            if (word.text != "within")
+            {
+                fail (word, "a 'case' of 'wait' is 'case const Job job in jobs:' or "
+                            "'case within Duration.seconds (5):'");
+            }
+            return node (NodeKind::Case, at (word), {limit, body});
+        }
+
         // the name is 'within', since 'tasks' is only such a word in front of that
         [[cookcc::rule (statement, "TASKS NAME expr NEWLINE block NEWLINE", args = (1, 3, 5))]]
         Node*
@@ -2267,6 +2324,7 @@ namespace levain
 
         [[cookcc::rule (primary, "NAME")]]
         [[cookcc::rule (primary, "TASKS")]]
+        [[cookcc::rule (primary, "WAIT")]]
         [[cookcc::rule (primary, "CONSTANT")]]
         [[cookcc::rule (type_argument, "CONSTANT")]]
         [[cookcc::rule (primary, "THIS")]]

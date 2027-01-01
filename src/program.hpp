@@ -157,6 +157,9 @@ namespace levain
      */
     bool isTasks (const Node* statement);
 
+    /** Whether a 'case' of a 'wait' is for a time, and not for a queue. */
+    bool isLimit (const Node* part);
+
     /** Whether this is the 'try' that a 'tasks within ...' has around it. */
     bool isLimited (const Node* statement);
 
@@ -201,6 +204,9 @@ namespace levain
 
     /** Whether this is what the functions of a MessageQueue<T> are made of. */
     bool isQueueCall (const Node* node);
+
+    /** Whether such a call is for a queue, and not only a 'wait' for some time. */
+    bool usesQueue (const Node* node);
 
     /** The name of a context that a 'send' of a MessageQueue<T> hands over, or nothing. */
     const Node* getSent (const Node* call);

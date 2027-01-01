@@ -1,0 +1,2 @@
+wait.lev:30:15: error: 'Main.getLow' could stop with an error: line 35, an earlier error in 'Range.move' can have left a 'Range' broken
+wait.lev:42:15: error: 'Main.getNumber' could stop with an error: line 43, not proved: this 'ensures' holds

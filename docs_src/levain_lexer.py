@@ -43,7 +43,9 @@ class LevainLexer(RegexLexer):
             (r'(import)([ \t]+)([\w:/]+)', bygroups(Keyword, Text, Name.Namespace)),
             (words(CONTRACT_WORDS, prefix=r'\b', suffix=r'\b'), Keyword.Declaration),
             # these are names everywhere else
-            (r'\btasks\b(?=[ \t]*(//[^\n]*)?\n\s*\{)', Keyword),
+            (r'\btasks\b(?=([ \t]*(//[^\n]*)?\n)+[ \t]*\{)', Keyword),
+            (r'\bwait\b(?=([ \t]*(//[^\n]*)?\n)+[ \t]*\{)', Keyword),
+            (r'\b(case)([ \t]+)(within)(?=[ \t]+[\w(])', bygroups(Keyword, Text, Keyword)),
             (r'\b(tasks)([ \t]+)(within)(?=[ \t(])', bygroups(Keyword, Text, Keyword)),
             (r'\block\b(?=[ ]*\(([^()"\'/]|/[^()"\'/]|//[^\n]*\n)*(?<=\s)in[\s/])', Keyword),
             (r'\bstart\b(?=[ ]+[a-zA-Z])(?![ ]+(and|or)\b)', Keyword),

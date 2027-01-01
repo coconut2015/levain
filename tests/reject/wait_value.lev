@@ -1,0 +1,11 @@
+class Main
+{
+    static void main ()
+    {
+        wait
+        {
+            case number 3:
+                print (3)
+        }
+    }
+}

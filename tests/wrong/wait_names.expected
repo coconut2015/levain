@@ -1,0 +1,2 @@
+wait_names.lev:10:30: error: there is already something named 'number'; choose another name
+wait_names.lev:18:38: error: there is already something named 'next'; choose another name

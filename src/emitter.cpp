@@ -1976,6 +1976,14 @@ namespace levain
                 if (node->isAdded)
                 {
                     emitBlock (body->firstChild);
+                    if (body->next != nullptr)
+                    {
+                        line ("else");
+                        open ();
+                        emitStatements (body->next->kind == NodeKind::If ? body->next
+                                                                         : body->next->firstChild);
+                        close ();
+                    }
                     return;
                 }
                 emitBranch (node, CoveragePoint::True, body->firstChild);
@@ -3347,6 +3355,24 @@ namespace levain
                 if (name == "memoryWait")
                 {
                     return value (first) + ".mailbox.waitForMessage ()";
+                }
+                if (name == "memoryWaitFirst")
+                {
+                    std::vector<std::string> queues;
+                    std::string limit;
+                    for (const Node* part = first; part != nullptr; part = part->next)
+                    {
+                        if (isQueueType (part->type))
+                        {
+                            queues.push_back ("&" + value (part) + ".mailbox");
+                        }
+                        else
+                        {
+                            limit = ", std::chrono::nanoseconds (" + value (part) + ".f_length)";
+                        }
+                    }
+                    return "lv::Mailbox::waitForFirst<" + std::to_string (queues.size ()) + "> ({" +
+                           join (queues) + "}" + limit + ")";
                 }
                 if (name == "memoryTake")
                 {
