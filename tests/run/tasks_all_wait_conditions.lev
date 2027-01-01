@@ -1,0 +1,88 @@
+import system:SharedContext
+import system:Task
+
+/// The line is known too if a condition or the like waits, and it is not the one of something before it.
+class Box
+{
+    const int64 count
+}
+
+class Main
+{
+    static const int64 look (const SharedContext<Box> shared, const int64 least)
+    {
+        lock (const Box box in shared)
+            when box.count >= least
+        {
+            return box.count
+        }
+    }
+
+    static void testIf (const SharedContext<Box> shared)
+    {
+        tasks
+        {
+            const Task<int64> task = start Main.look (shared, least: 5)
+            const int64 first = Main.look (shared, least: 0)
+            print (first)
+            if (task.get () > 0)
+            {
+                print ("not here")
+            }
+        }
+    }
+
+    static void testSwitch (const SharedContext<Box> shared)
+    {
+        tasks
+        {
+            const Task<int64> task = start Main.look (shared, least: 5)
+            const int64 first = Main.look (shared, least: 0)
+            print (first)
+            switch (task.get ())
+            {
+                case 1:
+                    print ("not here")
+                default:
+                    print ("not here")
+            }
+        }
+    }
+
+    static void testCheck (const SharedContext<Box> shared)
+    {
+        tasks
+        {
+            const Task<int64> task = start Main.look (shared, least: 5)
+            const int64 first = Main.look (shared, least: 0)
+            print (first)
+            check (task.get () > 0)
+        }
+    }
+
+    static void testCount (const SharedContext<Box> shared)
+    {
+        tasks
+        {
+            const Task<int64> task = start Main.look (shared, least: 5)
+            const int64 first = Main.look (shared, least: 0)
+            print (first)
+            for (int64 i = task.get (); i < 3; ++i)
+            {
+                print ("not here")
+            }
+        }
+    }
+
+    static void main ()
+    {
+        const SharedContext<Box> shared = SharedContext<Box> (Box (1))
+        tasks
+        {
+            start Main.testIf (shared)
+            start Main.testSwitch (shared)
+            start Main.testCheck (shared)
+            start Main.testCount (shared)
+        }
+    }
+}

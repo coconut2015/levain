@@ -1,0 +1,15 @@
+1
+1
+1
+1
+tasks_all_wait_conditions.lev:80: error: all tasks wait for each other, so none of them can go on
+    tasks_all_wait_conditions.lev:80: 'main' waits for the end of its tasks
+    tasks_all_wait_conditions.lev:14: the task that was started at tasks_all_wait_conditions.lev:25 waits for a change of what a 'lock' looks at
+    tasks_all_wait_conditions.lev:14: the task that was started at tasks_all_wait_conditions.lev:39 waits for a change of what a 'lock' looks at
+    tasks_all_wait_conditions.lev:14: the task that was started at tasks_all_wait_conditions.lev:56 waits for a change of what a 'lock' looks at
+    tasks_all_wait_conditions.lev:14: the task that was started at tasks_all_wait_conditions.lev:67 waits for a change of what a 'lock' looks at
+    tasks_all_wait_conditions.lev:28: the task that was started at tasks_all_wait_conditions.lev:82 waits for the result of a task
+    tasks_all_wait_conditions.lev:42: the task that was started at tasks_all_wait_conditions.lev:83 waits for the result of a task
+    tasks_all_wait_conditions.lev:59: the task that was started at tasks_all_wait_conditions.lev:84 waits for the result of a task
+    tasks_all_wait_conditions.lev:70: the task that was started at tasks_all_wait_conditions.lev:85 waits for the result of a task
+exit code 1

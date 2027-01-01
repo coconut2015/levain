@@ -51,6 +51,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -3224,6 +3225,7 @@ namespace lv
                    const std::optional<Clock::time_point>& limit = std::nullopt)
         {
             std::unique_lock<std::mutex> lock (m_mutex);
+            m_what = what; // only here, since others can look at it while this one sleeps
             for (;;)
             {
                 // before the question, so that no end can come by unnoticed between the two
@@ -3237,7 +3239,6 @@ namespace lv
                 {
                     end = limit;
                 }
-                m_what = what;
                 setAsleep (!end.has_value ());
                 if (end.has_value ())
                 {
@@ -3349,7 +3350,21 @@ namespace lv
                     "all tasks wait for each other, so none of them can go on", "");
         std::fprintf (stderr, "    %s:%d: 'main' waits for %s\n", main.line.getFile (),
                       main.line.line, main.m_what);
+        // tasks of several threads come in any order, and the same mistake should look the same
+        std::vector<const Waiter*> waiters;
         for (const Waiter* waiter = s_first; waiter != nullptr; waiter = waiter->m_next)
+        {
+            waiters.push_back (waiter);
+        }
+        const auto getOrder = [] (const Waiter* waiter)
+        {
+            return std::make_tuple (std::string (waiter->start.getFile ()), waiter->start.line,
+                                    std::string (waiter->line.getFile ()), waiter->line.line,
+                                    std::string (waiter->m_what));
+        };
+        std::sort (waiters.begin (), waiters.end (), [&] (const Waiter* left, const Waiter* right)
+                   { return getOrder (left) < getOrder (right); });
+        for (const Waiter* waiter : waiters)
         {
             std::fprintf (stderr, "    %s:%d: the task that was started at %s:%d waits for %s\n",
                           waiter->line.getFile (), waiter->line.line, waiter->start.getFile (),

@@ -689,6 +689,7 @@ namespace levain
             {
                 const Node* value_ = node->firstChild;
                 bool hasDefault = false;
+                emitWaitLine (value_);
                 line ("switch (" + value (value_) + ")");
                 open ();
                 for (const Node* part = value_->next; part != nullptr; part = part->next)
@@ -1454,6 +1455,7 @@ namespace levain
             void
             emitCheck (const Node* node)
             {
+                emitWaitLine (node);
                 if (isNeeded (node))
                 {
                     writeCheck (node);
@@ -1744,17 +1746,10 @@ namespace levain
                 close ();
             }
 
-            /**
-             * Whether the program remembers the line of a statement, for when all tasks wait. The
-             * lines of what the standard library does for it would say less.
-             */
+            /** Whether a statement has no others in it, which remember their own lines. */
             static bool
-            isWaitingStatement (const Node* node)
+            hasNoOthers (const Node* node)
             {
-                if (node->tree->getModule () == SYSTEM_MODULE)
-                {
-                    return false;
-                }
                 switch (node->kind)
                 {
                     case NodeKind::Let:
@@ -1763,12 +1758,31 @@ namespace levain
                     case NodeKind::Return:
                     case NodeKind::Throw:
                     case NodeKind::Join:
-                        return canWait (node);
-                    case NodeKind::If:
-                    case NodeKind::Switch:
-                        return canWait (node->firstChild);
+                        return true;
                     default:
                         return false;
+                }
+            }
+
+            /**
+             * Remembers the line before something that can wait, for when all tasks do. The lines
+             * of what the standard library does for it would say less.
+             */
+            std::string
+            getWaitLine (const Node* node) const
+            {
+                return node->tree->getModule () != SYSTEM_MODULE && canWait (node)
+                           ? "lv::waitsAt (" + lineOf (node) + ")"
+                           : "";
+            }
+
+            void
+            emitWaitLine (const Node* node)
+            {
+                const std::string text = getWaitLine (node);
+                if (!text.empty ())
+                {
+                    line (text + ";");
                 }
             }
 
@@ -1780,9 +1794,9 @@ namespace levain
                 {
                     emitReach (node, CoveragePoint::Statement);
                 }
-                if (isWaitingStatement (node))
+                if (hasNoOthers (node))
                 {
-                    line ("lv::waitsAt (" + lineOf (node) + ");");
+                    emitWaitLine (node);
                 }
                 switch (node->kind)
                 {
@@ -2004,6 +2018,7 @@ namespace levain
             emitIf (const Node* node)
             {
                 const Node* body = node->firstChild->next;
+                emitWaitLine (node->firstChild);
                 line ("if (" + value (node->firstChild) + ")");
                 if (node->isAdded)
                 {
@@ -2066,6 +2081,7 @@ namespace levain
                                        " v_" + node->symbol->name;
                 open ();
                 bool isNamed = !values->type->is (TypeKind::Range) && getRoot (values) != nullptr;
+                emitWaitLine (values);
                 line (std::string (isNamed ? "const auto& " : "const auto ") + cppValues + " = " +
                       value (values) + ";");
                 line ("for (std::int64_t " + cppIndex + " = 0;; ++" + cppIndex + ")");
@@ -2109,11 +2125,15 @@ namespace levain
                            "; return " +
                            arithmetic (getOperator (step), type, variable, name, step) + "; }()";
                 }
+                const std::string wait = getWaitLine (step);
+                next = wait.empty () ? next : "(" + wait + ", " + next + ")";
                 open ();
+                emitWaitLine (start);
                 emitLet (start);
                 line ("for (;; " + variable + " = " + next + ")");
                 open ();
                 emitInvariants (step->next);
+                emitWaitLine (condition);
                 line ("if (!(" + value (condition) + "))");
                 open ();
                 line ("break;");
@@ -2130,6 +2150,7 @@ namespace levain
                 line ("for (;;)");
                 open ();
                 emitInvariants (condition->next);
+                emitWaitLine (condition);
                 line ("if (!(" + value (condition) + "))");
                 open ();
                 line ("break;");
