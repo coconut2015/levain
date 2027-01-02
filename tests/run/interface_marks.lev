@@ -55,11 +55,12 @@ class Main
         return sized.getSize ()
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Both both = Both ()
         const Below below = Below ()
         const First first = First ()
         print (Main.measure (both), Main.measure (below), Main.measure (first))
+        return 0
     }
 }

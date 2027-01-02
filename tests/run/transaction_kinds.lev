@@ -207,7 +207,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.setAll (4)
         Main.setAll (2)
@@ -230,5 +230,6 @@ class Main
         }
         print (Main.describe (t), t.isSuccessful () ? copied : "")
         Main.inTry ()
+        return 0
     }
 }

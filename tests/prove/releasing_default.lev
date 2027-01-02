@@ -52,7 +52,7 @@ class Main
         check (front.isReleased () or not front.isReleased ())
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Door front = Door (closed: false)
         const Door back = Door (closed: false)
@@ -68,6 +68,7 @@ class Main
         }
         Main.use (&house)
         check (house.isReleased ())
+        return 0
     }
 
     static void breakIt (const int64 count)

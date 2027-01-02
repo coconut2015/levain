@@ -144,7 +144,7 @@ class Main
         print (kept.length, kept[0].length, kept[0][99], kept[1][0], kept[100][0])
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.tables ()
         Main.objects ()
@@ -170,5 +170,6 @@ class Main
         }
         table[0].clear ()
         print (table[0][same])
+        return 0
     }
 }

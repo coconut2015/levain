@@ -59,9 +59,10 @@ class Round : Shape
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Shape shape = Round (width: 1)
         print (shape.width)
+        return 0
     }
 }

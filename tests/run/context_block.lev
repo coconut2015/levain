@@ -38,7 +38,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Context<Shop> shop = Context<Shop> (Shop (title: "a text that is long enough", names: []))
         const String outside = String.concat ("out", "side")
@@ -103,5 +103,6 @@ class Main
             print (name)
         }
         print (shop.getContent ().title, kept)
+        return 0
     }
 }

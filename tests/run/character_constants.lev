@@ -18,10 +18,11 @@ class Main
         return 1
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Separator<COMMA>.get ())
         print (Separator<';'>.get ())
         print (Main.chars ())
+        return 0
     }
 }

@@ -1,7 +1,7 @@
 /// Mistakes with the functions of arrays that take a lambda.
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64[] fixed = [2, 1]
         fixed.sort ((const int64 a, const int64 b) => a < b)
@@ -19,5 +19,6 @@ class Main
         const int64 nothing = values.sort ((const int64 a, const int64 b) => a < b)
         const String text = "a"
         text.sort ((const int64 a, const int64 b) => a < b)
+        return 0
     }
 }

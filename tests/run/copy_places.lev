@@ -49,7 +49,7 @@ class Main
         book.entries.append (copy (Main.make (book.title)))
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const String[] names = ["zero", "one", "two"]
         String outer = ""
@@ -92,5 +92,6 @@ class Main
         {
             print (kept)
         }
+        return 0
     }
 }

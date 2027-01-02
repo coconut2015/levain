@@ -94,7 +94,7 @@ class Main
         return "nobody"
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         int64[] values = array (1000, 0)
         tasks
@@ -139,6 +139,7 @@ class Main
             start = start + 1
         }
         print ("done", start)
+        return 0
     }
 
     static void sum2 (const int64 number, const int64[] values)

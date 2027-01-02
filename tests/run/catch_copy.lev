@@ -29,7 +29,7 @@ class Main
         return false
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64[] row = array (10000, 7)
         const int64[][] rows = array (50, row)
@@ -42,5 +42,6 @@ class Main
                 print (length, Main.small ())
             }
         }
+        return 0
     }
 }

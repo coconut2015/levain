@@ -40,11 +40,12 @@ class Main
         return SIZE
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Main.getSize (Block<2> (id: 1)), Main.getSize (Block<0> (id: 1)))
         print (Block<2>.last (), Block<2>.share (10))
         print (Step<27, true>.next (1), Step<28, false>.next (1))
         print (Main.getSize (Block<4> (id: 1)), Block<0>.last (), Block<0>.share (1))
+        return 0
     }
 }

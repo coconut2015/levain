@@ -30,11 +30,12 @@ class Main
     }
     // [publish end]
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const PublishedContext<Settings> shared = PublishedContext<Settings> (Settings (level: 3, title: "log"))
         Main.log (shared, level: 2, line: "starting")
         Main.change (shared, 1)
         Main.log (shared, level: 2, line: "running")
+        return 0
     }
 }

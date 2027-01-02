@@ -21,9 +21,10 @@ class ReferenceTemporary
         return View (first: people[0])
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const View view = ReferenceTemporary.viewFirst (ReferenceTemporary.makePeople ())
         print (view.first.name)
+        return 0
     }
 }

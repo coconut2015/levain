@@ -49,7 +49,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const SharedContext<Account> shared = SharedContext<Account> (Account (0))
         const SharedContext<Account> other = SharedContext<Account> (Account (0))
@@ -75,5 +75,6 @@ class Main
                 account.balance = balance.get ()
             }
         }
+        return 0
     }
 }

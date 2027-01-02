@@ -176,7 +176,7 @@ grep -q "places.lev:58: reached by" "$work/output" || fail "a 'case' is a place"
 "$levain" test --no-proof --only putNeedsCoins --covers Safe.put > "$work/output" 2>&1
 grep -q "^    safe:SafeTest.putNeedsCoins" "$work/output" || fail "a call that breaks a contract counts"
 "$levain" test --no-proof --coverage --coverage-file "$work/safe.info" > "$work/output" 2>&1 && fail "some of them fail"
-grep -q "the tests reach 4 of 5 statements, 0 of 0 branches and 3 of 4 functions" "$work/output" ||
+grep -q "the tests reach 4 of 6 statements, 0 of 0 branches and 3 of 4 functions" "$work/output" ||
     fail "only the module itself counts"
 [ "$(grep "^SF\|^FN:" "$work/safe.info" | tr '\n' ' ')" = "SF:src/Main.lev FN:5,safe:Main.main \
 SF:src/Safe.lev FN:7,safe:Safe.open FN:12,safe:Safe.total FN:17,safe:Safe.put " ] ||

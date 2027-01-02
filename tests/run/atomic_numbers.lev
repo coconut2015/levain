@@ -73,7 +73,7 @@ class Main
         print (small.get ())
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Statistics statistics = Statistics ("all", requests: Atomic<int64> (0), isClosed: Atomic<bool> (false))
         tasks
@@ -114,5 +114,6 @@ class Main
             print (left == 1000 or right == 1000)
         }
         Main.overflow (Atomic<uint8> (255))
+        return 0
     }
 }

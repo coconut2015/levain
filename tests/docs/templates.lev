@@ -57,7 +57,7 @@ class Lists
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         // [use]
         Stack<String> names = Stack<String> (items: [])
@@ -71,5 +71,6 @@ class Main
         const Block<String, 4> block = Block<String, 4>.make ("-")
         print (block.getLast ())
         // [block end]
+        return 0
     }
 }

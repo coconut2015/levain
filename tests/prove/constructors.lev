@@ -49,10 +49,11 @@ class Main
         check (range.from == 1)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.use ()
         Loose loose = Loose (low: 1, high: 2)
         loose.raise ()
+        return 0
     }
 }

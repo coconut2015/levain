@@ -17,7 +17,7 @@ class Main
         return value
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
         throws only SmallException
     {
         tasks
@@ -28,5 +28,6 @@ class Main
             const int64 more = second.get () + 1
             print (more)
         }
+        return 0
     }
 }

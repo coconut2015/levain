@@ -185,7 +185,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const SharedContext<Account> ada = Main.open (owner: "ada", balance: 100)
         const SharedContext<Account> alan = Main.open (owner: "alan", balance: 0)
@@ -237,5 +237,6 @@ class Main
             two.deposit (one.balance)
             print (one.balance, two.balance)
         }
+        return 0
     }
 }

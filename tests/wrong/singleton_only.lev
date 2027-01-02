@@ -35,7 +35,7 @@ class Holder
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Log.getInstance ().add ()
         const Log second = Log (lines: 2)
@@ -45,5 +45,6 @@ class Main
         const Holder<Log> holder = Holder<Log> (value: Log.getInstance ())
         print (holder.value.lines)
         print (second.lines, copied.lines, numbers.count)
+        return 0
     }
 }

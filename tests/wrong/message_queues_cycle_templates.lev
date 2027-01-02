@@ -16,9 +16,10 @@ class Item
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Hub<int64> hub = Hub<int64> (MessageQueue<Item<int64>> (max: 2))
         hub.items.finish ()
+        return 0
     }
 }

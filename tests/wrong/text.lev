@@ -1,6 +1,6 @@
 class Text
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         String text = "abc"
         text = text + "d"
@@ -12,5 +12,6 @@ class Text
         print (String.concat ("a"), String.concat (left: "a", right: "b"))
         print (text.append ("e"))
         print (String (5), bool (1))
+        return 0
     }
 }

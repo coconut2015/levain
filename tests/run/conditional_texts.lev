@@ -30,7 +30,7 @@ class ConditionalTexts
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Item item = Item (name: String.concat ("first", "!"))
         const String before = item.name.byteLength > 3 ? item.name : "short"
@@ -55,5 +55,6 @@ class ConditionalTexts
             kept = i == 0 ? made : kept
         }
         print (all[0], all[1], all[2], kept)
+        return 0
     }
 }

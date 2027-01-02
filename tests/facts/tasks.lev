@@ -36,10 +36,11 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Item item = Item (value: 0)
         Main.changes (&item)
         print (item.value, Main.prints ())
+        return 0
     }
 }

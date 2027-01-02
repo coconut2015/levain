@@ -21,11 +21,12 @@ class FloatRounding
         return 0
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const float64 x = 0.1
         const float64 y = 10.0
         print (FloatRounding.g (a: x, b: y, c: -1.0))
         print (FloatRounding.f (a: x, b: y, c: -1.0))
+        return 0
     }
 }

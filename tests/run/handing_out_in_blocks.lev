@@ -16,7 +16,7 @@ class Holder
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Holder holder = Holder (Shop ("first"))
         @context
@@ -25,5 +25,6 @@ class Main
             holder.getShop ().title = "third"
             print (holder.shop.title)
         }
+        return 0
     }
 }

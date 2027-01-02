@@ -334,11 +334,12 @@ class Deep : First40
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         for (const int64 item in Deep (1))
         {
             print (item)
         }
+        return 0
     }
 }

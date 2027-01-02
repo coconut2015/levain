@@ -27,9 +27,10 @@ class Unproved
         return sum
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Unproved.half (4))
         print (Unproved.half (7))
+        return 0
     }
 }

@@ -55,7 +55,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Names names = Names (all: [])
         Shape shape = Shape (name: "a")
@@ -71,5 +71,6 @@ class Main
         Names.getInstance ().clear ()
         Keeper keeper = Keeper (names: &names)
         keeper.add ("a")
+        return 0
     }
 }

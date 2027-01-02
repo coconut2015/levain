@@ -24,7 +24,7 @@ class Box : Releasable
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const File first
         transaction (t)
@@ -36,5 +36,6 @@ class Main
         {
             first = a
         }
+        return 0
     }
 }

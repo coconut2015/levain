@@ -206,7 +206,7 @@ class Releases
         print (longest.byteLength, most[2])
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Releases.texts ()
         Releases.arrays ()
@@ -222,5 +222,6 @@ class Releases
         const String[] names = [name, bank.name]
         name = "Eve"
         print (bank.name, names[0], name)
+        return 0
     }
 }

@@ -3184,6 +3184,33 @@ namespace lv
                    : result;
     }
 
+    /** The character that starts at a position of some bytes, if they are UTF-8 there. */
+    inline std::optional<char32_t>
+    decode (std::string_view text, std::size_t position)
+    {
+        const std::uint8_t first = std::uint8_t (text[position]);
+        if (first < 0x80)
+        {
+            return first;
+        }
+        const int more = first < 0xe0 ? 1 : first < 0xf0 ? 2 : 3; // the bytes after the first
+        bool isValid =
+            first >= 0xc2 && first < 0xf5 && std::size_t (more) < text.size () - position;
+        char32_t number = first & (0x3f >> more);
+        for (int i = 1; isValid && i <= more; ++i)
+        {
+            const std::uint8_t byte = std::uint8_t (text[position + std::size_t (i)]);
+            isValid = (byte & 0xc0) == 0x80;
+            number = number << 6 | (byte & 0x3f);
+        }
+        bool isTooShort = number < (more == 1 ? 0x80u : more == 2 ? 0x800u : 0x10000u);
+        if (!isValid || isTooShort || number > 0x10ffff || (number >= 0xd800 && number < 0xe000))
+        {
+            return std::nullopt;
+        }
+        return number;
+    }
+
     /** The character whose 1 to 4 bytes of UTF-8 start at a position. */
     inline char32_t
     characterAt (const Str& text, std::int64_t position, Place line)
@@ -3193,22 +3220,12 @@ namespace lv
         {
             return first;
         }
-        const int more = first < 0xe0 ? 1 : first < 0xf0 ? 2 : 3; // the bytes after the first
-        const std::uint8_t* bytes =
-            reinterpret_cast<const std::uint8_t*> (text.data ()) + std::size_t (position);
-        bool isValid = first >= 0xc2 && first < 0xf5 && more < text.size () - position;
-        char32_t number = first & (0x3f >> more);
-        for (int i = 1; isValid && i <= more; ++i)
-        {
-            isValid = (bytes[i] & 0xc0) == 0x80;
-            number = number << 6 | (bytes[i] & 0x3f);
-        }
-        bool isTooShort = number < (more == 1 ? 0x80u : more == 2 ? 0x800u : 0x10000u);
-        if (!isValid || isTooShort || number > 0x10ffff || (number >= 0xd800 && number < 0xe000))
+        const std::optional<char32_t> character = decode (text.view (), std::size_t (position));
+        if (!character)
         {
             error<ContractError> (line, "this text is not UTF-8"); // each text should be
         }
-        return number;
+        return *character;
     }
 
     /** The character with a number. The halves of a pair in UTF-16 are none. */
@@ -6323,6 +6340,63 @@ namespace lv
         return code;
     }
 
+    /** Bytes from outside as UTF-8: each byte that is not becomes U+FFFD. */
+    inline std::string
+    toUtf8 (std::string_view bytes)
+    {
+        std::string result;
+        for (std::size_t position = 0; position < bytes.size ();)
+        {
+            const std::optional<char32_t> character = decode (bytes, position);
+            if (!character)
+            {
+                result += "\xef\xbf\xbd";
+                ++position;
+                continue;
+            }
+            const std::size_t length = *character < 0x80      ? 1
+                                       : *character < 0x800   ? 2
+                                       : *character < 0x10000 ? 3
+                                                              : 4;
+            result += bytes.substr (position, length);
+            position += length;
+        }
+        return result;
+    }
+
+    /**
+     * The arguments of the program, without its name, in the current context. A text is always
+     * UTF-8, which the system does not promise for these.
+     */
+    inline Slice<Str>
+    argumentsOf (int count, char* words[], Place line)
+    {
+        Context& context = *currentPointer ();
+        if (count <= 1)
+        {
+            return Slice<Str> (context);
+        }
+        Slice<Str> result (allocate<Str> (context, count - 1, line), 0, context);
+        result.fillWith (count - 1,
+                         [&] (std::int64_t index)
+                         {
+                             const std::string text = toUtf8 (words[index + 1]);
+                             return join (context, Str (text.data (), text.size ()), Str (), line);
+                         });
+        return result;
+    }
+
+    /** What 'main' returns. The system only keeps 8 bits, so another number would get lost. */
+    inline int
+    exitCode (std::int32_t code, Place line)
+    {
+        if (code < 0 || code > 255)
+        {
+            error<ContractError> (line, "the exit code of a program is a number from 0 to 255");
+        }
+        return code;
+    }
+
     /** Runs 'main', and gives the exit code of the program. */
     template <class Main>
     int
@@ -6330,7 +6404,7 @@ namespace lv
     {
         try
         {
-            main ();
+            return main ();
         }
         catch (const ExpectedException&)
         {
@@ -6344,7 +6418,6 @@ namespace lv
         {
             return 1;
         }
-        return 0;
     }
 
     /** Writes values with spaces between them, and a new line. */

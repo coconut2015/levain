@@ -92,7 +92,7 @@ class ArrayParts
         print (others.maxLength, others[1], names.length)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         ArrayParts.parts ()
         ArrayParts.capped ()
@@ -102,5 +102,6 @@ class ArrayParts
             buffer.add (i)
         }
         print (buffer.values[0], buffer.values[1], buffer.values.maxLength)
+        return 0
     }
 }

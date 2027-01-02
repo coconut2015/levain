@@ -39,7 +39,7 @@ class Files : Releasable
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Files files = Files (count: 2)
         try
@@ -52,5 +52,6 @@ class Main
         }
         files.spoil ()
         print ("end")
+        return 0
     }
 }

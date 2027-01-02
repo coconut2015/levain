@@ -43,9 +43,10 @@ class Files : Releasable
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Files files = Files (count: 2, limit: 10)
         files.change ()
+        return 0
     }
 }

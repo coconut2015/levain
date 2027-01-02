@@ -50,7 +50,8 @@ class Main
         const int64 x = Context<Point> (Point (1)).getContent ().x
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
+        return 0
     }
 }

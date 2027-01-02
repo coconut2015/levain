@@ -172,7 +172,7 @@ class Main
         return kept
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64[] caught = Main.returned (0)
         const int64[] whole = Main.returned (1)
@@ -213,5 +213,6 @@ class Main
         }
         Main.range (by: 1, divisor: 1)
         print (Range.getInstance ().size ())
+        return 0
     }
 }

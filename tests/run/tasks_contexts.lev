@@ -30,7 +30,7 @@ class Main
         return length
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Context<Shop> shop = Context<Shop> (Shop (title: "first", names: []))
         shop.getMutableContent ().names.append ("one")
@@ -47,5 +47,6 @@ class Main
             total += fourth.get ()
         }
         print (total)
+        return 0
     }
 }

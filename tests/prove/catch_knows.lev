@@ -187,9 +187,10 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Account mine = Account (balance: 5, tries: 1)
         Main.one (&mine)
+        return 0
     }
 }

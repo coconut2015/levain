@@ -34,7 +34,7 @@ class Main
         return failed
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         @context (limit: 1MB)
         {
@@ -43,5 +43,6 @@ class Main
             const int64[] fine = array (1000, 1)
             print (fine.length)
         }
+        return 0
     }
 }

@@ -48,10 +48,11 @@ class Bank
     }
     // [levels end]
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Bank.tryToTake (50)
         Bank.tryToTake (150)
         Bank.tryToTake (5000)
+        return 0
     }
 }

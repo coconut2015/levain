@@ -46,7 +46,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const MessageQueue<Job> jobs = MessageQueue<Job> (max: 2)
         const SharedContext<Total> total = SharedContext<Total> (Total (sum: 0, count: 0))
@@ -83,5 +83,6 @@ class Main
             }
         }
         print ("stopped")
+        return 0
     }
 }

@@ -11,7 +11,7 @@ class Main
 {
     static const int64 TWICE = Limits.LARGEST * 2
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Account mine = Account.open (100)
         Account yours = Account (balance: 5, kind: Kind.SAVINGS)
@@ -35,5 +35,6 @@ class Main
         print (kind == null)
         print (Limits.half (yours.balance))
         print ("never")
+        return 0
     }
 }

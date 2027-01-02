@@ -162,7 +162,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.show ("2 * (3 + 4)")
         Main.show (" 10 - 2 - 3 ")
@@ -172,5 +172,6 @@ class Main
         Main.show ("9223372036854775808")
         Main.show ("1000000000 + 1")
         Main.show ("1000000000 * 1000000000")
+        return 0
     }
 }

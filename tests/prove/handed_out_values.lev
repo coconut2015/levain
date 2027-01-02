@@ -31,11 +31,12 @@ class Shelf
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Shelf shelf = Shelf (first: Box (count: 1, other: 2), second: Box (count: 3, other: 4))
         Main.use (&shelf)
         Main.use (&shelf)
+        return 0
     }
 
     static void use (Shelf shelf)

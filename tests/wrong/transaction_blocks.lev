@@ -413,7 +413,7 @@ class Main
         print (text)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.branch (3)
         Main.other (3)
@@ -432,5 +432,6 @@ class Main
         Main.afterLoop (3)
         Main.optional (3)
         Main.known (3)
+        return 0
     }
 }

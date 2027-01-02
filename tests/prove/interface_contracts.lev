@@ -35,8 +35,9 @@ class Careless
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Careful ().getPart (3))
+        return 0
     }
 }

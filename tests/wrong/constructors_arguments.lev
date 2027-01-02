@@ -10,9 +10,10 @@ class Box
         this.x = 2
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Box box = Box (items: [1], x: 2)
         box.items.append (1)
+        return 0
     }
 }

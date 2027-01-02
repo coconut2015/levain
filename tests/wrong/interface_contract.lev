@@ -7,9 +7,10 @@ interface Curious
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Curious ().isOpen ())
         print (1)
+        return 0
     }
 }

@@ -146,12 +146,13 @@ class Main
         Main.show (House (front: front, back: back))
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Gate shared = Gate.getInstance ()
         print (shared.isReleased ())
         Gate.getInstance ().reopen ()
         print (Main.getNames (true).length)
         Main.handOver (false)
+        return 0
     }
 }

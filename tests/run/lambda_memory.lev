@@ -76,7 +76,7 @@ class Main
         return Lists.last ([a, b], (const String each) => String.concat (each, text))
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         String text = String.concat ("a", "b")
         const String[] names = [String.concat ("x", "y"), String.concat (text, text)]
@@ -99,5 +99,6 @@ class Main
         const Shape shape = Shape (String.concat ("s", "h"))
         const String name = shape.describe ()
         print (shape.countLonger (names), name)
+        return 0
     }
 }

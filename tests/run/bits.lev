@@ -84,7 +84,7 @@ class Bits
         print (float64.multiplyAdd (2.0, 3.0, 4.0), float32.multiplyAdd (0.5, 0.5, 1.0))
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const uint8 one = 1
         print ((one > 0 ? 1 : 2) & one)
@@ -94,5 +94,6 @@ class Bits
         Bits.assign ()
         Bits.loops ()
         Bits.saturate ()
+        return 0
     }
 }

@@ -55,7 +55,7 @@ class Main
         return sum
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Document document = Document (title: String.concat ("a", "b"), numbers: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
         tasks
@@ -98,5 +98,6 @@ class Main
             sum = mine.getSum ()
         }
         print (sums[0], sums[999])
+        return 0
     }
 }

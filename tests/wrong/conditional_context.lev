@@ -1,6 +1,6 @@
 class ConditionalContext
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         String kept = ""
         const int64 count = 3
@@ -12,5 +12,6 @@ class ConditionalContext
             kept = copy (count > 2 ? text : "none")
         }
         print (kept)
+        return 0
     }
 }

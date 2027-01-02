@@ -54,7 +54,7 @@ class Lists
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Account account = Account (id: 1)
         print (Lists.isLess (first: account, second: account))
@@ -66,5 +66,6 @@ class Main
         const Idle<Account> idle = Idle<Account> (value: account)
         const Idle<Account> other = Idle<Account> (value: account)
         const Account kept = Lists.keep (account)
+        return 0
     }
 }

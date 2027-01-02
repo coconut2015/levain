@@ -92,7 +92,7 @@ class Main
         print (index.getContent ().title, index.getContent ().words.length, total)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Context<Index> first = Main.load (name: "old", count: 1)
         tasks
@@ -129,5 +129,6 @@ class Main
         Main.show (library.left)
         Main.show (library.right)
         print (library.name)
+        return 0
     }
 }

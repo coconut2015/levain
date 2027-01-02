@@ -13,7 +13,7 @@ class Log
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64 count = [Log.getInstance ()].length
         const int64 more = array (2, Log.getInstance ()).length
@@ -22,5 +22,6 @@ class Main
         const Log log = Log.getInstance ()
         const Log copied = copy (log)
         print (count, more, fixed.length, maybe == null, copied.x)
+        return 0
     }
 }

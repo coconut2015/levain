@@ -124,7 +124,8 @@ class Main
         print (shop.getContent ().title)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
+        return 0
     }
 }

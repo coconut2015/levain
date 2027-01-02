@@ -1,7 +1,7 @@
 /// Each variable uses the one before it twice, which must not take longer and longer to check.
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         String title = ""
         @context
@@ -51,5 +51,6 @@ class Main
             title = t40
         }
         print (title)
+        return 0
     }
 }

@@ -1,1 +1,1 @@
-test/Help.lev:7:17: error: 'levain test' starts the tests, so they have no 'main' [wrong-test]
+test/Help.lev:7:24: error: 'levain test' starts the tests, so they have no 'main' [wrong-test]

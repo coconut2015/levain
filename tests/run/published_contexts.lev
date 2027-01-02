@@ -275,7 +275,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Service service = Service (Main.make (1), step: Atomic<int64> (0))
         tasks
@@ -333,5 +333,6 @@ class Main
         Main.reserve ()
         Main.readAndChange (first: other, second: other)
         Main.readAndChange (first: other, second: defaults.settings)
+        return 0
     }
 }

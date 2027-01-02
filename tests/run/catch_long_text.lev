@@ -13,7 +13,7 @@ class CatchLongText
         return result
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         // each character has two bytes, and the message ends between two of them
         const String big = CatchLongText.repeat ("é", 3000)
@@ -35,5 +35,6 @@ class CatchLongText
         {
             print ("nobody reads this one")
         }
+        return 0
     }
 }

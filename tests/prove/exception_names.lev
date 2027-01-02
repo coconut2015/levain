@@ -20,8 +20,9 @@ class Main
         return name == other
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Main.isSame (first: NoMoneyException (message: "a"), second: MoneyException (message: "a")))
+        return 0
     }
 }

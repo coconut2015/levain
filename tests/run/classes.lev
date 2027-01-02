@@ -74,7 +74,7 @@ class Bank
 
 class Classes
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Account ada = Account.open (1)
         Account bob = Account (id: 2, balance: 5)
@@ -107,5 +107,6 @@ class Classes
         other.accounts[1].deposit (1)
         print (bank.accounts[1].balance, other.accounts[1].balance)
         bank.accounts[2].deposit (0)
+        return 0
     }
 }

@@ -21,7 +21,7 @@ class Main
         return SharedContext<Box> (Box (owner: "", count: 0))
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const SharedContext<Box> first = Main.make ()
         const SharedContext<Box> second = Main.make ()
@@ -42,5 +42,6 @@ class Main
                 two.getMutableContent ().fill ()
             }
         }
+        return 0
     }
 }

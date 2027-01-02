@@ -20,11 +20,12 @@ public class Main
         return value ()
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Secret secret = Secret (1)
         print (Main.get (secret, () => secret.number))
         print (Main.use ((const Secret each) => each.number))
         print (Main.make (() => secret.number))
+        return 0
     }
 }

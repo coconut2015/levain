@@ -135,7 +135,7 @@ class Main
         print (solid.getName (), solid.getVolume (), solid.getArea (), Main.measure (solid))
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Shape[] shapes = [Main.make (true), Main.make (false), Square (7)]
         print (Main.sum (shapes))
@@ -163,5 +163,6 @@ class Main
             const Shape kept = copy (inner)
             print (kept.getName ())
         }
+        return 0
     }
 }

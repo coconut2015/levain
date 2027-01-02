@@ -1,7 +1,8 @@
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Box < int64> box = Box<int64> (value: 1)
+        return 0
     }
 }

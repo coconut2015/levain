@@ -49,11 +49,12 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const SharedContext<Box> first = SharedContext<Box> (Box (0))
         const SharedContext<Box> second = SharedContext<Box> (Box (0))
         Main.show (first: first, second: second)
         Main.showBoth (first: first, second: SharedContext<Label> (Label ("b")))
+        return 0
     }
 }

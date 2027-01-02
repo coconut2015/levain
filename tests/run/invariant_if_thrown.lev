@@ -30,7 +30,7 @@ class Pair
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Pair pair = Pair (left: 1, right: 1)
         try
@@ -43,5 +43,6 @@ class Main
         {
             print ("not here")
         }
+        return 0
     }
 }

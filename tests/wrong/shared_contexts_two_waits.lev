@@ -21,7 +21,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const SharedContext<Box> first = Main.make ()
         const SharedContext<Box> second = Main.make ()
@@ -35,5 +35,6 @@ class Main
                 two.count = three.count
             }
         }
+        return 0
     }
 }

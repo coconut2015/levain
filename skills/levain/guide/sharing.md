@@ -48,7 +48,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const MessageQueue<Job> jobs = MessageQueue<Job> (max: 10)
         const SharedContext<Statistics> shared = SharedContext<Statistics> (Statistics (cost: 0))
@@ -68,6 +68,7 @@ class Main
         }
         const int64 count = done.get ()
         print (count)
+        return 0
     }
 }
 ```

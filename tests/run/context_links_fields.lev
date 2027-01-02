@@ -109,7 +109,7 @@ class Main
         return company.right.getFirst ()
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Office office = Main.make ("Ada")
         const Link<Person> bob = office.add ("Bob")
@@ -141,5 +141,6 @@ class Main
             team.staff.getMutableContent ().all.append (eve)
         }
         print (team.staff.get (team.getLeader ()).name)
+        return 0
     }
 }

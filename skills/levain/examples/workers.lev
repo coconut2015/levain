@@ -37,7 +37,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const MessageQueue<Job> jobs = MessageQueue<Job> (max: 10)
         const Atomic<int64> primes = Atomic<int64> (0)
@@ -55,5 +55,6 @@ class Main
         }
         const int64 count = primes.get ()
         print (count)
+        return 0
     }
 }

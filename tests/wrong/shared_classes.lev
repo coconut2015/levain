@@ -138,8 +138,9 @@ class Main
         print (box.value.getLimit ())
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.run ()
+        return 0
     }
 }

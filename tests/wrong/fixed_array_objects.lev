@@ -16,9 +16,10 @@ class Main
         return shapes.length
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Shape[2] shapes = [Shape (1), Shape (2)]
         print (Main.count (shapes))
+        return 0
     }
 }

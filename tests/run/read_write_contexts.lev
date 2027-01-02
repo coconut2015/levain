@@ -125,7 +125,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Shop shop = Shop (table: ReadWriteContext<Table> (Table (String.concat ("ta", "ble"), values: [0, 0, 0])), readers: Atomic<int64> (0))
         tasks
@@ -175,5 +175,6 @@ class Main
         {
             print (context.getContent ().title)
         }
+        return 0
     }
 }

@@ -22,8 +22,9 @@ class Main
         return change (1)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Main.apply ((const int64 a) => Main.risky (a)))
+        return 0
     }
 }

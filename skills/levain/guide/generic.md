@@ -70,12 +70,13 @@ class Main
         return int64.saturatingMul (sized.getSize (), 2)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Main.measure (Square (name: "small", side: 3)))
         print (Main.getTwice (Book (pages: 120)))
         const int64 limit = 5
         print (Lists.findFirst ([2, 4, 6], (const int64 value) => value > limit))
+        return 0
     }
 }
 ```

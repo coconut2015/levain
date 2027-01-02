@@ -11,7 +11,7 @@ class LoopAlias
         return LoopAlias.second (a: own, b: mine)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         int64[] x = [1, 1]
         int64[] y = [1, 1]
@@ -21,5 +21,6 @@ class LoopAlias
             y[1] = 0
             print (10 / v)
         }
+        return 0
     }
 }

@@ -1,10 +1,11 @@
 /// An array function that would leave the array is an error.
 class Mistake
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         int64[] values = [1]
         values.insert (index: 3, value: 1)
         print (values.length)
+        return 0
     }
 }

@@ -55,12 +55,13 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const ReadWriteContext<Table> shared = ReadWriteContext<Table> (Table ("a", names: []))
         const ReadWriteContext<Table> other = ReadWriteContext<Table> (Table ("b", names: []))
         Main.call (shared)
         Main.two (first: shared, second: other)
         Main.change (shared)
+        return 0
     }
 }

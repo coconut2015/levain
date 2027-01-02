@@ -27,11 +27,12 @@ class Main
         return Steps (f (2))
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         for (const int64 step in Main.make ((const int64 i) => i))
         {
             print (step)
         }
+        return 0
     }
 }

@@ -100,7 +100,7 @@ class Main
         print (next == null)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Link<Node> link = Main.lose ()
         Main.outside ()
@@ -109,5 +109,6 @@ class Main
         Main.connect (&nodes, from: link, to: link)
         const Office office = Office (Main.make ("x"))
         Main.inObject (office)
+        return 0
     }
 }

@@ -92,7 +92,7 @@ class Lists
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Shape[] shapes = [Square (side: 3.0), Circle (radius: 2.0), Rectangle (width: 2.0, height: 5.0)]
         for (const Shape shape in shapes)
@@ -101,5 +101,6 @@ class Main
         }
         const int64 index = Lists.findLargest (shapes, (const Shape shape) => shape.getArea ())
         print ("largest:", shapes[index].getName ())
+        return 0
     }
 }

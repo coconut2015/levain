@@ -151,7 +151,7 @@ class Main
         return result
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Queue<String> queue = Queue<String> ([], limit: 3)
         queue.add ("a")
@@ -178,5 +178,6 @@ class Main
         // what the interface requires is checked here
         const int64 tooMany = countdown.next ()
         print (tooMany)
+        return 0
     }
 }

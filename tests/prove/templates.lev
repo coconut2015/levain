@@ -45,7 +45,7 @@ class Stack
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int32 small = 4
         const int8 tiny = 4
@@ -63,5 +63,6 @@ class Main
         const int64 one = numbers.pop ()
         const int64 other = numbers.pop ()
         print (one, other)
+        return 0
     }
 }

@@ -101,7 +101,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         int64[] numbers = [1, 2]
         Main.number (&numbers)
@@ -110,5 +110,6 @@ class Main
         Main.startAll (&numbers)
         const SharedContext<Numbers> shared = SharedContext<Numbers> (Numbers ([1]))
         Main.clearShared (shared)
+        return 0
     }
 }

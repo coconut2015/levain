@@ -119,7 +119,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.both ()
         Main.rounds ()
@@ -127,5 +127,6 @@ class Main
         Main.ways (true)
         Main.lost (true)
         Main.cleaned ()
+        return 0
     }
 }

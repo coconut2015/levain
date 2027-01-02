@@ -48,8 +48,9 @@ class Main
         print (title)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.keepText ()
+        return 0
     }
 }

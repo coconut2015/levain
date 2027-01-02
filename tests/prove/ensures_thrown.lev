@@ -65,7 +65,7 @@ class Main
         receiver.put (amount)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Account mine = Account (balance: 5, isOpen: true)
         Account yours = Account (balance: 5, isOpen: true)
@@ -99,5 +99,6 @@ class Main
         {
             print (error.getMessage ())
         }
+        return 0
     }
 }

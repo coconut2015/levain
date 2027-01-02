@@ -13,8 +13,9 @@ class Tests
         Tests.test ()
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Tests.test ()
+        return 0
     }
 }

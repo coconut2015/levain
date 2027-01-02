@@ -253,7 +253,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         for (int64 way = 0; way < 3; way++)
         {
@@ -278,5 +278,6 @@ class Main
         {
             print (Main.bothWays (way))
         }
+        return 0
     }
 }

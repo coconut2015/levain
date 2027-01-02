@@ -40,7 +40,7 @@ class Main
         return false
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Main.fits (10))
         print (Main.fits (1000000))
@@ -62,5 +62,6 @@ class Main
             }
         }
         print (Store.getInstance ().numbers.length)
+        return 0
     }
 }

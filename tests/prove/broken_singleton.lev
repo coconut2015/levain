@@ -100,7 +100,7 @@ class Main
         return false
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Part.getInstance ().spoil (3)
         Main.refreshBoth ()
@@ -108,5 +108,6 @@ class Main
         const bool isDone = Main.tryRefresh ()
         const int64 value = Main.read ()
         print (half, isDone, value)
+        return 0
     }
 }

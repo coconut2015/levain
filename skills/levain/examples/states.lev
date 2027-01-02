@@ -71,7 +71,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Order order = Order.open (7)
         try
@@ -85,5 +85,6 @@ class Main
             print (exception.getMessage (), Main.describe (exception.state))
         }
         print ("order", order.number, "is", Main.describe (order.state))
+        return 0
     }
 }

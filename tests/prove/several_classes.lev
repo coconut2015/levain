@@ -36,12 +36,13 @@ class Second
         return a[0]
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (First.next (1))
         print (Second.next (1))
         Second.look ()
         print (Second.last ([1]))
         print (Second.first ([1]))
+        return 0
     }
 }

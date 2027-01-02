@@ -119,7 +119,7 @@ class Main
         b = 2
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64[3] small = [1, 2, 3]
         print (small.length, Main.sum (small), Main.sum ([4, 5]))
@@ -165,5 +165,6 @@ class Main
         int64[] more = [1]
         more.appendAll (squares)
         print (more.length)
+        return 0
     }
 }

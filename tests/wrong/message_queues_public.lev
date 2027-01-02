@@ -3,12 +3,13 @@ import system:MessageQueue
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const MessageQueue<int64> numbers = MessageQueue<int64> (max: 1)
         const bool isThere = numbers.waitForMessage ()
         print (isThere)
         const Message<int64> message = Message<int64> (3)
         print (message.value)
+        return 0
     }
 }

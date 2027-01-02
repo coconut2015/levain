@@ -20,7 +20,7 @@ class FinallyFailsOnThrow
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         try
         {
@@ -35,5 +35,6 @@ class FinallyFailsOnThrow
             print ("outer")
         }
         print ("never here")
+        return 0
     }
 }

@@ -144,7 +144,7 @@ class Tools
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Table<String, int64> ages = Table<String, int64> (entries: [])
         ages.put (key: "Ann", value: 30)
@@ -171,5 +171,6 @@ class Main
             print (word)
         }
         print (Tools.orElse (value: null, other: 4), Tools.orElse (value: words[0], other: "z"))
+        return 0
     }
 }

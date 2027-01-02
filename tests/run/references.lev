@@ -295,7 +295,7 @@ class References
         number += 1
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Account[] accounts = [Account (id: 7, balance: 100), Account (id: 8, balance: 250)]
         accounts.append (Account (id: 9, balance: 30))
@@ -362,5 +362,6 @@ class References
             account.balance = 0
         }
         print (accounts[0].balance, accounts[2].balance)
+        return 0
     }
 }

@@ -97,7 +97,7 @@ class Main
         return result
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Context<Shop> shop = Main.make ()
         Context<Shop> other = Main.make ()
@@ -107,5 +107,6 @@ class Main
         Main.mixed (shop: &shop, other: &other)
         Main.completed (1)
         print (Main.getAll (shop).length)
+        return 0
     }
 }

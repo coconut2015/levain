@@ -19,7 +19,7 @@ class Main
         return shop.getContent ().names.length
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Context<Shop> shop = Context<Shop> (Shop (title: "a", names: []))
         const int64 before = shop.getUsed ()
@@ -36,5 +36,6 @@ class Main
             print (error.getName (), error.getMessage ())
         }
         check (shop.getUsed () == shop.getUsed ())
+        return 0
     }
 }

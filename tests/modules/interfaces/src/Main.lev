@@ -3,7 +3,7 @@ import lists:Ranks
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Task task = Task ("wash", rank: 3)
         const Task other = Task ("cook", rank: 2)
@@ -13,5 +13,6 @@ class Main
         Ranks ranks = Ranks.start ()
         ranks.moveTo (5)
         print (ranks.getRank ())
+        return 0
     }
 }

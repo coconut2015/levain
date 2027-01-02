@@ -1,7 +1,7 @@
 class MemoryUsed
 {
     // [used]
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64 before = Memory.used ()
         int64 total = 0
@@ -12,6 +12,7 @@ class MemoryUsed
         }
         print (total)
         print (Memory.used () - before < 100_000)
+        return 0
     }
     // [used end]
 }

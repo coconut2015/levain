@@ -27,7 +27,7 @@ class Deaf : Labeled
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Labeled box = Deaf ()
         @context
@@ -35,5 +35,6 @@ class Main
             box.setLabel (String.concat ("b", "c"))
         }
         box.setLabel ("x")
+        return 0
     }
 }

@@ -31,12 +31,13 @@ class Structures
         return found
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Tree leaf = Tree (value: 1, children: [])
         const Tree root = Tree (value: 2, children: [leaf, leaf])
         print (Structures.count (root))
         const int64[] some = Structures.squares (10)
         print (some[9], some.length)
+        return 0
     }
 }

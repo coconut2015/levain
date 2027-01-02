@@ -27,9 +27,10 @@ class Square : Shape
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Square s = Square (width: 1)
         print (s.width)
+        return 0
     }
 }

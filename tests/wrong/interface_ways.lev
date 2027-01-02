@@ -202,8 +202,9 @@ class Box : Left23
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Goal goal = Box (1)
+        return 0
     }
 }

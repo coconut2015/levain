@@ -109,7 +109,7 @@ class Main
         shape.color = 1
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Square square = Square (width: 4, color: 7, depth: 3)
         Main.show (square)
@@ -121,5 +121,6 @@ class Main
         Main.upcast (&square)
         const Cube cube = Cube (width: 0 - 1, color: 1, depth: 1)
         Main.show (cube)
+        return 0
     }
 }

@@ -33,10 +33,11 @@ class Office
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Office office = Office (Context<Shop> (Shop (all: [], count: 0)))
         office.work (0)
         office.shop.getMutableContent ().all.append (office.shop.getContent ().all[0])
+        return 0
     }
 }

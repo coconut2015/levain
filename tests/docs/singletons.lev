@@ -22,10 +22,11 @@ class Singletons
     }
     // [use end]
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Singletons.countRequest ("Ann")
         Singletons.countRequest ("Bob")
         print (Statistics.getInstance ().requests, Statistics.getInstance ().lastUser)
+        return 0
     }
 }

@@ -40,7 +40,7 @@ class Singletons
         log.last = "x"
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Fixed.getInstance ().count = 1
         Log.getInstance () = Log (count: 1, sizes: [], last: "")
@@ -57,5 +57,6 @@ class Singletons
         {
             Log.getInstance ().sizes.append (size)
         }
+        return 0
     }
 }

@@ -54,7 +54,7 @@ class Whole
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         try
         {
@@ -80,5 +80,6 @@ class Main
         {
             print (error.getMessage ())
         }
+        return 0
     }
 }

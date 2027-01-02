@@ -6,9 +6,10 @@ class EnsuresFails
         return value * 3
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (EnsuresFails.double (0))
         print (EnsuresFails.double (1))
+        return 0
     }
 }

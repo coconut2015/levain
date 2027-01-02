@@ -8,7 +8,7 @@ class Main
         return t.getError () == null or true
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const String text
         transaction (t)
@@ -24,5 +24,6 @@ class Main
         {
             print (text)
         }
+        return 0
     }
 }

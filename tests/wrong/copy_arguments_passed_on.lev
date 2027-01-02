@@ -20,7 +20,7 @@ class Main
         print (isDone)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Box outer = Box ("")
         @context
@@ -31,5 +31,6 @@ class Main
             Main.passOnNew (other: &outer, text: text)
         }
         print (outer.text)
+        return 0
     }
 }

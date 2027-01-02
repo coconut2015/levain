@@ -110,7 +110,7 @@ class Main
         return range == null ? 0 : Main.readAny (range)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Store.getInstance ().move (5)
         const int64 found = Main.read ()
@@ -118,5 +118,6 @@ class Main
         const int64 last = Main.readFound ()
         const int64 any = Main.readAnyFound ()
         print (found, other, last, any)
+        return 0
     }
 }

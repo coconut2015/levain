@@ -256,7 +256,7 @@ class Main
         return shop
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.link ()
         Main.cut ()
@@ -267,5 +267,6 @@ class Main
         const Context<Shop> shop = Main.fill ()
         print (shop.get (shop.getContent ().sorted[0]).name)
         print (shop.getContent ().getLast () == null)
+        return 0
     }
 }

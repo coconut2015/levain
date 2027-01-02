@@ -40,11 +40,12 @@ class Main
     }
     // [contexts end]
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.loadBoth ()
         Context<Catalog> films = Main.load ("films")
         films.getMutableContent ().title = "more films"
         print (films.getContent ().title)
+        return 0
     }
 }

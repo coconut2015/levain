@@ -109,7 +109,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         tasks
         {
@@ -117,5 +117,6 @@ class Main
             one.stop ()
         }
         Main.failTwice ()
+        return 0
     }
 }

@@ -31,7 +31,7 @@ class Main
     }
     // [wait end]
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const MessageQueue<Job> jobs = MessageQueue<Job> (max: 10)
         const MessageQueue<String> orders = MessageQueue<String> (max: 2)
@@ -41,6 +41,7 @@ class Main
             const int64 count = Main.work (jobs, orders)
             print (count > 0)
         }
+        return 0
     }
 
     static void order (const MessageQueue<Job> jobs, const MessageQueue<String> orders)

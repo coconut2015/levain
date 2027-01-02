@@ -336,7 +336,7 @@ class Main
         return true
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.withBreak (true)
         Main.withContinue (true)
@@ -353,5 +353,6 @@ class Main
         Main.nextOuterRound (0)
         print (Main.beforeReturn (2))
         Main.twiceInSwitch (1)
+        return 0
     }
 }

@@ -246,7 +246,7 @@ class Main
         print (long.getSeconds (), least.getNanoseconds ())
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const MessageQueue<int64> numbers = MessageQueue<int64> (max: 2)
         Main.testNested (numbers, outer: Duration.seconds (1), inner: Duration.milliseconds (20))
@@ -266,5 +266,6 @@ class Main
         print (missing)
         Main.testWhen ()
         Main.testNames ()
+        return 0
     }
 }

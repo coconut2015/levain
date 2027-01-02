@@ -28,7 +28,7 @@ class Table
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Table whole = Table (values: [], count: 0)
         Table broken = Table (values: [], count: 0)
@@ -52,5 +52,6 @@ class Main
             print ("the fields are there:", other.count, other.values.length)
             print (other.last ())
         }
+        return 0
     }
 }

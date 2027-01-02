@@ -3,5 +3,5 @@
 3 3 0.25
 254
 true false true
-numbers.lev:28: error: the result of '-' does not fit
+numbers.lev:29: error: the result of '-' does not fit
 exit code 1

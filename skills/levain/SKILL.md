@@ -56,9 +56,10 @@ class Main
         return value / 2
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Main.half (7))
+        return 0
     }
 }
 ```

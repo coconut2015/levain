@@ -47,7 +47,8 @@ class Main
         const Context<Point> third = Context<Point> (Point (1), limit: 0MB)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
+        return 0
     }
 }

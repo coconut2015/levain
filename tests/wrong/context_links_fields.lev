@@ -92,12 +92,13 @@ class Main
         print (Office (Main.make ()).getFirst () == link)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.ofLeft ()
         Main.ofBoth ()
         Office office = Office (Main.make ())
         office.replaced ()
         Main.ofNew (office.getFirst ())
+        return 0
     }
 }

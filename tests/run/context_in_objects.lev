@@ -132,7 +132,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Office office = Main.makeOffice ("Ada")
         office.addName (String.concat ("first", " name"))
@@ -203,5 +203,6 @@ class Main
             company.renew ()
         }
         print (Memory.used () - before < 10000)
+        return 0
     }
 }

@@ -190,9 +190,10 @@ class Levels
         return count
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Levels.known ()
         print (Levels.unknown (1))
+        return 0
     }
 }

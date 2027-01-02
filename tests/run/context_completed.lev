@@ -100,7 +100,7 @@ class Main
         print (content.title, content.names.length, content.names[0])
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         // replaces one, or leaves it
         Context<Shop> shop = Main.make ("Ada")
@@ -166,5 +166,6 @@ class Main
         Main.show (stock.first)
         Main.show (stock.second)
         Main.show (shop)
+        return 0
     }
 }

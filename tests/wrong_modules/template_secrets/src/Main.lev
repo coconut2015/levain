@@ -18,11 +18,12 @@ class Main
         return Peek.getSecret (sub)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Queue<int64> queue = Queue<int64>.of (1)
         print (Main.count (queue))
         const Base base = Base.make ()
         print (Known.getSecret (base), Peek.getSecret (base))
+        return 0
     }
 }

@@ -48,7 +48,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64[] values = [10, 20]
         for (int64 i = 0; i < 8; i++)
@@ -75,5 +75,6 @@ class Main
         {
             print ("end")
         }
+        return 0
     }
 }

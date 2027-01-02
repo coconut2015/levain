@@ -123,11 +123,12 @@ class Main
         return base.getSize ()
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Deep (3).depth)
         print (Main.read (Heir ()), Main.read (Replaced ()), Heir ().isSafe ())
         print (Box<String> ().isOk (6))
         print (Box<int64> ().isOk (7))
+        return 0
     }
 }

@@ -23,7 +23,7 @@ class Main
     {
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         tasks
         {
@@ -32,5 +32,6 @@ class Main
             const Task<int64> task = start Main.same (Main.rename (&item, text: "y"))
             print (task.get (), item.name)
         }
+        return 0
     }
 }

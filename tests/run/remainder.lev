@@ -6,8 +6,9 @@ class Remainder
         return a % b
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Remainder.rest (a: -9223372036854775808, b: -1))
+        return 0
     }
 }

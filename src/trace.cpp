@@ -350,11 +350,16 @@ namespace levain
     }
 
     int
-    runTraced (const fs::path& program)
+    runTraced (const fs::path& program, const std::vector<std::string>& arguments)
     {
         if (getSetting ("LEVAIN_TRACE", "").empty ())
         {
-            return runCommand (quote (program.string ()));
+            std::string command = quote (program.string ());
+            for (const std::string& argument : arguments)
+            {
+                command += " " + quote (argument);
+            }
+            return runCommand (command);
         }
         int ends[2];
         if (pipe (ends) != 0)
@@ -372,7 +377,13 @@ namespace levain
             dup2 (ends[1], 2);
             close (ends[0]);
             close (ends[1]);
-            execl (program.c_str (), program.c_str (), nullptr);
+            std::vector<char*> words{const_cast<char*> (program.c_str ())};
+            for (const std::string& argument : arguments)
+            {
+                words.push_back (const_cast<char*> (argument.c_str ()));
+            }
+            words.push_back (nullptr);
+            execv (program.c_str (), words.data ());
             _exit (127);
         }
         close (ends[1]);

@@ -54,7 +54,7 @@ class Main
         shop.getMutableContent ().all.append (copy (office.getFirst ()))
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Link<Node> link = Main.lose ()
         print (link == link)
@@ -62,5 +62,6 @@ class Main
         const Office office = Main.make ()
         Context<Shop> shop = Context<Shop> (Shop (all: [], first: null))
         Main.mix (office, &shop)
+        return 0
     }
 }

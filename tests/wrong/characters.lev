@@ -1,7 +1,7 @@
 /// What characters cannot do.
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const String text = "abc"
         const char c = 'x'
@@ -38,5 +38,6 @@ class Main
         }
         char d = 'a'
         d += 1
+        return 0
     }
 }

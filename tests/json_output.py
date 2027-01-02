@@ -38,21 +38,23 @@ SUM = '''class Main
         return a + b
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64[] values = [1, 2]
         print (Main.add (a: values[0], b: values[1]))
+        return 0
     }
 }
 '''
 
 MISTAKES = '''class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         int64 a = 1
         const String text = "a\\"b"
         print (a, text, missing)
+        return 0
     }
 }
 '''
@@ -65,9 +67,10 @@ PROMISE = '''class Main
         return 1
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Main.getOne ())
+        return 0
     }
 }
 '''
@@ -80,9 +83,10 @@ BROKEN = '''class Main
         return value + 1
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Main.next (1))
+        return 0
     }
 }
 '''
@@ -135,7 +139,7 @@ class Main
 
 with tempfile.TemporaryDirectory() as directory:
     for name, text in {"sum": SUM, "mistakes": MISTAKES, "promise": PROMISE, "tests": TESTS, "order": ORDER, "broken": BROKEN,
-                       "empty": "class Main\n{\n    static void main ()\n    {\n    }\n}\n",
+                       "empty": "class Main\n{\n    static const int32 main (const String[] arguments)\n    {\n        return 0\n    }\n}\n",
                        "syntax": "class Main\n{\n    void f( )\n    {\n    }\n}\n"}.items():
         (Path(directory) / f"{name}.lev").write_text(text)
 

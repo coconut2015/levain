@@ -3,10 +3,11 @@ import shapes:Secret
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Square square = Square (4)
         const Secret secret = Secret (5)
         print (square.side)
+        return 0
     }
 }

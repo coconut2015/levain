@@ -45,7 +45,7 @@ class Main
         step.run (shared)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const SharedContext<Account> shared = SharedContext<Account> (Account (4))
         int64 balance = 0
@@ -64,5 +64,6 @@ class Main
             balance = found
         }
         print (balance, reading.isSuccessful ())
+        return 0
     }
 }

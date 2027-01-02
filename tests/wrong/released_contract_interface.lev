@@ -39,9 +39,10 @@ class Files : Releasable
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Files files = Files (count: 2)
         print (files.isReleased ())
+        return 0
     }
 }

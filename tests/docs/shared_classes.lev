@@ -31,7 +31,7 @@ class Main
         statistics.countRequest (number % 2 == 0)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Statistics statistics = Statistics (name: "shop", counts: SharedContext<Counts> (Counts (requests: 0, errors: 0)))
         tasks
@@ -45,5 +45,6 @@ class Main
         {
             print (statistics.name, counts.requests, counts.errors)
         }
+        return 0
     }
 }

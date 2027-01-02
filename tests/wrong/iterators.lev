@@ -59,7 +59,7 @@ class Quiet
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Queue queue = Queue (array (max: 5))
         queue.add (1)
@@ -101,5 +101,6 @@ class Main
         {
             print (item, iter.hasNext ())
         }
+        return 0
     }
 }

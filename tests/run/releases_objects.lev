@@ -13,7 +13,7 @@ class ReleasesObjects
         return copy (box.fixed)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64[] shared = array (5, 7)
         Box box = Box (numbers: [1], fixed: copy (shared), other: [3])
@@ -40,5 +40,6 @@ class ReleasesObjects
         print (boxes[0].numbers[1], boxes[1].fixed[0], boxes[19].numbers[1])
         const Box last = copy (boxes[3])
         print (last.numbers[0])
+        return 0
     }
 }

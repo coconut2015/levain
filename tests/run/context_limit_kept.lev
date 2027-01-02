@@ -19,7 +19,7 @@ class Main
         return values.length
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         // this releases 3 MB, which are kept for others
         @context
@@ -42,5 +42,6 @@ class Main
                 print ("large", Main.fill (400000))
             }
         }
+        return 0
     }
 }

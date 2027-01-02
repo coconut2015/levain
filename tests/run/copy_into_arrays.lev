@@ -74,7 +74,7 @@ class Main
         names.append (copy (name))
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Book book = Book (names: [], entries: [], rows: [])
         for (int64 i = 0; i < 2; ++i)
@@ -107,5 +107,6 @@ class Main
         {
             print (line)
         }
+        return 0
     }
 }

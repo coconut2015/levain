@@ -83,7 +83,7 @@ class Main
         counter.add (count)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Counter counter = Growing (3)
         print (Main.isKnown (counter), Main.isKnown (Fixed ()))
@@ -92,5 +92,6 @@ class Main
         Counter same = Fixed ()
         const bool stays = Main.staysSame (&same)
         print (stays)
+        return 0
     }
 }

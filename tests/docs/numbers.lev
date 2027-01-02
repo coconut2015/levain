@@ -21,8 +21,9 @@ class Numbers
     }
     // [larger end]
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Numbers.bucketOf (-77), Numbers.larger (first: 3, second: 4))
+        return 0
     }
 }

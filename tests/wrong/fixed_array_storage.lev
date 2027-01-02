@@ -11,9 +11,10 @@ class Main
         return rows.length
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Row[1000] rows = array (1000, Row (array (1000, 0)))
         print (rows.length)
+        return 0
     }
 }

@@ -28,8 +28,9 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.work ([1, 2, 3, 4])
+        return 0
     }
 }

@@ -81,9 +81,10 @@ class Main
         print (title, names.length, passed, wrapped.length, found, second.title)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.comeIn ()
         Main.goOut ()
+        return 0
     }
 }

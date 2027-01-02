@@ -61,10 +61,11 @@ class Main
         print (sum)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         int64[] numbers = [1, 2]
         Account[] accounts = []
         Main.change (&numbers, accounts: &accounts)
+        return 0
     }
 }

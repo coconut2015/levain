@@ -51,7 +51,7 @@ class Account
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const SharedContext<Account> shared = SharedContext<Account> (Account (0))
         const Strict rule = Strict ()
@@ -61,5 +61,6 @@ class Main
             account.apply (step: bonus, rule: rule)
             print (account.balance, rule.getLimit ())
         }
+        return 0
     }
 }

@@ -9,9 +9,10 @@ class ErrorLines
         return i
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (ErrorLines.index (text: "abc", i: 1))
         print (ErrorLines.index (text: "abc", i: -1))
+        return 0
     }
 }

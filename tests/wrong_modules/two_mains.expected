@@ -1,1 +1,1 @@
-src/B.lev:3:17: error: there is already a program, 'bank:A.main' [name-taken]
+src/B.lev:3:24: error: there is already a program, 'bank:A.main' [name-taken]

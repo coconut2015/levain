@@ -10,7 +10,7 @@ class Marks
         count += by
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         int64 n = 1
         const int64 fixed = 1
@@ -26,5 +26,6 @@ class Marks
         const Box box = Box (&[1])
         print (wide)
         print (box.items.length)
+        return 0
     }
 }

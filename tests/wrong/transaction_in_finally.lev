@@ -26,9 +26,10 @@ class Main
         return 2
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64 result = Main.run ()
         print (result)
+        return 0
     }
 }

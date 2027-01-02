@@ -51,7 +51,7 @@ class RequiredCalls
         print (names.longest ())
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Names names = Names (names: [String.concat ("a", "b"), "c", "d"])
         names.rename (i: 1, name: names.longest ())
@@ -65,5 +65,6 @@ class RequiredCalls
             RequiredCalls.changeAt (names: &names, i: i)
         }
         print ("never")
+        return 0
     }
 }

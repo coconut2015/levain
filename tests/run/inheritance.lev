@@ -105,7 +105,7 @@ class Main
         widget.width = widget.width % 100 + 1
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Label label = Label (id: 1, width: 2, text: "one")
         Box box = Box (id: 2, width: 3, text: "box:", parts: [], top: null)
@@ -127,5 +127,6 @@ class Main
         print (other.width)
         Main.show (other)
         print (box.parts[0].width)
+        return 0
     }
 }

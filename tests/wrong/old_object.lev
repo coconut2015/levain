@@ -12,10 +12,11 @@ class Base
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Base base = Base (x: 1)
         base.next ()
         print (base.x)
+        return 0
     }
 }

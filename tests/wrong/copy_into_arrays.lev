@@ -51,7 +51,7 @@ class Book
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Book book = Book (page: Page (lines: []), title: "", names: ["a"], entries: [])
         @context
@@ -63,5 +63,6 @@ class Main
             book.addLine (text)
             book.add (text)
         }
+        return 0
     }
 }

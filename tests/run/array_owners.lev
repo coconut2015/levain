@@ -6,7 +6,7 @@ class Box
 
 class ArrayOwners
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         int64[][] rows = [[0], [0]]
         const int64[] fixed = [1]
@@ -45,5 +45,6 @@ class ArrayOwners
             }
         }
         print (names.length, names[0], names[65])
+        return 0
     }
 }

@@ -1,12 +1,13 @@
 /// A time is only for the limit of a test.
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (10s)
         @unproven ("reason", 10s)
         {
             check (true)
         }
+        return 0
     }
 }

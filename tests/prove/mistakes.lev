@@ -23,9 +23,10 @@ class Mistakes
         return value / 2
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Mistakes.half (4))
         print (Mistakes.half (7))
+        return 0
     }
 }

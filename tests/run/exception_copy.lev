@@ -15,7 +15,7 @@ class ExceptionCopy
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         try
         {
@@ -29,5 +29,6 @@ class ExceptionCopy
                 print (problem.getMessage (), other.length)
             }
         }
+        return 0
     }
 }

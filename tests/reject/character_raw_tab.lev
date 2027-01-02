@@ -1,8 +1,9 @@
 // This is not how a character is written.
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print ('	')
+        return 0
     }
 }

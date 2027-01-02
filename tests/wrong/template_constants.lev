@@ -9,10 +9,11 @@ class Box
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64 local = 5
         const Box<int64> box = Box<int64> (1)
         print (box.value, local)
+        return 0
     }
 }

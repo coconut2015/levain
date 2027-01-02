@@ -11,7 +11,7 @@ class ArraySelf
         a.appendAll (a)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         int64[] a = [1, 2]
         for (int64 i = 0; i < 6; ++i)
@@ -31,5 +31,6 @@ class ArraySelf
         small.append (7)
         ArraySelf.twice (&small)
         print (small.maxLength, small.length, small[1])
+        return 0
     }
 }

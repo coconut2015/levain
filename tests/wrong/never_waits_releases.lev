@@ -45,9 +45,10 @@ class Main
         return 3
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.open ()
         print (Main.check (Rule ()))
+        return 0
     }
 }

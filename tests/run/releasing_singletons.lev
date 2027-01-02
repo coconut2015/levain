@@ -135,7 +135,7 @@ class Main
         print (Unused.getInstance ().isReleased ())
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         if (Database.getInstance ().queries > 0)
         {

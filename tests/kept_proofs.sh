@@ -108,10 +108,11 @@ import shop:Price
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Price.half (10))
         print (Cart.total ([]))
+        return 0
     }
 }
 E2
@@ -268,10 +269,11 @@ answers '' "did not answer all questions"
 cat > one.lev <<'E2'
 class One
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64[] a = [1]
         print (a[0])
+        return 0
     }
 }
 E2

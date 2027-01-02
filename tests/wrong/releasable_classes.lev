@@ -128,10 +128,11 @@ class BadException : Exception
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Door door = Door (true)
         const Holder<Door> holder = Holder<Door> (door)
         print (holder.value.isReleased ())
+        return 0
     }
 }

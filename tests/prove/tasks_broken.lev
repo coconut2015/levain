@@ -47,8 +47,9 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.broken (2)
+        return 0
     }
 }

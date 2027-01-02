@@ -4,7 +4,7 @@ import inheritance:Shown
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Button button = Button (text: "press", presses: 0)
         button.press ()
@@ -12,5 +12,6 @@ class Main
         print (label.getSecret ())
         const Shown shown = Shown (secret: 1)
         print (shown.secret)
+        return 0
     }
 }

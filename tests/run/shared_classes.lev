@@ -108,7 +108,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Settings settings = Settings.getInstance ()
         const Statistics statistics = Statistics (title: "t", limits: [1, 2], plain: null, total: SharedContext<Account> (Account (0)), settings: settings)
@@ -125,5 +125,6 @@ class Main
         print (strict.getLimit ())
         const Box<Plain> box = Box<Plain> (Plain (name: "p", limits: [3], first: Account (7)))
         print (box.value.first.balance)
+        return 0
     }
 }

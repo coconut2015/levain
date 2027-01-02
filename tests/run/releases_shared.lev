@@ -72,7 +72,7 @@ class ReleasesShared
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         ReleasesShared.rounds ()
         String city = String.concat ("Pa", "ris")
@@ -93,5 +93,6 @@ class ReleasesShared
             kept = copy (inner[2])
         }
         print (outer[0], kept)
+        return 0
     }
 }

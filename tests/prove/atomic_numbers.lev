@@ -20,11 +20,12 @@ class Main
         return isTaken.compareAndSet (expected: false, value: true)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Atomic<int64> number = Atomic<int64> (0)
         Main.look (number)
         const bool isFirst = Main.take (Atomic<bool> (false))
         print (isFirst)
+        return 0
     }
 }

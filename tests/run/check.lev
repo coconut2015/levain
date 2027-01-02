@@ -8,7 +8,7 @@ class Check
         return x > 3
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         check (Check.isLarge (4))
         for (const int64 x in [5, 4, 3])
@@ -16,5 +16,6 @@ class Check
             check (Check.isLarge (x))
         }
         print ("never")
+        return 0
     }
 }

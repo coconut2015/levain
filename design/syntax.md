@@ -1387,6 +1387,14 @@ An `invariant` for a function, for variables that belong together, can follow wh
 
 **Decided:** `main` has no `requires`, since nobody in the program calls it and could make sure of that.
 
+**Decided: a program starts with `static const int32 main (const String[] arguments)`**, and there is no shorter form.
+
+- So everybody sees what goes in and comes out, and a test can call it with arguments of its own.
+- What it returns is the exit code. There is no function that ends the program, since each `finally` and `release ()` has to run.
+- The system keeps only 8 bits of an exit code. Another number than 0 to 255 is an error, as it would become another one without a word.
+- The arguments do not contain the name of the program, as in Java.
+- A `String` is UTF-8, and the system does not promise that for an argument. Each byte that is not becomes `U+FFFD`, so that the program still starts. `Program` of the library will have the bytes.
+
 **Decided:** `changes only this.balance, other.balance` is a limit on that. It is never needed.
 
 An `ensures` is about a normal return, and `ensures (throws X)` about an exception that leaves the function. A

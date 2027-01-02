@@ -70,7 +70,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.payAll ()
         // this one is never thrown
@@ -102,5 +102,6 @@ class Main
             Main.describeError (error)
             error.printTrace ()
         }
+        return 0
     }
 }

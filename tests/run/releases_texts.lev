@@ -13,7 +13,7 @@ class ReleasesTexts
         return copy (names)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         String a = String.concat ("a", "1")
         String b = String.concat ("b", "2")
@@ -61,5 +61,6 @@ class ReleasesTexts
             const String[] both = copy (copy ([inner, self]))
             print (inner, both[0])
         }
+        return 0
     }
 }

@@ -34,7 +34,7 @@ class Holder
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const MessageQueue<Range> ranges = MessageQueue<Range> (max: 3)
         try
@@ -48,6 +48,7 @@ class Main
         ranges.send (copy (Holder.getInstance ().range))
         ranges.finish ()
         Main.look (ranges)
+        return 0
     }
 
     // a number is never broken

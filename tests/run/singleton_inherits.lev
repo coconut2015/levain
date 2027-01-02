@@ -90,7 +90,7 @@ class Main
         return log.getName ()
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Log.getInstance ().base.change ()
         View view = View (log: &Log.getInstance ())
@@ -99,5 +99,6 @@ class Main
         Base mine = copy (Log.getInstance ().base)
         mine.change ()
         print (Log.getInstance ().base.count (), mine.count ())
+        return 0
     }
 }

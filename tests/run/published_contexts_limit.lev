@@ -19,7 +19,7 @@ class Main
         return text
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Context<Names> names = Context<Names> (Names ([]), limit: 1MB)
         @context (names)
@@ -40,5 +40,6 @@ class Main
             changed.names.append ("one more")
         }
         print ("not reached")
+        return 0
     }
 }

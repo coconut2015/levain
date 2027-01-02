@@ -74,7 +74,7 @@ class Main
         return int64.wrappingAdd (Right.getInstance ().size, Right.getInstance ().names.length)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         tasks
         {
@@ -83,5 +83,6 @@ class Main
             print (left.get (), right.get ())
         }
         print (Names.getInstance ().first)
+        return 0
     }
 }

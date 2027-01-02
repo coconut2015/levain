@@ -37,7 +37,7 @@ class Main
         return one.count
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Task task = Counting ()
         const int64[] values = [1]
@@ -45,5 +45,6 @@ class Main
         task.run ()
         const int64 seen = Main.look (one: Global.getInstance (), &task)
         print (seen, values.length, before, Global.getInstance ().count)
+        return 0
     }
 }

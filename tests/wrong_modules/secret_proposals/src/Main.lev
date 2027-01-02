@@ -1,9 +1,10 @@
 /// Only what can be imported is proposed.
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Limits.LARGEST)
+        return 0
     }
 
     static void kind ()

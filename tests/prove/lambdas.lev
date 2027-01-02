@@ -59,8 +59,9 @@ class Main
         return Main.choose (1, (const int64 value) => values[index] > value)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (0)
+        return 0
     }
 }

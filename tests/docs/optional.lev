@@ -31,10 +31,11 @@ class Optional
     }
     // [find end]
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const User[] users = [User (name: "Ada", age: 36)]
         Optional.greet (Optional.find (users, "Ada"))
         Optional.greet (Optional.find (users, "Eve"))
+        return 0
     }
 }

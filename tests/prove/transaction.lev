@@ -137,10 +137,11 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.known (20)
         Main.later ([1, 2, 3, 4])
         Main.twice ()
+        return 0
     }
 }

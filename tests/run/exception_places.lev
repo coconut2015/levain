@@ -118,7 +118,7 @@ class Runner
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Runner.go (Task (way: 0)), Runner.go (Task (way: 1)), Runner.go (Calm ()))
         Runner.draw (Shape ())
@@ -131,5 +131,6 @@ class Main
         {
             print (exception.getMessage ())
         }
+        return 0
     }
 }

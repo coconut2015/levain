@@ -45,10 +45,11 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.show (Shape (width: 2))
         Main.show (Hole (width: 0))
         Main.show (Hole (width: 2))
+        return 0
     }
 }

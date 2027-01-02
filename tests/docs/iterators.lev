@@ -48,7 +48,7 @@ class Queue
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         // [loop]
         Queue<String> queue = Queue<String> ([])
@@ -67,5 +67,6 @@ class Main
             print (task)
         }
         // [while end]
+        return 0
     }
 }

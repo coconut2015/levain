@@ -58,7 +58,7 @@ class Main
         return total
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64[] values = array (100000, 2)
         print (Main.lengthOf (values))
@@ -68,5 +68,6 @@ class Main
         const int64 measured = Main.measureCopy (view)
         print (measured)
         print (Main.sumInside (values))
+        return 0
     }
 }

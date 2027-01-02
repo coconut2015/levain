@@ -34,7 +34,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Bank bank = Main.hand ()
         synchronized (Account account in bank.shared)
@@ -56,5 +56,6 @@ class Main
                 print (account.balance)
             }
         }
+        return 0
     }
 }

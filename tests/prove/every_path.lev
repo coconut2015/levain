@@ -168,7 +168,7 @@ class EveryPath
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         for (int64 round = 0; round < 2; round++)
         {
@@ -185,5 +185,6 @@ class EveryPath
             check (eve.balance == 5)
             print ("not taken", eve.balance)
         }
+        return 0
     }
 }

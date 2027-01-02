@@ -34,7 +34,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         try
         {
@@ -50,5 +50,6 @@ class Main
             task.stop ()
         }
         print ("stopped")
+        return 0
     }
 }

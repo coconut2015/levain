@@ -28,7 +28,7 @@ class Append
         return found
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         int64[] numbers = [7]
         Append.addSquares (&numbers, count: 1000)
@@ -63,5 +63,6 @@ class Append
             print (Memory.used () > 0)
         }
         print (words[0], words[1], words[2])
+        return 0
     }
 }

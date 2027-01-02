@@ -1,7 +1,7 @@
 /// A round can change the numbers in its row, but not get memory for it.
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         int64[][] table = [[1], [2]]
         @parallel
@@ -14,5 +14,6 @@ class Main
         {
             row.append (1)
         }
+        return 0
     }
 }

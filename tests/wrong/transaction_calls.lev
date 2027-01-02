@@ -42,7 +42,7 @@ class Main
         Counter.getInstance ().add ()
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         transaction (t)
         {
@@ -58,5 +58,6 @@ class Main
         complete
         {
         }
+        return 0
     }
 }

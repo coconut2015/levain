@@ -18,11 +18,12 @@ class Store
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         int64[] values = [1]
         values.sort ((const int64 a, const int64 b) => Store.empty ())
         values.removeIf ((const int64 a) => Store.empty ())
         values.sort ((const int64 a, const int64 b) => a < Store.getInstance ().values[0])
+        return 0
     }
 }

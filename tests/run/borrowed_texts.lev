@@ -177,7 +177,7 @@ class BorrowedTexts
         print (third)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Item item = BorrowedTexts.item ("item")
         BorrowedTexts.rename (&item)
@@ -195,5 +195,6 @@ class BorrowedTexts
             print (some, missing == null)
         }
         BorrowedTexts.changedAfterwards ()
+        return 0
     }
 }

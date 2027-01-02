@@ -8,7 +8,7 @@ class Job
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const String name = String.concat ("a", "b")
         const MessageQueue<String> texts = MessageQueue<String> (max: 1)
@@ -18,5 +18,6 @@ class Main
         const Job job = Job (1, copy (name))
         jobs.send (job)
         jobs.send (copy (job))
+        return 0
     }
 }

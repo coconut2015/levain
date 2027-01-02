@@ -1,7 +1,7 @@
 /// The two types of 16 bits do not mix with each other or with other numbers.
 class SmallFloats
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const float16 a = 65519.99
         const bfloat16 b = 1.0
@@ -17,5 +17,6 @@ class SmallFloats
         print (float16.wrappingAdd (a, b))
         print (float16.multiplyAdd (a, b, 1.0))
         print (large, negative, mixed, wide, other, number)
+        return 0
     }
 }

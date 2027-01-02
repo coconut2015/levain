@@ -24,8 +24,9 @@ class Grid
         cells[1][0] = 2
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (0)
+        return 0
     }
 }

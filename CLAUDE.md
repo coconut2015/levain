@@ -214,6 +214,7 @@ is now. This file has what they do not: the rules for changes, and where the lan
 - An exception inherits from `Exception`, and only its name ends in that. Names that end in `Error` are for errors.
 - A function of an interface is marked with `@overrides` (`checkMarks`), and one of a base class with `override`, which also makes it `virtual`.
 - Lambdas are one expression. Longer ones are named local functions.
+- A program starts with `static const int32 main (const String[] arguments)`. There is no shorter form, also in examples.
 
 ## Tests
 

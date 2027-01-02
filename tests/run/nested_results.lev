@@ -7,7 +7,7 @@ class Main
         return [number, number]
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64[] numbers = [1, 2]
         for (const int64 number in numbers)
@@ -17,5 +17,6 @@ class Main
                 print (each)
             }
         }
+        return 0
     }
 }

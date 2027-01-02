@@ -63,7 +63,7 @@ class Main
         return counter.getCount ()
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Clicks clicks = Clicks (0)
         const int64 count = Main.twice (&clicks)
@@ -71,5 +71,6 @@ class Main
         // Not proved: it can be too large by now.
         clicks.increase ()
         print (clicks.getCount ())
+        return 0
     }
 }

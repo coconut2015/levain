@@ -24,7 +24,7 @@ class Main
         return values != null
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Box[] boxes = [Box ([0, 0]), Box ([0, 0])]
         Main.change (&boxes[0], &boxes[0].first[1])
@@ -32,5 +32,6 @@ class Main
         int64[2] values = [1, 2]
         Main.both (a: &values[0], b: &values[1])
         print (Main.isThere (values), Main.isThere (copy (values)))
+        return 0
     }
 }

@@ -8,7 +8,7 @@ class OddException : Exception
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const OddException exception = OddException ("odd")
         exception.writeTrace ()
@@ -22,5 +22,6 @@ class Main
         {
             print (error.trace)
         }
+        return 0
     }
 }

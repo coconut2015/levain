@@ -75,10 +75,11 @@ class Reader
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Reader.tryToRead (["one", "three"])
         Reader.tryToRead (["one", "-"])
+        return 0
     }
 }
 ```
@@ -145,12 +146,13 @@ class Main
         return adding.isSuccessful ()
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         int64 total = 10
         const bool isAdded = Main.addAll ([1, 2], &total)
         const bool isAddedToo = Main.addAll ([5, -1], &total)
         print (isAdded, isAddedToo, total)
+        return 0
     }
 }
 ```

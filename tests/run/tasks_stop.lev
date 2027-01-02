@@ -534,7 +534,7 @@ class Main
         return 0
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.stopped ()
         Main.inTransactions ()
@@ -549,5 +549,6 @@ class Main
         Main.twice ()
         Main.broken ()
         print (Main.leaving ())
+        return 0
     }
 }

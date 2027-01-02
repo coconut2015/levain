@@ -103,7 +103,7 @@ class Main
     }
     // [move end]
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Context<Shop> shop = Context<Shop> (Shop (title: "Books", customers: []), limit: 1MB)
         Main.setOwner (shop: &shop, name: "Ada")
@@ -118,5 +118,6 @@ class Main
         print (server.getShop ().title, server.getShop ().customers.length, server.updates)
         const bool isUpdated = server.tryUpdate ("Old maps")
         print (isUpdated, server.getShop ().title)
+        return 0
     }
 }

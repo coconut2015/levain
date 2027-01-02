@@ -1,6 +1,6 @@
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         String[] names = ["a", "b"]
         for (const String name in names)
@@ -15,5 +15,6 @@ class Main
             }
             print (name)
         }
+        return 0
     }
 }

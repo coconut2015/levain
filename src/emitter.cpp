@@ -1539,7 +1539,7 @@ namespace levain
             emitMain (const Symbol* function)
             {
                 line ("");
-                line ("int main ()");
+                line ("int main (int count, char* words[])");
                 open ();
                 emitStart (function, "main");
                 close ();
@@ -1612,11 +1612,21 @@ namespace levain
                       (function->expectedError == nullptr
                            ? ""
                            : "<" + getErrorClass (function->expectedError->symbol) + ">") +
-                      " ([] ()");
+                      (function->isMain ? " ([&] ()" : " ([] ()"));
                 open ();
                 line ("try");
                 open ();
-                line (nameOf (function) + " ();");
+                if (function->isMain)
+                {
+                    line ("return lv::exitCode (" + nameOf (function) +
+                          " (lv::argumentsOf (count, words, " + lineOf (function->node) + ")), " +
+                          lineOf (function->node) + ");");
+                }
+                else
+                {
+                    line (nameOf (function) + " ();");
+                    line ("return 0;");
+                }
                 close ();
                 std::vector<const Symbol*> exceptions;
                 for (const Symbol* symbol : m_program.classes)

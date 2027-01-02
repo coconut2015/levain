@@ -1433,7 +1433,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         for (int64 n = 0; n < 4; n++)
         {
@@ -1495,5 +1495,6 @@ class Main
             Main.t11 (n)
             print ("--", 11, n)
         }
+        return 0
     }
 }

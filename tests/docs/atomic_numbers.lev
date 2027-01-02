@@ -26,9 +26,10 @@ class Main
     }
     // [count end]
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64 count = Main.countAll (first: ["a", "b"], second: ["", "c"])
         print (count)
+        return 0
     }
 }

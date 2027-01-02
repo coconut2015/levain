@@ -46,7 +46,7 @@ class Main
         return shape.width
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Square[] squares = []
         squares.append (Square (width: 1, marks: [], depth: 3))
@@ -86,5 +86,6 @@ class Main
         last.width = 34
         print (few[0].marks[0])
         print (few[0].width)
+        return 0
     }
 }

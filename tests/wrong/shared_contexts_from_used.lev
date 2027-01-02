@@ -39,12 +39,13 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Context<Shop> shop = Main.read (title: "a", count: 1)
         const Link<Customer> first = shop.getContent ().customers[0]
         const SharedContext<Shop> shared = SharedContext.from (shop)
         Main.show (shared)
         print (first == first)
+        return 0
     }
 }

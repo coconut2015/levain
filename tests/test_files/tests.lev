@@ -23,12 +23,13 @@ class Counter
 
 class Tests
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         check (1 + 1 == 2)
         print ("the program")
         check (Counter.getInstance ().count == 1)
         print ("never")
+        return 0
     }
 
     /// Nothing of it can ever error.

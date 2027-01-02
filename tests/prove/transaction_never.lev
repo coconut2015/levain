@@ -32,8 +32,9 @@ class Main
         return t.isSuccessful () ? 1 : values[1]
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Main.startsWithOne ([]), Main.startsWithOne ([1]), Main.getFirst ([1]))
+        return 0
     }
 }

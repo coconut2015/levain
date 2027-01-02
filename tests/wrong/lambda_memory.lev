@@ -6,7 +6,7 @@ class Main
         results.append (make (1))
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         String[] results = []
         @context
@@ -15,5 +15,6 @@ class Main
             Main.fill (&results, (const int64 i) => inner)
         }
         print (results[0])
+        return 0
     }
 }

@@ -53,7 +53,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         for (int64 by = 0; by < 4; ++by)
         {
@@ -66,5 +66,6 @@ class Main
                 print (by, error.getMessage ())
             }
         }
+        return 0
     }
 }

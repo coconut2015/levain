@@ -27,9 +27,10 @@ class Main
         print (all.length, rows.length)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Context<Shop> shop = Context<Shop> (Shop ("x"))
         Main.memoryInside (&shop)
+        return 0
     }
 }

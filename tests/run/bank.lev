@@ -22,7 +22,7 @@ class Bank
         to.balance += amount
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Account ada = Account (id: 1, owner: "Ada", balance: 100)
         Account bob = Account (id: 2, owner: "Bob", balance: 5)
@@ -39,5 +39,6 @@ class Bank
         // a copy of an object does not change with the original
         print (ada.balance)
         Bank.transfer (from: &accounts[1], to: &accounts[1], amount: 1)
+        return 0
     }
 }

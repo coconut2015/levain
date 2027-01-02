@@ -26,8 +26,9 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.element ([0, 0], i: 2)
+        return 0
     }
 }

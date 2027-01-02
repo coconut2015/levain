@@ -86,7 +86,7 @@ class Log
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         // [use]
         {
@@ -98,5 +98,6 @@ class Main
         const Copier copier = Copier.open ()
         print (copier.isReleased ())
         Log.getInstance ().add ("done")
+        return 0
     }
 }

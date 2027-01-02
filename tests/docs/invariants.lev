@@ -37,10 +37,11 @@ class Prices
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Prices prices = Prices (names: [], prices: [])
         prices.add ("tin", price: 5)
         print (prices.find ("tin"))
+        return 0
     }
 }

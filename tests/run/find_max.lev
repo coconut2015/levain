@@ -20,9 +20,10 @@ class FindMax
         return best
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64[] values = [3, 41, -7, 12]
         print ("the largest is", FindMax.findMax (values))
+        return 0
     }
 }

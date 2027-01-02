@@ -37,9 +37,10 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const MessageQueue<int64> numbers = MessageQueue<int64> (max: 2)
         Main.run (numbers, 3)
+        return 0
     }
 }

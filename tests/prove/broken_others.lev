@@ -120,7 +120,7 @@ class Main
         return 0
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Range range = Range (low: 1, high: 2, share: 0)
         range.move (to: 3, divisor: 5)
@@ -129,5 +129,6 @@ class Main
         const int64 low = Main.read (Plain (low: 4))
         const int64 thrown = Main.readThrown ()
         print (low, thrown, files.getCount ())
+        return 0
     }
 }

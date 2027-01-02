@@ -82,7 +82,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Context<Shop> shop = Main.read (title: "Books", count: 5)
         print (shop.getContent ().title)
@@ -125,6 +125,7 @@ class Main
         {
             print (found.text)
         }
+        return 0
     }
 
     template <T>

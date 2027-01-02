@@ -1,0 +1,7 @@
+// The system wants an exit code, and has arguments.
+class Main
+{
+    static void main ()
+    {
+    }
+}

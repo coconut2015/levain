@@ -38,10 +38,11 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const PublishedContext<Counter> shared = PublishedContext<Counter> (Counter (1))
         Main.look (shared)
         Main.reset (shared)
+        return 0
     }
 }

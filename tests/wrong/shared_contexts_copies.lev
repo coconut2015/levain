@@ -24,7 +24,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const SharedContext<Account> shared = SharedContext<Account> (Account (owner: "ada", nodes: []))
         Main.setOwner (shared, "alan")
@@ -41,5 +41,6 @@ class Main
             nodes.append (account.nodes[0])
         }
         print (nodes.length, first == null)
+        return 0
     }
 }

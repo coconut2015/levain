@@ -48,9 +48,10 @@ class Search
         return sum
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Search.findLargest ([3, 41, 7]), Search.addSmall ([1, 2, 3]))
+        return 0
     }
 }
 ```

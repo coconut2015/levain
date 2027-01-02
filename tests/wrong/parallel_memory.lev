@@ -65,12 +65,13 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Account[] accounts = [Account (id: 1, balance: 2, name: "a")]
         Main.rename (&accounts, name: "b")
         const MessageQueue<int64> queue = MessageQueue<int64> (max: 3)
         const SharedContext<Bank> shared = SharedContext<Bank> (Bank (0))
         Main.wait (&accounts, queue, shared)
+        return 0
     }
 }

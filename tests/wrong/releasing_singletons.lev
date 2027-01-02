@@ -130,9 +130,10 @@ class Cache
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Cache.getInstance ().count += 1
         print (Own.getInstance ().count)
+        return 0
     }
 }

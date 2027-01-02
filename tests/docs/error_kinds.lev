@@ -37,10 +37,11 @@ class Service
     }
     // [kinds end]
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Service.answer (8))
         print (Service.answer (7))
         print (Service.answer (1000000))
+        return 0
     }
 }

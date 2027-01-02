@@ -12,7 +12,7 @@ class Main
         item.value = 1
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Item item = Item (value: 0)
         const int64 done
@@ -29,5 +29,6 @@ class Main
             done = one
         }
         print (item.value)
+        return 0
     }
 }

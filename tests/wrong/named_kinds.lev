@@ -23,9 +23,10 @@ class Main
     {
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.a (n: IndexError)
         Main.a (2)
+        return 0
     }
 }

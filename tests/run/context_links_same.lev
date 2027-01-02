@@ -27,7 +27,7 @@ class Main
         print (shop.get (first).name.byteLength)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Context<Shop> shop = Context<Shop> (Shop ([]))
         @context (shop)
@@ -39,5 +39,6 @@ class Main
         }
         Main.join (shop: &shop, left: 0, right: 1)
         Main.join (shop: &shop, left: 1, right: 1)
+        return 0
     }
 }

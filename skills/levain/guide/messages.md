@@ -110,6 +110,7 @@ text in the error output and no JSON.
 - **not-public**: Other modules cannot use this, or something public would show it to them. Often there is a getter.
 - **wrong-test**: A test is a `static void` function with `@test` and without parameters.
 - **no-tests**: There is no function with `@test`.
-- **no-main**: A program starts with `static void main ()`, and there is none.
+- **no-main**: A program starts with `static const int32 main (const String[] arguments)`, and there is none.
+- **wrong-main**: This `main` has another form. Each program has the one above, also if it uses no arguments.
 - **wrong-option**: The command names a test or a place that is not there.
 - **compiler-failed**: The C++ compiler failed. That is a mistake in Levain, or of the C++ compiler on this computer.

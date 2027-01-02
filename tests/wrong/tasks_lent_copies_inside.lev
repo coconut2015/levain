@@ -33,7 +33,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Context<Shop> shop = Context<Shop> (Shop ([]))
         Main.add (&shop)
@@ -42,5 +42,6 @@ class Main
             // here the copy is allowed, and only counts
             Main.lend (&shop, copy (shop.getContent ().nodes[0]))
         }
+        return 0
     }
 }

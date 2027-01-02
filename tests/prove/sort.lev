@@ -56,10 +56,11 @@ class Sort
         return null
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         int64[] values = [5, 3, 9, -2]
         Sort.sort (&values)
         print (values[0])
+        return 0
     }
 }

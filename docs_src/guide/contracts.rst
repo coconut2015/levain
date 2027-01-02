@@ -75,7 +75,7 @@ all or nothing:
 
 .. literalinclude:: ../../tests/prove/ensures_thrown.lev
    :start-at: static void transfer
-   :end-before: static void main
+   :end-before: static const int32 main
    :dedent: 4
 
 Each line is right by itself, but if the second call throws, the payer has lost the money. The compiler points at it:

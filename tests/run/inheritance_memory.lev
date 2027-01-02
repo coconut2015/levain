@@ -101,7 +101,7 @@ class Main
         return sum
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Node node = Main.make (3)
         print (node.describe ())
@@ -134,5 +134,6 @@ class Main
         print (seen.describe ())
         print (last.getNumbers ().length)
         print (Main.make (2).renew (1).describe ())
+        return 0
     }
 }

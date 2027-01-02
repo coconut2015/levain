@@ -120,7 +120,7 @@ class Main
         return Lists.count (values, (const int64 value) => value > limit)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64[] values = [3, 8, 5, 12, 7]
         int64 limit = 5
@@ -155,5 +155,6 @@ class Main
         const Limits limits = Limits (least: 6, seen: [1, 6, 200, 50])
         print (limits.countAll (values), limits.countSeen ())
         print (Lists.count (values, (const int64 a) => Lists.count (values, (const int64 b) => b < a) >= 3))
+        return 0
     }
 }

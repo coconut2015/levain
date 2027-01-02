@@ -191,7 +191,7 @@ class ErrorKinds
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         for (int64 way = 0; way < 16; ++way)
         {
@@ -204,5 +204,6 @@ class ErrorKinds
         ErrorKinds.replaced ()
         // nobody catches this one, so it is written
         ErrorKinds.inner (1)
+        return 0
     }
 }

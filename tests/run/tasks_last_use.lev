@@ -105,12 +105,13 @@ class Main
         check (Main.total (values) == 100_000)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.assigned ("a")
         Main.inObject ("a")
         Main.inArray ("a")
         print (Main.returned ("a"))
         print (Main.returnedArray ().length)
+        return 0
     }
 }

@@ -45,7 +45,7 @@ class Main
         return null
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int32 count = 500
         const int64 total = int64 (count)
@@ -68,6 +68,7 @@ class Main
         const String text = String.concat ("caf", "é")
         print (text.byteLength, text.charLength (), text[0] == 'c')
         print (Main.isWarm (Color.GREEN), Color.GREEN.index)
+        return 0
     }
 }
 ```
@@ -106,10 +107,11 @@ class Table
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Table table = Table (rows: 2, columns: 3)
         print (table.columns, table.cells.length, table.cells[0])
+        return 0
     }
 }
 ```
@@ -195,7 +197,7 @@ class Main
         numbers.fill (0)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Stock stock = Stock ([Item (name: "pear", count: 5)])
         stock.take (index: 0, number: 2)
@@ -205,6 +207,7 @@ class Main
         print (numbers[3])
         Main.clearAll (&numbers)
         print (numbers[3], numbers.length)
+        return 0
     }
 }
 ```

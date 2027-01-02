@@ -94,7 +94,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         for (int64 i = 0; i < 2; ++i)
         {
@@ -115,5 +115,6 @@ class Main
                 print (error.getMessage ())
             }
         }
+        return 0
     }
 }

@@ -36,7 +36,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const MessageQueue<int64> numbers = MessageQueue<int64> (max: 2)
         for (int64 i = 0; i < 3; ++i)
@@ -66,5 +66,6 @@ class Main
         {
             print ("not here")
         }
+        return 0
     }
 }

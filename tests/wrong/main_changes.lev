@@ -1,0 +1,9 @@
+// Nobody can see it if the program changes its arguments.
+class Main
+{
+    static const int32 main (String[] arguments)
+    {
+        arguments[0] = "a"
+        return 0
+    }
+}

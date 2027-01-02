@@ -6,7 +6,7 @@ class Row
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         int64[][] table = [[1], [2]]
         const int64[] row = [3]
@@ -23,5 +23,6 @@ class Main
         fixed[0][0] = 2
         fixed[0].append (2)
         print (table.length, rows.length)
+        return 0
     }
 }

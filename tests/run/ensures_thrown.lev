@@ -274,7 +274,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         for (int64 what = 0; what < 10; ++what)
         {
@@ -298,5 +298,6 @@ class Main
                 }
             }
         }
+        return 0
     }
 }

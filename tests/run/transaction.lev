@@ -135,7 +135,7 @@ class Main
         return result
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.load (count: 2, index: 1, failsAtClose: false)
         Main.load (count: 0, index: 1, failsAtClose: false)
@@ -152,5 +152,6 @@ class Main
         {
         }
         print ("done")
+        return 0
     }
 }

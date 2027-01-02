@@ -63,7 +63,10 @@ Every function belongs to a class:
 - Each function of a class has its own name.
 - ``public`` goes in front of what :doc:`other modules <modules>` can use. A missing ``const`` is no
   error there.
-- A program starts with the ``static void main ()`` of one of its classes.
+- A program starts with the ``static const int32 main (const String[] arguments)`` of one of its classes,
+  and this is the only form of it. The arguments come from the command line, without the name of the program. What it
+  returns is the exit code, from 0 to 255: ``0`` if all went well. Another number is an error.
+- An argument is a text, so it is UTF-8. Each byte of it that is not becomes ``U+FFFD``.
 
 .. _constructors:
 

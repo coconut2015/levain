@@ -42,10 +42,11 @@ class Search
         print (wanted, "is at", index)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64[] values = [2, 3, 5, 7, 11]
         Search.show (values, 7)
         Search.show (values, 4)
+        return 0
     }
 }

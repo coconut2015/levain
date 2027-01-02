@@ -23,10 +23,11 @@ class Main
     }
     // [catch end]
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64[] lines = [10, 20]
         Main.answer (lines, 1)
         Main.answer (lines, 7)
+        return 0
     }
 }

@@ -39,10 +39,11 @@ class ReleasesContracts
         return made
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         ReleasesContracts bank = ReleasesContracts (numbers: [1, 2], name: String.concat ("a", "b"))
         bank.reset ()
         print (bank.label (), bank.numbers[1], ReleasesContracts.ones (3).length)
+        return 0
     }
 }

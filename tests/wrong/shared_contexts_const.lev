@@ -16,7 +16,7 @@ class Account
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const SharedContext<Account> shared = SharedContext<Account> (Account (owner: "ada", nodes: []))
         SharedContext<Account> changing = SharedContext<Account> (Account (owner: "ada", nodes: []))
@@ -33,5 +33,6 @@ class Main
             account.owner = ""
             account.nodes.clear ()
         }
+        return 0
     }
 }

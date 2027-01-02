@@ -54,7 +54,7 @@ class Main
     }
     // [pool end]
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const SharedContext<Statistics> statistics = SharedContext<Statistics> (Statistics (done: 0, cost: 0))
         Main.runAll (["one", "two", "three"], statistics)
@@ -62,5 +62,6 @@ class Main
         {
             print (all.done, all.cost)
         }
+        return 0
     }
 }

@@ -51,8 +51,9 @@ class Main
         print (first)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.stopped ()
+        return 0
     }
 }

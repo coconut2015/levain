@@ -92,7 +92,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Queue<Account> accounts = Queue<Account> ([Account (id: 1, name: "ann", balance: 1)])
         @context
@@ -100,5 +100,6 @@ class Main
             Main.rename (&accounts)
         }
         print (accounts.items[0].name)
+        return 0
     }
 }

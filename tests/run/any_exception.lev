@@ -27,12 +27,13 @@ class Hole : Shape
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Shape[] shapes = [Shape (width: 1), Hole (width: 2)]
         for (const Shape shape in shapes)
         {
             shape.draw ()
         }
+        return 0
     }
 }

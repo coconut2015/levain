@@ -154,6 +154,10 @@ set_tests_properties (module/git PROPERTIES TIMEOUT 200)
 add_test (NAME test/trace COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/trace.sh" $<TARGET_FILE:levain>)
 set_tests_properties (test/trace PROPERTIES TIMEOUT 200)
 
+# what a program gets from the command line, and its exit code
+add_test (NAME test/arguments COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/arguments.sh" $<TARGET_FILE:levain>)
+set_tests_properties (test/arguments PROPERTIES TIMEOUT 200)
+
 # what is proved again after a change
 add_test (NAME module/kept_proofs COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/kept_proofs.sh" $<TARGET_FILE:levain>)
 set_tests_properties (module/kept_proofs PROPERTIES TIMEOUT 200)

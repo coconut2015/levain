@@ -172,7 +172,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Can can = Can (color: Color.RED, level: 3, uses: [0])
         try
@@ -184,6 +184,7 @@ class Main
             Main.warn (exception.color)
         }
         print (Main.nameOf (can.color))
+        return 0
     }
 }
 E2
@@ -547,9 +548,10 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Kind.fromNumber (1) == null)
+        return 0
     }
 }
 E2
@@ -645,9 +647,10 @@ class Main
         shape.draw ()
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.show (Square (width: 1))
+        return 0
     }
 }
 E2
@@ -738,10 +741,11 @@ import lists:Box
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Box<int64> (value: 1).isIt (2))
         print (Box<String> (value: "a").isIt ("b"))
+        return 0
     }
 }
 E2

@@ -4,7 +4,7 @@ import system:MessageQueue
 // a field is the first place with this type, and what it hands over is declared after it
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Hub hub = Hub (MessageQueue<Context<Shop>> (max: 2))
         const Context<Shop> shop = Context<Shop> (Shop ("corner"))
@@ -14,6 +14,7 @@ class Main
             print (found.getContent ().name)
             hub.shops.finish ()
         }
+        return 0
     }
 }
 

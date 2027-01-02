@@ -87,8 +87,9 @@ class OnlyInterface : Base
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Nothing ().getCount ())
+        return 0
     }
 }

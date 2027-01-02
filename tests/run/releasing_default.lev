@@ -174,7 +174,7 @@ class Main
         Main.visit (&bank)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.house (10, false)
         Main.house (10, true)
@@ -190,5 +190,6 @@ class Main
         {
             print ("caught", error.getMessage ())
         }
+        return 0
     }
 }

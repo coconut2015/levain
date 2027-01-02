@@ -16,7 +16,7 @@ class Main
         return by
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         try
         {
@@ -26,5 +26,6 @@ class Main
         catch (const FirstException)
         {
         }
+        return 0
     }
 }

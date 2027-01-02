@@ -42,9 +42,10 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Context<Shop> shop = Context<Shop> (Shop ([]))
         Main.work (&shop, i: 0, j: 0)
+        return 0
     }
 }

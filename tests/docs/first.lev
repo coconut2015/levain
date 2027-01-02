@@ -22,8 +22,9 @@ class First
     }
     // [largest end]
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print ("the largest is", First.largest ([3, 41, 7]))
+        return 0
     }
 }

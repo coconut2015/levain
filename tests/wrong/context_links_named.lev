@@ -50,7 +50,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Context<List> list = Context<List> (List ([]))
         @context (list)
@@ -62,5 +62,6 @@ class Main
             Main.inTask (&list, one)
         }
         Main.freed (&list)
+        return 0
     }
 }
