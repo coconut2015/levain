@@ -1,0 +1,61 @@
+// Nothing inherits from a class without 'virtual' functions. So its object is complete when all of
+// its fields have a value, also if it has an interface.
+interface Named
+{
+    const String getName () const
+        never throws
+}
+
+class City : Named
+{
+    const String name
+    int64[] visits
+
+    static const String describe (const Named named)
+        never throws
+    {
+        return named.getName ()
+    }
+
+    static void visit (City city)
+        never throws
+    {
+        city.visits.append (1)
+    }
+
+    City (const String name)
+        ensures City.describe (this) == name
+        ensures this.getName () == name
+    {
+        this.name = name
+        this.visits = []
+        print (City.describe (this), this.getName ())
+        City.visit (&this)
+        this.add (2)
+        const City other = copy (this)
+        this.add (3)
+        print (other.visits.length, this.visits.length)
+    }
+
+    void add (const int64 x)
+    {
+        this.visits.append (x)
+    }
+
+    @overrides
+    const String getName () const
+        never throws
+    {
+        return this.name
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        const City city = City (String.concat ("Ro", "me"))
+        const Named named = City ("Oslo")
+        print (city.getName (), named.getName (), city.visits.length)
+    }
+}
