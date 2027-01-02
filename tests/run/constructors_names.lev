@@ -1,4 +1,5 @@
-// A field named 'base' is next to the part of the base class, and a local 'result' is no object.
+// A field named 'base' is next to the part of the base class, a local 'result' is no object, and a
+// contract can use all of an object that is complete.
 class Shape
 {
     const int64 x
@@ -33,11 +34,38 @@ class Square : Shape
     }
 }
 
+/// It is as large as another shape, which is complete already.
+class Same : Shape
+{
+    const int64 size
+
+    static const bool isSmall (const Shape shape)
+        never throws
+    {
+        return shape.getArea () < 100
+    }
+
+    virtual const int64 getSize () const
+        never throws
+    {
+        return this.size
+    }
+
+    Same (const Shape other, const int64 size) : Shape (1)
+        requires size == other.getArea ()
+        ensures this.size == other.getArea () and (size >= 100 or Same.isSmall (other))
+    {
+        this.size = size
+    }
+}
+
 class Main
 {
     static void main ()
     {
         const Square square = Square (5)
         print (square.x, square.base, square.part, square.getArea ())
+        const Same same = Same (other: square, size: square.getArea ())
+        print (same.getSize ())
     }
 }

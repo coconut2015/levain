@@ -12497,9 +12497,8 @@ namespace levain
                 const Node* contracts = constructor->node->firstChild->next->next->next;
                 for (const Node* node = contracts->firstChild; node != nullptr; node = node->next)
                 {
-                    std::set<const Symbol*> seen;
                     const Symbol* found = node->kind == NodeKind::Ensures
-                                              ? findVirtual (node, constructor->owner, seen)
+                                              ? findVirtualOfResult (node, constructor->owner)
                                               : nullptr;
                     if (found != nullptr)
                     {
@@ -12557,6 +12556,47 @@ namespace levain
                 return std::any_of (owner->members.begin (), owner->members.end (),
                                     [] (const auto& entry) { return entry.second->isVirtual; }) ||
                        (owner->base != nullptr && hasVirtual (owner->base));
+            }
+
+            /** Whether something uses the whole result, and not only its fields. */
+            static bool
+            usesResult (const Node* node)
+            {
+                if (node->kind == NodeKind::Name)
+                {
+                    return node->lexeme.text == "result";
+                }
+                if (node->kind == NodeKind::Member && node->firstChild->kind == NodeKind::Name)
+                {
+                    return false;
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    if (usesResult (child))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            /** The same as findVirtual for a contract, where other objects are complete. */
+            static const Symbol*
+            findVirtualOfResult (const Node* node, const Symbol* owner)
+            {
+                if (getCalled (node) != nullptr && usesResult (node))
+                {
+                    std::set<const Symbol*> seen;
+                    return findVirtual (node, owner, seen);
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    if (const Symbol* found = findVirtualOfResult (child, owner))
+                    {
+                        return found;
+                    }
+                }
+                return nullptr;
             }
 
             /** What runs for an object of exactly this class if a function is called. */
@@ -12634,6 +12674,10 @@ namespace levain
             {
                 Node* name = node->firstChild->next;
                 const bool isCalled = name != nullptr && name->kind == NodeKind::Name;
+                if (isCalled && find (name->lexeme.text)->type == nullptr)
+                {
+                    throw Mistake (); // reported at the call of the base class
+                }
                 if (isCalled && (symbol->base == nullptr ||
                                  find (name->lexeme.text)->type != symbol->base->type))
                 {
@@ -12649,7 +12693,12 @@ namespace levain
                 }
                 if (!isCalled)
                 {
-                    if (!symbol->base->fields.empty () || getConstructor (symbol->base) != nullptr)
+                    bool isNeeded = !symbol->base->fields.empty ();
+                    for (const Symbol* base = symbol->base; base != nullptr; base = base->base)
+                    {
+                        isNeeded = isNeeded || getConstructor (base) != nullptr;
+                    }
+                    if (isNeeded)
                     {
                         fail (m_function->node, "wrong-constructor",
                               "the constructor has to make the part of '" + symbol->base->name +
