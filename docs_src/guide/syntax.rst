@@ -82,7 +82,7 @@ A class can have one constructor. It has the name of the class, and no type in f
    :dedent: 8
 
 - **Each field gets its value once**, in a statement of its own outside of any other block. Use ``a ? b : c`` or a variable if it depends on
-  something. The field can be read after that.
+  something. The field can be read after that, but nothing of it can change before all fields have a value.
 - **The object is there when all fields have a value.** From then on, ``this`` can be used as in any other function, and fields without ``const`` can
   change. So nobody ever sees an object that is not finished.
 - It can have contracts and throw exceptions. ``ensures`` can use ``this``, and ``requires`` cannot, since there is no object yet.
@@ -98,7 +98,8 @@ A class with a base class makes that part first, with its constructor or with al
    :end-before: // [base end]
 
 - If the base class has a constructor, each class that inherits from it needs one too.
-- In the constructor of a class that others can inherit from, or that has an interface, ``this`` is only there for its fields. A class that inherits from it
+- In the constructor of a class that others can inherit from, or that has an interface, ``this`` is only there for its fields, and
+  ``ensures`` cannot call what is ``virtual``. A class that inherits from it
   has not set its own fields yet, so none of its functions could work.
 
 What can change

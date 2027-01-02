@@ -118,7 +118,8 @@ class Main
 3 6 1
 ```
 
-- Each field gets its value once, in a statement outside of any other block. After the last one, `this` is the whole object.
+- Each field gets its value once, in a statement outside of any other block. After the last one, `this` is the whole object, and only then it can change.
+  So an array that a loop fills comes last.
 - There is no `return`, and no second constructor. Other ways to make an object are `static` functions with a name.
 - A class with a base class calls its constructor: `Square (const int64 side) : Shape (name: "square")`. Then `this` is only for fields if others can
   inherit from the class, or if it has an interface.

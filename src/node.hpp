@@ -130,6 +130,8 @@ namespace levain
         bool isWhole = false;
         /** Of a call: whether it makes the part of an object that its base class has. */
         bool isBase = false;
+        // a variable of a constructor for a field, or for the part of the base class
+        bool isPartOfNew = false;
         /** Whether nothing uses this name or field any more, so that an object can take it over. */
         bool isMovedOut = false;
         bool isPublic = false;

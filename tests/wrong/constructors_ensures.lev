@@ -1,0 +1,59 @@
+// What others can replace does not work yet, so no contract can call it, also not through others.
+
+interface Named
+{
+    const int64 getNumber () const
+        never throws
+}
+
+class Shape : Named
+{
+    const int64 x
+
+    virtual const int64 getArea () const = 0
+        never throws
+
+    @overrides
+    virtual const int64 getNumber () const = 0
+        never throws
+
+    const int64 getDouble () const
+        never throws
+    {
+        return this.getHalf () / 2
+    }
+
+    const int64 getHalf () const
+        never throws
+    {
+        return this.getArea () / 2
+    }
+
+    const int64 getX () const
+        never throws
+    {
+        return this.x
+    }
+
+    static const int64 getNumberOf (const Named named)
+        never throws
+    {
+        return named.getNumber ()
+    }
+
+    Shape (const int64 x)
+        ensures this.getArea () > 0
+        ensures this.getDouble () > 0
+        ensures Shape.getNumberOf (this) > 0
+        ensures this.getX () == x
+    {
+        this.x = x
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+    }
+}

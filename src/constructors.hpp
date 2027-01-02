@@ -20,7 +20,7 @@
 namespace levain
 {
     /** The variable for the part of an object that its base class has made. No program has it. */
-    constexpr const char* BASE_NAME = "base_";
+    constexpr const char* BASE_NAME = "base_part";
 
     /**
      * Turns each constructor into a static function that returns the object, or throws a SyntaxError.

@@ -200,6 +200,13 @@ namespace levain
                 }
                 if (m_program.diagnostics.empty ())
                 {
+                    for (const Symbol* function : m_program.functions)
+                    {
+                        requireNoVirtual (function);
+                    }
+                }
+                if (m_program.diagnostics.empty ())
+                {
                     findPlaces ();
                 }
                 // whether something changes is only clear if everything else is right
@@ -5238,7 +5245,14 @@ namespace levain
             static bool
             isOfConstructor (const Symbol* local)
             {
-                return local->name == "this" || local->name.back () == '_';
+                return local->name == "this" || isPartOfNew (local);
+            }
+
+            /** Whether it stands for a field, or for the part of the base class, before that. */
+            static bool
+            isPartOfNew (const Symbol* local)
+            {
+                return local->node != nullptr && local->node->isPartOfNew;
             }
 
             void
@@ -11404,6 +11418,11 @@ namespace levain
                     fail (place, "wrong-lambda",
                           "a lambda can use '" + node->symbol->name + "', but not change it");
                 }
+                if (isPartOfNew (node->symbol))
+                {
+                    fail (place, "wrong-constructor",
+                          "nothing of the object can change before all of its fields have a value");
+                }
                 if (!node->symbol->isMutable)
                 {
                     fail (place, "cannot-change",
@@ -12459,6 +12478,74 @@ namespace levain
                 }
             }
 
+            /**
+             * The same for what a constructor ensures, which can use all other functions of the
+             * object. So it is only checked when everybody knows what these call.
+             */
+            void
+            requireNoVirtual (const Symbol* constructor)
+            {
+                if (!constructor->node->isConstructor || !hasVirtual (constructor->owner))
+                {
+                    return;
+                }
+                const Node* contracts = constructor->node->firstChild->next->next->next;
+                for (const Node* node = contracts->firstChild; node != nullptr; node = node->next)
+                {
+                    std::set<const Symbol*> seen;
+                    const Symbol* found = node->kind == NodeKind::Ensures
+                                              ? findVirtual (node, constructor->owner, seen)
+                                              : nullptr;
+                    if (found != nullptr)
+                    {
+                        report (
+                            node, "wrong-constructor",
+                            "this calls '" + found->name +
+                                "', which others can replace, and a class that inherits from '" +
+                                constructor->owner->name + "' has not set its own fields yet");
+                    }
+                }
+            }
+
+            static bool
+            hasVirtual (const Symbol* owner)
+            {
+                return std::any_of (owner->members.begin (), owner->members.end (),
+                                    [] (const auto& entry) { return entry.second->isVirtual; }) ||
+                       (owner->base != nullptr && hasVirtual (owner->base));
+            }
+
+            /** A function that objects of a class can replace, and that is called from here. */
+            static const Symbol*
+            findVirtual (const Node* node, const Symbol* owner, std::set<const Symbol*>& seen)
+            {
+                const Symbol* called = getCalled (node);
+                if (called != nullptr && called->kind == SymbolKind::Function)
+                {
+                    if (called->owner != nullptr &&
+                        (called->isVirtual || called->owner->isInterface) &&
+                        isA (owner, called->owner))
+                    {
+                        return called;
+                    }
+                    if (called->node != nullptr && seen.insert (called).second)
+                    {
+                        if (const Symbol* found = findVirtual (called->node, owner, seen))
+                        {
+                            return found;
+                        }
+                    }
+                }
+                for (const Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    if (const Symbol* found = findVirtual (child, owner, seen))
+                    {
+                        return found;
+                    }
+                }
+                return nullptr;
+            }
+
             /** The constructor of a base class has to run for each object. */
             void
             requireNoConstructor (const Node* node, const Symbol* symbol)
@@ -12480,6 +12567,19 @@ namespace levain
             {
                 Node* name = node->firstChild->next;
                 const bool isCalled = name != nullptr && name->kind == NodeKind::Name;
+                if (isCalled && (symbol->base == nullptr ||
+                                 find (name->lexeme.text)->type != symbol->base->type))
+                {
+                    fail (m_function->node, "wrong-constructor",
+                          symbol->base == nullptr
+                              ? "'" + symbol->name + "' has no base class, so leave out the ': ...'"
+                              : "the constructor has to make the part of '" + symbol->base->name +
+                                    "', and not of another class");
+                }
+                if (symbol->base == nullptr)
+                {
+                    return;
+                }
                 if (!isCalled)
                 {
                     if (!symbol->base->fields.empty () || getConstructor (symbol->base) != nullptr)
@@ -12595,7 +12695,7 @@ namespace levain
                 {
                     requireNoConstructor (callee, found);
                 }
-                if (node->isWhole && found->base != nullptr)
+                if (node->isWhole)
                 {
                     takeFromBase (node, found);
                 }

@@ -563,7 +563,7 @@ So the base class sets its own fields, also those that are private in another mo
 - A static function such as `File.open` can make objects too, where a name says more.
 - **A field gets its value in a statement of its own, outside of any `if` or loop.** So everybody sees from where the object is
   there. What depends on something is a variable first.
-- After that, `this` is an ordinary object, and fields without `const` can change.
+- After that, `this` is an ordinary object, and fields without `const` can change. Before that, they can only be read.
 - A constructor has no `return`.
 - If a base class has a constructor, each class that inherits from it has one.
 - Not built: constructors of exceptions, of singletons and of classes that have a field with `&`.
