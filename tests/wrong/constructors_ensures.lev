@@ -70,7 +70,30 @@ class Shape : Named
         return first.getArea ()
     }
 
+    static const int64 getLastArea (const Shape shape)
+        never throws
+    {
+        Shape[] shapes = []
+        shapes.append (copy (shape))
+        int64 area = 0
+        for (const Shape other in shapes)
+        {
+            area += other.getArea ()
+        }
+        return area
+    }
+
+    static const bool isLarge (const Shape shape, const Shape other)
+        never throws
+    {
+        Shape[] shapes = [copy (other)]
+        shapes[0] = copy (shape)
+        return shapes[0].getArea () > 0
+    }
+
     Shape (const int64 x, const Shape? other)
+        ensures Shape.getLastArea (this) > 0
+        ensures other == null or Shape.isLarge (shape: this, other: other)
         ensures other == null or other.accepts (this)
         ensures Shape.getAreaOf (this) > 0
         ensures Shape.isFirst (first: this, second: this)
