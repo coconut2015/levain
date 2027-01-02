@@ -44,7 +44,7 @@ namespace levain
                          node = node->next)
                     {
                         checkDeclaration (node);
-                        checkAsked (node);
+                        checkAsked (node, node);
                     }
                 }
                 for (const Symbol* symbol : m_program.classes)
@@ -103,7 +103,7 @@ namespace levain
             /** Checks that others know the interfaces that a public class and its functions ask
              * for. */
             void
-            checkAsked (const Node* node)
+            checkAsked (const Node* node, const Node* owner)
             {
                 if (!node->isPublic ||
                     (node->kind != NodeKind::Class && node->kind != NodeKind::Function))
@@ -119,31 +119,70 @@ namespace levain
                     {
                         if (parameter->declaredType != nullptr)
                         {
-                            requireKnown (parameter->declaredType);
+                            requireKnown (parameter->declaredType, owner);
                         }
                     }
                 }
                 for (const Node* member = node->firstChild->next;
                      node->kind == NodeKind::Class && member != nullptr; member = member->next)
                 {
-                    checkAsked (member);
+                    checkAsked (member, node);
                 }
             }
 
-            /** Checks the interface that a template asks for, and the types in it. */
+            /**
+             * Checks the interface that a template asks for, and the types and constants in it.
+             *
+             * @param   owner
+             *          the class that the template is or is in, whose constants need no class
+             */
             void
-            requireKnown (const Node* type)
+            requireKnown (const Node* type, const Node* owner)
             {
-                if (type->symbol != nullptr && !type->symbol->node->isPublic)
+                const Symbol* symbol = type->symbol;
+                if (type->kind == NodeKind::TypeName && symbol != nullptr &&
+                    !symbol->node->isPublic)
                 {
-                    report (type, "not-public",
-                            "'" + type->symbol->name +
-                                "' is not public, so others cannot know what this asks for");
+                    reportUnknown (type, symbol->name);
+                }
+                if (type->kind == NodeKind::Name)
+                {
+                    requireKnownConstant (type, owner, owner->symbol->name);
+                }
+                if (type->kind == NodeKind::Member && type->firstChild->symbol != nullptr)
+                {
+                    for (symbol = type->firstChild->symbol; symbol != nullptr;
+                         symbol = symbol->base)
+                    {
+                        requireKnownConstant (type, symbol->node, symbol->name);
+                    }
                 }
                 for (const Node* child = type->firstChild; child != nullptr; child = child->next)
                 {
-                    requireKnown (child);
+                    requireKnown (child, owner);
                 }
+            }
+
+            /** Checks a constant, if this is the class that has it. */
+            void
+            requireKnownConstant (const Node* use, const Node* owner, const std::string& name)
+            {
+                for (const Node* member = owner->firstChild->next; member != nullptr;
+                     member = member->next)
+                {
+                    if (member->kind == NodeKind::Const && !member->isPublic &&
+                        member->lexeme.text == use->lexeme.text)
+                    {
+                        reportUnknown (use, name + "." + std::string (use->lexeme.text));
+                    }
+                }
+            }
+
+            void
+            reportUnknown (const Node* node, const std::string& name)
+            {
+                report (node, "not-public",
+                        "'" + name + "' is not public, so others cannot know what this asks for");
             }
 
             /**

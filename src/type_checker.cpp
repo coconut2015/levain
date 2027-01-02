@@ -1269,6 +1269,7 @@ namespace levain
                 symbol->isInterface = source->isInterface;
                 node->symbol = symbol;
                 std::size_t mistakes = m_program.diagnostics.size ();
+                bool isKnown = true;
                 attempt ([&] { checkAnnotations (node, node->firstChild); });
                 if (symbol->kind == SymbolKind::Class)
                 {
@@ -1283,6 +1284,7 @@ namespace levain
                 }
                 else
                 {
+                    isKnown = false; // it can need something that is wrong, which is reported
                     stepOut (
                         [&]
                         {
@@ -1294,10 +1296,11 @@ namespace levain
                                     addFunctions (symbol, use);
                                     resolveSignature (symbol);
                                     linkCaptures (symbol);
+                                    isKnown = true;
                                 });
                         });
                 }
-                if (m_program.diagnostics.size () != mistakes)
+                if (m_program.diagnostics.size () != mistakes || !isKnown)
                 {
                     m_broken.insert (symbol);
                     throw Mistake ();

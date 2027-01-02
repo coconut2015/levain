@@ -1,0 +1,8 @@
+import asking:Color
+
+template <const Color COLOR>
+public interface Colored
+{
+    const int64 getShade () const
+        never throws
+}

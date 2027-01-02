@@ -1,0 +1,19 @@
+import asking:Color
+import asking:Colored
+import asking:Limits
+import asking:Sized
+
+/// Others know a constant only if it is public. The value of an enum is as public as the enum.
+template <A : Sized<Limits.LARGE>, B : Sized<Limits.SMALL>, C : Sized<COUNT>, D : Sized<OWN>, E : Colored<Color.RED>>
+public class Block
+{
+    public static const int64 COUNT = 2
+    static const int64 OWN = 3
+
+    template <const int64 SIZE, T : Sized<SIZE>, U : Sized<OWN>>
+    public static const int64 add (const int64[SIZE] values, const T first, const U second)
+        never throws
+    {
+        return first.getSize ()
+    }
+}

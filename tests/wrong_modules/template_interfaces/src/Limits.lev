@@ -1,0 +1,5 @@
+public class Limits
+{
+    public static const int64 LARGE = 8
+    static const int64 SMALL = 4
+}

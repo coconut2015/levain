@@ -1,0 +1,46 @@
+// Another constant makes another interface.
+template <const int64 SIZE>
+interface Sized
+{
+    const int64 getSize () const
+        never throws
+}
+
+@implements (Sized<2>)
+class Pair
+{
+    const int64 number
+
+    @overrides
+    const int64 getSize () const
+    {
+        return 2
+    }
+}
+
+template <T : Sized<COUNT>>
+class Shelf
+{
+    static const int64 COUNT = 3
+
+    const T item
+}
+
+class Main
+{
+    template <const int64 SIZE, T : Sized<SIZE>>
+    static const int64 getFree (const int64[SIZE] values, const T item)
+        never throws
+    {
+        return values.length - item.getSize ()
+    }
+
+    static const int32 main (const String[] arguments)
+    {
+        const Shelf<Pair> shelf = Shelf<Pair> (Pair (1))
+        print (shelf.item.number)
+        const int64[3] values = [1, 2, 3]
+        print (Main.getFree (values, Pair (1)))
+        return 0
+    }
+}
