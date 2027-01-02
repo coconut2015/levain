@@ -1,0 +1,65 @@
+import system:Comparable
+
+/// The interface of an integer is there without naming it, so this can use the same template.
+@implements (Comparable<Account>)
+class Account
+{
+    const int64 number
+
+    @overrides
+    const int64 compareTo (const Account other) const
+    {
+        return this.number.compareTo (other.number)
+    }
+}
+
+class Main
+{
+    template <T : Comparable<T>>
+    static const int64 findSmallest (const T[] values)
+        requires values.length > 0
+        ensures result >= 0 and result < values.length
+    {
+        int64 best = 0
+        for (int64 i = 1; i < values.length; ++i)
+            invariant best >= 0 and best < values.length
+        {
+            if (values[i].compareTo (values[best]) < 0)
+            {
+                best = i
+            }
+        }
+        return best
+    }
+
+    static void showTexts (const String first, const String second)
+        never throws
+    {
+        print (first.compareTo (second), second.compareTo (first), first.compareTo (first))
+    }
+
+    static const int32 main (const String[] arguments)
+    {
+        print (Main.findSmallest ([3, 1, 2]), Main.findSmallest (["b", "ab", "a"]), Main.findSmallest (['c', 'b']))
+        print (Main.findSmallest ([Account (7), Account (5)]))
+        // the lowest and the highest number, whose difference does not fit
+        const int8 lowest = -128
+        print (lowest.compareTo (127), lowest.compareTo (-128), lowest.compareTo (other: -1))
+        const uint64 highest = 18_446_744_073_709_551_615
+        print (highest.compareTo (0), highest.compareTo (highest))
+        const char letter = 'é'
+        print (letter.compareTo ('z'), letter.compareTo ('中'), letter.compareTo ('é'))
+        Main.showTexts (first: "", second: "a")
+        Main.showTexts (first: "a", second: "ab")
+        Main.showTexts (first: "Z", second: "a")
+        Main.showTexts (first: "z", second: "é")
+        Main.showTexts (first: "ab", second: "ac")
+        String[] names = ["Zoe", "ann", "Bob", "", "Anna"]
+        names.sort ((const String a, const String b) => a.compareTo (b) < 0)
+        for (const String name in names)
+        {
+            print (name)
+        }
+        return 0
+    }
+}

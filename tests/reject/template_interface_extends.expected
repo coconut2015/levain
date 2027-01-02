@@ -1,0 +1,1 @@
+template_interface_extends.lev:2:13: error: unexpected 'extends', expecting ',', ':' or '>' [wrong-syntax]

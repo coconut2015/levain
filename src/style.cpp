@@ -313,8 +313,9 @@ namespace levain
                 bool isChoiceEnd = word == ":" && m_questions.back () > 0;
                 // what a constructor gives to its base class
                 bool isBaseCall = word == ":" && m_last == ")" && m_blocks == 1 && m_brackets == 0;
-                bool isChoice =
-                    isQuestion || isChoiceEnd || isBaseCall || (word == ":" && m_inHeader);
+                bool isChoice = isQuestion || isChoiceEnd || isBaseCall ||
+                                (word == ":" &&
+                                 (m_inHeader || m_angles > 0)); // also template <K : Hashable<K>>
                 bool isUnary = (word == "&" && !isReference && !endsValue (m_last)) ||
                                word == "@" || word == "~" ||
                                (word == "-" && !endsValue (m_last)) ||

@@ -1,0 +1,7 @@
+template_interfaces.lev:65:15: error: 'Entry' needs a 'K' that is 'system:Comparable<Mixed>', and Mixed is not [missing-interface]
+template_interfaces.lev:71:15: error: 'Entry' needs a 'K' that is 'system:Comparable<float64>', and float64 is not, since NaN has no place in an order [missing-interface]
+template_interfaces.lev:77:15: error: 'Holder<bool>' does not work: 'Entry' needs a 'K' that is 'system:Comparable<bool>', and bool is not (template_interfaces.lev:44:11) [missing-interface]
+template_interfaces.lev:83:21: error: 'Main.isSorted' needs a 'T' that is 'system:Comparable<float32>', and float32 is not, since NaN has no place in an order [missing-interface]
+template_interfaces.lev:84:21: error: 'Main.isSorted' needs a 'T' that is 'system:Comparable<Plain>', and Plain is not [missing-interface]
+template_interfaces.lev:85:21: error: 'Main.isSorted' needs a 'T' that is 'system:Comparable<Color>', and Color is not [missing-interface]
+template_interfaces.lev:86:21: error: 'Main.isSorted' needs a 'T' that is 'system:Comparable<String[]>', and String[] is not [missing-interface]

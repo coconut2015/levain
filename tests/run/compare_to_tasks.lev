@@ -1,0 +1,75 @@
+// 'compareTo' in contracts, tasks and rounds of a loop, and a class that only has the interface through another one.
+import system:Comparable
+import system:Task
+
+/// Asks for what its own user only has through it.
+template <T : Comparable<T>>
+interface Ranked : Comparable<T>
+{
+    const int64 getRank () const
+        never throws
+}
+
+@implements (Ranked<Player>)
+class Player
+{
+    const int64 rank
+    const Box<Player>[] others
+
+    @overrides
+    const int64 getRank () const
+    {
+        return this.rank
+    }
+
+    @overrides
+    const int64 compareTo (const Player other) const
+    {
+        return this.rank.compareTo (other.rank)
+    }
+}
+
+template <T : Comparable<T>>
+class Box
+{
+    const int64 number
+}
+
+class Main
+{
+    static const bool isBefore (const String a, const String b)
+        ensures result == (a.compareTo (b) < 0)
+        never throws
+    {
+        return a.compareTo (b) < 0
+    }
+
+    static const int64 order (const String a, const String b)
+        never throws
+        never allocates
+    {
+        return a.compareTo (b)
+    }
+
+    static const int32 main (const String[] arguments)
+    {
+        const Player first = Player (rank: 1, others: [Box<Player> (4)])
+        const Player second = Player (rank: 2, others: [])
+        print (first.compareTo (second), first.others.length)
+        print (Main.isBefore (a: "a", b: "b"))
+        tasks
+        {
+            const Task<int64> task = start Main.order (a: "x", b: "y")
+            const int64 result = task.get ()
+            print (result)
+        }
+        int64[] numbers = [3, 1, 2]
+        @parallel
+        for (int64& number in numbers)
+        {
+            number = number.compareTo (2)
+        }
+        print (numbers[0], numbers[1], numbers[2])
+        return 0
+    }
+}

@@ -1,0 +1,3 @@
+src/Table.lev:6:15: error: 'asking:Hidden' is not public, so others cannot know what this asks for [not-public]
+src/Table.lev:12:19: error: 'asking:Hidden' is not public, so others cannot know what this asks for [not-public]
+src/Table.lev:19:30: error: 'asking:Secret' is not public, so others cannot know what this asks for [not-public]

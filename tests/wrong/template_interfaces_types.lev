@@ -1,0 +1,26 @@
+// The type of a field has to fit too, although nobody makes an object.
+import system:Comparable
+
+class Plain
+{
+    const int64 number
+}
+
+template <T : Comparable<T>>
+class Box
+{
+    const T value
+}
+
+class Shelf
+{
+    const Box<Plain> box
+}
+
+class Main
+{
+    static const int32 main (const String[] arguments)
+    {
+        return 0
+    }
+}

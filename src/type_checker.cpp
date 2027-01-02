@@ -746,6 +746,7 @@ namespace levain
                         resolveInterfaces (symbol);
                         break;
                     case MEMBERS:
+                        attempt ([&] { requireLimits (symbol); }); // all interfaces are known now
                         resolveMembers (symbol);
                         break;
                     case ORDER:
@@ -928,6 +929,13 @@ namespace levain
                         getConstantType (node);
                     }
                 }
+                for (const Node* node = first; node != nullptr; node = node->next)
+                {
+                    if (node->declaredType != nullptr)
+                    {
+                        checkAsked (node, names);
+                    }
+                }
                 for (const Node* node = declaration->firstChild->next;
                      declaration->kind == NodeKind::Class && node != nullptr; node = node->next)
                 {
@@ -961,6 +969,92 @@ namespace levain
                     }
                 }
                 checkTypeNames (declaration, names);
+            }
+
+            /** Checks what is after the ':' of a type that a template takes. */
+            void
+            checkAsked (const Node* parameter, const std::set<std::string_view>& names)
+            {
+                Node* limit = parameter->declaredType;
+                checkTypeNames (limit, names);
+                linkNames (limit, names);
+                if (limit->symbol == nullptr || !limit->symbol->isInterface)
+                {
+                    fail (limit, "wrong-interface",
+                          "'" + std::string (limit->lexeme.text) +
+                              "' is no interface, and only one can stand after the ':' here");
+                }
+            }
+
+            /** Notes the classes in a type, for who can see them. */
+            void
+            linkNames (Node* node, const std::set<std::string_view>& names)
+            {
+                if (node->kind == NodeKind::TypeName && names.count (node->lexeme.text) == 0 &&
+                    m_program.getBasicType (node->lexeme.text) == nullptr)
+                {
+                    node->symbol = findClass (node, node->lexeme.text);
+                }
+                for (Node* child = node->firstChild; child != nullptr; child = child->next)
+                {
+                    linkNames (child, names);
+                }
+            }
+
+            /** Checks that the types of a template have the interfaces that it asks for. */
+            void
+            requireLimits (const Symbol* symbol)
+            {
+                const Instance* instance = symbol->instance;
+                if (instance == nullptr)
+                {
+                    return;
+                }
+                std::size_t next = 0;
+                for (const Node* node = getFirstType (symbol->node); node != nullptr;
+                     node = node->next)
+                {
+                    const Type* type = instance->types[next++];
+                    if (node->declaredType == nullptr)
+                    {
+                        continue;
+                    }
+                    const Symbol* interface = getClass (findType (node->declaredType));
+                    if (!isComparable (type, interface) &&
+                        (getClass (type) == nullptr || !hasInterface (getClass (type), interface)))
+                    {
+                        bool isFloat = type->is (TypeKind::Float) && isComparison (interface);
+                        fail (instance->use, "missing-interface",
+                              "'" + instance->source->name + "' needs a '" +
+                                  std::string (node->lexeme.text) + "' that is '" +
+                                  interface->name + "', and " + type->name + " is not" +
+                                  (isFloat ? ", since NaN has no place in an order" : ""));
+                    }
+                }
+            }
+
+            /** Whether an interface is a system:Comparable<T>. */
+            static bool
+            isComparison (const Symbol* interface)
+            {
+                return interface->instance != nullptr &&
+                       interface->instance->source->name ==
+                           std::string (SYSTEM_MODULE) + ":Comparable";
+            }
+
+            /** Whether it is a type with an order of its own, and the interface says just that. */
+            bool
+            isComparable (const Type* type, const Symbol* interface) const
+            {
+                return hasOrder (type) && isComparison (interface) &&
+                       interface->instance->types.front () == type;
+            }
+
+            /** Whether values of a type have 'compareTo', although it is no class. */
+            bool
+            hasOrder (const Type* type) const
+            {
+                return type->is (TypeKind::Int) || type == m_char || type == m_str;
             }
 
             /** Checks that nothing in a template class has to run without anybody using it. */
@@ -1191,6 +1285,7 @@ namespace levain
                             attempt (
                                 [&]
                                 {
+                                    requireLimits (symbol);
                                     addFunctions (symbol, use);
                                     resolveSignature (symbol);
                                     linkCaptures (symbol);
@@ -2552,10 +2647,13 @@ namespace levain
                         [&] (const Symbol* function) { return function->node->tree == tree; });
                     bool isCharacters =
                         tree->getName () == std::string (SYSTEM_MODULE) + ":Characters";
+                    bool isComparisons =
+                        tree->getName () == std::string (SYSTEM_MODULE) + ":Comparisons";
                     bool isIntegers = tree->getName () == std::string (SYSTEM_MODULE) + ":Integers";
                     bool isArrays = tree->getName () == std::string (SYSTEM_MODULE) + ":Arrays";
                     if (tree->getModule () != SYSTEM_MODULE || (isArrays && isCalled) ||
                         (isCharacters && m_usesCharacters) || (isIntegers && m_usesIntegers) ||
+                        (isComparisons && m_usesComparisons) ||
                         (m_usesTransaction &&
                          tree == getSystemClass (TRANSACTION_NAME)->node->tree) ||
                         ((m_usesLimit || m_usesDuration) &&
@@ -13662,6 +13760,10 @@ namespace levain
                     expect (node->lastChild, m_i64);
                     return m_char;
                 }
+                if (hasOrder (type) && name == "compareTo")
+                {
+                    return inferComparison (node, type);
+                }
                 if (type == m_str && isSystemTextFunction (name))
                 {
                     return inferTextCall (node, name);
@@ -13731,6 +13833,7 @@ namespace levain
             /** Calls a function of system:Arrays for an array, as in 'values.sort (less)'. */
             bool m_usesCharacters = false;
             bool m_usesIntegers = false;
+            bool m_usesComparisons = false;
             bool m_usesLimit = false;       // in a 'tasks within ...'
             bool m_usesDuration = false;    // in a 'case within ...'
             bool m_usesTransaction = false; // also in a file that does not import the class
@@ -13748,6 +13851,33 @@ namespace levain
                 text->next = nullptr;
                 callee->next = text;
                 node->lastChild = text;
+                setCallee (node, function);
+                checkArguments (node, function->parameters, true);
+                return function->type;
+            }
+
+            /** Calls a function of system:Comparisons, as in 'a.compareTo (b)' for numbers. */
+            const Type*
+            inferComparison (Node* node, const Type* type)
+            {
+                Node* callee = node->firstChild;
+                Node* value = callee->firstChild;
+                Symbol* owner = m_fullNames.at (std::string (SYSTEM_MODULE) + ":Comparisons");
+                Symbol* function = owner->members.at (type == m_str    ? "compareTexts"
+                                                      : type == m_char ? "compareCharacters"
+                                                                       : "compareNumbers");
+                requireCount (node, type->name + ".compareTo", countChildren (node) - 1, 1);
+                Node* other = callee->next;
+                if (other->kind == NodeKind::Argument && other->lexeme.text != "other")
+                {
+                    fail (other, "wrong-arguments", "expected the argument 'other' here");
+                }
+                m_usesComparisons = true;
+                value->next = nullptr;
+                callee->next = makeNode (node, NodeKind::Argument, "a", {value});
+                node->lastChild = makeNode (other, NodeKind::Argument, "b", {valueOf (other)});
+                callee->next->next = node->lastChild;
+                function = chooseInstance (node, function, {{"T", type}});
                 setCallee (node, function);
                 checkArguments (node, function->parameters, true);
                 return function->type;

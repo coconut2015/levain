@@ -575,6 +575,7 @@ namespace levain
 
         // the types that the class or function below it leaves open
         [[cookcc::rule (prefix, "prefix TEMPLATE LT template_parameters GT NEWLINE", args = (1, 2, 4))]]
+        [[cookcc::rule (prefix, "prefix TEMPLATE LT open_parameters SHIFT_RIGHT NEWLINE", args = (1, 2, 4))]]
         Node*
         templateLine (Node* prefix, Lexeme word, Node* parameters)
         {
@@ -588,6 +589,33 @@ namespace levain
         firstTemplateParameter (Node* parameter)
         {
             return node (NodeKind::Template, {}, {parameter});
+        }
+
+        // a type that has to have an interface
+        [[cookcc::rule (template_parameter, "TYPE ':' type_name", args = (1, 3))]]
+        Node*
+        limitedTemplateParameter (Lexeme name, Node* interface)
+        {
+            Node* parameter = node (NodeKind::TypeName, name);
+            parameter->declaredType = interface;
+            return parameter;
+        }
+
+        // the last one ends with the first half of the '>>', as in template <K : Comparable<K>>
+        [[cookcc::rule (open_parameters, "TYPE ':' TYPE LT type_arguments", args = (1, 3, 5))]]
+        Node*
+        firstOpenParameter (Lexeme name, Lexeme interface, Node* types)
+        {
+            return firstTemplateParameter (
+                limitedTemplateParameter (name, templateType (interface, types)));
+        }
+
+        [[cookcc::rule (open_parameters, "template_parameters ',' TYPE ':' TYPE LT type_arguments",
+                        args = (1, 3, 5, 7))]]
+        Node*
+        openParameter (Node* before, Lexeme name, Lexeme interface, Node* types)
+        {
+            return add (before, limitedTemplateParameter (name, templateType (interface, types)));
         }
 
         // a value that is known when compiling

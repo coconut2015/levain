@@ -87,6 +87,10 @@ namespace levain
         {
             names.push_back ("Integers");
         }
+        if (calls (tree.getRoot (), [] (std::string_view name) { return name == "compareTo"; }))
+        {
+            names.push_back ("Comparisons");
+        }
         // these use classes that the file does not have to name
         if (has (tree.getRoot (),
                  [] (const Node* node) { return node->kind == NodeKind::Transaction; }))

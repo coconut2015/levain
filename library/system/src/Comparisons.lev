@@ -1,0 +1,45 @@
+/// The order of what is no class. The compiler calls these for 'a.compareTo (b)' of numbers, characters and texts.
+public class Comparisons
+{
+    template <T>
+    public static const int64 compareNumbers (const T a, const T b)
+        ensures (result < 0) == (a < b)
+        ensures (result > 0) == (a > b)
+        ensures result >= -1 and result <= 1
+        never throws
+        never allocates
+    {
+        if (a < b)
+        {
+            return -1
+        }
+        return a > b ? 1 : 0
+    }
+
+    /// The order of their numbers in Unicode.
+    public static const int64 compareCharacters (const char a, const char b)
+        ensures result >= -1 and result <= 1
+        ensures (result == 0) == (a == b)
+        never throws
+        never allocates
+    {
+        return Comparisons.compareNumbers (a: uint32 (a), b: uint32 (b))
+    }
+
+    /// The order of the bytes, which is also that of the characters in Unicode.
+    public static const int64 compareTexts (const String a, const String b)
+        ensures result >= -1 and result <= 1
+        never throws
+        never allocates
+    {
+        const int64 length = a.byteLength < b.byteLength ? a.byteLength : b.byteLength
+        for (int64 i = 0; i < length; ++i)
+        {
+            if (a[i] != b[i])
+            {
+                return a[i] < b[i] ? -1 : 1
+            }
+        }
+        return Comparisons.compareNumbers (a: a.byteLength, b: b.byteLength)
+    }
+}

@@ -1,0 +1,3 @@
+compare_to.lev:25:9: note: not proved: this 'ensures' holds
+compare_to.lev:31:9: note: not proved: this 'ensures' holds
+compare_to.lev: proved 17 of 19 checks; the program makes the other 2 when it runs

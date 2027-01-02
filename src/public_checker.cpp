@@ -44,6 +44,7 @@ namespace levain
                          node = node->next)
                     {
                         checkDeclaration (node);
+                        checkAsked (node);
                     }
                 }
                 for (const Symbol* symbol : m_program.classes)
@@ -96,6 +97,52 @@ namespace levain
                 {
                     checkBase (node->symbol);
                     checkClass (node->symbol);
+                }
+            }
+
+            /** Checks that others know the interfaces that a public class and its functions ask
+             * for. */
+            void
+            checkAsked (const Node* node)
+            {
+                if (!node->isPublic ||
+                    (node->kind != NodeKind::Class && node->kind != NodeKind::Function))
+                {
+                    return;
+                }
+                for (const Node* line = node->firstChild->firstChild; line != nullptr;
+                     line = line->next)
+                {
+                    for (const Node* parameter = line->firstChild;
+                         line->kind == NodeKind::Template && parameter != nullptr;
+                         parameter = parameter->next)
+                    {
+                        if (parameter->declaredType != nullptr)
+                        {
+                            requireKnown (parameter->declaredType);
+                        }
+                    }
+                }
+                for (const Node* member = node->firstChild->next;
+                     node->kind == NodeKind::Class && member != nullptr; member = member->next)
+                {
+                    checkAsked (member);
+                }
+            }
+
+            /** Checks the interface that a template asks for, and the types in it. */
+            void
+            requireKnown (const Node* type)
+            {
+                if (type->symbol != nullptr && !type->symbol->node->isPublic)
+                {
+                    report (type, "not-public",
+                            "'" + type->symbol->name +
+                                "' is not public, so others cannot know what this asks for");
+                }
+                for (const Node* child = type->firstChild; child != nullptr; child = child->next)
+                {
+                    requireKnown (child);
                 }
             }
 
