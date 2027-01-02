@@ -6005,6 +6005,14 @@ namespace lv
         return true;
     }
 
+    /** For a new object that its constructor has left in the middle of a change. */
+    template <class Object, class Check>
+    void
+    markBroken (Object& object, Check check)
+    {
+        object.isBroken = object.isBroken || !holds (check);
+    }
+
     /** While an object is released: whatever an error has left there, it can be whole again. */
     template <class Object, class Check>
     void

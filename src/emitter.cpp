@@ -1915,9 +1915,11 @@ namespace levain
                         emitAssign (node);
                         break;
                     case NodeKind::CallStatement:
+                        emitLost (node);
                         line (value (node->firstChild) + ";");
                         break;
                     case NodeKind::Return:
+                        emitNewCheck (node);
                         if (node->firstChild != nullptr && keepsResult ())
                         {
                             emitResult (node);
@@ -1968,6 +1970,45 @@ namespace levain
                         break;
                     default:
                         break;
+                }
+            }
+
+            const Node* m_checkedNew = nullptr; // what a constructor returns, already checked
+
+            /**
+             * Checks the object that a constructor returns, if it has changed what the invariants
+             * read. It is a statement of its own, so that C++ still moves the object out.
+             */
+            void
+            emitNewCheck (const Node* node)
+            {
+                const Node* object = node->firstChild;
+                if (!node->isAdded || object == nullptr || !object->isWholeObject)
+                {
+                    return;
+                }
+                const std::string checks = checkInvariants (m_owner, object->keepsInvariant);
+                if (!checks.empty ())
+                {
+                    line (checks + ";");
+                }
+                m_checkedNew = object;
+            }
+
+            /**
+             * Before the object that a constructor did not get to return is released: if it does
+             * not keep its invariants, 'release' has to know that.
+             */
+            void
+            emitLost (const Node* node)
+            {
+                const Node* object = node->isAdded && node->firstChild->kind == NodeKind::Call
+                                         ? node->firstChild->firstChild->next
+                                         : nullptr;
+                if (object != nullptr && object->isAskedIfReleased && !m_isInRelease)
+                {
+                    line ("lv::markBroken (lv::object (v_this), [&] { " +
+                          checkInvariants (m_owner, false) + "; });");
                 }
             }
 
@@ -3097,7 +3138,7 @@ namespace levain
                 {
                     return "(" + mend + ", " + name + ")";
                 }
-                if (node->isWholeObject)
+                if (node->isWholeObject && node != m_checkedNew)
                 {
                     std::string checks = checkInvariants (m_owner, node->keepsInvariant);
                     checks += (checks.empty () || mend.empty () ? "" : ", ") + mend;
