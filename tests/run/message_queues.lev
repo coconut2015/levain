@@ -164,7 +164,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.testOrder ()
         Main.testEnd ()
@@ -189,5 +189,6 @@ class Main
             Queues.getInstance ().texts.send (String.concat ("from ", "a singleton"))
             Queues.getInstance ().texts.finish ()
         }
+        return 0
     }
 }

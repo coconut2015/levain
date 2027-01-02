@@ -58,7 +58,7 @@ class Main
         return null
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Holder holder = Holder (derived: Derived (x: 1, y: 2))
         holder.getBase ().x = 10
@@ -77,5 +77,6 @@ class Main
         {
             print (found.get ())
         }
+        return 0
     }
 }

@@ -72,9 +72,10 @@ class Main
         return point.getUsed () == point.getUsed ()
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Main.getNew (), Main.getChanged (), Main.getFirst (), Main.getReplaced ())
         print (Main.getGiven (Context<Point> (Point (3))))
+        return 0
     }
 }

@@ -35,8 +35,9 @@ class Doors
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Doors ([]).doors.length)
+        return 0
     }
 }

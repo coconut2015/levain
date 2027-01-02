@@ -44,11 +44,12 @@ class Account
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Account ada = Account (owner: "Ada", balance: 100)
         ada.withdraw (30)
         print (ada.owner, "has", ada.balance)
+        return 0
     }
 }
 ```

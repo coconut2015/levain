@@ -39,9 +39,10 @@ public class Main
         return values.length
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Fixed<int64, Sizes.SECRET>.make (1).getLength ())
         print (Main.count (Queue<Secret>.of (Secret (id: 1))))
+        return 0
     }
 }

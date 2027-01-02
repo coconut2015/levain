@@ -75,7 +75,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         try
         {
@@ -102,6 +102,7 @@ class Main
             number = number * 10
         }
         print (numbers[0], numbers[2], Main.countInTime ())
+        return 0
     }
 }
 ```

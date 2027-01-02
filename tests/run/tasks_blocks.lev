@@ -119,7 +119,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         for (int64 i = 0; i < 3; i++)
         {
@@ -129,5 +129,6 @@ class Main
         Main.afterLoops ()
         Main.afterCatch (5)
         Main.afterCatch (0)
+        return 0
     }
 }

@@ -3,11 +3,12 @@ import system:Task
 // only a call can be a task
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         tasks
         {
             start 5
         }
+        return 0
     }
 }

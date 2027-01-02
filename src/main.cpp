@@ -75,6 +75,7 @@ namespace
         "  --release   make the program fast\n"
         "\n"
         "  -o <file>   where build puts the executable\n"
+        "  -- <argument>...  what run gives the program, always at the end\n"
         "\n"
         "  --json      write what check and test find as JSON\n"
         "\n"
@@ -128,6 +129,8 @@ namespace
         std::string version; // of 'add' and 'update'
         std::string directory;
         bool isForTests = false;
+        bool hasArguments = false;
+        std::vector<std::string> arguments; // of the program, after '--'
     };
 
     /** Whether there is an option that only 'levain test' has. */
@@ -156,6 +159,12 @@ namespace
         for (int i = 1; i < argc; ++i)
         {
             std::string word = argv[i];
+            if (word == "--")
+            {
+                options.hasArguments = true;
+                options.arguments.assign (argv + i + 1, argv + argc);
+                break;
+            }
             if (word == "-o" && i + 1 < argc)
             {
                 options.hasBuildOptions = true;
@@ -249,6 +258,10 @@ namespace
             {
                 words.push_back (word);
             }
+        }
+        if (options.hasArguments && (words.empty () || words[0] != "run"))
+        {
+            return false; // no other command runs the program
         }
         bool isAdded = !words.empty () && words[0] == "add";
         if (isAdded || (!words.empty () && words[0] == "update"))
@@ -1340,8 +1353,10 @@ namespace
         }
         if (!hasMain)
         {
-            return report (sources.name, "no-main",
-                           "there is no 'static void main ()' to start with");
+            return report (
+                sources.name, "no-main",
+                "there is no 'static const int32 main (const String[] arguments)' to start "
+                "with");
         }
         if (command == "build")
         {
@@ -1366,7 +1381,7 @@ namespace
         TemporaryDirectory directory;
         std::filesystem::path executable = directory.path / "program";
         int status = compileProgram (program, sources, options, executable);
-        return status != 0 ? status : levain::runTraced (executable);
+        return status != 0 ? status : levain::runTraced (executable, options.arguments);
     }
 }
 

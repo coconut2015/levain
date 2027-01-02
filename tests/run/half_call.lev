@@ -6,11 +6,12 @@ class HalfCall
         return n
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (HalfCall.root (1))
         const bool ok = ((forall (int64 i = 0; i < 3; ++i) Memory.used () >= 0)
             and HalfCall.root (-5) == -5)
         print (ok)
+        return 0
     }
 }

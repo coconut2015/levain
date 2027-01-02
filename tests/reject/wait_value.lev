@@ -1,11 +1,12 @@
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         wait
         {
             case number 3:
                 print (3)
         }
+        return 0
     }
 }

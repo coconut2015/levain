@@ -18,7 +18,7 @@ class Copies
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64[] original = [5, 2, 9, 1]
         int64[] sorted = copy (original)
@@ -27,5 +27,6 @@ class Copies
         {
             print (original[i], sorted[i])
         }
+        return 0
     }
 }

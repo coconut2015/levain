@@ -107,7 +107,7 @@ class ArrayFunctions
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         ArrayFunctions.numbers ()
         ArrayFunctions.texts ()
@@ -115,5 +115,6 @@ class ArrayFunctions
         String[] names = [String.concat ("a", "b"), String.concat ("c", "d")]
         const String taken = ArrayFunctions.fromContext (&names)
         print (taken, names[0], names[1])
+        return 0
     }
 }

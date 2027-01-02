@@ -43,7 +43,7 @@ class House : Releasable
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         try
         {
@@ -66,5 +66,6 @@ class Main
         {
             print ("caught")
         }
+        return 0
     }
 }

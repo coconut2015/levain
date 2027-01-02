@@ -38,7 +38,7 @@ class ObjectCopies
         return points
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Point point = Point (1)
         const Point fixed = Point (2)
@@ -54,5 +54,6 @@ class ObjectCopies
         const Point third = more[0]
         const Line line = Line (start: point, end: fixed)
         print (line.end.x, points.length, others.length, filled.length, part.x)
+        return 0
     }
 }

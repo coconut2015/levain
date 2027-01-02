@@ -13,7 +13,7 @@ class Main
         return SharedContext<Box> (Box (0))
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const SharedContext<Box> first = Main.make ()
         const SharedContext<Box> second = Main.make ()
@@ -35,5 +35,6 @@ class Main
             count = found
         }
         print (count, reading.isSuccessful ())
+        return 0
     }
 }

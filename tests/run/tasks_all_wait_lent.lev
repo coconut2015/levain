@@ -16,7 +16,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const MessageQueue<int64> numbers = MessageQueue<int64> (max: 2)
         numbers.send (1)
@@ -25,5 +25,6 @@ class Main
             Box box = Box (1)
             start Main.fill (&box, numbers)
         }
+        return 0
     }
 }

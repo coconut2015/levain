@@ -37,11 +37,12 @@ class Files : Releasable
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Files files = Files (ids: [], count: 0)
         files.open (4)
         files.open (0)
         print ("not here")
+        return 0
     }
 }

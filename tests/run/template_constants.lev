@@ -160,7 +160,7 @@ class Main
         return lamp.getStep ()
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Ring<int64, 3> ring = copy (Ring<int64, 3>.make (0))
         for (int64 i = 0; i < 5; ++i)
@@ -184,5 +184,6 @@ class Main
         const Holder<2> holder = Holder<2> (lamps: Ring<Lamp<Color.RED, true, -128>, 2>.make (
             Lamp<Color.RED, true, -128> (id: 5)))
         print (holder.lamps.items[1].getName (), holder.lamps.items[1].id)
+        return 0
     }
 }

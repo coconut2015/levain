@@ -3,11 +3,12 @@ import bank:Bank
 /// 'app' only depends on 'bank', and gets things of 'money' without naming them.
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Bank.fine ())
         print (Bank.make ().first)
         print (Bank.read (null))
+        return 0
     }
 
     static const bool field (const Bank bank)

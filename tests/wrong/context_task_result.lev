@@ -24,7 +24,7 @@ class Main
         return Shop (title)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         tasks
         {
@@ -38,5 +38,6 @@ class Main
             const Context<Shop> copied = Context<Shop> (copy (third.get ()))
             print (whole.getContent ().title, part.getContent ().title, copied.getContent ().title, passed.getContent ().title)
         }
+        return 0
     }
 }

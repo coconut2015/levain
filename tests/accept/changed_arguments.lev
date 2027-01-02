@@ -1,9 +1,10 @@
 class ChangedArguments
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         ChangedArguments.transfer (from: &ada, to: &banks[0].accounts[i], amount: 30)
         ChangedArguments.sort (&values)
         const int64 next = 1 + ChangedArguments.step (&counter, by: 2)
+        return 0
     }
 }

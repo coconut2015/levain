@@ -5,9 +5,10 @@ class OrderArguments
         return x + y
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64[] a = []
         print (OrderArguments.add2 (x: a[0], y: a[0]))
+        return 0
     }
 }

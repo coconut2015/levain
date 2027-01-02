@@ -22,11 +22,12 @@ class Main
         print (same)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         tasks
         {
             start Main.failAlone (1)
         }
+        return 0
     }
 }

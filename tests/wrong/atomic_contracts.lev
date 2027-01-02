@@ -16,9 +16,10 @@ class Main
         number.add (1)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Counter counter = Counter (Atomic<int64> (1))
         Main.addOne (counter.number)
+        return 0
     }
 }

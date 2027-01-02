@@ -58,7 +58,7 @@ class Main
         print (title, shop.getContent ().title)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const String outside = String.concat ("out", "side")
         Context<Shop> shop = Main.make (name: outside, isLong: false)
@@ -78,5 +78,6 @@ class Main
         // the function replaces it, and still has a copy of the old title
         Main.renewAndPrint (shop: &shop, title: copy (shop.getContent ().title))
         Main.renewAndPrint (shop: &shop, title: Main.pick (copy (shop.getContent ().title)))
+        return 0
     }
 }

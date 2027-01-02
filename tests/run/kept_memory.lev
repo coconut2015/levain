@@ -39,7 +39,7 @@ class Main
         all.appendAll (names)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Person[] people = []
         Main.addAll (&people, names: ["Ann", String.concat ("B", "ob")])
@@ -60,5 +60,6 @@ class Main
         String[] all = []
         Main.addNames (&all, names: [String.concat ("c", "d")])
         print (all[0])
+        return 0
     }
 }

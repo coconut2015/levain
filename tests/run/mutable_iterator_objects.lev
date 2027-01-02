@@ -90,7 +90,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Queue<Shape> shapes = Queue<Shape> ([Square (1), Line (2), Square (3)])
         Main.growAll (by: 4, &shapes)
@@ -98,5 +98,6 @@ class Main
         {
             print (shape.getArea ())
         }
+        return 0
     }
 }

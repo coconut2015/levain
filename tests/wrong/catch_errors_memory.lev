@@ -47,10 +47,11 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.quiet (1)
         Main.unnamed (1)
         print (Main.same (2))
+        return 0
     }
 }

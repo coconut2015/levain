@@ -1,9 +1,10 @@
 class Narrowing
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64 big = 3_000_000_000
         print (int64 (uint32 (big)))
         print (int32 (big))
+        return 0
     }
 }

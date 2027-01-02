@@ -40,7 +40,7 @@ class Strings
     }
     // [chars end]
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const String name = Strings.fullName (first: "Ada", last: "Lovelace")
         print (name, name.byteLength)
@@ -48,5 +48,6 @@ class Strings
         print (Strings.countSpaces (name))
         print (Strings.countCommas ("né, né, né!"))
         print ("é".byteLength, "é".charLength ())
+        return 0
     }
 }

@@ -11,8 +11,9 @@ class SameException : Exception
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         SameException ("same").printTrace ()
+        return 0
     }
 }

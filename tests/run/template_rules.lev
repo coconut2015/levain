@@ -121,7 +121,7 @@ class Main
         return deep.value.length
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Counter counter = Counter (count: 0)
         Tools.touch (&counter)
@@ -145,5 +145,6 @@ class Main
         Registry<int64, String>.getInstance ().count = 4
         print (Registry<int64, String>.getInstance ().count, Registry<String, int64>.getInstance ().count + 1)
         print (Main.countDeep (Cell<int64[][][][][][][][][][][][][]> (value: [])))
+        return 0
     }
 }

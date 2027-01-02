@@ -26,12 +26,13 @@ class Square : Shape
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Shape[] shapes = [Square (name: "small", width: 2), Square (name: "large", width: 9)]
         for (const Shape shape in shapes)
         {
             shape.show ()
         }
+        return 0
     }
 }

@@ -151,7 +151,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Box<String> box = Box<String> (value: "a")
         const bool isGood = box.replace (String.concat ("b", "c"))
@@ -163,5 +163,6 @@ class Main
         Main.twice ()
         Main.inFinally ()
         Main.withTry ()
+        return 0
     }
 }

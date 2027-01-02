@@ -103,7 +103,7 @@ class B
         return 10 / this.y
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         try
         {
@@ -121,5 +121,6 @@ class B
             print (error.getMessage ())
         }
         print (B.getInstance ().div ())
+        return 0
     }
 }

@@ -150,7 +150,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         for (int64 n = 1; n < 6; n += 4)
         {
@@ -163,5 +163,6 @@ class Main
         Main.pool (2)
         Main.sorted ()
         check (sum == 0)
+        return 0
     }
 }

@@ -31,7 +31,7 @@ class Main
         check (values[index] == sum)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const MessageQueue<int64> numbers = MessageQueue<int64> (max: 2)
         const MessageQueue<int64> other = MessageQueue<int64> (max: 2)
@@ -44,5 +44,6 @@ class Main
                 start Main.failLate ([1, 2], index: 100 + i, rounds: 0)
             }
         }
+        return 0
     }
 }

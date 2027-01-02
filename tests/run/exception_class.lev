@@ -61,11 +61,12 @@ class ExceptionClass
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         ExceptionClass.tryToTake (5)
         ExceptionClass.tryToTake (15)
         ExceptionClass.tryToTake (500)
         ExceptionClass.take (12)
+        return 0
     }
 }

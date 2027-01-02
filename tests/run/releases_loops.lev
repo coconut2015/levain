@@ -155,7 +155,7 @@ class ReleasesLoops
         return [text]
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         String s = String.concat ("a", "b")
         const String[] wrapped = ReleasesLoops.wrap (s)
@@ -222,5 +222,6 @@ class ReleasesLoops
         {
             print (second, maybe == null)
         }
+        return 0
     }
 }

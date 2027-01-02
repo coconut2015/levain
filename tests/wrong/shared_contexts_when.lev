@@ -14,7 +14,7 @@ class Box
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const SharedContext<Box> shared = SharedContext<Box> (Box (0))
         const int64 limit = 3
@@ -33,5 +33,6 @@ class Main
         {
             box.count = 0
         }
+        return 0
     }
 }

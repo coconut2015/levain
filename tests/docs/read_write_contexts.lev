@@ -46,7 +46,7 @@ class Main
     }
     // [read end]
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const ReadWriteContext<Prices> shared = ReadWriteContext<Prices> (Prices ([3, 9, 4]))
         tasks
@@ -55,5 +55,6 @@ class Main
             start Main.raise (shared, 20)
         }
         print (Main.findHighest (shared))
+        return 0
     }
 }

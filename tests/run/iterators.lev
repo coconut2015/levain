@@ -136,7 +136,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Queue<String> queue = Queue<String> (array (max: 10))
         for (const String item in queue)
@@ -189,5 +189,6 @@ class Main
             }
         }
         print (last)
+        return 0
     }
 }

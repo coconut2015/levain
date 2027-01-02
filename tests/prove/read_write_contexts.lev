@@ -31,7 +31,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const ReadWriteContext<Counter> shared = ReadWriteContext<Counter> (Counter (1))
         Main.look (shared)
@@ -39,5 +39,6 @@ class Main
         {
             counter.add ()
         }
+        return 0
     }
 }

@@ -1,6 +1,6 @@
 class ContextLimit
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         @context (limit: 1MB)
         {
@@ -9,5 +9,6 @@ class ContextLimit
             const int64[] large = array (10_000_000, 0)
             print (large.length)
         }
+        return 0
     }
 }

@@ -22,7 +22,7 @@ class Steps
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         for (const int64 step in Steps (2))
         {
@@ -31,5 +31,6 @@ class Main
                 print (step)
             }
         }
+        return 0
     }
 }

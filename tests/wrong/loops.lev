@@ -1,6 +1,6 @@
 class Loops
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64[] values = [1, 2]
         for (const int32 value in values)
@@ -19,5 +19,6 @@ class Loops
         const bool isOdd = exists (uint8 x = 0; x < values.length; ++x) x > 1
         const bool isLarge = values.contains ("a") or values.contains ()
         print (isSmall, isLarge, isEven, isOdd, i)
+        return 0
     }
 }

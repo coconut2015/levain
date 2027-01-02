@@ -173,12 +173,13 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.changed ()
         Main.lent (true)
         Main.unnamed ()
         Main.twice (true)
         Main.closed ()
+        return 0
     }
 }

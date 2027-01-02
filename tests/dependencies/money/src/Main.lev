@@ -1,8 +1,9 @@
 /// A module that others use can be a program too, but it does not start here.
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print ("the program of money")
+        return 0
     }
 }

@@ -59,7 +59,7 @@ class Main
         values.append (1)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Pair pair = Pair (left: 0, values: [], free: 1)
         pair.left = 1
@@ -73,5 +73,6 @@ class Main
         }
         Outer outer = Outer ([copy (pair)])
         outer.pairs[0].left = 3
+        return 0
     }
 }

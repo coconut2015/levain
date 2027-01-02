@@ -1,6 +1,6 @@
 class NestedLoops
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64[] values = [1, 2]
         for (const int64 a in values)
@@ -13,5 +13,6 @@ class NestedLoops
             }
             print (a, count)
         }
+        return 0
     }
 }

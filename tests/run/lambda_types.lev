@@ -27,7 +27,7 @@ class Main
         return values[1]
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int32 small = 2_000_000_000
         print (Main.add (() => small, 5))
@@ -36,5 +36,6 @@ class Main
         print (Main.choose (first: () => "a", second: () => "b"))
         print (Main.countAll (() => [1, 2, 3]))
         print (Main.getSecond (() => ["x", "y"]))
+        return 0
     }
 }

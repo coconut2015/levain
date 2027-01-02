@@ -199,7 +199,7 @@ class Main
         return wait
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64 wait = Main.getWait (3)
         print (wait)
@@ -207,5 +207,6 @@ class Main
         Main.testShops ()
         Main.testStopped ()
         Main.testTimes ()
+        return 0
     }
 }

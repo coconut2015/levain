@@ -48,9 +48,10 @@ class Characters
         return true
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Characters.numberOf ('a'), Characters.next ('a'), Characters.count ("é"))
         print (Characters.guess (97), Characters.byteOf ('a'), Characters.after ('a'), Characters.isFirst ("ab"))
+        return 0
     }
 }

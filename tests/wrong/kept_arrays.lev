@@ -17,10 +17,11 @@ class Main
         lists[0] = Main.make ()
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         int64[][] lists = []
         Main.share (&lists, values: [1])
         print (lists.length)
+        return 0
     }
 }

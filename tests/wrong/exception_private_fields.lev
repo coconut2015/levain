@@ -8,7 +8,7 @@ class SmallException : Exception
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         try
         {
@@ -22,5 +22,6 @@ class Main
         {
             print (error.message, error.file, error.line)
         }
+        return 0
     }
 }

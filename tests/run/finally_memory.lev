@@ -64,7 +64,7 @@ class FinallyMemory
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         @context (limit: 1500KB)
         {
@@ -73,5 +73,6 @@ class FinallyMemory
             const int64[] part = FinallyMemory.getPart ()
             print (part.length, part[1])
         }
+        return 0
     }
 }

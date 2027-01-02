@@ -13,9 +13,10 @@ class Main
         return make () != null
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Main.count (() => []))
         print (Main.isThere (() => null))
+        return 0
     }
 }

@@ -78,7 +78,7 @@ class Wrap : Source<T>
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Source<Named> cell = Cell (Person (name: "ann", value: 1))
         print (cell.get ().getName ())
@@ -95,5 +95,6 @@ class Main
         print (all.length)
         const int64? found = null
         print (found == null)
+        return 0
     }
 }

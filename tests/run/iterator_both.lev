@@ -29,7 +29,7 @@ class Steps
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Steps steps = Steps (1)
         for (const int64 step in steps)
@@ -41,5 +41,6 @@ class Main
             print (step)
         }
         print (steps.rest)
+        return 0
     }
 }

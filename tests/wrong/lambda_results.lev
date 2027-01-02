@@ -15,9 +15,10 @@ class Main
         return found
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64[] values = [1]
         print (Main.count (values, (const int64 value) => value))
+        return 0
     }
 }

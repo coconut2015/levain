@@ -24,11 +24,12 @@ class Main
     }
     // [own end]
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.fillTable (rows: 3, columns: 4)
         int64[][] table = []
         Main.addTwice (&table, [1, 2])
         print (table[0][0], table[1][0])
+        return 0
     }
 }

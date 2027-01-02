@@ -15,9 +15,10 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         int64[][] table = [[1], [2]]
         Main.share (&table)
+        return 0
     }
 }

@@ -9,8 +9,9 @@ class Main
         number.add (1)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.count (Atomic<int64> (0))
+        return 0
     }
 }

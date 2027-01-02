@@ -11,7 +11,7 @@ class Main
         return holder.getValue ()
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Slot<String> slot = Slot<String> ("wash", rank: 3)
         Totals.lift (&slot)
@@ -20,5 +20,6 @@ class Main
         print (Totals.sum (all))
         const Totals totals = Totals.from (all)
         print (totals.getSum ())
+        return 0
     }
 }

@@ -447,12 +447,12 @@ So the methods below are those that 3.0 has. Newer ones can follow, since all re
 - **`Random (seed)`** gives the same numbers on every computer. There is no version without a seed, since a test that fails once could not be
   repeated. `Random.fromSystem ()` takes one from the operating system, and `getSeed ()` tells it. Its algorithm has a name and never changes: another one would be another class.
 - **`SecureRandom`** is for keys, tokens and whatever nobody must guess. It comes straight from the operating system. It is next to `Random` in `std`, so that nobody takes `Random` for that.
-- **`Program`** has the arguments, variables of the environment, and the exit code. `Process` starts other programs:
+- **`Program`** has the arguments as bytes, and variables of the environment. As texts, `main` gets the arguments, and it returns the exit code. `Process` starts other programs:
   - The arguments are an array, and never a line for a shell. The program is a path, or a name that is looked up in `PATH` if the caller asks for it.
   - It gets the variables of the environment only as far as the caller says, and none of our open files. So all files and connections of the library are opened in a way that no other program inherits.
   - `release ()` kills it if it still runs, and does not wait. `waitForEnd ()` comes before that.
 - **A program that is asked to end** with SIGINT or SIGTERM stops the tasks of `main`, as `stop ()` does. So files are closed, and each `finally` runs. This belongs into [threads.md](threads.md).
-- Arguments, variables and file names can be any bytes. They throw `CharacterCodingException` if somebody wants a text and they are none.
+- Arguments, variables and file names can be any bytes. They throw `CharacterCodingException` if somebody wants a text from this class and they are none. In the arguments of `main`, such a byte is `U+FFFD`.
 
 ## 8. Logging and JSON
 

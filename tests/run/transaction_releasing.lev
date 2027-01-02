@@ -108,7 +108,7 @@ class Main
         print (outer.isSuccessful ())
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.openBoth (isWrong: false, isBad: false)
         Main.openBoth (isWrong: true, isBad: false)
@@ -118,5 +118,6 @@ class Main
         print ("have", one.name)
         Main.nested (false)
         Main.nested (true)
+        return 0
     }
 }

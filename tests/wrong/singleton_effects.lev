@@ -84,7 +84,7 @@ class Effects
         B.getInstance ().value = 2
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Effects.next () + Effects.next ())
         print (Failing.getInstance ().value)
@@ -93,5 +93,6 @@ class Effects
         Effects.quiet ()
         A.getInstance ().value += 1
         Other.getInstance ().value += 1
+        return 0
     }
 }

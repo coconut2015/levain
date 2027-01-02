@@ -166,7 +166,7 @@ class Main
         print (link == link)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Context<Shop> shop = Main.make ()
         Main.replaced (&shop)
@@ -182,5 +182,6 @@ class Main
         office.work ()
         TwoShops shops = TwoShops (first: Main.make (), second: Main.make ())
         shops.work ()
+        return 0
     }
 }

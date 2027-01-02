@@ -49,7 +49,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const MessageQueue<int64> numbers = MessageQueue<int64> (max: 2)
         const MessageQueue<int64> other = MessageQueue<int64> (max: 2)
@@ -60,5 +60,6 @@ class Main
                 start Main.nest (numbers, other: other, index: 100 + i, rounds: (7 - i) * 1000000)
             }
         }
+        return 0
     }
 }

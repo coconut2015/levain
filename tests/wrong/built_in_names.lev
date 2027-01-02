@@ -25,9 +25,10 @@ class Main
         return ""
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Main.get (copy: 2, name: "a"))
+        return 0
     }
 }
 

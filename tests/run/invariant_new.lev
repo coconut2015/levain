@@ -14,12 +14,13 @@ class Pair
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Pair pair = Pair (left: 1, right: 1)
         pair.set (2)
         print (pair.left)
         const Pair other = Pair (left: 1, right: 2)
         print (other.left)
+        return 0
     }
 }

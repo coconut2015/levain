@@ -1,0 +1,8 @@
+// Nobody has a second argument for it.
+class Main
+{
+    static const int32 main (const String[] arguments, const int64 count)
+    {
+        return 0
+    }
+}

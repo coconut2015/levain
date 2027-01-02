@@ -149,7 +149,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.earlierRound ()
         Main.earlierElement ()
@@ -158,5 +158,6 @@ class Main
         Main.breakInSwitch (0, isEarly: true)
         Main.breakAfterInner (true)
         Main.oneWay (1)
+        return 0
     }
 }

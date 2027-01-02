@@ -54,11 +54,12 @@ class Context
         return total
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Report report = Context.makeReport (20)
         const Report noise = Context.makeReport (30)
         print (report.title, report.lines[0], report.lines[1].byteLength, noise.lines.length)
         print (Context.sumOfSquares (20000))
+        return 0
     }
 }

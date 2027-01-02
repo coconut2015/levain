@@ -21,7 +21,7 @@ class SmallFloats
         return total
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const float16 a = 0.1
         const bfloat16 b = 0.1
@@ -52,5 +52,6 @@ class SmallFloats
         const float16[] zeros = array (3, 0)
         const float16? maybe = zeros[1]
         print (zeros.length, zeros.contains (-0.0), maybe != null ? maybe : 1.0)
+        return 0
     }
 }

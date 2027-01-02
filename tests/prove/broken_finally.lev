@@ -75,10 +75,11 @@ class Main
         return false
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const bool first = Main.tryMove (3)
         const bool second = Main.tryOther (3)
         print (first, second)
+        return 0
     }
 }

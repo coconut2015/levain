@@ -53,11 +53,12 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Bank bank = Bank ([], total: 0)
         bank.spread ()
         Account[] accounts = [Account (id: 1, balance: 2)]
         Main.look (&accounts)
+        return 0
     }
 }

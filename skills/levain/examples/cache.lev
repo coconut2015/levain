@@ -96,7 +96,7 @@ class Main
         return sum
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Squares squares = Squares (SharedContext<Cache> (Cache.open (max: 10)))
         tasks
@@ -107,5 +107,6 @@ class Main
             const int64 other = second.get ()
             print (sum, other)
         }
+        return 0
     }
 }

@@ -103,10 +103,11 @@ class Main
         print (Shelf.pick (names, index))
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.show (1)
         Shelf.requireOne (0)
+        return 0
     }
 }
 EOF
@@ -218,10 +219,11 @@ class Main
         return values[index]
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64[] values = [1, 2]
         print (Main.get (values, 5))
+        return 0
     }
 }
 EOF
@@ -247,9 +249,10 @@ do
         # the positions of another build are wrong, so nobody gets names for them
         echo 'class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (1)
+        return 0
     }
 }' > other.lev
         "$levain" build $build --no-proof other.lev -o other >/dev/null 2>&1 || exit 1
@@ -305,10 +308,11 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.run (1)
         Main.run (3)
+        return 0
     }
 }
 EOF

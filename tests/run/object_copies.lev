@@ -18,7 +18,7 @@ class ObjectCopies
         return line
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Point? maybe = Point (3)
         Point? other = copy (maybe)
@@ -31,5 +31,6 @@ class ObjectCopies
         Point first = [Point (7)][0]
         first.x += 1
         print (start.x, first.x)
+        return 0
     }
 }

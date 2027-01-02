@@ -61,7 +61,7 @@ class Main
         print (before == Main.sum (values))
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Random random = Random (42)
         for (const int64 length in [0, 1, 2, 3, 16, 17, 18, 100, 1000])
@@ -100,5 +100,6 @@ class Main
         int64[][] rows = [[3, 1], [], [2]]
         rows.sort ((const int64[] a, const int64[] b) => a.length < b.length)
         print (rows[0].length, rows[1].length, rows[2][0])
+        return 0
     }
 }

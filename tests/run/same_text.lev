@@ -1,6 +1,6 @@
 class SameText
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const bool same = "a" == "\a"
         if (same)
@@ -9,5 +9,6 @@ class SameText
             print (noneLeft[0])
         }
         print ("end")
+        return 0
     }
 }

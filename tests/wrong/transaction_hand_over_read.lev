@@ -42,7 +42,7 @@ class Reader
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const File file
         transaction (t)
@@ -54,5 +54,6 @@ class Main
         {
             file = opened
         }
+        return 0
     }
 }

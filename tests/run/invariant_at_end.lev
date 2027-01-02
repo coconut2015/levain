@@ -28,11 +28,12 @@ class Pair
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Pair pair = Pair (left: 1, right: 1)
         pair.set (left: 2, right: 2)
         print (pair.left)
         pair.set (left: 3, right: 4)
+        return 0
     }
 }

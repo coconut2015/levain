@@ -40,7 +40,7 @@ class Main
         amount += 5
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Counter counter = Counter.start ("visits")
         for (int64 i = 0; i < 4; ++i)
@@ -77,6 +77,7 @@ class Main
             default:
                 print ("another one")
         }
+        return 0
     }
 }
 ```
@@ -103,4 +104,6 @@ nine
   `return`, `static`, `switch`, `synchronized`, `template`, `this`, `throw`, `throws`, `transaction`, `try`, `virtual`, `while`, and the types.
 - There is no longest line. A blank line can be anywhere between statements and functions.
 - `a ? b : c` exists for single values, but not one in another.
-- A program starts with one `static void main ()`. `levain run file.lev` runs a single file.
+- A program starts with one `static const int32 main (const String[] arguments)`, also if it needs no arguments. It returns the exit code, 0 to 255, and `0` if all went well.
+  The name of the program is not in `arguments`.
+- `levain run file.lev` runs a single file, and `levain run file.lev -- a b` gives it arguments.

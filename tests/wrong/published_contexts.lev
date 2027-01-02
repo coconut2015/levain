@@ -50,12 +50,13 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const PublishedContext<Settings> shared = PublishedContext<Settings> (Settings ("a"))
         Main.wait (shared)
         Main.waitForTwo (first: shared, second: shared)
         Main.link ()
         Main.change (shared)
+        return 0
     }
 }

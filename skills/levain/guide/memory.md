@@ -64,7 +64,7 @@ class Main
         return bytes
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Bank bank = Bank ([])
         bank.add (Account (owner: "Ada", balance: 10))
@@ -73,6 +73,7 @@ class Main
         const Account first = bank.viewAt (0)
         print (first.owner, first.balance)
         print (Main.count (3))
+        return 0
     }
 }
 ```
@@ -108,10 +109,11 @@ class Main
         return shop
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Context<Shop> shop = Main.open ("Books")
         print (shop.getContent ().title, shop.getContent ().customers.length)
+        return 0
     }
 }
 ```

@@ -1,7 +1,7 @@
 // the fields of a 'Transaction' are not public, as those of an exception
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         transaction (t)
         {
@@ -12,5 +12,6 @@ class Main
         }
         print (t.exception == null)
         print (t.error == null)
+        return 0
     }
 }

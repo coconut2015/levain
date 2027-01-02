@@ -55,7 +55,7 @@ class Square : Shape
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         // [use]
         Table table = Table (rows: 3, columns: 4)
@@ -63,5 +63,6 @@ class Main
         // [use end]
         const Square square = Square (5)
         print (table.cells.length, table.cells[0], square.name, square.area ())
+        return 0
     }
 }

@@ -32,11 +32,12 @@ class Optional
         return user.name
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const User[] users = [User (name: "Ada", age: 36), User (name: "Tim", age: null)]
         print (Optional.describe (Optional.find (users, "Ada")))
         print (Optional.describe (Optional.find (users, "Tim")))
         print (Optional.describe (Optional.find (users, "Eve")))
+        return 0
     }
 }

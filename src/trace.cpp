@@ -21,6 +21,8 @@
 #include <algorithm>
 #include <cerrno>
 #include <csignal>
+#include <cstring>
+#include <fcntl.h>
 #include <fstream>
 #include <iostream>
 #include <map>
@@ -349,18 +351,57 @@ namespace levain
         return out.str ();
     }
 
-    int
-    runTraced (const fs::path& program)
+    namespace
     {
-        if (getSetting ("LEVAIN_TRACE", "").empty ())
+        /** Gives names to the traces in the error output of a program, until it ends. */
+        void
+        writeTraces (int input)
         {
-            return runCommand (quote (program.string ()));
+            TraceWriter writer (std::cerr, "");
+            char buffer[4096];
+            for (;;)
+            {
+                ssize_t count = read (input, buffer, sizeof (buffer));
+                if (count > 0)
+                {
+                    writer.add (std::string (buffer, std::size_t (count)));
+                }
+                else if (count == 0 || errno != EINTR)
+                {
+                    break;
+                }
+            }
+            close (input);
+            writer.finish ();
         }
-        int ends[2];
-        if (pipe (ends) != 0)
+
+        /** Why the other process could not start its program, as an 'errno', or 0 if it did. */
+        int
+        readFailure (int input)
+        {
+            int reason = 0;
+            ssize_t count = 0;
+            do
+            {
+                count = read (input, &reason, sizeof (reason));
+            } while (count < 0 && errno == EINTR);
+            close (input);
+            return count == ssize_t (sizeof (reason)) ? reason : 0;
+        }
+    }
+
+    int
+    runTraced (const fs::path& program, const std::vector<std::string>& arguments)
+    {
+        const bool hasTraces = !getSetting ("LEVAIN_TRACE", "").empty ();
+        int ends[2] = {-1, -1};
+        int failure[2]; // closed when the program starts, and otherwise tells why it does not
+        if ((hasTraces && pipe (ends) != 0) || pipe (failure) != 0)
         {
             throw std::runtime_error ("cannot start another program");
         }
+        fcntl (failure[0], F_SETFD, FD_CLOEXEC);
+        fcntl (failure[1], F_SETFD, FD_CLOEXEC);
         std::cout.flush ();
         pid_t process = fork ();
         if (process < 0)
@@ -369,38 +410,44 @@ namespace levain
         }
         if (process == 0)
         {
-            dup2 (ends[1], 2);
-            close (ends[0]);
-            close (ends[1]);
-            execl (program.c_str (), program.c_str (), nullptr);
-            _exit (127);
+            if (hasTraces)
+            {
+                dup2 (ends[1], 2);
+                close (ends[0]);
+                close (ends[1]);
+            }
+            std::vector<char*> words{const_cast<char*> (program.c_str ())};
+            for (const std::string& argument : arguments)
+            {
+                words.push_back (const_cast<char*> (argument.c_str ()));
+            }
+            words.push_back (nullptr);
+            execv (program.c_str (), words.data ());
+            const int reason = errno;
+            const ssize_t written = ::write (failure[1], &reason, sizeof (reason));
+            _exit (written < 0 ? 126 : 127);
         }
-        close (ends[1]);
         // the program decides what an interrupt does
         auto* interrupt = std::signal (SIGINT, SIG_IGN);
         auto* quit = std::signal (SIGQUIT, SIG_IGN);
-        TraceWriter writer (std::cerr, "");
-        char buffer[4096];
-        for (;;)
+        close (failure[1]);
+        const int reason = readFailure (failure[0]);
+        if (hasTraces)
         {
-            ssize_t count = read (ends[0], buffer, sizeof (buffer));
-            if (count > 0)
-            {
-                writer.add (std::string (buffer, std::size_t (count)));
-            }
-            else if (count == 0 || errno != EINTR)
-            {
-                break;
-            }
+            close (ends[1]);
+            writeTraces (ends[0]);
         }
-        close (ends[0]);
-        writer.finish ();
         int status = 0;
         while (waitpid (process, &status, 0) < 0 && errno == EINTR)
         {
         }
         std::signal (SIGINT, interrupt);
         std::signal (SIGQUIT, quit);
+        if (reason != 0)
+        {
+            throw std::runtime_error ("cannot start the program: " +
+                                      std::string (std::strerror (reason)));
+        }
         return WIFSIGNALED (status) ? 128 + WTERMSIG (status) : WEXITSTATUS (status);
     }
 }

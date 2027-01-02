@@ -30,7 +30,7 @@ class Main
         return rows[1].length + trees[0].children[0].value
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64[] row = [1, 2, 3]
         const Tree tree = Tree (value: 1, children: [Tree (value: 7, children: [])])
@@ -42,5 +42,6 @@ class Main
             const int64 two = second.get ()
             print (one, two)
         }
+        return 0
     }
 }

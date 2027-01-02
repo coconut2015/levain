@@ -19,9 +19,10 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const SharedContext<Account> shared = SharedContext<Account> (Account (4))
         print (Main.getSafely (shared))
+        return 0
     }
 }

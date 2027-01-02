@@ -309,7 +309,7 @@ class Main
         return String.concat (start, "x")
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const String name = Main.made ("name")
         const String other = Main.made ("other")
@@ -339,5 +339,6 @@ class Main
         shop.growOther ()
         shop.retitle ()
         shop.show ()
+        return 0
     }
 }

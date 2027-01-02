@@ -84,12 +84,13 @@ class NamedKinds
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         NamedKinds.index (3)
         NamedKinds.indexAsContract (3)
         NamedKinds.contractAsIndex (3)
         NamedKinds.take (3)
         NamedKinds.takeAsIndex (3)
+        return 0
     }
 }

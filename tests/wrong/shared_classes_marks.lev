@@ -8,8 +8,9 @@ class Wrong
 class Main
 {
     @shared
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (1)
+        return 0
     }
 }

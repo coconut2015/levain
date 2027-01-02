@@ -7,9 +7,10 @@ class ContractFails
         return value / 2
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (ContractFails.half (10))
         print (ContractFails.half (7))
+        return 0
     }
 }

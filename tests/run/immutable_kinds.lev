@@ -102,7 +102,7 @@ class Main
         return Many (few: [1, 2, 3, 4], capped: copy (capped), maybe: [7, 8], missing: null, point: copy (point), points: [copy (point), copy (point)], rows: [["a"], [String.concat (name, "?")]], inner: [])
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.copyNested ()
         Many one = copy (Main.make ("x"))
@@ -128,5 +128,6 @@ class Main
         {
             print (best.getSize (), group.members.length, same.members[1].getSize ())
         }
+        return 0
     }
 }

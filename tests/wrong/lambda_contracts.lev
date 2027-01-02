@@ -12,12 +12,13 @@ class Main
         return 1
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         for (int64 i = 0; i < 3; ++i)
             invariant Main.apply ((const int64 a) => a) == 1
         {
             print (Main.promise ())
         }
+        return 0
     }
 }

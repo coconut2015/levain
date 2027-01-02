@@ -50,12 +50,13 @@ class LeftCases
         print ("after", bank.accounts.length)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Bank bank = Bank (accounts: [Account (balance: 42)])
         LeftCases.change (bank: &bank, kind: 1, flag: true)
         LeftCases.change (bank: &bank, kind: 1, flag: false)
         LeftCases.change (bank: &bank, kind: 2, flag: true)
         LeftCases.change (bank: &bank, kind: 3, flag: true)
+        return 0
     }
 }

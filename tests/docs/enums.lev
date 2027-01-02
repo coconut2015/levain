@@ -30,12 +30,13 @@ class Enums
     }
     // [switch end]
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         // [numbers]
         const int32 code = int32 (HttpStatus.NOT_FOUND)
         const HttpStatus? status = HttpStatus.fromNumber (code)
         // [numbers end]
         print (Enums.isWarm (Color.RED), Color.BLUE.index, code, status != null)
+        return 0
     }
 }

@@ -105,12 +105,13 @@ class Main
         print (item.value)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
         throws only SmallException
     {
         Main.atFinally (0)
         Main.atCatch (0)
         Main.getInFinally (0)
         Main.getInBoth (0)
+        return 0
     }
 }

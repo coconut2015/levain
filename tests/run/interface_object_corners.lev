@@ -169,7 +169,7 @@ class Main
         return named.getName ()
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Items<int64> items = Bag<int64> (array (max: 10))
         Main.fill (&items)
@@ -190,5 +190,6 @@ class Main
         {
             print (named.getName ())
         }
+        return 0
     }
 }

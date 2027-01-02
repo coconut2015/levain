@@ -26,7 +26,7 @@ class Main
         return value ()
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64[] values = [1]
         print (Main.count (values, (const int32 value) => value > 1))
@@ -37,5 +37,6 @@ class Main
         print (Main.both ((const int64 a) => a, (const int64 a) => a))
         print (Main.make (() => null))
         const int64 kept = (const int64 value) => value
+        return 0
     }
 }

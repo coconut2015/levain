@@ -104,7 +104,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         for (int64 way = 0; way < 4; way++)
         {
@@ -115,5 +115,6 @@ class Main
             }
         }
         print ("end")
+        return 0
     }
 }

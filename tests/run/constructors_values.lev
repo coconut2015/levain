@@ -67,7 +67,7 @@ class Main
         print (shop.getContent ().names.length)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.contexts ()
         const int64[] fixed = [7, 8]
@@ -76,5 +76,6 @@ class Main
         box.set (5)
         box.items.append (1)
         print (name, fixed[1], box.fixed[1], box.items.length)
+        return 0
     }
 }

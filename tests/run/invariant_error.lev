@@ -1,6 +1,6 @@
 class InvariantFails
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         int64 i = 0
         while (i < 10)
@@ -8,5 +8,6 @@ class InvariantFails
         {
             ++i
         }
+        return 0
     }
 }

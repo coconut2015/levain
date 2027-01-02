@@ -22,7 +22,7 @@ class Main
         print (title, shop.getContent ().title)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Context<Shop> shop = Main.make (name: "first")
         Main.renew (shop: &shop, title: shop.getContent ().names.length > 0 ? "some" : "empty")
@@ -33,6 +33,7 @@ class Main
             start Main.fill (&shop, name: shop.getContent ().names.length > 1 ? "two" : "one")
         }
         print (shop.getContent ().names[1])
+        return 0
     }
 
     static void fill (Context<Shop> shop, const String name)

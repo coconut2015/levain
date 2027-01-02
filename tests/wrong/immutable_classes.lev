@@ -137,9 +137,10 @@ class Pair
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Pair<Base> pair = Pair<Base> (Base (1))
         print (pair.first.getSize ())
+        return 0
     }
 }

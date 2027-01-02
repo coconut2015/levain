@@ -140,7 +140,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Table table = Table (2)
         table.show ()
@@ -154,5 +154,6 @@ class Main
         const Late right = Late (from: 1, to: 2)
         const Late wrong = Late (from: 3, to: right.to)
         print (wrong.from)
+        return 0
     }
 }

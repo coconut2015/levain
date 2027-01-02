@@ -9,7 +9,7 @@ import vaults:Limits
 /// Uses all kinds of public things of two other modules.
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Vault vault = Vault.open (7)
         vault.put (30)
@@ -33,5 +33,6 @@ class Main
         second.label = "second"
         second.put (0 - vault.total ())
         print ("never")
+        return 0
     }
 }

@@ -1,6 +1,6 @@
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         int64[] values = [1, 2]
         const int64[] part = values.slice (from: 0, to: 1)
@@ -23,5 +23,6 @@ class Main
             others = copy (made)
         }
         print (first[0])
+        return 0
     }
 }

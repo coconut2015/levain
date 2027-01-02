@@ -73,7 +73,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Context<Shop> shop = Context<Shop> (Shop (title: "", nodes: []))
         Main.fill (&shop)
@@ -113,5 +113,6 @@ class Main
         {
             start office.rename ()
         }
+        return 0
     }
 }

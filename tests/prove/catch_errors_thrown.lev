@@ -62,7 +62,7 @@ class C
         this.x = 1
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         C c = C (x: 1)
         try
@@ -72,5 +72,6 @@ class C
         catch (const BoomException)
         {
         }
+        return 0
     }
 }

@@ -22,10 +22,11 @@ class Box
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Box<Ref> box = Box<Ref> (1)
         const Box<Ref> other = Box<Ref> (2)
         print (box.x, other.x)
+        return 0
     }
 }

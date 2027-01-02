@@ -1,9 +1,10 @@
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         wait
         {
         }
+        return 0
     }
 }

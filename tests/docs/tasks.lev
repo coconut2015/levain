@@ -102,7 +102,7 @@ class Main
     }
     // [stop end]
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Main.sumOfBoth (left: [1, 2, 3], right: [4, 5]))
 
@@ -127,5 +127,6 @@ class Main
         Main.pay (&ada, amount: 5)
         Main.pay (&ada, amount: 50)
         Main.sumWhileCounting (ada)
+        return 0
     }
 }

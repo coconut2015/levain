@@ -7,7 +7,7 @@ class ContractMemory
         return n
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         @context (limit: 1MB)
         {
@@ -20,5 +20,6 @@ class ContractMemory
             }
             print (Memory.used () == before)
         }
+        return 0
     }
 }

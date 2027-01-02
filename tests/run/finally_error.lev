@@ -14,7 +14,7 @@ class FinallyFails
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         try
         {
@@ -24,5 +24,6 @@ class FinallyFails
         {
             print ("outer")
         }
+        return 0
     }
 }

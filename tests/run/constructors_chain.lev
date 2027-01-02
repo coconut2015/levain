@@ -277,9 +277,10 @@ class Point
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Shape shape = Shape (3)
         print (shape.getArea ())
+        return 0
     }
 }

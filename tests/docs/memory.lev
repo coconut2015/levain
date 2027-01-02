@@ -54,11 +54,12 @@ class MemoryExample
     }
     // [append end]
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const String[] names = ["Ada", "Grace", "Alan"]
         const String[] cities = ["London", "New York", "Wilmslow"]
         print (MemoryExample.longestLabel (names: names, cities: cities))
         print (MemoryExample.evens (10).length)
+        return 0
     }
 }

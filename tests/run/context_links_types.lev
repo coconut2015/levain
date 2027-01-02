@@ -58,7 +58,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Office office = Office (shop: Context<Item> (Item (1)), plain: Plain ([]))
         office.getPlain ().names.append ("a")
@@ -70,5 +70,6 @@ class Main
         }
         Context<Item> shop = Context<Item> (Item (1))
         Main.fix (&shop)
+        return 0
     }
 }

@@ -1,0 +1,1 @@
+main_result.lev:4:24: error: a program starts with 'static const int32 main (const String[] arguments)' [wrong-main]

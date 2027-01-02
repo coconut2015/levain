@@ -93,7 +93,7 @@ class Looking
 
 class SingletonChanges
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64[] part = A.getInstance ().numbers.slice (from: 0, to: 1)
         print (part[0], ThroughCall.getInstance ().x)
@@ -102,5 +102,6 @@ class SingletonChanges
         print (AsArgument.getInstance ().x)
         print (ThroughField.getInstance ().x)
         print (Looking.getInstance ().x)
+        return 0
     }
 }

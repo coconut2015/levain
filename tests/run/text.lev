@@ -16,7 +16,7 @@ class Text
         return count
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const String text = "né in Oslo"
         print (text.byteLength, text[1], text[2])
@@ -24,5 +24,6 @@ class Text
         print (int8.truncate (200), int8.wrappingAdd (100, 100), uint8.wrappingSub (0, 1))
         print (["a", "b"].contains (String.concat ("", "b")), [1, 2].contains (3))
         print (text[text.byteLength])
+        return 0
     }
 }

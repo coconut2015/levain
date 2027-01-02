@@ -11,10 +11,11 @@ class Main
         return Main.use (make, make)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64 number = 7
         print (Main.use (() => 1, make: () => 2))
         print (Main.twice (() => number + 1))
+        return 0
     }
 }

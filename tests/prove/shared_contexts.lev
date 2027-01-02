@@ -23,7 +23,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const SharedContext<Account> shared = SharedContext<Account> (Account (4))
         synchronized (Account account in shared)
@@ -39,5 +39,6 @@ class Main
         }
         const int64 before = Main.getBalance (shared)
         check (Main.getBalance (shared) == before)
+        return 0
     }
 }

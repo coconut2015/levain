@@ -65,7 +65,7 @@ class Report
 
 class ReferencesExample
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Bank bank = Bank ([Account (id: 1, balance: 100), Account (id: 2, balance: 50)])
         // [use]
@@ -83,5 +83,6 @@ class ReferencesExample
             const int64 balance = report.next ()
             print (balance)
         }
+        return 0
     }
 }

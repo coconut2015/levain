@@ -123,10 +123,11 @@ class Corners
         return kept[0]
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Corners.leave (0), Corners.leave (1), Corners.leave (2), Corners.leave (3))
         print (Corners.big (Big.TOP, Low.BOTTOM, 3), Corners.big (Big.ONE, Low.ONE, 255))
         print (Corners.hand (1), Corners.hand (2), Corners.hand (3), uint64 (Big.TOP), int64 (Low.BOTTOM), Big.fromNumber (2) == null)
+        return 0
     }
 }

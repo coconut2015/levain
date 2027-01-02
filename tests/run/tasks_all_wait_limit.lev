@@ -30,7 +30,7 @@ class Main
         other.finish ()
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const MessageQueue<int64> numbers = MessageQueue<int64> (max: 2)
         const MessageQueue<int64> other = MessageQueue<int64> (max: 2)
@@ -39,5 +39,6 @@ class Main
             start Main.hold (numbers, other: other)
             start Main.answer (other, [1, 2])
         }
+        return 0
     }
 }

@@ -17,7 +17,8 @@ Without a file, the command is about the module that the current directory is in
    * - ``check``
      - Looks for mistakes, and lists the checks that are not proved
    * - ``run``
-     - Builds the program in a temporary directory and runs it
+     - Builds the program in a temporary directory and runs it. What comes after ``--`` are its arguments, as in
+       ``levain run search.lev -- word notes.txt``
    * - ``test``
      - Runs the functions with ``@test``; see :doc:`../guide/tests`
    * - ``build``
@@ -142,5 +143,5 @@ Exit codes
 ``0`` is success and ``1`` a mistake in the program. ``2`` means that something else went
 wrong, such as a file that is missing, or for ``add`` and ``update`` a repository that cannot be reached. If a
 build cannot get a module, that is a mistake in the module file, so it is ``1``. ``run`` returns the exit code of the program,
-which is ``1`` after an error. ``test`` returns ``1`` if a test failed or there is none,
+which is what its ``main`` returns, or ``1`` after an error. ``test`` returns ``1`` if a test failed or there is none,
 and ``query`` if there is nothing with the name.

@@ -29,9 +29,10 @@ class Main
         return t.isSuccessful ()
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const bool done = Main.pause ()
         print (done)
+        return 0
     }
 }

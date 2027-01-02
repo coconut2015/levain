@@ -48,7 +48,7 @@ class Queue
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Queue<Account> queue = Queue<Account> ([Account (id: 1, balance: 5), Account (id: 2, balance: 7)])
         // [loop]
@@ -58,5 +58,6 @@ class Main
         }
         // [loop end]
         print (queue.items[0].balance, queue.items[1].balance)
+        return 0
     }
 }

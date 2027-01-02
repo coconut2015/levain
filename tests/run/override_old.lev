@@ -36,11 +36,12 @@ class Bad : Shape
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Shape shape = Bad (width: 1, calls: 0)
         shape.grow (1)
         print (shape.width)
         shape.grow (2)
+        return 0
     }
 }

@@ -447,7 +447,7 @@ class Main
         print (text)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.plain (3)
         Main.success (3)
@@ -465,5 +465,6 @@ class Main
         Main.breaks (3)
         Main.loopInCase (3)
         Main.known (3)
+        return 0
     }
 }

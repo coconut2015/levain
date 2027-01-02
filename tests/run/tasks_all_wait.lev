@@ -34,7 +34,7 @@ class Main
         numbers.send (3)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const MessageQueue<int64> first = MessageQueue<int64> (max: 2)
         const MessageQueue<int64> second = MessageQueue<int64> (max: 2)
@@ -50,5 +50,6 @@ class Main
             const int64 found = task.get ()
             print (found)
         }
+        return 0
     }
 }

@@ -47,7 +47,7 @@ class Main
         c = c == 'a' ? 'b' : 'ß'
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Main.count ("a) (b) \"", (const char c) => c == ')'), Main.count ("a,b,,", (const char c) => c == ','))
         print (Main.count ("a\"b", (const char c) => c == '"' or c == '\''))
@@ -76,5 +76,6 @@ class Main
         print (Characters (3).chars ())
         const int64 number = 1114112
         print (char (number))
+        return 0
     }
 }

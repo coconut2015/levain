@@ -125,7 +125,7 @@ class Main
         print (names.length)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Box outer = Box ("")
         Box[] boxes = [Box ("")]
@@ -152,5 +152,6 @@ class Main
             outer.setText (Main.pick (left: copy (text), right: "c"))
         }
         print (outer.text, title, boxes[0].text, names.length)
+        return 0
     }
 }

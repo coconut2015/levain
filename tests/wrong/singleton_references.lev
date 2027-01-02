@@ -59,7 +59,7 @@ class References
         return View (numbers: Store.getInstance ().numbers)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const View view = View (numbers: Store.getInstance ().numbers)
         References.grow ()
@@ -81,5 +81,6 @@ class References
         print (after, whole)
         References.change (&Store.getInstance ().items[0])
         Store.getInstance ().addToBoth ()
+        return 0
     }
 }

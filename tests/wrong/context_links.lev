@@ -71,8 +71,9 @@ class Main
         office.getMutableNode (link).notes = ["x"]
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print ("x")
+        return 0
     }
 }

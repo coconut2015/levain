@@ -114,11 +114,12 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.each (1)
         Main.one (1)
         Main.late (1, values: [1])
         Main.condition (1, values: [1])
+        return 0
     }
 }

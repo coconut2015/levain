@@ -67,7 +67,7 @@ class Main
         return Main.getBalance (shared) / 2
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const SharedContext<Account> shared = SharedContext<Account> (Account (4))
         print (Main.take (shared) + Main.take (shared))
@@ -96,5 +96,6 @@ class Main
         {
             print (number)
         }
+        return 0
     }
 }

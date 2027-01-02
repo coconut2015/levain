@@ -1,0 +1,8 @@
+// An exit code is an int32.
+class Main
+{
+    static const int64 main (const String[] arguments)
+    {
+        return 0
+    }
+}

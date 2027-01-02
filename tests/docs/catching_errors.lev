@@ -25,12 +25,13 @@ class Service
     }
     // [catch end]
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64[] prices = [10, 20]
         for (int64 request = 0; request < 3; request++)
         {
             Service.handle (prices, request)
         }
+        return 0
     }
 }

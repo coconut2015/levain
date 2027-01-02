@@ -92,7 +92,8 @@ class Main
         office.getMutableShop ().grow ()
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
+        return 0
     }
 }

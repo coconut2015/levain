@@ -167,7 +167,7 @@ class Main
         graph = Main.build ()
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Context<Graph> graph = Main.build ()
         const Link<State>? last = Main.findLast (graph)
@@ -188,5 +188,6 @@ class Main
         {
             print (Main.count (machine.graph, first), machine.steps)
         }
+        return 0
     }
 }

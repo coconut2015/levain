@@ -84,7 +84,7 @@ class Queue
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Queue<Account> accounts = Queue<Account> ([Account (id: 1, name: "ann", balance: 1)])
         const String before = accounts.items[0].name
@@ -120,5 +120,6 @@ class Main
             account.name = "z"
         }
         print (later)
+        return 0
     }
 }

@@ -107,11 +107,12 @@ class Main
         return accounts.items[0].balance
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Queue<Account> accounts = Queue<Account> ([Account (id: 1, name: "ann", balance: 1)])
         const int64 kept = Main.kept (&accounts)
         const int64 total = Main.total (&accounts)
         print (kept, total)
+        return 0
     }
 }

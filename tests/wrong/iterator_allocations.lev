@@ -22,7 +22,7 @@ class Steps
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         @noAlloc
         for (const int64 step in Steps (String.concat ("a", "b").byteLength))
@@ -34,5 +34,6 @@ class Main
         {
             print (step)
         }
+        return 0
     }
 }

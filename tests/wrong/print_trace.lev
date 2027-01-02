@@ -19,9 +19,10 @@ class Main
         print (exception.getMessage ())
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const OddException exception = OddException ("odd")
         Main.use (exception)
+        return 0
     }
 }

@@ -69,7 +69,7 @@ class Holder
         value = Open (9)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Sized quiet = Quiet (1)
         const Sized? maybe = Quiet (1)
@@ -83,5 +83,6 @@ class Holder
         const Open back = any
         const Quiet other = Open (3)
         print (any.size)
+        return 0
     }
 }

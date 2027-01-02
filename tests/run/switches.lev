@@ -115,11 +115,12 @@ class Switches
         return text
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Switches.nameOf (Kind.NUMBER), Switches.nameOf (Kind.MINUS), Switches.nameOf (Kind.END))
         print (Switches.through (1), Switches.through (2), Switches.through (3), Switches.through (-3), Switches.through (7))
         print (Switches.run ([Kind.PLUS, Kind.NUMBER, Kind.END]), Switches.run ([Kind.NUMBER, Kind.PLUS]))
         print (Switches.texts (0), Switches.texts (1), Switches.texts (2))
+        return 0
     }
 }

@@ -28,7 +28,7 @@ class Main
     }
     // [limit end]
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const MessageQueue<int64> numbers = MessageQueue<int64> (max: 2)
         try
@@ -44,5 +44,6 @@ class Main
         numbers.finish ()
         const int64 sum = Main.addInTime (numbers, limit: Duration.seconds (10))
         print (sum)
+        return 0
     }
 }

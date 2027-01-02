@@ -168,7 +168,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.nested ()
         print (Main.leave (0))
@@ -194,5 +194,6 @@ class Main
         Main.inContext ()
         const Releasable some = Room.buildSome ()
         print (some.isReleased ())
+        return 0
     }
 }

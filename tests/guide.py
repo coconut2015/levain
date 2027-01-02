@@ -16,7 +16,7 @@ def run(levain, program):
         path = Path(directory) / "example.lev"
         path.write_text(program)
         # tests in an example are for reading too
-        command = ["run"] if "static void main ()" in program else ["test"]
+        command = ["run"] if "static const int32 main (const String[] arguments)" in program else ["test"]
         result = subprocess.run([levain, *command, "--proof", path.name], cwd=directory, text=True,
                                 stdin=subprocess.DEVNULL, capture_output=True, timeout=100)
         output = re.sub(r"(?m)^example\.lev: proved .*\n", "", result.stdout)

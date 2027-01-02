@@ -2,8 +2,9 @@ import safe:Safe
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Safe.open ().total ())
+        return 0
     }
 }

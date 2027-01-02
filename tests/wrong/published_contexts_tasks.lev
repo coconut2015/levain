@@ -71,7 +71,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const PublishedContext<Settings> shared = PublishedContext<Settings> (Settings ("a"))
         const SharedContext<Settings> other = SharedContext<Settings> (Settings ("a"))
@@ -79,5 +79,6 @@ class Main
         Main.wait (shared)
         Main.change (shared)
         Main.nest (shared, other)
+        return 0
     }
 }

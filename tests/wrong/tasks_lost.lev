@@ -265,7 +265,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
         throws only SmallException
     {
         Main.withoutGet ()
@@ -281,5 +281,6 @@ class Main
         Main.returnsInCatch (1)
         Main.thrownToOther (1)
         Main.continuesInCatch (1)
+        return 0
     }
 }

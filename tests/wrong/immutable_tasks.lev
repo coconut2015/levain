@@ -45,7 +45,7 @@ class Main
         return mine.length
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Document document = Document ([1, 2])
         const Plain plain = Plain ([1, 2])
@@ -66,5 +66,6 @@ class Main
             Main.addPlain (&same, shelf.others[0])
             print (found.length, same.length)
         }
+        return 0
     }
 }

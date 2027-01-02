@@ -9,9 +9,10 @@ class Hub
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Hub<int64> hub = Hub<int64> (MessageQueue<Context<int64>> (max: 2))
         hub.holders.finish ()
+        return 0
     }
 }

@@ -24,7 +24,7 @@ class EndlessCount
         return sum
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64[] values = [1, 2]
         for (int64 i = 0; i < 1; ++i)
@@ -33,5 +33,6 @@ class EndlessCount
             print (EndlessCount.twice (i))
         }
         print (values[5])
+        return 0
     }
 }

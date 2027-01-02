@@ -47,7 +47,7 @@ class Enums
         return found
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const String[] names = ["red", "green", "blue"]
         Light light = Light (color: Enums.FIRST, before: null)
@@ -66,5 +66,6 @@ class Enums
         }
         const Sign? sign = Sign.fromNumber (-1)
         print (sign == null, sign != null ? int8 (sign) : 9)
+        return 0
     }
 }

@@ -169,7 +169,7 @@ class Main
         return total
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Prices prices = Prices (names: [], prices: [])
         prices.add ("tin", price: 5)
@@ -201,5 +201,6 @@ class Main
         Shop shop = Shop (prices: Prices (names: [], prices: []), limit: 0)
         shop.sell ("apple")
         print (shop.prices.find ("apple"))
+        return 0
     }
 }

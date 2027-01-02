@@ -56,7 +56,7 @@ class Lists
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Queue<int64> numbers = Queue<int64> (items: [])
         numbers.add (3)
@@ -72,5 +72,6 @@ class Main
         const int8 small = 5
         print (Lists.largest (first: 3, second: small))
         print (Lists.count (["a", "b", "a"], "a"))
+        return 0
     }
 }

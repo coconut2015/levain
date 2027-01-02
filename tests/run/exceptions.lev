@@ -58,12 +58,13 @@ class Exceptions
         return 0
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Exceptions.parseOrZero ([52, 50]))
         print (Exceptions.parseOrZero ([52, 65]))
         print (Exceptions.parseOrZero ([]))
         const int64 number = Exceptions.parse ([1])
         print ("never", number)
+        return 0
     }
 }

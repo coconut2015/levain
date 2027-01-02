@@ -14,7 +14,7 @@ class Main
         names.append (copy (book.names[0]))
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Book other = Book (names: ["b"])
         String[] names = []
@@ -24,5 +24,6 @@ class Main
             adding.get ()
         }
         print (names.length)
+        return 0
     }
 }

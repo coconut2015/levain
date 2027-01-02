@@ -1,6 +1,6 @@
 class FinallyOnMistake
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         try
         {
@@ -11,5 +11,6 @@ class FinallyOnMistake
         {
             print ("cleaned up")
         }
+        return 0
     }
 }

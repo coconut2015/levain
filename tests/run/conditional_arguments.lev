@@ -17,7 +17,7 @@ class ConditionalArguments
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         String text = String.concat ("a", "b")
         ConditionalArguments.replace (dest: &text, before: text.byteLength > 1 ? text : "none")
@@ -25,5 +25,6 @@ class ConditionalArguments
         String? other = String.concat ("c", "de")
         ConditionalArguments.clear (dest: &other, before: other != null ? other : "none")
         print (text.byteLength, other == null)
+        return 0
     }
 }

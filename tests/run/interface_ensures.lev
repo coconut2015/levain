@@ -61,7 +61,7 @@ class Main
         return shape.getArea (5)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Shape good = Good (1)
         good.grow (2)
@@ -71,5 +71,6 @@ class Main
         print (nobody == null, some.length)
         const Shape other = Bad (1)
         print (Main.measure (shape: other, scale: 3))
+        return 0
     }
 }

@@ -41,9 +41,10 @@ class ExceptionExample
     }
     // [handle end]
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         ExceptionExample.tryToAdmit (30)
         ExceptionExample.tryToAdmit (16)
+        return 0
     }
 }

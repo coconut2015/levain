@@ -45,7 +45,7 @@ class Main
         Main.show (shared)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Context<Shop> shop = Main.read (title: "a", count: 1)
         Main.share (shop)
@@ -57,5 +57,6 @@ class Main
         print (shop.getContent ().title)
         const SharedContext<Shop> again = SharedContext.from (shop)
         Main.show (shared)
+        return 0
     }
 }

@@ -93,8 +93,9 @@ class Grid
         return part[0]
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (0)
+        return 0
     }
 }

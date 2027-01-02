@@ -262,7 +262,7 @@ class Main
         return 0
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.arguments ()
         Main.closing ()
@@ -276,5 +276,6 @@ class Main
             print ("before the error")
         }
         print ("never")
+        return 0
     }
 }

@@ -18,6 +18,7 @@
 #include <filesystem>
 #include <iosfwd>
 #include <string>
+#include <vector>
 
 namespace levain
 {
@@ -31,5 +32,5 @@ namespace levain
     std::string nameTraces (const std::string& text);
 
     /** Runs a program, with names and lines in its traces if LEVAIN_TRACE asks for some. */
-    int runTraced (const std::filesystem::path& program);
+    int runTraced (const std::filesystem::path& program, const std::vector<std::string>& arguments);
 }

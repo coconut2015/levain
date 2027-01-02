@@ -75,7 +75,7 @@ class Main
                          more: [1, 2, 3])
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Document document = copy (Main.make (1000))
         Document other = copy (document)
@@ -111,5 +111,6 @@ class Main
         Picture next = copy (picture)
         next = Picture (shape: copy (shape), document: copy (document))
         print (picture.shape.getLength (), picture.document.getSum (), next.shape.getLength ())
+        return 0
     }
 }

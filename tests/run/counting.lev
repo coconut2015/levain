@@ -14,7 +14,7 @@ class Counting
         return value
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         // the end is looked at before each round
         int64[] values = [1, 2, 3]
@@ -71,5 +71,6 @@ class Counting
         {
             print (i)
         }
+        return 0
     }
 }

@@ -68,7 +68,7 @@ class Main
         a[0] = b[0]
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         int64[3] a = [1, 2, 3]
         const int64[3] b = a
@@ -94,5 +94,6 @@ class Main
         print (few.count ([1, 2, 3]))
         int64[] values = [1, 2, 3]
         a = values
+        return 0
     }
 }

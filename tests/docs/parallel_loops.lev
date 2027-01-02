@@ -19,11 +19,12 @@ class Main
     }
     // [interest end]
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Account[] accounts = [Account (200), Account (300)]
         Main.addInterest (&accounts, percent: 10)
         print (accounts[0].balance)
         print (accounts[1].balance)
+        return 0
     }
 }

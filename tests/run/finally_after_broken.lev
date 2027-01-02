@@ -64,7 +64,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         try
         {
@@ -74,5 +74,6 @@ class Main
         {
             Main.later ()
         }
+        return 0
     }
 }

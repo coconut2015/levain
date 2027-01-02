@@ -13,7 +13,7 @@ class Main
     }
 
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const String start = String.concat ("a", "b")
         Point[] points = []
@@ -52,5 +52,6 @@ class Main
             }
         }
         print (total)
+        return 0
     }
 }

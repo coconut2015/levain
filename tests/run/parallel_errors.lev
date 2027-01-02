@@ -45,7 +45,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Main.tryIt ())
         int64[] numbers = [0, 1, 2, 4, 5]
@@ -57,5 +57,6 @@ class Main
         {
             print ("no error")
         }
+        return 0
     }
 }

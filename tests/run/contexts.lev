@@ -147,7 +147,7 @@ class Main
         print ("never", second.getContent ().title)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Context<Shop> shop = Context<Shop> (Shop (title: "first", items: [], owner: null, tags: Tags ([])))
         String kept = ""
@@ -205,5 +205,6 @@ class Main
             print (error.getName ())
         }
         print (shop.getContent ().title)
+        return 0
     }
 }

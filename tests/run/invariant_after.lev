@@ -1,12 +1,13 @@
 /// An invariant holds before each round and after the last one.
 class InvariantAfter
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         for (int64 i = 0; i < 3; ++i)
             invariant i < 3
         {
             print (i)
         }
+        return 0
     }
 }

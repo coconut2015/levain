@@ -24,11 +24,12 @@ class Once
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         for (const int64 value in Once<int64> (1, true))
         {
             print (value)
         }
+        return 0
     }
 }

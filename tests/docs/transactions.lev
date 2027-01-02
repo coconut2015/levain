@@ -135,7 +135,7 @@ class Main
         // [loop end]
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Shop shop = Shop (orders: [], total: 0)
         shop.addAll (["bread", "milk"])
@@ -145,5 +145,6 @@ class Main
         Main.count (["bread", "-", "milk"])
         Main.copyAll (["names"])
         Main.copyAll ([])
+        return 0
     }
 }

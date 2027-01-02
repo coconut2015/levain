@@ -104,9 +104,10 @@ class Main
         return Settings.getInstance ().amount
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Main.run ())
         print (Main.askRule (Strict ()))
+        return 0
     }
 }

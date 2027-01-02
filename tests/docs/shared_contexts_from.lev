@@ -35,7 +35,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         // [from]
         const Context<Shop> shop = Main.readShop ()
@@ -48,5 +48,6 @@ class Main
         // [from end]
         Main.rename (shared)
         Main.serve (shared)
+        return 0
     }
 }

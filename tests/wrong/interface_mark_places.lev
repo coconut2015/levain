@@ -21,8 +21,9 @@ class Box
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Box (1).getSize (), Box.getStatic ())
+        return 0
     }
 }

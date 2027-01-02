@@ -8,8 +8,9 @@ class Kept
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (1)
+        return 0
     }
 }

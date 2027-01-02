@@ -12,12 +12,13 @@ class Box
         print (same.length)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         int64[] values = [1]
         Box box = Box (values)
         values[0] = 2
         box.items.append (1)
         print (box.fixed[0])
+        return 0
     }
 }

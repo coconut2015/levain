@@ -3,9 +3,10 @@ import lists:Pick
 /// A lambda can only use what the code around it can use.
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const bool[] values = [true, false]
         print (Pick.count (values, (const bool value) => Pick.isOther (value)))
+        return 0
     }
 }

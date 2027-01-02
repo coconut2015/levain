@@ -21,11 +21,12 @@ class Bank
         to.balance += amount
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Account ada = Account (id: 1, balance: 100)
         Account bob = Account (id: 2, balance: 5)
         Bank.transfer (from: &ada, to: &bob, amount: 30)
         Bank.transfer (from: &bob, to: &ada, amount: 35)
+        return 0
     }
 }

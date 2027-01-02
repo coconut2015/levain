@@ -104,7 +104,7 @@ class Main
         return sum
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Bank bank = Bank ([])
         bank.addInterest ()
@@ -139,5 +139,6 @@ class Main
         }
         print (few[0])
         print (few[2])
+        return 0
     }
 }

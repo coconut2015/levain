@@ -127,9 +127,10 @@ import table:Table
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Table.size ())
+        return 0
     }
 }
 E2
@@ -316,9 +317,10 @@ chmod u+w module.toml "$work/before"
 # ways to write the same
 echo "class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (1)
+        return 0
     }
 }" > src/Main.lev
 head='name = "app"\nversion = "1.0.0"\n'

@@ -58,7 +58,7 @@ class Main
         return span.to - span.from
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Span span = Span (from: 2, length: 3)
         span.move (4)
@@ -76,5 +76,6 @@ class Main
         const Wrong right = Wrong (low: 1, high: 2)
         const Wrong wrong = Wrong (low: 2, high: right.low)
         print (wrong.low)
+        return 0
     }
 }

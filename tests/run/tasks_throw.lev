@@ -536,7 +536,7 @@ class Main
         return 100 / root
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
         throws only NegativeException, LargeException
     {
         Main.show (left: 1, right: 2)
@@ -619,5 +619,6 @@ class Main
         const int64 small = Main.branches (2)
         print (large, small)
         Main.nested (-5)
+        return 0
     }
 }

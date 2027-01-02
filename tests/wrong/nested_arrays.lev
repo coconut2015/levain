@@ -1,7 +1,7 @@
 /// Which array is inside the other one, and which of them have elements of their own.
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64[2][3] wrong = [[1, 2], [3, 4], [5, 6]]
         const int64[2][3] short = [[1, 2, 3], [4, 5]]
@@ -17,5 +17,6 @@ class Main
         {
             own[1][0] = value
         }
+        return 0
     }
 }

@@ -202,7 +202,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Box outer = Box (text: "", entry: null, size: 0)
         String title = "t"
@@ -231,5 +231,6 @@ class Main
         const Entry made = Main.make (name: outer.text, part: title)
         outer.setEntry (made)
         print (made.name, made.parts[0], outer.entry == null)
+        return 0
     }
 }

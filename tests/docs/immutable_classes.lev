@@ -23,7 +23,7 @@ class Library
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Article first = Article (title: "Trees", words: ["roots", "leaves"])
         const Article second = Article (title: "Rivers", words: ["water"])
@@ -31,5 +31,6 @@ class Main
         library.add (first)
         library.add (second)
         print (library.articles.length, library.articles[0].words[1], library.newest.title)
+        return 0
     }
 }

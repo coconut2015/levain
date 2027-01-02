@@ -37,7 +37,7 @@ its invariants afterwards. This one makes the whole search provable:
 
 .. literalinclude:: ../../tests/prove/sort.lev
    :start-at: static const int64? find
-   :end-before: static void main
+   :end-before: static const int32 main
    :dedent: 4
 
 **Loops that count need fewer.** The variable of a ``for`` that only goes up never

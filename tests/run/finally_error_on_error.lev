@@ -1,6 +1,6 @@
 class FinallyFailsTwice
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64[] values = [1, 2]
         int64 count = 0
@@ -21,5 +21,6 @@ class FinallyFailsTwice
                 print (10 / (2 - count))
             }
         }
+        return 0
     }
 }

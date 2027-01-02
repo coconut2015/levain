@@ -121,7 +121,7 @@ something public, it is a change for all who use the module, as if a function go
 
 `import`, `as` and `public` become keywords. Names with a dot are parsed today, but not supported.
 
-A module with a class that has `static void main ()` is a program, and it can have only one. A module
+A module with a class that has `static const int32 main (const String[] arguments)` is a program, and it can have only one. A module
 without one is only used by others.
 
 ### Tests

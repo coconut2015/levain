@@ -30,7 +30,7 @@ class Main
         return right - left
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Item item = Item (value: 0)
         const int64[] values = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
@@ -67,5 +67,6 @@ class Main
             const Task<int64> m = start Main.set (&item, value: 13)
             check (m.get () != item.value)
         }
+        return 0
     }
 }

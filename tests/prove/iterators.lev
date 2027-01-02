@@ -91,9 +91,10 @@ class Main
         return result
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Range range = Range (15)
         print (Main.largest (range), Main.areEqual (Range (1)), Main.count (range), Main.first (range))
+        return 0
     }
 }

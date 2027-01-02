@@ -2,10 +2,11 @@ import constructors:Square
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Square square = Square (4)
         square.add (5)
         print (square.getName (), square.getCount (), square.area ())
+        return 0
     }
 }

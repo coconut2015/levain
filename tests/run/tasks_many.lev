@@ -24,7 +24,7 @@ class Main
         return 1
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         int64 sum = 0
         tasks
@@ -63,6 +63,7 @@ class Main
             const int64 all = third.get () * 100 + item.value
             print (values[0], values[1], values[2], all)
         }
+        return 0
     }
 
     static void same2 (const int64 value)

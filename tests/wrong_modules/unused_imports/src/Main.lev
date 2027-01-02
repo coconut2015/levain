@@ -4,8 +4,9 @@ import bank:Other as Unused
 /// Another file that uses 'Limits' does not count, and neither does this comment.
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print ("Limits")
+        return 0
     }
 }

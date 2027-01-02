@@ -29,7 +29,7 @@ class Main
         return same[1].names.values[0]
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Names names = Names ([7, 8])
         print (Main.share (names), Main.shareHolder (Holder (names: names, title: "a")))
@@ -50,5 +50,6 @@ class Main
             const int64[20][] rows = array (20, array (10_000, 0))
             print (rows[0].length)
         }
+        return 0
     }
 }

@@ -51,7 +51,7 @@ class Main
         value.touch ()
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Counter counter = Counter (count: 0)
         Label label = Label (text: "a")
@@ -62,5 +62,6 @@ class Main
         number.set (3)
         Cell<String> text = Cell<String> (changed: "a", same: "b")
         text.set ("c")
+        return 0
     }
 }

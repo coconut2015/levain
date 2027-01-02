@@ -80,7 +80,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Context<List> list = Context<List> (List (all: [], count: 0))
         @context (list)
@@ -91,5 +91,6 @@ class Main
             Main.use (&list, one: one, two: two)
         }
         Main.loop (&list)
+        return 0
     }
 }

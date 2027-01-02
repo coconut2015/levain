@@ -206,7 +206,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const SharedContext<Account> shared = Main.open ("nobody")
         tasks
@@ -256,5 +256,6 @@ class Main
         gate.lock ( // a comment in here
             key: 1,
             count: 2)
+        return 0
     }
 }

@@ -38,7 +38,7 @@ class Main
         return seen
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Statistics statistics = Statistics (requests: Atomic<int64> (0), small: Atomic<uint8> (3))
         const SharedContext<Account> shared = SharedContext<Account> (Account (0))
@@ -53,5 +53,6 @@ class Main
         print (seen)
         const uint8 before = statistics.small.getAndAdd (4)
         print (before, statistics.small.get ())
+        return 0
     }
 }

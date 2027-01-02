@@ -28,8 +28,9 @@ class Circle
         return First.getInstance ().value
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Circle.useFirst ())
+        return 0
     }
 }

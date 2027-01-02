@@ -4812,11 +4812,7 @@ namespace levain
                 }
                 if (isNamedMain)
                 {
-                    if (!function->parameters.empty () || function->type != m_nothing)
-                    {
-                        fail (function->node, "wrong-arguments",
-                              "'main' takes no parameters and returns nothing");
-                    }
+                    requireForm (function, written);
                     // a module that others use can have one too, but it does not start anything
                     const std::string module = function->node->tree->getModule ();
                     const Symbol*& other = m_mains[module];
@@ -4828,6 +4824,21 @@ namespace levain
                     other = function;
                     requireNoRequires (function->node, "nobody in the program calls 'main'");
                     function->isMain = module == m_program.getModule ();
+                }
+            }
+
+            /** The system gives each program its arguments, and wants an exit code. */
+            void
+            requireForm (const Symbol* main, const Node* result)
+            {
+                const auto& parameters = main->parameters;
+                if (parameters.size () != 1 || parameters.front ()->type->name != "String[]" ||
+                    parameters.front ()->isMutable || main->type->name != "int32" ||
+                    result->kind == NodeKind::ReferenceType)
+                {
+                    fail (main->node, "wrong-main",
+                          "a program starts with 'static const int32 main (const String[] "
+                          "arguments)'");
                 }
             }
 

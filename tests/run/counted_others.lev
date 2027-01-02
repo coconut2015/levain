@@ -111,7 +111,7 @@ class Main
         return others.contains (text) ? "both" : String.concat (text, others[0])
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const String a = Main.made ("a")
         const String b = Main.made ("bcde")
@@ -121,5 +121,6 @@ class Main
         print (Main.look (), Main.describe (Square (name: a, side: 3)))
         print (Main.part ([a, b])[0], Main.pick ([[a, b], [b, a]]))
         print (Main.search (names: names, text: b))
+        return 0
     }
 }

@@ -108,7 +108,7 @@ class ReleasesResults
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const String end = ReleasesResults.last (ReleasesResults.words ())
         print (end, ReleasesResults.fromATry ())
@@ -155,5 +155,6 @@ class ReleasesResults
             s = String.concat (s, "d")
         }
         print (s)
+        return 0
     }
 }

@@ -116,10 +116,11 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.known (1)
         Main.waited (0)
         Main.taken (0)
+        return 0
     }
 }

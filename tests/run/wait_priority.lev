@@ -48,7 +48,7 @@ class Main
         return early
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const MessageQueue<int64> first = MessageQueue<int64> (max: 1000)
         const MessageQueue<int64> second = MessageQueue<int64> (max: 1000)
@@ -58,5 +58,6 @@ class Main
             const int64 early = Main.countEarly (first: first, second: second, count: 30000)
             print (early)
         }
+        return 0
     }
 }

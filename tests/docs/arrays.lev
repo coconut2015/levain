@@ -118,7 +118,7 @@ class Arrays
         // [sort end]
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Arrays.total ())
         const int64[] squares = Arrays.squares (4)
@@ -129,5 +129,6 @@ class Arrays
         print (up[2], Arrays.addUp (up), Arrays.addUp ([1.5, 2.5]))
         Arrays.sorting ()
         print (Arrays.sumOfHalf (squares), Arrays.firstOnes (values: squares, limit: 3).length)
+        return 0
     }
 }

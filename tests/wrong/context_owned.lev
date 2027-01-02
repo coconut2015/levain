@@ -8,7 +8,7 @@ class Shop
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const String made = String.concat ("a", "b")
         const Shop shop = Shop (made)
@@ -16,5 +16,6 @@ class Main
         const Context<Shop> second = Context<Shop> (Shop (made))
         const Context<Shop> third = Context<Shop> (copy (shop))
         print (first.getContent ().title, second.getContent ().title, third.getContent ().title)
+        return 0
     }
 }

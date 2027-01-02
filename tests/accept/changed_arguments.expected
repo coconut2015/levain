@@ -4,7 +4,12 @@ File
     Function main static
       Annotations
       Parameters
-      Result
+        Parameter arguments const
+          Annotations
+          SliceType
+            TypeName String
+      Result const
+        TypeName int32
       Contracts
       Block
         CallStatement
@@ -37,3 +42,5 @@ File
               Name counter (&)
               Argument by
                 Number 2
+        Return
+          Number 0

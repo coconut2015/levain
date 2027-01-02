@@ -46,8 +46,9 @@ class Main
         return LARGE
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Main.LARGE)
+        return 0
     }
 }

@@ -1,11 +1,12 @@
 /// Going over the cap, or outside of the array, is an error.
 class Mistake
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         int64[max] values = array (max: 1)
         values.append (1)
         values.append (2)
         print (values.length)
+        return 0
     }
 }

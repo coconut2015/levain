@@ -1,11 +1,12 @@
 class Overflow
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int8 small = 127
         print (int8.wrappingAdd (small, 1))
         print (int8.truncate (300))
         const int8 sum = small + 1
         print (sum)
+        return 0
     }
 }

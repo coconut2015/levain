@@ -23,9 +23,10 @@ class Other
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Other.getInstance ().marks[0] = 9
         print (Shared.getInstance ().marks[0])
+        return 0
     }
 }

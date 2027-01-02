@@ -23,12 +23,13 @@ class Main
         return copy (items[0])
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Queue<String> names = Queue<String> (items: [])
         Main.fill (&names, name: "a")
         Queue<int64> numbers = Queue<int64> (items: [])
         numbers.add (1)
         print (Main.first (names.items), Main.first (numbers.items))
+        return 0
     }
 }

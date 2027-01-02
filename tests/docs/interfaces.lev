@@ -49,10 +49,11 @@ class Main
     }
     // [template end]
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Books books = Books (300)
         books.add (120)
         print (books.getSize (), Main.fits (thing: books, space: 400))
+        return 0
     }
 }

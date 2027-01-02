@@ -44,7 +44,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const SharedContext<Account> shared = SharedContext<Account> (Account (owner: "ada", nodes: []))
         Context<Account> plain = Context<Account> (Account (owner: "alan", nodes: []))
@@ -91,5 +91,6 @@ class Main
         const SharedContext<Account> part = hub.shared
         const SharedContext<int64> number = SharedContext<int64> (3)
         plain.getMutableContent ().owner = ""
+        return 0
     }
 }

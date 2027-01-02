@@ -6,7 +6,7 @@ class VisitedMax
         return a.maxLength
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64[max] a = [1]
         for (const int64 x in a)
@@ -19,5 +19,6 @@ class VisitedMax
         {
             print (x)
         }
+        return 0
     }
 }

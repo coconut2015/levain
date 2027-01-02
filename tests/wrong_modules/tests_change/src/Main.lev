@@ -9,8 +9,9 @@ class Main
         return Main (count: 1)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Main.getInstance ().count)
+        return 0
     }
 }

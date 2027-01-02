@@ -32,10 +32,11 @@ class Main
         shape = Shape (width: 3)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Shape shape = Shape (width: 1)
         Main.change (&shape)
         print (shape.width)
+        return 0
     }
 }

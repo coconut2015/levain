@@ -55,7 +55,7 @@ class Marks
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64[] marks = [1, 2]
         const int64 one = Shape (marks: [3]).change ()
@@ -75,5 +75,6 @@ class Main
         const int64 three = shape.change ()
         print (three)
         print (marks[0], shape.marks[0])
+        return 0
     }
 }

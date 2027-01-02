@@ -14,6 +14,8 @@
 | `helper (x)` in the same class | `Main.helper (x)` for a `static` function, `this.helper (x)` for another one |
 | a function outside of a class | Each function is in a class |
 | two functions with the same name | Each one has its own name. Nothing is overloaded, not even operators. |
+| `void main ()`, `int main (...)` | `static const int32 main (const String[] arguments)`, always, with `return 0` at the end |
+| `exit (1)` | `return 1` in `main`. There is no way to end a program from elsewhere but an exception. |
 | `new Point (1, 2)`, a constructor | `Point (x: 1, y: 2)`, with all fields. What needs more has a constructor: `Point (const int64 x)` in the class, see [types.md](types.md). |
 | `move (1, 2)` with two parameters of one type | `move (x: 1, y: 2)`. Names are needed if two have the same type. |
 | `f (total)` if `f` changes it | `f (&total)` |

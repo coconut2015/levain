@@ -72,9 +72,10 @@ import bank:Account
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Account.take (1)
+        return 0
     }
 }
 E2
@@ -377,7 +378,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.wide (5)
         Main.rest (3)
@@ -395,6 +396,7 @@ class Main
         Main.outOfSwitch (2)
         Main.withFinally (2)
         Main.errors ([1])
+        return 0
     }
 }
 E2

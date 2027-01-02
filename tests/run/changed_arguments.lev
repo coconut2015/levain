@@ -20,7 +20,7 @@ class ChangedArguments
         print (second)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         int64 value = 1
         ChangedArguments.twice (&value)
@@ -32,5 +32,6 @@ class ChangedArguments
         ChangedArguments.twice (&points[0].x)
         print (points[0].x)
         print (point.x)
+        return 0
     }
 }

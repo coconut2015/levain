@@ -31,10 +31,11 @@ class Circle : Shape
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Circle circle = Circle (x: 1, z: 2)
         const Shape shape = Shape (x: 1)
         print (circle.z, shape.x)
+        return 0
     }
 }

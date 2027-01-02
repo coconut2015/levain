@@ -98,10 +98,11 @@ class Main
         check (n >= 1)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Main.half (4), Main.kept (200), Main.safe ([1], 0), Main.first ([1], 0))
         Main.counter ()
         Main.local ()
+        return 0
     }
 }

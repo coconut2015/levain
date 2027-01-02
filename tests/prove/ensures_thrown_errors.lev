@@ -22,7 +22,7 @@ class Count
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Count count = Count (value: 0)
         try
@@ -32,5 +32,6 @@ class Main
         catch (const FirstException)
         {
         }
+        return 0
     }
 }

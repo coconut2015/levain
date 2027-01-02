@@ -8,7 +8,7 @@ class ElementIndex
         value = 7
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         int64[] at = [0]
         int64[] values = [1, 1]
@@ -19,5 +19,6 @@ class ElementIndex
             print (empty[0])
         }
         print (values[0], values[1])
+        return 0
     }
 }

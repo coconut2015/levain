@@ -21,8 +21,9 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.publish (PublishedContext<Settings> (Settings ("a")))
+        return 0
     }
 }

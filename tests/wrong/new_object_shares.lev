@@ -35,7 +35,7 @@ class EmptyException : Exception
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64[] marks = [1, 2]
         print (Shape.wrap (marks).change ())
@@ -43,5 +43,6 @@ class Main
         const int64 count = Shape.tryWrap (marks).change ()
         const Shape[] shapes = [Shape (marks: marks)]
         print (shapes[0].change (), count)
+        return 0
     }
 }

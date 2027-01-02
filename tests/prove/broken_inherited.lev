@@ -120,11 +120,12 @@ class Main
         return Store.getInstance ().sum ()
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64 a = Main.one ()
         const int64 b = Main.two ()
         const int64 c = Main.three (0)
         print (a, b, c)
+        return 0
     }
 }

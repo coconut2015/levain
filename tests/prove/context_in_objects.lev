@@ -53,10 +53,11 @@ class Main
         check (office.shop.getContent ().visits == 1) // not proved
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Office office = Office (shop: Main.makeShop (1), spare: Main.makeShop (1))
         office.visit ()
         office.renewWithAny ()
+        return 0
     }
 }

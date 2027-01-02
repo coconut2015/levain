@@ -51,11 +51,12 @@ class Main
         return true
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.replace (false)
         Context<Point> point = Context<Point> (Point (3))
         const bool isReplaced = Main.replaceSafely (&point)
         print (isReplaced, point.getContent ().x)
+        return 0
     }
 }

@@ -41,8 +41,9 @@ class Main
         values.removeIf ((const int64 a) => a == 3)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (0)
+        return 0
     }
 }

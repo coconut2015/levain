@@ -34,10 +34,11 @@ class Box
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Box box = Box (name: "a", size: 3)
         box.items.append (1)
         box.show ()
+        return 0
     }
 }

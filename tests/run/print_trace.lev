@@ -57,7 +57,7 @@ class Main
             NoMoneyException ("from the line with 'throw'", 1))
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         try
         {
@@ -97,5 +97,6 @@ class Main
         {
             error.printTrace ()
         }
+        return 0
     }
 }

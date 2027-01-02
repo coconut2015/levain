@@ -119,7 +119,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
         throws only SmallException, OtherException
     {
         Main.known (1)
@@ -127,5 +127,6 @@ class Main
         Main.passed (7)
         Main.unknown (1)
         Main.other (1)
+        return 0
     }
 }

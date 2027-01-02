@@ -30,12 +30,13 @@ class Main
         print (many.length)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Counter counter = Counter (Atomic<int64> (1))
         counter.number.add (1)
         Main.addTo (Atomic<bool> (true))
         Main.swap (counter.number)
         Main.keep (counter.number)
+        return 0
     }
 }

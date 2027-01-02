@@ -17,7 +17,7 @@ class Order
         throw NoMoneyException ("")
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         try
         {
@@ -39,5 +39,6 @@ class Order
         catch (const BankException)
         {
         }
+        return 0
     }
 }

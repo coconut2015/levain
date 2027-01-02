@@ -33,7 +33,7 @@ class Main
         return change (1)
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (Main.keep ((const int64 a) => a))
         print (Main.hide ((const int64 a) => a))
@@ -41,5 +41,6 @@ class Main
         print (Main.miss ((const int64 a) => a))
         print (Main.endless (3, (const int64 a) => a))
         print (Main.free ((const int64 a) => a))
+        return 0
     }
 }

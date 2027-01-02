@@ -7,9 +7,10 @@ class HalfCondition
         return 10 / n
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print (HalfCondition.divide (5))
         print (HalfCondition.divide (0))
+        return 0
     }
 }

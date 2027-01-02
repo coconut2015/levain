@@ -32,8 +32,9 @@ class Main
         check (shop.contains (all[0]))
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         print ("x")
+        return 0
     }
 }

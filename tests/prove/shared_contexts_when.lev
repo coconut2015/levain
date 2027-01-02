@@ -17,7 +17,7 @@ class Box
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const SharedContext<Box> shared = SharedContext<Box> (Box (0))
         synchronized (Box box in shared)
@@ -32,5 +32,6 @@ class Main
         {
             check (box.count < 6)
         }
+        return 0
     }
 }

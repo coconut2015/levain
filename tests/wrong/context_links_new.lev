@@ -42,7 +42,7 @@ class Main
         return shop.getContent ().all.length
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Context<Shop> shop = Main.make ()
         print (Main.getFirst (Main.make ()) == Main.getFirst (shop))
@@ -50,5 +50,6 @@ class Main
         print (Main.count (Main.make ()))
         print (shop.contains (Main.getLonger (shop: shop, other: Main.make ())))
         print (shop.contains (Main.getLonger (shop: Main.make (), other: shop)))
+        return 0
     }
 }

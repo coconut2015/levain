@@ -4,7 +4,8 @@ class Main
 {
     const Transaction? kept
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
+        return 0
     }
 }

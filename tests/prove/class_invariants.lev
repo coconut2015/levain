@@ -127,7 +127,7 @@ class Table
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Table table = Table (keys: [1], values: [2], used: 1)
         print (table.at (0))
@@ -135,5 +135,6 @@ class Main
         // not proved: a new object has to keep them too
         const Table wrong = Table (keys: [1], values: [2], used: 2)
         print (wrong.count ())
+        return 0
     }
 }

@@ -107,7 +107,7 @@ class Main
         return door
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.stayOpen ()
         Main.changeSingleton ()
@@ -118,5 +118,6 @@ class Main
         print (before)
         const Door door = Main.handOver ()
         check (door.marks == 1) // proved
+        return 0
     }
 }

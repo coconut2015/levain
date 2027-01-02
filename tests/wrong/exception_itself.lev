@@ -36,8 +36,9 @@ class ExceptionItself
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         ExceptionItself.any ()
+        return 0
     }
 }

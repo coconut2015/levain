@@ -10,9 +10,10 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         int64[] numbers = [1, 2]
         Main.clear (&numbers)
+        return 0
     }
 }

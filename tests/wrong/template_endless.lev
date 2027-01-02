@@ -12,10 +12,11 @@ class Loop
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Grower<int64> grower = Grower<int64> (others: [])
         const Loop<int64>[] loops = []
         print (grower.others.length, loops.length)
+        return 0
     }
 }

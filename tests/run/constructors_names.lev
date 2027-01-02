@@ -106,11 +106,12 @@ class Same : Shape
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Square square = Square (5)
         print (square.x, square.base, square.part, square.getArea ())
         const Same same = Same (other: square, size: square.getArea ())
         print (same.getSize ())
+        return 0
     }
 }

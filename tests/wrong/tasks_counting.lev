@@ -39,7 +39,7 @@ class Main
         return shape.getArea ()
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const String text = String.concat ("banana", " and")
         const Shape shape = Square (name: "small", width: 2)
@@ -50,5 +50,6 @@ class Main
             const Task<int64> third = start Main.countVowels (copy (text))
             print (first.get (), second.get (), third.get ())
         }
+        return 0
     }
 }

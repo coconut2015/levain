@@ -116,7 +116,7 @@ class Stack
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Square square = Square (3)
         square.sizes.append (5)
@@ -140,5 +140,6 @@ class Main
         }
         const Pair pair = Pair (false)
         print (pair.second.id)
+        return 0
     }
 }

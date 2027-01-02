@@ -1,11 +1,12 @@
 class OrderIn
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const int64[] a = []
         if (0 <= a[0] and a[0] < a[0])
         {
             print ("yes")
         }
+        return 0
     }
 }

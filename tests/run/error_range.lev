@@ -1,10 +1,11 @@
 /// An array function that would leave the array is an error.
 class Mistake
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         int64[] values = [1]
         values.removeRange (from: 1, to: 2)
         print (values.length)
+        return 0
     }
 }

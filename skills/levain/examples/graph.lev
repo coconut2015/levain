@@ -56,12 +56,13 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const Context<Map> map = Main.make ()
         for (const Link<Place> start in map.getContent ().places)
         {
             Main.walk (map, start)
         }
+        return 0
     }
 }

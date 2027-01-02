@@ -101,7 +101,7 @@ class Main
     }
     // [function end]
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Main.open ()
         Context<Shop> shop = Context<Shop> (Shop (sorted: [], best: null))
@@ -111,5 +111,6 @@ class Main
             Main.connect (&shop, from: eve, to: eve)
             print (shop.get (eve).partner == null)
         }
+        return 0
     }
 }

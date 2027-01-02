@@ -48,7 +48,7 @@ class Queue
 
 class Main
 {
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         Queue queue = Queue (array (max: 5))
         queue.add (1)
@@ -67,5 +67,6 @@ class Main
             print (item, size)
         }
         queue.add (2)
+        return 0
     }
 }

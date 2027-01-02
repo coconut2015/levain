@@ -135,7 +135,7 @@ class Main
         }
     }
 
-    static void main ()
+    static const int32 main (const String[] arguments)
     {
         const SharedContext<Box> shared = SharedContext<Box> (Box (1))
         const MessageQueue<int64> numbers = MessageQueue<int64> (max: 1)
@@ -150,5 +150,6 @@ class Main
             start Main.testLimit (shared)
             Main.testNested (shared, others)
         }
+        return 0
     }
 }
