@@ -159,6 +159,8 @@ with tempfile.TemporaryDirectory() as directory:
     answer = ask(directory, 1, "check", "broken.lev")
     expect("a broken promise", [error["name"] for error in answer["errors"]], ["broken-promise"])
     expect("what the prover knows then", (answer["proved"], answer["checks"], len(answer["unproved"])), (0, 1, 1))
+    expect("both with --strict", [error["name"] for error in ask(directory, 1, "check", "broken.lev", "--strict")["errors"]],
+           ["broken-promise", "not-proved"])
     expect("a mistake", ask(directory, 1, "check", "mistakes.lev"),
            {"errors": [{"file": "mistakes.lev", "line": 7, "column": 25, "name": "unknown-name",
                         "text": "there is nothing named 'missing'"}], "notes": []})

@@ -492,14 +492,12 @@ namespace
             {
                 results->unproved = program.unproved;
             }
+            const int status = report (program.diagnostics);
+            return options.isStrict ? std::max (status, report (program.unproved)) : status;
         }
         if (report (program.diagnostics) != 0)
         {
             return 1;
-        }
-        if (results)
-        {
-            return options.isStrict ? report (program.unproved) : 0;
         }
         if (options.command == "check" || options.isStrict)
         {
