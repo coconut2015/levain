@@ -130,6 +130,14 @@ if (Python3_Interpreter_FOUND)
                   $<TARGET_FILE:levain> "${page}")
         set_tests_properties (guide/${name} PROPERTIES TIMEOUT 200)
     endforeach ()
+    # the examples next to it
+    file (GLOB examples CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/skills/levain/examples/*.lev")
+    foreach (example ${examples})
+        get_filename_component (name "${example}" NAME_WE)
+        add_test (NAME examples/${name} COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/guide.py"
+                  $<TARGET_FILE:levain> "${example}")
+        set_tests_properties (examples/${name} PROPERTIES TIMEOUT 200)
+    endforeach ()
 endif ()
 
 # modules from Git

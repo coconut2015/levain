@@ -1,0 +1,59 @@
+import system:Atomic
+import system:MessageQueue
+
+class Job
+{
+    const int64 number
+}
+
+class Main
+{
+    static const bool isPrime (const int64 number)
+        never throws
+    {
+        if (number < 2)
+        {
+            return false
+        }
+        for (int64 divisor = 2; divisor <= number / divisor; ++divisor)
+            invariant divisor >= 2
+        {
+            if (number % divisor == 0)
+            {
+                return false
+            }
+        }
+        return true
+    }
+
+    static void work (const MessageQueue<Job> jobs, const Atomic<int64> primes)
+    {
+        for (const Job job in jobs)
+        {
+            if (Main.isPrime (job.number))
+            {
+                primes.add (1)
+            }
+        }
+    }
+
+    static void main ()
+    {
+        const MessageQueue<Job> jobs = MessageQueue<Job> (max: 10)
+        const Atomic<int64> primes = Atomic<int64> (0)
+        tasks
+        {
+            for (int64 i = 0; i < 3; ++i)
+            {
+                start Main.work (jobs, primes)
+            }
+            for (int64 number = 1; number <= 100; ++number)
+            {
+                jobs.send (Job (number: number))
+            }
+            jobs.finish ()
+        }
+        const int64 count = primes.get ()
+        print (count)
+    }
+}

@@ -1,0 +1,79 @@
+/// A matrix of integers, row after row in one array.
+class Matrix
+{
+    static const int64 MAX_SIDE = 1_000
+
+    const int64 rows
+    const int64 columns
+    int64[] cells
+
+    invariant this.rows > 0 and this.rows <= MAX_SIDE
+    invariant this.columns > 0 and this.columns <= MAX_SIDE
+    invariant this.cells.length == this.rows * this.columns
+
+    static Matrix zero (const int64 rows, const int64 columns)
+        requires rows > 0 and rows <= MAX_SIDE
+        requires columns > 0 and columns <= MAX_SIDE
+        ensures result.rows == rows and result.columns == columns
+    {
+        int64[] cells = []
+        for (int64 i = 0; i < rows * columns; ++i)
+            invariant i >= 0 and i <= rows * columns
+            invariant cells.length == i
+        {
+            cells.append (0)
+        }
+        return Matrix (rows: rows, columns: columns, cells: copy (cells))
+    }
+
+    const int64 getCell (const int64 row, const int64 column) const
+        requires row >= 0 and row < this.rows
+        requires column >= 0 and column < this.columns
+    {
+        return this.cells[row * this.columns + column]
+    }
+
+    void setCell (const int64 row, const int64 column, const int64 value)
+        requires row >= 0 and row < this.rows
+        requires column >= 0 and column < this.columns
+    {
+        this.cells[row * this.columns + column] = value
+    }
+
+    Matrix multiply (const Matrix other) const
+        requires this.columns == other.rows
+        ensures result.rows == this.rows and result.columns == other.columns
+    {
+        Matrix product = copy (Matrix.zero (rows: this.rows, columns: other.columns))
+        for (int64 row = 0; row < this.rows; ++row)
+        {
+            for (int64 column = 0; column < other.columns; ++column)
+            {
+                int64 sum = 0
+                for (int64 i = 0; i < this.columns; ++i)
+                {
+                    sum += this.getCell (row: row, column: i) * other.getCell (row: i, column: column)
+                }
+                product.setCell (row: row, column: column, value: sum)
+            }
+        }
+        return product
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        const Matrix left = Matrix (rows: 2, columns: 3, cells: [1, 2, 3, 4, 5, 6])
+        const Matrix right = Matrix (rows: 3, columns: 2, cells: [7, 8, 9, 10, 11, 12])
+        const Matrix product = left.multiply (right)
+        for (int64 row = 0; row < product.rows; ++row)
+        {
+            for (int64 column = 0; column < product.columns; ++column)
+            {
+                print (row, column, product.getCell (row: row, column: column))
+            }
+        }
+    }
+}

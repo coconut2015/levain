@@ -1,0 +1,89 @@
+import system:Exception
+
+enum State
+{
+    NEW
+    PAID
+    SENT
+    CANCELLED
+}
+
+class WrongStateException : Exception
+{
+    const State state
+}
+
+/// An order goes from one state to the next, and never back. Only 'moveTo' changes the state, so all rules are in one place.
+class Order
+{
+    const int64 number
+    State state
+
+    static Order open (const int64 number)
+    {
+        return Order (number: number, state: State.NEW)
+    }
+
+    static const bool canFollow (const State from, const State to)
+        never throws
+    {
+        // without a 'default': if there is one more state, the compiler asks what can follow it
+        switch (from)
+        {
+            case State.NEW:
+                return to == State.PAID or to == State.CANCELLED
+            case State.PAID:
+                return to == State.SENT or to == State.CANCELLED
+            case State.SENT:
+                return false
+            case State.CANCELLED:
+                return false
+        }
+    }
+
+    void moveTo (const State next)
+        ensures this.state == next
+        ensures (throws) this.state == old (this.state)
+        throws only WrongStateException
+    {
+        if (not Order.canFollow (from: this.state, to: next))
+        {
+            throw WrongStateException (message: "this order cannot do that now", state: this.state)
+        }
+        this.state = next
+    }
+}
+
+class Main
+{
+    static const String describe (const State state)
+    {
+        switch (state)
+        {
+            case State.NEW:
+                return "new"
+            case State.PAID:
+                return "paid"
+            case State.SENT:
+                return "sent"
+            case State.CANCELLED:
+                return "cancelled"
+        }
+    }
+
+    static void main ()
+    {
+        Order order = Order.open (7)
+        try
+        {
+            order.moveTo (State.PAID)
+            order.moveTo (State.SENT)
+            order.moveTo (State.CANCELLED)
+        }
+        catch (const WrongStateException exception)
+        {
+            print (exception.getMessage (), Main.describe (exception.state))
+        }
+        print ("order", order.number, "is", Main.describe (order.state))
+    }
+}

@@ -59,6 +59,13 @@ do
     "$levain" guide "$topic" | cmp - "$tests/../skills/levain/guide/$topic.md" || fail "'$topic' is another page"
 done
 grep -q "^# Getting the compiler" "$work/output" || fail "the last topic is 'install'"
+"$levain" guide examples | cmp - "$tests/../skills/levain/examples/README.md" || fail "the guide has the list of examples"
+for example in "$tests"/../skills/levain/examples/*.lev
+do
+    name=$(basename "$example")
+    "$levain" guide "$name" | cmp - "$example" || fail "the guide has no '$name'"
+    grep -q "^| \[$name\]($name) |" "$tests/../skills/levain/examples/README.md" || fail "'$name' is not in the list"
+done
 "$levain" guide nothing > "$work/output" 2>&1 && fail "there is no such topic"
 grep -q "no topic 'nothing', but: overview mistakes" "$work/output" || fail "it lists the topics"
 "$levain" guide tasks --json > "$work/output" 2>&1 && fail "the guide has no options"

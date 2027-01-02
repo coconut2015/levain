@@ -1,0 +1,176 @@
+import system:Exception
+
+/// What the user typed is no formula. That is expected, so it is an exception and no error.
+class WrongFormulaException : Exception
+{
+    const int64 position
+}
+
+/// Reads a formula such as '2 * (3 + 4)' and calculates it. Each function reads one level of it, and is called by the
+/// level above: a sum has products, and a product has values.
+///
+/// All numbers stay within a limit. So no formula can be too much for 'int64', which would be an error. All of it is proved,
+/// for which each loop says what it keeps.
+class Calculator
+{
+    static const int64 MAX = 1_000_000_000
+
+    const String text
+    int64 position
+
+    invariant this.position >= 0 and this.position <= this.text.byteLength
+
+    static const int64 calculate (const String text)
+        throws only WrongFormulaException
+    {
+        Calculator calculator = Calculator (text: copy (text), position: 0)
+        calculator.skipSpaces ()
+        const int64 result = calculator.readSum ()
+        if (calculator.position < text.byteLength)
+        {
+            throw WrongFormulaException (message: "this is too much", position: calculator.position)
+        }
+        return result
+    }
+
+    /// Only what is within the limit goes on.
+    const int64 limit (const int64 value) const
+        ensures result == value
+        ensures result >= -MAX and result <= MAX
+    {
+        if (value < -MAX or value > MAX)
+        {
+            throw WrongFormulaException (message: "this number is too large", position: this.position)
+        }
+        return value
+    }
+
+    const int64 readSum ()
+        ensures result >= -MAX and result <= MAX
+    {
+        int64 sum = this.readProduct ()
+        while (this.peek () == '+' or this.peek () == '-')
+            invariant sum >= -MAX and sum <= MAX
+            invariant this.position >= 0 and this.position <= this.text.byteLength
+        {
+            const bool isPlus = this.peek () == '+'
+            this.advance ()
+            const int64 next = this.readProduct ()
+            sum = this.limit (isPlus ? sum + next : sum - next)
+        }
+        return sum
+    }
+
+    const int64 readProduct ()
+        ensures result >= -MAX and result <= MAX
+    {
+        int64 product = this.readValue ()
+        while (this.peek () == '*')
+            invariant product >= -MAX and product <= MAX
+            invariant this.position >= 0 and this.position <= this.text.byteLength
+        {
+            this.advance ()
+            const int64 next = this.readValue ()
+            product = this.limit (product * next)
+        }
+        return product
+    }
+
+    const int64 readValue ()
+        ensures result >= -MAX and result <= MAX
+    {
+        if (this.peek () == '(')
+        {
+            this.advance ()
+            const int64 value = this.readSum ()
+            if (this.peek () != ')')
+            {
+                throw WrongFormulaException (message: "a ')' is missing", position: this.position)
+            }
+            this.advance ()
+            return value
+        }
+        const int64 number = this.readNumber ()
+        return number
+    }
+
+    const int64 readNumber ()
+        ensures result >= 0 and result <= MAX
+    {
+        if (not Calculator.isDigit (this.peek ()))
+        {
+            throw WrongFormulaException (message: "a number is missing", position: this.position)
+        }
+        int64 number = 0
+        while (Calculator.isDigit (this.peek ()))
+            invariant number >= 0 and number <= MAX
+            invariant this.position >= 0 and this.position <= this.text.byteLength
+        {
+            number = this.limit (number * 10 + int64 (this.peek () - '0'))
+            this.position += 1
+        }
+        this.skipSpaces ()
+        return number
+    }
+
+    /// The next byte, or 0 at the end. So nobody has to ask for the end first.
+    const uint8 peek () const
+        ensures result == 0 or this.position < this.text.byteLength
+        never throws
+    {
+        return this.position < this.text.byteLength ? this.text[this.position] : 0
+    }
+
+    void advance ()
+        requires this.peek () != 0
+        never throws
+    {
+        this.position += 1
+        this.skipSpaces ()
+    }
+
+    void skipSpaces ()
+        never throws
+    {
+        while (this.peek () == ' ')
+            invariant this.position >= 0 and this.position <= this.text.byteLength
+        {
+            this.position += 1
+        }
+    }
+
+    static const bool isDigit (const uint8 byte)
+        never throws
+    {
+        return byte >= '0' and byte <= '9'
+    }
+}
+
+class Main
+{
+    static void show (const String text)
+        never throws
+    {
+        try
+        {
+            const int64 result = Calculator.calculate (text)
+            print (text, "=", result)
+        }
+        catch (const WrongFormulaException exception)
+        {
+            print (text, "is wrong at", exception.position, exception.getMessage ())
+        }
+    }
+
+    static void main ()
+    {
+        Main.show ("2 * (3 + 4)")
+        Main.show (" 10 - 2 - 3 ")
+        Main.show ("2 * (3 + 4")
+        Main.show ("2 +")
+        Main.show ("2 3")
+        Main.show ("9223372036854775808")
+        Main.show ("1000000000 + 1")
+        Main.show ("1000000000 * 1000000000")
+    }
+}

@@ -1,0 +1,138 @@
+import system:Exception
+
+class NotEnoughException : Exception
+{
+    const int64 wanted
+    const int64 available
+}
+
+/// One kind of item. The price is in cents.
+class Item
+{
+    const String name
+    int64 count
+    const int64 price
+
+    invariant this.count >= 0 and this.price >= 0
+
+    void putIn (const int64 amount)
+        requires amount > 0
+        ensures this.count == old (this.count) + amount
+    {
+        this.count += amount
+    }
+
+    void takeOut (const int64 amount)
+        requires amount > 0 and amount <= this.count
+        ensures this.count == old (this.count) - amount
+    {
+        this.count -= amount
+    }
+}
+
+class Stock
+{
+    Item[] items
+
+    /// The index of the item, or -1.
+    const int64 findIndex (const String name) const
+        ensures result >= -1 and result < this.items.length
+        never throws
+    {
+        for (int64 i = 0; i < this.items.length; ++i)
+        {
+            if (this.items[i].name == name)
+            {
+                return i
+            }
+        }
+        return -1
+    }
+
+    /// An item that is there already keeps its price.
+    void add (const String name, const int64 count, const int64 price)
+        requires count > 0 and price >= 0
+        never throws
+    {
+        const int64 index = this.findIndex (name)
+        if (index >= 0)
+        {
+            this.items[index].putIn (count)
+            return
+        }
+        this.items.append (Item (name: copy (name), count: count, price: price))
+    }
+
+    void take (const String name, const int64 count)
+        requires count > 0
+        throws only NotEnoughException
+    {
+        const int64 index = this.findIndex (name)
+        if (index < 0)
+        {
+            throw NotEnoughException (message: "no such item", wanted: count, available: 0)
+        }
+        const int64 available = this.items[index].count
+        if (count > available)
+        {
+            throw NotEnoughException (message: "not enough items", wanted: count, available: available)
+        }
+        this.items[index].takeOut (count)
+    }
+
+    const int64 getTotalValue () const
+        ensures result >= 0
+    {
+        int64 total = 0
+        for (const Item item in this.items)
+            invariant total >= 0
+        {
+            total += item.count * item.price
+        }
+        return total
+    }
+
+    Item? find (const String name) const
+    {
+        const int64 index = this.findIndex (name)
+        if (index < 0)
+        {
+            return null
+        }
+        return copy (this.items[index])
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        Stock stock = Stock ([])
+        stock.add (name: "apple", count: 10, price: 30)
+        stock.add (name: "pear", count: 4, price: 45)
+        stock.add (name: "apple", count: 2, price: 30)
+        stock.take ("apple", 5)
+        print ("total", stock.getTotalValue ())
+
+        const Item? pear = stock.find ("pear")
+        if (pear != null)
+        {
+            print (pear.name, pear.count, pear.price)
+        }
+        const Item? plum = stock.find ("plum")
+        if (plum == null)
+        {
+            print ("no plum")
+        }
+
+        try
+        {
+            stock.take ("pear", 9)
+        }
+        catch (const NotEnoughException exception)
+        {
+            print (exception.getMessage (), exception.wanted, exception.available)
+        }
+        print ("total", stock.getTotalValue ())
+    }
+}

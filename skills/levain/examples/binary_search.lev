@@ -1,0 +1,51 @@
+/// A search in a sorted array. All of it is proved: no check can fail, and an index that it returns is the right one.
+class Search
+{
+    static const int64? find (const int64[] values, const int64 wanted)
+        requires forall (int64 i = 1; i < values.length; ++i) values[i - 1] <= values[i]
+        ensures result == null or values[result] == wanted
+        never errors
+    {
+        int64 low = 0
+        int64 high = values.length
+        while (low < high)
+            invariant 0 <= low and low <= high
+            invariant high <= values.length
+        {
+            // not '(low + high) / 2', which could be too large
+            const int64 middle = low + (high - low) / 2
+            if (values[middle] == wanted)
+            {
+                return middle
+            }
+            if (values[middle] < wanted)
+            {
+                low = middle + 1
+            }
+            else
+            {
+                high = middle
+            }
+        }
+        return null
+    }
+
+    static void show (const int64[] values, const int64 wanted)
+        requires forall (int64 i = 1; i < values.length; ++i) values[i - 1] <= values[i]
+    {
+        const int64? index = Search.find (values, wanted)
+        if (index == null)
+        {
+            print (wanted, "is not there")
+            return
+        }
+        print (wanted, "is at", index)
+    }
+
+    static void main ()
+    {
+        const int64[] values = [2, 3, 5, 7, 11]
+        Search.show (values, 7)
+        Search.show (values, 4)
+    }
+}
