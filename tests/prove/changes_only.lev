@@ -38,6 +38,49 @@ class Closed : Account
     }
 }
 
+class Base
+{
+    int64 first
+    int64 second
+
+    virtual void change ()
+        never throws
+        changes only this.first
+    {
+        this.first = 1
+    }
+}
+
+class Derived : Base
+{
+    /// Both limits together allow nothing.
+    override void change ()
+        never throws
+        changes only this.second
+    {
+    }
+}
+
+class Holder
+{
+    Derived inner
+
+    /// Right, since nothing of 'this.inner' changes.
+    void change (int64[] values)
+        ensures this.inner.first == old (this.inner.first)
+        changes only values
+    {
+        this.inner.change ()
+        values.clear ()
+    }
+
+    void clear ()
+    {
+        this.inner.first = 0
+        this.inner.second = 0
+    }
+}
+
 class Main
 {
     /// Proved: the limits stay as they are.

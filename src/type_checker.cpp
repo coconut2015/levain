@@ -5472,7 +5472,11 @@ namespace levain
                                       "' cannot change, so leave it out");
                         }
                     }
-                    if (known.count (name) != 0 || !known.insert (what).second)
+                    const auto next = known.lower_bound (name + ".");
+                    const bool hasField = next != known.end () &&
+                                          next->compare (0, name.size () + 1, name + ".") == 0;
+                    if (known.count (name) != 0 || (!isField && hasField) ||
+                        !known.insert (what).second)
                     {
                         fail (place, "wrong-contract", "'" + what + "' is here twice");
                     }

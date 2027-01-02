@@ -28,6 +28,12 @@ class Account
         this.balance = 0
     }
 
+    void clearAll ()
+        changes only this.balance, this
+    {
+        this.balance = 0
+    }
+
     void clearTwice ()
         changes only this.balance, this.balance
     {

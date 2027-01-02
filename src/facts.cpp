@@ -1459,7 +1459,10 @@ namespace levain
                         part.fields.emplace (field, extent);
                     }
                 }
-                both[variable] = part;
+                if (!part.fields.empty ())
+                {
+                    both[variable] = part;
+                }
             }
             return both;
         }
