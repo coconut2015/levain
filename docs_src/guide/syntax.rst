@@ -88,6 +88,7 @@ A class can have one constructor. It has the name of the class, and no type in f
 - It can have contracts and throw exceptions. ``ensures`` can use ``this``, and ``requires`` cannot, since there is no object yet.
 - If it throws an exception, the fields that have a value already are released if they have to be.
 - There is no ``return`` in it.
+- With the value of the last field, all fields move into the object. So a name for a part of one, such as what a getter returns, is not used after that. Get it again.
 - If a class has a constructor, there is no other way to make its objects. Other ways get names, as ``static`` functions that call it.
 - Exceptions, singletons and classes with a field with ``&`` cannot have one yet. Neither can a class if releasing it, or its base class, needs a
   function without a body.

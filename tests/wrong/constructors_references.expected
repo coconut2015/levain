@@ -1,0 +1,3 @@
+constructors_references.lev:23:9: error: all fields have a value here, so they move into the object, but 'items' refers to 'this.box' and is still needed; get it again after this [still-used]
+constructors_references.lev:38:9: error: all fields have a value here, so they move into the object, but 'same' refers to 'this.fixed' and is still needed; get it again after this [still-used]
+constructors_references.lev:66:9: error: all fields have a value here, so they move into the object, but 'items' refers to 'this.box' and is still needed; get it again after this [still-used]
