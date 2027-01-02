@@ -35,6 +35,39 @@ memory for one label at a time, however many names there are.
 
 There are no cycles of objects in Levain, so nothing is left over.
 
+.. _immutable-classes:
+
+Objects that never change
+-------------------------
+
+With ``@immutable`` in front of it, an object of a class never changes, as a ``String`` never does:
+
+.. literalinclude:: ../../tests/docs/immutable_classes.lev
+   :start-after: // [immutable]
+   :end-before: // [immutable end]
+
+So several places can have the same one. A ``copy`` in the same context makes no new arrays, and only counts how many refer to
+them. It costs the same for three words and for a million:
+
+.. literalinclude:: ../../tests/docs/immutable_classes.lev
+   :start-after: // [use]
+   :end-before: // [use end]
+
+In another context, a ``copy`` is a real one, since the memory of the first context can go away sooner. So each
+:doc:`task <tasks>` has copies of its own, and no counter needs a lock.
+
+The compiler checks the class:
+
+- **Each field is** ``const``, and so is each function of an object, with ``const`` after its ``)``.
+- **Nothing in a field can change**: no ``SharedContext``, ``Context``, ``Link`` or ``Atomic``, nothing ``Releasable``, and nothing that belongs to somebody else, with ``&``.
+- **A class that inherits from an** ``@immutable`` **one, or implements such an interface, has to be it too**, since an object could change otherwise.
+- In a template, it is checked for the types that are used.
+
+A variable for such an object can still get another one, as ``newest`` does. Only the object itself stays as it is.
+
+Use it for what many places keep and nobody changes, such as a parsed file, a configuration or a message. A class
+without arrays gains nothing, since its numbers are copied as fast and its texts are shared anyway. What is often changed a little is better without it, since each change makes a new object.
+
 Contexts
 --------
 

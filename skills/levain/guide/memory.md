@@ -4,6 +4,8 @@ Nothing is freed by hand, and there is no garbage collector. A text or an array 
 
 - **An object is a value with one owner that can change it.** Another one that can change is made with `copy (x)`.
 - Two `const` names can share an object or an array without a copy. Texts are always shared.
+- **`@immutable` in front of a class says that its objects never change.** All fields and functions in it are `const`. Then a `copy` in the same
+  context only counts, however large its arrays are. Use it for what many places keep, such as a parsed file.
 - **`&` at a call says that the function changes the variable**: `f (&total)`. The object in front of a dot needs none.
 - `copy` is also needed where something goes to a place that lives longer, such as a `const` parameter that becomes a field.
 - While something refers to a part of an object, such as the element of a loop, nothing else can change that object.

@@ -1597,18 +1597,33 @@ namespace levain
         return first != nullptr && isQueueType (first->type);
     }
 
+    namespace
+    {
+        bool
+        hasMark (const Symbol* symbol, std::string_view name)
+        {
+            for (const Node* mark = symbol->node->firstChild->firstChild; mark != nullptr;
+                 mark = mark->next)
+            {
+                if (mark->kind == NodeKind::Annotation && mark->lexeme.text == name)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
     bool
     isMarkedShared (const Symbol* symbol)
     {
-        for (const Node* mark = symbol->node->firstChild->firstChild; mark != nullptr;
-             mark = mark->next)
-        {
-            if (mark->kind == NodeKind::Annotation && mark->lexeme.text == "shared")
-            {
-                return true;
-            }
-        }
-        return false;
+        return hasMark (symbol, "shared");
+    }
+
+    bool
+    isImmutable (const Symbol* symbol)
+    {
+        return hasMark (symbol, "immutable");
     }
 
     namespace
@@ -1697,7 +1712,7 @@ namespace levain
             {
                 return describeRelease (symbol);
             }
-            if (canHaveHeirs (symbol) && !isMarkedShared (symbol))
+            if (canHaveHeirs (symbol) && !isMarkedShared (symbol) && !isImmutable (symbol))
             {
                 return "nobody knows what classes add that inherit from '" + symbol->name +
                        "', since it is not '@shared'";
@@ -1712,6 +1727,68 @@ namespace levain
             }
             return "";
         }
+    }
+
+    namespace
+    {
+        std::string
+        findChanging (const Symbol* field, std::set<const Symbol*>& seen)
+        {
+            const Type* type = field->type;
+            if (type == nullptr)
+            {
+                return ""; // that was an error already
+            }
+            if (field->isReference)
+            {
+                return "'" + field->name + "' refers to what somebody else has";
+            }
+            while (type->is (TypeKind::Optional) || type->is (TypeKind::Slice))
+            {
+                type = type->element;
+            }
+            if (type->is (TypeKind::Link))
+            {
+                return "what the link '" + field->name + "' leads to can change";
+            }
+            if (isForTasks (type) || isContextType (type))
+            {
+                return "'" + field->name + "' is there for changes";
+            }
+            if (!type->is (TypeKind::Class) || !seen.insert (type->symbol).second)
+            {
+                return "";
+            }
+            if (isImmutable (type->symbol))
+            {
+                return ""; // that is checked there
+            }
+            if (hasRelease (type->symbol))
+            {
+                return describeRelease (type->symbol);
+            }
+            if (canHaveHeirs (type->symbol))
+            {
+                return "nobody knows what classes add that inherit from '" + type->name +
+                       "', since it is not '@immutable'";
+            }
+            for (const Symbol* part : type->symbol->fields)
+            {
+                const std::string reason = findChanging (part, seen);
+                if (!reason.empty ())
+                {
+                    return reason;
+                }
+            }
+            return "";
+        }
+    }
+
+    std::string
+    getChanging (const Symbol* field)
+    {
+        std::set<const Symbol*> seen;
+        return findChanging (field, seen);
     }
 
     std::string

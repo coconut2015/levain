@@ -1,0 +1,132 @@
+/// The kinds of fields that an '@immutable' object can have. All of them are shared or copied in the right way.
+class Point
+{
+    const int64 x
+    const String[] names
+}
+
+@immutable
+interface Sized
+{
+    const int64 getSize () const
+        never throws
+}
+
+@immutable
+class Many : Sized
+{
+    const int64[4] few
+    const int64[max] capped
+    const int64[]? maybe
+    const int64[]? missing
+    const Point point
+    const Point[] points
+    const String[][] rows
+    const Many[] inner
+
+    invariant this.points.length > 0
+
+    @overrides
+    const int64 getSize () const
+        never throws
+    {
+        return this.points.length
+    }
+}
+
+@immutable
+class Group
+{
+    const Sized[] members
+    const Sized? best
+}
+
+interface Listed
+{
+    const int64 getCount () const
+        never throws
+}
+
+/// It is not '@immutable' itself, and its objects are not copied with others all the same.
+class NameList : Listed
+{
+    const String[] names
+
+    @overrides
+    const int64 getCount () const
+        never throws
+    {
+        return this.names.length
+    }
+}
+
+/// Its arrays are inside of other objects.
+@immutable
+class Nested
+{
+    const Point point
+    const Point[2] both
+    const Point? maybe
+    const NameList list
+    const NameList? other
+}
+
+class Main
+{
+    /// Copies need no memory for the 1000 texts that they all have.
+    static void copyNested ()
+    {
+        const String[] names = array (1000, "name")
+        const Nested nested = Nested (point: Point (x: 1, names: copy (names)), both: [Point (x: 2, names: copy (names)), Point (x: 3, names: copy (names))],
+                                      maybe: Point (x: 4, names: copy (names)), list: NameList (copy (names)),
+                                      other: NameList (copy (names)))
+        const int64 before = Memory.used ()
+        Nested[] copies = []
+        for (int64 i = 0; i < 100; ++i)
+        {
+            copies.append (copy (nested))
+        }
+        print (copies[99].list.getCount (), copies[99].point.names[999], copies[99].both[1].names.length, Memory.used () - before < 200000)
+        String[] own = copy (copies[0].point.names)
+        own[0] = "other"
+        Point point = copy (copies[0].point)
+        point = Point (x: 5, names: copy (own))
+        print (own[0], point.names[0], nested.point.names[0])
+    }
+
+    static Many make (const String name)
+    {
+        int64[max] capped = array (max: 10)
+        capped.append (5)
+        const Point point = Point (x: 1, names: [String.concat (name, "!")])
+        return Many (few: [1, 2, 3, 4], capped: copy (capped), maybe: [7, 8], missing: null, point: copy (point), points: [copy (point), copy (point)], rows: [["a"], [String.concat (name, "?")]], inner: [])
+    }
+
+    static void main ()
+    {
+        Main.copyNested ()
+        Many one = copy (Main.make ("x"))
+        const Many two = copy (one)
+        const Many three = Many (few: [1, 2, 3, 4], capped: copy (two.capped), maybe: copy (two.maybe), missing: null, point: copy (two.point), points: copy (two.points), rows: copy (two.rows), inner: [copy (one), copy (two)])
+        one = copy (Main.make ("yy"))
+        Many[] all = []
+        for (int64 i = 0; i < 5; ++i)
+        {
+            all.append (copy (three))
+        }
+        const Many gone = all.removeLast ()
+        print (gone.rows.length, one.point.names[0], two.point.names[0], all[3].inner[1].rows[1][0], all[0].capped[0], two.few[3])
+        Group group = Group (members: [copy (one), copy (two)], best: copy (one))
+        const Group same = copy (group)
+        @context
+        {
+            const Group inner = copy (same)
+            group = copy (inner)
+        }
+        const Sized? best = copy (group.best)
+        if (best != null)
+        {
+            print (best.getSize (), group.members.length, same.members[1].getSize ())
+        }
+    }
+}

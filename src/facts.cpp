@@ -664,7 +664,10 @@ namespace levain
                 return symbol->isElement ? ownersOf (symbol->node->lastChild) : Symbols ();
             }
 
-            /** Whether a copy can share something, which are only texts. Arrays are made anew. */
+            /**
+             * Whether a copy can share something: texts, and the arrays of '@immutable' objects.
+             * Other arrays are made anew.
+             */
             static bool
             holdsTexts (const Type* type)
             {
@@ -679,7 +682,9 @@ namespace levain
                         continue;
                     }
                     if (next->is (TypeKind::Str) || next->is (TypeKind::Link) ||
-                        (next->is (TypeKind::Class) && next->symbol->isOpen))
+                        (next->is (TypeKind::Class) &&
+                         (next->symbol->isOpen ||
+                          (isImmutable (next->symbol) && holdsPointers (next)))))
                     {
                         return true; // what inherits from an open class can add a text
                     }

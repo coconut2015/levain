@@ -1,0 +1,145 @@
+import system:Link
+import system:SharedContext
+
+class Plain
+{
+    int64 count
+}
+
+@immutable
+class Changing
+{
+    const int64 size
+    int64 count
+    Plain plain
+}
+
+@immutable
+class Referring
+{
+    const Plain& plain
+}
+
+class Hidden
+{
+    const SharedContext<Plain> shared
+}
+
+@immutable
+class Locked
+{
+    const SharedContext<Plain> shared
+    const Hidden hidden
+}
+
+@immutable
+class Linked
+{
+    const Link<Plain>[] links
+}
+
+class Base
+{
+    const int64 size
+
+    virtual const int64 getSize () const
+    {
+        return this.size
+    }
+}
+
+@immutable
+class Above : Base
+{
+}
+
+@immutable
+class Holding
+{
+    const Base base
+}
+
+@immutable
+class Root
+{
+    virtual void change ()
+    {
+        print ("changed")
+    }
+
+    virtual const int64 getSize () const
+    {
+        return 1
+    }
+}
+
+class Below : Root
+{
+}
+
+@immutable
+interface Sized
+{
+    const int64 getSize () const
+}
+
+class Box : Sized
+{
+    int64 size
+
+    @overrides
+    const int64 getSize () const
+    {
+        return this.size
+    }
+
+    void grow ()
+    {
+        this.size += 1
+    }
+}
+
+/// The functions are templates.
+@immutable
+class Mapping
+{
+    const int64 size
+
+    template <T>
+    const T first (const T value)
+    {
+        return value
+    }
+
+    void each (const int64 (const int64) use)
+    {
+        print (use (this.size))
+    }
+
+    static const int64 getLimit ()
+    {
+        return 1
+    }
+}
+
+@immutable
+interface Growing
+{
+    void grow ()
+}
+
+@immutable
+template <T>
+class Pair
+{
+    const T first
+}
+
+class Main
+{
+    static void main ()
+    {
+        const Pair<Base> pair = Pair<Base> (Base (1))
+        print (pair.first.getSize ())
+    }
+}

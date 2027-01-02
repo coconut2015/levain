@@ -1,0 +1,2 @@
+immutable_places.lev:1:2: error: '@immutable' has no arguments [wrong-annotation]
+immutable_places.lev:8:6: error: '@immutable' stands before a class or an interface, whose objects never change [wrong-immutable]

@@ -1,0 +1,102 @@
+import system:ReadWriteContext
+import system:Task
+
+// Tasks, readers and rounds copy the same '@immutable' objects at the same time. Each gets arrays of its own.
+
+@immutable
+class Document
+{
+    const String title
+    const int64[] numbers
+
+    const int64 getSum () const
+    {
+        int64 sum = 0
+        for (const int64 number in this.numbers)
+        {
+            sum += number
+        }
+        return sum
+    }
+}
+
+class Shelf
+{
+    Document[] documents
+}
+
+class Main
+{
+    static const int64 copyOften (const Document document)
+    {
+        int64 sum = 0
+        for (int64 i = 0; i < 2000; ++i)
+        {
+            const Document mine = copy (document)
+            const Document again = copy (mine)
+            sum += again.numbers[i % 10]
+        }
+        return sum
+    }
+
+    static const int64 readOften (const ReadWriteContext<Shelf> shared)
+    {
+        int64 sum = 0
+        for (int64 i = 0; i < 2000; ++i)
+        {
+            Document mine = Document (title: "", numbers: [])
+            synchronized (const Shelf shelf in shared)
+            {
+                mine = copy (shelf.documents[i % 2])
+            }
+            const Document again = copy (mine)
+            sum += again.numbers[0] + again.title.byteLength
+        }
+        return sum
+    }
+
+    static void main ()
+    {
+        const Document document = Document (title: String.concat ("a", "b"), numbers: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+        tasks
+        {
+            const Task<int64> first = start Main.copyOften (document)
+            const Task<int64> second = start Main.copyOften (copy (document))
+            int64 own = 0
+            for (int64 i = 0; i < 2000; ++i)
+            {
+                const Document mine = copy (document)
+                own += mine.numbers[1]
+            }
+            const int64 one = first.get ()
+            const int64 two = second.get ()
+            print (one, two, own)
+        }
+
+        const ReadWriteContext<Shelf> shared = ReadWriteContext<Shelf> (Shelf ([copy (document), copy (document)]))
+        tasks
+        {
+            const Task<int64> first = start Main.readOften (shared)
+            const Task<int64> second = start Main.readOften (shared)
+            for (int64 i = 0; i < 200; ++i)
+            {
+                synchronized (Shelf shelf in shared)
+                {
+                    shelf.documents.append (copy (shelf.documents[0]))
+                }
+            }
+            const int64 one = first.get ()
+            const int64 two = second.get ()
+            print (one, two)
+        }
+
+        int64[] sums = array (1000, 0)
+        @parallel
+        for (int64& sum in sums)
+        {
+            const Document mine = copy (document)
+            sum = mine.getSum ()
+        }
+        print (sums[0], sums[999])
+    }
+}

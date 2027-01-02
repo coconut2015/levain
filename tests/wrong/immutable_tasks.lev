@@ -1,0 +1,70 @@
+import system:ReadWriteContext
+import system:Task
+
+@immutable
+class Document
+{
+    const int64[] numbers
+}
+
+class Plain
+{
+    const int64[] numbers
+}
+
+class Shelf
+{
+    const Document[] documents
+    const Plain[] others
+}
+
+class Main
+{
+    /// The copy can be in the context of the array, and then it only counts.
+    static void add (Document[] documents, const Document document)
+    {
+        documents.append (copy (document))
+    }
+
+    static void addPlain (Plain[] others, const Plain plain)
+    {
+        others.append (copy (plain))
+    }
+
+    static const int64 count (const Document document)
+    {
+        Document[] mine = []
+        Main.add (&mine, document)
+        return mine.length
+    }
+
+    static const int64 countPlain (const Plain plain)
+    {
+        Plain[] mine = []
+        Main.addPlain (&mine, plain)
+        return mine.length
+    }
+
+    static void main ()
+    {
+        const Document document = Document ([1, 2])
+        const Plain plain = Plain ([1, 2])
+        tasks
+        {
+            const Task<int64> first = start Main.count (document)
+            const Task<int64> second = start Main.countPlain (plain)
+            const int64 one = first.get ()
+            const int64 two = second.get ()
+            print (one, two)
+        }
+        const ReadWriteContext<Shelf> shared = ReadWriteContext<Shelf> (Shelf ([copy (document)], [copy (plain)]))
+        synchronized (const Shelf shelf in shared)
+        {
+            Document[] found = []
+            Main.add (&found, shelf.documents[0])
+            Plain[] same = []
+            Main.addPlain (&same, shelf.others[0])
+            print (found.length, same.length)
+        }
+    }
+}
