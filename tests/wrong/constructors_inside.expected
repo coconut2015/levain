@@ -1,0 +1,1 @@
+constructors_inside.lev:19:9: error: this calls 'Shape.getArea', which others can replace, and a class that inherits from 'Shape' has not set its own fields yet [wrong-constructor]
