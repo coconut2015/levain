@@ -434,6 +434,24 @@ found.reserve (limit / 2)
   compiler does not keep track of the room.
 - Without it, a full array doubles its room, starting with 8 elements, or grows in place if it can.
 
+### Arrays in arrays
+
+**Decided:** an array that can change has its inner arrays for itself, at any depth and in the fields of its elements. So they
+change in their place, as in `table[i][j] = 1`, `table[i].append (1)` and `rows[i].cells.clear ()`:
+
+```
+int64[][] table = array (rows, array (columns, 0))
+table[1][0] = 5
+```
+
+- **What goes in is new or a `copy`.** An array with `const` could be shared before, but then a change would also be seen
+  there. To count and copy at the first change, as Swift does, would be a hidden copy.
+- **`array (count, value)` makes a copy for each element**, if the value has arrays. In Python, all rows would be the same one. `fill` and `resize` do
+  not do that, and do not work for such elements. Who needs them can add one element after the other.
+- **What is taken out was only in there**, so it needs no `copy` to change.
+- Two rows that one call changes are compared, as all elements are. Those of `rows[i].cells` and `rows[j].cells` are not, so that is an error.
+- The prover treats the whole as one value, and so it knows that the other rows stay the same.
+
 ### Arrays with a fixed length
 
 **Decided:** the elements of a `T[SIZE]` are in the variable or the object itself, so it follows the rules for objects and

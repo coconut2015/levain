@@ -2256,12 +2256,12 @@ namespace lv
         mutable T data[LENGTH];
 
         static Fixed
-        of (const T& value)
+        of (Context& context, const T& value)
         {
             Fixed result;
             for (T& element : result.data)
             {
-                element = value;
+                element = duplicate (context, value);
             }
             return result;
         }
@@ -2479,12 +2479,10 @@ namespace lv
         {
             return Slice<T> (context);
         }
-        T* data = allocate<T> (context, count, line);
-        for (std::int64_t i = 0; i < count; ++i)
-        {
-            new (data + i) T (value);
-        }
-        return Slice<T> (data, count, context);
+        // if there is no memory for all of it, what is there already is freed
+        Slice<T> result (allocate<T> (context, count, line), 0, context);
+        result.fillWith (count, [&] (std::int64_t) { return duplicate (context, value); });
+        return result;
     }
 
     inline Str
@@ -2778,6 +2776,42 @@ namespace lv
         : std::true_type
     {
     };
+
+    /** Whether a value has arrays that can change, so that each element needs its own. */
+    template <class T> struct HasArrays : HasShareTo<T>
+    {
+    };
+
+    template <class T> struct HasArrays<Slice<T>> : std::true_type
+    {
+    };
+
+    template <class T> struct HasArrays<Capped<T>> : std::true_type
+    {
+    };
+
+    template <class T> struct HasArrays<std::optional<T>> : HasArrays<T>
+    {
+    };
+
+    template <class T, std::int64_t LENGTH> struct HasArrays<Fixed<T, LENGTH>> : HasArrays<T>
+    {
+    };
+
+    /** One more value for an array whose elements are all the same at first. */
+    template <class T>
+    T
+    duplicate (Context& context, const T& value)
+    {
+        if constexpr (HasArrays<T>::value)
+        {
+            return copy (context, value);
+        }
+        else
+        {
+            return value;
+        }
+    }
 
     /** A field of an '@immutable' object for a copy of it. An array can be the same one. */
     template <class T>

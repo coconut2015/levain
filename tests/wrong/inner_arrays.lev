@@ -1,0 +1,27 @@
+/// An array in an array that can change has one owner.
+class Row
+{
+    int64[] cells
+}
+
+class Main
+{
+    static void main ()
+    {
+        int64[][] table = [[1], [2]]
+        const int64[] row = [3]
+        table.append (row)
+        table[0] = row
+        table.insert (index: 0, value: row)
+        table.appendAll ([row])
+        Row[] rows = []
+        rows.append (Row (row))
+        int64[][] same = array (3, [1])
+        same.fill ([1])
+        same.resize (length: 5, value: [1])
+        const int64[][] fixed = [[1]]
+        fixed[0][0] = 2
+        fixed[0].append (2)
+        print (table.length, rows.length)
+    }
+}

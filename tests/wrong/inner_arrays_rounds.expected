@@ -1,0 +1,1 @@
+inner_arrays_rounds.lev:13:23: error: a round gets or frees memory of 'row', and the rounds of a '@parallel' loop run at the same time; only what has no memory of its own can change, such as numbers [parallel-loop]

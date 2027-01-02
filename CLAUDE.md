@@ -55,6 +55,8 @@ is now. This file has what they do not: the rules for changes, and where the lan
 - **`Facts::counted` and `Facts::refilled` say what the generated C++ does**, for tasks later: which counters it changes of what
   it was given, and for what it gets or frees memory. So whoever makes the emitter or the runtime copy a text or an array
   somewhere else changes `CountFinder` in `src/facts.cpp` too. When in doubt, it counts.
+- **An array that can change has its inner arrays for itself**, also those in fields of its elements. `checkNewElement` and each assignment need a new value or a `copy` (`canChangeOthers`, `isFresh`), and
+  `lv::fill` makes a copy for each element (`lv::duplicate`). So `rows[i].append (x)` changes nothing else. A new way to put something into an array has to keep that.
 - **An object of a class with `virtual` functions has one owner that can change it**, and is never cut off. In C++ it
   is in an `lv::Box`, and a parameter is a reference to the object itself.
 - **For a function that others can replace, only what is written counts.** Its facts say that it can do all that its

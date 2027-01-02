@@ -1,0 +1,18 @@
+/// A round can change the numbers in its row, but not get memory for it.
+class Main
+{
+    static void main ()
+    {
+        int64[][] table = [[1], [2]]
+        @parallel
+        for (int64[]& row in table)
+        {
+            row[0] = 2
+        }
+        @parallel
+        for (int64[]& row in table)
+        {
+            row.append (1)
+        }
+    }
+}

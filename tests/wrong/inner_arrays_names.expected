@@ -1,0 +1,5 @@
+inner_arrays_names.lev:26:30: error: 'table' can change, so another name for its elements is not allowed; use 'copy' [missing-copy]
+inner_arrays_names.lev:31:13: error: 'table' cannot change in a loop over it [wrong-loop]
+inner_arrays_names.lev:35:13: error: 'table' cannot change in a loop over it [wrong-loop]
+inner_arrays_names.lev:39:55: error: 'rows' is also changed through 'from' [still-used]
+inner_arrays_names.lev:40:41: error: 'table' is also changed through 'to' [still-used]

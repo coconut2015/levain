@@ -3663,7 +3663,7 @@ namespace levain
                 }
                 if (name == "array" && isFixed (node->type))
                 {
-                    return typeOf (node->type) + "::of (" +
+                    return typeOf (node->type) + "::of (" + context (node->context) + ", " +
                            value (first->next, node->type->element) + ")";
                 }
                 if (name == "array")

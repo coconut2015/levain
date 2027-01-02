@@ -1,0 +1,49 @@
+/// Nothing changes in an array of an array while another name still refers to it.
+class Row
+{
+    int64[] cells
+}
+
+class Main
+{
+    static void move (int64[] from, int64[] to)
+    {
+        to.append (from.removeLast ())
+    }
+
+    static void read (int64[] to, const int64[] from)
+    {
+        to.appendAll (from)
+    }
+
+    static void grow (int64[][] table)
+    {
+        table[0].append (1)
+    }
+
+    static void names (int64[][] table, Row[] rows)
+    {
+        const int64[] name = table[0]
+        table[0].append (1)
+        print (name.length)
+        for (const int64 value in table[0])
+        {
+            table[1].append (value)
+        }
+        for (int64[]& row in table)
+        {
+            table[0][0] = 1
+            row.append (1)
+        }
+        Main.move (from: &table[0], to: &table[1])
+        Main.move (from: &rows[0].cells, to: &rows[1].cells)
+        Main.read (to: &table[0], from: table[1])
+    }
+
+    static void main ()
+    {
+        int64[][] table = [[1], [2]]
+        Row[] rows = []
+        Main.names (&table, &rows)
+    }
+}

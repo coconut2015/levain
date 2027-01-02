@@ -1,4 +1,4 @@
-/// What is taken out of an array can share its own arrays, so it is copied before it changes.
+/// Each array in an array that can change is only in there, so what is taken out of it can change too.
 class Box
 {
     int64[] items
@@ -10,18 +10,17 @@ class ArrayOwners
     {
         int64[][] rows = [[0], [0]]
         const int64[] fixed = [1]
-        rows.fill (fixed)
-        rows.insert (index: 0, value: fixed)
+        rows.insert (index: 0, value: copy (fixed))
+        rows[1] = copy (fixed)
         const int64[] taken = rows.removeLast ()
-        int64[] own = copy (taken)
+        int64[] own = rows.removeLast ()
         own[0] = 9
-        print (rows[0][0], rows[1][0], taken[0], own[0], fixed[0])
+        print (rows[0][0], rows.length, taken[0], own[0], fixed[0])
 
         const Box[] boxes = [Box (items: [5])]
         Box[] more = []
-        more.appendAll (boxes)
-        const Box shared = more.removeLast ()
-        Box box = copy (shared)
+        more.appendAll (copy (boxes))
+        Box box = more.removeLast ()
         box.items[0] = 7
         print (boxes[0].items[0], box.items[0])
 

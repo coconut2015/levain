@@ -306,7 +306,7 @@ context.
 4. **`SharedContext` and messages** with a `Context` in them, in steps 2 and 3 of [threads.md](threads.md). **Done before that:** a task can have a `Context` for changes, and return one.
 5. **What the prover knows** about links.
 
-A content with maps of lists also needs arrays in arrays that change in place. The steps work without that.
+A content with maps of lists also needs arrays in arrays that change in place. These work now.
 
 The class `SharedContext` of the runtime, which is the global context, gets another name.
 

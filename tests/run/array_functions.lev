@@ -83,7 +83,7 @@ class ArrayFunctions
         accounts.append (Account (owner: "Ada", history: [1]))
         accounts.insert (index: 0, value: Account (owner: "Bob", history: [2, 3]))
         const Account[] copied = copy (accounts)
-        accounts.appendAll (copied)
+        accounts.appendAll (copy (copied))
         const Account taken = accounts.removeSwap (2)
         Account other = copy (taken)
         other.history.append (4)

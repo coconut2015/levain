@@ -1,0 +1,174 @@
+import system:Error
+
+// Arrays in arrays change in their place, at any depth and also in a field of an element.
+class Row
+{
+    int64[] cells
+    String[] names
+}
+
+/// As a map would do it: a key finds its list, which changes without a copy.
+class Orders
+{
+    String[] keys
+    String[][] values
+
+    void add (const String key)
+    {
+        if (not this.keys.contains (key))
+        {
+            this.keys.append (copy (key))
+            this.values.append ([])
+        }
+    }
+
+    String[]& getMutable (const String key)
+    {
+        for (int64 i = 0; i < this.keys.length - 1; ++i)
+        {
+            if (this.keys[i] == key)
+            {
+                return &this.values[i]
+            }
+        }
+        return &this.values[this.keys.length - 1]
+    }
+}
+
+class Main
+{
+    static void add (int64[] row, const int64 value)
+    {
+        row.append (value)
+    }
+
+    static void move (int64[] from, int64[] to)
+    {
+        const int64 last = from.removeLast ()
+        to.append (last)
+    }
+
+    static const int64 sum (const int64[][] table)
+    {
+        int64 result = 0
+        for (const int64[] row in table)
+        {
+            for (const int64 value in row)
+            {
+                result += value
+            }
+        }
+        return result
+    }
+
+    static void tables ()
+    {
+        int64[][] table = []
+        for (int64 i = 0; i < 3; ++i)
+        {
+            table.append ([i, i + 1])
+        }
+        table[1][0] = 10
+        table[2].append (7)
+        Main.add (&table[0], value: 5)
+        Main.move (from: &table[2], to: &table[1])
+        table[0].swap (0, 2)
+        table.swap (0, 1)
+        table[2] = [4, 4]
+        table[2][1] += 1
+        print (Main.sum (table), table[0].length, table[1][0], table[2][1])
+
+        int64[][] zeros = array (3, array (2, 0))
+        zeros[1][1] = 8
+        for (int64[]& row in zeros)
+        {
+            row[0] += 1
+            row.append (2)
+        }
+        @parallel
+        for (int64[]& row in zeros)
+        {
+            row[0] = row[1] * 2
+        }
+        print (Main.sum (zeros), zeros[0][1], zeros[1][0], zeros[2].length)
+        int64[][] copied = copy (zeros)
+        copied[0][0] = 100
+        int64[] taken = copied.removeAt (0)
+        taken.append (1)
+        print (zeros[0][0], taken[0], taken.length, copied.length)
+        zeros.sort ((const int64[] left, const int64[] right) => left[0] > right[0])
+        print (zeros[0][0])
+    }
+
+    static void objects ()
+    {
+        Row[] rows = [Row (cells: [], names: []), Row (cells: [], names: [])]
+        rows[1].cells.append (3)
+        rows[1].names.append (String.concat ("a", "b"))
+        rows[0].names.appendAll (rows[1].names)
+        rows[1].names[0] = String.concat ("c", "d")
+        for (Row& row in rows)
+        {
+            row.cells.append (1)
+        }
+        print (rows[0].names[0], rows[1].names[0], rows[1].cells.length)
+
+        int64[][][] deep = array (2, array (2, array (2, 1)))
+        deep[1][0][1] = 9
+        deep[0][1].append (4)
+        print (deep[0][0][1], deep[1][0][1], deep[1][1][1], deep[0][1].length)
+
+        const int64[max] small = array (max: 2)
+        const int64[max] larger = array (max: 3)
+        int64[][max] capped = [copy (small), copy (larger)]
+        capped[0].append (1)
+        capped[1].append (2)
+        int64[2][] fixed = array (2, [1])
+        fixed[0].append (6)
+        print (capped[0].length, capped[1].maxLength, fixed[0].length, fixed[1].length)
+    }
+
+    static void contexts ()
+    {
+        String[][] kept = [[]]
+        @context
+        {
+            for (int64 i = 0; i < 100; ++i)
+            {
+                const String text = String.concat ("text ", "here")
+                kept[0].append (copy (text))
+                kept.append (copy ([text]))
+            }
+            kept[1][0] = copy (String.concat ("other", "!"))
+        }
+        print (kept.length, kept[0].length, kept[0][99], kept[1][0], kept[100][0])
+    }
+
+    static void main ()
+    {
+        Main.tables ()
+        Main.objects ()
+        Main.contexts ()
+        Orders orders = Orders (keys: [], values: [])
+        orders.add ("Ada")
+        orders.add ("Bob")
+        orders.add ("Ada")
+        orders.getMutable ("Ada").append ("tea")
+        orders.getMutable ("Bob").append ("milk")
+        orders.getMutable ("Ada").append (String.concat ("cof", "fee"))
+        print (orders.values.length, orders.values[0].length, orders.values[0][1])
+        int64[][] table = [[1, 2], [3]]
+        const int64 same = table.length - 1
+        try
+        {
+            int64[][] own = copy (table)
+            Main.move (from: &own[same], to: &own[1])
+        }
+        catch (const Error error)
+        {
+            print (error.getMessage ())
+        }
+        table[0].clear ()
+        print (table[0][same])
+    }
+}
