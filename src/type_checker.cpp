@@ -5446,6 +5446,14 @@ namespace levain
                                       "a singleton");
                         }
                         name = type->name; // of a template, with its types
+                        const auto maker = type->symbol->members.find (std::string (INSTANCE_NAME));
+                        if (maker != type->symbol->members.end () &&
+                            maker->second->singleton != nullptr &&
+                            !maker->second->singleton->isMutable)
+                        {
+                            fail (place, "cannot-change",
+                                  "'" + name + "' cannot change, so leave it out");
+                        }
                         what = name;
                     }
                     else
