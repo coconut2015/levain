@@ -196,6 +196,7 @@ namespace levain
                     {
                         requireShared (symbol);
                         requireImmutable (symbol);
+                        attempt ([&] { requireNoConstructor (symbol); });
                     }
                 }
                 if (m_program.diagnostics.empty ())
@@ -12732,7 +12733,8 @@ namespace levain
                         }
                         if (!isPlain (called->type))
                         {
-                            addResult (called->node, inner); // it can be a part of an argument
+                            // it can be a part of an argument
+                            addResult (called->node->firstChild->next->next->next, inner);
                         }
                         if (search.seen.emplace (called, inner).second)
                         {
@@ -12753,7 +12755,7 @@ namespace levain
                 return nullptr;
             }
 
-            /** Adds the name of the result in a contract. */
+            /** Adds the name of the result in contracts. */
             static void
             addResult (const Node* node, Names& names)
             {
@@ -12785,13 +12787,17 @@ namespace levain
 
             /** The constructor of a base class has to run for each object. */
             void
-            requireNoConstructor (const Node* node, const Symbol* symbol)
+            requireNoConstructor (const Symbol* symbol)
             {
+                if (getConstructor (symbol) != nullptr)
+                {
+                    return;
+                }
                 for (const Symbol* base = symbol->base; base != nullptr; base = base->base)
                 {
                     if (getConstructor (base) != nullptr)
                     {
-                        fail (node, "cannot-make",
+                        fail (symbol->node, "wrong-constructor",
                               "'" + base->name + "' has a constructor, so '" + symbol->name +
                                   "' needs one too, which calls it");
                     }
@@ -12939,10 +12945,6 @@ namespace levain
                 if (constructor != nullptr && !node->isWhole)
                 {
                     return inferConstructor (node, found);
-                }
-                if (constructor == nullptr && found->base != nullptr)
-                {
-                    requireNoConstructor (callee, found);
                 }
                 if (node->isWhole)
                 {
