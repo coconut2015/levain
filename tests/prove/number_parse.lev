@@ -1,0 +1,29 @@
+// The functions themselves are proved, and callers know nothing about a number but its type.
+class Main
+{
+    static const int64 readPort (const String text)
+        ensures result >= 0
+    {
+        const int64 port = int64.parse (text)
+        return port
+    }
+
+    static const int64 readByte (const String text)
+        ensures result >= 0 and result <= 255
+        never errors
+    {
+        const uint8 byte = uint8.parse (text)
+        return int64 (byte)
+    }
+
+    static const int64 getNext (const String text)
+    {
+        const int64? number = int64.tryParse (text)
+        return number == null ? 0 : number + 1
+    }
+
+    static const int32 main (const String[] arguments)
+    {
+        return 0
+    }
+}

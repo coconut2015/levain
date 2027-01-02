@@ -42,6 +42,18 @@ lowest bits instead, and ``int8.wrappingAdd (a, b)``, ``wrappingSub`` and
 ``wrappingMul`` wrap around. ``int8.saturatingAdd (a, b)``, ``saturatingSub`` and
 ``saturatingMul`` stop at the highest and the lowest value, so 100 + 100 is 127.
 
+``int64.parse (text)`` reads a number, and so does each other integer type. It throws a ``NumberFormatException``
+if the text is no number, or one that does not fit. ``int64.tryParse (text)`` gives ``null`` then, so its result is an ``int64?``:
+
+.. literalinclude:: ../../tests/docs/number_parse.lev
+   :start-after: // [parse]
+   :end-before: // [parse end]
+   :dedent: 4
+
+- Use ``tryParse`` if wrong input is a part of the normal work, such as what somebody types.
+- A number has digits, with a ``-`` or ``+`` in front of them or without. Nothing else is allowed, also no spaces.
+  Types such as ``uint64`` allow no ``-``.
+
 ``float32.multiplyAdd (a, b, c)`` is ``a * b + c``, rounded only once. The compiler
 never does that by itself.
 

@@ -1,0 +1,29 @@
+// Each integer type has 'parse' and 'tryParse', with one text.
+class Main
+{
+    static void wrongArguments (const String text, const int64 count)
+    {
+        const int64 marked = int64.parse (&text)
+        print (marked)
+        const int8? first = int8.tryParse ()
+        print (first == null)
+        const int8? second = int8.tryParse (count)
+        print (second == null)
+        const int8? third = int8.tryParse (text, text)
+        print (third == null)
+        const int16? fourth = int8.tryParse (text)
+        print (fourth == null)
+        const int8? fifth = int8.tryParse (text: text)
+        print (fifth == null)
+        const int8 sixth = int8.tryParse (text)
+        print (sixth)
+        const float64 seventh = float64.parse (text)
+        print (seventh)
+        int8.tryParse (text)
+    }
+
+    static const int32 main (const String[] arguments)
+    {
+        return 0
+    }
+}

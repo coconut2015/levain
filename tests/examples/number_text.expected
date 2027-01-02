@@ -1,8 +1,3 @@
 passed NumbersTest.writesNumbers
-passed NumbersTest.readsNumbers
 passed NumbersTest.readsWhatItWrites
-passed NumbersTest.refusesTooLarge
-passed NumbersTest.refusesTooLow
-passed NumbersTest.refusesLetters
-passed NumbersTest.refusesNothing
-example.lev: 7 of 7 tests passed
+example.lev: 2 of 2 tests passed

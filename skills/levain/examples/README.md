@@ -10,7 +10,7 @@ The compiler has them too: `levain guide calculator.lev` shows one.
 | [binary_search.lev](binary_search.lev) | A loop that is proved completely, with `never errors` |
 | [calculator.lev](calculator.lev) | A parser: going through a text, and wrong input as an exception. All of it is proved |
 | [word_lengths.lev](word_lengths.lev) | Counting in an array that grows, and tests |
-| [number_text.lev](number_text.lev) | A number to a text and back, which the library does not have yet |
+| [number_text.lev](number_text.lev) | A number to a text, which the library does not have yet |
 | [states.lev](states.lev) | An `enum` with a `switch`, rules for what can follow, and a promise for the way of an exception |
 | [shapes.lev](shapes.lev) | An interface, an array with different objects, a template with a lambda |
 | [graph.lev](graph.lev) | Objects that lead to each other in a circle, with `Context` and `Link` |

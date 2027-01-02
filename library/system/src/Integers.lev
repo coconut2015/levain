@@ -1,0 +1,255 @@
+import system:NumberFormatException
+
+/// Reads integers. The compiler calls these for 'int64.parse (text)' and 'int64.tryParse (text)', and so on for the other
+/// types. A number has digits, with a '-' or '+' in front of them or without, and nothing else, also no spaces. Unsigned
+/// types have no '-'.
+public class Integers
+{
+    static const int64 LOWEST = -9_223_372_036_854_775_808
+    static const uint64 HIGHEST = 18_446_744_073_709_551_615
+
+    /// The number in a text, or null if it is none from 'lowest' to 'highest'. It is a negative one until the end, since
+    /// the lowest number has no positive counterpart.
+    static const int64? readSigned (const String text, const int64 lowest, const int64 highest)
+        requires lowest < 0 and highest > 0
+        ensures result == null or (result >= lowest and result <= highest)
+        never throws
+        never allocates
+    {
+        const bool isNegative = text.byteLength > 0 ? text[0] == '-' : false
+        const int64 start = Integers.skipSign (text)
+        if (text.byteLength == start)
+        {
+            return null
+        }
+        int64 number = 0
+        for (int64 i = start; i < text.byteLength; ++i)
+            invariant number <= 0
+        {
+            const uint8 byte = text[i]
+            if (byte < '0' or byte > '9')
+            {
+                return null
+            }
+            const int64 digit = int64 (byte - '0')
+            if (number < (LOWEST + digit) / 10)
+            {
+                return null
+            }
+            number = number * 10 - digit
+        }
+        if (isNegative)
+        {
+            return number >= lowest ? number : null
+        }
+        return number >= -highest ? -number : null
+    }
+
+    /// The same for numbers that are never negative.
+    static const uint64? readUnsigned (const String text, const uint64 highest)
+        ensures result == null or result <= highest
+        never throws
+        never allocates
+    {
+        const int64 start = Integers.skipSign (text)
+        if (text.byteLength == start or text[0] == '-')
+        {
+            return null
+        }
+        uint64 number = 0
+        for (int64 i = start; i < text.byteLength; ++i)
+        {
+            const uint8 byte = text[i]
+            if (byte < '0' or byte > '9')
+            {
+                return null
+            }
+            const uint64 digit = uint64 (byte - '0')
+            if (number > (HIGHEST - digit) / 10)
+            {
+                return null
+            }
+            number = number * 10 + digit
+        }
+        return number <= highest ? number : null
+    }
+
+    /// Where the digits start.
+    static const int64 skipSign (const String text)
+        ensures result >= 0 and result <= text.byteLength
+        ensures result <= 1
+        never throws
+    {
+        if (text.byteLength == 0)
+        {
+            return 0
+        }
+        return text[0] == '-' or text[0] == '+' ? 1 : 0
+    }
+
+    /// int8.tryParse (text), which is null if the text is no number of this type.
+    public static const int8? tryParseInt8 (const String text)
+        never throws
+        never allocates
+    {
+        const int64? number = Integers.readSigned (text, lowest: -128, highest: 127)
+        return number == null ? null : int8 (number)
+    }
+
+    /// int8.parse (text), which throws if the text is no number of this type.
+    public static const int8 parseInt8 (const String text)
+        throws only NumberFormatException
+    {
+        const int8? number = Integers.tryParseInt8 (text)
+        if (number == null)
+        {
+            throw NumberFormatException ("the text is no number that fits into int8")
+        }
+        return number
+    }
+
+    /// int16.tryParse (text), which is null if the text is no number of this type.
+    public static const int16? tryParseInt16 (const String text)
+        never throws
+        never allocates
+    {
+        const int64? number = Integers.readSigned (text, lowest: -32_768, highest: 32_767)
+        return number == null ? null : int16 (number)
+    }
+
+    /// int16.parse (text), which throws if the text is no number of this type.
+    public static const int16 parseInt16 (const String text)
+        throws only NumberFormatException
+    {
+        const int16? number = Integers.tryParseInt16 (text)
+        if (number == null)
+        {
+            throw NumberFormatException ("the text is no number that fits into int16")
+        }
+        return number
+    }
+
+    /// int32.tryParse (text), which is null if the text is no number of this type.
+    public static const int32? tryParseInt32 (const String text)
+        never throws
+        never allocates
+    {
+        const int64? number = Integers.readSigned (text, lowest: -2_147_483_648, highest: 2_147_483_647)
+        return number == null ? null : int32 (number)
+    }
+
+    /// int32.parse (text), which throws if the text is no number of this type.
+    public static const int32 parseInt32 (const String text)
+        throws only NumberFormatException
+    {
+        const int32? number = Integers.tryParseInt32 (text)
+        if (number == null)
+        {
+            throw NumberFormatException ("the text is no number that fits into int32")
+        }
+        return number
+    }
+
+    /// int64.tryParse (text), which is null if the text is no number of this type.
+    public static const int64? tryParseInt64 (const String text)
+        never throws
+        never allocates
+    {
+        return Integers.readSigned (text, lowest: LOWEST, highest: 9_223_372_036_854_775_807)
+    }
+
+    /// int64.parse (text), which throws if the text is no number of this type.
+    public static const int64 parseInt64 (const String text)
+        throws only NumberFormatException
+    {
+        const int64? number = Integers.tryParseInt64 (text)
+        if (number == null)
+        {
+            throw NumberFormatException ("the text is no number that fits into int64")
+        }
+        return number
+    }
+
+    /// uint8.tryParse (text), which is null if the text is no number of this type.
+    public static const uint8? tryParseUInt8 (const String text)
+        never throws
+        never allocates
+    {
+        const uint64? number = Integers.readUnsigned (text, highest: 255)
+        return number == null ? null : uint8 (number)
+    }
+
+    /// uint8.parse (text), which throws if the text is no number of this type.
+    public static const uint8 parseUInt8 (const String text)
+        throws only NumberFormatException
+    {
+        const uint8? number = Integers.tryParseUInt8 (text)
+        if (number == null)
+        {
+            throw NumberFormatException ("the text is no number that fits into uint8")
+        }
+        return number
+    }
+
+    /// uint16.tryParse (text), which is null if the text is no number of this type.
+    public static const uint16? tryParseUInt16 (const String text)
+        never throws
+        never allocates
+    {
+        const uint64? number = Integers.readUnsigned (text, highest: 65_535)
+        return number == null ? null : uint16 (number)
+    }
+
+    /// uint16.parse (text), which throws if the text is no number of this type.
+    public static const uint16 parseUInt16 (const String text)
+        throws only NumberFormatException
+    {
+        const uint16? number = Integers.tryParseUInt16 (text)
+        if (number == null)
+        {
+            throw NumberFormatException ("the text is no number that fits into uint16")
+        }
+        return number
+    }
+
+    /// uint32.tryParse (text), which is null if the text is no number of this type.
+    public static const uint32? tryParseUInt32 (const String text)
+        never throws
+        never allocates
+    {
+        const uint64? number = Integers.readUnsigned (text, highest: 4_294_967_295)
+        return number == null ? null : uint32 (number)
+    }
+
+    /// uint32.parse (text), which throws if the text is no number of this type.
+    public static const uint32 parseUInt32 (const String text)
+        throws only NumberFormatException
+    {
+        const uint32? number = Integers.tryParseUInt32 (text)
+        if (number == null)
+        {
+            throw NumberFormatException ("the text is no number that fits into uint32")
+        }
+        return number
+    }
+
+    /// uint64.tryParse (text), which is null if the text is no number of this type.
+    public static const uint64? tryParseUInt64 (const String text)
+        never throws
+        never allocates
+    {
+        return Integers.readUnsigned (text, highest: HIGHEST)
+    }
+
+    /// uint64.parse (text), which throws if the text is no number of this type.
+    public static const uint64 parseUInt64 (const String text)
+        throws only NumberFormatException
+    {
+        const uint64? number = Integers.tryParseUInt64 (text)
+        if (number == null)
+        {
+            throw NumberFormatException ("the text is no number that fits into uint64")
+        }
+        return number
+    }
+}

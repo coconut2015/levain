@@ -1,0 +1,6 @@
+import system:Exception
+
+/// A text is not the number that it should be, as in 'int64.parse (text)'.
+public class NumberFormatException : Exception
+{
+}

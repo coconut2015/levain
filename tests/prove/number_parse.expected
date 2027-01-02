@@ -1,0 +1,3 @@
+number_parse.lev:5:9: note: not proved: this 'ensures' holds
+number_parse.lev:22:44: note: not proved: the result of '+' fits into int64
+number_parse.lev: proved 39 of 41 checks; the program makes the other 2 when it runs

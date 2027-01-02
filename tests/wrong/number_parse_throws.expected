@@ -1,0 +1,2 @@
+number_parse_throws.lev:5:15: error: 'Main.readSmall' can throw 'system:NumberFormatException', through 'system:Integers.parseInt8' [not-allowed-exception]
+number_parse_throws.lev:13:22: error: 'system:Integers.parseInt64' can throw, so give its result a name on its own line first [separate-line]

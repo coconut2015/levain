@@ -82,6 +82,9 @@ false 1
 ```
 
 - Of integers, `wrappingAdd`, `wrappingSub` and `wrappingMul` wrap around. `saturatingAdd` and the like stop at the limit.
+- **To read an integer: `int64.parse (text)`** throws `NumberFormatException` if the text is no number of that type, and
+  `int64.tryParse (text)` is an `int64?`, which is `null` then. Each integer type has both. Spaces, `_` and `0x` are not allowed, and no `-` for `uint64` and the like.
+  There is none for `float64` yet.
 - Bit operations need parentheses next to others: `(a & b) == 0`.
 - Before a field or a variable that can change is compared with `null`, give it a `const` name.
 - `print` writes numbers, characters, texts and bools, but no arrays and objects.
