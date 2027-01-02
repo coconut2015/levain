@@ -21,6 +21,8 @@
 #include <algorithm>
 #include <cerrno>
 #include <csignal>
+#include <cstring>
+#include <fcntl.h>
 #include <fstream>
 #include <iostream>
 #include <map>
@@ -372,6 +374,20 @@ namespace levain
             close (input);
             writer.finish ();
         }
+
+        /** Why the other process could not start its program, as an 'errno', or 0 if it did. */
+        int
+        readFailure (int input)
+        {
+            int reason = 0;
+            ssize_t count = 0;
+            do
+            {
+                count = read (input, &reason, sizeof (reason));
+            } while (count < 0 && errno == EINTR);
+            close (input);
+            return count == ssize_t (sizeof (reason)) ? reason : 0;
+        }
     }
 
     int
@@ -379,10 +395,13 @@ namespace levain
     {
         const bool hasTraces = !getSetting ("LEVAIN_TRACE", "").empty ();
         int ends[2] = {-1, -1};
-        if (hasTraces && pipe (ends) != 0)
+        int failure[2]; // closed when the program starts, and otherwise tells why it does not
+        if ((hasTraces && pipe (ends) != 0) || pipe (failure) != 0)
         {
             throw std::runtime_error ("cannot start another program");
         }
+        fcntl (failure[0], F_SETFD, FD_CLOEXEC);
+        fcntl (failure[1], F_SETFD, FD_CLOEXEC);
         std::cout.flush ();
         pid_t process = fork ();
         if (process < 0)
@@ -404,11 +423,15 @@ namespace levain
             }
             words.push_back (nullptr);
             execv (program.c_str (), words.data ());
-            _exit (127);
+            const int reason = errno;
+            const ssize_t written = ::write (failure[1], &reason, sizeof (reason));
+            _exit (written < 0 ? 126 : 127);
         }
         // the program decides what an interrupt does
         auto* interrupt = std::signal (SIGINT, SIG_IGN);
         auto* quit = std::signal (SIGQUIT, SIG_IGN);
+        close (failure[1]);
+        const int reason = readFailure (failure[0]);
         if (hasTraces)
         {
             close (ends[1]);
@@ -420,6 +443,11 @@ namespace levain
         }
         std::signal (SIGINT, interrupt);
         std::signal (SIGQUIT, quit);
+        if (reason != 0)
+        {
+            throw std::runtime_error ("cannot start the program: " +
+                                      std::string (std::strerror (reason)));
+        }
         return WIFSIGNALED (status) ? 128 + WTERMSIG (status) : WEXITSTATUS (status);
     }
 }

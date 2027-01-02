@@ -115,6 +115,24 @@ sed -i.old 's/check (false)/print ("released")/' after.lev
 output=$("$levain" run --no-proof after.lev 2>&1)
 expect "no error after 'main'" "42 released" "$? $output"
 
+# a compiler whose programs nobody can start
+cat > compiler.sh <<END
+#!/bin/sh
+${CXX:-c++} "\$@" || exit 1
+for word
+do
+    [ "\$last" = -o ] && chmod a-x "\$word"
+    last=\$word
+done
+exit 0
+END
+chmod +x compiler.sh
+for trace in "" 1
+do
+    output=$(CXX="$directory/compiler.sh" LEVAIN_TRACE=$trace "$levain" run --no-proof show.lev 2>&1)
+    expect "a program that cannot start" "2 levain: cannot start the program: Permission denied" "$? $output"
+done
+
 "$levain" check show.lev -- x >/dev/null 2>&1 && expect "only run has arguments" 1 0
 "$levain" -- run show.lev >/dev/null 2>&1 && expect "the command comes first" 1 0
 exit 0
