@@ -1019,7 +1019,12 @@ namespace levain
                     {
                         continue;
                     }
-                    const Symbol* interface = getClass (findType (node->declaredType));
+                    const Type* asked = findType (node->declaredType);
+                    const Symbol* interface = asked == nullptr ? nullptr : getClass (asked);
+                    if (interface == nullptr || !interface->isInterface)
+                    {
+                        throw Mistake (); // it is reported at the template itself
+                    }
                     if (!isComparable (type, interface) &&
                         (getClass (type) == nullptr || !hasInterface (getClass (type), interface)))
                     {

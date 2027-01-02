@@ -1,0 +1,70 @@
+// What is wrong after the ":" is reported at the template, also if somebody uses it.
+import system:Comparable
+
+class Plain
+{
+    const int64 number
+}
+
+template <T : int64>
+class First
+{
+    const T value
+}
+
+template <T : Plain>
+class Second
+{
+    const T value
+}
+
+template <T : Missing<T>>
+class Third
+{
+    const T value
+}
+
+template <K, V : K>
+class Fourth
+{
+    const K key
+    const V value
+}
+
+template <T : Comparable>
+class Fifth
+{
+    const T value
+}
+
+class Shelf
+{
+    const First<int64> first
+    const Second<Plain> second
+    const Third<int64> third
+    const Fourth<int64, Plain> fourth
+    const Fourth<Plain, int64> fifth
+    const Fifth<int64> sixth
+}
+
+class Main
+{
+    template <T : Plain>
+    static void show (const T value)
+    {
+        print (1)
+    }
+
+    template <T : int64>
+    static void showNumber (const T value)
+    {
+        print (1)
+    }
+
+    static const int32 main (const String[] arguments)
+    {
+        Main.show (Plain (1))
+        Main.showNumber (2)
+        return 0
+    }
+}
