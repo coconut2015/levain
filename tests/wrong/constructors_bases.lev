@@ -35,6 +35,44 @@ class Square : Shape
     }
 }
 
+// Nothing says that 'First' has a constructor but the class in between.
+class First
+{
+    First ()
+    {
+        print ("first")
+    }
+
+    virtual void show () const
+    {
+        print ("shown")
+    }
+}
+
+class Second : First
+{
+}
+
+class Third : Second
+{
+    const int64 x
+
+    Third ()
+    {
+        this.x = 1
+    }
+}
+
+class Fourth : Second
+{
+    const int64 x
+
+    Fourth () : Second ()
+    {
+        this.x = 1
+    }
+}
+
 class Alone
 {
     const int64 y
