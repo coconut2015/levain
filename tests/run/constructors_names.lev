@@ -1,0 +1,43 @@
+// A field named 'base' is next to the part of the base class, and a local 'result' is no object.
+class Shape
+{
+    const int64 x
+
+    Shape (const int64 x)
+        requires x > 0 and x < 1000
+        ensures this.x == x + 1
+    {
+        const int64 result = x + 1
+        this.x = result
+        print (result)
+    }
+
+    virtual const int64 getArea () const
+        never throws
+    {
+        return this.x
+    }
+}
+
+class Square : Shape
+{
+    const int64 base
+    const int64 part
+
+    Square (const int64 base) : Shape (base)
+        requires base > 0 and base < 100
+        ensures this.base == base and this.x == base + 1
+    {
+        this.base = base
+        this.part = this.base * 10 + this.x
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        const Square square = Square (5)
+        print (square.x, square.base, square.part, square.getArea ())
+    }
+}

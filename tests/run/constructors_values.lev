@@ -36,13 +36,13 @@ class Box
         this.fixed = copy (fixed)
         const int64[] same = this.fixed
         this.items = [1, 2]
+        this.corner = Point (4)
+        this.last = 3
         for (int64& item in this.items)
         {
             item += 1
         }
         this.items[0] += this.items.length
-        this.corner = Point (4)
-        this.last = 3
         print (before, same.length, same[0])
         this.name = String.concat (before, "?")
         this.last += 1

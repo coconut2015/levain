@@ -200,6 +200,7 @@ namespace levain
                     Node* base = make (call, NodeKind::Let, BASE_NAME,
                                        {copyType (call->firstChild), call});
                     base->isAdded = true;
+                    base->isPartOfNew = true;
                     add (body, base);
                 }
                 bool isMade = false;
@@ -280,6 +281,7 @@ namespace levain
                                   {copyType (field->firstChild->next)});
                 add (let, value);
                 let->isConst = field->isConst;
+                let->isPartOfNew = true;
                 return let;
             }
 

@@ -1,0 +1,7 @@
+constructors_changes.lev:30:14: error: nothing of the object can change before all of its fields have a value [wrong-constructor]
+constructors_changes.lev:45:18: error: nothing of the object can change before all of its fields have a value [wrong-constructor]
+constructors_changes.lev:60:14: error: nothing of the object can change before all of its fields have a value [wrong-constructor]
+constructors_changes.lev:61:14: error: nothing of the object can change before all of its fields have a value [wrong-constructor]
+constructors_changes.lev:63:14: error: nothing of the object can change before all of its fields have a value [wrong-constructor]
+constructors_changes.lev:64:35: error: nothing of the object can change before all of its fields have a value [wrong-constructor]
+constructors_changes.lev:78:14: error: nothing of the object can change before all of its fields have a value [wrong-constructor]
