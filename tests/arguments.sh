@@ -31,7 +31,12 @@ END
 
 "$levain" build --no-proof -o show show.lev 2>/dev/null || exit 1
 "$levain" build --release -o proved show.lev 2>/dev/null || exit 1
-for program in ./show ./proved "$levain run --no-proof show.lev --"
+run ()
+{
+    "$levain" run --no-proof show.lev -- "$@"
+}
+
+for program in ./show ./proved run
 do
     output=$($program 2>&1)
     expect "$program, nothing" "0 " "$? $output"
