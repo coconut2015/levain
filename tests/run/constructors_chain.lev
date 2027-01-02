@@ -1,0 +1,285 @@
+// What a chain of functions returns is found once for each function, and not twice at each step.
+class Shape
+{
+    const int64 size
+    const Point point
+
+    Shape (const int64 size)
+        ensures this.step40 ().point.getSize () == size
+    {
+        this.size = size
+        this.point = Point (size)
+    }
+
+    const Shape& step0 () const
+        never throws
+    {
+        return this
+    }
+
+    const Shape& step1 () const
+        never throws
+    {
+        return this.step0 ()
+    }
+
+    const Shape& step2 () const
+        never throws
+    {
+        return this.step1 ()
+    }
+
+    const Shape& step3 () const
+        never throws
+    {
+        return this.step2 ()
+    }
+
+    const Shape& step4 () const
+        never throws
+    {
+        return this.step3 ()
+    }
+
+    const Shape& step5 () const
+        never throws
+    {
+        return this.step4 ()
+    }
+
+    const Shape& step6 () const
+        never throws
+    {
+        return this.step5 ()
+    }
+
+    const Shape& step7 () const
+        never throws
+    {
+        return this.step6 ()
+    }
+
+    const Shape& step8 () const
+        never throws
+    {
+        return this.step7 ()
+    }
+
+    const Shape& step9 () const
+        never throws
+    {
+        return this.step8 ()
+    }
+
+    const Shape& step10 () const
+        never throws
+    {
+        return this.step9 ()
+    }
+
+    const Shape& step11 () const
+        never throws
+    {
+        return this.step10 ()
+    }
+
+    const Shape& step12 () const
+        never throws
+    {
+        return this.step11 ()
+    }
+
+    const Shape& step13 () const
+        never throws
+    {
+        return this.step12 ()
+    }
+
+    const Shape& step14 () const
+        never throws
+    {
+        return this.step13 ()
+    }
+
+    const Shape& step15 () const
+        never throws
+    {
+        return this.step14 ()
+    }
+
+    const Shape& step16 () const
+        never throws
+    {
+        return this.step15 ()
+    }
+
+    const Shape& step17 () const
+        never throws
+    {
+        return this.step16 ()
+    }
+
+    const Shape& step18 () const
+        never throws
+    {
+        return this.step17 ()
+    }
+
+    const Shape& step19 () const
+        never throws
+    {
+        return this.step18 ()
+    }
+
+    const Shape& step20 () const
+        never throws
+    {
+        return this.step19 ()
+    }
+
+    const Shape& step21 () const
+        never throws
+    {
+        return this.step20 ()
+    }
+
+    const Shape& step22 () const
+        never throws
+    {
+        return this.step21 ()
+    }
+
+    const Shape& step23 () const
+        never throws
+    {
+        return this.step22 ()
+    }
+
+    const Shape& step24 () const
+        never throws
+    {
+        return this.step23 ()
+    }
+
+    const Shape& step25 () const
+        never throws
+    {
+        return this.step24 ()
+    }
+
+    const Shape& step26 () const
+        never throws
+    {
+        return this.step25 ()
+    }
+
+    const Shape& step27 () const
+        never throws
+    {
+        return this.step26 ()
+    }
+
+    const Shape& step28 () const
+        never throws
+    {
+        return this.step27 ()
+    }
+
+    const Shape& step29 () const
+        never throws
+    {
+        return this.step28 ()
+    }
+
+    const Shape& step30 () const
+        never throws
+    {
+        return this.step29 ()
+    }
+
+    const Shape& step31 () const
+        never throws
+    {
+        return this.step30 ()
+    }
+
+    const Shape& step32 () const
+        never throws
+    {
+        return this.step31 ()
+    }
+
+    const Shape& step33 () const
+        never throws
+    {
+        return this.step32 ()
+    }
+
+    const Shape& step34 () const
+        never throws
+    {
+        return this.step33 ()
+    }
+
+    const Shape& step35 () const
+        never throws
+    {
+        return this.step34 ()
+    }
+
+    const Shape& step36 () const
+        never throws
+    {
+        return this.step35 ()
+    }
+
+    const Shape& step37 () const
+        never throws
+    {
+        return this.step36 ()
+    }
+
+    const Shape& step38 () const
+        never throws
+    {
+        return this.step37 ()
+    }
+
+    const Shape& step39 () const
+        never throws
+    {
+        return this.step38 ()
+    }
+
+    const Shape& step40 () const
+        never throws
+    {
+        return this.step39 ()
+    }
+
+    virtual const int64 getArea () const
+        never throws
+    {
+        return this.size
+    }
+}
+
+class Point
+{
+    const int64 size
+
+    const int64 getSize () const
+        never throws
+    {
+        return this.size
+    }
+}
+
+class Main
+{
+    static void main ()
+    {
+        const Shape shape = Shape (3)
+        print (shape.getArea ())
+    }
+}

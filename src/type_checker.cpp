@@ -25,6 +25,7 @@
 #include <cstdlib>
 #include <limits>
 #include <list>
+#include <tuple>
 #include <utility>
 
 namespace levain
@@ -12652,11 +12653,18 @@ namespace levain
             }
 
             std::set<const Symbol*> m_asked; // the functions that findReturned is looking at
+            std::map<std::tuple<const Symbol*, const Symbol*, Names>, Hold>
+                m_holds; // what it found
 
             /** How a function can return such an object, if it is in these parameters. */
             Hold
             findReturned (const Symbol* function, const Symbol* owner, Names names)
             {
+                const auto key = std::make_tuple (function, owner, names);
+                if (const auto known = m_holds.find (key); known != m_holds.end ())
+                {
+                    return known->second;
+                }
                 const Node* body = function->node->lastChild;
                 if (function->isVirtual || function->owner->isInterface ||
                     body->kind != NodeKind::Block || !m_asked.insert (function).second)
@@ -12666,6 +12674,7 @@ namespace levain
                 addAllNames (body, owner, names);
                 const Hold result = findReturn (body, owner, names);
                 m_asked.erase (function);
+                m_holds.emplace (key, result);
                 return result;
             }
 
